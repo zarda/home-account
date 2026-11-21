@@ -251,12 +251,18 @@ describe('HouseholdMembersComponent', () => {
       expect(element().querySelectorAll('button.member-remove').length).toBe(0);
     });
 
-    it("ties each Remove to its member's name", () => {
-      const row = memberRow('Sam Ito')!;
-      const describedBy = row.querySelector('button.member-remove')?.getAttribute('aria-describedby');
+    it('names each Remove by its member, one who gave no name by the word a sentence carries mid-way, and describes it by nothing that repeats them', () => {
+      members.set([alex, sam, member('kai', '  ')]);
+      render();
 
-      expect(describedBy).toBeTruthy();
-      expect(element().querySelector(`#${describedBy}`)?.textContent).toContain('Sam Ito');
+      const removes = Array.from(element().querySelectorAll<HTMLButtonElement>('button.member-remove'));
+      expect(removes.map(remove => remove.getAttribute('aria-label'))).toEqual([
+        `household.members.removeNamed:${JSON.stringify({ name: 'Sam Ito' })}`,
+        `household.members.removeNamed:${JSON.stringify({ name: 'household.unnamedMemberInline' })}`
+      ]);
+      for (const remove of removes) {
+        expect(remove.hasAttribute('aria-describedby')).withContext(remove.getAttribute('aria-label')!).toBeFalse();
+      }
     });
 
     describe('removing one', () => {
@@ -502,7 +508,7 @@ describe('HouseholdMembersComponent', () => {
             await click(element().querySelector<HTMLButtonElement>('button.member-remove'));
           };
 
-          it('reads the word the sentence needs: mid-way while the rows go, first once the removal is said', async () => {
+          it("reads the word the sentence needs: mid-way while the rows go and in Try again's name, first once the removal is said", async () => {
             let rejectRemoval!: () => void;
             service.remove.and.callFake((() =>
               new Promise<void>((_resolve, reject) => (rejectRemoval = () => reject(new HouseholdPurgeError('household.errors.purge'))))) as never);
@@ -515,11 +521,42 @@ describe('HouseholdMembersComponent', () => {
 
             expect(notification.error).toHaveBeenCalledOnceWith(`household.members.purgeFailed:${START}`);
             expect(purge()?.textContent).toContain(`household.members.purgeFailed:${START}`);
+            expect(retry()?.getAttribute('aria-label'))
+              .withContext('Try again carries them mid-way')
+              .toBe(`household.members.purgeRetryNamed:${INLINE}`);
 
             await click(retry());
             await drain();
 
             expect(notification.success).toHaveBeenCalledOnceWith(`household.members.purged:${INLINE}`);
+          });
+
+          it("reads the word in the language switched to, in the line, in Try again's name and once the purge is done", async () => {
+            const locale = signal('en');
+            Object.assign(TestBed.inject(TranslationService), {
+              t: (key: string, params?: Record<string, string | number>) =>
+                params ? `${locale()}:${key}:${JSON.stringify(params)}` : `${locale()}:${key}`,
+              currentLocale: locale
+            });
+            const said = (key: string, word: string): string => `ja:${key}:${JSON.stringify({ name: `ja:${word}` })}`;
+            service.remove.and.rejectWith(new HouseholdPurgeError('household.errors.purge'));
+            await removeNameless();
+            await drain();
+
+            locale.set('ja');
+            render();
+
+            expect(purge()?.querySelector('p')?.textContent)
+              .withContext('the line says it in the language read now')
+              .toContain(said('household.members.purgeFailed', 'household.unnamedMember'));
+            expect(retry()?.getAttribute('aria-label'))
+              .withContext("Try again's name holds no word of the language read before")
+              .toBe(said('household.members.purgeRetryNamed', 'household.unnamedMemberInline'));
+
+            await click(retry());
+            await drain();
+
+            expect(notification.success).toHaveBeenCalledOnceWith(said('household.members.purged', 'household.unnamedMemberInline'));
           });
         });
 
@@ -1128,13 +1165,14 @@ describe('HouseholdMembersComponent', () => {
       });
     });
 
-    it("tie each Revoke to its invite's address", () => {
+    it("name each Revoke by its invite's address, and describe it by nothing that repeats the address", () => {
       sentInvites.set([sentInvite()]);
       render();
 
-      const describedBy = inviteRows()[0].querySelector('button.invite-revoke')?.getAttribute('aria-describedby');
-      expect(describedBy).toBeTruthy();
-      expect(element().querySelector(`#${describedBy}`)?.textContent).toContain('robin@example.com');
+      const revoke = inviteRows()[0].querySelector('button.invite-revoke');
+      expect(revoke?.getAttribute('aria-label'))
+        .toBe(`household.members.revokeNamed:${JSON.stringify({ email: 'robin@example.com' })}`);
+      expect(revoke?.hasAttribute('aria-describedby')).toBeFalse();
     });
 
     describe('revoking one', () => {

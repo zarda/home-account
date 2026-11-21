@@ -96,10 +96,12 @@ interface Removal {
   /** The household the member was removed from. */
   household: Household;
   uid: string;
-  /** The member's name where a sentence opens with it: removed, and the purge that failed. */
-  name: string;
-  /** The same where a sentence carries it mid-way: the purge running, and done. */
-  nameInline: string;
+  /**
+   * The name the member gave, as it stood when they were removed. One who
+   * gave none is named by the catalog's word each time a line says them, so
+   * a language switch says that word anew.
+   */
+  displayName: string;
   state: 'running' | 'failed' | 'retrying';
   /** Copies purged, of those listed; 0 of 0 until they are. */
   done: number;
@@ -109,6 +111,14 @@ interface Removal {
 interface RemovalView extends Removal {
   /** The removal's key among those the section holds (removalKey). */
   key: string;
+  /** The member's name where a sentence opens with it: the purge that failed. */
+  name: string;
+  /**
+   * The same where a sentence carries it mid-way: the purge running, and Try
+   * again's name, which reads alike for two members who gave no name, as
+   * their Remove does.
+   */
+  nameInline: string;
   /** The line that says how the purge stands, which Try again is described by. */
   statusId: string;
   /** How far the purge has got, 0–100; null until its copies are listed. */
@@ -123,8 +133,12 @@ type InviteMailView = 'sent' | 'sending' | 'failed' | 'held';
 
 interface MemberView {
   member: HouseholdMember;
-  /** The DOM id of the member's name, which describes their Remove. */
-  nameId: string;
+  /**
+   * The member as a sentence carries them mid-way (memberDisplayName's inline
+   * form), which names their Remove. Two members who gave no name read alike:
+   * a member carries no address to tell them apart.
+   */
+  name: string;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
   removeId: string;
   owner: boolean;
@@ -134,8 +148,6 @@ interface MemberView {
 
 interface InviteView {
   invite: HouseholdInvite;
-  /** The DOM id of the invitee's address, which describes the Revoke. */
-  emailId: string;
   expired: boolean;
   expiry: string;
   mail: InviteMailView;
@@ -279,25 +291,38 @@ export class HouseholdMembersComponent {
   /** The callable's answers this session, by invite id. */
   private readonly answers = new Map<string, MailAnswer>();
 
-  /** The purges of the removals from the household shown. */
+  /**
+   * The purges of the removals from the household shown. Each member is
+   * named through the translation service, whose catalog is a signal, so a
+   * language switch renames a nameless member in the line and in Try again.
+   */
   readonly purges = computed<RemovalView[]>(() => {
     const shown = this.household.household();
+    const translate = (key: string) => this.t(key);
     return [...this.removals()]
       .filter(([, removal]) => sameShownHousehold(removal.household, shown))
       .map(([key, removal]) => ({
         ...removal,
         key,
+        name: memberDisplayName(removal.displayName, translate),
+        nameInline: memberDisplayName(removal.displayName, translate, 'inline'),
         statusId: `household-member-purge-${removal.uid}`,
         percent: removal.total > 0 ? Math.round((100 * removal.done) / removal.total) : null
       }));
   });
 
+  /**
+   * Each member's row. The name is read through the translation service,
+   * whose catalog is a signal, so a language switch renames a nameless
+   * member's Remove.
+   */
   readonly memberViews = computed<MemberView[]>(() => {
     const me = this.household.ownMember()?.uid;
     const owner = this.isOwner();
+    const translate = (key: string) => this.t(key);
     return this.household.members().map(member => ({
       member,
-      nameId: `household-member-${member.uid}`,
+      name: memberDisplayName(member.displayName, translate, 'inline'),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
@@ -333,7 +358,6 @@ export class HouseholdMembersComponent {
       }
       return {
         invite,
-        emailId: `household-invite-${invite.id}`,
         expired: invite.expiresAt.toMillis() <= now,
         expiry: this.dateFormat.formatDate(invite.expiresAt),
         mail: settlesAt ? 'sending' : (answered ?? invite.mail),
@@ -520,7 +544,8 @@ export class HouseholdMembersComponent {
     await this.run('remove', async () => {
       this.departing.set({ key: `member:${uid}`, landings: [...landings, '#household-members-title'] });
       const earlier = this.removals().get(key);
-      this.setRemoval(key, { household: opened, uid, name, nameInline: inline, state: 'running', done: 0, total: 0 });
+      const { displayName } = view.member;
+      this.setRemoval(key, { household: opened, uid, displayName, state: 'running', done: 0, total: 0 });
       try {
         await this.household.remove(uid, opened, this.purgeProgress(key));
       } catch (error) {
@@ -546,7 +571,7 @@ export class HouseholdMembersComponent {
     const removal = this.removals().get(key);
     const shown = this.purges().some(view => view.key === key);
     if (!removal || !shown || removal.state !== 'failed' || this.pending() || this.refusedOffline()) return;
-    const { household, uid, nameInline } = removal;
+    const { household, uid, displayName } = removal;
     await this.hold(async () => {
       this.setRemoval(key, { ...removal, state: 'retrying', done: 0, total: 0 });
       try {
@@ -556,7 +581,9 @@ export class HouseholdMembersComponent {
         return;
       }
       this.setRemoval(key, undefined);
-      this.notification.success(this.t('household.members.purged', { name: nameInline }));
+      this.notification.success(
+        this.t('household.members.purged', { name: memberDisplayName(displayName, key => this.t(key), 'inline') })
+      );
       focusWhenRendered(this.focus, '#household-members-title', { onlyIfDropped: true });
     });
   }
@@ -683,7 +710,7 @@ export class HouseholdMembersComponent {
     this.setRemoval(key, { ...removal, state: 'failed' });
     this.notification.error(
       error instanceof HouseholdPurgeError
-        ? this.t('household.members.purgeFailed', { name: removal.name })
+        ? this.t('household.members.purgeFailed', { name: memberDisplayName(removal.displayName, key => this.t(key)) })
         : writeFailureMessage(error, key => this.t(key))
     );
   }

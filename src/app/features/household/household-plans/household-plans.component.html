@@ -247,7 +247,6 @@
                 }
               }
               @if (canWrite()) {
-                <!-- Named by what it does, and described by the goal it is for. -->
                 <button
                   mat-stroked-button
                   type="button"
@@ -255,7 +254,7 @@
                   (click)="addContribution(view)"
                   [disabled]="pending()"
                   disabledInteractive
-                  [attr.aria-describedby]="view.headingId"
+                  [attr.aria-label]="'household.plans.addContributionTo' | translate: { name: view.name }"
                 >
                   <mat-icon>add</mat-icon>
                   <span>{{ 'household.plans.addContribution' | translate }}</span>

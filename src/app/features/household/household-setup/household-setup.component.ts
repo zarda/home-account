@@ -40,8 +40,6 @@ import { HouseholdPageFocus } from '../household-focus';
 
 interface InviteView {
   invite: HouseholdInvite;
-  /** The DOM id of the household's name, which describes the invite's buttons. */
-  nameId: string;
   /** The inviter's verified address; null when their provider vouched for none. */
   inviterEmail: string | null;
   expired: boolean;
@@ -117,13 +115,14 @@ export class HouseholdSetupComponent {
   /**
    * Expiry is judged when the list last changed, which is close enough to
    * hide a button: the rules judge it again, by the server's clock, when an
-   * invite is accepted.
+   * invite is accepted. Accept and Decline slot the household's name and
+   * nothing else, and two households may share a name, so two invites from
+   * households of one name read alike on both.
    */
   readonly invites = computed<InviteView[]>(() => {
     const now = Date.now();
     return this.household.receivedInvites().map(invite => ({
       invite,
-      nameId: `household-invite-${invite.id}`,
       inviterEmail: invite.inviterEmail || null,
       expired: invite.expiresAt.toMillis() <= now,
       expiry: this.dateFormat.formatDate(invite.expiresAt)

@@ -780,7 +780,8 @@ describe('HouseholdPlansComponent', () => {
 
     it("add a contribution in the goal's currency, dated today unless chosen, counted and said", async () => {
       const add = button('.plan-contribute', card('Holiday'));
-      expect(add.getAttribute('aria-describedby')).toBe('household-goal-g1-name');
+      expect(add.getAttribute('aria-label')).withContext('named by its goal').toBe('household.plans.addContributionTo:{"name":"Holiday"}');
+      expect(add.hasAttribute('aria-describedby')).withContext('described by nothing that repeats the goal').toBeFalse();
       add.click();
       const ref = openDialog<HouseholdContributionDialogComponent>();
       expect(ref.componentInstance).toBeInstanceOf(HouseholdContributionDialogComponent);
@@ -980,8 +981,6 @@ describe('HouseholdPlansComponent', () => {
       }
       expect(new Set(headings.map(heading => heading.id)).size).withContext('no two ids alike').toBe(3);
       const goal = card('Odder');
-      const describedBy = button('.plan-contribute', goal).getAttribute('aria-describedby');
-      expect(element().querySelector(`#${describedBy}`)).toBe(goal?.querySelector('h4.plan-name') ?? null);
       const labelledBy = goal?.querySelector('ul.contributions')?.getAttribute('aria-labelledby');
       expect(element().querySelector(`#${labelledBy}`)?.classList).toContain('contributions-title');
 

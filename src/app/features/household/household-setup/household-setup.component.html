@@ -17,7 +17,7 @@
       @for (view of invites(); track view.invite.id) {
         <li class="invite">
           <div class="invite-details">
-            <span class="invite-name" [id]="view.nameId">{{ view.invite.householdName }}</span>
+            <span class="invite-name">{{ view.invite.householdName }}</span>
             @if (view.invite.inviterName) {
               <span class="invite-meta">
                 {{ 'household.setup.invitedBy' | translate: { name: view.invite.inviterName } }}
@@ -47,7 +47,7 @@
               mat-stroked-button
               type="button"
               class="invite-decline"
-              [attr.aria-describedby]="view.nameId"
+              [attr.aria-label]="'household.setup.declineNamed' | translate: { name: view.invite.householdName }"
               [disabled]="answering() !== null"
               disabledInteractive
               (click)="decline(view.invite)"
@@ -60,7 +60,7 @@
                 color="primary"
                 type="button"
                 class="invite-accept"
-                [attr.aria-describedby]="view.nameId"
+                [attr.aria-label]="'household.setup.acceptNamed' | translate: { name: view.invite.householdName }"
                 [disabled]="answering() !== null"
                 disabledInteractive
                 (click)="accept(view.invite)"

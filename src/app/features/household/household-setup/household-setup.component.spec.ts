@@ -379,15 +379,17 @@ describe('HouseholdSetupComponent', () => {
       expect(row.querySelector('button.invite-decline')).not.toBeNull();
     });
 
-    it('ties each invite’s buttons to its household name', () => {
+    it('names each invite’s buttons by its household, and describes them by nothing that repeats the household', () => {
       receivedInvites.set([invite()]);
       render();
 
       const row = inviteRows()[0];
-      const nameId = row.querySelector('.invite-name')?.id;
-      expect(nameId).toBeTruthy();
-      expect(row.querySelector('button.invite-accept')?.getAttribute('aria-describedby')).toBe(nameId!);
-      expect(row.querySelector('button.invite-decline')?.getAttribute('aria-describedby')).toBe(nameId!);
+      const name = JSON.stringify({ name: 'The Lins' });
+      for (const [selector, key] of [['button.invite-accept', 'acceptNamed'], ['button.invite-decline', 'declineNamed']]) {
+        const control = row.querySelector(selector);
+        expect(control?.getAttribute('aria-label')).withContext(selector).toBe(`household.setup.${key}:${name}`);
+        expect(control?.hasAttribute('aria-describedby')).withContext(selector).toBeFalse();
+      }
     });
 
     describe('accepting', () => {

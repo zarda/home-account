@@ -10,7 +10,7 @@
     @for (view of memberViews(); track view.member.uid) {
       <li class="member" [class.is-owner]="view.owner">
         <div class="member-details">
-          <app-member-chip [attr.id]="view.nameId" [member]="view.member" />
+          <app-member-chip [member]="view.member" />
           <span class="member-tags">
             <span class="member-role">
               @if (view.owner) {
@@ -30,7 +30,7 @@
             type="button"
             class="member-remove"
             [id]="view.removeId"
-            [attr.aria-describedby]="view.nameId"
+            [attr.aria-label]="'household.members.removeNamed' | translate: { name: view.name }"
             [disabled]="pending()"
             disabledInteractive
             (click)="remove(view)"
@@ -64,6 +64,7 @@
           mat-stroked-button
           type="button"
           class="member-purge-retry"
+          [attr.aria-label]="'household.members.purgeRetryNamed' | translate: { name: removal.nameInline }"
           [attr.aria-describedby]="removal.statusId"
           [disabled]="pending()"
           disabledInteractive
@@ -117,7 +118,7 @@
           @for (view of invites(); track view.invite.id) {
             <li class="invite">
               <div class="invite-details">
-                <span class="invite-email" [id]="view.emailId">{{ view.invite.inviteeEmail }}</span>
+                <span class="invite-email">{{ view.invite.inviteeEmail }}</span>
                 <span class="invite-meta" [class.is-expired]="view.expired">
                   @if (view.expired) {
                     {{ 'household.members.expired' | translate: { date: view.expiry } }}
@@ -146,7 +147,7 @@
                 mat-stroked-button
                 type="button"
                 class="invite-revoke"
-                [attr.aria-describedby]="view.emailId"
+                [attr.aria-label]="'household.members.revokeNamed' | translate: { email: view.invite.inviteeEmail }"
                 [disabled]="pending()"
                 disabledInteractive
                 (click)="revoke(view.invite)"
