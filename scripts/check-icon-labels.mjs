@@ -619,6 +619,33 @@
  *     beside the other fields of its template, however they are named, and
  *     not beside a button: a Search field and the Search button beside it
  *     share words and are told apart by their role (comparable).
+ *   - **One action offered twice is no pair.** Two controls under one name
+ *     that do one thing may share it: a dialog's ✕ in its header and the
+ *     Close in its footer both close it, and the four dialogs that offer both
+ *     name both "Close". Two are one action when each says what it does and
+ *     it reads alike (actionOf, oneAction): its handler, a `(click)` or
+ *     `on-click` read whole once a trailing `;`, the parentheses that wrap it
+ *     whole and runs of blanks are set aside, and whether it closes its
+ *     dialog through MatDialogClose (`mat-dialog-close` or `matDialogClose`,
+ *     literal or bound) and with what result, a literal's text and a bound
+ *     string reading alike. A handler on one side only, or a dialog closed
+ *     by one side only, is two actions. A handler or a result that reads a
+ *     name the template declares, an `@for`'s item or `$index`, an `@let`, a
+ *     `let-`, an `as` alias or a reference (`#x`, `ref-x`) that two elements
+ *     declare, acts on what that name holds in its own block,
+ *     which two blocks may hold apart, and is read as saying nothing
+ *     (localNames). So is a control that does anything on a press besides
+ *     its handler and its dialog result, since two that share a handler may
+ *     act apart there: one that follows a route or an address, opens a
+ *     menu, moves the stepper, copies a text, carries a `type` other than
+ *     `button`, which submits or resets its form, or binds two ways
+ *     (actsOtherwise); one bound to another event whose handler reads
+ *     otherwise than its press's; and every control but a button, a link
+ *     and an element a `role` makes one, each acting on a press by itself, a
+ *     field, a checkbox, a toggle, a radio button or a chip on its own state,
+ *     a datepicker's toggle on its picker and a component on what its host
+ *     listens for (actionOf). Two "More actions" triggers that each stop
+ *     the press from reaching their row and open two menus are a pair.
  *   - **One template.** Which templates share a page is decided at run time,
  *     as the seventh rule says, so the shared dialog header's own *Close*,
  *     beside a dismiss in the form it heads, is not read.
@@ -641,9 +668,21 @@
  * name, so `@if (!v)` and `@if (v)` on two such names are read as apart; and
  * an `@if` under an element whose structural directive repeats nothing, such
  * as `*appRows="let v"`, which keeps its condition though that template's
- * context differs from stamp to stamp, and none is written so today; and a
+ * context differs from stamp to stamp, and none is written so today; a
  * `<mat-step>` with no stepper of its own template open around it, read as
- * in no arm, and none is written so today.
+ * in no arm, and none is written so today; two controls that do one
+ * thing in any way but one handler or one dialog result, two links to one
+ * route or two submits of one form, read as two actions, which errs toward
+ * a hit; a handler outside every `@for` that reads a member named as an
+ * `@for`'s item, as a name its `let` gives or as one it declares for each
+ * pass, read as saying nothing, which errs toward a hit too; and a control
+ * that acts through a directive ACTING_DIRECTIVE does
+ * not name, the app's own among them, a button with no `type` in a form,
+ * which submits it, a native element that acts on a press by itself and is
+ * a control by its `role` alone, a `<summary>` or a `<label>`, or a
+ * reference declared once and read outside its block, where a member of its
+ * name answers, each read by its handler alone, so two that act apart so and
+ * share one handler are read as one action.
  *
  * A tenth rule keeps a single-choice group from being entered with no name.
  * A `mat-button-toggle-group` that is not `multiple` renders
@@ -1700,13 +1739,14 @@ function readFieldLabels(source, texts) {
 /**
  * One template read for the sixth rule, an `@case` on the `@for`'s own item
  * held apart: each control named by a bare key (`{ line, tag, key, via,
- * repeated, cases, arms }`), and, when `selectors` is given, each use of one
- * of them (`{ name, repeated, cases }`). `via` says where the name comes
- * from: `'label'`, its `aria-label`, `line` being the label's own; or
+ * repeated, cases, arms, action }`), and, when `selectors` is given, each use
+ * of one of them (`{ name, repeated, cases }`). `via` says where the name
+ * comes from: `'label'`, its `aria-label`, `line` being the label's own; or
  * `'text'`, its own text (readOwnTexts), `line` being the opening tag's. Both
  * kinds feed the same tally across templates (heldApartAcross): a key is one
- * name, however a control comes by it. `arms` is walkTemplate's, which the
- * ninth rule reads.
+ * name, however a control comes by it. `arms` is walkTemplate's, and
+ * `action` what the control does when pressed (actionOf), read against the
+ * names the template declares (localNames); the ninth rule reads both.
  *
  * A control named by its text inside a `<mat-menu>` is left out, since the
  * menu's panel opens for the one trigger that names the item, unless a repeat
@@ -1725,11 +1765,13 @@ function readHeldApart(source, selectors = null) {
   const stamps = [];
   const texts = readOwnTexts(source);
   const fields = readFieldLabels(source, texts);
+  const locals = localNames(source);
   walkTemplate(
     source,
     ({ name, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
       if (selectors?.has(name)) stamps.push({ name, repeated, cases });
       if (!CONTROL_TAGS.has(name) && !CONTROL_ROLE.test(attrs)) return;
+      const action = actionOf(name, attrs, locals);
       const label = bareKeyLabel(attrs);
       if (label) {
         const before = attrs.slice(0, label.index);
@@ -1742,16 +1784,17 @@ function readHeldApart(source, selectors = null) {
           repeated,
           cases,
           arms,
+          action,
         });
         return;
       }
       const field = fields.get(at);
       if (field) {
-        controls.push({ line: field.line, tag: name, key: field.key, via: 'field', repeated, cases, arms });
+        controls.push({ line: field.line, tag: name, key: field.key, via: 'field', repeated, cases, arms, action });
         return;
       }
       const key = texts.get(at);
-      if (key && (!inMenu || repeatedInMenu)) controls.push({ line, tag: name, key, via: 'text', repeated, cases, arms });
+      if (key && (!inMenu || repeatedInMenu)) controls.push({ line, tag: name, key, via: 'text', repeated, cases, arms, action });
     },
     { casesApart: true }
   );
@@ -2063,6 +2106,177 @@ function readOnce(source, componentRepeated, across, menuRepeated) {
 const comparable = (a, b) =>
   (a.via !== 'field' && b.via !== 'field') || (FORM_FIELD_CONTROLS.has(a.tag) && FORM_FIELD_CONTROLS.has(b.tag));
 
+/** The bindings that run when a control is pressed: `(click)` and its `on-click` spelling. */
+const CLICK_BINDINGS = new Set(['(click)', 'on-click']);
+
+/** An event's binding, `(x)` or `on-x`, giving `x`: a control's beside its press (actionOf). */
+const EVENT_BINDING = /^(?:\(([\w.-]+)\)|on-([\w.-]+))$/;
+
+/**
+ * The directives that act when their control is pressed, beside its handler
+ * (CLICK_BINDINGS) and its dialog result (DIALOG_CLOSE), by the name each is
+ * set or bound under (actsOtherwise): a route or an address followed
+ * (`routerLink`, `href`), a menu opened (`matMenuTriggerFor` and
+ * `mat-menu-trigger-for`, the two spellings of MatMenuTrigger's selector, and
+ * `cdkMenuTriggerFor`), the stepper moved (`matStepperNext`,
+ * `matStepperPrevious`, `cdkStepperNext`, `cdkStepperPrevious`), and a text
+ * copied (`cdkCopyToClipboard`).
+ */
+const ACTING_DIRECTIVE =
+  /^(?:routerLink|href|matMenuTriggerFor|mat-menu-trigger-for|cdkMenuTriggerFor|matStepperNext|matStepperPrevious|cdkStepperNext|cdkStepperPrevious|cdkCopyToClipboard)$/;
+
+/**
+ * MatDialogClose in each spelling of its selector, `[mat-dialog-close],
+ * [matDialogClose]`, and of its inputs: a literal closes the dialog with the
+ * attribute's text as its result, the empty text when none is written, and a
+ * binding with its expression's value.
+ */
+const DIALOG_CLOSE = new Set(['mat-dialog-close', 'matDialogClose', '[mat-dialog-close]', '[matDialogClose]']);
+
+/**
+ * The names an `@for` declares for each pass beside its item, which differ
+ * from item to item: `$index`, `$first`, `$last`, `$even`, `$odd`, `$count`,
+ * and a template context's `$implicit`. `$event`, the event itself, and
+ * `$any`, a cast, are none of them.
+ */
+const IMPLICIT_NAMES = new Set(['$index', '$first', '$last', '$even', '$odd', '$count', '$implicit']);
+
+/**
+ * The names a template declares for what a block, a pass or a stamp holds:
+ * an `@for`'s item and the names its `let` gives (`let i = $index, e =
+ * $even`), an `@let`, a `let-` on an `<ng-template>` or a structural
+ * directive's `let`, an `as` alias, and a reference, `#x` or `ref-x`, that
+ * two elements declare. Each may hold one thing in one block and another in
+ * the next. A reference declared once names its one element wherever it can
+ * be read, so two handlers that read it act on one thing. Read by pattern
+ * over the whole template, words of its text included, which can only add
+ * names and so errs toward a pair. For the ninth rule an `@for`'s names,
+ * its item, what its `let` gives and IMPLICIT_NAMES, only err so: only a
+ * control under the `@for` can read them, and each such is the sixth
+ * rule's (readPerItem), so a handler outside it that reads a member of one
+ * of their names is read as saying nothing.
+ */
+function localNames(source) {
+  const masked = maskComments(source);
+  const names = new Set();
+  const patterns = [
+    /@for\s*\(\s*([A-Za-z_$][\w$]*)/g,
+    /\blet[-\s]+([A-Za-z_$][\w$]*)/g,
+    /,\s*([A-Za-z_$][\w$]*)\s*=\s*\$\w+/g,
+    /\bas\s+([A-Za-z_$][\w$]*)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of masked.matchAll(pattern)) names.add(match[1]);
+  }
+  const references = Array.from(masked.matchAll(/(?:^|\s)(?:#|ref-)([A-Za-z_$][\w$]*)/g), (match) => match[1]);
+  for (const name of references) if (references.indexOf(name) !== references.lastIndexOf(name)) names.add(name);
+  return names;
+}
+
+/**
+ * The names an expression reads outside its quoted strings: each identifier
+ * that no `.` or `?.` puts after another, so `remove(v)` reads `remove` and
+ * `v`, and `row.id` reads `row`.
+ */
+function namesRead(expression) {
+  let unquoted = '';
+  scanOutsideQuotes(expression, (i) => {
+    unquoted = unquoted.padEnd(i) + expression[i];
+    return false;
+  });
+  return Array.from(unquoted.matchAll(/(?<![\w$.])(?<!\.\s+)[A-Za-z_$][\w$]*/g), (match) => match[0]);
+}
+
+/**
+ * An expression as actionOf compares it: a trailing `;` dropped, then
+ * unwrapped and its blanks read as one (normalCondition).
+ */
+const normalHandler = (expression) => normalCondition(expression.trim().replace(/;\s*$/, ''));
+
+/**
+ * Whether an attribute makes its control act on a press some other way than
+ * its handler and its dialog result do (actionOf): a directive that acts
+ * (ACTING_DIRECTIVE), set, or bound under its brackets, a `bind-` or an
+ * `attr.`, so `href`, `[attr.href]` and `bind-href` are one; or a `type`
+ * other than `button`, in any case, which submits or resets its form. A
+ * bound `type` is read by its string (STRING_LITERAL), and one that is no
+ * string acts, since what it holds is not read. A two-way binding, `[(x)]`
+ * or `bindon-x`, acts too: it sets what it binds when its control says so.
+ */
+function actsOtherwise(name, value) {
+  const bound = /^\[([^\]]+)\]$/.exec(name)?.[1] ?? /^bind-(.+)$/.exec(name)?.[1];
+  if (/^\(.+\)$/.test(bound ?? '') || name.startsWith('bindon-')) return true;
+  const set = (bound ?? name).replace(/^attr\./, '');
+  if (set !== 'type') return ACTING_DIRECTIVE.test(set);
+  const type =
+    bound === undefined ? (value ?? '') : STRING_LITERAL.exec((value ?? '').trim())?.slice(1).find((text) => text !== undefined);
+  return type === undefined || !/^button$/i.test(type.trim());
+}
+
+/**
+ * What a control does when it is pressed, as far as its own attributes say:
+ * `{ click, close }`, `click` its handler (CLICK_BINDINGS) as normalHandler
+ * reads it, and `close` the result it closes its dialog with through
+ * MatDialogClose (DIALOG_CLOSE), each null when it has none. A result is a
+ * literal's text, quoted, or a bound expression, a bound string reading as
+ * the literal of its text, so `mat-dialog-close` and `[mat-dialog-close]="''"`
+ * close with one result. Null when it has neither, or when what it does is
+ * not read: a handler or a result that reads a name the template declares
+ * (`locals`, localNames, or IMPLICIT_NAMES), which acts on what that name
+ * holds in its own block, an interpolated result, or a binding written twice.
+ * Null too when it acts some other way as well, so that two which share a
+ * handler and act apart are not read as one: a directive, a `type` or a
+ * two-way binding that acts (actsOtherwise), or another event
+ * (EVENT_BINDING) whose handler reads otherwise than its press's, a
+ * `(keydown.enter)` that runs its `(click)`'s handler doing what a press
+ * does. Null for every control but a `button`, an `a` and a native element
+ * that a `role` alone makes one (CONTROL_ROLE), since each other acts on a
+ * press by itself (`tag`, CONTROL_TAGS): a field on its value, a checkbox, a
+ * toggle, a radio button or a chip on its own state, a datepicker's toggle
+ * on its picker, and a component, a tag with a hyphen, on what its host
+ * listens for.
+ */
+function actionOf(tag, attrs, locals) {
+  if (tag !== 'a' && tag !== 'button' && (CONTROL_TAGS.has(tag) || tag.includes('-'))) return null;
+  let click = null;
+  let close = null;
+  const declares = (expression) => namesRead(expression).some((name) => locals.has(name) || IMPLICIT_NAMES.has(name));
+  const events = [];
+  for (const { name, value } of attributesOf(attrs)) {
+    if (CLICK_BINDINGS.has(name)) {
+      if (click !== null || value === undefined || declares(value)) return null;
+      click = normalHandler(value);
+    } else if (DIALOG_CLOSE.has(name)) {
+      if (close !== null) return null;
+      if (!name.startsWith('[')) {
+        if (value?.includes('{{')) return null;
+        close = JSON.stringify(value ?? '');
+        continue;
+      }
+      if (value === undefined || declares(value)) return null;
+      const literal = STRING_LITERAL.exec(value.trim());
+      close = literal ? JSON.stringify(literal[1] ?? literal[2] ?? literal[3]) : normalCondition(value);
+    } else if (EVENT_BINDING.test(name)) {
+      if (value === undefined || declares(value)) return null;
+      events.push(normalHandler(value));
+    } else if (actsOtherwise(name, value)) {
+      return null;
+    }
+  }
+  if (events.some((handler) => handler !== click)) return null;
+  return click === null && close === null ? null : { click, close };
+}
+
+/**
+ * Whether two controls are one action offered twice (actionOf): both say
+ * what they do, and it reads alike, handler and dialog result. A handler on
+ * one side only, or a dialog closed by one side only, is two actions.
+ */
+function oneAction(a, b) {
+  if (!a.action || !b.action) return false;
+  return a.action.click === b.action.click && a.action.close === b.action.close;
+}
+
 /**
  * The ninth rule over one template: each control named by its `aria-label`
  * with a bare key (bareKeyLabel) or by its own text of bare keys
@@ -2072,7 +2286,9 @@ const comparable = (a, b) =>
  * side by side, however each comes by it. Two controls render
  * beside each other unless they sit in different arms of one `@if` chain,
  * one switch or one stepper, or under two `@if`s whose conditions exclude
- * each other (exclusiveArms). A control the sixth rule reads as stamped once
+ * each other (exclusiveArms); and two that are one action offered twice,
+ * ending in one handler or closing their dialog with one result, are no
+ * pair (oneAction). A control the sixth rule reads as stamped once
  * per item is its, not this rule's (readPerItem, with `componentRepeated`
  * and `across` as scanItemlessLabels takes them), and a "More actions"
  * trigger the fourth rule reports is its (`menuRepeated` being that rule's
@@ -2092,7 +2308,8 @@ export function scanSiblingLabels(source, componentRepeated = false, across = nu
         other !== control &&
         keysOf(other.key).some((key) => keys.has(key)) &&
         comparable(control, other) &&
-        !exclusiveArms(control.arms, other.arms)
+        !exclusiveArms(control.arms, other.arms) &&
+        !oneAction(control, other)
     );
     if (beside.length > 0) {
       hits.push({
@@ -3531,6 +3748,8 @@ function run() {
           `own item, or in two steps of one stepper or two tabs of one tab group,\n` +
           `never show together and may share a name; each item of an @for\n` +
           `renders its own case of a switch on it, so two cards show two cases at once.\n` +
+          `Two that do one thing, ending in one handler or closing the dialog with one\n` +
+          `result, as a dialog's header ✕ and its footer Close do, may share it too.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -4284,6 +4503,7 @@ function selfTest() {
     ]
   );
 
+  // --- the per-item rule: must not hit (the load-bearing half) ---
   check(
     'a parameterised key names its item, the upload area\'s photo arrows',
     itemlessLines(`@for (file of files(); track file) {\n  <button [attr.aria-label]="${ITEMLESS_MODEL}">x</button>\n}`),
@@ -6602,6 +6822,90 @@ function selfTest() {
     ['mat-step', 'mat-tab'].map((tag) => siblingLines(`<${tag}>\n  ${BACK}\n</${tag}>\n<${tag}>\n  ${BACK}\n</${tag}>`)),
     [[2, 5], [2, 5]]
   );
+  const HEADER_X = (binding) => `<button mat-icon-button ${binding} [attr.aria-label]="'common.close' | translate">x</button>`;
+  const FOOTER_CLOSE = (binding) => `<button mat-button ${binding}>{{ 'common.close' | translate }}</button>`;
+  check(
+    'a header ✕ and a footer Close under one name that do two things are a pair: two handlers that differ, a handler on one side only, mat-dialog-close on one side only, beside a handler or beside nothing, and two dialog results',
+    [
+      ['(click)="close()"', '(click)="cancel()"'],
+      ['(click)="close()"', 'type="button"'],
+      ['mat-dialog-close', 'type="button"'],
+      ['mat-dialog-close', '(click)="close()"'],
+      ['(click)="save()" mat-dialog-close', '(click)="save()"'],
+      ['[mat-dialog-close]="true"', '[mat-dialog-close]="false"'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+    ]
+  );
+  const CHOOSE_V = (close) => `<button mat-button ${close}>{{ 'common.choose' | translate }}</button>`;
+  check('a dialog result bound to a name two blocks declare apart, or written into its attribute through an interpolation, is not read: two such Chooses are a pair', [CHOOSE_V('[mat-dialog-close]="v"'), CHOOSE_V('mat-dialog-close="{{ v }}"')].map((choose) => siblingLines(`@if (a(); as v) {\n  ${choose}\n}\n@if (b(); as v) {\n  ${choose}\n}`)), [[2, 5], [2, 5]]);
+  check('a press or a dialog result written twice is not read, whichever binding comes first: beside one that runs the first or the last, or closes with it, a pair', [['(click)="close()" (click)="save()"', '(click)="close()"'], ['(click)="save()" (click)="close()"', '(click)="close()"'], ['mat-dialog-close [mat-dialog-close]="saved()"', 'mat-dialog-close'], ['[mat-dialog-close]="saved()" mat-dialog-close', 'mat-dialog-close']].map(([twice, once]) => siblingLines(`${HEADER_X(twice)}\n${FOOTER_CLOSE(once)}`)), Array.from({ length: 4 }, () => [1, 2]));
+  const RETRY_RUNS = (handler) => `<button mat-button (click)="${handler}">{{ 'common.retry' | translate }}</button>`;
+  check('a handler outside every @for that reads a member named as an @for\'s item, as a name its let gives or as one it declares for each pass is read as saying nothing, which errs toward a pair: only a control under the @for could read the @for\'s names, and every such control is the per-item rule\'s', [['@for (item of items(); track item) {\n  <p>{{ item }}</p>\n}\n', 'item()'], ['@for (r of rows(); track r; let i = $index, e = $even) {\n  <p>{{ i }}</p>\n}\n', 'load(e)'], ['', 'load($index)']].map(([loop, handler]) => siblingLines(`${loop}${RETRY_RUNS(handler)}\n${RETRY_RUNS(handler)}`)), [[4, 5], [4, 5], [1, 2]]);
+  const MORE_WITH = (binding) =>
+    `<button mat-icon-button ${binding} (click)="$event.stopPropagation()" [attr.aria-label]="'common.moreActions' | translate">x</button>`;
+  const VIEW_WITH = (binding) => `<a mat-button ${binding} (click)="dismiss()">{{ 'common.view' | translate }}</a>`;
+  const TRACKED_WITH = (binding) => `<button mat-button ${binding} (click)="track()">{{ 'common.continue' | translate }}</button>`;
+  const PRESSED = (tag, binding, key = 'common.select') =>
+    `<${tag} ${binding} (click)="track()" [attr.aria-label]="'${key}' | translate"></${tag.split(' ')[0]}>`;
+  check(
+    'two controls under one name that share one handler and act apart some other way are a pair: a page\'s menu and an editor\'s in each spelling of the trigger, two routes, two addresses, a dialog closed on two routes, the stepper moved, a copy, a submit, a reset, a bound type that is not read, another event\'s handler, a button bound two ways, and controls that act on a press by themselves, two toggles on two form controls, two checkboxes, two radio buttons, two button toggles, two chips, two selects, a datepicker\'s toggles for two pickers and two components a role makes buttons, beside which an element a role alone makes a control and a footer Close under one handler are one action',
+    [
+      [MORE_WITH('[matMenuTriggerFor]="pageMenu"'), MORE_WITH('[matMenuTriggerFor]="editorMenu"')],
+      [MORE_WITH('[mat-menu-trigger-for]="pageMenu"'), MORE_WITH('mat-menu-trigger-for')],
+      [MORE_WITH('[cdkMenuTriggerFor]="pageMenu"'), MORE_WITH('bind-cdkMenuTriggerFor="editorMenu"')],
+      [VIEW_WITH('routerLink="/budgets"'), VIEW_WITH('routerLink="/goals"')],
+      [VIEW_WITH(`[routerLink]="['/budgets']"`), VIEW_WITH('bind-routerLink="goalsLink"')],
+      [VIEW_WITH('href="/budgets"'), VIEW_WITH('[attr.href]="goalsLink"')],
+      [VIEW_WITH('[href]="budgetsLink"'), VIEW_WITH('bind-attr.href="goalsLink"')],
+      [VIEW_WITH('mat-dialog-close routerLink="/budgets"'), VIEW_WITH('mat-dialog-close routerLink="/goals"')],
+      [TRACKED_WITH('matStepperPrevious'), TRACKED_WITH('type="submit"')],
+      [TRACKED_WITH('matStepperNext'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('cdkStepperNext'), TRACKED_WITH('cdkStepperPrevious')],
+      [TRACKED_WITH('[cdkCopyToClipboard]="iban()"'), TRACKED_WITH('type="RESET"')],
+      [TRACKED_WITH(`[type]="'submit'"`), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('[attr.type]="kind()"'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('(keydown.enter)="save()"'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('on-focus="prefetch()"'), TRACKED_WITH('type="button"')],
+      [PRESSED('button type="button"', '[(appPressed)]="alerts"'), PRESSED('button type="button"', 'bindon-appPressed="recap"')],
+      [PRESSED('button type="button"', '[(appPressed)]="alerts"'), PRESSED('button type="button"', '')],
+      [PRESSED('mat-slide-toggle', 'formControlName="alerts"'), PRESSED('mat-slide-toggle', 'formControlName="recap"')],
+      [PRESSED('mat-checkbox', '[formControl]="alerts"'), PRESSED('mat-checkbox', '[formControl]="recap"')],
+      [PRESSED('mat-radio-button', 'value="month"'), PRESSED('mat-radio-button', 'value="year"')],
+      [PRESSED('mat-button-toggle', 'value="month"'), PRESSED('mat-button-toggle', 'value="year"')],
+      [PRESSED('mat-chip-option', 'value="food"'), PRESSED('mat-chip-option', 'value="rent"')],
+      [PRESSED('mat-select', '[formControl]="from"'), PRESSED('mat-select', '[formControl]="to"')],
+      [PRESSED('mat-datepicker-toggle', '[for]="from"', 'common.openCalendar'), PRESSED('mat-datepicker-toggle', '[for]="to"', 'common.openCalendar')],
+      [PRESSED('app-tile role="button" tabindex="0"', 'kind="budgets"', 'common.view'), `${PRESSED('app-tile role="button" tabindex="0"', 'kind="goals"', 'common.view')}\n${PRESSED('div role="button" tabindex="0"', 'id="dismiss"', 'common.close')}\n${FOOTER_CLOSE('(click)="track()"')}`],
+    ].map(([first, second]) => siblingLines(`${first}\n${second}`)),
+    Array.from({ length: 26 }, () => [1, 2])
+  );
+  const REMOVE_V = `<button (click)="remove(v)" [attr.aria-label]="'common.remove' | translate">x</button>`;
+  const OPEN_PICKER = `<button mat-icon-button type="button" (click)="picker.open()" [attr.aria-label]="'common.openCalendar' | translate">x</button>`;
+  const OPEN_RANGE = OPEN_PICKER.replace('picker.open()', 'range.open()').replace('common.openCalendar', 'common.openRange');
+  check(
+    'one handler that reads a name two blocks declare apart, an as alias, an @let, a let- on an ng-template or a reference in either spelling, acts on two things: a pair; a reference declared once names one element wherever it is read, so one range picker opened from two places is not',
+    [
+      `@if (a(); as v) {\n  ${REMOVE_V}\n}\n@if (b(); as v) {\n  ${REMOVE_V}\n}`,
+      `@if (x()) {\n  @let v = a();\n  ${REMOVE_V}\n}\n@if (y()) {\n  @let v = b();\n  ${REMOVE_V}\n}`,
+      `<ng-template #one let-v>${REMOVE_V}</ng-template>\n<ng-template #two let-v>${REMOVE_V}</ng-template>`,
+      `@if (a()) {\n  <mat-datepicker #picker />\n  ${OPEN_PICKER}\n}\n@if (b()) {\n  <mat-datepicker #picker />\n  ${OPEN_PICKER}\n}\n<mat-date-range-picker #range />\n${OPEN_RANGE}\n${OPEN_RANGE}`,
+      `@if (a()) {\n  <mat-datepicker ref-picker></mat-datepicker>\n  ${OPEN_PICKER}\n}\n@if (b()) {\n  <mat-datepicker\n    ref-picker />\n  ${OPEN_PICKER}\n}`,
+    ].map((source) => siblingLines(source)),
+    [
+      [2, 5],
+      [3, 7],
+      [1, 2],
+      [3, 7],
+      [3, 8],
+    ]
+  );
 
   // --- the sibling rule: must not hit ---
   check(
@@ -6694,6 +6998,33 @@ function selfTest() {
     'a stepper or a tab group in a step or a tab: its steps or tabs are apart from each other and from the outer one\'s others',
     [STEPS, TABS].flatMap((outer) => [STEPS, TABS].map((inner) => siblingLines(outer([inner([BACK, BACK]).replaceAll('\n', '\n    '), BACK])))),
     [[], [], [], []]
+  );
+  check(
+    'a header ✕ and a footer Close that end in one handler, or both close the dialog with one result, are one action offered twice, in each spelling: a dialog\'s two ways out',
+    [
+      ['(click)="close()"', '(click)="close()"'],
+      ['(click)="close()"', 'on-click="close()"'],
+      ['(click)="close()"', '(click)=" (close());  "'],
+      ['(click)="close($event)"', '(click)="close($event)"'],
+      ['mat-dialog-close', 'mat-dialog-close'],
+      ['mat-dialog-close', 'matDialogClose'],
+      ['mat-dialog-close=""', `[mat-dialog-close]="''"`],
+      ['[mat-dialog-close]="true"', '[matDialogClose]="true"'],
+      ['(click)="save()" mat-dialog-close', 'mat-dialog-close (click)="save()"'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [[], [], [], [], [], [], [], [], []]
+  );
+  check(
+    'what acts on no press of its own leaves one action offered twice: a type of button in any case or bound, a key that runs the press\'s own handler in either spelling, a link\'s active class, a tooltip',
+    [
+      ['(click)="close()" type="button"', 'type="BUTTON" (click)="close()"'],
+      ['(click)="close()"', `[type]="'button'" (click)="close()"`],
+      ['(click)="close()" (keydown.enter)="close()"', '(click)="close()"'],
+      ['on-keydown.space="close();" (click)="close()"', '(click)="close()"'],
+      ['(click)="close()" routerLinkActive="active"', '(click)="close()" [matTooltip]="hint"'],
+      ['mat-dialog-close type="button"', 'mat-dialog-close'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [[], [], [], [], [], []]
   );
   check(
     'one repeated control is the per-item rule\'s, not this one\'s',
