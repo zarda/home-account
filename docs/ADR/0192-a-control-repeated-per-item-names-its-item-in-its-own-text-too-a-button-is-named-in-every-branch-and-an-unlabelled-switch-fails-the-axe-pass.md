@@ -471,7 +471,7 @@ manager's unnamed toggle group, recorded in
 and the sign-in page with no heading, recorded in
 [0194](0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md).
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 Emulators only (Auth, Firestore and Storage), started from the data run 1
 left once its fixes were read again, as the seeded Alex, still signed in

@@ -436,7 +436,7 @@ production build's selector lists, and the nineteen safelisted aliases are
 held by `theme-aliases.spec.ts` in Karma, from the same Tailwind config the
 development server used.
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 The same venue at 26.11.186: the emulators only, on the data run 1 left,
 served by `ng serve` from this branch's checkout with the bundle naming

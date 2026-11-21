@@ -358,7 +358,7 @@ before Undo and has no finding about it.
 were elsewhere and are recorded in 0196 and
 [0194](0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md).
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 The second run drove version 26.11.186, every fix since run 1 in, in the
 same venue: emulators only (Auth, Firestore and Storage), started from the

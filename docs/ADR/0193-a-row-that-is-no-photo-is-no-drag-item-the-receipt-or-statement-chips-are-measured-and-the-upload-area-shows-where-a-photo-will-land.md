@@ -443,7 +443,7 @@ and
 [0196](0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)
 record them.
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 Emulators only, as Alex, on run 1's data loaded back into them, served from
 this branch's checkout at

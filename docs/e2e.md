@@ -2114,7 +2114,7 @@ records the first four defects and
 the fifth, and each of ADRs 0192 to 0197 records what the run read of its
 own screens.
 
-A second run of journeys 121 to 124, on 2026-11-21, drove the branch at
+A second run of journeys 121 to 124, on 2026-11-20, drove the branch at
 26.11.186, at *docs: the records and references follow the last fixes*, in
 this venue, served from that branch's own checkout, with the functions
 emulator left out and the bundle naming `demo-home-account` only. The
@@ -2901,6 +2901,8 @@ removes the first, and the second is deleted here. Both are gitignored.
 | 116 | Sentences end in the reader's stop (emulators) | A Japanese reader's date sentences joined by 。 on a real review card and on the form's scan flag and its tooltip, read through the provider's real prompt answered from the page, the keep button named first by the words it shows, and focus back on the menu's button once the form its entry opened is cancelled | `116-card-keep-date-ja.png`, `116-form-verify-tooltip-ja.png` |
 | 117 | Totals read by where their figures are printed (emulators, diagnostic-grade) | A coupon, round cash, an unmarked change and a bare total over its parts each reach a real review card as the total with the scan's flag on the amount, in three languages; a spaced sign and a subtotal with its tax reach it unflagged; and the flag stands clear of the figure it asks about | `117-coupon-flag.png`, `117-round-cash.png`, `117-spaced-sign.png` |
 | 118 | Dates that take no price, a total with no mark, asides and a code-only receipt (emulators, diagnostic-grade) | A date printed after a spaced price, wrapped onto two lines or year first with two digits leaves the total its own; a total printed with no currency mark reaches a real review card as the total, asked about; a lost parenthesis and a refund printed as an aside ask about the type; a model that reads the cash on a receipt with a code and no sign is disputed; and a lone card is shown whole at phone width | `118-bare-total.png`, `118-aside-type.png`, `118-lone-card.png` |
+| 119 | Review sentences that name where a grade came from (emulators) | The review card's category dot naming what graded the category — the file, the reviewer, memory, a backup — and quoting no percentage for them, with an unsourced answer saying so, on a real review card in three languages | `119-file-and-unresolved.png` |
+| 120 | The reader's language, late: a sort, a filter date, an open calendar and a tab link (emulators) | Descriptions sorted as the account's language orders them and again after a switch, From refused with a reason a reader can see and hear, an open calendar's close button in the new language, and a budgets tab link followed while the page is open | `120-sort-tc.png`, `120-from-refused.png` |
 | 121 | Names per item and per sibling, holding the words they show (emulators) | Controls stamped once per item and siblings that show together each named by their item or by what they act on, holding the words they show, on real goal cards, a real review card, import record, insight cards and receipt manager, the dashboard and the AI page, in three languages; the save box's caption on its pill in four palettes; and focus on the checked toggle after a real Enter clears the period chip | `121-goals-1024.png`, `121-review-names.png`, `121-ai-names.png`, `121-save-caption.png`, `121-thumbnails.png` |
 | 122 | The upload area: a CSV that holds still, a slot where a photo will land, and measured chips (emulators) | A CSV's row unmoved while a photo is held past it and a real pointer's drag, the empty slot and the lifted row as a browser paints them in four palettes and at two widths, the handle's and arrows' targets, and the receipt-or-statement chips scored in four palettes, a second press keeping the pick | `122-mid-drag.png`, `122-real-drag.png`, `122-phone-drag.png`, `122-chips.png` |
 | 123 | A focus indicator inside every button, focus and Undo after a delete, and a quiet dashboard (emulators) | Material's indicator inside eleven kinds of button after a real Tab, scored in four palettes; a row deleted by real keys and a real swipe leaving at once with focus on the row now in its place, its notice above a real bottom bar, and Undo bringing it back; the delete made real when the window ends, on leaving and before a sign-out, with no request for an emptied receipt slot; and a real Firestore shutdown under the dashboard reaching no global handler | `123-indicator-fab.png`, `123-deleted-notice.png`, `123-phone-notice.png`, `123-swipe-drawer.png` |
@@ -15371,7 +15373,13 @@ on the review card; 118 how the parser reads a date (`readDate`,
 `yearLastRuns`, `takesInMoney`), a total with no currency mark
 (`unmarkedTotal`), an aside (`isAside`, `signPatterns`) or a direction
 beside one, how the device lane disputes a model on a receipt that prints a
-code and no sign (`printsACodeAndNoSign`), or the review list's fold; 121 a
+code and no sign (`printsACodeAndNoSign`), or the review list's fold; 119 a
+review sentence's grade source (`CategorySuggestionComponent.confidenceTooltip`,
+a row's `categorySource`, `applyCategorizations`); 120 the description sort's
+collation (`LocaleFormatService.compare`), a filter date's refusal
+(`.date-error`, `matDatepickerParse`), an open calendar's close label
+(`relabel-open-calendar.directive.ts`, `AppDatepickerIntl`) or a budgets tab
+link (`BudgetsComponent.followTabLink`); 121 a
 name that holds its item or what it acts on — a goal's, an import record's,
 an insight card's or a dashboard link's, the review card's row actions
 (`splitLabel`, `mergeLabel`, `removeLabel`), a receipt thumbnail's alt

@@ -773,7 +773,7 @@ Known gaps, says what their targets are); and after Continue, Material moves
 focus to the import's Review step header, whose focus state layer reads as a
 grey block in dark.
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 The second run drove version 26.11.186, every fix since run 1 in, in the
 same venue: emulators only (Auth, Firestore and Storage), started from the

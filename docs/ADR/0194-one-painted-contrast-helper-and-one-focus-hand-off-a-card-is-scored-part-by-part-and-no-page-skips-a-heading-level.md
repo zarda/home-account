@@ -521,7 +521,7 @@ The four other defects the run met are names, recorded in
 the run's reading of the stylesheet is in
 [0195](0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md).
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 On the emulators only, on the data run 1 left, served from this branch's
 checkout at 26.11.186 with the bundle naming `demo-home-account` alone, as

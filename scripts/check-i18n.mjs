@@ -124,7 +124,7 @@
  *
  *   - `<mat-icon>` bodies are skipped whole. A Material ligature is markup,
  *     not prose, and `error_outline` or `arrow_drop_down` is two `[A-Za-z]{2,}`
- *     runs — 411 of them across 86 templates, which is this rule's entire
+ *     runs — hundreds of them across the templates, which is this rule's entire
  *     false-positive surface. Skipping them needs a tag-name notion no other
  *     script under scripts/ has, and that cost is what buys the rule.
  *   - `{{ … }}` bodies are BLANKED, not skipped. A node is routinely mixed
