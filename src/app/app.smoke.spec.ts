@@ -947,6 +947,10 @@ describe('App routes (emulator smoke test)', () => {
         // taller than the band axe can score, by its padding.
         await expectPage('/import/file', 'import.title', undefined, 'app-import-wizard');
         await expectNoAxeViolationsInView('/import/file', 'app-file-dropzone .dropzone-content');
+        const importBack = harness.routeNativeElement?.querySelector('.wizard-header .back-button');
+        expect(importBack ? accessibleName(importBack) : null)
+          .withContext("the import header's Back, named by the key that says where it goes, as no catalog is served there")
+          .toBe('import.backToTransactions');
         // A signed-in account with no household lands on the setup. The
         // household listeners the page opens close when it is left, and it is
         // left here, well before the app is deleted below: a listener still

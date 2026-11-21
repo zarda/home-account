@@ -49,6 +49,8 @@ import {
   withTheme,
   provideNoMotion,
   catalogTranslator,
+  accessibleName,
+  holdsShownWords,
   createTranslationStub,
   echoKey,
   echoTranslation,
@@ -3529,6 +3531,44 @@ describe('ImportWizardComponent', () => {
       realFixture.detectChanges();
 
       expect(back()!.disabled).toBeTrue();
+    });
+
+    describe('the header Back and a step\'s Back, in the words a reader sees', () => {
+      const host = () => realFixture.nativeElement as HTMLElement;
+      const shownBy = (control: Element): string =>
+        control.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+      /** The wizard in `locale`'s words, on the review step, the stepper free to jump to it as the camera's hand-off has it. */
+      function reviewIn(locale: 'en' | 'ja' | 'tc'): void {
+        const translations = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        translations.currentLocale.set(locale);
+        translations.translationsVersion.update(version => version + 1);
+        const stepper = realFixture.componentInstance.stepper;
+        stepper.linear = false;
+        stepper.selectedIndex = 2;
+        realFixture.detectChanges();
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`names the header Back by where it goes and a step's Back by the words it shows, the two apart, in ${locale}`, () => {
+          reviewIn(locale);
+          const header = host().querySelector<HTMLButtonElement>('.wizard-header .back-button');
+          const step = host().querySelector<HTMLButtonElement>('.review-step .step-actions button:not(.action-button)');
+          expect(header && step).withContext("the header Back and the review step's Back").toBeTruthy();
+          if (!header || !step) return;
+          expect(realFixture.componentInstance.stepper.selectedIndex).withContext('the review step is shown').toBe(2);
+          const headerName = accessibleName(header);
+          const stepName = accessibleName(step);
+          const shown = shownBy(step);
+          expect(shown).withContext("the step's Back shows the catalog's word").toBe(catalogTranslator(locale)('common.back'));
+          expect(holdsShownWords(stepName, shown, locale)).withContext(`"${stepName}" holds "${shown}" whole`).toBeTrue();
+          expect(headerName).withContext("the header Back reads apart from the step's, both on screen at once").not.toBe(stepName);
+          expect(headerName)
+            .withContext('the header Back, which leaves for the transactions page, says where it goes')
+            .toBe(catalogTranslator(locale, { strict: true })('import.backToTransactions'));
+        });
+      }
     });
 
     // The upload step is finished once a file is chosen, and the wizard keeps
