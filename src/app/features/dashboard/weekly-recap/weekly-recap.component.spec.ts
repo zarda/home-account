@@ -17,6 +17,8 @@ import { RecapFigures } from '../../../core/utils/weekly-recap.utils';
 import { DateWindow, addDays } from '../../../core/utils/transaction-date.utils';
 import { BudgetAlert, Category, RecurringOccurrence } from '../../../models';
 import {
+  accessibleName,
+  catalogTranslator,
   headingOutline,
   paintedBackground,
   paintedColor,
@@ -442,6 +444,30 @@ describe('WeeklyRecapComponent', () => {
     // storage, so one running before the write would re-book what it retires.
     expect(reminders.sweep).toHaveBeenCalledTimes(1);
     expect(recap.dismiss).toHaveBeenCalledBefore(reminders.sweep);
+  });
+
+  describe('the dismissal, in the words a reader sees', () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the dismissal by the week it puts away, apart from the budget alert's, in ${locale}`, () => {
+        const say = catalogTranslator(locale);
+        const words = (key: string): string => {
+          const text = say(key);
+          expect(text).withContext(`${locale} holds ${key}`).not.toBe(key);
+          return text;
+        };
+        translation.t.and.callFake(say);
+        render();
+
+        const dismissal = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.recap-dismiss');
+        expect(dismissal).withContext("the recap's dismissal").toBeTruthy();
+        if (!dismissal) return;
+        const name = accessibleName(dismissal);
+        expect(name).withContext("the catalog's words for recap.dismiss").toBe(words('recap.dismiss'));
+        expect(name)
+          .withContext("the budget alert's dismissal, which the dashboard shows beside it, reads budget.dismissAlert")
+          .not.toBe(words('budget.dismissAlert'));
+      });
+    }
   });
 
   // Not the up and down deltas: those were already the expense and income

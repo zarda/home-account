@@ -6,6 +6,7 @@ import { BudgetService } from '../../../core/services/budget.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { BudgetAlert } from '../../../models';
+import { accessibleName, catalogTranslator } from '../../../core/services/testing';
 
 describe('BudgetAlertBannerComponent', () => {
   let fixture: ComponentFixture<BudgetAlertBannerComponent>;
@@ -99,5 +100,30 @@ describe('BudgetAlertBannerComponent', () => {
     budgetAlerts.set([exceededAlert]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.alert-banner')).toBeNull();
+  });
+
+  describe('the dismissal, in the words a reader sees', () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the dismissal by the budget alerts it puts away, apart from the weekly recap's, in ${locale}`, () => {
+        const say = catalogTranslator(locale);
+        const words = (key: string): string => {
+          const text = say(key);
+          expect(text).withContext(`${locale} holds ${key}`).not.toBe(key);
+          return text;
+        };
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+        budgetAlerts.set([warningAlert]);
+        fixture.detectChanges();
+
+        const dismissal = fixture.nativeElement.querySelector('button.dismiss-button') as HTMLButtonElement | null;
+        expect(dismissal).withContext("the banner's dismissal").toBeTruthy();
+        if (!dismissal) return;
+        const name = accessibleName(dismissal);
+        expect(name).withContext("the catalog's words for budget.dismissAlert").toBe(words('budget.dismissAlert'));
+        expect(name)
+          .withContext("the weekly recap's dismissal, which the dashboard shows beside it, reads recap.dismiss")
+          .not.toBe(words('recap.dismiss'));
+      });
+    }
   });
 });

@@ -40,6 +40,7 @@ import {
   createUser,
   echoTranslation,
   headingOutline,
+  holdsShownWords,
   hoverValue,
   paintedBackground,
   paintedColor,
@@ -243,6 +244,37 @@ describe('TransactionListComponent', () => {
         fixture.nativeElement.querySelector('.edge-row mat-spinner').getAttribute('aria-hidden')
       ).toBe('true');
     });
+  });
+
+  describe("the list's Retry, in the words a reader sees", () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names Retry by the list it loads again, holding the word it shows, apart from the totals' Retry, in ${locale}`, () => {
+        const say = catalogTranslator(locale);
+        const words = (key: string): string => {
+          const text = say(key);
+          expect(text).withContext(`${locale} holds ${key}`).not.toBe(key);
+          return text;
+        };
+        translation.t.and.callFake(say);
+        windowSource.loadError.set('initial');
+        fixture.detectChanges();
+
+        const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").toBeTruthy();
+        if (!retry) return;
+        const shown = retry.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        const name = accessibleName(retry);
+        expect(shown).withContext("Retry shows the catalog's word").toBe(words('common.retry'));
+        expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+        if (locale !== 'ja') {
+          expect(name.startsWith(shown)).withContext(`"${name}" opens with "${shown}", as ${locale} lets the verb lead`).toBeTrue();
+        }
+        expect(name).withContext("the catalog's words for transactions.retryList").toBe(words('transactions.retryList'));
+        expect(name)
+          .withContext("the period totals' Retry, which can stand on the page beside it, reads transactions.retryTotals")
+          .not.toBe(words('transactions.retryTotals'));
+      });
+    }
   });
 
   describe('empty state CTA', () => {

@@ -34,7 +34,10 @@ import { Category, Transaction, TransactionFilters, User } from '../../models';
 import { TypeTotals } from '../../core/utils/transaction-aggregation.utils';
 import {
   FakeNotice,
+  accessibleName,
   catalogTranslationStub,
+  catalogTranslator,
+  holdsShownWords,
   createTransaction,
   createCategory,
   createTranslationStub,
@@ -1575,6 +1578,34 @@ describe('TransactionsComponent, through its own template', () => {
         expect(announcer().announce).not.toHaveBeenCalled();
         expect(document.activeElement).not.toBe(totalsLine());
       });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`names Retry by the totals it loads again, holding the word it shows, apart from the list's Retry, in ${locale}`, () => {
+          const say = catalogTranslator(locale);
+          const words = (key: string): string => {
+            const text = say(key);
+            expect(text).withContext(`${locale} holds ${key}`).not.toBe(key);
+            return text;
+          };
+          TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+          renderUnavailable();
+
+          const retry = retryButton();
+          expect(retry).withContext("the totals' Retry").toBeTruthy();
+          if (!retry) return;
+          const shown = (retry.querySelector('.mdc-button__label') ?? retry).textContent?.replace(/\s+/g, ' ').trim() ?? '';
+          const name = accessibleName(retry);
+          expect(shown).withContext("Retry shows the catalog's word").toBe(words('common.retry'));
+          expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+          if (locale !== 'ja') {
+            expect(name.startsWith(shown)).withContext(`"${name}" opens with "${shown}", as ${locale} lets the verb lead`).toBeTrue();
+          }
+          expect(name).withContext("the catalog's words for transactions.retryTotals").toBe(words('transactions.retryTotals'));
+          expect(name)
+            .withContext("the list's Retry, which can stand on the page beside it, reads transactions.retryList")
+            .not.toBe(words('transactions.retryList'));
+        });
+      }
     });
   }
 
