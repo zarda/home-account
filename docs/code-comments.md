@@ -149,7 +149,7 @@ scope under it).
 | Command | What it does |
 |---|---|
 | `node scripts/check-comments.mjs` | Lists every comment the rule refuses as `path:line kind`, and fails when there is one |
-| `--added <rev>` | Fails only on a comment that touches a line added since `git merge-base <rev> HEAD`, on any of its lines, staged and unstaged changes included; an untracked file in scope counts as wholly added. Reading from the merge base, not from `rev`, means a line `rev` changed later is never taken for the branch's |
+| `--added <rev>` | Fails only on the branch's own comments: one that touches a line added since `git merge-base <rev> HEAD`, on any of its lines, staged and unstaged changes included, and that the merge base's copy of its file (read with `git show`, a renamed file's from the path the diff renames it from) did not already hold. Comments are compared by their text, each line trimmed, and counted: of the copies of one text on added lines, as many pass as the base held beyond the copies still on unchanged lines, and the later ones fail. So a comment the base's file already holds is old wherever the diff puts it, re-aligned beside new code, re-indented, or beside code that changed, while a new or changed text, and an extra copy of an old one, is the branch's. The text alone is compared, not the comment's kind or place, so one the branch deletes in one place and writes again elsewhere in the same file passes as moved, a line comment written again as a trailing one and one moved into the file's inline template or styles included; one moved into another file is that file's new comment. An untracked file in scope, or one the merge base does not hold, counts as wholly added. Reading from the merge base, not from `rev`, means a line `rev` changed later is never taken for the branch's. The summary counts the old comments it passed |
 | `--report [paths]` | One JSON line per block of refused comments: file, line range, kind, text, the constraint words it holds (must, never, do not, before, after, an ADR, an issue, a `docs/` path), the declaration around it, the declaration directly below it, and for a template or stylesheet its component class's file |
 | `--to-jsdoc [paths]` | A `//` run standing directly above a module- or class-level declaration becomes that declaration's JSDoc, merged into the one it has (before its tags). A directive or house marker in the run stays a line comment directly above the declaration, under the JSDoc built; a run of directives alone is left alone. A run apart from its declaration by a blank line, or inside a function body, is left too |
 | `--write [paths]` | Deletes every refused comment but a directive missing its reason, by its range: a line holding only comments goes whole, a trailing comment goes with the blanks before it, an inline one leaves a space only where two words would meet. Blank lines change only where something was deleted: two or more become one, and one left after an opener, before a closer or at either end of the file goes |
@@ -167,9 +167,21 @@ no declaration).
 
 `npm run comments:check` runs the self-test and then `--added origin/main`. While
 the tree still holds the comments that predate the rule, that is the form every
-commit is checked with: a branch's own lines carry no comment. Once the tree is
-swept, the script drops `--added` and CI runs it over the whole tree, right after
-Lint.
+commit is checked with: a branch's own comments are refused, and an old one does
+not become the branch's just because git's diff reads its line as added. The diff
+decides that by how it aligns the two texts, not by what the branch wrote: git's
+default diff has read untouched `// --- … ---` markers in
+`scripts/check-icon-labels.mjs` as deleted and added again beside new cases, and
+a re-indented comment, or one beside code that changed, sits on an added line
+under every diff. So `--added` counts each comment against the base's copy of
+its file wherever the diff puts it. It compares the text alone, not the
+comment's kind or place, so a comment the branch moves within its file passes as
+old, written again as a trailing comment or into the file's inline template or
+styles too; moved into another file, it is that file's new comment. Whether an
+old comment beside changed code, or one moved, is still true is the author's to
+judge, as the rule says, since the gate cannot read what a comment says. Once
+the tree is swept, the script drops `--added` and CI runs it over the whole
+tree, right after Lint, so nothing old outlives the sweep.
 
 ## The proof
 
