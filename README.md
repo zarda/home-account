@@ -313,6 +313,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs, in order, the functions worksp
 | [docs/locale-formatting.md](docs/locale-formatting.md) | Dates and numbers in the chosen language: the one formatting chokepoint, named styles over patterns, and what deliberately stays raw |
 | [docs/deploy.md](docs/deploy.md) | What deploys when: the change-gated CI deploys, the manual override, the service account and both secret inventories, a callable's invoker and the Firestore event triggers, the index-deletion policy, and the version scheme |
 | [docs/testing.md](docs/testing.md) | The three test tiers, how each signs in more than one account at once and what the household's functions and ledger contract are proved by instead, when a spec may blank a template and what must then render it, the two house shapes, the shared stubs, and the named coverage exemption |
+| [docs/code-comments.md](docs/code-comments.md) | Comments in code: the rule, what counts as JSDoc, the directives that stay, what is out of scope and why, where a reason is written instead, and the gate's modes and proof |
 | [docs/ADR/](docs/ADR/) | Architecture decision records: why things are the way they are, and what was rejected |
 | [docs/ui-audit/tools/](docs/ui-audit/tools/) | Screenshot harness for before/after evidence on UI PRs |
 
