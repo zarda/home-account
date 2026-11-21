@@ -510,7 +510,8 @@
  * "Close"; and each of the AI page's three provider cards held a remove for
  * its key, all three "Remove". A screen reader moving between them heard one
  * name again and nothing that said which offer it closed or which key it
- * removed. The rule: two controls of one template, each named by an
+ * removed. The rule: two controls of one template, or of two components one
+ * page stamps once, each named by an
  * `aria-label` that is a bare key (bareKeyLabel, a ternary's every branch,
  * nested or not, being its key) or by its own text of bare keys
  * (readOwnTexts), do not share a key when both can render at once, and
@@ -646,9 +647,29 @@
  *     a datepicker's toggle on its picker and a component on what its host
  *     listens for (actionOf). Two "More actions" triggers that each stop
  *     the press from reaching their row and open two menus are a pair.
- *   - **One template.** Which templates share a page is decided at run time,
- *     as the seventh rule says, so the shared dialog header's own *Close*,
- *     beside a dismiss in the form it heads, is not read.
+ *   - **Components stamped once on one page are read together.** A
+ *     template that stamps a component by its selector, outside every
+ *     repeat, puts that component's controls on its own page, and so do the
+ *     components those stamp, to any depth (reachOnce). The dashboard had
+ *     that shape, its budget alert's dismissal and its weekly recap's both
+ *     reading "Close", and so had the transaction page, its totals' Retry
+ *     beside the Retry of the list it stamps. Each template is read as a
+ *     page with what it stamps so, each component bringing the controls its
+ *     own reading leaves it (readOnce), so a component the sixth rule reads
+ *     as repeated brings none. A component's arms are its own, named within
+ *     its place on the page and led by the arms its stamp sits in, so two
+ *     components in the two arms of an `@if…@else` are apart, and a
+ *     condition is read against its own component's only (armsIn). Only
+ *     two controls of two files are read so, two of one file being their
+ *     template's own reading's, and a pair is reported once, on the nearest
+ *     page that stamps both. A handler that only hands the press to its
+ *     stamp, `x.emit()`, runs what the stamp binds to `(x)` or `on-x`, in the
+ *     stamp's template (actionIn): the shared dialog header's close,
+ *     `closed.emit()`, stamped `(closed)="close()"`, is one action with the
+ *     footer Close that runs `close()`, in the note, receipt viewer and
+ *     receipt images dialogs and in the receipt limit dialog's inline
+ *     template. A stamp's handler that reads a name its template declares
+ *     says nothing, as a control's does (outputsOf).
  *
  * What it cannot see: a name built in TypeScript, a limit as the sixth rule
  * states it; two items named by their own text in one menu's panel, which
@@ -658,7 +679,24 @@
  * a form field holding two
  * controls, as a date range does, or none; the spellings bareKeyLabel does not
  * read, among them `common.moreActions` given parameters, which its sentence
- * has no slot for; controls in two templates shown on one page; two
+ * has no slot for; controls that a router outlet, a dialog or an
+ * `NgComponentOutlet` puts on one page, since none stamps a component by its
+ * selector, so each routed page and each dialog is read as a page of its
+ * own; a component whose selector is an attribute or a list of selectors,
+ * which templatesOf does not read, so no page stamps it and its controls are
+ * read in its own template alone, and none is written so today; one
+ * component stamped twice by one page, whose two copies' controls
+ * share a file and are read as one; a control or a component inside an
+ * `<ng-template>`, read once where the template is declared and under the
+ * blocks around the declaration, wherever and however often an outlet
+ * stamps it, which errs toward a hit when no outlet stamps it or one stamps
+ * it only in an arm apart from what stands beside the declaration, and away
+ * from one when two outlets stamp it, its two copies read as one; what a
+ * page projects into a component's
+ * `<ng-content>`, read under the page's blocks and not under the
+ * component's, which errs toward a hit; an emit with an argument, or an
+ * output bound under another name than the one emitted, read as the
+ * component's own handler, which errs toward a hit too; two
  * blocks whose conditions keep them apart in any way but a negation and its
  * operand or one operand strictly equal to two strings, such as `a > 0` and
  * `a <= 0`, `a == 'x'` and `a == 'y'`, or `a === 1` and `a === 2`, or through
@@ -1740,13 +1778,15 @@ function readFieldLabels(source, texts) {
  * One template read for the sixth rule, an `@case` on the `@for`'s own item
  * held apart: each control named by a bare key (`{ line, tag, key, via,
  * repeated, cases, arms, action }`), and, when `selectors` is given, each use
- * of one of them (`{ name, repeated, cases }`). `via` says where the name
- * comes from: `'label'`, its `aria-label`, `line` being the label's own; or
- * `'text'`, its own text (readOwnTexts), `line` being the opening tag's. Both
- * kinds feed the same tally across templates (heldApartAcross): a key is one
- * name, however a control comes by it. `arms` is walkTemplate's, and
- * `action` what the control does when pressed (actionOf), read against the
- * names the template declares (localNames); the ninth rule reads both.
+ * of one of them (`{ name, at, repeated, cases, arms, outputs }`, `outputs`
+ * the handlers it binds to the component's outputs, outputsOf). `via` says
+ * where the name comes from: `'label'`, its `aria-label`, `line` being the
+ * label's own; or `'text'`, its own text (readOwnTexts), `line` being the
+ * opening tag's. Both kinds feed the same tally across templates
+ * (heldApartAcross): a key is one name, however a control comes by it.
+ * `arms` is walkTemplate's, and `action` what the control does when pressed
+ * (actionOf), read against the names the template declares (localNames); the
+ * ninth rule reads both, and a stamp's `arms` and `outputs` too (reachOnce).
  *
  * A control named by its text inside a `<mat-menu>` is left out, since the
  * menu's panel opens for the one trigger that names the item, unless a repeat
@@ -1769,7 +1809,7 @@ function readHeldApart(source, selectors = null) {
   walkTemplate(
     source,
     ({ name, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
-      if (selectors?.has(name)) stamps.push({ name, repeated, cases });
+      if (selectors?.has(name)) stamps.push({ name, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
       if (!CONTROL_TAGS.has(name) && !CONTROL_ROLE.test(attrs)) return;
       const action = actionOf(name, attrs, locals);
       const label = bareKeyLabel(attrs);
@@ -2063,12 +2103,14 @@ function conditionsExclude(x, y) {
 /**
  * Whether two arm ancestries (walkTemplate's `arms`) never render at once:
  * an `@if` arm of one and an `@if` arm of the other whose conditions exclude
- * each other (conditionsExclude), or, at the deepest chain both sit in,
- * different arms. Below a chain where they part, nothing is shared, so that
- * chain is the deepest.
+ * each other (conditionsExclude), both read in one `scope`, or, at the
+ * deepest chain both sit in, different arms. Below a chain where they part,
+ * nothing is shared, so that chain is the deepest. An arm of one template
+ * carries no scope; reachOnce gives each component it reads a scope of its
+ * own, since two components' conditions read two components' members.
  */
 function exclusiveArms(a, b) {
-  if (a.some((x) => b.some((y) => conditionsExclude(x.condition, y.condition)))) return true;
+  if (a.some((x) => b.some((y) => x.scope === y.scope && conditionsExclude(x.condition, y.condition)))) return true;
   const armIn = new Map(b.map(({ chainAt, armAt }) => [chainAt, armAt]));
   for (let i = a.length - 1; i >= 0; i--) {
     const { chainAt, armAt } = a[i];
@@ -2109,7 +2151,7 @@ const comparable = (a, b) =>
 /** The bindings that run when a control is pressed: `(click)` and its `on-click` spelling. */
 const CLICK_BINDINGS = new Set(['(click)', 'on-click']);
 
-/** An event's binding, `(x)` or `on-x`, giving `x`: a control's beside its press (actionOf). */
+/** An event's binding, `(x)` or `on-x`, giving `x`: a control's beside its press (actionOf), a stamp's output (outputsOf). */
 const EVENT_BINDING = /^(?:\(([\w.-]+)\)|on-([\w.-]+))$/;
 
 /**
@@ -2152,9 +2194,10 @@ const IMPLICIT_NAMES = new Set(['$index', '$first', '$last', '$even', '$odd', '$
  * over the whole template, words of its text included, which can only add
  * names and so errs toward a pair. For the ninth rule an `@for`'s names,
  * its item, what its `let` gives and IMPLICIT_NAMES, only err so: only a
- * control under the `@for` can read them, and each such is the sixth
- * rule's (readPerItem), so a handler outside it that reads a member of one
- * of their names is read as saying nothing.
+ * control or a stamp under the `@for` can read them, and each such control
+ * is the sixth rule's (readPerItem) and each such stamp left out
+ * (reachOnce), so a handler outside it that reads a member of one of their
+ * names is read as saying nothing.
  */
 function localNames(source) {
   const masked = maskComments(source);
@@ -2188,6 +2231,14 @@ function namesRead(expression) {
 }
 
 /**
+ * Whether an expression reads a name the template declares (`locals`,
+ * localNames) or one an `@for` declares for each pass (IMPLICIT_NAMES), and
+ * so acts on what that name holds in its own block.
+ */
+const readsDeclared = (expression, locals) =>
+  namesRead(expression).some((name) => locals.has(name) || IMPLICIT_NAMES.has(name));
+
+/**
  * An expression as actionOf compares it: a trailing `;` dropped, then
  * unwrapped and its blanks read as one (normalCondition).
  */
@@ -2215,36 +2266,36 @@ function actsOtherwise(name, value) {
 
 /**
  * What a control does when it is pressed, as far as its own attributes say:
- * `{ click, close }`, `click` its handler (CLICK_BINDINGS) as normalHandler
- * reads it, and `close` the result it closes its dialog with through
- * MatDialogClose (DIALOG_CLOSE), each null when it has none. A result is a
- * literal's text, quoted, or a bound expression, a bound string reading as
- * the literal of its text, so `mat-dialog-close` and `[mat-dialog-close]="''"`
- * close with one result. Null when it has neither, or when what it does is
- * not read: a handler or a result that reads a name the template declares
- * (`locals`, localNames, or IMPLICIT_NAMES), which acts on what that name
- * holds in its own block, an interpolated result, or a binding written twice.
- * Null too when it acts some other way as well, so that two which share a
- * handler and act apart are not read as one: a directive, a `type` or a
- * two-way binding that acts (actsOtherwise), or another event
- * (EVENT_BINDING) whose handler reads otherwise than its press's, a
- * `(keydown.enter)` that runs its `(click)`'s handler doing what a press
- * does. Null for every control but a `button`, an `a` and a native element
- * that a `role` alone makes one (CONTROL_ROLE), since each other acts on a
- * press by itself (`tag`, CONTROL_TAGS): a field on its value, a checkbox, a
- * toggle, a radio button or a chip on its own state, a datepicker's toggle
- * on its picker, and a component, a tag with a hyphen, on what its host
- * listens for.
+ * `{ click, close, closeBound }`, `click` its handler (CLICK_BINDINGS) as
+ * normalHandler reads it, and `close` the result it closes its dialog with
+ * through MatDialogClose (DIALOG_CLOSE), each null when it has none. A result
+ * is a literal's text, quoted, or a bound expression, `closeBound` saying
+ * which, a bound string reading as the literal of its text, so
+ * `mat-dialog-close` and `[mat-dialog-close]="''"` close with one result.
+ * Null when it has neither, or when what it does is not read: a handler or a
+ * result that reads a name the template declares (readsDeclared), which acts
+ * on what that name holds in its own block, an interpolated result, or a
+ * binding written twice. Null too when it acts some other way as well, so
+ * that two which share a handler and act apart are not read as one: a
+ * directive, a `type` or a two-way binding that acts (actsOtherwise), or
+ * another event (EVENT_BINDING) whose handler reads otherwise than its
+ * press's, a `(keydown.enter)` that runs its `(click)`'s handler doing what
+ * a press does. Null for every control but a `button`, an `a` and a native
+ * element that a `role` alone makes one (CONTROL_ROLE), since each other
+ * acts on a press by itself (`tag`, CONTROL_TAGS): a field on its value, a
+ * checkbox, a toggle, a radio button or a chip on its own state, a
+ * datepicker's toggle on its picker, and a component, a tag with a hyphen,
+ * on what its host listens for.
  */
 function actionOf(tag, attrs, locals) {
   if (tag !== 'a' && tag !== 'button' && (CONTROL_TAGS.has(tag) || tag.includes('-'))) return null;
   let click = null;
   let close = null;
-  const declares = (expression) => namesRead(expression).some((name) => locals.has(name) || IMPLICIT_NAMES.has(name));
+  let closeBound = false;
   const events = [];
   for (const { name, value } of attributesOf(attrs)) {
     if (CLICK_BINDINGS.has(name)) {
-      if (click !== null || value === undefined || declares(value)) return null;
+      if (click !== null || value === undefined || readsDeclared(value, locals)) return null;
       click = normalHandler(value);
     } else if (DIALOG_CLOSE.has(name)) {
       if (close !== null) return null;
@@ -2253,18 +2304,38 @@ function actionOf(tag, attrs, locals) {
         close = JSON.stringify(value ?? '');
         continue;
       }
-      if (value === undefined || declares(value)) return null;
+      if (value === undefined || readsDeclared(value, locals)) return null;
       const literal = STRING_LITERAL.exec(value.trim());
+      closeBound = !literal;
       close = literal ? JSON.stringify(literal[1] ?? literal[2] ?? literal[3]) : normalCondition(value);
     } else if (EVENT_BINDING.test(name)) {
-      if (value === undefined || declares(value)) return null;
+      if (value === undefined || readsDeclared(value, locals)) return null;
       events.push(normalHandler(value));
     } else if (actsOtherwise(name, value)) {
       return null;
     }
   }
   if (events.some((handler) => handler !== click)) return null;
-  return click === null && close === null ? null : { click, close };
+  return click === null && close === null ? null : { click, close, closeBound };
+}
+
+/** A handler that only hands the press to its stamp: `x.emit()`, with no argument, giving the output `x`. */
+const EMIT = /^([A-Za-z_$][\w$]*)\.emit\(\s*\)$/;
+
+/**
+ * The handlers a stamp binds to its component's outputs (EVENT_BINDING), as
+ * a Map from each output's name to its handler as normalHandler reads it, or
+ * to null when the handler reads a name the template declares
+ * (readsDeclared), as actionOf reads a control's.
+ */
+function outputsOf(attrs, locals) {
+  const outputs = new Map();
+  for (const { name, value } of attributesOf(attrs)) {
+    const output = EVENT_BINDING.exec(name);
+    if (!output || value === undefined) continue;
+    outputs.set(output[1] ?? output[2], readsDeclared(value, locals) ? null : normalHandler(value));
+  }
+  return outputs;
 }
 
 /**
@@ -3253,12 +3324,16 @@ function acrossOf(apart, key) {
  * not reported twice, and with what the fourth decided (`menuKeys`, the
  * templates repeatedTemplates reads as repeated with no case held apart,
  * read from `templates` when not given), so neither is a "More actions"
- * trigger that rule reports. Returns `{ hits, read }`: each hit as
- * `{ site, tag, key, via, beside }`, `via` where its name comes from and
- * `beside` the lines in its file of the controls it shares a key with, and
- * `read` how many controls rendered once and named by a bare `aria-label` or
- * by their own text of bare keys, or fields by a bare `<mat-label>`, were
- * read (readOnce).
+ * trigger that rule reports. Each template is read alone first, and then
+ * with the components it stamps once (reachOnce). Returns `{ hits, read }`:
+ * each hit of one template as `{ site, tag, key, via, beside }`, `via` where
+ * its name comes from and `beside` the lines in its file of the controls it
+ * shares a key with; each hit across templates as `{ site, tag, key, via,
+ * beside, page }`, `beside` the sites in other files of the controls it
+ * shares a key with on `page`, the template that stamps them; and `read` how
+ * many controls rendered once and named by a bare `aria-label` or by their
+ * own text of bare keys, or fields by a bare `<mat-label>`, were read
+ * (readOnce).
  */
 export function scanSiblingsAcross(templates, { keys, apart, menuKeys = repeatedTemplates(templates) }) {
   const hits = [];
@@ -3278,7 +3353,147 @@ export function scanSiblingsAcross(templates, { keys, apart, menuKeys = repeated
       });
     }
   }
+  hits.push(...reachOnce(templates, { keys, apart, menuKeys }));
   return { hits, read };
+}
+
+/**
+ * How many controls the ninth rule's hits name (scanSiblingsAcross), `{
+ * controls, byText, onPage }`: all, those named by their own text, and those
+ * beside one of another component on their page. Each site is counted once,
+ * though a control has a hit for its own template and one for each page it
+ * stands on beside another's: the shared dialog header's close has one in
+ * each dialog that stamps it.
+ */
+function siblingCounts(hits) {
+  const sites = (kept) => new Set(kept.map((hit) => hit.site)).size;
+  return {
+    controls: sites(hits),
+    byText: sites(hits.filter((hit) => hit.via === 'text')),
+    onPage: sites(hits.filter((hit) => hit.page !== undefined)),
+  };
+}
+
+/**
+ * The arms of one component read on a page, each named within `scope`, the
+ * component's place among the stamps that lead to it, and carrying it, so an
+ * arm of one component never stands in a chain of another's and a condition
+ * is read against those of its own component only (exclusiveArms).
+ */
+const armsIn = (scope, arms) =>
+  arms.map((arm) => ({ ...arm, chainAt: `${scope} ${arm.chainAt}`, armAt: `${scope} ${arm.armAt}`, scope }));
+
+/**
+ * What a control does (actionOf) as a page reads it, its handler and a bound
+ * result named within the scope that runs them, so `close()` in a child and
+ * `close()` in its page are two handlers. A handler that is only `x.emit()`
+ * runs what its stamp binds to `x` (outputsOf), in the stamp's scope, and so
+ * on up `chain`, the stamps from the page down to the control's component,
+ * each `{ scope, outputs }`: a dialog header's close, `closed.emit()`, runs
+ * its dialog's `close()` when the dialog stamps it `(closed)="close()"`. An
+ * emit its stamp does not bind stays the child's own. Null when the control
+ * says nothing, or when a stamp's handler on the way reads a name its
+ * template declares.
+ */
+function actionIn(action, scope, chain) {
+  if (!action) return null;
+  let click = action.click;
+  let runs = scope;
+  for (let level = chain.length - 1; click !== null && level >= 0; level--) {
+    const output = EMIT.exec(click)?.[1];
+    if (output === undefined || !chain[level].outputs.has(output)) break;
+    click = chain[level].outputs.get(output);
+    if (click === null) return null;
+    runs = chain[level].scope;
+  }
+  return {
+    click: click === null ? null : `${runs} ${click}`,
+    close: action.closeBound ? `${scope} ${action.close}` : action.close,
+  };
+}
+
+/**
+ * The ninth rule across templates: each template read as a page, with the
+ * components it stamps outside every repeat, and those they stamp, to any
+ * depth (readHeldApart's `stamps`), a component that stamps itself or an
+ * ancestor read once around the loop. Each component's controls are those
+ * readOnce leaves it, read with its own verdicts as scanSiblingsAcross reads
+ * them, so a component the sixth rule reads as repeated adds none. A child's
+ * arms are named within its scope and led by the arms its stamp sits in
+ * (armsIn), and what it does is read in the scope that runs it (actionIn).
+ * Two controls of two different files on one page that share a key, can be
+ * set beside each other (comparable), can show at once (exclusiveArms) and
+ * are not one action (oneAction) are a pair; two of one file are that
+ * template's own reading's, and are not read here. A pair is reported once,
+ * on the nearest page that stamps both, as one hit at each of its two
+ * controls, `{ site, tag, key, via, beside, page }`, `beside` the sites it
+ * stands beside on `page`.
+ */
+function reachOnce(templates, { keys, apart, menuKeys }) {
+  const bySelector = selectorIndex(templates);
+  const byKey = new Map(templates.map((template) => [template.key, template]));
+  const reads = new Map();
+  const readOf = (key) => {
+    if (!reads.has(key)) {
+      const { source } = byKey.get(key);
+      reads.set(key, {
+        once: readOnce(source, keys.has(key), acrossOf(apart, key), menuKeys.has(key)),
+        stamps: readHeldApart(source, bySelector).stamps.filter((stamp) => !stamp.repeated),
+      });
+    }
+    return reads.get(key);
+  };
+  const gather = (key, scope, lead, chain) => {
+    const { once, stamps } = readOf(key);
+    const { offset } = byKey.get(key);
+    const found = once.map((control) => ({
+      ...control,
+      file: key,
+      site: `${key}:${control.line + offset}`,
+      depth: chain.length,
+      arms: [...lead, ...armsIn(scope, control.arms)],
+      action: actionIn(control.action, scope, chain),
+    }));
+    for (const stamp of stamps) {
+      for (const child of bySelector.get(stamp.name)) {
+        if (child === key || chain.some((link) => link.key === child)) continue;
+        const link = { key, scope, outputs: stamp.outputs };
+        found.push(...gather(child, `${scope}>${stamp.at}`, [...lead, ...armsIn(scope, stamp.arms)], [...chain, link]));
+      }
+    }
+    return found;
+  };
+  const pairs = new Map();
+  for (const { key } of templates) {
+    const found = gather(key, key, [], []);
+    for (const [i, a] of found.entries()) {
+      for (const b of found.slice(i + 1)) {
+        if (a.file === b.file || !keysOf(a.key).some((label) => keysOf(b.key).includes(label))) continue;
+        if (!comparable(a, b) || exclusiveArms(a.arms, b.arms) || oneAction(a, b)) continue;
+        const [first, second] = [a, b].sort((x, y) => x.site.localeCompare(y.site, 'en', { numeric: true }));
+        const id = `${first.site} ${second.site}`;
+        const depth = Math.max(a.depth, b.depth);
+        if (!pairs.has(id) || pairs.get(id).depth > depth) pairs.set(id, { first, second, page: key, depth });
+      }
+    }
+  }
+  const hits = new Map();
+  for (const { first, second, page } of pairs.values()) {
+    for (const [control, other] of [
+      [first, second],
+      [second, first],
+    ]) {
+      const id = `${control.site} ${page}`;
+      if (!hits.has(id)) {
+        hits.set(id, { site: control.site, tag: control.tag, key: control.key, via: control.via, beside: [], page });
+      }
+      hits.get(id).beside.push(other.site);
+    }
+  }
+  const bySite = (x, y) => x.localeCompare(y, 'en', { numeric: true });
+  return [...hits.values()]
+    .map((hit) => ({ ...hit, beside: hit.beside.sort(bySite) }))
+    .sort((x, y) => bySite(x.site, y.site) || bySite(x.page, y.page));
 }
 
 /**
@@ -3437,7 +3652,7 @@ function run() {
   // rule decided, so no control is reported by both.
   const siblings = scanSiblingsAcross(sources, { keys: itemlessKeys, apart, menuKeys: repeatedKeys });
   for (const hit of siblings.hits) {
-    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via, beside: hit.beside });
+    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via, beside: hit.beside, page: hit.page });
   }
 
   // The id rule reads each template whole, since a reference may come before
@@ -3543,12 +3758,13 @@ function run() {
       `${unreadPerItem.length} field(s) take theirs from a mat-label of bare keys and are not read (perItemReads); ` +
       `${itemlessKeys.size} template(s) belong to a component another template stamps once per item.`
   );
-  const siblingsByText = siblings.hits.filter((hit) => hit.via === 'text').length;
+  const siblingCount = siblingCounts(siblings.hits);
   console.log(
     `Checked ${siblings.read} control(s) rendered once and named by an aria-label or by their own text, or as ` +
-      `a field by its mat-label, with a key with no parameters across ${sources.length} template(s): ` +
-      `${siblings.hits.length} share a key with a control of their template that can show beside them ` +
-      `(${siblingsByText} named by their own text).`
+      `a field by its mat-label, with a key with no parameters across ${sources.length} template(s), each ` +
+      `template read alone and with the components it stamps once: ${siblingCount.controls} share a key with ` +
+      `a control that can show beside them (${siblingCount.byText} named by their own text, ${siblingCount.onPage} beside ` +
+      `one of another component on their page).`
   );
   console.log(
     `Checked ${idReferences} id(s) named by a literal aria-labelledby, aria-describedby, ` +
@@ -3723,9 +3939,12 @@ function run() {
     }
 
     if (siblingFindings.length > 0) {
-      console.error(`\n${siblingFindings.length} control(s) share a name with a control that can show beside them:\n`);
+      console.error(`\n${siblingCounts(siblingFindings).controls} control(s) share a name with a control that can show beside them:\n`);
       for (const finding of siblingFindings) {
-        const beside = finding.beside.map((line) => `:${line}`).join(', ');
+        const beside =
+          finding.page === undefined
+            ? finding.beside.map((line) => `:${line}`).join(', ')
+            : `${finding.beside.join(', ')}, read together on ${finding.page}`;
         if (finding.via === 'text') {
           console.error(`  ${finding.site}  <${finding.tag}> text {{ '${finding.key}' | translate }}, beside ${beside}`);
           console.error(`    → ${siblingTextHint()}\n`);
@@ -3736,7 +3955,9 @@ function run() {
       }
       console.error(
         `Two controls of one template named by one key with no parameters read one\n` +
-          `name, by their aria-label or by their own text, and when both can render\n` +
+          `name, by their aria-label or by their own text, and so do two of two\n` +
+          `components one page stamps once, as the dashboard's budget alert and its\n` +
+          `weekly recap were. When both can render\n` +
           `at once a screen reader moving between them hears the same button twice\n` +
           `and nothing that says which offer it closes or which key it removes. Name\n` +
           `each by what it acts on: the transaction form's two dismissals have a key\n` +
@@ -3896,9 +4117,9 @@ function run() {
       `every option icon sits beside its option's name, every repeated menu ` +
       `button names its item, every tooltip icon takes focus, every control ` +
       `stamped once per item and named by its aria-label or by its own text ` +
-      `names its item, or is frozen by name, no two controls of one template that can ` +
-      `show together share a bare key as their aria-label or their own text, nor two fields as their ` +
-      `mat-label, every id ` +
+      `names its item, or is frozen by name, no two controls of one template, or of two components ` +
+      `one page stamps once, that can show together and do two things share a bare key as their ` +
+      `aria-label or their own text, nor two fields as their mat-label, every id ` +
       `a literal reference names is declared in its own template, and every ` +
       `button, link, control by role, checkbox, slide toggle, radio button, ` +
       `button toggle and chip is named in every state of its blocks, and every ` +
@@ -7301,6 +7522,196 @@ function selfTest() {
       }
     );
   }
+  const stamped = (key, source, offset = 0) => ({ key, selector: `app-${key}`, source, offset });
+  const onPage = (templates) => {
+    const { keys, apart } = scanItemlessAcross(templates);
+    return scanSiblingsAcross(templates, { keys, apart })
+      .hits.filter((hit) => hit.page !== undefined)
+      .map(({ site, beside, page }) => [site, beside, page]);
+  };
+  check(
+    'two children a page stamps once, under one bare key, are a pair, each reported once beside the other, on the page that stamps them: the dashboard\'s budget alert and weekly recap dismissals',
+    onPage([
+      stamped('page', '<app-a />\n<app-b />'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', `<p>recap</p>\n${SIBLING('common.close')}`),
+    ]),
+    [
+      ['a:1', ['b:2'], 'page'],
+      ['b:2', ['a:1'], 'page'],
+    ]
+  );
+  check(
+    'a page\'s own control beside a grandchild\'s, through the child that stamps it, is a pair, and so is a text-named one, and a child\'s whose text holds two keys beside the page\'s under one of them: the totals\' Retry and the list\'s, its load-error Retries among them',
+    [
+      onPage([
+        stamped('page', `${SIBLING('common.retry')}\n<app-a />`),
+        stamped('a', '<div>\n  <app-b />\n</div>'),
+        stamped('b', SIBLING('common.retry')),
+      ]),
+      onPage([stamped('page', `${TEXT('common.retry')}\n<app-a />`), stamped('a', TEXT('common.retry'))]),
+      onPage([stamped('page', `${TEXT('common.retry')}\n<app-a />`), stamped('a', "<button mat-button>{{ 'x.loadError' | translate }} · {{ 'common.retry' | translate }}</button>")]),
+    ],
+    [
+      [
+        ['b:1', ['page:1'], 'page'],
+        ['page:1', ['b:1'], 'page'],
+      ],
+      [
+        ['a:1', ['page:1'], 'page'],
+        ['page:1', ['a:1'], 'page'],
+      ],
+      [['a:1', ['page:1'], 'page'], ['page:1', ['a:1'], 'page']],
+    ]
+  );
+  check(
+    'children a page stamps in the two arms of an @if…@else, or under two @ifs of the page that exclude each other, are no pair, and neither is a child beside the page\'s control in the other arm',
+    [
+      '@if (x()) {\n  <app-a />\n} @else {\n  <app-b />\n}',
+      '@if (!m()) {\n  <app-a />\n}\n@if (m()) {\n  <app-b />\n}',
+      `@if (x()) {\n  <app-a />\n} @else {\n  ${SIBLING('common.close')}\n}`,
+    ].map((page) =>
+      onPage([stamped('page', page), stamped('a', SIBLING('common.close')), stamped('b', SIBLING('common.close'))])
+    ),
+    [[], [], []]
+  );
+  check(
+    'children a page stamps in an @for are the per-item rule\'s, through the run\'s path',
+    siblingsAcross([
+      stamped('page', '@for (r of rows(); track r) {\n  <app-a />\n  <app-b />\n}'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', SIBLING('common.close')),
+    ]),
+    { sibling: [], itemless: ['a:1', 'b:1'] }
+  );
+  check(
+    'a child\'s arms and conditions are its own: an @else in one child is no arm of an @if in another, and !open() in one no negation of open() in another',
+    [
+      [
+        `@if (open()) {\n  ${SIBLING('common.close')}\n} @else {\n  <p>a</p>\n}`,
+        `@if (open()) {\n  <p>b</p>\n} @else {\n  ${SIBLING('common.close')}\n}`,
+      ],
+      [`@if (!open()) {\n  ${SIBLING('common.close')}\n}`, `@if (open()) {\n  ${SIBLING('common.close')}\n}`],
+    ].map(([a, b]) => onPage([stamped('page', '<app-a />\n<app-b />'), stamped('a', a), stamped('b', b)]).map(([site]) => site)),
+    [
+      ['a:2', 'b:4'],
+      ['a:2', 'b:2'],
+    ]
+  );
+  const DIALOG_HEADER = (click) =>
+    `<h2 mat-dialog-title>t</h2>\n<button mat-icon-button ${click} [attr.aria-label]="'common.close' | translate">x</button>`;
+  const DIALOG = (stamp, footer) =>
+    `${stamp}\n<mat-dialog-content>body</mat-dialog-content>\n<button mat-button ${footer}>{{ 'common.close' | translate }}</button>`;
+  check(
+    'a dialog header\'s close beside the footer Close is one action when the header\'s closed.emit() is bound on its stamp to the footer\'s handler, in either spelling, or both close the dialog: the note, receipt viewer and receipt images dialogs',
+    [
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header (closed)="close()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header on-closed="close()" />', 'on-click="close()"')],
+      [DIALOG_HEADER('mat-dialog-close'), DIALOG('<app-header />', 'mat-dialog-close')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-relay (closed)="close()" />', '(click)="close()"')],
+    ].map(([header, dialog]) =>
+      onPage([
+        stamped('dialog', dialog),
+        stamped('header', header),
+        stamped('relay', '<app-header (closed)="closed.emit()" />'),
+      ])
+    ),
+    [[], [], [], []]
+  );
+  check(
+    'a dialog header\'s close and a footer Close that do two things are a pair: a stamp bound to another handler, a stamp with no binding, an emit with an argument, and the child\'s own handler of the same name',
+    [
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header (closed)="cancel()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit(true)"'), DIALOG('<app-header (closed)="close()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="close()"'), DIALOG('<app-header />', '(click)="close()"')],
+    ].map(([header, dialog]) =>
+      onPage([stamped('dialog', dialog), stamped('header', header)]).map(([site, beside]) => [site, beside])
+    ),
+    [
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+    ]
+  );
+  check(
+    'two children\'s emits bound on their stamps to one handler that reads a name two blocks of the page declare apart act on two things: a pair',
+    onPage([
+      stamped(
+        'page',
+        '@if (a(); as v) {\n  <app-x (closed)="drop(v)" />\n}\n@if (b(); as v) {\n  <app-y (closed)="drop(v)" />\n}'
+      ),
+      stamped('x', DIALOG_HEADER('(click)="closed.emit()"')),
+      stamped('y', DIALOG_HEADER('(click)="closed.emit()"')),
+    ]).map(([site, beside]) => [site, beside]),
+    [
+      ['x:2', ['y:2']],
+      ['y:2', ['x:2']],
+    ]
+  );
+  check(
+    'an inline template that stamps a child is read with it, both sites counted from their files: the receipt limit dialog and the shared dialog header',
+    [
+      onPage([
+        stamped('limit', DIALOG('<app-header (closed)="close()" />', '(click)="close()"'), 22),
+        stamped('header', DIALOG_HEADER('(click)="closed.emit()"'), 25),
+      ]),
+      onPage([
+        stamped('limit', DIALOG('<app-header (closed)="close()" />', '(click)="dismiss()"'), 22),
+        stamped('header', DIALOG_HEADER('(click)="closed.emit()"'), 25),
+      ]),
+    ],
+    [
+      [],
+      [
+        ['header:27', ['limit:25'], 'limit'],
+        ['limit:25', ['header:27'], 'limit'],
+      ],
+    ]
+  );
+  check(
+    'a pair two pages reach, one stamping the other, is reported once, on the nearer page',
+    onPage([
+      stamped('shell', '<app-page />'),
+      stamped('page', '<app-a />\n<app-b />'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', SIBLING('common.close')),
+    ]),
+    [
+      ['a:1', ['b:1'], 'page'],
+      ['b:1', ['a:1'], 'page'],
+    ]
+  );
+  check(
+    'a component that stamps itself is read once around the loop',
+    onPage([stamped('page', `<app-a />\n${SIBLING('common.close')}`), stamped('a', `${SIBLING('common.close')}\n<app-a />`)]),
+    [
+      ['a:1', ['page:2'], 'page'],
+      ['page:2', ['a:1'], 'page'],
+    ]
+  );
+  check('two components that stamp each other are read once around the loop, as one that stamps itself is: an ancestor stamped again is not read again', onPage([stamped('page', '<app-a />'), stamped('a', `${SIBLING('common.close')}\n<app-b />`), stamped('b', `${SIBLING('common.close')}\n<app-a />`)]), [['a:1', ['b:1'], 'a'], ['b:1', ['a:1'], 'a']]);
+  check('a field and a button of two components on one page under one key are not set beside each other, told apart by their role as in one template, though two fields are', [onPage([stamped('page', `${TEXT('common.search')}\n<app-a />`), stamped('a', FIELD('common.search'))]), onPage([stamped('page', `${FIELD('common.search')}\n<app-a />`), stamped('a', FIELD('common.search'))])], [[], [['a:2', ['page:2'], 'page'], ['page:2', ['a:2'], 'page']]]);
+  check('two components closing the dialog with a bound result of one text close it with two results, each read in its own component: a pair', onPage([stamped('page', `${FOOTER_CLOSE('[mat-dialog-close]="result"')}\n<app-a />`), stamped('a', FOOTER_CLOSE('[mat-dialog-close]="result"'))]), [['a:1', ['page:1'], 'page'], ['page:1', ['a:1'], 'page']]);
+  check('the ninth rule counts the controls its hits name, each once: the shared dialog header\'s close beside the footer Close of two dialogs that stamp it and run their own handler is one control, though it has a hit on each page', (() => { const templates = [stamped('d1', DIALOG('<app-header />', '(click)="close()"')), stamped('d2', DIALOG('<app-header />', '(click)="close()"')), stamped('header', DIALOG_HEADER('(click)="closed.emit()"'))]; const { keys, apart } = scanItemlessAcross(templates); return siblingCounts(scanSiblingsAcross(templates, { keys, apart }).hits); })(), { controls: 3, byText: 2, onPage: 3 });
+  check(
+    'one component stamped twice by one page is read once, a limit the header lists: its two copies\' controls share one file',
+    onPage([stamped('page', '<app-a />\n<app-a />'), stamped('a', SIBLING('common.close'))]),
+    []
+  );
 
   // --- the sibling rule: its hint ---
   const AI_PAGE_TEMPLATE = join(SOURCE_DIR, 'features/settings/ai-settings-page/ai-settings-page.component.html');
