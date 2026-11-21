@@ -1025,6 +1025,16 @@ describe('App routes (emulator smoke test)', () => {
             && section?.querySelectorAll('mat-progress-bar').length === 2
             && !!section.querySelector('li.contribution .contribution-delete');
         });
+        const householdNameOf = (selector: string): string | null => {
+          const control = harness.routeNativeElement?.querySelector(selector);
+          return control ? accessibleName(control) : null;
+        };
+        expect(householdNameOf('app-household-members button.invite-revoke'))
+          .withContext("the held invite's Revoke, named by the key that slots its invitee in, as no catalog is served")
+          .toBe('household.members.revokeNamed');
+        expect(householdNameOf('app-household-plans button.plan-contribute'))
+          .withContext("the Walkthrough goal's Add contribution, named by the key that slots its goal in")
+          .toBe('household.plans.addContributionTo');
         // The switcher's panel renders in the overlay container, outside the
         // routed element the page-level pass audits, so it is swept on its own
         // and closed before that pass.

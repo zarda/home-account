@@ -22,8 +22,17 @@ import { AnnouncerService } from '../../../core/services/announcer.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { TranslationService } from '../../../core/services/translation.service';
-import { createTranslationStub, pressKey, provideNoMotion } from '../../../core/services/testing';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
+import {
+  accessibleDescription,
+  accessibleName,
+  catalogTranslationStub,
+  catalogTranslator,
+  createTranslationStub,
+  holdsShownWords,
+  pressKey,
+  provideNoMotion
+} from '../../../core/services/testing';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { Household, HouseholdInvite, HouseholdMember } from '../../../models';
 import { HouseholdPageFocus } from '../household-focus';
@@ -1502,6 +1511,89 @@ describe('HouseholdMembersComponent', () => {
 
       expect(actions.every(action => !held(action) && !action.disabled)).toBe(true);
     });
+  });
+
+  describe('each button that acts on one row, in the words a reader sees', () => {
+    function renderIn(l: SupportedLocale): void {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(l));
+      fixture = TestBed.createComponent(HouseholdMembersComponent);
+      render();
+    }
+
+    const shownBy = (control: Element): string =>
+      control.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names each Remove by its member and the words it shows, a member with no name by the catalog's own word, in ${l}`, () => {
+        const t = catalogTranslator(l);
+        members.set([alex, sam, member('kai', '  ')]);
+        renderIn(l);
+        const nameless = t('household.unnamedMemberInline');
+        const verbLeads = l !== 'ja';
+        const removes = Array.from(element().querySelectorAll<HTMLButtonElement>('button.member-remove'));
+        expect(removes.length).withContext("Sam's Remove and the nameless member's").toBe(2);
+
+        removes.forEach((remove, i) => {
+          const item = ['Sam Ito', nameless][i];
+          const name = accessibleName(remove);
+          const shown = shownBy(remove);
+          expect(shown).withContext(`Remove ${i} shows its word`).toBe(t('household.members.remove'));
+          expect(name).withContext(`"${name}" names ${item}`).toContain(item);
+          expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+          if (verbLeads) {
+            expect(name.startsWith(shown)).withContext(`"${name}" opens with "${shown}", as ${l} lets the verb lead`).toBeTrue();
+          }
+          expect(accessibleDescription(remove)).withContext(`"${name}" is described by nothing that repeats ${item}`).toBe('');
+        });
+        const strict = catalogTranslator(l, { strict: true });
+        expect(removes.map(accessibleName)).toEqual([
+          strict('household.members.removeNamed', { name: 'Sam Ito' }),
+          strict('household.members.removeNamed', { name: nameless })
+        ]);
+      });
+
+      it(`names Try again by its member and the words it shows, still described by the line it retries, in ${l}`, async () => {
+        const t = catalogTranslator(l);
+        service.remove.and.rejectWith(new HouseholdPurgeError('household.errors.purge'));
+        renderIn(l);
+        await click(memberRow('Sam Ito')?.querySelector<HTMLButtonElement>('button.member-remove'));
+        await drain();
+
+        const retry = button('button.member-purge-retry');
+        expect(retry).withContext('the failed purge offers Try again').not.toBeNull();
+        const name = accessibleName(retry!);
+        const shown = shownBy(retry!);
+        expect(shown).withContext('Try again shows its words').toBe(t('household.members.purgeRetry'));
+        expect(name).withContext(`"${name}" names Sam Ito`).toContain('Sam Ito');
+        expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+        expect(accessibleDescription(retry!))
+          .withContext('the line that says what it retries')
+          .toBe(t('household.members.purgeFailed', { name: 'Sam Ito' }));
+        expect(name).toBe(catalogTranslator(l, { strict: true })('household.members.purgeRetryNamed', { name: 'Sam Ito' }));
+      });
+
+      it(`names each Revoke by its invitee and the words it shows, in ${l}`, () => {
+        const t = catalogTranslator(l);
+        sentInvites.set([sentInvite(), sentInvite({ inviteeUid: 'kai' })]);
+        renderIn(l);
+        const emails = ['robin@example.com', 'kai@example.com'];
+        const revokes = inviteRows().map(row => row.querySelector<HTMLButtonElement>('button.invite-revoke')!);
+        expect(revokes.length).withContext("each invite's Revoke").toBe(2);
+
+        revokes.forEach((revoke, i) => {
+          const name = accessibleName(revoke);
+          const shown = shownBy(revoke);
+          expect(shown).withContext(`Revoke ${i} shows its word`).toBe(t('household.members.revoke'));
+          expect(name).withContext(`"${name}" names ${emails[i]}`).toContain(emails[i]);
+          expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+          expect(accessibleDescription(revoke)).withContext(`"${name}" is described by nothing that repeats ${emails[i]}`).toBe('');
+        });
+        const strict = catalogTranslator(l, { strict: true });
+        expect(revokes.map(accessibleName)).toEqual(emails.map(email => strict('household.members.revokeNamed', { email })));
+      });
+    }
   });
 
   /** NotificationService announces every message it shows; a second voice would say it twice. */

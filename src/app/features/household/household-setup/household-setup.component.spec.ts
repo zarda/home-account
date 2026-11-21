@@ -15,8 +15,16 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { TranslationService } from '../../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
+import {
+  accessibleDescription,
+  accessibleName,
+  catalogTranslationStub,
+  catalogTranslator,
+  createTranslationStub,
+  holdsShownWords,
+  provideNoMotion
+} from '../../../core/services/testing';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HouseholdInvite, HouseholdMembership, LEDGER_COPY_FIELDS, MAX_HOUSEHOLDS_PER_ACCOUNT } from '../../../models';
 import { HouseholdPageFocus } from '../household-focus';
@@ -389,6 +397,46 @@ describe('HouseholdSetupComponent', () => {
         const control = row.querySelector(selector);
         expect(control?.getAttribute('aria-label')).withContext(selector).toBe(`household.setup.${key}:${name}`);
         expect(control?.hasAttribute('aria-describedby')).withContext(selector).toBeFalse();
+      }
+    });
+
+    describe('in the words a reader sees', () => {
+      function renderIn(l: SupportedLocale): void {
+        fixture.destroy();
+        (fixture.nativeElement as HTMLElement).remove();
+        Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(l));
+        fixture = TestBed.createComponent(HouseholdSetupComponent);
+        render();
+      }
+
+      const shownBy = (control: Element): string =>
+        control.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`names each Accept and Decline by its household and the words they show, in ${l}`, () => {
+          const t = catalogTranslator(l);
+          const strict = catalogTranslator(l, { strict: true });
+          receivedInvites.set([invite(), invite({ householdId: 'h2', householdName: 'Flat 4B', inviterName: 'Sam' })]);
+          renderIn(l);
+          const households = ['The Lins', 'Flat 4B'];
+          expect(inviteRows().length).withContext('both invites').toBe(2);
+
+          inviteRows().forEach((row, i) => {
+            for (const [selector, key] of [['button.invite-accept', 'accept'], ['button.invite-decline', 'decline']] as const) {
+              const control = row.querySelector<HTMLButtonElement>(selector);
+              expect(control).withContext(`${households[i]}'s ${key}`).not.toBeNull();
+              const name = accessibleName(control!);
+              const shown = shownBy(control!);
+              expect(shown).withContext(`${households[i]}'s ${key} shows its word`).toBe(t(`household.setup.${key}`));
+              expect(name).withContext(`"${name}" names ${households[i]}`).toContain(households[i]);
+              expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+              expect(accessibleDescription(control!))
+                .withContext(`"${name}" is described by nothing that repeats ${households[i]}`)
+                .toBe('');
+              expect(name).toBe(strict(`household.setup.${key}Named`, { name: households[i] }));
+            }
+          });
+        });
       }
     });
 

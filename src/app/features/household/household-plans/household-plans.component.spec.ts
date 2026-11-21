@@ -21,12 +21,17 @@ import {
   HouseholdGoalFigures,
   HouseholdPlansService
 } from '../../../core/services/household-plans.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
+  accessibleDescription,
+  accessibleName,
   afterTwoFrames,
+  catalogTranslationStub,
+  catalogTranslator,
   channels,
   createTranslationStub,
   createUser,
+  holdsShownWords,
   paintedBackground,
   provideNoMotion,
   ratio,
@@ -1000,6 +1005,36 @@ describe('HouseholdPlansComponent', () => {
         expect(readAs(document.activeElement)).toBe('Bike');
       } finally {
         host.remove();
+      }
+    });
+
+    describe('in the words a reader sees', () => {
+      function renderIn(l: SupportedLocale): void {
+        fixture.destroy();
+        (fixture.nativeElement as HTMLElement).remove();
+        Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(l));
+        fixture = TestBed.createComponent(HouseholdPlansComponent);
+        render();
+      }
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`name each Add contribution by its goal and the words it shows, in ${l}`, () => {
+          const t = catalogTranslator(l);
+          renderIn(l);
+          const goals = ['Holiday', 'Sofa'];
+          const adds = goals.map(goal => button('.plan-contribute', card(goal)));
+
+          adds.forEach((add, i) => {
+            const name = accessibleName(add);
+            const shown = text(add.querySelector('.mdc-button__label'));
+            expect(shown).withContext(`${goals[i]}'s Add contribution shows its words`).toBe(t('household.plans.addContribution'));
+            expect(name).withContext(`"${name}" names ${goals[i]}`).toContain(goals[i]);
+            expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+            expect(accessibleDescription(add)).withContext(`"${name}" is described by nothing that repeats ${goals[i]}`).toBe('');
+          });
+          const strict = catalogTranslator(l, { strict: true });
+          expect(adds.map(accessibleName)).toEqual(goals.map(name => strict('household.plans.addContributionTo', { name })));
+        });
       }
     });
 
