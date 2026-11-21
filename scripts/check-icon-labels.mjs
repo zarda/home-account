@@ -209,15 +209,24 @@
  *     from what it holds when no `aria-label` or `aria-labelledby` names it,
  *     in any spelling, in every state (a label null in one state leaves the
  *     text the name there, unnamedState), and text that is one key with no
- *     parameters, or a
- *     ternary of such keys, names no item as such a label does: every
- *     transaction row's swipe drawer read "Edit" and "Delete". The text is
- *     every run the control holds, its descendants' included, outside a
- *     `mat-icon` (MatIcon hides its ligature) and outside an element with a
- *     literal `aria-hidden="true"`, with control-flow syntax taken out; it
- *     is bare when what is left is that one interpolation. An `<img>` whose
- *     alt is not empty and a component add to the name as the eighth rule
- *     reads them, so a key beside one is not bare. walkTemplate reads
+ *     parameters, or a ternary of such keys, names no item as such a label
+ *     does: every transaction row's swipe drawer read "Edit" and "Delete".
+ *     The text is every run the control holds, its descendants' included,
+ *     outside a `mat-icon` (MatIcon hides its ligature) and outside an
+ *     element with a literal `aria-hidden="true"`, with control-flow syntax
+ *     taken out; it is bare when every interpolation left is such a key or
+ *     ternary, with literal words beside them or none, since those read
+ *     alike on every copy (ownTextKey): two keys side by side, or one in an
+ *     `@if` and one in its `@else`, name no item either, and are reported
+ *     together, `k1 : k2`. A component adds to the name, and so do an element
+ *     that a binding or a template outlet fills (FILLED_BY: `[textContent]`,
+ *     `[innerText]`, `[innerHTML]`, `*ngTemplateOutlet`, `[ngTemplateOutlet]`),
+ *     a `mat-icon` aside, and an `<img>` whose alt is bound or interpolated
+ *     to anything but a bare key (addsToName), so a key beside one is not
+ *     bare: an Edit beside a span its row's name fills names its row, as the
+ *     eighth rule reads such a span as words (heldBy); a literal alt and a
+ *     bare-key one read alike on every copy, as literal words do
+ *     (constantAlt). walkTemplate reads
  *     opening tags only, so the text pass keeps its own stack of open
  *     elements. Each control records where its name comes from, `via:
  *     'label'` or `via: 'text'`, and both kinds feed the same tally across
@@ -290,9 +299,10 @@
  * that is not a quoted key; a component stamped through an outlet or a
  * dialog rather than by its selector, as the fourth rule cannot; an item the
  * list holds twice, whose `@case` then renders twice; a name that comes
- * from `aria-labelledby`; text that is more than one interpolation, such as a
- * bare key beside literal words or beside a second bare key, or whose one
- * bare key sits beside a component or an `<img>` that adds to the name; the
+ * from `aria-labelledby`; text whose bare keys sit beside a component or an
+ * element a binding or an outlet fills, whose words this template does not
+ * hold, or beside an `<img>` whose alt is bound to a constant that is no bare
+ * key, all read as adding to the name; the
  * text a toggle projects when an `[attr.aria-label]` sits on its host, which
  * names nothing inside and keeps the text pass away; whether a bound
  * `aria-describedby` points each copy at its own element, so one bound to a
@@ -1303,31 +1313,50 @@ const hiddenOn = (attrs) => {
 const NOT_COMPONENTS = new Set(['ng-container', 'ng-template', 'mat-icon']);
 
 /**
+ * True when an `<img>`'s alt, `name` being how it is spelled, reads alike on
+ * every copy of its control: a literal with no interpolation, or one bare key
+ * (bareKeyOf), bound or as a literal that is one interpolation. Such an alt
+ * is no more than literal words beside the control's text.
+ */
+const constantAlt = (name, value) => {
+  const expression = name.startsWith('[') ? value : value.includes('{{') ? ONE_INTERPOLATION.exec(value)?.[1] : null;
+  return expression === null || (expression !== undefined && bareKeyOf(expression) !== null);
+};
+
+/**
  * True when an element adds to the name of the control it sits in, beside any
- * text: an `<img>` whose alt is not empty, and a component, any tag with a
- * hyphen but those NOT_COMPONENTS lists, an `<ng-content>` among them, as
- * spokenBy reads them; neither when it carries a literal `aria-hidden="true"`.
+ * text, with something that may tell one copy from another: an `<img>` whose
+ * alt is not empty and not constant (constantAlt); an element that a binding
+ * or a template outlet fills (filledBy), an `<ng-container>` among them, as
+ * the eighth rule reads one (heldBy), but a `mat-icon`, which MatIcon hides
+ * with what fills it; and a component, any tag with a hyphen but those
+ * NOT_COMPONENTS lists, an `<ng-content>` among them. Each holds words this
+ * template does not. None adds when it carries a literal `aria-hidden="true"`.
  */
 const addsToName = (name, attrs) =>
   !literallyHidden(attrs) &&
   (name === 'img'
-    ? attributesOf(attrs).some(({ name: attr, value }) => ALT_NAMES.has(attr) && value)
-    : name.includes('-') && !NOT_COMPONENTS.has(name));
+    ? attributesOf(attrs).some(({ name: attr, value }) => ALT_NAMES.has(attr) && value && !constantAlt(attr, value))
+    : (filledBy(attrs) && name !== 'mat-icon') || (name.includes('-') && !NOT_COMPONENTS.has(name)));
 
 /**
  * What readOwnTexts adds to a control's runs where an element adds to its
- * name (addsToName): not blank and no interpolation, so a bare key beside it
- * is not the control's whole text (ownTextKey).
+ * name (addsToName): a mark no template text holds, so ownTextKey reads the
+ * keys beside it as not the control's whole text.
  */
 const BESIDE_THE_TEXT = ' \u0001 ';
 
 /**
- * The key a control's own text consists of when it names no item, or null.
+ * The keys a control's own text consists of when it names no item, or null.
  * `runs` are the runs of template text the control holds. Control-flow syntax
  * is taken out, with each interpolation set aside first, since its braces
- * are an expression's, as readTree sets them aside; the text is bare when
- * what is left is one interpolation and that is one key with no parameters, or
- * a ternary of such keys, piped through translate (bareKeyOf).
+ * are an expression's, as readTree sets them aside; the text is bare when it
+ * holds at least one interpolation, every one is a key with no parameters or
+ * a ternary of such keys, piped through translate (bareKeyOf), and nothing
+ * beside them adds to the name (BESIDE_THE_TEXT). Literal words may stand
+ * beside them, alike on every copy. The keys of every interpolation, in any
+ * branch, are reported together in the order they stand, each once,
+ * `k1 : k2 : …`, as a ternary's are (keysOf).
  */
 function ownTextKey(runs) {
   const interpolations = [];
@@ -1342,30 +1371,36 @@ function ownTextKey(runs) {
     .replace(/@\w+[^{]*\{/g, ' ')
     .replace(/[{}]/g, ' ')
     .trim();
-  const only = /^\u0000(\d+)\u0000$/.exec(plain);
-  return only ? bareKeyOf(interpolations[Number(only[1])]) : null;
+  if (interpolations.length === 0 || plain.includes(BESIDE_THE_TEXT.trim())) return null;
+  const keys = [];
+  for (const [, index] of plain.matchAll(/\u0000(\d+)\u0000/g)) {
+    const key = bareKeyOf(interpolations[Number(index)]);
+    if (!key) return null;
+    keys.push(...keysOf(key));
+  }
+  return [...new Set(keys)].join(' : ');
 }
 
 /**
  * The sixth rule's text pass: each control in a template that takes its name
- * from its own text, and whose text is one key with no parameters (or a
- * ternary of such keys), by its opening tag's offset, mapped to that key.
- * walkTemplate reads opening tags only, so this pass keeps its own stack of
- * open elements.
+ * from its own text, and whose text is keys with no parameters, or ternaries
+ * of such keys, with literal words beside them or none (ownTextKey), by its
+ * opening tag's offset, mapped to those keys. walkTemplate reads opening tags
+ * only, so this pass keeps its own stack of open elements.
  *
  * A control takes its name from its text when no `aria-label` or
  * `aria-labelledby` names it in every state, in any spelling (THUMB_NAMES,
  * thumbNamed): one null in some state leaves the text the name there. Its
  * text is every run of text it holds, its descendants' included, outside a
- * `mat-icon` (whose
- * ligature MatIcon hides) and outside an element with a literal
- * `aria-hidden="true"`, with BESIDE_THE_TEXT where an `<img>` with an alt or a
- * component adds to the name (addsToName), so that a bare key beside one is
- * not read as bare. A control with a bound `aria-describedby`
- * (describedByBound) is left out, the household's "named by what it does,
- * described by its item" (a Known gap, see the header). The other exemption,
- * a control inside a `<mat-menu>`, is readHeldApart's, which knows from
- * walkTemplate whether a repeat inside the menu stamps it.
+ * `mat-icon` (whose ligature MatIcon hides) and outside an element with a
+ * literal `aria-hidden="true"`, with BESIDE_THE_TEXT where a component, an
+ * element a binding or an outlet fills, or an `<img>` whose alt is not
+ * constant adds to the name (addsToName), so that a bare key beside one is
+ * not read as bare. A control with a bound
+ * `aria-describedby` (describedByBound) is left out, the household's "named
+ * by what it does, described by its item" (a Known gap, see the header). The
+ * other exemption, a control inside a `<mat-menu>`, is readHeldApart's, which
+ * knows from walkTemplate whether a repeat inside the menu stamps it.
  */
 function readOwnTexts(source) {
   const masked = maskComments(source);
@@ -2088,6 +2123,9 @@ const ALT_NAMES = new Set(['alt', '[alt]', '[attr.alt]']);
  */
 const FILLED_BY = new Set(['[textContent]', '[innerText]', '[innerHTML]', '*ngTemplateOutlet', '[ngTemplateOutlet]']);
 
+/** True when one of FILLED_BY fills an element, so what it renders is not its children. */
+const filledBy = (attrs) => attributesOf(attrs).some(({ name }) => FILLED_BY.has(name));
+
 /** The state the readers below read a control in when no condition is known: every state. */
 const EVERY_STATE = new Map();
 
@@ -2133,7 +2171,7 @@ function shownInTurn(nodes, given = EVERY_STATE) {
 
 /** What an element renders inside itself (spokenIn), or SPOKEN when FILLED_BY fills it. */
 function heldBy(element, given = EVERY_STATE) {
-  return attributesOf(element.attrs).some(({ name }) => FILLED_BY.has(name)) ? SPOKEN : spokenIn(element.children, given);
+  return filledBy(element.attrs) ? SPOKEN : spokenIn(element.children, given);
 }
 
 /**
@@ -5104,6 +5142,45 @@ function selfTest() {
     [2, 3]
   );
   check(
+    'two bare keys side by side',
+    scanItemlessLabels(
+      "@for (r of rows; track r.id) {\n  <button mat-button>{{ 'transactions.loadMoreError' | translate }} {{ 'common.retry' | translate }}</button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'transactions.loadMoreError : common.retry', via: 'text' }]
+  );
+  check(
+    'a bare key beside literal words',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button mat-button>\n    {{ 'common.retry' | translate }} now\n  </button>\n}"),
+    [2]
+  );
+  check(
+    'bare keys in an @if and its @else',
+    scanItemlessLabels(
+      "@for (r of rows; track r.id) {\n  <button mat-flat-button>\n    @if (sending()) {\n      {{ 'about.feedback.sending' | translate }}\n" +
+        "    } @else {\n      {{ 'about.feedback.send' | translate }}\n    }\n  </button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'about.feedback.sending : about.feedback.send', via: 'text' }]
+  );
+  check(
+    'one bare key in an @if and its @else, or twice side by side, is reported once',
+    [
+      "@if (r.busy) {\n      {{ 'common.retry' | translate }}\n    } @else {\n      {{ 'common.retry' | translate }}\n    }",
+      "{{ 'common.retry' | translate }} {{ 'common.retry' | translate }}",
+    ].map((text) => scanItemlessLabels(`@for (r of rows; track r.id) {\n  <button mat-button>\n    ${text}\n  </button>\n}`)),
+    [
+      [{ line: 2, tag: 'button', key: 'common.retry', via: 'text' }],
+      [{ line: 2, tag: 'button', key: 'common.retry', via: 'text' }],
+    ]
+  );
+  check(
+    'a bare key beside an <img> with a literal or bare-key alt',
+    ['alt="Logo"', 'alt="{{ \'app.logo\' | translate }}"', '[alt]="\'app.logo\' | translate"', '[attr.alt]="(\'app.logo\' | translate)"'].map(
+      (alt) =>
+        itemlessLines(`@for (r of rows; track r.id) {\n  <button>\n    <img ${alt} src="x.png">\n    {{ 'common.open' | translate }}\n  </button>\n}`)
+    ),
+    [[2], [2], [2], [2]]
+  );
+  check(
     'a repeated control whose aria-label is null in one state is read by its text, which names it there',
     scanItemlessLabels(
       '@for (r of rows; track r.id) {\n' +
@@ -5213,12 +5290,20 @@ function selfTest() {
     []
   );
   check(
-    'a bare key beside the item\'s own value is more than one interpolation, a Remove that says its file',
+    'a bare key beside the item\'s own value, an interpolation that is no bare key, is not bare: a Remove that says its file',
     itemlessLines("@for (f of files; track f) {\n  <button mat-button>{{ 'common.remove' | translate }} {{ f.name }}</button>\n}"),
     []
   );
   check(
-    'a bare key beside an <img> with an alt is not read as bare, in each spelling of the alt',
+    'a bare key beside a key with parameters is not bare, and literal words with no key are no key',
+    [
+      "<button mat-button>{{ 'common.remove' | translate }} {{ 'import.photoNumber' | translate: { n: i + 1 } }}</button>",
+      '<button mat-button>Remove</button>',
+    ].map((button) => itemlessLines(`@for (f of files; track f; let i = $index) {\n  ${button}\n}`)),
+    [[], []]
+  );
+  check(
+    'a bare key beside an <img> whose alt reads the item is not read as bare, in each spelling of the alt',
     ['alt="{{ r.name }}"', '[alt]="r.name"', '[attr.alt]="r.name"'].map((alt) =>
       itemlessLines(
         `@for (r of rows; track r.id) {\n  <button>\n    <img ${alt} src="x.png">\n` +
@@ -5240,6 +5325,25 @@ function selfTest() {
       )
     ),
     [[], [], [], []]
+  );
+  check(
+    'a bare key beside an element a binding or a template outlet fills is not read as bare, in each spelling, beside a ' +
+      'second key or literal words, and a mat-icon one fills adds nothing, since MatIcon hides it',
+    [
+      '<span [textContent]="r.name"></span>',
+      '<span [innerText]="r.name"></span>',
+      '<span [innerHTML]="r.note"></span>',
+      '<ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: r }"></ng-container>',
+      '<ng-container [ngTemplateOutlet]="nameTpl" [ngTemplateOutletContext]="{ $implicit: r }" />',
+      "<span [textContent]=\"r.name\"></span> {{ 'a.row' | translate }}",
+      'Edit <ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: r }"></ng-container>',
+      '<mat-icon [textContent]="r.icon"></mat-icon>',
+    ].map((beside) =>
+      itemlessLines(
+        `@for (r of rows; track r.id) {\n  <button>\n    {{ 'common.open' | translate }} ${beside}\n  </button>\n}`
+      )
+    ),
+    [[], [], [], [], [], [], [], [2]]
   );
   check(
     'a bound aria-label names the control whatever its text says, the goal card fixed',
