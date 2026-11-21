@@ -222,9 +222,11 @@
     "totalsAnnouncementSingle": "{{label}}は{{value}}です。",
     "totalsOverCapAnnouncement": "結果が多いため合計は未計算です。「合計を計算」ボタンを使用してください。",
     "totalsUnavailable": "合計を取得できません",
+    "retryTotals": "合計の取得を再試行",
     "calculateTotals": "合計を計算",
     "negativeAmount": "マイナス{{amount}}",
     "loadMoreError": "取引を読み込めませんでした",
+    "retryList": "取引の読み込みを再試行",
     "sortNeedsFullList": "この列で並べ替えるには、絞り込んだ一覧をすべて読み込んでください",
     "insightChipsLabel": "今月の注目すべき支出",
     "chipUnusual": "異常値: {{category}}",
@@ -362,6 +364,7 @@
     "alertSnackbarCritical": "{{name}}：ほぼ上限に到達（{{percent}}% 使用）",
     "alertSnackbarWarning": "{{name}}：上限に近づいています（{{percent}}% 使用）",
     "alertSnackbarMore": "他 {{count}} 件の予算アラート",
+    "dismissAlert": "予算アラートを閉じる",
     "viewBudgets": "予算を見る"
   },
   "budgets": {
@@ -1703,6 +1706,7 @@
     "narrativeLoading": "今週のまとめを作成しています…",
     "narrativeUnavailable": "この週のまとめはありません。",
     "seeTransactions": "先週の取引を見る",
+    "dismiss": "先週のサマリーを閉じる",
     "announcement": "週次サマリー：先週の支出は{{amount}}でした。{{change}}。"
   },
   "insights": {

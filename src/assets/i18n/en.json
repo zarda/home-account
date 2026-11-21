@@ -228,9 +228,11 @@
     "totalsAnnouncementSingle": "{{label}} {{value}}.",
     "totalsOverCapAnnouncement": "Totals not calculated for this many results — use the Calculate totals button.",
     "totalsUnavailable": "Totals unavailable",
+    "retryTotals": "Retry loading totals",
     "calculateTotals": "Calculate totals",
     "negativeAmount": "minus {{amount}}",
     "loadMoreError": "Couldn't load transactions",
+    "retryList": "Retry loading transactions",
     "sortNeedsFullList": "Load the complete filtered list to sort by this column",
     "insightChipsLabel": "Notable spending this month",
     "chipUnusual": "Unusual: {{category}}",
@@ -407,6 +409,7 @@
       "one": "+{{count}} more budget alert",
       "other": "+{{count}} more budget alerts"
     },
+    "dismissAlert": "Dismiss budget alerts",
     "viewBudgets": "View budgets"
   },
   "budgets": {
@@ -1847,6 +1850,7 @@
     "narrativeLoading": "Writing up the week…",
     "narrativeUnavailable": "No write-up for this week.",
     "seeTransactions": "See last week's transactions",
+    "dismiss": "Dismiss last week's recap",
     "announcement": "Weekly recap: you spent {{amount}} last week. {{change}}."
   },
   "insights": {

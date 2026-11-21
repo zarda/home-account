@@ -33,7 +33,12 @@
               }
               @case ('unavailable') {
                 <p class="period-totals-note">{{ 'transactions.totalsUnavailable' | translate }}</p>
-                <button mat-button class="period-totals-retry" (click)="onRetryTotals()">
+                <button
+                  mat-button
+                  class="period-totals-retry"
+                  [attr.aria-label]="'transactions.retryTotals' | translate"
+                  (click)="onRetryTotals()"
+                >
                   {{ 'common.retry' | translate }}
                 </button>
               }
@@ -110,7 +115,11 @@
                 <span class="period-part">
                   <span class="period-sep" aria-hidden="true">·</span>
                   <span>{{ 'transactions.totalsUnavailable' | translate }}</span>
-                  <button class="period-totals-retry-link" (click)="onRetryTotals()">
+                  <button
+                    class="period-totals-retry-link"
+                    [attr.aria-label]="'transactions.retryTotals' | translate"
+                    (click)="onRetryTotals()"
+                  >
                     {{ 'common.retry' | translate }}
                   </button>
                 </span>

@@ -90,7 +90,7 @@
 @if (windowSource.loadError() === 'initial') {
   <div class="edge-row initial-error">
     <span>{{ 'transactions.loadMoreError' | translate }}</span>
-    <button mat-stroked-button (click)="onRetry()">
+    <button mat-stroked-button [attr.aria-label]="'transactions.retryList' | translate" (click)="onRetry()">
       <mat-icon>refresh</mat-icon>
       {{ 'common.retry' | translate }}
     </button>
