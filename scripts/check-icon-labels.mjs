@@ -131,8 +131,9 @@
  *     that one day says "More actions" sits beside other cards' menus that
  *     would say the same.
  *
- * What it cannot see: a name built in TypeScript and bound as an expression;
- * a component stamped through `NgComponentOutlet`, a dialog or a router
+ * What it cannot see: a name built in TypeScript and bound as an expression,
+ * a limit the sixth rule states below; a component stamped through
+ * `NgComponentOutlet`, a dialog or a router
  * outlet rather than by its selector; and a repeat written as
  * `<ng-template ngFor>`. A trigger with no `aria-label` at all, whose name
  * comes from its text, is the sixth rule's, below, as is any other key that
@@ -186,9 +187,15 @@
  *     every item and may say it in the same words.
  *   - **Only a key with nothing beside it.** A key given parameters has a
  *     slot for the item, and a key computed from the item
- *     (`iconNameKeys[icon] | translate`) names it through the key. Whether a
- *     slot is filled with something that tells the items apart is a reading
- *     question: two photos named image.jpg need their place as well.
+ *     (`iconNameKeys[icon] | translate`) names it through the key.
+ *   - **What fills a slot is not judged, by design.** Whether a slot is
+ *     filled with something that tells the items apart is a reading
+ *     question, and a value that reads the item can still repeat: a count,
+ *     `{ count: item.ids.length }`, is the same for two imports of one size,
+ *     and two photos named image.jpg need their place as well. A key whose
+ *     slot is a count passes here; the component's spec answers the
+ *     question, rendering two items and reading their names apart, as the
+ *     import record's View transactions names its file and date now.
  *   - **A ternary between two such keys is one of them.**
  *     `(pinned ? 'a.unpin' : 'a.pin') | translate`, or the pipe in each
  *     branch, gives every copy one of two names, neither of which says which
@@ -298,7 +305,12 @@
  *     more control named by a frozen key, or one fixed and still on the
  *     books. An edit that only moves a frozen control leaves the list alone.
  *
- * What it cannot see: a name built in TypeScript; a ternary with a branch
+ * What it cannot see: a name built in TypeScript
+ * (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`), a
+ * limit by design: no source scan can evaluate what a method returns, so
+ * such a name is its component spec's, which renders it, holds it to the
+ * words the control shows (holdsShownWords) and reads two items' names
+ * apart; a ternary with a branch
  * that is not a quoted key; a field named by its `<mat-label>`, which the
  * ninth rule reads among the fields rendered once and this one does not, so
  * a field stamped once per item under a label of bare keys passes here
@@ -397,6 +409,12 @@
  *     different: its own ligature does not name it. Nor is anything inside an
  *     element with a literal `aria-hidden="true"`, or inside an
  *     `<ng-template>`, which is stamped elsewhere if at all.
+ *   - **A `title` is no name here.** A browser falls back on a `title` only
+ *     when nothing else names the control, and what it reaches then is a
+ *     tooltip a pointer opens: no touch user sees it, so a control named by
+ *     its `title` alone fails, by design, and one beside an `aria-label`,
+ *     as the camera's photo buttons and the AI summary's Refresh are, is
+ *     named by the label.
  *   - **A bound `aria-hidden` hides what it holds in some states.** An
  *     element with `[attr.aria-hidden]`, `[aria-hidden]`, their `bind-`
  *     spellings or an `aria-hidden` that interpolates renders what it would
@@ -438,7 +456,9 @@
  *     `@default never;`, which has no body and which the compiler checks
  *     against the subject's type, so that a value added later fails the
  *     build. Cases that cover every value without saying so are read as
- *     incomplete: the gate cannot read the type. Cases grouped with no body
+ *     incomplete, by design: the gate cannot read the subject's type, and
+ *     `@default never;` is how a template says its cases cover it, with the
+ *     compiler holding it to that. Cases grouped with no body
  *     between them are one branch, as Angular groups them, and a group that
  *     holds a bodiless `@default`, `@case ('a') @default { … }` or `@default
  *     @case ('a') { … }`, is the switch's `@default` and completes it, where
@@ -459,11 +479,16 @@
  *     the same helper: a hit no row names fails, and so does a row whose
  *     count is not the tally.
  *
- * What it cannot see: a name set in TypeScript or by a directive's host
- * binding; a `title`, which names a control only when nothing else does and
- * is not read here, so a control named by one alone fails; a structural
- * `*ngIf`, whose element is read as rendering always (no template here uses
- * one); whether a component, a projection or a binding renders any words; a
+ * What it cannot see: a name written imperatively (`setAttribute`, a
+ * `Renderer2`) or by a directive's host binding, a limit, since no source
+ * scan follows a write made at run time, and none is written so today; a
+ * structural `*ngIf`, whose element is read as rendering always (no template
+ * here uses one); whether a component, a projection or a binding renders any
+ * words, a limit by design: what another template renders for an input is
+ * that template's to evaluate, which no source scan does soundly, so each is
+ * read as words, and axe's button-name, in every runAxe pass of a spec that
+ * renders the real child and in the smoke walkthrough, catches a control
+ * left with no name at run time; a
  * label null in some state in any shape but a branch of its top-level
  * ternary, such as `c ? (d ? x : null) : y`, read as naming the control in
  * every state; an `@if` on the label's condition spelled any way but it or
@@ -553,7 +578,8 @@
  *     as the seventh rule says, so the shared dialog header's own *Close*,
  *     beside a dismiss in the form it heads, is not read.
  *
- * What it cannot see: a name built in TypeScript; a control named by its own
+ * What it cannot see: a name built in TypeScript, a limit as the sixth rule
+ * states it; a control named by its own
  * text, beside another or beside a label-named one; a form field holding two
  * controls, as a date range does, or none; the spellings bareKeyLabel does not
  * read, among them `common.moreActions` given parameters, which its sentence
@@ -604,10 +630,12 @@
  *     eighth: it is refused (scanBoundRoles, scanHostRoles). Nothing binds a
  *     role today.
  *
- * What it cannot see: a name or a role set in TypeScript outside host
- * metadata and host bindings, and a name a directive's host gives a group in
- * a template; a name each template that uses a component writes on its tag,
- * where the component's own host is the radiogroup; a source that declares
+ * What it cannot see: a name or a role written imperatively
+ * (`setAttribute`, a `Renderer2`), a limit, since no source scan follows a
+ * write made at run time, and none is written so today; a name a directive's
+ * host gives a group in a template; a name each template that uses a
+ * component writes on its tag, where the component's own host is the
+ * radiogroup; a source that declares
  * two components or directives, whose host entries are read as one host's;
  * and whether the name says what is chosen.
  *
@@ -4713,7 +4741,7 @@ function selfTest() {
     [{ line: 1, tag: 'button', sometimes: true }]
   );
   check(
-    'an @switch with no @default renders no words for any other value',
+    'an @switch with no @default renders no words for any other value, however many its cases cover, by design: @default never; says they cover every one',
     unnamedTags(
       '<button mat-button (click)="next()">\n  @switch (step()) {\n    @case (\'review\') {\n' +
         "      {{ 'import.review' | translate }}\n    }\n    @case ('save') {\n      {{ 'common.save' | translate }}\n    }\n  }\n</button>"
@@ -4975,6 +5003,31 @@ function selfTest() {
     ],
     [['1 div'], [2]]
   );
+  check(
+    'a title is no name here, by design: a control named by one alone fails, its tooltip out of a touch user\'s reach, literal or bound',
+    unnamedTags(
+      '<button mat-icon-button title="Close">\n  <mat-icon>close</mat-icon>\n</button>\n' +
+        "<button mat-icon-button [title]=\"'ai.refresh' | translate\">\n  <mat-icon>refresh</mat-icon>\n</button>"
+    ),
+    ['1 button', '4 button']
+  );
+  check(
+    'a name written imperatively is not read, a limit: a control its component names by a Renderer2 or setAttribute at run time hits, its template read alone',
+    unnamedTags(
+      inlineTemplateOf(
+        "@Component({\n  selector: 'app-banner',\n  template: `\n" +
+          '    <button mat-icon-button #dismiss (click)="close()">\n      <mat-icon>close</mat-icon>\n    </button>\n' +
+          '    <button mat-icon-button #more [matMenuTriggerFor]="menu">\n      <mat-icon>more_vert</mat-icon>\n    </button>\n' +
+          '  `,\n})\nexport class Banner implements AfterViewInit {\n  private readonly renderer = inject(Renderer2);\n' +
+          "  @ViewChild('dismiss', { read: ElementRef }) dismiss!: ElementRef<HTMLButtonElement>;\n" +
+          "  @ViewChild('more', { read: ElementRef }) more!: ElementRef<HTMLButtonElement>;\n" +
+          '  ngAfterViewInit() {\n' +
+          "    this.renderer.setAttribute(this.dismiss.nativeElement, 'aria-label', 'Dismiss');\n" +
+          "    this.more.nativeElement.setAttribute('aria-label', 'More actions');\n  }\n}"
+      ).source
+    ),
+    ['2 button', '5 button']
+  );
 
   // --- the branch rule: must not hit (the load-bearing half) ---
   check(
@@ -5110,6 +5163,14 @@ function selfTest() {
     [[], [], []]
   );
   check(
+    'a child component a control holds is read as words, whatever it renders, a limit: axe\'s button-name reads the rendered name at run time',
+    unnamedTags(
+      '<button mat-icon-button (click)="close()">\n  <app-close-label />\n</button>\n' +
+        '<a mat-button routerLink="/goals">\n  <app-badge [count]="n()"></app-badge>\n</a>'
+    ),
+    []
+  );
+  check(
     'an input, a select and a textarea are named by a label, not by what they hold, whatever role they carry',
     unnamedTags(
       '<input type="checkbox" role="switch">\n<select role="button">\n  @if (a) {\n    <option>A</option>\n  }\n</select>\n' +
@@ -5236,11 +5297,6 @@ function selfTest() {
   );
 
   // --- the branch rule: what the header lists as unseen ---
-  check(
-    'a title is not read as a name, so a control named by one alone fails: the header lists it as unseen',
-    unnamedTags('<button mat-icon-button title="Close">\n  <mat-icon>close</mat-icon>\n</button>'),
-    ['1 button']
-  );
   check(
     'an element under a structural *ngIf is read as rendering always: the header lists it as unseen',
     unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
@@ -5761,12 +5817,17 @@ function selfTest() {
 
   // --- the per-item rule, a control's own text: must not hit (the load-bearing half) ---
   check(
-    'a visible key with parameters has a slot, and the rule does not judge what fills it',
-    itemlessLines(
-      '@for (item of history(); track item.id) {\n  <button mat-button [matMenuTriggerFor]="m">\n' +
-        "    {{ 'import.viewTransactions' | translate: { count: item.ids.length } }}\n  </button>\n}"
-    ),
-    []
+    'a key whose slot is a count passes, in its text or its label, by design: what fills a slot is the component spec\'s to read',
+    [
+      itemlessLines(
+        '@for (item of history(); track item.id) {\n  <button mat-button [matMenuTriggerFor]="m">\n' +
+          "    {{ 'import.viewTransactions' | translate: { count: item.ids.length } }}\n  </button>\n}"
+      ),
+      itemlessLines(
+        "@for (item of history(); track item.id) {\n  <button [attr.aria-label]=\"'import.viewTransactions' | translate: { count: item.ids.length }\">x</button>\n}"
+      ),
+    ],
+    [[], []]
   );
   check(
     'a bare key beside the item\'s own value, an interpolation that is no bare key, is not bare: a Remove that says its file',
@@ -6405,6 +6466,16 @@ function selfTest() {
     []
   );
   check(
+    'a name built in TypeScript is read by neither the sixth rule nor the ninth, a limit: its component spec reads it, the form\'s type toggles and the preview table\'s split buttons',
+    [
+      siblingLines(
+        "<button [attr.aria-label]=\"typeButtonLabel('expense')\">x</button>\n<button [attr.aria-label]=\"typeButtonLabel('expense')\">x</button>"
+      ),
+      itemlessLines('@for (row of rows; track row.id) {\n  <button [attr.aria-label]="splitLabel(row)">x</button>\n}'),
+    ],
+    [[], []]
+  );
+  check(
     'a label-named control and a text-named one under one key: only label-named controls are read',
     siblingLines(`${SIBLING('common.close')}\n<button mat-button>{{ 'common.close' | translate }}</button>`),
     []
@@ -6688,6 +6759,17 @@ function selfTest() {
     ),
     ['3 [attr.role] bound', '3 [role] bound', '3 role bound', '6 [attr.role] bound', '7 [role] bound']
   );
+  check(
+    'a host radiogroup named only by a Renderer2 or setAttribute at run time hits, a limit: a name written imperatively is not read',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\n" +
+        "export class Period {\n  constructor() {\n    inject(Renderer2).setAttribute(inject(ElementRef).nativeElement, 'aria-label', 'Period');\n  }\n}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\n" +
+        'export class Period implements OnInit {\n  private readonly host = inject(ElementRef<HTMLElement>);\n' +
+        "  ngOnInit() {\n    this.host.nativeElement.setAttribute('aria-label', 'Period');\n  }\n}",
+    ].map(hostRoles),
+    [['3 role unnamed'], ['3 role unnamed']]
+  );
 
   // --- the group rule: must not hit ---
   check(
@@ -6739,6 +6821,17 @@ function selfTest() {
     [
       "export const server = { host: { role: 'radiogroup' } };",
       "@Component({ selector: 'app-x', templateUrl: './x.html' })\nexport class X {\n  @HostBinding('class.hidden') hidden = false;\n}",
+    ].map(hostRoles),
+    [[], []]
+  );
+  check(
+    'a role written imperatively is not read, a limit: a host a Renderer2 or setAttribute makes a radiogroup at run time is not seen, and passes with no name',
+    [
+      "@Component({ selector: 'app-period', template: '' })\nexport class Period {\n  constructor() {\n" +
+        "    inject(Renderer2).setAttribute(inject(ElementRef).nativeElement, 'role', 'radiogroup');\n  }\n}",
+      "@Directive({ selector: '[appChoice]' })\nexport class Choice implements OnInit {\n" +
+        '  private readonly host = inject(ElementRef<HTMLElement>);\n' +
+        "  ngOnInit() {\n    this.host.nativeElement.setAttribute('role', 'radiogroup');\n  }\n}",
     ].map(hostRoles),
     [[], []]
   );
