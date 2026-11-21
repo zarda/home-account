@@ -466,6 +466,12 @@
  *     fail a control that is named in every state. **A `@defer` is read as an
  *     `@if` with no `@else`**, whatever follows it: its main block renders
  *     once loaded, and nothing says what shows when loading fails.
+ *   - **A structural `*ngIf` is lint's to refuse.** This reads the element
+ *     under one as rendering always, so a control whose only words sat under
+ *     one would pass, named in a state where it renders none. The reading
+ *     stays sound because no `*ngIf` lands: the template block's
+ *     `prefer-control-flow` is at error, for inline templates too, and
+ *     check-lint-guards.mjs pins it there.
  *   - **A slider is read by its thumbs.** `mat-slider` takes no name input
  *     and forwards no attribute to its thumbs, so a name on its host reaches
  *     nothing: a screen reader lands on each `<input matSliderThumb>`, which
@@ -481,9 +487,8 @@
  *
  * What it cannot see: a name written imperatively (`setAttribute`, a
  * `Renderer2`) or by a directive's host binding, a limit, since no source
- * scan follows a write made at run time, and none is written so today; a
- * structural `*ngIf`, whose element is read as rendering always (no template
- * here uses one); whether a component, a projection or a binding renders any
+ * scan follows a write made at run time, and none is written so today;
+ * whether a component, a projection or a binding renders any
  * words, a limit by design: what another template renders for an input is
  * that template's to evaluate, which no source scan does soundly, so each is
  * read as words, and axe's button-name, in every runAxe pass of a spec that
@@ -5171,6 +5176,11 @@ function selfTest() {
     []
   );
   check(
+    'an element under a structural *ngIf is read as rendering always, which holds because lint refuses every *ngIf and lint-guards pins it',
+    unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
+    []
+  );
+  check(
     'an input, a select and a textarea are named by a label, not by what they hold, whatever role they carry',
     unnamedTags(
       '<input type="checkbox" role="switch">\n<select role="button">\n  @if (a) {\n    <option>A</option>\n  }\n</select>\n' +
@@ -5294,13 +5304,6 @@ function selfTest() {
       "<button mat-button>{{ 'common.save' | translate }}</button>",
     ].map((source) => readControls(source).map((control) => control.blocks)),
     [[true], [true], [false], [false]]
-  );
-
-  // --- the branch rule: what the header lists as unseen ---
-  check(
-    'an element under a structural *ngIf is read as rendering always: the header lists it as unseen',
-    unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
-    []
   );
 
   // --- the per-item rule across templates: a component another stamps per item ---

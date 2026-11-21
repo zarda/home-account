@@ -100,6 +100,17 @@
  *     exemption's old job — the app's firstValueFrom and dynamic-analytics
  *     selectors never reach a spec.
  *
+ * One more rule is pinned by its severity alone: the template block's
+ * `@angular-eslint/template/prefer-control-flow`, which templateRecommended
+ * sets to error and which fails a `*ngIf`, a `*ngFor` and an
+ * `[ngSwitch]`. check-icon-labels.mjs reads an element under a `*ngIf` as
+ * rendering always, so a control whose only words sat under one would pass
+ * it named in a state where it renders none; it stays sound because lint
+ * keeps every `*ngIf` out. The run resolves the rule for representative
+ * templates (CONTROL_FLOW_FILES) and fails unless it is at error, and the
+ * self-test's fixtures prove it fires on a template and on an inline one,
+ * which the processor lints as a template of the same block.
+ *
  * `--self-test` exercises the extraction and diff helpers against known
  * shapes and exits non-zero if the checker itself is broken; npm's
  * lint-guards:check chains it first, as i18n:check and prompts:check do.
@@ -300,6 +311,21 @@ const REJECTION_EVENT_LITERAL_SELECTOR =
 const REJECTION_EVENT_HANDLER_SELECTOR =
   'MemberExpression[property.name=/^on(unhandledrejection|rejectionhandled)$/]';
 
+/**
+ * The template rule that refuses a structural directive where Angular's
+ * control flow does the job, `*ngIf` among them.
+ */
+const CONTROL_FLOW_RULE_KEY = '@angular-eslint/template/prefer-control-flow';
+
+/**
+ * Templates the control-flow ban must resolve for at error: two `.html` files
+ * under the template block, the same two the syntax bans probe.
+ */
+const CONTROL_FLOW_FILES = [
+  'src/app/features/reports/monthly-comparison/monthly-comparison.component.html',
+  'src/app/shared/components/transaction-row/transaction-row.component.html',
+];
+
 const SYNTAX_POPULATIONS = [
   {
     label: 'app code under the firstValueFrom-listener, dynamic-analytics and loose-type-default bans',
@@ -470,6 +496,18 @@ export function observableMethods(source) {
   return names;
 }
 
+/**
+ * A resolved rule entry's severity as a number, with the same defensiveness
+ * as extractRestrictions: an array or a bare severity, a number or its string
+ * alias. Returns null when the rule is absent.
+ */
+export function ruleSeverity(entry) {
+  if (!entry) return null;
+  const [rawSeverity] = Array.isArray(entry) ? entry : [entry];
+  const severityMap = { off: 0, warn: 1, error: 2 };
+  return typeof rawSeverity === 'number' ? rawSeverity : (severityMap[rawSeverity] ?? 0);
+}
+
 /** The alternation names out of a selector built like DIRECT_LISTENER_SELECTOR. */
 export function selectorNames(selector) {
   const match = selector.match(/\/\^\(([^)]+)\)\$\//);
@@ -548,6 +586,25 @@ async function run() {
     }
   }
 
+  for (const file of CONTROL_FLOW_FILES) {
+    fileCount += 1;
+
+    if (!existsSync(file)) {
+      fail(`${file} (the control-flow ban) — representative file is gone; update CONTROL_FLOW_FILES in this script`);
+      continue;
+    }
+
+    const config = await eslint.calculateConfigForFile(file);
+    const severity = ruleSeverity(config.rules?.[CONTROL_FLOW_RULE_KEY]);
+    if (severity !== 2) {
+      fail(
+        `${file} (the control-flow ban) — ${CONTROL_FLOW_RULE_KEY} resolves at ` +
+          `${severity === null ? 'nothing' : `severity ${severity}`}, not error: a *ngIf could land, ` +
+          'and check-icon-labels.mjs reads one as rendering always'
+      );
+    }
+  }
+
   const named = new Set(selectorNames(DIRECT_LISTENER_SELECTOR));
   const census = [];
   for (const source of LISTENER_SOURCES) {
@@ -583,7 +640,9 @@ async function run() {
     process.exit(1);
   }
 
-  console.log('Every import ban resolves for exactly the files it governs.');
+  console.log(
+    'Every import ban resolves for exactly the files it governs, and the control-flow ban at error for templates.'
+  );
 }
 
 async function selfTest() {
@@ -1072,6 +1131,35 @@ async function selfTest() {
     check(
       `${shape} ${expected === 0 ? 'passes' : 'fails'} the rule${expected === 0 ? '' : ' once'}`,
       countImportMessages(linted),
+      expected
+    );
+  }
+
+  check('a severity string resolves to its number', ruleSeverity('error'), 2);
+  check('a severity in an entry with options resolves to its number', ruleSeverity(['warn', {}]), 1);
+  check('a rule switched off resolves to 0', ruleSeverity(['off']), 0);
+  check('a rule the config does not set resolves to no severity', ruleSeverity(undefined), null);
+
+  const countControlFlowMessages = lintResults =>
+    lintResults.flatMap(result => result.messages).filter(m => m.ruleId === CONTROL_FLOW_RULE_KEY).length;
+  const controlFlowCases = [
+    ['a structural *ngIf in a template', templatePath, '<span *ngIf="shown">a</span>', 1],
+    ['an *ngIf on an ng-template', templatePath, '<ng-template [ngIf]="shown"><span>a</span></ng-template>', 1],
+    [
+      'a structural *ngIf in an inline template',
+      'src/app/features/about/flow-fixture.component.ts',
+      "import { Component } from '@angular/core';\n" +
+        "@Component({ selector: 'app-flow-fixture', template: '<span *ngIf=\"shown\">a</span>' })\n" +
+        'export class FlowFixtureComponent {\n  shown = true;\n}',
+      1,
+    ],
+    ['an @if block in a template', templatePath, '@if (shown) {\n  <span>a</span>\n}', 0],
+  ];
+  for (const [shape, filePath, source, expected] of controlFlowCases) {
+    const linted = await fixtureEslint.lintText(`${source}\n`, { filePath });
+    check(
+      `${shape} ${expected === 0 ? 'passes' : 'fails'} the control-flow ban${expected === 0 ? '' : ' once'}`,
+      countControlFlowMessages(linted),
       expected
     );
   }
