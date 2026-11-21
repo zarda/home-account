@@ -269,7 +269,13 @@
  *     the same item renders for that one item too, and counting both would
  *     read one copy as two. An `@default`, an `@switch` on something the item
  *     holds (`c.kind`) and an outer `@for` around the switch's own still
- *     repeat. The fourth rule reads every `@for` as repeating, as before.
+ *     repeat. Cases grouped with no body between them, `@case ('a') @case
+ *     ('b') { … }`, are read as Angular groups them, one body for every head
+ *     (readBlockHead's `grouped`): a group of cases on the item lifts the
+ *     `@for` and counts each of its cases in the tally, so what it holds
+ *     renders on two cards and stays repeated, and a group holding a bodiless
+ *     `@default`, before a case or after one, is that `@default` and lifts
+ *     nothing. The fourth rule reads every `@for` as repeating, as before.
  *   - **A menu trigger the fourth rule reports is reported there**, once.
  *   - **What it found and could not fix is frozen** in ITEMLESS_FROZEN, by
  *     file and key with how many controls carry that key there (ADR 0145's
@@ -367,7 +373,12 @@
  *     `@default never;`, which has no body and which the compiler checks
  *     against the subject's type, so that a value added later fails the
  *     build. Cases that cover every value without saying so are read as
- *     incomplete: the gate cannot read the type. **A `@defer` is read as an
+ *     incomplete: the gate cannot read the type. Cases grouped with no body
+ *     between them are one branch, as Angular groups them, and a group that
+ *     holds a bodiless `@default`, `@case ('a') @default { … }` or `@default
+ *     @case ('a') { … }`, is the switch's `@default` and completes it, where
+ *     reading the group as one `@case` would call the switch incomplete and
+ *     fail a control that is named in every state. **A `@defer` is read as an
  *     `@if` with no `@else`**, whatever follows it: its main block renders
  *     once loaded, and nothing says what shows when loading fails.
  *   - **A slider is read by its thumbs.** `mat-slider` takes no name input
@@ -411,10 +422,11 @@
  *
  *   - **Two controls render at once unless their blocks keep them apart.**
  *     Each `@if`, `@else if` and `@else` is an arm of one chain, and each
- *     `@case` and `@default` an arm of its switch (readBlocks, armOf); an
- *     `@else` takes its chain from the arm the same run of text closed last,
- *     which Angular puts just before it. Two controls never render at once
- *     when, at the deepest chain both sit in, they sit in different arms
+ *     `@case` and `@default` an arm of its switch, a group of them one arm
+ *     (readBlocks, armOf); an `@else` takes its chain from the arm the same
+ *     run of text closed last, which Angular puts just before it. Two
+ *     controls never render at once when, at the deepest chain both sit in,
+ *     they sit in different arms
  *     (exclusiveArms), so the two arms of an `@if…@else` may share a name and
  *     two independent `@if`s may not. The cases of a switch on the nearest
  *     `@for`'s own item are no arms: each item renders its own case, so two
@@ -734,9 +746,13 @@ const normalCondition = (condition) => unwrapParentheses(condition).replace(/\s+
  * `<ng-template>`, whose `let-` context differs from stamp to stamp and may
  * shadow a member of the component, and no
  * repeat is open around it, since inside one a condition may read the item,
- * which differs from card to card.
+ * which differs from card to card. An `@case` or `@default` opens the body of
+ * its `group`, the bodiless heads before it (readBlockHead's `grouped`), each
+ * `{ keyword, at }`: a group holding an `@default` is the default, and one of
+ * cases only, on the item, lifts the `@for` with every member's `at` in
+ * `caseAts`, so the tally counts each of its cases.
  */
-function openBlock(keyword, header, frames, { casesApart, at, closed }) {
+function openBlock(keyword, header, frames, { casesApart, at, closed, group = [] }) {
   if (keyword === 'for') {
     return { element: null, repeat: true, at, item: FOR_ITEM.exec(header)?.[1] ?? null };
   }
@@ -760,8 +776,10 @@ function openBlock(keyword, header, frames, { casesApart, at, closed }) {
     const parent = frames.at(-1);
     const switchAt = parent?.subject === undefined ? at : parent.at;
     const onItem = Boolean(parent?.on);
-    if (keyword === 'case' && casesApart && onItem) {
-      return { element: null, repeat: false, at, switchAt, onItem, lifts: parent.on };
+    const members = [...group, { keyword, at }];
+    if (casesApart && onItem && members.every((member) => member.keyword === 'case')) {
+      const caseAts = members.map((member) => member.at);
+      return { element: null, repeat: false, at, switchAt, onItem, lifts: parent.on, caseAts };
     }
     return { element: null, repeat: false, at, switchAt, onItem };
   }
@@ -792,6 +810,9 @@ function armOf(frame) {
  */
 const DEFAULT_NEVER = /^[^\S\r\n]+never\b/;
 
+/** The head that makes the `@case` or `@default` before it bodiless: another `@case` or `@default`. */
+const GROUPED_HEAD = /^@(?:case|default)\b/;
+
 /**
  * The head of the block whose `@` sits at `i` in a run with its
  * interpolations set aside: `{ keyword, header, opens, next }`, `opens` being
@@ -800,8 +821,13 @@ const DEFAULT_NEVER = /^[^\S\r\n]+never\b/;
  * parentheses, but two open nothing and end at their `;`: `@let name =
  * expression;`, which declares a value, and the exhaustive `@default never;`,
  * which has no body (the compiler proves that some `@case` matches), its
- * keyword read as the compiler names it, `'default never'`. readBlocks and
- * readTree both read heads through it.
+ * keyword read as the compiler names it, `'default never'`. And an `@case` or
+ * `@default` that another `@case` or `@default` follows before any `{`
+ * (GROUPED_HEAD) has no body either: Angular groups it with the next head
+ * that has one, `@case ('a') @case ('b') { … }` rendering the one body for
+ * both, so it ends where that head begins and is marked `grouped`. readBlocks
+ * and readTree both read heads through it, and carry a grouped head on to the
+ * head that opens the group's body.
  */
 function readBlockHead(plain, i) {
   const keyword = /^@(\w+)/.exec(plain.slice(i));
@@ -814,12 +840,16 @@ function readBlockHead(plain, i) {
     const name = exhaustive ? 'default never' : keyword[1];
     return { keyword: name, header: plain.slice(from, to), opens: false, next: to + 1 };
   }
+  const groups = keyword[1] === 'case' || keyword[1] === 'default';
   let depth = 0;
   let j = from;
   for (; j < plain.length; j++) {
     if (plain[j] === '(') depth++;
     else if (plain[j] === ')') depth--;
     else if (plain[j] === '{' && depth === 0) break;
+    else if (groups && depth === 0 && plain[j] === '@' && GROUPED_HEAD.test(plain.slice(j))) {
+      return { keyword: keyword[1], header: plain.slice(from, j), opens: false, grouped: true, next: j };
+    }
   }
   return { keyword: keyword[1], header: plain.slice(from, j), opens: j < plain.length, next: j + 1 };
 }
@@ -829,17 +859,21 @@ function readBlockHead(plain, i) {
  * a frame onto `frames` for each block it opens and removing one for each `}`.
  * `@for` opens a repeating block; any other `@name … {` (`@if`, `@else`,
  * `@empty`, `@switch`, `@case`, `@defer`, …) a plain one; an `@let` and an
- * `@default never;` open none (readBlockHead). Interpolations are blanked
- * first, because their braces are expressions; Angular rejects a bare `{`,
- * `}` or `@` in text, so what remains is block syntax.
+ * `@default never;` open none (readBlockHead), and a bodiless `@case` or
+ * `@default` (readBlockHead's `grouped`) opens none of its own but joins the
+ * group whose body the next head opens. Interpolations are blanked first,
+ * because their braces are expressions; Angular rejects a bare `{`, `}` or
+ * `@` in text, so what remains is block syntax.
  *
  * An `@for` frame records its item's name, and an `@switch` frame its
  * subject, with `on` set to the `@for` frame whose item it is when the
  * nearest repeat around the switch is that `@for`. With `casesApart`, an
  * `@case` under such a switch `lifts` that `@for`: it renders for the one
- * item that matches, so its contents are stamped once. `@default` lifts
- * nothing, since every other item lands in it. `base` is the run's offset in
- * the template, so `at` names each block by where its `@` sits.
+ * item that matches, so its contents are stamped once. A group of cases
+ * lifts it too, its frame listing each member in `caseAts`. `@default`, and
+ * a group holding one, lifts nothing, since every other item lands in it.
+ * `base` is the run's offset in the template, so `at` names each block by
+ * where its `@` sits.
  *
  * Each arm of a conditional records its chain, `chainAt`: an `@if` its own
  * `at`, and an `@else` or `@else if` the chain of the arm this run of text
@@ -852,12 +886,17 @@ function readBlockHead(plain, i) {
 function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
   const plain = text.replace(/\{\{[\s\S]*?\}\}/g, (body) => ' '.repeat(body.length));
   let closed = null;
+  let group = [];
   let i = 0;
   while (i < plain.length) {
     if (plain[i] === '@') {
       const head = readBlockHead(plain, i);
       if (!head) { i += 1; continue; }
-      if (head.opens) frames.push(openBlock(head.keyword, head.header, frames, { casesApart, at: base + i, closed }));
+      if (head.grouped) group.push({ keyword: head.keyword, at: base + i });
+      else {
+        if (head.opens) frames.push(openBlock(head.keyword, head.header, frames, { casesApart, at: base + i, closed, group }));
+        group = [];
+      }
       i = head.next;
       continue;
     }
@@ -886,7 +925,8 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  * `@for` apart (readBlocks), so an element under it is not repeated by it,
  * and `cases` lists each such `@case` around the element, outermost first, as
  * `{ switchAt, caseAt, forAt }`, `forAt` naming the `@for` it lifts by where
- * its `@` sits. Without it, `cases` is empty and every `@for` repeats.
+ * its `@` sits, each case of a group listed on its own. Without it, `cases`
+ * is empty and every `@for` repeats.
  *
  * `arms` is the element's arm ancestry, outermost first: each branch of a
  * conditional or a switch around it, as `{ chainAt, armAt }`, an `@if`'s
@@ -929,7 +969,9 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
       at: match.index,
       repeated: repeat || repeatAt >= 0,
       inTemplate: frames.some((frame) => frame.element === 'ng-template'),
-      cases: cases.map((frame) => ({ switchAt: frame.switchAt, caseAt: frame.at, forAt: frame.lifts.at })),
+      cases: cases.flatMap((frame) =>
+        frame.caseAts.map((caseAt) => ({ switchAt: frame.switchAt, caseAt, forAt: frame.lifts.at }))
+      ),
       arms: frames.map(armOf).filter((arm) => arm !== null),
       inMenu: menuAt >= 0,
       repeatedInMenu: menuAt >= 0 && (repeat || repeatAt > menuAt),
@@ -1807,8 +1849,11 @@ const CHAIN_CONTINUES = new Set(['else', 'empty', 'placeholder', 'loading', 'err
  * Opens one block in the tree readTree builds: a new chain, a further branch
  * of the chain just closed, or a case of the open switch. `open` is the stack
  * of open frames, innermost last; the branch opened goes on top of it.
+ * `group` holds the keywords of the bodiless heads grouped with this one
+ * (readBlockHead): the group is one branch, and one holding an `@default`
+ * completes its switch as the `@default` alone does.
  */
-function openTreeBlock(keyword, header, open) {
+function openTreeBlock(keyword, header, open, group = []) {
   const parent = open.at(-1);
   const branch = { type: 'branch', children: [] };
   const previous = parent.children.at(-1);
@@ -1817,7 +1862,7 @@ function openTreeBlock(keyword, header, open) {
     if (keyword === 'empty' || (keyword === 'else' && !/^\s*if\b/.test(header))) previous.complete = true;
   } else if ((keyword === 'case' || keyword === 'default') && parent.type === 'chain') {
     parent.branches.push(branch);
-    if (keyword === 'default') parent.complete = true;
+    if (keyword === 'default' || group.includes('default')) parent.complete = true;
   } else if (keyword === 'switch') {
     // A switch's own body holds its cases and nothing that renders.
     const chain = { type: 'chain', kind: keyword, branches: [], complete: false, children: [] };
@@ -1838,9 +1883,10 @@ function openTreeBlock(keyword, header, open) {
  * `{ type: 'chain', kind, branches, complete }`, `kind` being the keyword
  * that opened it and each branch `{ type: 'branch', children }`. A chain is
  * complete when, whatever its condition, one of its branches renders: an `@if`
- * that ends in a plain `@else`, an `@switch` with an `@default` or closed by
- * the exhaustive `@default never;`, which the compiler holds to a `@case` for
- * every value its subject's type takes, an `@for` with an `@empty`. A `@defer`
+ * that ends in a plain `@else`, an `@switch` with an `@default`, alone or in
+ * a group of bodiless heads (readBlockHead), or closed by the exhaustive
+ * `@default never;`, which the compiler holds to a `@case` for every value
+ * its subject's type takes, an `@for` with an `@empty`. A `@defer`
  * never is, whatever follows it. Returns the root, a branch holding the
  * template's top level.
  *
@@ -1859,6 +1905,7 @@ function readTree(source) {
     const text = (to) => {
       if (/\S/.test(plain.slice(from, to))) open.at(-1).children.push({ type: 'text' });
     };
+    let group = [];
     let i = 0;
     while (i < plain.length) {
       if (plain[i] === '}') {
@@ -1875,8 +1922,12 @@ function readTree(source) {
         continue;
       }
       text(i);
-      if (head.opens) openTreeBlock(head.keyword, head.header, open);
-      else if (head.keyword === 'default never' && open.at(-1).type === 'chain') open.at(-1).complete = true;
+      if (head.grouped) group.push(head.keyword);
+      else {
+        if (head.opens) openTreeBlock(head.keyword, head.header, open, group);
+        else if (head.keyword === 'default never' && open.at(-1).type === 'chain') open.at(-1).complete = true;
+        group = [];
+      }
       i = head.next;
       from = i;
     }
@@ -3918,6 +3969,14 @@ function selfTest() {
     ['1 button']
   );
   check(
+    'grouped cases with no @default leave the switch incomplete, as one case does',
+    unnamedTags(
+      "<button mat-button>\n  @switch (step()) {\n    @case ('review')\n    @case ('save') {\n" +
+        "      {{ 'common.next' | translate }}\n    }\n  }\n</button>"
+    ),
+    ['1 button']
+  );
+  check(
     'an @for with no @empty renders no words for an empty list',
     unnamedTags('<button mat-stroked-button>\n  @for (tag of tags(); track tag) {\n    <span>{{ tag }}</span>\n  }\n</button>'),
     ['1 button']
@@ -4057,6 +4116,16 @@ function selfTest() {
         "    @default {\n      {{ 'common.next' | translate }}\n    }\n  }\n</button>"
     ),
     []
+  );
+  check(
+    'grouped cases ending in @default complete the switch, and so does a bodiless @default before a case',
+    ["@case ('save')\n    @default", "@default\n    @case ('save')"].map((group) =>
+      unnamedTags(
+        "<button mat-button>\n  @switch (step()) {\n    @case ('review') {\n      {{ 'import.review' | translate }}\n    }\n" +
+          `    ${group} {\n      {{ 'common.next' | translate }}\n    }\n  }\n</button>`
+      )
+    ),
+    [[], []]
   );
   check(
     'an exhaustive @switch, closed by @default never;, with words in every case, and one with words after it',
@@ -4322,6 +4391,28 @@ function selfTest() {
     itemlessLines(`@for (card of cards(); track card) {\n  @switch (card) {\n    @default {\n      ${REFRESH}\n    }\n  }\n}`),
     [4]
   );
+  const groupOnItem = (heads, inside = REFRESH) =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    ${heads} {\n      ${inside}\n    }\n  }\n}`;
+  check(
+    'a group of two cases on the @for\'s own item renders on two cards, whether its heads share a line or not',
+    [
+      itemlessLines(groupOnItem("@case ('a') @case ('b')")),
+      itemlessLines(groupOnItem("@case ('a')\n    @case ('b')")),
+      repeatedKeys(
+        [
+          ['dashboard', 'app-dashboard', groupOnItem("@case ('a') @case ('b')", '<app-summary />')],
+          ['summary', 'app-summary', `<mat-card>\n  ${REFRESH}\n</mat-card>`],
+        ],
+        { casesApart: true }
+      ),
+    ],
+    [[4], [5], ['summary']]
+  );
+  check(
+    '@case (a) @default on the item still repeats, and so does a bodiless @default before a case',
+    ["@case ('a') @default", "@default @case ('a')"].map((heads) => itemlessLines(groupOnItem(heads))),
+    [[4], [4]]
+  );
   check(
     'a selector stamped in two cases of one lifted switch still repeats, the card menu\'s shape',
     repeatedKeys(
@@ -4366,19 +4457,21 @@ function selfTest() {
     ),
     ['menu']
   );
-  const nestedCases = (inside) =>
-    "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      @switch (card) {\n" +
+  const nestedCases = (inside, outer = "@case ('a')") =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    ${outer} {\n      @switch (card) {\n` +
     `        @case ('a') {\n          ${inside}\n        }\n      }\n    }\n  }\n}`;
   check(
-    'a bare key under two cases nested on the @for\'s own item renders once, its innermost case counted alone',
+    'a bare key under two cases nested on the @for\'s own item renders once, its innermost case counted alone, an outer ' +
+      'group of two cases around it too',
     [
       itemlessLines(nestedCases(DELETE)),
       itemlessSites([
         ['dashboard', 'app-dashboard', nestedCases('<app-a />')],
         ['a', 'app-a', `<mat-card>\n  ${DELETE}\n</mat-card>`],
       ]),
+      itemlessLines(nestedCases(DELETE, "@case ('a') @case ('b')")),
     ],
-    [[], []]
+    [[], [], []]
   );
 
   // --- the per-item rule across templates: what a held-apart case reaches through what it stamps ---
