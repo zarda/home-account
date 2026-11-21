@@ -171,10 +171,10 @@
  * from an iPhone are both image.jpg, so neither the buttons nor the rows could
  * be told apart by ear. The rule: a control stamped once per item, by its own
  * template or by another's, does not take its whole name from one key with no
- * parameters, or from a ternary between two such keys, piped once after it or
- * in each branch; bound (`[attr.aria-label]="'key' | translate"`) or
- * interpolated (`aria-label="{{ 'key' | translate }}"`), either is bare. A
- * ternary with parameters on either branch passes.
+ * parameters, or from a ternary of such keys, nested to any depth, piped once
+ * after it or in each branch; bound (`[attr.aria-label]="'key' | translate"`)
+ * or interpolated (`aria-label="{{ 'key' | translate }}"`), either is bare. A
+ * ternary with parameters on any branch passes.
  *
  *   - **Only a control.** A button, a link, a form field, a Material toggle,
  *     a datepicker's toggle (whose `aria-label` input names the button it
@@ -191,13 +191,24 @@
  *     `(pinned ? 'a.unpin' : 'a.pin') | translate`, or the pipe in each
  *     branch, gives every copy one of two names, neither of which says which
  *     item it acts on: the search history's pin buttons had that shape. A
- *     ternary with parameters on either branch, or on the pipe after it, has
+ *     ternary with parameters on any branch, or on the pipe after it, has
  *     a slot.
+ *   - **One expression reader reads every label and every text.** It takes
+ *     off the parentheses that wrap the expression or a branch whole, doubled
+ *     or not (unwrapParentheses), and splits a ternary at its own top-level
+ *     `?` and the `:` that answers it, past `?.`, `??` and anything quoted
+ *     (splitTernary), so a ternary nested in either branch is read to its
+ *     last key: `a ? ('x.one' | translate) : b ? ('x.two' | translate) :
+ *     ('x.three' | translate)` is three keys and as bare as one, reported
+ *     `x.one : x.two : x.three` (bareKeyOf). A pipe binds to the branch it
+ *     follows, as Angular parses the conditional's branches: one after the
+ *     last `:` translates that branch only, so `c ? 'a' : 'b' | translate`
+ *     shows a raw key in one state and is not bare.
  *   - **A control's own text is read too (readOwnTexts).** A link, a button,
  *     a Material toggle or an element with a control's role takes its name
  *     from what it holds when no `aria-label` or `aria-labelledby` names it,
  *     in any spelling, and text that is one key with no parameters, or a
- *     ternary between two, names no item as such a label does: every
+ *     ternary of such keys, names no item as such a label does: every
  *     transaction row's swipe drawer read "Edit" and "Delete". The text is
  *     every run the control holds, its descendants' included, outside a
  *     `mat-icon` (MatIcon hides its ligature) and outside an element with a
@@ -250,7 +261,7 @@
  *     copy per such card. The card menu is a selector the cases write, into
  *     all five cards; the empty state is one they reach, through four of the
  *     cards they stamp. The tally is per switch and per selector or key, a
- *     ternary's either branch counting as its key, so a card whose ternary
+ *     ternary's every branch counting as its key, so a card whose ternary
  *     holds a key another card gives plainly reads that key too
  *     (heldApartAcross). An `@default`, an `@switch` on something the item
  *     holds (`c.kind`) and an outer `@for` around the switch's own still
@@ -263,11 +274,10 @@
  *     more control named by a frozen key, or one fixed and still on the
  *     books. An edit that only moves a frozen control leaves the list alone.
  *
- * What it cannot see: a name built in TypeScript; a ternary nested in
- * another, or with a branch that is not a quoted key; a label wrapped whole
- * in parentheses, or a branch in doubled parentheses; a component stamped
- * through an outlet or a dialog rather than by its selector, as the fourth
- * rule cannot; a selector or key that two switches on the same item each
+ * What it cannot see: a name built in TypeScript; a ternary with a branch
+ * that is not a quoted key; a component stamped through an outlet or a
+ * dialog rather than by its selector, as the fourth rule cannot; a selector
+ * or key that two switches on the same item each
  * reach in one case, since the tally counts the cases of one switch; an item
  * the list holds twice, whose `@case` then renders twice; a name that comes
  * from `aria-labelledby`; text that is more than one interpolation, such as a
@@ -393,8 +403,9 @@
  * its key, all three "Remove". A screen reader moving between them heard one
  * name again and nothing that said which offer it closed or which key it
  * removed. The rule: two controls of one template, each named by an
- * `aria-label` that is a bare key (bareKeyLabel, a ternary's either branch
- * being its key), do not share a key when both can render at once.
+ * `aria-label` that is a bare key (bareKeyLabel, a ternary's every branch,
+ * nested or not, being its key), do not share a key when both can render at
+ * once.
  *
  *   - **Two controls render at once unless their blocks keep them apart.**
  *     Each `@if`, `@else if` and `@else` is an arm of one chain, and each
@@ -424,8 +435,8 @@
  * What it cannot see: a name built in TypeScript; a control named by its own
  * text, beside another or beside a label-named one; a field named by its
  * `<mat-label>`, as the AI page's key fields and model selects are, each
- * card's by its provider now; a ternary nested in another, and the other
- * spellings bareKeyLabel does not read; a menu trigger named by
+ * card's by its provider now; the spellings bareKeyLabel does not read; a
+ * menu trigger named by
  * `common.moreActions`, which the fourth rule reads and this one leaves out;
  * controls in two templates shown on one page; and two blocks that their
  * conditions keep apart without an `@else`, such as two `@if`s on one signal
@@ -934,56 +945,150 @@ const CONTROL_ROLE = /(?<![\w.[-])role\s*=\s*(["'])(?:button|link|checkbox|switc
  */
 const LABEL_ATTR = /(\[(?:attr\.)?aria-label\]|(?<![\w.[-])aria-label)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
-/** A bound label that is one quoted key piped through translate, and nothing else. */
-const BARE_KEY_BOUND = /^\s*(['"])([\w.-]+)\1\s*\|\s*translate\s*$/;
-
-/**
- * A bound label that is a ternary between two quoted keys, piped through
- * translate once after it with no parameters, and nothing else:
- * `(pinned ? 'a.unpin' : 'a.pin') | translate`. The condition may read `?.`
- * and `??`.
- */
-const BARE_TERNARY_PIPED_ONCE =
-  /^\s*\(\s*(?:[^?{}]|\?\.|\?\?)+?\?\s*(['"])([\w.-]+)\1\s*:\s*(['"])([\w.-]+)\3\s*\)\s*\|\s*translate\s*$/;
-
-/**
- * The same ternary with the pipe in each branch, and no parameters on either:
- * `pinned ? ('a.unpin' | translate) : ('a.pin' | translate)`. The second
- * branch may go without its parentheses, `pinned ? ('a.unpin' | translate) :
- * 'a.pin' | translate`, since the conditional reads its last branch as a pipe;
- * the first may not, where a `:` after the pipe would be its parameter, and
- * Angular rejects that spelling. A label wrapped whole in parentheses,
- * `(pinned ? ('a.unpin' | translate) : ('a.pin' | translate))`, or a branch
- * in doubled parentheses is not read, as `('a.pin' | translate)` is not for
- * one key.
- */
-const BARE_TERNARY_PIPED_EACH =
-  /^\s*(?:[^?{}]|\?\.|\?\?)+?\?\s*\(\s*(['"])([\w.-]+)\1\s*\|\s*translate\s*\)\s*:\s*(?:\(\s*(['"])([\w.-]+)\3\s*\|\s*translate\s*\)|(['"])([\w.-]+)\5\s*\|\s*translate)\s*$/;
+/** A quoted catalog key and nothing else, in either quote. */
+const QUOTED_KEY = /^(['"])([\w.-]+)\1$/;
 
 /** A literal label's one interpolation, when the label is that and nothing else. */
 const ONE_INTERPOLATION = /^\s*\{\{([^{}]*)\}\}\s*$/;
 
 /**
- * The key a bound expression consists of when it names no item: one quoted
- * key piped with no parameters, or a ternary between two such keys, which
- * gives every copy one of two names and is no better. A ternary's two keys
- * are reported together, `whenTrue : whenFalse`. Null otherwise.
+ * The expression reader's one scan: hands `visit(i, depth)` each index of
+ * `expression` outside every quoted string, `depth` counting the brackets
+ * (`(`, `[`, `{`) open there, a closing bracket's own index read once it has
+ * closed. A quote is stepped over whole, escapes included, so a `?`, `:` or
+ * `|` inside a string literal is never read. Returns the first index `visit`
+ * accepts, or -1.
+ */
+function scanOutsideQuotes(expression, visit) {
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < expression.length; i++) {
+    const char = expression[i];
+    if (quote) {
+      if (char === '\\') i += 1;
+      else if (char === quote) quote = '';
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') depth += 1;
+    else if (char === ')' || char === ']' || char === '}') depth -= 1;
+    if (visit(i, depth)) return i;
+  }
+  return -1;
+}
+
+/** The first index outside every quote and bracket of `expression` that `found` accepts, or -1. */
+const topLevelIndex = (expression, found) => scanOutsideQuotes(expression, (i, depth) => depth === 0 && found(i));
+
+/**
+ * An expression with the parentheses that wrap it whole taken off, as often
+ * as they are doubled, and trimmed: `(('k' | translate))` gives `'k' |
+ * translate`. Parentheses that open and close apart, as in `(a) || (b)`, are
+ * no pair around the whole and stay.
+ */
+function unwrapParentheses(expression) {
+  let inner = expression.trim();
+  while (inner.startsWith('(') && topLevelIndex(inner, (i) => inner[i] === ')') === inner.length - 1) {
+    inner = inner.slice(1, -1).trim();
+  }
+  return inner;
+}
+
+/** Where an expression's first top-level pipe stands, a `||` being none, or -1. */
+const topLevelPipe = (expression) =>
+  topLevelIndex(expression, (i) => expression[i] === '|' && expression[i + 1] !== '|' && expression[i - 1] !== '|');
+
+/**
+ * An expression's top-level conditional, `{ condition, whenTrue, whenFalse }`,
+ * each trimmed, or null when it has none: the first `?` outside every quote
+ * and bracket that is no `?.` and no half of a `??`, and the `:` that answers
+ * it, a ternary nested in the first branch answering its own `:` first. A
+ * ternary nested in the last branch is that branch's (the conditional reads
+ * right to left), so a nested one is read by splitting each branch again.
+ */
+function splitTernary(expression) {
+  const isQuestion = (i) =>
+    expression[i] === '?' && expression[i + 1] !== '.' && expression[i + 1] !== '?' && expression[i - 1] !== '?';
+  const question = topLevelIndex(expression, isQuestion);
+  if (question < 0) return null;
+  let nested = 0;
+  const colon = topLevelIndex(expression, (i) => {
+    if (i <= question) return false;
+    if (isQuestion(i)) nested += 1;
+    else if (expression[i] === ':') {
+      if (nested === 0) return true;
+      nested -= 1;
+    }
+    return false;
+  });
+  if (colon < 0) return null;
+  return {
+    condition: expression.slice(0, question).trim(),
+    whenTrue: expression.slice(question + 1, colon).trim(),
+    whenFalse: expression.slice(colon + 1).trim(),
+  };
+}
+
+/**
+ * The keys an expression that a single pipe translates consists of: one
+ * quoted key, or a ternary of such keys nested to any depth, in any
+ * parentheses that wrap it or a branch whole (unwrapParentheses,
+ * splitTernary), its keys joined `k1 : k2 : …` in the order they stand. Null
+ * when any branch is something else.
+ */
+function quotedKeysOf(expression) {
+  const whole = unwrapParentheses(expression);
+  const key = QUOTED_KEY.exec(whole)?.[2];
+  if (key) return key;
+  const ternary = splitTernary(whole);
+  if (!ternary) return null;
+  const whenTrue = quotedKeysOf(ternary.whenTrue);
+  const whenFalse = quotedKeysOf(ternary.whenFalse);
+  return whenTrue && whenFalse ? `${whenTrue} : ${whenFalse}` : null;
+}
+
+/**
+ * The key a bound expression consists of when it names no item, read by one
+ * expression reader: parentheses that wrap the expression or a branch whole
+ * are taken off (unwrapParentheses), and a top-level ternary is split at its
+ * own `?` and `:` (splitTernary). Bare is one quoted key piped through
+ * translate with no parameters, `'k' | translate`; a ternary each of whose
+ * branches is bare, nested to any depth, `c ? ('a' | translate) : d ? ('b' |
+ * translate) : ('c' | translate)`; and a ternary of quoted keys, nested to any
+ * depth, piped once after it, `(c ? 'a' : 'b') | translate` (quotedKeysOf).
+ * Each gives every copy one of its names and is no better than one key. The
+ * keys are reported together in the order they stand, `k1 : k2 : …`. A pipe
+ * in the condition is a parse error in Angular and is read as not bare; one
+ * after the `:` pipes only the last branch: `c ? 'a' : 'b' | translate`
+ * leaves its first branch a raw key, which is not bare. A first
+ * branch piped without parentheses is not read, since Angular takes the `:`
+ * after its pipe for a parameter and rejects the spelling. A key or a pipe
+ * with parameters has a slot for the item, so is not bare. Null otherwise.
  */
 function bareKeyOf(expression) {
-  const key = BARE_KEY_BOUND.exec(expression)?.[2];
-  if (key) return key;
-  const once = BARE_TERNARY_PIPED_ONCE.exec(expression);
-  if (once) return `${once[2]} : ${once[4]}`;
-  const each = BARE_TERNARY_PIPED_EACH.exec(expression);
-  return each ? `${each[2]} : ${each[4] ?? each[6]}` : null;
+  const whole = unwrapParentheses(expression);
+  const ternary = splitTernary(whole);
+  if (ternary && topLevelPipe(ternary.condition) < 0) {
+    if (topLevelPipe(ternary.whenTrue) >= 0) return null;
+    const whenTrue = bareKeyOf(ternary.whenTrue);
+    const whenFalse = bareKeyOf(ternary.whenFalse);
+    return whenTrue && whenFalse ? `${whenTrue} : ${whenFalse}` : null;
+  }
+  const pipe = topLevelPipe(whole);
+  if (pipe < 0 || !/^\s*translate\s*$/.test(whole.slice(pipe + 1))) return null;
+  return quotedKeysOf(whole.slice(0, pipe));
 }
 
 /**
  * The key a tag's `aria-label` consists of when it names no item, with the
  * label's offset in `attrs`; null otherwise. Bare is one quoted key piped
- * with no parameters, or a ternary between two such keys, piped once after it
- * or in each branch (bareKeyOf), either bound or as a literal that is one
- * interpolation. A ternary with parameters on either branch, or on the pipe
+ * with no parameters, or a ternary of such keys, nested to any depth, piped
+ * once after it or in each branch, in any parentheses that wrap it or a
+ * branch whole (bareKeyOf), either bound or as a literal that is one
+ * interpolation. A ternary with parameters on any branch, or on the pipe
  * after it, is not bare.
  */
 function bareKeyLabel(attrs) {
@@ -1050,7 +1155,7 @@ const BESIDE_THE_TEXT = ' \u0001 ';
  * is taken out, with each interpolation set aside first, since its braces
  * are an expression's, as readTree sets them aside; the text is bare when
  * what is left is one interpolation and that is one key with no parameters, or
- * a ternary between two, piped through translate (bareKeyOf).
+ * a ternary of such keys, piped through translate (bareKeyOf).
  */
 function ownTextKey(runs) {
   const interpolations = [];
@@ -1072,7 +1177,7 @@ function ownTextKey(runs) {
 /**
  * The sixth rule's text pass: each control in a template that takes its name
  * from its own text, and whose text is one key with no parameters (or a
- * ternary between two), by its opening tag's offset, mapped to that key.
+ * ternary of such keys), by its opening tag's offset, mapped to that key.
  * walkTemplate reads opening tags only, so this pass keeps its own stack of
  * open elements.
  *
@@ -1199,7 +1304,7 @@ function selectorIndex(templates) {
  * selectors, and the bare keys their controls are named by. A selector or key
  * that two or more cases of one switch reach renders once per item reaching
  * any of them, whichever template holds it, so it stays repeated. The tally is
- * per switch and per selector or key, a ternary's two keys tallied each on its
+ * per switch and per selector or key, a ternary's keys tallied each on its
  * own (keysOf), so a plain key in one case and a ternary holding it in another
  * are one key reached twice. `templates` is a list of
  * `{ key, selector, source }`. Returns `{ selectors, keys, slots }`: the
@@ -1295,10 +1400,10 @@ export function heldApartAcross(templates) {
 
 /**
  * Every control stamped once per item whose `aria-label` is one catalog key
- * with no parameters, or a ternary between two (see bareKeyLabel): inside a
+ * with no parameters, or a ternary of such keys (see bareKeyLabel): inside a
  * repeat in this template, an `@case` on the `@for`'s own item held apart
  * (walkTemplate's `casesApart`) unless two or more cases of that switch reach
- * one of its keys, a ternary's either branch (heldApartAcross, keysOf), or
+ * one of its keys, a ternary's every branch (heldApartAcross, keysOf), or
  * anywhere in it when `componentRepeated`
  * says another template stamps the component it belongs to once per item.
  * `across` is heldApartAcross's verdict for this template, read over every
@@ -1353,13 +1458,13 @@ function exclusiveArms(a, b) {
   return false;
 }
 
-/** The keys a bare key names its control by: one, or a ternary's two (bareKeyOf). */
+/** The keys a bare key names its control by: one, or each of a ternary's, nested or not (bareKeyOf). */
 const keysOf = (key) => key.split(' : ');
 
 /**
  * The ninth rule over one template: each control named by its `aria-label`
  * with a bare key (bareKeyLabel) that shares one of its keys, a ternary's
- * either branch, with another such control of the template that can render
+ * every branch, with another such control of the template that can render
  * beside it, so the two read one name side by side. Two controls render
  * beside each other unless they sit in different arms of one `@if` chain or
  * one switch (exclusiveArms). A control the sixth rule reads as stamped once
@@ -3072,6 +3177,60 @@ function selfTest() {
     ],
     [[{ line: 2, tag: 'button', key: 'a.turnOff : a.turnOn', via: 'label' }], [2]]
   );
+  const perRow = (label) => `@for (r of rows; track r.id) {\n  <button [attr.aria-label]="${label}">x</button>\n}`;
+  check(
+    'a label wrapped whole in parentheses',
+    [
+      "('common.remove' | translate)",
+      "(r.on ? ('a.turnOff' | translate) : ('a.turnOn' | translate))",
+      "((r.on ? 'a.turnOff' : 'a.turnOn') | translate)",
+    ].map((label) => itemlessLines(perRow(label))),
+    [[2], [2], [2]]
+  );
+  check(
+    'a branch in doubled parentheses',
+    itemlessLines(perRow("r.on ? (('a.turnOff' | translate)) : (('a.turnOn' | translate))")),
+    [2]
+  );
+  check(
+    'a nested ternary of three bare keys is bare, nested in either branch, piped in each or once, as a label or as text',
+    [
+      ...[
+        "r.a ? ('x.one' | translate) : r.b ? ('x.two' | translate) : ('x.three' | translate)",
+        "r.a ? (r.b ? ('x.one' | translate) : ('x.two' | translate)) : ('x.three' | translate)",
+        "(r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate",
+        "r.a ? ('x.one' | translate) : (r.b ? 'x.two' : 'x.three') | translate",
+      ].map((label) => scanItemlessLabels(perRow(label))),
+      scanItemlessLabels(
+        "@for (r of rows; track r.id) {\n  <button mat-button>{{ (r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate }}</button>\n}"
+      ),
+    ],
+    ['label', 'label', 'label', 'label', 'text'].map((via) => [{ line: 2, tag: 'button', key: 'x.one : x.two : x.three', via }])
+  );
+  check(
+    'a ternary whose condition quotes a ? or a : is read past them',
+    itemlessLines(perRow("(r.kind === 'a:b?' ? 'x.on' : 'x.off') | translate")),
+    [2]
+  );
+  check(
+    'the expression reader takes off only parentheses that wrap the whole, and splits a ternary at its own ? and :, past ?., ?? and quotes',
+    [
+      unwrapParentheses(' ((a ? b : c)) '),
+      unwrapParentheses('(a) || (b)'),
+      splitTernary("r?.x ?? y ? 'a:b?' : (c ? 'd' : 'e')"),
+      splitTernary("a ? b ? 'c' : 'd' : 'e'"),
+      splitTernary('f(a ? b : c)'),
+      splitTernary('a?.b ?? c'),
+    ],
+    [
+      'a ? b : c',
+      '(a) || (b)',
+      { condition: 'r?.x ?? y', whenTrue: "'a:b?'", whenFalse: "(c ? 'd' : 'e')" },
+      { condition: 'a', whenTrue: "b ? 'c' : 'd'", whenFalse: "'e'" },
+      null,
+      null,
+    ]
+  );
 
   // --- the per-item rule: must not hit (the load-bearing half) ---
   check(
@@ -3100,6 +3259,31 @@ function selfTest() {
   check(
     'a ternary piped once with parameters has a slot for the item',
     itemlessLines(`@for (r of rows; track r.id) {\n  <button [attr.aria-label]="(r.on ? 'a.turnOff' : 'a.turnOn') | translate: { name: r.name }">x</button>\n}`),
+    []
+  );
+  check(
+    'a nested ternary with parameters on one key, or with a branch that is no quoted key, is not bare',
+    [
+      "r.a ? ('x.one' | translate) : r.b ? ('x.two' | translate: { name: r.name }) : ('x.three' | translate)",
+      "(r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate: { name: r.name }",
+      "r.a ? ('x.one' | translate) : r.b ? r.label : ('x.three' | translate)",
+      "(r.a ? 'x.one' : r.b ? r.key : 'x.three') | translate",
+    ].map((label) => itemlessLines(perRow(label))),
+    [[], [], [], []]
+  );
+  check(
+    'a key with parameters wrapped whole in parentheses keeps its slot',
+    itemlessLines(perRow("('x.one' | translate: { name: r.name })")),
+    []
+  );
+  check(
+    'a ternary whose one pipe reads only its last branch is not bare, its first branch being the raw key',
+    itemlessLines(perRow("r.on ? 'a.turnOff' : 'a.turnOn' | translate")),
+    []
+  );
+  check(
+    'a first branch piped without parentheses is not read, Angular taking the : after its pipe for a parameter',
+    itemlessLines(perRow("r.on ? 'a.turnOff' | translate : 'a.turnOn' | translate")),
     []
   );
   check(
@@ -4605,6 +4789,18 @@ function selfTest() {
         "<button [attr.aria-label]=\"b ? ('y.on' | translate) : ('x.off' | translate)\">x</button>"
     ),
     [1, 2]
+  );
+  check(
+    'a nested ternary of three bare keys is bare, and a label wrapped whole in parentheses, each beside a plain one under one of its keys',
+    [
+      "<button [attr.aria-label]=\"a ? ('x.one' | translate) : b ? ('x.two' | translate) : ('x.three' | translate)\">x</button>\n" +
+        SIBLING('x.three'),
+      "<button [attr.aria-label]=\"('x.three' | translate)\">x</button>\n" + SIBLING('x.three'),
+    ].map((source) => siblingLines(source)),
+    [
+      [1, 2],
+      [1, 2],
+    ]
   );
   check('two outside every block', siblingLines(`${SIBLING('common.close')}\n${SIBLING('common.close')}`), [1, 2]);
   check(
