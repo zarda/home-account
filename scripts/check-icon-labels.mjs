@@ -365,6 +365,23 @@
  *     different: its own ligature does not name it. Nor is anything inside an
  *     element with a literal `aria-hidden="true"`, or inside an
  *     `<ng-template>`, which is stamped elsewhere if at all.
+ *   - **A bound `aria-hidden` hides what it holds in some states.** An
+ *     element with `[attr.aria-hidden]`, `[aria-hidden]`, their `bind-`
+ *     spellings or an `aria-hidden` that interpolates renders what it would
+ *     render unhidden, in some states only (hiddenWhenBound), whatever the
+ *     expression, a constant `"true"` included: a control whose only words
+ *     sit inside one is named only sometimes, and its hit says so
+ *     (`hiddenBound`) when its words would name it in every state unhidden,
+ *     since no `@else` mends that. Two such elements side by side whose
+ *     expressions cannot both hold, `[attr.aria-hidden]="x"` and
+ *     `[attr.aria-hidden]="!x"`, as two `@if` conditions are read
+ *     (conditionsExclude), are hidden in turn: one shows in every state, so
+ *     words in each name the control in every state (shownInTurn), as a Show
+ *     more and Show less pair does. A pair spelled
+ *     any other way, `x` and `x === false` say, is read as two hidden
+ *     sometimes. A binding on the control itself hides the control in those
+ *     states, words and all, so what it holds is read as usual: the
+ *     transaction row's swipe buttons carry one, and their `aria-label`.
  *   - **A control that holds nothing fails too.** It is the case of every
  *     branch with no block: an icon button with no `aria-label` is unnamed in
  *     every state. A hit says which it is (`sometimes`), since the fixes
@@ -399,7 +416,6 @@
  * is not read here, so a control named by one alone fails; a structural
  * `*ngIf`, whose element is read as rendering always (no template here uses
  * one); whether a component, a projection or a binding renders any words; an
- * element hidden by a bound `[attr.aria-hidden]`, read as rendering; an
  * `aria-label` bound to an expression that is null in some states, read as
  * naming the control in every state, so what the control holds is not read
  * at all (the camera's process button and the form's submit button take that
@@ -1227,6 +1243,40 @@ const describedByBound = (attrs) =>
 const literallyHidden = (attrs) =>
   attributesOf(attrs).some(({ name, value }) => name === 'aria-hidden' && value === 'true');
 
+/**
+ * An `aria-hidden` bound to an expression, in brackets or with `bind-`, which
+ * hides the element in some states and not in others.
+ */
+const BOUND_HIDDEN = new Set(['[attr.aria-hidden]', '[aria-hidden]', 'bind-attr.aria-hidden', 'bind-aria-hidden']);
+
+/**
+ * True when a tag's `aria-hidden` is bound: in brackets or with `bind-`
+ * (BOUND_HIDDEN), or a literal that interpolates
+ * (`aria-hidden="{{ hidden() }}"`), which Angular binds the same way, as
+ * describedByBound reads `aria-describedby`. Which states the expression
+ * hides the element in is not read, a constant `"true"` included.
+ */
+const hiddenWhenBound = (attrs) =>
+  attributesOf(attrs).some(
+    ({ name, value }) =>
+      value !== undefined && (BOUND_HIDDEN.has(name) || (name === 'aria-hidden' && value.includes('{{')))
+  );
+
+/**
+ * The expression a tag's one bound `aria-hidden` (hiddenWhenBound) hides it
+ * on: the binding's value, or a literal's one interpolation. Null when the tag
+ * carries none, or more than one, or a literal with more than that in it.
+ */
+const hiddenOn = (attrs) => {
+  const bound = attributesOf(attrs).filter(
+    ({ name, value }) =>
+      value !== undefined && (BOUND_HIDDEN.has(name) || (name === 'aria-hidden' && value.includes('{{')))
+  );
+  if (bound.length !== 1) return null;
+  const [{ name, value }] = bound;
+  return BOUND_HIDDEN.has(name) ? value : (ONE_INTERPOLATION.exec(value)?.[1] ?? null);
+};
+
 /** Elements with a hyphen that are no component: what they hold is read, or nothing is. */
 const NOT_COMPONENTS = new Set(['ng-container', 'ng-template', 'mat-icon']);
 
@@ -1954,9 +2004,13 @@ function readTree(source) {
   return root;
 }
 
-/** What renders nothing that names a control, and what names it in every state. */
-const SILENT = { ever: false, always: false };
-const SPOKEN = { ever: true, always: true };
+/**
+ * What renders nothing that names a control, and what names it in every
+ * state. Each reading below also says what `always` would be were no bound
+ * `aria-hidden` to hide anything (`unhidden`).
+ */
+const SILENT = { ever: false, always: false, unhidden: false };
+const SPOKEN = { ever: true, always: true, unhidden: true };
 
 /** The spellings of an image's alternative text. */
 const ALT_NAMES = new Set(['alt', '[alt]', '[attr.alt]']);
@@ -1970,11 +2024,39 @@ const FILLED_BY = new Set(['[textContent]', '[innerText]', '[innerHTML]', '*ngTe
 /**
  * What a list of nodes renders that can name the control holding them:
  * `ever`, in at least one state of their blocks; `always`, in every state.
- * One node that renders in every state is enough.
+ * One node that renders in every state is enough, and so are two hidden in
+ * turn (shownInTurn); with nothing hidden, one node that would is enough
+ * (`unhidden`).
  */
 function spokenIn(nodes) {
   const parts = nodes.map(spokenBy);
-  return { ever: parts.some((part) => part.ever), always: parts.some((part) => part.always) };
+  return {
+    ever: parts.some((part) => part.ever),
+    always: parts.some((part) => part.always) || shownInTurn(nodes),
+    unhidden: parts.some((part) => part.unhidden),
+  };
+}
+
+/**
+ * True when two of the nodes are hidden in turn: elements with one bound
+ * `aria-hidden` each (hiddenOn) whose expressions cannot both hold, read as
+ * two `@if` conditions are (conditionsExclude), `x` and `!x` say. Only a value
+ * that is true hides, so one of the two shows in every state, and when each
+ * renders words wherever it shows (shownBy), words render in every state. A
+ * `mat-icon`, an `<ng-template>` and an element with a literal
+ * `aria-hidden="true"` take no turn, as spokenBy reads them.
+ */
+function shownInTurn(nodes) {
+  const inTurn = nodes.filter(
+    (node) =>
+      node.type === 'element' &&
+      node.name !== 'mat-icon' &&
+      node.name !== 'ng-template' &&
+      !literallyHidden(node.attrs) &&
+      hiddenOn(node.attrs) !== null &&
+      shownBy(node).always
+  );
+  return inTurn.some((a, i) => inTurn.slice(i + 1).some((b) => conditionsExclude(hiddenOn(a.attrs), hiddenOn(b.attrs))));
 }
 
 /** What an element renders inside itself (spokenIn), or SPOKEN when FILLED_BY fills it. */
@@ -1989,19 +2071,38 @@ function heldBy(element) {
  * to be read, named with a literal `aria-hidden="false"` (the first rule's
  * shape), since MatIcon hides it and its ligature otherwise; one with a
  * literal `aria-hidden="true"` and an `<ng-template>`, stamped elsewhere if at
- * all, render nothing; an `<img>` renders its alt when that is not empty; an
- * `<ng-content>` and a component, any other tag with a hyphen but an
- * `<ng-container>`, are read as words, since what they render is not in this
- * template; any other element renders what it holds (heldBy).
+ * all, render nothing; one with a bound `aria-hidden` (hiddenWhenBound)
+ * renders what it would render unhidden (shownBy) in some states only, so
+ * never in every state on its own, though two hidden in turn do
+ * (shownInTurn), and its `unhidden` is shownBy's; any other element renders
+ * what shownBy says.
  */
 function spokenBy(node) {
   if (node.type === 'text') return SPOKEN;
   if (node.type === 'chain') {
     const parts = node.branches.map((branch) => spokenIn(branch.children));
-    return { ever: parts.some((part) => part.ever), always: node.complete && parts.every((part) => part.always) };
+    return {
+      ever: parts.some((part) => part.ever),
+      always: node.complete && parts.every((part) => part.always),
+      unhidden: node.complete && parts.every((part) => part.unhidden),
+    };
   }
   if (node.name === 'mat-icon') return NAMED.test(node.attrs) && LITERAL_VISIBLE.test(node.attrs) ? SPOKEN : SILENT;
   if (node.name === 'ng-template' || literallyHidden(node.attrs)) return SILENT;
+  if (hiddenWhenBound(node.attrs)) {
+    const shown = shownBy(node);
+    return { ever: shown.ever, always: false, unhidden: shown.unhidden };
+  }
+  return shownBy(node);
+}
+
+/**
+ * What an element that nothing hides renders that can name its control: an
+ * `<img>` its alt when that is not empty; an `<ng-content>` and a component,
+ * any other tag with a hyphen but an `<ng-container>`, words, since what they
+ * render is not in this template; any other element what it holds (heldBy).
+ */
+function shownBy(node) {
   if (node.name === 'img') {
     return attributesOf(node.attrs).some(({ name, value }) => ALT_NAMES.has(name) && value) ? SPOKEN : SILENT;
   }
@@ -2019,7 +2120,7 @@ const FIELD_TAGS = new Set(['select', 'textarea', 'mat-select']);
 
 /**
  * Every control in a template the eighth rule reads, in the order its opening
- * tags come: `{ line, tag, kind, named, ever, always, blocks }`. `kind` is
+ * tags come: `{ line, tag, kind, named, ever, always, unhidden, blocks }`. `kind` is
  * `'toggle'` for a checkbox, a slide toggle or a radio button, `'slider'` for
  * a slider, and `'plain'` for a button, a link or an element with a control's
  * literal role (CONTROL_ROLE), a void element or a field (FIELD_TAGS) aside.
@@ -2027,9 +2128,9 @@ const FIELD_TAGS = new Set(['select', 'textarea', 'mat-select']);
  * TOGGLE_NAMES (toggleNamed); for a plain control any spelling of
  * `aria-label` or `aria-labelledby` with a value that is not blank, since each
  * lands on a plain element, as on a slider's thumb (thumbNamed); for a slider,
- * every thumb carrying one. `ever` and `always` say what it holds (heldBy),
- * and `blocks` whether it holds a control-flow block at any depth, whether or
- * not words outside every block already name it.
+ * every thumb carrying one. `ever`, `always` and `unhidden` say what it holds
+ * (heldBy), and `blocks` whether it holds a control-flow block at any depth,
+ * whether or not words outside every block already name it.
  */
 function readControls(source) {
   const found = [];
@@ -2082,7 +2183,10 @@ function readControls(source) {
  * `{ line, tag, sometimes }` for each, `line` being the opening tag's and
  * `sometimes` true when what the control holds renders in some states and
  * not in others: words inside an `@if` with no `@else`, an `@switch` with no
- * `@default` or an `@for` with no `@empty`.
+ * `@default` or an `@for` with no `@empty`, or inside an element with a
+ * bound `aria-hidden`. A hit whose words would render in every state were
+ * nothing hidden (readControls' `unhidden`) carries `hiddenBound: true`,
+ * since a binding hides them and no block is to blame.
  */
 export function scanUnnamedControls(source) {
   return unnamedAmong(readControls(source));
@@ -2092,7 +2196,7 @@ export function scanUnnamedControls(source) {
 function unnamedAmong(controls) {
   return controls
     .filter((control) => !control.named && !control.always)
-    .map(({ line, tag, ever }) => ({ line, tag, sometimes: ever }));
+    .map(({ line, tag, ever, unhidden }) => ({ line, tag, sometimes: ever, ...(unhidden ? { hiddenBound: true } : {}) }));
 }
 
 /**
@@ -2457,12 +2561,12 @@ function run() {
       if (control.blocks) holdingBlocks++;
     }
     for (const hit of unnamedAmong(controls)) {
-      unnamed.push({ site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, key: hit.tag, sometimes: hit.sometimes });
+      unnamed.push({ ...hit, site: `${template.key}:${hit.line + template.offset}`, key: hit.tag });
     }
   }
   const unnamedVerdict = againstFrozen(unnamed, UNNAMED_FROZEN);
   for (const hit of unnamedVerdict.fresh) {
-    findings.push({ rule: 'unnamed', site: hit.site, tag: hit.tag, sometimes: hit.sometimes });
+    findings.push({ rule: 'unnamed', site: hit.site, tag: hit.tag, sometimes: hit.sometimes, hiddenBound: hit.hiddenBound });
   }
   for (const row of unnamedVerdict.drift) findings.push({ rule: 'unnamed-drift', site: row.file, ...row });
 
@@ -2723,6 +2827,12 @@ function run() {
         if (finding.tag === 'mat-slider') {
           console.error(`  ${finding.site}  <mat-slider> with a thumb named by nothing`);
           console.error(`    → put the aria-label or aria-labelledby on each <input matSliderThumb>\n`);
+        } else if (finding.hiddenBound) {
+          console.error(`  ${finding.site}  <${finding.tag}> whose words a bound aria-hidden hides in some states`);
+          console.error(
+            `    → keep words outside it, hide two in turn, on x and on !x, with words in each, or ` +
+              (toggle ? `bind the [aria-label] input\n` : `name it with an aria-label\n`)
+          );
         } else if (finding.sometimes) {
           console.error(`  ${finding.site}  <${finding.tag}> whose words sit only in a block that can render none`);
           console.error(
@@ -3849,6 +3959,14 @@ function selfTest() {
     unnamedTags('<mat-checkbox>\n  @if (name) {\n    <span>{{ name }}</span>\n  } @else {\n    {{ \'common.untitled\' | translate }}\n  }\n</mat-checkbox>'),
     []
   );
+  check(
+    'text in two elements hidden in turn names the toggle in every state',
+    unnamedTags(
+      '<mat-slide-toggle [checked]="on()">\n  <span [attr.aria-hidden]="on()">{{ \'x.off\' | translate }}</span>\n' +
+        '  <span [attr.aria-hidden]="!on()">{{ \'x.on\' | translate }}</span>\n</mat-slide-toggle>'
+    ),
+    []
+  );
   check('a literal aria-label', unnamedTags('<mat-checkbox aria-label="Choose"></mat-checkbox>'), []);
   check(
     'an interpolated aria-label',
@@ -4011,6 +4129,53 @@ function selfTest() {
         "  @if (busy) {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'common.upload' | translate }}\n  }\n</div>"
     ),
     ['1 a', '6 div']
+  );
+  check(
+    'words inside an element with a bound aria-hidden name the control only in the states that show them, in each ' +
+      'spelling, bind- ones included, and the hit says a bound aria-hidden hides them',
+    [
+      '[attr.aria-hidden]="true"',
+      '[aria-hidden]="hidden()"',
+      'aria-hidden="{{ hidden() }}"',
+      'bind-attr.aria-hidden="hidden()"',
+      'bind-aria-hidden="hidden()"',
+    ].map((hidden) => scanUnnamedControls(`<button mat-button>\n  <span ${hidden}>{{ label }}</span>\n</button>`)),
+    [1, 2, 3, 4, 5].map(() => [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }])
+  );
+  check(
+    'a hit says a bound aria-hidden hides its words only when they would name the control in every state unhidden, ' +
+      'and not when a block can render none of them',
+    [
+      "<button>\n  @if (open()) {\n    <span [attr.aria-hidden]=\"busy()\">{{ 'x.save' | translate }}</span>\n  }\n</button>",
+      "<button>\n  @if (open()) {\n    <span [attr.aria-hidden]=\"busy()\">{{ 'x.save' | translate }}</span>\n" +
+        "  } @else {\n    {{ 'x.open' | translate }}\n  }\n</button>",
+    ].map(scanUnnamedControls),
+    [[{ line: 1, tag: 'button', sometimes: true }], [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }]]
+  );
+  check(
+    'a bound aria-hidden around an icon alone leaves the control nameless in every state',
+    scanUnnamedControls('<button mat-icon-button>\n  <span [attr.aria-hidden]="!open()">\n    <mat-icon>close</mat-icon>\n  </span>\n</button>'),
+    [{ line: 1, tag: 'button', sometimes: false }]
+  );
+  const SHOW_MORE = "{{ 'common.showMore' | translate }}";
+  const SHOW_LESS = "{{ 'common.showLess' | translate }}";
+  const inTurn = (inside) => scanUnnamedControls(`<button type="button" (click)="toggle()">\n  ${inside}\n</button>`);
+  check(
+    'two siblings hidden in turn, on x and on !x in any spelling, name the control in every state when each holds words, ' +
+      'and only sometimes when one holds an icon, when both may hide at once or when one sits inside the other',
+    [
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!expanded()">${SHOW_LESS}</span>`),
+      inTurn(`<span [aria-hidden]="!(open())">${SHOW_MORE}</span>\n  <span aria-hidden="{{ open() }}">${SHOW_LESS}</span>`),
+      inTurn(`<span [attr.aria-hidden]="busy() && ready()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!busy()">${SHOW_LESS}</span>`),
+      inTurn(`<span bind-attr.aria-hidden="expanded()">${SHOW_MORE}</span>\n  <span bind-aria-hidden="!expanded()">${SHOW_LESS}</span>`),
+      inTurn(
+        `<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n` +
+          '  <span [attr.aria-hidden]="!expanded()"><mat-icon>expand_less</mat-icon></span>'
+      ),
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!shown()">${SHOW_LESS}</span>`),
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}<span [attr.aria-hidden]="!expanded()">${SHOW_LESS}</span></span>`),
+    ],
+    [[], [], [], [], ...[1, 2, 3].map(() => [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }])]
   );
   check(
     'a button that holds nothing but an icon and carries no name names nothing in any state',
@@ -4270,6 +4435,26 @@ function selfTest() {
     ],
     [[], ['1 button']]
   );
+  check(
+    'words outside an element with a bound aria-hidden name the control in every state',
+    unnamedTags(
+      "<button mat-button>\n  <span [attr.aria-hidden]=\"!open()\">{{ 'x.more' | translate }}</span>\n" +
+        "  {{ 'x.open' | translate }}\n</button>"
+    ),
+    []
+  );
+  check(
+    'a bound aria-hidden on the control itself hides the control, not its words, the swipe drawer\'s Edit with its label and without',
+    [
+      unnamedTags(
+        '<button\n  class="swipe-action"\n  [attr.aria-hidden]="!swipeOpen()"\n' +
+          "  [attr.aria-label]=\"'transactions.editNamed' | translate: { description: quotedName() }\"\n>\n" +
+          "  <mat-icon>edit</mat-icon>\n  <span>{{ 'common.edit' | translate }}</span>\n</button>"
+      ),
+      unnamedTags("<button [attr.aria-hidden]=\"!swipeOpen()\">\n  <span>{{ 'common.edit' | translate }}</span>\n</button>"),
+    ],
+    [[], []]
+  );
   check('a commented-out button is not a button', unnamedTags('<!-- <button><mat-icon>x</mat-icon></button> -->'), []);
 
   check(
@@ -4293,11 +4478,6 @@ function selfTest() {
   check(
     'an element under a structural *ngIf is read as rendering always: the header lists it as unseen',
     unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
-    []
-  );
-  check(
-    'an element hidden by a bound [attr.aria-hidden] is read as rendering: the header lists it as unseen',
-    unnamedTags('<button mat-button>\n  <span [attr.aria-hidden]="true">{{ label }}</span>\n</button>'),
     []
   );
   check(
