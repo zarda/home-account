@@ -1184,6 +1184,7 @@
   },
   "import": {
     "title": "スマートインポート",
+    "backToTransactions": "取引履歴に戻る",
     "smartImport": "AIスマートインポート",
     "smartImportDescription": "AIを使用してレシート、銀行明細書、書類から取引を抽出",
     "featureReceipts": "レシートスキャン",

@@ -1184,6 +1184,7 @@
   },
   "import": {
     "title": "智慧匯入",
+    "backToTransactions": "返回交易紀錄",
     "smartImport": "AI 智慧匯入",
     "smartImportDescription": "使用 AI 從收據、銀行對帳單和文件中擷取交易",
     "featureReceipts": "收據掃描",

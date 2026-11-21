@@ -1274,6 +1274,7 @@
   },
   "import": {
     "title": "Smart Import",
+    "backToTransactions": "Back to transactions",
     "smartImport": "AI-Powered Import",
     "smartImportDescription": "Import transactions from images, PDFs, and CSV files with automatic categorization",
     "featureReceipts": "Receipt scanning",
