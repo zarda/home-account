@@ -307,9 +307,9 @@
  * What it cannot see: a name built in TypeScript
  * (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`), a
  * limit by design: no source scan can evaluate what a method returns, so
- * such a name is its component spec's, which renders it, holds it to the
- * words the control shows (holdsShownWords) and reads two items' names
- * apart; a ternary with a branch
+ * such a name is its component spec's, which renders it and reads two
+ * items' names apart (the eleventh rule's limits say which of those specs
+ * hold it to the words its control shows); a ternary with a branch
  * that is not a quoted key; a field named by its `<mat-label>`, which the
  * ninth rule reads among the fields rendered once and this one does not, so
  * a field stamped once per item under a label of bare keys passes here
@@ -767,6 +767,178 @@
  * radiogroup; a source that declares
  * two components or directives, whose host entries are read as one host's;
  * and whether the name says what is chosen.
+ *
+ * An eleventh rule keeps a name holding the words its control shows. A voice
+ * user reaches a control by saying what they see, and a name that does not
+ * hold those words whole, as words, does not answer (WCAG 2.5.3, Label in
+ * Name): "Retry" reaches a button named "Retry loading totals", and nothing
+ * reaches one named "Load the totals again". Each component's spec held its
+ * names so (holdsShownWords) in the languages it rendered, and nothing held
+ * the rest: a sentence written to name the item can split the shown words in
+ * one language and keep them whole in the others, as tc's 檢視「x」的交易
+ * splits 檢視交易. The rule: a control named by an `aria-label` in a spelling
+ * that reaches it, as the eighth rule reads one (THUMB_NAMES on a plain
+ * control, TOGGLE_NAMES on a toggle, CHIP_NAMES on a chip), whose value is
+ * catalog keys (keyStates, labelStates), and that shows catalog keys of its
+ * own (readOwnTexts' `seen`, shownStates), a field's control showing its
+ * `<mat-label>`'s (readFields), holds the words of each key it shows, whole
+ * and as words, in the words of its label's key, in en, ja and tc, each read
+ * on its own (readLabelInName). Both are read from the catalogs (catalogLeaf,
+ * check-i18n.mjs's, copied since that script runs its gate when imported)
+ * and compared by holdsShownWords, axe.ts's copied with INTL_LOCALES, which
+ * the self-test holds to axe.ts's source, to axe.spec.ts's table and to
+ * translation.service.ts's tags.
+ *
+ *   - **Placeholders stand as written.** `{{name}}` and `{{count}}` are words
+ *     of both sentences where they stand, and what fills them is not read: the
+ *     import record's View transactions, `View transactions ({{count}})`, is
+ *     held by `View transactions ({{count}}) from {{name}} ({{date}})`, and a
+ *     shown `Pay {{name}}` is not held by `Pay rent to {{name}}`. Each is read
+ *     as one word of letters (slotted), as the words that fill it read, so
+ *     one glued to a letter splits the word beside it, `Edit{{description}}`
+ *     not holding `Edit` as `EditCoffee` does not, and one beside a Han or
+ *     kana character stands apart from it. A key's parameters are read past,
+ *     so a name with a slot for its item is read as any other.
+ *   - **A plural is read by category.** Two plural values, as en's are, are
+ *     set beside each other member by member of one category, a category one
+ *     lacks read as its `other`, as TranslationService picks a member; a plural
+ *     beside a plain sentence, each of its members.
+ *   - **A label null in a state is not read there.** A branch of the label's
+ *     ternary that is `null`, `undefined` or an empty string names nothing,
+ *     and the control's own words name it there, as the eighth rule reads
+ *     them; a branch that is a method's or a member's value is a name built
+ *     in TypeScript, not read in that state (below), while the label's other
+ *     branches are read in theirs.
+ *   - **States are paired by their conditions.** Each key carries the
+ *     conditions it renders under: the branches of the ternaries it sits in
+ *     and, on the shown side, the `@if`, `@else if` and `@else` around it, an
+ *     `@else` reading the negation of each branch before it (blockState). A
+ *     label's key and a shown key are set beside each other unless a
+ *     condition of one excludes one of the other's, as two `@if`s are read
+ *     (conditionsExclude): `c` and `!c`, `!c` and `c && d`, `x === 'a'` and
+ *     `x === 'b'`. So the insight card's Show and Hide are each held by their
+ *     own name; the camera's process button and the form's submit, named only
+ *     while a spinner shows and showing their words in the `@else`, set no
+ *     key beside another; and two conditions that read apart set every pair
+ *     beside each other.
+ *   - **The marks at the edges are folded**, on both sides, since a voice
+ *     user does not say them (foldEdges): at the end, an ellipsis, `...` or
+ *     `…`, a colon, a semicolon, a comma, a stop, a question or an exclamation
+ *     mark, each in its full-width form too, and an arrow, `›`, `»` or `→`; at
+ *     the start, a plus or an arrow, `‹`, `«` or `←`. So a Search… is held by a
+ *     name that says Search and what it searches, and a Notes: by Notes for
+ *     {{description}}. Shown words with no letter or digit, a `×` or an
+ *     ellipsis alone, show no words to say and are not held to the name.
+ *   - **What the control shows.** The text it holds as a sighted user reads
+ *     it, which readOwnTexts keeps for every control, labelled or not
+ *     (`seen`): not a `mat-icon`'s ligature, which MatIcon draws as an icon,
+ *     nor what an element whose literal `class` lists `cdk-visually-hidden` or
+ *     `sr-only` holds, on itself or around it, which stands in the name and on
+ *     no screen (hiddenFromSight), nor what a chip projects into a cell of its
+ *     own, outside the action its name lands on: a remove button, a trailing
+ *     icon and a chip row's edit button written directly inside it
+ *     (inChipCell, as Material's chips select them); but what an element with
+ *     an `aria-hidden` holds, literal or bound, which stands on the screen
+ *     though a name read from the control's own text leaves it out. A control
+ *     a literal `aria-hidden="true"` hides, on itself or around it, has no name
+ *     to hold and is not read. A field shows its
+ *     `<mat-label>`, which MatFormField renders above its control as the
+ *     control's label, where the innermost `<mat-form-field>` holds one label
+ *     and one control (readFields), and an `aria-label` that names the control
+ *     is held to it; a placeholder is no words a field shows, so none is
+ *     held to its field's name: the transaction filters' search box holds
+ *     its placeholder in each language, but the import card's split field,
+ *     named Amount to split off {{description}} in en while the only words it
+ *     shows are its placeholder, Split amount, and its notes box, whose
+ *     Items, details, or notes... no language's name for it holds, are left
+ *     unheld. An `aria-labelledby` the eighth rule
+ *     reads on the control wins over an `aria-label` beside it, so that label
+ *     is not read.
+ *   - **A hit says what the name lacks**: in each language, the shown words
+ *     its name does not hold (missingWords), and for a plural the category it
+ *     is read in. It asks for the name's key in that language to hold the
+ *     shown words as the rule reads them, the marks at the edges folded
+ *     (labelInNameLines).
+ *   - **What it found and could not fix is frozen** in LABEL_IN_NAME_FROZEN,
+ *     in ITEMLESS_FROZEN's rows with the label's key as the key, set against
+ *     the hits by the same helper (againstFrozen, labelInNameAcross), a row's
+ *     count being its hits: one for each language, shown key and plural
+ *     category its name fails in. A key a catalog lacks is
+ *     read in the others and not in that one, which check-i18n.mjs reports.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A name built in TypeScript or bound to a member**
+ *     (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`),
+ *     or a branch of a label's ternary that is one, is not read there, a
+ *     limit as the sixth rule states it. Its component spec holds it: the
+ *     preview table's Split, Merge and Remove to the words they show
+ *     (holdsShownWords, in each language), its keep-date and currency-offer
+ *     chips by a name that opens with their words, in each language, and the
+ *     bottom nav's links by name and words bound to one member, pinned equal;
+ *     the preview table's description, amount, date, currency, type, place
+ *     and country buttons, the spending chart's legend and the transaction
+ *     form's two type toggles are pinned to exact strings, which no spec
+ *     holds to the words they show, and the amount button's name, pinned so,
+ *     leaves out the sign the button shows. A new name built so gets a case
+ *     in its spec that holds it with holdsShownWords in each language.
+ *   - **A literal `aria-label` with more than one interpolation**, or words
+ *     beside one, is not read. Write it as one interpolation of one key, or
+ *     bind it, `[attr.aria-label]="'key' | translate"`, the words in the key.
+ *   - **A placeholder that the name fills from another expression** than the
+ *     words its control shows do is read as the same words, which errs toward
+ *     a pass. Fill both from one expression, or hold the name in the
+ *     component's spec.
+ *   - **A field's `<mat-label>` in a `<mat-form-field>` that holds more than
+ *     one label or control**, as a date range's does, is not read. Hold such
+ *     a field's name in the component's spec.
+ *   - **Shown words that are no catalog key** are not read: an item's own
+ *     (`{{ row.description }}`), a key the item holds (`{{ category.name |
+ *     translate }}`), literal words, and what a component or a binding
+ *     renders inside the control; the shown keys beside them are read alone.
+ *     Quote a key in the template where the words are the catalog's, and
+ *     hold the rest in the component's spec.
+ *   - **A mark inside the shown words**, or one at an edge that foldEdges does
+ *     not list, is read as part of a word, and a letter that stands for a
+ *     symbol, an X for close, as words, each of which errs toward a hit. Add
+ *     a mark a voice user does not say to TRAILING_MARKS or LEADING_MARKS,
+ *     with a case, and draw a symbol as a `mat-icon`, whose ligature is not
+ *     read.
+ *   - **Words are compared as the catalogs write them**, past the marks at
+ *     the edges, as axe.ts's holdsShownWords compares them, to which the
+ *     self-test holds the copy: a full-width letter, a space between Latin
+ *     and kana or Han, another okurigana and a curly apostrophe read as other
+ *     words, which errs toward a hit. So ja AI で処理 does not hold AIで処理,
+ *     ＡＰＩキー does not hold APIキー and 取消す does not hold 取り消す, tc
+ *     取得API金鑰 does not hold 取得 API 金鑰, and en Don’t save changes does
+ *     not hold Don't save. A name repeats the shown key's spelling exactly.
+ *   - **A class that hides from sight bound to an expression**
+ *     (`[class.cdk-visually-hidden]`) or written as a variant (`md:sr-only`)
+ *     is read as showing, which errs toward a hit, and an `sr-only` that a
+ *     `focus:not-sr-only` beside it shows on focus is read as hidden, which
+ *     errs toward a pass. Write the class literally where it always hides,
+ *     and hold the name of a control whose words show at a width or on focus
+ *     in the component's spec.
+ *   - **The words of a control nested inside another**, outside a chip's own
+ *     cells, are read as the outer one's shown words as well as its own, as
+ *     they are where the outer one renders them in its label, a link inside a
+ *     checkbox's, which errs toward a hit where it does not, a button inside
+ *     an element with a button's role. Set such an inner control beside the
+ *     outer one, outside it.
+ *   - **The order of two keys a control shows** is not read: each is held on
+ *     its own, so the name may hold them in another order. Write the name's
+ *     sentence with them in the order they show, or hold the joined words in
+ *     the component's spec.
+ *   - **Two conditions that exclude each other in a way conditionsExclude
+ *     does not read** are read as rendering together, which errs toward a
+ *     hit. Write them as conditionsExclude reads them, `c` and `!c` or
+ *     `x === 'a'` and `x === 'b'`, or teach it the shape, with a case.
+ *   - **An `@case` and an `@for`.** An `@case` adds no condition, so the keys
+ *     of its cases are read as rendering together, which errs toward a hit,
+ *     and an `@if` under an `@for` inside the control is read on its
+ *     condition as written, though that may read the item. No control the
+ *     rule reads holds an `@case` or an `@for` today; one that comes is held
+ *     in its component's spec until blockState reads the block, with a case.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -1622,6 +1794,44 @@ const addsToName = (name, attrs) =>
 const BESIDE_THE_TEXT = ' \u0001 ';
 
 /**
+ * The classes that hide an element from sight and leave its words in the
+ * name, the CDK's and Tailwind's: what such an element holds stands in a name
+ * read from it and on no screen.
+ */
+const SIGHT_HIDING_CLASSES = new Set(['cdk-visually-hidden', 'sr-only']);
+
+/**
+ * True when a tag's literal `class` lists one of SIGHT_HIDING_CLASSES. A
+ * class bound to an expression, or written as a variant (`md:sr-only`), is
+ * not read.
+ */
+const hiddenFromSight = (attrs) =>
+  attributesOf(attrs).some(
+    ({ name, value }) =>
+      name === 'class' && value !== undefined && value.split(/\s+/).some((token) => SIGHT_HIDING_CLASSES.has(token))
+  );
+
+/** The chips Material renders as a row, with a leading cell for an edit button. */
+const CHIP_ROW_TAGS = new Set(['mat-chip-row', 'mat-basic-chip-row']);
+
+/**
+ * True when an element written directly inside a chip (CHIP_TAGS), `parent`
+ * being the chip's tag, is one the chip projects into a cell of its own,
+ * outside the action its name lands on, as Material's chips select them
+ * (chips.mjs): a `<mat-chip-trailing-icon>`, a `matChipRemove` or a
+ * `matChipTrailingIcon` into its trailing cell, and a `matChipEdit` into a
+ * chip row's leading cell. One written deeper is projected with the chip's
+ * own words, and is not.
+ */
+const inChipCell = (parent, name, attrs) =>
+  CHIP_TAGS.has(parent) &&
+  (name === 'mat-chip-trailing-icon' ||
+    attributesOf(attrs).some(
+      ({ name: attr }) =>
+        attr === 'matChipRemove' || attr === 'matChipTrailingIcon' || (attr === 'matChipEdit' && CHIP_ROW_TAGS.has(parent))
+    ));
+
+/**
  * The keys a control's own text consists of when it names no item, or null.
  * `runs` are the runs of template text the control holds. Control-flow syntax
  * is taken out, with each interpolation set aside first, since its braces
@@ -1678,12 +1888,30 @@ function ownTextKey(runs) {
  *
  * Each `<mat-label>` is read the same way, by its own offset, since its text
  * names the field it labels (readFieldLabels).
+ *
+ * Given a Map as `shown`, it also keeps, by its opening tag's offset, what
+ * every control that can take its name from its text shows (TEXT_NAMED_TAGS,
+ * CONTROL_ROLE), whether or not a label names it, and what every
+ * `<mat-label>` shows: its `seen`, the runs a sighted user reads, outside a
+ * `mat-icon`, whose ligature MatIcon draws as an icon, and outside an element
+ * a class hides from sight (hiddenFromSight), whose words stand in the name
+ * and on no screen, but inside an element a literal `aria-hidden="true"`
+ * takes out of the name, whose words stand on the screen all the same; a
+ * chip's `seen` leaves out what it projects into a cell of its own
+ * (inChipCell), which that cell's own control still reads. These are the
+ * words the eleventh rule holds a name to (readLabelInName). One such an
+ * `aria-hidden` hides, on itself or around it, has no name and is not kept.
+ * What the sixth and ninth rules read is the same either way. The pass
+ * keeps its open elements innermost last, each `{ name, hidden, unseen,
+ * cell, control }`, `unseen` when a class hides it from sight, `cell` when a
+ * chip projects it into a cell of its own, and `control` being what a
+ * control or a `<mat-label>` has gathered (`{ at, runs, seen, textNamed,
+ * kept, exposed }`, `kept` when `shown` keeps it and `exposed` when no
+ * literal `aria-hidden="true"` hides it) or null.
  */
-function readOwnTexts(source) {
+function readOwnTexts(source, shown = null) {
   const masked = maskComments(source);
   const found = new Map();
-  // Open elements, innermost last: `{ name, hidden, control }`, `control`
-  // being the runs a text-named control has gathered, or null.
   const open = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let last = 0;
@@ -1693,17 +1921,23 @@ function readOwnTexts(source) {
     if (!open.some((frame) => frame.hidden)) {
       for (const frame of open) frame.control?.runs.push(run);
     }
+    if (!open.some((frame) => frame.name === 'mat-icon' || frame.unseen)) {
+      for (const frame of open.slice(Math.max(open.findLastIndex((frame) => frame.cell), 0))) {
+        frame.control?.seen.push(run);
+      }
+    }
     last = tag.lastIndex;
     const [, closing, rawName, attrs] = match;
     const name = rawName.toLowerCase();
     if (closing) {
       const at = open.map((frame) => frame.name).lastIndexOf(name);
       if (at >= 0) {
-        for (const frame of open.slice(at)) {
-          if (frame.control) {
-            const key = ownTextKey(frame.control.runs);
-            if (key) found.set(frame.control.at, key);
+        for (const { control } of open.slice(at)) {
+          if (control?.textNamed) {
+            const key = ownTextKey(control.runs);
+            if (key) found.set(control.at, key);
           }
+          if (control?.kept && control.exposed) shown?.set(control.at, control.seen);
         }
         open.length = at;
       }
@@ -1714,13 +1948,17 @@ function readOwnTexts(source) {
       for (const frame of open) frame.control?.runs.push(BESIDE_THE_TEXT);
     }
     if (selfClosing) continue;
-    const textNamed =
-      name === 'mat-label' ||
-      ((TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs)) && !thumbNamed(attrs));
+    const shows = TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs);
+    const textNamed = name === 'mat-label' || (shows && !thumbNamed(attrs));
+    const kept = shows || name === 'mat-label';
+    const hidden = name === 'mat-icon' || literallyHidden(attrs);
+    const exposed = !hidden && !open.some((frame) => frame.hidden);
     open.push({
       name,
-      hidden: name === 'mat-icon' || literallyHidden(attrs),
-      control: textNamed ? { at: match.index, runs: [] } : null,
+      hidden,
+      unseen: hiddenFromSight(attrs),
+      cell: open.length > 0 && inChipCell(open.at(-1).name, name, attrs),
+      control: textNamed || shows ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed } : null,
     });
   }
   return found;
@@ -1734,18 +1972,17 @@ function readOwnTexts(source) {
 const FORM_FIELD_CONTROLS = new Set(['input', 'textarea', 'select', 'mat-select']);
 
 /**
- * Each field in a template named by its `<mat-label>` alone, by the control's
- * opening-tag offset, mapped to `{ key, line }`: the keys the label's text
- * consists of when it names no item (readOwnTexts' `texts`, ownTextKey) and
- * the label's own line. Read only where the innermost `<mat-form-field>`
- * holds one label and one control (FORM_FIELD_CONTROLS), a date range's two
- * inputs being no such field, and the control carries no `aria-label` or
- * `aria-labelledby` that names it in every state, in any spelling
- * (thumbNamed): such a name is the control's, and the label's text is not.
+ * Each field in a template whose innermost `<mat-form-field>` holds one
+ * `<mat-label>` and one control (FORM_FIELD_CONTROLS), a date range's two
+ * inputs being no such field: `{ label, line, control: { at, attrs } }`,
+ * `label` the label's opening-tag offset, `line` its line and `at` the
+ * control's offset. MatFormField renders such a label as the control's
+ * `<label for>`, above it, so it names the control unless a name of the
+ * control's own wins, and it is the words the field shows.
  */
-function readFieldLabels(source, texts) {
+function readFields(source) {
   const masked = maskComments(source);
-  const found = new Map();
+  const fields = [];
   const open = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let match;
@@ -1758,9 +1995,7 @@ function readFieldLabels(source, texts) {
       for (const { field } of open.slice(at)) {
         if (field?.labels.length !== 1 || field.controls.length !== 1) continue;
         const [label] = field.labels;
-        const [control] = field.controls;
-        const key = texts.get(label);
-        if (key && !thumbNamed(control.attrs)) found.set(control.at, { key, line: lineOf(masked, label) });
+        fields.push({ label, line: lineOf(masked, label), control: field.controls[0] });
       }
       open.length = at;
       continue;
@@ -1770,6 +2005,25 @@ function readFieldLabels(source, texts) {
     if (FORM_FIELD_CONTROLS.has(name)) field?.controls.push({ at: match.index, attrs });
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
     open.push(name === 'mat-form-field' ? { name, field: { labels: [], controls: [] } } : { name });
+  }
+  return fields;
+}
+
+/**
+ * Each field in a template named by its `<mat-label>` alone, by the control's
+ * opening-tag offset, mapped to `{ key, line }`: the keys the label's text
+ * consists of when it names no item (readOwnTexts' `texts`, ownTextKey) and
+ * the label's own line. Read only where the innermost `<mat-form-field>`
+ * holds one label and one control (readFields) and the control carries no
+ * `aria-label` or `aria-labelledby` that names it in every state, in any
+ * spelling (thumbNamed): such a name is the control's, and the label's text
+ * is not.
+ */
+function readFieldLabels(source, texts) {
+  const found = new Map();
+  for (const { label, line, control } of readFields(source)) {
+    const key = texts.get(label);
+    if (key && !thumbNamed(control.attrs)) found.set(control.at, { key, line });
   }
   return found;
 }
@@ -3214,6 +3468,425 @@ export function groupHint() {
   );
 }
 
+/** Where the catalogs the eleventh rule reads stand, one `<locale>.json` for each of INTL_LOCALES. */
+const CATALOG_DIR = 'src/assets/i18n';
+
+/**
+ * Each catalog's BCP 47 tag, translation.service.ts's INTL_LOCALES copied,
+ * since a script cannot import the app's TypeScript. The self-test reads the
+ * service and holds the copy to it, locale for locale.
+ */
+const INTL_LOCALES = { en: 'en-US', tc: 'zh-Hant-TW', ja: 'ja-JP' };
+
+/** A letter or a digit, in any script. */
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+/** A script written without spaces between its words. */
+const UNSPACED_CHARACTER = /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u;
+
+/**
+ * Whether shown words ending in `edge` stand apart from the name's `beside`
+ * character: nothing is there, either is not a letter or digit, or either is
+ * from a script with no spaces between its words. axe.ts's, copied with
+ * holdsShownWords.
+ */
+function standsApart(edge, beside) {
+  return (
+    beside === undefined ||
+    !WORD_CHARACTER.test(edge) ||
+    !WORD_CHARACTER.test(beside) ||
+    UNSPACED_CHARACTER.test(edge) ||
+    UNSPACED_CHARACTER.test(beside)
+  );
+}
+
+/**
+ * Whether a control's `name` holds the words it `shows` whole, so a voice
+ * user can say what they see (WCAG 2.5.3, Label in Name): axe.ts's
+ * holdsShownWords, copied so that the gate reads a name as the specs do,
+ * since a script cannot import the app's TypeScript. Both are read without
+ * regard to case in the locale's own tag (INTL_LOCALES), a run of white space
+ * as one space, and the words must stand as words in the name (standsApart):
+ * "Edit" inside "Credit" is not held, and beside a Han or kana character the
+ * edge is not read. Shown words that are none throw, as the original's do.
+ * The self-test holds its source, standsApart's and the two character
+ * classes' to axe.ts's, with the types taken out, and runs axe.spec.ts's
+ * table through it.
+ */
+function holdsShownWords(name, shown, locale) {
+  const intl = INTL_LOCALES[locale];
+  const read = (text) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase(intl);
+  const words = read(shown);
+  if (!words) {
+    throw new Error(`holdsShownWords: the control shows no words, so "${name}" has nothing to hold`);
+  }
+  const whole = read(name);
+  const first = /^[\s\S]/u.exec(words)?.[0] ?? '';
+  const last = /[\s\S]$/u.exec(words)?.[0] ?? '';
+  for (let at = whole.indexOf(words); at !== -1; at = whole.indexOf(words, at + 1)) {
+    const before = /[\s\S]$/u.exec(whole.slice(0, at))?.[0];
+    const after = /^[\s\S]/u.exec(whole.slice(at + words.length))?.[0];
+    if (standsApart(first, before) && standsApart(last, after)) return true;
+  }
+  return false;
+}
+
+/**
+ * The catalog value at a dotted key: a string, an object (a plural or a
+ * namespace), or undefined. check-i18n.mjs's, copied, since that script runs
+ * its gate when it is imported.
+ */
+function catalogLeaf(catalog, key) {
+  let node = catalog;
+  for (const part of key.split('.')) {
+    if (node === null || typeof node !== 'object' || !Object.hasOwn(node, part)) return undefined;
+    node = node[part];
+  }
+  return node;
+}
+
+/** The CLDR cardinal categories that name a plural catalog value's members, as check-i18n.mjs reads them. */
+const PLURAL_CATEGORIES = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
+
+/** True when a catalog value is a plural: every key a category (PLURAL_CATEGORIES), every value a string. */
+const isPlural = (value) =>
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.keys(value).length > 0 &&
+  Object.entries(value).every(([category, member]) => PLURAL_CATEGORIES.has(category) && typeof member === 'string');
+
+/** The `aria-label` spellings among the names that reach a control; the others are `aria-labelledby`'s. */
+const LABEL_NAMES = new Set(['aria-label', '[aria-label]', '[attr.aria-label]']);
+
+/** A condition's negation as conditionsExclude reads one: the operand of `!x` (negatedBy), or `!(x)`. */
+const negation = (condition) => negatedBy(condition) ?? `!(${condition})`;
+
+/**
+ * The states of a ternary, `{ path, key }`, each branch read by `read` and
+ * its `path` led by the condition (normalCondition) in the first branch and by
+ * its negation (negation) in the second.
+ */
+const branchStates = ({ condition, whenTrue, whenFalse }, read) => {
+  const holds = normalCondition(condition);
+  return [
+    ...read(whenTrue).map(({ path, key }) => ({ path: [holds, ...path], key })),
+    ...read(whenFalse).map(({ path, key }) => ({ path: [negation(holds), ...path], key })),
+  ];
+};
+
+/**
+ * The quoted keys a single pipe translates, `{ path, key }` each: one quoted
+ * key, or a ternary of them nested to any depth, a branch that is no quoted
+ * key read as no state.
+ */
+function quotedStates(expression) {
+  const whole = unwrapParentheses(expression);
+  const key = QUOTED_KEY.exec(whole)?.[2];
+  if (key) return [{ path: [], key }];
+  const ternary = splitTernary(whole);
+  return ternary ? branchStates(ternary, quotedStates) : [];
+}
+
+/**
+ * The catalog keys an expression names or shows, each with the state it
+ * holds in: `{ path, key }`, `path` the conditions of the ternaries around it,
+ * outermost first, a second branch's as its negation. A key is one quoted key
+ * piped through translate, with parameters or none, or a ternary of quoted
+ * keys piped once, the expression reader's spellings (bareKeyOf) with
+ * parameters allowed, since what fills a placeholder is not read and the
+ * placeholder stands in the catalog's words as written. A branch that is
+ * `null`, `undefined`, an empty string, a method's or a member's value or
+ * anything else is no state: what it names is not read there. A first branch
+ * piped without parentheses gives none, as Angular rejects the spelling.
+ */
+function keyStates(expression) {
+  const whole = unwrapParentheses(expression);
+  const ternary = splitTernary(whole);
+  if (ternary && topLevelPipe(ternary.condition) < 0) {
+    return topLevelPipe(ternary.whenTrue) >= 0 ? [] : branchStates(ternary, keyStates);
+  }
+  const pipe = topLevelPipe(whole);
+  if (pipe < 0) return [];
+  const rest = whole.slice(pipe + 1);
+  if (!/^\s*translate\s*(?::|$)/.test(rest) || topLevelPipe(rest) >= 0) return [];
+  return quotedStates(whole.slice(0, pipe));
+}
+
+/**
+ * The state a block opened in a control's text renders in (shownStates):
+ * `{ path, chain }`. An `@if` adds its condition (conditionOf); an `@else if`
+ * or an `@else` adds the negation (negation) of each condition its chain held
+ * before it, read from the branch just closed, and an `@else if` its own; any
+ * other block adds nothing. `chain` is the conditions an `@if` chain has held
+ * so far.
+ */
+function blockState({ keyword, header }, parent, closed) {
+  if (keyword !== 'if' && keyword !== 'else') return { path: parent.path };
+  const elseIf = keyword === 'else' && /^\s*if\b/.test(header);
+  const before = keyword === 'else' ? (closed?.chain ?? []) : [];
+  const condition = keyword === 'if' || elseIf ? conditionOf(header.replace(/^\s*if\b/, '')) : undefined;
+  const passed = before.filter((held) => held !== undefined).map(negation);
+  return {
+    path: [...parent.path, ...passed, ...(condition === undefined ? [] : [condition])],
+    chain: [...before, condition],
+  };
+}
+
+/**
+ * The catalog keys a control shows, from the runs readOwnTexts keeps for it,
+ * each with the state it shows in: `{ path, key }` for each key an
+ * interpolation holds (keyStates), `path` the conditions of the blocks around
+ * it (blockState), outermost first, and then of the ternaries it sits in.
+ * Interpolations are set aside before block syntax is read, as readBlocks
+ * sets them aside; an interpolation that is no key shows words this rule does
+ * not read.
+ */
+function shownStates(runs) {
+  const interpolations = [];
+  const plain = runs.join(' ').replace(/\{\{([\s\S]*?)\}\}/g, (_, body) => {
+    interpolations.push(body);
+    return ` \u0000${interpolations.length - 1}\u0000 `;
+  });
+  const states = [];
+  const open = [{ path: [] }];
+  let closed = null;
+  let i = 0;
+  while (i < plain.length) {
+    if (plain[i] === '\u0000') {
+      const end = plain.indexOf('\u0000', i + 1);
+      const { path } = open.at(-1);
+      for (const state of keyStates(interpolations[Number(plain.slice(i + 1, end))])) {
+        states.push({ path: [...path, ...state.path], key: state.key });
+      }
+      i = end + 1;
+    } else if (plain[i] === '}') {
+      if (open.length > 1) closed = open.pop();
+      i += 1;
+    } else {
+      const head = plain[i] === '@' ? readBlockHead(plain, i) : null;
+      if (head?.opens) open.push(blockState(head, open.at(-1), closed));
+      i = head ? head.next : i + 1;
+    }
+  }
+  return states;
+}
+
+/**
+ * The catalog keys an `aria-label` among `names` names a control by, the
+ * spellings that reach it (the eighth rule's TOGGLE_NAMES, CHIP_NAMES or
+ * THUMB_NAMES), bound or as a literal that is one interpolation: `{ path, key,
+ * line }` (keyStates), `line` the label's own. None when an `aria-labelledby`
+ * among `names` carries a value that is not blank, since its name wins over
+ * the label's.
+ */
+function labelStates(attrs, line, names) {
+  const written = Array.from(attrs.matchAll(ATTRIBUTE), (attribute) => ({
+    name: attribute[1],
+    value: attribute[2] ?? attribute[3] ?? attribute[4],
+    index: attribute.index,
+  })).filter(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+  if (written.some(({ name }) => !LABEL_NAMES.has(name))) return [];
+  return written.flatMap(({ name, value, index }) => {
+    const expression = name.startsWith('[') ? value : ONE_INTERPOLATION.exec(value)?.[1];
+    if (expression === undefined) return [];
+    const at = line + attrs.slice(0, index).split('\n').length - 1;
+    return keyStates(expression).map((state) => ({ ...state, line: at }));
+  });
+}
+
+/**
+ * The sentences a name's catalog value and a shown key's are compared in,
+ * `[reads, shows, category]`: two plurals category by category, a category
+ * one lacks read as its `other`, as TranslationService picks a member; a
+ * plural beside a string member by member; two strings as they are.
+ * `category` is the plural category the pair is read in, undefined for two
+ * strings. None when either is a namespace or a key the catalog lacks.
+ */
+function memberPairs(name, shown) {
+  if (isPlural(name) && isPlural(shown)) {
+    return [...new Set([...Object.keys(name), ...Object.keys(shown)])]
+      .map((category) => [name[category] ?? name.other, shown[category] ?? shown.other, category])
+      .filter(([reads, shows]) => reads !== undefined && shows !== undefined);
+  }
+  const members = (value) =>
+    typeof value === 'string' ? [[value]] : isPlural(value) ? Object.entries(value).map(([category, member]) => [member, category]) : [];
+  return members(name).flatMap(([reads, of]) => members(shown).map(([shows, category]) => [reads, shows, of ?? category]));
+}
+
+/**
+ * The marks a voice user does not say at the end of shown words: an
+ * ellipsis, `...` or `…`, a colon, a semicolon, a comma, a stop, a question
+ * or an exclamation mark, each in its full-width form too, an ideographic
+ * comma, and the arrows `›`, `»` and `→`, any run of them, white space
+ * between them read past.
+ */
+const TRAILING_MARKS = /(?:\s*(?:\.\.\.|[…:;,.?!：；，。？！、›»→]))+$/u;
+
+/** The marks a voice user does not say at the start of shown words: a plus, in either width, and the arrows `‹`, `«` and `←`. */
+const LEADING_MARKS = /^(?:[+＋‹«←]\s*)+/u;
+
+/** Words with the marks at their edges (TRAILING_MARKS, LEADING_MARKS) folded away, trimmed. */
+const foldEdges = (words) => words.trim().replace(TRAILING_MARKS, '').replace(LEADING_MARKS, '').trim();
+
+/** A catalog placeholder, `{{name}}`, white space inside its braces allowed, its name captured. */
+const SLOT = /\{\{\s*(\w+)\s*\}\}/g;
+
+/**
+ * Words with each placeholder (SLOT) read as one word of letters, its name
+ * between two `ph`s, as the words that fill it read: so `Edit{{description}}`
+ * does not hold `Edit` as words, as `EditCoffee` does not, and a placeholder
+ * beside a Han or kana character stands apart from it, as that script's
+ * words do.
+ */
+const slotted = (words) => words.replace(SLOT, 'ph$1ph');
+
+/**
+ * The shown words a name lacks, for a hit to say: each word of `shows`
+ * between white space that `reads` does not hold as a word (holdsShownWords),
+ * or `shows` whole when each is there but not together and in order. The
+ * marks at the edges are folded on both sides (foldEdges) and each
+ * placeholder read as a word (slotted), as the hold reads them.
+ */
+function missingWords(reads, shows, locale) {
+  const name = slotted(foldEdges(reads));
+  const words = foldEdges(shows).replace(SLOT, '{{$1}}');
+  const lacking = words.split(/\s+/).filter((word) => word && !holdsShownWords(name, slotted(word), locale));
+  return lacking.length > 0 ? lacking : [words];
+}
+
+/**
+ * The eleventh rule's reading of one template: each control named by an
+ * `aria-label` of catalog keys that reaches it (labelStates) and showing
+ * catalog keys of its own (readOwnTexts' `seen`, shownStates), a
+ * `<mat-label>` not among them, and each field's control an `aria-label` of
+ * catalog keys names, showing its `<mat-label>`'s keys (readFields), as
+ * `{ line, tag, labels, shown, pairs, hits }`, `line` the opening tag's.
+ * `pairs` counts the label and shown keys set beside each other: two whose
+ * states no condition keeps apart, a condition of one excluding one of the
+ * other's as two `@if`s are read (conditionsExclude). Each pair is read in
+ * every locale `catalogs` holds that INTL_LOCALES knows (catalogLeaf,
+ * memberPairs), the marks at the edges folded on both sides (foldEdges),
+ * each placeholder read as a word (slotted) and shown words with no letter
+ * or digit not read (WORD_CHARACTER), and `hits` are those whose name does
+ * not hold the shown words (holdsShownWords): `{ line, tag, key, shown,
+ * locale, reads, shows, missing }`, `line` the label's own, `key` its key,
+ * `shown` the shown key, `reads` and `shows` the sentences compared,
+ * `missing` the shown words the name lacks (missingWords), and `category`
+ * beside them where a plural is read by its category.
+ */
+function readLabelInName(source, catalogs) {
+  const kept = new Map();
+  readOwnTexts(source, kept);
+  const labelOf = new Map(readFields(source).map(({ label, control }) => [control.at, label]));
+  const locales = Object.keys(catalogs).filter((locale) => Object.hasOwn(INTL_LOCALES, locale));
+  const apart = (a, b) => a.path.some((x) => b.path.some((y) => conditionsExclude(x, y)));
+  const reads = [];
+  walkTemplate(source, ({ name, attrs, line, at }) => {
+    const field = labelOf.get(at);
+    const seen = field !== undefined ? kept.get(field) : name === 'mat-label' ? undefined : kept.get(at);
+    if (seen === undefined) return;
+    const names = TOGGLE_TAGS.has(name) ? TOGGLE_NAMES : CHIP_TAGS.has(name) ? CHIP_NAMES : THUMB_NAMES;
+    const labels = labelStates(attrs, line, names);
+    const shown = shownStates(seen);
+    if (labels.length === 0 || shown.length === 0) return;
+    const pairs = new Map();
+    for (const label of labels) {
+      for (const words of shown) {
+        if (!apart(label, words)) pairs.set(`${label.line} ${label.key} ${words.key}`, { label, words });
+      }
+    }
+    const hits = new Map();
+    for (const { label, words } of pairs.values()) {
+      for (const locale of locales) {
+        const catalog = catalogs[locale];
+        for (const [reads, shows, category] of memberPairs(catalogLeaf(catalog, label.key), catalogLeaf(catalog, words.key))) {
+          const held = foldEdges(shows);
+          if (!WORD_CHARACTER.test(held) || holdsShownWords(slotted(foldEdges(reads)), slotted(held), locale)) continue;
+          const hit = { line: label.line, tag: name, key: label.key, shown: words.key, locale, ...(category ? { category } : {}), reads, shows };
+          hit.missing = missingWords(reads, shows, locale);
+          hits.set(JSON.stringify(hit), hit);
+        }
+      }
+    }
+    reads.push({
+      line,
+      tag: name,
+      labels: [...new Set(labels.map(({ key }) => key))],
+      shown: [...new Set(shown.map(({ key }) => key))],
+      pairs: pairs.size,
+      hits: [...hits.values()],
+    });
+  });
+  return reads;
+}
+
+/**
+ * Every name that does not hold the words its control shows, in some locale
+ * of `catalogs`, a map from each of en, ja and tc to its parsed catalog, as
+ * readLabelInName reads them: `{ line, tag, key, shown, locale, reads, shows,
+ * missing }` for each, with `category` where a plural is read by its
+ * category, `line` being the label's own and `key` its key.
+ */
+export function scanLabelInName(source, catalogs) {
+  return readLabelInName(source, catalogs).flatMap(({ hits }) => hits);
+}
+
+/**
+ * Names that do not hold the words their control shows, outside what the
+ * change that brought the eleventh rule fixed. Rows as ITEMLESS_FROZEN's,
+ * read by againstFrozen (labelInNameAcross), the key being the name's as its
+ * hits give it, and the count its hits, not its controls: one for each
+ * language, shown key and plural category the name fails in, so a name that
+ * splits one shown key in en, ja and tc counts 3, and the same name failing
+ * in one more language drifts its row. `why` says which control it is and
+ * why its name could not hold its words in that change. Empty is the goal,
+ * and the rule landed with it empty.
+ */
+export const LABEL_IN_NAME_FROZEN = [];
+
+/**
+ * The eleventh rule across the templates the run reads, `{ key, source,
+ * offset }` each, `key` its repo-relative file and `offset` the lines before
+ * its source in that file: `names` the names it reads (readLabelInName),
+ * `pairs` their pairs of keys, `unheld` every hit with its `site`,
+ * `file:line`, and `fresh` and `drift`, the hits set against `frozen`
+ * (againstFrozen).
+ */
+function labelInNameAcross(sources, catalogs, frozen) {
+  let names = 0;
+  let pairs = 0;
+  const unheld = [];
+  for (const template of sources) {
+    for (const read of readLabelInName(template.source, catalogs)) {
+      names++;
+      pairs += read.pairs;
+      for (const hit of read.hits) unheld.push({ ...hit, site: `${template.key}:${hit.line + template.offset}` });
+    }
+  }
+  return { names, pairs, unheld, ...againstFrozen(unheld, frozen) };
+}
+
+/**
+ * The lines the run prints for the eleventh rule's `findings`, each a hit
+ * with its `site`, two for each: what the name reads in the hit's language,
+ * the plural category it is read in where a plural is, beside what its
+ * control shows, and the shown words it lacks (missingWords); then the fix,
+ * which asks for its key in that language's catalog to hold the shown words
+ * as the rule reads them, the marks at the edges folded (foldEdges).
+ */
+function labelInNameLines(findings) {
+  return findings.flatMap((finding) => {
+    const { site, tag, key, shown, locale, category, reads, shows, missing } = finding;
+    const read = `reads "${reads}" in ${locale}${category ? ` (${category})` : ''}`;
+    const lacks = `it lacks ${missing.map((word) => `"${word}"`).join(', ')}`;
+    return [
+      `  ${site}  <${tag}> '${key}' ${read}, beside '${shown}' showing "${shows}": ${lacks}`,
+      `    → reword '${key}' in ${locale}.json so that it holds "${foldEdges(shows)}" whole, as words\n`,
+    ];
+  });
+}
+
 /**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
@@ -3730,6 +4403,13 @@ function run() {
     }
   }
 
+  const catalogs = Object.fromEntries(
+    ['en', 'ja', 'tc'].map((locale) => [locale, JSON.parse(readFileSync(join(CATALOG_DIR, `${locale}.json`), 'utf8'))])
+  );
+  const labelInName = labelInNameAcross(sources, catalogs, LABEL_IN_NAME_FROZEN);
+  for (const { line, ...hit } of labelInName.fresh) findings.push({ rule: 'label-in-name', ...hit });
+  for (const row of labelInName.drift) findings.push({ rule: 'label-in-name-drift', site: row.file, ...row });
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -3785,6 +4465,13 @@ function run() {
       `${hostSources} component and directive source(s): ${unnamedGroups} carry no name, and ${boundRoles} ` +
       `role(s) are bound where the gate cannot read them.`
   );
+  console.log(
+    `Checked ${labelInName.names} name(s) of catalog keys set beside the catalog keys their control shows across ` +
+      `${sources.length} template(s), ${labelInName.pairs} pair(s) of a name's key and a shown key that can show together, ` +
+      `each in ${Object.keys(catalogs).join(', ')}: ${new Set(labelInName.unheld.map(({ site }) => site)).size} name(s) do not hold the words their control shows ` +
+      `in some language, ${LABEL_IN_NAME_FROZEN.reduce((sum, row) => sum + row.count, 0)} hit(s) frozen by name, ` +
+      `one for each language, shown key and plural category a frozen name fails in.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -3801,6 +4488,8 @@ function run() {
     const unnamedDriftFindings = findings.filter((f) => f.rule === 'unnamed-drift');
     const groupFindings = findings.filter((f) => f.rule === 'group');
     const roleFindings = findings.filter((f) => f.rule === 'role');
+    const labelInNameFindings = findings.filter((f) => f.rule === 'label-in-name');
+    const labelInNameDriftFindings = findings.filter((f) => f.rule === 'label-in-name-drift');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -4108,6 +4797,45 @@ function run() {
       );
     }
 
+    if (labelInNameFindings.length > 0) {
+      const names = new Set(labelInNameFindings.map(({ site }) => site)).size;
+      console.error(`\n${names} name(s) do not hold the words their control shows, in some language:\n`);
+      for (const line of labelInNameLines(labelInNameFindings)) console.error(line);
+      console.error(
+        `A voice user reaches a control by saying the words it shows, and a name\n` +
+          `that does not hold them whole, as words, does not answer: "Retry" reaches\n` +
+          `a button named "Retry loading totals" and nothing reaches one named "Load\n` +
+          `the totals again" (WCAG 2.5.3, Label in Name). Each language is read on\n` +
+          `its own, so a sentence that splits the shown words round its item fails in\n` +
+          `that language only: tc's household Remove reads 移除 {{name}}, which keeps\n` +
+          `移除 whole. Placeholders stand in both sentences as written, and a trailing\n` +
+          `ellipsis is folded. A site that cannot be fixed in the same change is\n` +
+          `frozen in LABEL_IN_NAME_FROZEN with its reason (ADR 0145).\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (labelInNameDriftFindings.length > 0) {
+      console.error(`\n${labelInNameDriftFindings.length} frozen label-in-name row(s) no longer match their count:\n`);
+      for (const finding of labelInNameDriftFindings) {
+        console.error(`  ${finding.file}  '${finding.key}'  frozen ${finding.count}, found ${finding.sites.length}`);
+        for (const site of finding.sites) console.error(`    at ${site}`);
+        console.error(
+          finding.sites.length > finding.count
+            ? `    → reword what fails beyond the count so that it holds its words, instead of freezing it\n`
+            : `    → lower the row's count to what is left, or drop the row if nothing is\n`
+        );
+      }
+      console.error(
+        `LABEL_IN_NAME_FROZEN counts the frozen hits per file and label key, one for\n` +
+          `each language, shown key and plural category a name fails in. A tally\n` +
+          `above the count is a new failure beside a frozen one; a tally below it is a\n` +
+          `fixed debt still on the books, and the list is edited in the same commit\n` +
+          `as the catalog. An edit that only moves a frozen control changes nothing.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -4124,7 +4852,8 @@ function run() {
       `button, link, control by role, checkbox, slide toggle, radio button, ` +
       `button toggle and chip is named in every state of its blocks, and every ` +
       `slider on each of its thumbs, or is frozen by name, every single-choice ` +
-      `group carries a name, in a template or in host metadata, and every role is written literally.`
+      `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
+      `name of catalog keys holds the catalog words its control shows, in en, ja and tc, or is frozen by name.`
   );
 }
 
@@ -7899,6 +8628,797 @@ function selfTest() {
     'the group hint asks for a name that says what is chosen and quotes its model',
     [groupHint().startsWith('name the group with a key that says what it chooses'), groupHint().includes(GROUP_MODEL)],
     [true, true]
+  );
+
+  /**
+   * Small catalogs for the eleventh rule, from rows `{ key: [en, ja, tc] }`, a
+   * value left undefined where that catalog lacks the key.
+   */
+  const catalogsOf = (rows) => {
+    const catalogs = { en: {}, ja: {}, tc: {} };
+    for (const [key, values] of Object.entries(rows)) {
+      Object.keys(catalogs).forEach((locale, i) => {
+        if (values[i] === undefined) return;
+        const parts = key.split('.');
+        const parent = parts.slice(0, -1).reduce((node, part) => (node[part] ??= {}), catalogs[locale]);
+        parent[parts.at(-1)] = values[i];
+      });
+    }
+    return catalogs;
+  };
+  /** The eleventh rule's hits over `source` and the catalogs `rows` give, each `line locale key shown`, sorted. */
+  const labelHits = (source, rows) =>
+    scanLabelInName(source, catalogsOf(rows))
+      .map(({ line, locale, key, shown }) => `${line} ${locale} ${key} ${shown}`)
+      .sort();
+  const VIEW_ROWS = {
+    't.view': ['View transactions', '取引を表示', '檢視交易'],
+    't.viewNamed': ['View transactions for {{name}}', '「{{name}}」の取引を表示', '檢視「{{name}}」的交易'],
+  };
+  const VIEW_BUTTON = `<button [attr.aria-label]="'t.viewNamed' | translate: { name: goal.name }">{{ 't.view' | translate }}</button>`;
+  const ROW_ROWS = {
+    'r.hide': ['Hide rows', '行を隠す', '隱藏列'],
+    'r.show': ['Show rows', '行を表示', '顯示列'],
+    'r.busy': ['Loading rows', '行を読み込み中', '正在載入列'],
+    'r.hideNamed': ['Hide rows: {{name}}', '「{{name}}」の行を隠す', '隱藏列：「{{name}}」'],
+    'r.showNamed': ['Show rows: {{name}}', '「{{name}}」の行を表示', '顯示列：「{{name}}」'],
+    'r.busyNamed': ['Loading rows: {{name}}', '「{{name}}」の行を読み込み中', '正在載入列：「{{name}}」'],
+    'r.hideNamedWith': ['Hide rows: {{name}} ({{detail}})', '「{{name}}」（{{detail}}）の行を隠す', '隱藏列：「{{name}}」（{{detail}}）'],
+    'r.showNamedWith': ['Show rows: {{name}} ({{detail}})', '「{{name}}」（{{detail}}）の行を表示', '顯示列：「{{name}}」（{{detail}}）'],
+  };
+  const ROWS_LABEL = `(open() ? 'r.hideNamed' : 'r.showNamed') | translate: { name: n }`;
+  check(
+    'a name that splits the shown words fails in that locale only: tc 檢視「x」的交易 beside 檢視交易, where en and ja hold them',
+    labelHits(VIEW_BUTTON, VIEW_ROWS),
+    ['1 tc t.viewNamed t.view']
+  );
+  check(
+    'a name that holds the shown words only inside a longer word does not hold them: "Edit" in "Credit card"',
+    labelHits(
+      `<button [attr.aria-label]="'c.card' | translate">{{ 'c.edit' | translate }}</button>`,
+      { 'c.edit': ['Edit', '編集', '編輯'], 'c.card': ['Credit card', 'カードを編集', '編輯卡片'] }
+    ),
+    ['1 en c.card c.edit']
+  );
+  check(
+    'a placeholder is words the control shows, held in place: "Pay {{name}}" is not held by "Pay rent to {{name}}"',
+    labelHits(`<button [attr.aria-label]="'b.payRent' | translate: { name: p }">{{ 'b.pay' | translate: { name: p } }}</button>`, {
+      'b.pay': ['Pay {{name}}', '{{name}}に支払う', '支付給 {{name}}'],
+      'b.payRent': ['Pay rent to {{name}}', '{{name}}に家賃を支払う', '支付房租給 {{name}}'],
+    }),
+    ['1 en b.payRent b.pay', '1 ja b.payRent b.pay', '1 tc b.payRent b.pay']
+  );
+  check(
+    'a label null in one state is read in the other, beside words outside every block, which show in both, at the label\'s line',
+    labelHits(
+      `<button\n  [attr.aria-label]="busy() ? ('s.saving' | translate) : null"\n>\n  {{ 's.save' | translate }}\n</button>`,
+      { 's.save': ['Save', '保存', '儲存'], 's.saving': ['Saving changes', '変更を保存中', '正在儲存變更'] }
+    ),
+    ['2 en s.saving s.save']
+  );
+  check(
+    'each key a control shows is held on its own, in each block the label speaks beside: Show less, and a load error beside Retry',
+    [
+      `<button [attr.aria-label]="'m.named' | translate">\n  @if (more()) {\n    {{ 'm.more' | translate }}\n  } @else {\n    {{ 'm.less' | translate }}\n  }\n</button>`,
+      `<button [attr.aria-label]="'m.retryNamed' | translate">{{ 'm.error' | translate }} {{ 'm.retry' | translate }}</button>`,
+    ].map((source) =>
+      labelHits(source, {
+        'm.more': ['Show more', 'さらに表示', '顯示更多'],
+        'm.less': ['Show less', '表示を減らす', '顯示較少'],
+        'm.named': ['Show more of the list', 'リストをさらに表示', '顯示更多清單'],
+        'm.error': ["Couldn't load", '読み込めません', '無法載入'],
+        'm.retry': ['Retry', '再試行', '重試'],
+        'm.retryNamed': ['Retry loading transactions', '取引の読み込みを再試行', '重試載入交易'],
+      })
+    ),
+    [
+      ['1 en m.named m.less', '1 ja m.named m.less', '1 tc m.named m.less'],
+      ['1 en m.retryNamed m.error', '1 ja m.retryNamed m.error', '1 tc m.retryNamed m.error'],
+    ]
+  );
+  check(
+    'ternary branches on two conditions that read apart are each set beside each: every pair is compared',
+    labelHits(`<button [attr.aria-label]="${ROWS_LABEL}">{{ (shown() ? 'r.hide' : 'r.show') | translate }}</button>`, ROW_ROWS),
+    [
+      '1 en r.hideNamed r.show',
+      '1 en r.showNamed r.hide',
+      '1 ja r.hideNamed r.show',
+      '1 ja r.showNamed r.hide',
+      '1 tc r.hideNamed r.show',
+      '1 tc r.showNamed r.hide',
+    ]
+  );
+  check(
+    'a plain name beside a plural is held to every member, and a plural beside a plain shown text in each',
+    [
+      `<button [attr.aria-label]="'p.rowsGone' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`,
+      `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+    ].map((source) =>
+      labelHits(source, {
+        'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsGone': ['Delete {{count}} row from {{name}}', '「{{name}}」から{{count}}行を削除', '從「{{name}}」刪除 {{count}} 列'],
+        'p.rowsFrom': [
+          { one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' },
+          '「{{name}}」から{{count}}行を削除',
+          '從「{{name}}」刪除 {{count}} 列',
+        ],
+        'p.delete': ['Delete', '削除', '刪除'],
+      })
+    ),
+    [['1 en p.rowsGone p.rows'], ['1 en p.rowsFrom p.delete']]
+  );
+  check(
+    'a name reaches the control in the spellings the eighth rule reads: a toggle\'s [aria-label] input, a chip\'s aria-label and a plain control\'s [attr.aria-label], and not a toggle\'s or a chip\'s [attr.aria-label]',
+    labelHits(
+      [
+        `<mat-slide-toggle [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-slide-toggle>`,
+        `<mat-slide-toggle [aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-slide-toggle>`,
+        `<mat-chip-option [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-chip-option>`,
+        `<mat-chip-option aria-label="{{ 'x.named' | translate }}">{{ 'x.shown' | translate }}</mat-chip-option>`,
+        `<div role="button" [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</div>`,
+      ].join('\n'),
+      { 'x.shown': ['High contrast', 'ハイコントラスト', '高對比'], 'x.named': ['Stronger colours', 'コントラストを強める', '加強對比'] }
+    ),
+    [
+      '2 en x.named x.shown',
+      '2 ja x.named x.shown',
+      '2 tc x.named x.shown',
+      '4 en x.named x.shown',
+      '4 ja x.named x.shown',
+      '4 tc x.named x.shown',
+      '5 en x.named x.shown',
+      '5 ja x.named x.shown',
+      '5 tc x.named x.shown',
+    ]
+  );
+  check(
+    'a name that holds the shown words in each locale passes: tc 檢視交易：「x」 keeps 檢視交易 whole',
+    labelHits(VIEW_BUTTON, { ...VIEW_ROWS, 't.viewNamed': [...VIEW_ROWS['t.viewNamed'].slice(0, 2), '檢視交易：「{{name}}」'] }),
+    []
+  );
+  check(
+    'placeholders are kept literal on both sides: the import record\'s View transactions holds its count where it stands',
+    labelHits(
+      '<button\n  [attr.aria-label]="\n    \'i.viewFrom\'\n      | translate: { count: item.ids.length, name: item.fileName, date: formatDate(item.importedAt) }\n  "\n>\n' +
+        "  {{ 'i.view' | translate: { count: item.ids.length } }}\n</button>",
+      {
+        'i.view': ['View transactions ({{count}})', '{{count}}件の取引を表示', '查看 {{count}} 筆交易'],
+        'i.viewFrom': [
+          'View transactions ({{count}}) from {{name}} ({{date}})',
+          '「{{name}}」（{{date}}）の{{count}}件の取引を表示',
+          '查看 {{count}} 筆交易：「{{name}}」（{{date}}）',
+        ],
+      }
+    ),
+    []
+  );
+  check(
+    'a label null in a state is not read in that state: the camera\'s process button and the form\'s submit, whose label speaks only while a spinner shows',
+    [
+      '<button\n  [attr.aria-busy]="isProcessing()"\n' +
+        `  [attr.aria-label]="isProcessing() ? (imageCount() > 1 ? ('c.processMany' | translate) : ('c.process' | translate)) : null"\n>\n` +
+        '  @if (isProcessing()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n' +
+        "    @if (imageCount() > 1) {\n      {{ 'c.processMany' | translate }}\n    } @else {\n      {{ 'c.process' | translate }}\n    }\n  }\n</button>",
+      '<button\n  type="submit"\n' +
+        `  [attr.aria-label]="isSubmitting() ? (data.mode === 'add' ? ('f.add' | translate) : ('f.save' | translate)) : null"\n>\n` +
+        '  @if (isSubmitting()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n' +
+        "    {{ data.mode === 'add' ? ('f.add' | translate) : ('f.save' | translate) }}\n  }\n</button>",
+    ].map((source) =>
+      labelHits(source, {
+        'c.process': ['Process with AI', 'AIで処理', '使用 AI 處理'],
+        'c.processMany': ['Process all with AI', 'すべてAIで処理', '使用 AI 處理全部'],
+        'f.add': ['Add transaction', '取引を追加', '新增交易'],
+        'f.save': ['Save changes', '変更を保存', '儲存變更'],
+      })
+    ),
+    [[], []]
+  );
+  check(
+    'ternary branches and blocks are paired by a condition that reads alike, or by its negation, nested or in an @else if: the insight card\'s Show and Hide',
+    [
+      `<button [attr.aria-label]="${ROWS_LABEL}">{{ (open() ? 'r.hide' : 'r.show') | translate }}</button>`,
+      `<button [attr.aria-label]="${ROWS_LABEL}">@if (open()) { {{ 'r.hide' | translate }} } @else { {{ 'r.show' | translate }} }</button>`,
+      `<button [attr.aria-label]="!open() ? ('r.showNamed' | translate: { name: n }) : ('r.hideNamed' | translate: { name: n })">` +
+        `@if (open()) { {{ 'r.hide' | translate }} } @else { {{ 'r.show' | translate }} }</button>`,
+      '<button [attr.aria-label]="\n  (open()\n    ? (detail() ? \'r.hideNamedWith\' : \'r.hideNamed\')\n    : (detail() ? \'r.showNamedWith\' : \'r.showNamed\'))\n' +
+        "    | translate: { name: n, detail: d }\n\">{{ (open() ? 'r.hide' : 'r.show') | translate }}</button>",
+      `<button [attr.aria-label]="open() ? ('r.hideNamed' | translate: { name: n }) : busy() ? ('r.busyNamed' | translate: { name: n }) : ('r.showNamed' | translate: { name: n })">` +
+        "@if (open()) { {{ 'r.hide' | translate }} } @else if (busy()) { {{ 'r.busy' | translate }} } @else { {{ 'r.show' | translate }} }</button>",
+    ].map((source) => labelHits(source, ROW_ROWS)),
+    [[], [], [], [], []]
+  );
+  check(
+    'a plural is compared by category: "Delete {{count}} row" in the one form, "Delete {{count}} rows" in the other',
+    labelHits(`<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`, {
+      'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+      'p.rowsFrom': [
+        { one: 'Delete {{count}} row from {{name}}', other: 'Delete {{count}} rows from {{name}}' },
+        '「{{name}}」から{{count}}行を削除',
+        '從「{{name}}」刪除 {{count}} 列',
+      ],
+    }),
+    []
+  );
+  check(
+    'a plural that lacks a category beside one that holds it is read there as its other, on either side, as TranslationService picks a member: a name of rows from {{name}} lacks the row the one form shows, and a name of row shows no rows',
+    [
+      {
+        'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsFrom': [{ other: 'Delete {{count}} rows from {{name}}' }, '「{{name}}」から{{count}}行を削除', '從「{{name}}」刪除 {{count}} 列'],
+      },
+      {
+        'p.rows': [{ other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsFrom': [
+          { one: 'Delete {{count}} row from {{name}}', other: 'Delete {{count}} rows from {{name}}' },
+          '「{{name}}」から{{count}}行を削除',
+          '從「{{name}}」刪除 {{count}} 列',
+        ],
+      },
+    ].map((rows) =>
+      scanLabelInName(
+        `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`,
+        catalogsOf(rows)
+      ).map(({ locale, reads, shows }) => `${locale} ${reads} | ${shows}`)
+    ),
+    [
+      ['en Delete {{count}} rows from {{name}} | Delete {{count}} row'],
+      ['en Delete {{count}} row from {{name}} | Delete {{count}} rows'],
+    ]
+  );
+  check(
+    'a trailing ellipsis is folded on both sides: Search… shows the word Search transactions... holds',
+    labelHits(`<button [attr.aria-label]="'e.searchAll' | translate">{{ 'e.search' | translate }}</button>`, {
+      'e.search': ['Search…', '検索...', '搜尋…'],
+      'e.searchAll': ['Search transactions...', '取引を検索…', '搜尋交易'],
+    }),
+    []
+  );
+  const EDGE_ROWS = {
+    'q.notes': ['Notes:', 'メモ：', '備註：'],
+    'q.notesFor': ['Notes for {{description}}', '「{{description}}」のメモ', '「{{description}}」的備註'],
+    'q.add': ['+ Add', '＋ 追加', '+ 新增'],
+    'q.addOne': ['Add a transaction', '取引を追加', '新增交易'],
+    'q.next': ['Next ›', '次 ›', '下一頁 ›'],
+    'q.nextPage': ['Next page', '次のページ', '下一頁'],
+    'q.retry': ['Retry?', '再試行？', '重試？'],
+    'q.retryTotals': ['Retry loading totals', '合計の読み込みを再試行', '重試載入總計'],
+    'q.cross': ['×', '×', '×'],
+    'q.close': ['Close', '閉じる', '關閉'],
+    'q.notesToday': ['Notes: today', 'メモ：今日', '備註：今天'],
+    'q.notesTodayFor': ['Notes today', '今日のメモ', '今天的備註'],
+  };
+  check(
+    'marks a voice user does not say are folded at the edges of both sentences, a colon, a leading plus, an arrow and a question mark, in their full-width forms too, and shown words with no letter or digit are not held to the name, but a mark inside the words stands: Notes: is held by Notes for {{description}}, a lone × by Close',
+    readLabelInName(
+      [
+        `<button [attr.aria-label]="'q.notesFor' | translate: { description: d }">{{ 'q.notes' | translate }}</button>`,
+        `<button aria-label="{{ 'q.addOne' | translate }}">{{ 'q.add' | translate }}</button>`,
+        `<button aria-label="{{ 'q.nextPage' | translate }}">{{ 'q.next' | translate }}</button>`,
+        `<button aria-label="{{ 'q.retryTotals' | translate }}">{{ 'q.retry' | translate }}</button>`,
+        `<button aria-label="{{ 'q.close' | translate }}">{{ 'q.cross' | translate }}</button>`,
+        `<button aria-label="{{ 'q.notesTodayFor' | translate }}">{{ 'q.notesToday' | translate }}</button>`,
+      ].join('\n'),
+      catalogsOf(EDGE_ROWS)
+    ).map(({ line, pairs, hits }) => `${line} ${pairs} ${hits.map(({ locale }) => locale).join(' ')}`.trim()),
+    ['1 1', '2 1', '3 1', '4 1', '5 1', '6 1 en ja tc']
+  );
+  check(
+    'shown words that fold to nothing are not held to the name and throw nothing: an ellipsis alone',
+    (() => {
+      try {
+        return labelHits(`<button aria-label="{{ 'q.close' | translate }}">{{ 'q.more' | translate }}</button>`, {
+          ...EDGE_ROWS,
+          'q.more': ['…', '...', '…'],
+        });
+      } catch (error) {
+        return error.message;
+      }
+    })(),
+    []
+  );
+  check(
+    'words are compared as the catalogs write them, past the marks at the edges, a limit: a space between Latin and kana, a full-width letter, a space between Latin and Han, another okurigana and a curly apostrophe read as other words, while a trailing stop is folded',
+    labelHits(
+      [
+        `<button aria-label="{{ 'w.processNamed' | translate }}">{{ 'w.process' | translate }}</button>`,
+        `<button aria-label="{{ 'w.keyNamed' | translate }}">{{ 'w.key' | translate }}</button>`,
+        `<button aria-label="{{ 'w.revokeNamed' | translate }}">{{ 'w.revoke' | translate }}</button>`,
+        `<button aria-label="{{ 'w.discardNamed' | translate }}">{{ 'w.discard' | translate }}</button>`,
+        `<button aria-label="{{ 'w.retryNamed' | translate }}">{{ 'w.retry' | translate }}</button>`,
+      ].join('\n'),
+      {
+        'w.process': ['Process with AI', 'AIで処理', '使用 AI 處理'],
+        'w.processNamed': ['Process with AI', 'AI で処理', '使用 AI 處理'],
+        'w.key': ['Get an API key', 'APIキーを取得', '取得 API 金鑰'],
+        'w.keyNamed': ['Get an API key for Gemini', 'ＡＰＩキーを取得', '取得API金鑰'],
+        'w.revoke': ['Revoke', '取り消す', '撤銷'],
+        'w.revokeNamed': ['Revoke the invite', '招待を取消す', '撤銷邀請'],
+        'w.discard': ["Don't save", '保存しない', '不儲存'],
+        'w.discardNamed': ['Don’t save changes', '変更を保存しない', '不儲存變更'],
+        'w.retry': ['Retry.', '再試行。', '重試。'],
+        'w.retryNamed': ['Retry loading', '読み込みを再試行', '重試載入'],
+      }
+    ),
+    [
+      '1 ja w.processNamed w.process',
+      '2 ja w.keyNamed w.key',
+      '2 tc w.keyNamed w.key',
+      '3 ja w.revokeNamed w.revoke',
+      '4 en w.discardNamed w.discard',
+    ]
+  );
+  check(
+    'a name built in TypeScript, bound to a member or written as a literal word is not read: a method, a member, a fallback, and a literal word',
+    labelHits(
+      [
+        `<button [attr.aria-label]="splitLabel(row)">{{ 'p.split' | translate }}</button>`,
+        `<mat-button-toggle value="expense" [aria-label]="typeButtonLabel('expense')">{{ 'p.expense' | translate }}</mat-button-toggle>`,
+        `<button [attr.aria-label]="label">{{ 'p.split' | translate }}</button>`,
+        `<button [attr.aria-label]="label() || ('p.other' | translate)">{{ 'p.split' | translate }}</button>`,
+        `<button aria-label="Other">{{ 'p.split' | translate }}</button>`,
+      ].join('\n'),
+      { 'p.split': ['Split', '分割', '拆分'], 'p.expense': ['Expense', '支出', '支出'], 'p.other': ['Something else', '別のもの', '其他'] }
+    ),
+    []
+  );
+  check(
+    'a label branch that is a method\'s or a member\'s value is a name built in TypeScript, not read in its state, while the key beside it is read in its own: each button pairs its key with the words it shows in that key\'s state, and the words it shows while a method or a member names it with no name',
+    readLabelInName(
+      [
+        `<button [attr.aria-label]="busy() ? progressLabel() : ('s.saveNamed' | translate: { name: n })">` +
+          "@if (busy()) { {{ 's.saving' | translate }} } @else { {{ 's.save' | translate }} }</button>",
+        `<button [attr.aria-label]="busy() ? ('s.savingNamed' | translate: { name: n }) : label">` +
+          "@if (busy()) { {{ 's.saving' | translate }} } @else { {{ 's.save' | translate }} }</button>",
+      ].join('\n'),
+      catalogsOf({
+        's.save': ['Save', '保存', '儲存'],
+        's.saving': ['Saving', '保存中', '儲存中'],
+        's.saveNamed': ['Save {{name}}', '{{name}}を保存', '儲存{{name}}'],
+        's.savingNamed': ['Still saving {{name}}', '{{name}}を保存中', '正在儲存中：{{name}}'],
+      })
+    ).map(({ line, labels, shown, pairs, hits }) => ({ line, labels, shown, pairs, hits: hits.map(({ locale }) => locale) })),
+    [
+      { line: 1, labels: ['s.saveNamed'], shown: ['s.saving', 's.save'], pairs: 1, hits: [] },
+      { line: 2, labels: ['s.savingNamed'], shown: ['s.saving', 's.save'], pairs: 1, hits: [] },
+    ]
+  );
+  check(
+    'a field\'s placeholder is no words it shows: a search input in a field with no mat-label and a notes box outside one',
+    labelHits(
+      `<mat-form-field>\n  <input matInput [attr.aria-label]="'s.searchLabel' | translate" [placeholder]="'s.search' | translate" />\n</mat-form-field>\n` +
+        `<textarea matInput [attr.aria-label]="'s.notesLabel' | translate" placeholder="{{ 's.notes' | translate }}"></textarea>`,
+      {
+        's.search': ['Search', '検索', '搜尋'],
+        's.searchLabel': ['Find a transaction', '取引を探す', '尋找交易'],
+        's.notes': ['Notes', 'メモ', '備註'],
+        's.notesLabel': ['Comments', 'コメント', '評論'],
+      }
+    ),
+    []
+  );
+  const FIELD_ROWS = {
+    'a.search': ['Search', '検索', '搜尋'],
+    'a.find': ['Find a transaction', '取引を探す', '尋找交易'],
+    'a.searchIn': ['Search in transactions', '取引を検索', '搜尋交易'],
+    'a.ph': ['Type a word', '単語を入力', '輸入字詞'],
+  };
+  check(
+    'a field shows its mat-label, the label MatFormField renders for its control, so an aria-label on the control is held to it and not to the placeholder: Find a transaction lacks the Search shown above it, Search in transactions holds it',
+    labelHits(
+      `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+        `  <input matInput aria-label="{{ 'a.find' | translate }}" placeholder="{{ 'a.ph' | translate }}" />\n</mat-form-field>\n` +
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+        `  <mat-select [aria-label]="'a.searchIn' | translate"></mat-select>\n</mat-form-field>`,
+      FIELD_ROWS
+    ),
+    ['3 en a.find a.search', '3 ja a.find a.search', '3 tc a.find a.search']
+  );
+  check(
+    'a field is read only where its innermost mat-form-field holds one mat-label and one control an aria-label names: not a date range\'s two inputs, two labels, a control an aria-labelledby names, or one its mat-label names',
+    labelHits(
+      [
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <mat-date-range-input>\n` +
+          `    <input matStartDate aria-label="{{ 'a.find' | translate }}" />\n    <input matEndDate aria-label="{{ 'a.find' | translate }}" />\n` +
+          `  </mat-date-range-input>\n</mat-form-field>`,
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <mat-label>{{ 'a.ph' | translate }}</mat-label>\n` +
+          `  <input matInput aria-label="{{ 'a.find' | translate }}" />\n</mat-form-field>`,
+        `<span id="find-label">{{ 'a.find' | translate }}</span>\n<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+          `  <input matInput aria-labelledby="find-label" />\n</mat-form-field>`,
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <input matInput [placeholder]="'a.ph' | translate" />\n</mat-form-field>`,
+      ].join('\n'),
+      FIELD_ROWS
+    ),
+    []
+  );
+  const HIDDEN_ROWS = {
+    'h.shown': ['Retry', '再試行', '重試'],
+    'h.named': ['Retry loading totals', '合計の取得を再試行', '重試取得總計'],
+    'h.icon': ['refresh', 'refresh', 'refresh'],
+    'h.hidden': ['Unavailable', '利用不可', '無法使用'],
+  };
+  check(
+    'a mat-icon\'s ligature is no words its control shows, and an element an aria-hidden takes out of the name shows its words all the same, literal or bound: Unavailable beside Retry is held to the name',
+    labelHits(
+      `<button [attr.aria-label]="'h.named' | translate">\n  <mat-icon>{{ 'h.icon' | translate }}</mat-icon>\n` +
+        `  <span aria-hidden="true">{{ 'h.hidden' | translate }}</span>\n  {{ 'h.shown' | translate }}\n</button>\n` +
+        `<button [attr.aria-label]="'h.named' | translate">\n` +
+        `  <span [attr.aria-hidden]="quiet()">{{ 'h.hidden' | translate }}</span>\n  {{ 'h.shown' | translate }}\n</button>`,
+      HIDDEN_ROWS
+    ),
+    [
+      '1 en h.named h.hidden',
+      '1 ja h.named h.hidden',
+      '1 tc h.named h.hidden',
+      '6 en h.named h.hidden',
+      '6 ja h.named h.hidden',
+      '6 tc h.named h.hidden',
+    ]
+  );
+  check(
+    'a control a literal aria-hidden="true" hides, on itself or around it, has no name to hold and is not read',
+    labelHits(
+      `<div aria-hidden="true">\n  <button tabindex="-1" [attr.aria-label]="'h.named' | translate">{{ 'h.hidden' | translate }}</button>\n</div>\n` +
+        `<button aria-hidden="true" tabindex="-1" [attr.aria-label]="'h.named' | translate">{{ 'h.hidden' | translate }}</button>`,
+      HIDDEN_ROWS
+    ),
+    []
+  );
+  const SIGHT_ROWS = {
+    'a.close': ['Close', '閉じる', '關閉'],
+    'a.closeDialog': ['Dismiss dialog', 'ダイアログを消す', '關閉對話框'],
+  };
+  check(
+    'words an element whose literal class is cdk-visually-hidden or sr-only holds, on itself or around it, are no words its control shows, though they stand in its name; a class bound or written as a variant is read as showing',
+    labelHits(
+      [
+        `<button aria-label="{{ 'a.close' | translate }}">\n  <mat-icon>close</mat-icon>\n  <span class="cdk-visually-hidden">{{ 'a.closeDialog' | translate }}</span>\n</button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="label sr-only"><b>{{ 'a.closeDialog' | translate }}</b></span></button>`,
+        `<button class="cdk-visually-hidden" aria-label="{{ 'a.close' | translate }}">{{ 'a.closeDialog' | translate }}</button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="label">{{ 'a.closeDialog' | translate }}</span></button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span [class.cdk-visually-hidden]="narrow()">{{ 'a.closeDialog' | translate }}</span></button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="md:sr-only">{{ 'a.closeDialog' | translate }}</span></button>`,
+      ].join('\n'),
+      SIGHT_ROWS
+    ),
+    [
+      '7 en a.close a.closeDialog',
+      '7 ja a.close a.closeDialog',
+      '7 tc a.close a.closeDialog',
+      '8 en a.close a.closeDialog',
+      '8 ja a.close a.closeDialog',
+      '8 tc a.close a.closeDialog',
+      '9 en a.close a.closeDialog',
+      '9 ja a.close a.closeDialog',
+      '9 tc a.close a.closeDialog',
+    ]
+  );
+  const CHIP_ROWS = {
+    'b.x': ['Close', '閉じる', '關閉'],
+    'b.y': ['Close panel', 'パネルを閉じる', '關閉面板'],
+    'b.s': ['Remove', '削除', '移除'],
+  };
+  check(
+    'what a chip projects into a cell of its own, outside the action its name lands on, is no words that action shows: a remove button, a trailing icon and a chip row\'s edit button written directly inside it; one written deeper, an edit button in a chip option, and a control inside an element with a button\'s role are read as the outer one\'s words',
+    labelHits(
+      [
+        `<mat-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button matChipRemove>{{ 'b.s' | translate }}</button></mat-chip-row>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }} @if (removable) { <span matChipTrailingIcon>{{ 'b.s' | translate }}</span> }</mat-chip-option>`,
+        `<mat-chip-row aria-label="{{ 'b.y' | translate }}"><button matChipEdit>{{ 'b.s' | translate }}</button>{{ 'b.x' | translate }}</mat-chip-row>`,
+        `<mat-basic-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<mat-chip-trailing-icon>{{ 'b.s' | translate }}</mat-chip-trailing-icon></mat-basic-chip-row>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<span><button matChipRemove>{{ 'b.s' | translate }}</button></span></mat-chip-option>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}"><button matChipEdit>{{ 'b.s' | translate }}</button>{{ 'b.x' | translate }}</mat-chip-option>`,
+        `<div role="button" aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button>{{ 'b.s' | translate }}</button></div>`,
+      ].join('\n'),
+      CHIP_ROWS
+    ),
+    [
+      '5 en b.y b.s',
+      '5 ja b.y b.s',
+      '5 tc b.y b.s',
+      '6 en b.y b.s',
+      '6 ja b.y b.s',
+      '6 tc b.y b.s',
+      '7 en b.y b.s',
+      '7 ja b.y b.s',
+      '7 tc b.y b.s',
+    ]
+  );
+  check(
+    'an aria-label beside an aria-labelledby is not the name, and is not read',
+    labelHits(
+      `<button aria-labelledby="totals-label" [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</button>`,
+      { 'x.shown': ['High contrast', 'ハイコントラスト', '高對比'], 'x.named': ['Stronger colours', 'コントラストを強める', '加強對比'] }
+    ),
+    []
+  );
+  check(
+    'a key a catalog lacks is not read in that locale, which check-i18n.mjs reports: tc without the name passes here',
+    labelHits(VIEW_BUTTON, { ...VIEW_ROWS, 't.viewNamed': [...VIEW_ROWS['t.viewNamed'].slice(0, 2), undefined] }),
+    []
+  );
+  check(
+    'shown words that are no catalog key are not read: an item\'s own words, and a key the item holds',
+    labelHits(
+      `<button [attr.aria-label]="'d.named' | translate">{{ row.description }}</button>\n` +
+        `<button [attr.aria-label]="'d.named' | translate">{{ category.name | translate }}</button>`,
+      {
+        'd.named': ['Edit the description', '説明を編集', '編輯說明'],
+        'row.description': ['Coffee', 'コーヒー', '咖啡'],
+        'category.name': ['Groceries', '食料品', '日用品'],
+      }
+    ),
+    []
+  );
+  check(
+    'the eleventh rule reads each control that quotes keys in its name and in its words, however its states pair, and counts the pairs that can show together',
+    (() => {
+      const reads = readLabelInName(
+        `${VIEW_BUTTON}\n` +
+          `<button [attr.aria-label]="busy() ? ('s.saving' | translate) : null">@if (busy()) { <mat-spinner aria-hidden="true"></mat-spinner> } @else { {{ 's.save' | translate }} }</button>\n` +
+          `<button [attr.aria-label]="splitLabel(row)">{{ 'p.split' | translate }}</button>\n` +
+          `<button [attr.aria-label]="'p.split' | translate"><mat-icon>call_split</mat-icon></button>`,
+        catalogsOf({ ...VIEW_ROWS, 's.save': ['Save', '保存', '儲存'], 's.saving': ['Saving', '保存中', '儲存中'] })
+      );
+      return reads.map(({ line, labels, shown, pairs }) => ({ line, labels, shown, pairs }));
+    })(),
+    [
+      { line: 1, labels: ['t.viewNamed'], shown: ['t.view'], pairs: 1 },
+      { line: 2, labels: ['s.saving'], shown: ['s.save'], pairs: 0 },
+    ]
+  );
+  const SLOT_ROWS = {
+    'e.edit': ['Edit', '編集', '編輯'],
+    'e.editNamed': ['Edit{{description}}', '{{description}}を編集', '編輯{{description}}'],
+    'e.editNow': ['Edit now', '今すぐ編集', '立即編輯'],
+    'e.editNowNamed': ['Edit{{description}} now', '{{description}}を今すぐ編集', '立即編輯{{description}}'],
+    'b.pay': ['Pay {{name}}', '{{name}}に支払う', '支付給 {{name}}'],
+    'b.payNow': ['Pay {{name}} now', '今すぐ{{name}}に支払う', '立即支付給 {{name}}'],
+  };
+  check(
+    'a placeholder is read as a word of letters, so one glued to a letter splits the word beside it as the words that fill it do, and one beside a Han or kana character stands apart: en Edit{{description}} does not hold Edit, ja {{description}}を編集 and tc 編輯{{description}} hold theirs',
+    labelHits(
+      `<button [attr.aria-label]="'e.editNamed' | translate: { description: d }">{{ 'e.edit' | translate }}</button>`,
+      SLOT_ROWS
+    ),
+    ['1 en e.editNamed e.edit']
+  );
+  check(
+    'a placeholder the name fills from another expression than the words its control shows is read as the same words, a limit: Pay {{name}} now with the payee holds the Pay {{name}} its button shows with another',
+    labelHits(
+      `<button [attr.aria-label]="'b.payNow' | translate: { name: payee }">{{ 'b.pay' | translate: { name: other } }}</button>`,
+      SLOT_ROWS
+    ),
+    []
+  );
+  check(
+    'every hit names the shown words its name lacks, a placeholder read as the hold reads it, and the category a plural is read in: tc 檢視「x」的交易 lacks 檢視交易, en Edit{{description}} now lacks Edit, and en Remove {{count}} rows lacks Delete in the other form',
+    [
+      scanLabelInName(VIEW_BUTTON, catalogsOf(VIEW_ROWS)),
+      scanLabelInName(
+        `<button [attr.aria-label]="'e.editNowNamed' | translate: { description: d }">{{ 'e.editNow' | translate }}</button>`,
+        catalogsOf(SLOT_ROWS)
+      ),
+      scanLabelInName(
+        `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+        catalogsOf({
+          'p.rowsFrom': [
+            { one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' },
+            '「{{name}}」から{{count}}行を削除',
+            '從「{{name}}」刪除 {{count}} 列',
+          ],
+          'p.delete': ['Delete', '削除', '刪除'],
+        })
+      ),
+    ].map((hits) => hits.map(({ locale, category, missing }) => ({ locale, category: category ?? null, missing }))),
+    [
+      [{ locale: 'tc', category: null, missing: ['檢視交易'] }],
+      [{ locale: 'en', category: null, missing: ['Edit'] }],
+      [{ locale: 'en', category: 'other', missing: ['Delete'] }],
+    ]
+  );
+  check(
+    'a hit prints its name beside the words its control shows, the category a plural is read in and the words the name lacks, and asks for its key in that language to hold the words as the rule reads them, the marks at the edges folded',
+    labelInNameLines(
+      scanLabelInName(
+        `<button [attr.aria-label]="'e.find' | translate">{{ 'e.search' | translate }}</button>\n` +
+          `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+        catalogsOf({
+          'e.search': ['Search…', '検索…', '搜尋…'],
+          'e.find': ['Find a transaction', '取引を検索', '搜尋交易'],
+          'p.rowsFrom': [{ one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' }],
+          'p.delete': ['Delete'],
+        })
+      ).map((hit) => ({ ...hit, site: `src/app/x.component.html:${hit.line}` }))
+    ),
+    [
+      `  src/app/x.component.html:1  <button> 'e.find' reads "Find a transaction" in en, beside 'e.search' showing "Search…": it lacks "Search"`,
+      `    → reword 'e.find' in en.json so that it holds "Search" whole, as words\n`,
+      `  src/app/x.component.html:2  <button> 'p.rowsFrom' reads "Remove {{count}} rows from {{name}}" in en (other), beside 'p.delete' showing "Delete": it lacks "Delete"`,
+      `    → reword 'p.rowsFrom' in en.json so that it holds "Delete" whole, as words\n`,
+    ]
+  );
+  const FROZEN_FILE = 'src/app/x.component.html';
+  const viewRow = { file: FROZEN_FILE, key: 't.viewNamed', count: 1, why: 'a fixture row' };
+  /** The eleventh rule across `templates`, `[key, offset]` each holding VIEW_BUTTON, read with VIEW_ROWS and `named` for t.viewNamed's sentences, set against viewRow. */
+  const viewVerdict = (templates, named = VIEW_ROWS['t.viewNamed']) => {
+    const sources = templates.map(([key, offset]) => ({ key, source: VIEW_BUTTON, offset }));
+    const { names, pairs, fresh, drift } = labelInNameAcross(sources, catalogsOf({ ...VIEW_ROWS, 't.viewNamed': named }), [viewRow]);
+    return { names, pairs, fresh: fresh.map(({ site, locale }) => `${site} ${locale}`), drift };
+  };
+  const viewDrift = (sites) => ({ file: FROZEN_FILE, key: viewRow.key, count: viewRow.count, sites });
+  check(
+    'a frozen name passes wherever an edit moved it, its row counting its hits, one for each language it fails in: tc\'s split View transactions frozen once, and its row drifts when en splits it too, when it holds, or when it moves to another file',
+    [
+      viewVerdict([[FROZEN_FILE, 0]]),
+      viewVerdict([[FROZEN_FILE, 40]]),
+      viewVerdict([[FROZEN_FILE, 0]], ['View the list of {{name}}', ...VIEW_ROWS['t.viewNamed'].slice(1)]),
+      viewVerdict([[FROZEN_FILE, 0]], [...VIEW_ROWS['t.viewNamed'].slice(0, 2), '檢視交易：「{{name}}」']),
+      viewVerdict([['src/app/y.component.html', 0]]),
+    ],
+    [
+      { names: 1, pairs: 1, fresh: [], drift: [] },
+      { names: 1, pairs: 1, fresh: [], drift: [] },
+      { names: 1, pairs: 1, fresh: [], drift: [viewDrift([`${FROZEN_FILE}:1`, `${FROZEN_FILE}:1`])] },
+      { names: 1, pairs: 1, fresh: [], drift: [viewDrift([])] },
+      { names: 1, pairs: 1, fresh: ['src/app/y.component.html:1 tc'], drift: [viewDrift([])] },
+    ]
+  );
+  check(
+    'every frozen label-in-name row names its file, its name\'s key, a count of hits and why',
+    LABEL_IN_NAME_FROZEN.filter(
+      (r) =>
+        !/^src\/app\/.+\.(html|ts)$/.test(r.file) ||
+        !/^[\w-]+(?:\.[\w-]+)*$/.test(r.key ?? '') ||
+        !(Number.isInteger(r.count) && r.count > 0) ||
+        !r.why
+    ),
+    []
+  );
+  check(
+    'no file and name\'s key is frozen twice in LABEL_IN_NAME_FROZEN',
+    LABEL_IN_NAME_FROZEN.map((r) => `${r.file} ${r.key}`).filter((pair, i, pairs) => pairs.indexOf(pair) !== i),
+    []
+  );
+  /** What each matcher the table's rows end in expects of holdsShownWords. */
+  const HOLDS_MATCHERS = new Map([
+    ['toBeTrue', true],
+    ['toBeFalse', false],
+    ['toThrowError', 'throws'],
+  ]);
+  /**
+   * The holdsShownWords rows of a block of axe.spec.ts, each `{ text, args,
+   * expected }`: `text` the call as written, up to its `;`, `args` its quoted
+   * arguments as the spec means them, each escape read as JSON reads it and a
+   * quote's own escape as JavaScript does, and `expected` true, false or
+   * 'throws', from the first matcher after them, `.not.` turning true and
+   * false over. Each row is read up to the next call, so a row never reads
+   * the next one's matcher. A row is `'unread'` where its arguments are not
+   * three quoted strings, one holds an escape JSON does not read, or its
+   * matcher is none of HOLDS_MATCHERS or a negated toThrowError, so that the
+   * parity case names it rather than misread it.
+   */
+  const readHoldsRows = (block) => {
+    const quoted = /^\s*(['"])((?:\\[\s\S]|(?!\1)[^\\\n])*)\1\s*,?/;
+    const decode = (raw) => {
+      try {
+        return JSON.parse(
+          `"${raw.replace(/\\([\s\S])|"/g, (whole, escaped) => (escaped === undefined ? '\\"' : escaped === "'" ? "'" : whole))}"`
+        );
+      } catch {
+        return undefined;
+      }
+    };
+    const rows = [];
+    for (let at = block.indexOf('holdsShownWords('); at >= 0; ) {
+      const next = block.indexOf('holdsShownWords(', at + 1);
+      const row = block.slice(at, next < 0 ? block.length : next);
+      const text = row.slice(0, row.includes(';') ? row.indexOf(';') + 1 : row.length).replace(/\s+/g, ' ').trim();
+      let rest = row.slice('holdsShownWords('.length);
+      const args = [];
+      while (args.length < 3) {
+        const literal = quoted.exec(rest);
+        const value = literal ? decode(literal[2]) : undefined;
+        if (value === undefined) break;
+        args.push(value);
+        rest = rest.slice(literal[0].length);
+      }
+      const matcher = args.length === 3 ? /\.(not\.)?(to\w+)\(/.exec(rest) : null;
+      const expects = matcher ? HOLDS_MATCHERS.get(matcher[2]) : undefined;
+      const negated = matcher?.[1] !== undefined;
+      const expected =
+        expects === undefined || (negated && expects === 'throws') ? 'unread' : negated ? !expects : expects;
+      rows.push({ text, args, expected });
+      at = next;
+    }
+    return rows;
+  };
+  check(
+    'the reader of axe.spec.ts\'s table reads each string as the spec means it and a negated matcher as its negation, and marks a row it cannot read rather than misread it: a matcher of its own, a template literal, an escape JSON does not read',
+    readHoldsRows(
+      [
+        "expect(holdsShownWords('Retry\\u00a0loading', 'Retry\\tloading', 'en')).toBeTrue();",
+        'expect(holdsShownWords("Don\'t \\"stop\\"", \'Don\\\'t "stop"\', \'en\'))',
+        "  .withContext('quotes').toBeTrue();",
+        "expect(holdsShownWords('Credit card', 'Edit', 'en')).not.toBeTrue();",
+        "expect(holdsShownWords('Edit', 'Edit', 'en')).toBe(true);",
+        "expect(holdsShownWords('Edit', 'Edit', 'en')).not.toThrowError();",
+        'expect(holdsShownWords(`Edit ${card}`, \'Edit\', \'en\')).toBeTrue();',
+        "expect(holdsShownWords('Edit\\x20card', 'Edit', 'en')).toBeTrue();",
+        "expect(() => holdsShownWords('Receipt', ' ', 'en')).withContext('none').toThrowError(/shows no words/);",
+      ].join('\n')
+    ).map(({ args, expected }) => [...args, expected]),
+    [
+      ['Retry\u00a0loading', 'Retry\tloading', 'en', true],
+      ['Don\'t "stop"', 'Don\'t "stop"', 'en', true],
+      ['Credit card', 'Edit', 'en', false],
+      ['Edit', 'Edit', 'en', 'unread'],
+      ['Edit', 'Edit', 'en', 'unread'],
+      ['unread'],
+      ['unread'],
+      ['Receipt', ' ', 'en', 'throws'],
+    ]
+  );
+  const holdsTable = (() => {
+    const spec = readFileSync(join(SOURCE_DIR, 'core/services/testing/axe.spec.ts'), 'utf8');
+    const start = spec.indexOf("it('holds the words a control shows");
+    return readHoldsRows(start < 0 ? '' : spec.slice(start, spec.indexOf('\n    it(', start + 1)));
+  })();
+  check(
+    'the port of holdsShownWords answers every row of axe.spec.ts\'s table as the original does in Chrome, and each row is read',
+    [
+      holdsTable.length >= 13,
+      holdsTable.filter(({ expected }) => expected === 'unread').map(({ text }) => text),
+      holdsTable
+        .filter(({ expected }) => expected !== 'unread')
+        .map(({ args: [name, shown, locale], expected }) => {
+          let actual;
+          try {
+            actual = holdsShownWords(name, shown, locale);
+          } catch {
+            actual = 'throws';
+          }
+          return { name, shown, locale, expected, actual };
+        })
+        .filter(({ expected, actual }) => expected !== actual),
+    ],
+    [true, [], []]
+  );
+  check(
+    'the port of holdsShownWords and standsApart is axe.ts\'s, read from its source with the types taken out, and so are the two character classes they read',
+    (() => {
+      const axe = readFileSync(join(SOURCE_DIR, 'core/services/testing/axe.ts'), 'utf8');
+      const declared = (head) => {
+        const at = axe.indexOf(head);
+        return at < 0 ? '' : axe.slice(at, axe.indexOf('\n}\n', at) + 2);
+      };
+      const untyped = (text) =>
+        text
+          .replace('(name: string, shown: string, locale: SupportedLocale): boolean', '(name, shown, locale)')
+          .replace('(edge: string, beside: string | undefined): boolean', '(edge, beside)')
+          .replace('(text: string)', '(text)');
+      const literal = (name) => new RegExp(`^const ${name} = (/.+/u);$`, 'm').exec(axe)?.[1] ?? '';
+      return [
+        ['holdsShownWords', untyped(declared('function holdsShownWords(')), holdsShownWords.toString()],
+        ['standsApart', untyped(declared('function standsApart(')), standsApart.toString()],
+        ['WORD_CHARACTER', literal('WORD_CHARACTER'), String(WORD_CHARACTER)],
+        ['UNSPACED_CHARACTER', literal('UNSPACED_CHARACTER'), String(UNSPACED_CHARACTER)],
+      ].filter(([, original, port]) => original !== port);
+    })(),
+    []
+  );
+  check(
+    'the port reads a digit as part of a word and a kana as a script written without spaces: "Page 10" does not hold "1", "APIキー" holds "API"',
+    [holdsShownWords('Page 10', '1', 'en'), holdsShownWords('APIキー', 'API', 'ja')],
+    [false, true]
+  );
+  check(
+    'the port\'s INTL_LOCALES is translation.service.ts\'s, locale for locale',
+    (() => {
+      const service = readFileSync(join(SOURCE_DIR, 'core/services/translation.service.ts'), 'utf8');
+      const body = /export const INTL_LOCALES\b[^=]*=\s*\{([^}]*)\}/.exec(service)?.[1] ?? '';
+      return Array.from(body.matchAll(/['"]?(\w+)['"]?\s*:\s*['"]([^'"]+)['"]/g), ([, locale, tag]) => [locale, tag]).sort();
+    })(),
+    Object.entries(INTL_LOCALES).sort()
   );
 
   const failed = cases.filter((c) => !c.ok);
