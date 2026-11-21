@@ -418,6 +418,25 @@
  *     `@for`'s own item are no arms: each item renders its own case, so two
  *     cards show two of them at once. An `@defer` and the blocks after it,
  *     and an `@for` and its `@empty`, are read as rendering together.
+ *   - **Two `@if`s whose conditions cannot both hold are apart too.** An
+ *     `@if` keeps its condition, alias and wrapping parentheses taken off
+ *     (conditionOf), and one whose condition is `!x`, or holds `!x` as a
+ *     top-level `&&` conjunct, never renders beside one that is `x` or holds
+ *     it (conditionsExclude): the transaction page's totals headers sit
+ *     under `@if (!isMobileViewport())` and `@if (isMobileViewport() && …)`,
+ *     in two containers projected into different slots, where no `@else` can
+ *     join them. A `!` reads only the operand beside it, so `!a == b` is no
+ *     negation of `a == b`, and a condition with a `||`, a ternary or a pipe
+ *     at its top level is one conjunct, while a `??`, which Angular binds
+ *     tighter than `&&`, stops no split (conjunctsOf). A
+ *     condition is read only outside every repeat and every `<ng-template>`:
+ *     inside a repeat it may read the item, which differs from card to card,
+ *     and inside a template its `let-` context, which differs from stamp to
+ *     stamp and may shadow a member of the component: the recurring list
+ *     stamps its rows template twice, for the declared groups and for the
+ *     detected ones, which alone are `convertible`. So two `@if`s in one
+ *     template on `!m()` and `m()` are read as rendering together, which errs
+ *     toward a hit; the tree has no such pair.
  *   - **Only what the sixth rule leaves.** A control stamped once per item,
  *     in its template or by another, or reached by two cases of one
  *     held-apart switch, is the sixth rule's and is reported there, once;
@@ -436,11 +455,16 @@
  * text, beside another or beside a label-named one; a field named by its
  * `<mat-label>`, as the AI page's key fields and model selects are, each
  * card's by its provider now; the spellings bareKeyLabel does not read; a
- * menu trigger named by
- * `common.moreActions`, which the fourth rule reads and this one leaves out;
- * controls in two templates shown on one page; and two blocks that their
- * conditions keep apart without an `@else`, such as two `@if`s on one signal
- * and on its negation, read as rendering together.
+ * menu trigger named by `common.moreActions`, which the fourth rule reads and
+ * this one leaves out; controls in two templates shown on one page; two
+ * blocks whose conditions keep them apart in any way but a negation and its
+ * operand, such as `a > 0` and `a <= 0`, or through an `@else if`'s
+ * condition, which is not read, both read as rendering together; a name
+ * that a `@let` or an `as` alias declares in two blocks apart, read as one
+ * name, so `@if (!v)` and `@if (v)` on two such names are read as apart; and
+ * an `@if` under an element whose structural directive repeats nothing, such
+ * as `*appRows="let v"`, which keeps its condition though that template's
+ * context differs from stamp to stamp, and none is written so today.
  *
  * A tenth rule keeps a single-choice group from being entered with no name.
  * A `mat-button-toggle-group` that is not `multiple` renders
@@ -684,9 +708,30 @@ const FOR_ITEM = /^\s*\(\s*([A-Za-z_$][\w$]*)\s+of\b/;
 const SWITCH_SUBJECT = /^\s*\(([\s\S]*)\)\s*$/;
 
 /**
+ * An `@if` header's condition, `(c; as v)` giving `c`, with the parentheses
+ * that wrap it whole taken off and each run of blanks read as one
+ * (normalCondition); undefined when the header is not one parenthesised
+ * expression.
+ */
+function conditionOf(header) {
+  const whole = header.trim();
+  if (!whole.startsWith('(') || unwrapParentheses(whole) === whole) return undefined;
+  const inner = whole.slice(1, -1);
+  const alias = topLevelIndex(inner, (i) => inner[i] === ';');
+  return normalCondition(alias < 0 ? inner : inner.slice(0, alias));
+}
+
+/** A condition or a conjunct as conditionsExclude compares it: unwrapped, its blanks read as one. */
+const normalCondition = (condition) => unwrapParentheses(condition).replace(/\s+/g, ' ');
+
+/**
  * The frame a block opens, from its keyword, its header, the frames open
  * around it and the block frame the same run of text closed last, as
- * readBlocks describes.
+ * readBlocks describes. An `@if` keeps its condition (conditionOf) when no
+ * `<ng-template>`, whose `let-` context differs from stamp to stamp and may
+ * shadow a member of the component, and no
+ * repeat is open around it, since inside one a condition may read the item,
+ * which differs from card to card.
  */
 function openBlock(keyword, header, frames, { casesApart, at, closed }) {
   if (keyword === 'for') {
@@ -698,7 +743,10 @@ function openBlock(keyword, header, frames, { casesApart, at, closed }) {
     const onItem = nearest?.element === null && nearest.item !== null && nearest.item === subject;
     return { element: null, repeat: false, at, subject, on: onItem ? nearest : null };
   }
-  if (keyword === 'if') return { element: null, repeat: false, at, chainAt: at };
+  if (keyword === 'if') {
+    const condition = frames.some((frame) => frame.repeat || frame.element === 'ng-template') ? undefined : conditionOf(header);
+    return { element: null, repeat: false, at, chainAt: at, ...(condition === undefined ? {} : { condition }) };
+  }
   if (keyword === 'else') {
     // `} @else {` and `} @else if (…) {` sit in the one run of text that
     // closed the arm before them, since Angular allows nothing but blanks and
@@ -721,12 +769,16 @@ function openBlock(keyword, header, frames, { casesApart, at, closed }) {
  * The arms a block frame puts an element in: `{ chainAt, armAt }`, `chainAt`
  * naming the `@if` or `@switch` by where its `@` sits and `armAt` the branch
  * by its own, for an `@if`, `@else if` or `@else` and for an `@case` or
- * `@default`. The cases of a switch on the nearest `@for`'s own item are no
- * arms: every item renders its own case, so two of them show at once on two
- * cards. Null for any other frame.
+ * `@default`. An `@if`'s arm carries its `condition` too, when its frame kept
+ * one (openBlock). The cases of a switch on the nearest `@for`'s own item are
+ * no arms: every item renders its own case, so two of them show at once on
+ * two cards. Null for any other frame.
  */
 function armOf(frame) {
-  if (frame.chainAt !== undefined) return { chainAt: frame.chainAt, armAt: frame.at };
+  if (frame.chainAt !== undefined) {
+    const arm = { chainAt: frame.chainAt, armAt: frame.at };
+    return frame.condition === undefined ? arm : { ...arm, condition: frame.condition };
+  }
   if (frame.switchAt !== undefined && !frame.onItem) return { chainAt: frame.switchAt, armAt: frame.at };
   return null;
 }
@@ -788,7 +840,9 @@ function readBlockHead(plain, i) {
  *
  * Each arm of a conditional records its chain, `chainAt`: an `@if` its own
  * `at`, and an `@else` or `@else if` the chain of the arm this run of text
- * closed last, which is the arm before it. Each `@case` and `@default`
+ * closed last, which is the arm before it. An `@if` outside every repeat
+ * and every `<ng-template>` records its `condition` too (conditionOf), for
+ * the reasons openBlock gives. Each `@case` and `@default`
  * records its switch's `at` as `switchAt`, and `onItem` when that switch is
  * on the nearest `@for`'s own item. armOf reads them.
  */
@@ -832,9 +886,10 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  * repeats.
  *
  * `arms` is the element's arm ancestry, outermost first: each branch of a
- * conditional or a switch around it, as `{ chainAt, armAt }` (armOf). Two
- * elements show at once only if, at the deepest chain both sit in, they sit
- * in the same arm (exclusiveArms).
+ * conditional or a switch around it, as `{ chainAt, armAt }`, an `@if`'s
+ * with its `condition` when it kept one (armOf). Two elements show at once
+ * only if no `@if` condition of one excludes one of the other's and, at the
+ * deepest chain both sit in, they sit in the same arm (exclusiveArms).
  *
  * `inMenu` is true when a `<mat-menu>` is open around the element, and
  * `repeatedInMenu` when a repeat inside the innermost such menu, or the
@@ -1445,11 +1500,68 @@ function readPerItem(source, componentRepeated, across) {
 }
 
 /**
+ * A condition's top-level `&&` conjuncts, each as normalCondition reads it.
+ * A condition that holds an operator looser than `&&` at its top level, a
+ * `||`, a ternary's `?` or a pipe, is one conjunct, read whole. A `??` is
+ * not one: Angular binds it tighter than `&&`, so `!a && b ?? c` is `!a`
+ * and `b ?? c`.
+ */
+function conjunctsOf(condition) {
+  const whole = normalCondition(condition);
+  const ternary = (i) => whole[i] === '?' && !['.', '?'].includes(whole[i + 1]) && whole[i - 1] !== '?';
+  const looser = topLevelIndex(whole, (i) => whole[i] === '|' || ternary(i));
+  if (looser >= 0) return [whole];
+  const parts = [];
+  let from = 0;
+  topLevelIndex(whole, (i) => {
+    if (whole[i] === '&' && whole[i + 1] === '&') {
+      parts.push(whole.slice(from, i));
+      from = i + 2;
+    }
+    return false;
+  });
+  parts.push(whole.slice(from));
+  return parts.map(normalCondition);
+}
+
+/**
+ * What a conjunct negates, `!x` or `!(x)` giving `x` as normalCondition
+ * reads it, or null. A `!` reads only the operand beside it, so `!a == b`
+ * negates `a` and is read as no negation: its operand must be wrapped whole
+ * in parentheses or hold no binary operator at its top level.
+ */
+function negatedBy(conjunct) {
+  if (!conjunct.startsWith('!') || conjunct.startsWith('!=')) return null;
+  const operand = conjunct.slice(1).trim();
+  if (unwrapParentheses(operand) !== operand) return normalCondition(operand);
+  const binary = topLevelIndex(
+    operand,
+    (i) => i > 0 && (/[=<>+\-*/%&|^,:]/.test(operand[i]) || (operand[i] === '?' && operand[i + 1] !== '.'))
+  );
+  return binary < 0 ? normalCondition(operand) : null;
+}
+
+/**
+ * True when two `@if` conditions cannot hold at once: a conjunct of one is
+ * `!x` (negatedBy) and a conjunct of the other is `x` (conjunctsOf), so
+ * `!m()` and `m() && x()` exclude each other and `!m()` and `n()` do not.
+ */
+function conditionsExclude(x, y) {
+  if (x === undefined || y === undefined) return false;
+  const xs = conjunctsOf(x);
+  const ys = conjunctsOf(y);
+  return xs.some((part) => ys.includes(negatedBy(part))) || ys.some((part) => xs.includes(negatedBy(part)));
+}
+
+/**
  * Whether two arm ancestries (walkTemplate's `arms`) never render at once:
- * at the deepest chain both sit in, they sit in different arms. Below a
- * chain where they part, nothing is shared, so that chain is the deepest.
+ * an `@if` arm of one and an `@if` arm of the other whose conditions exclude
+ * each other (conditionsExclude), or, at the deepest chain both sit in,
+ * different arms. Below a chain where they part, nothing is shared, so that
+ * chain is the deepest.
  */
 function exclusiveArms(a, b) {
+  if (a.some((x) => b.some((y) => conditionsExclude(x.condition, y.condition)))) return true;
   const armIn = new Map(b.map(({ chainAt, armAt }) => [chainAt, armAt]));
   for (let i = a.length - 1; i >= 0; i--) {
     const { chainAt, armAt } = a[i];
@@ -1467,7 +1579,8 @@ const keysOf = (key) => key.split(' : ');
  * every branch, with another such control of the template that can render
  * beside it, so the two read one name side by side. Two controls render
  * beside each other unless they sit in different arms of one `@if` chain or
- * one switch (exclusiveArms). A control the sixth rule reads as stamped once
+ * one switch, or under two `@if`s whose conditions exclude each other
+ * (exclusiveArms). A control the sixth rule reads as stamped once
  * per item is its, not this rule's (readPerItem, with `componentRepeated`
  * and `across` as scanItemlessLabels takes them), and a control named by its
  * own text is not read. Returns `{ line, tag, key, beside }` for each, `line`
@@ -4745,6 +4858,17 @@ function selfTest() {
     })(),
     [0, '@if (a) {\n  '.length]
   );
+  check(
+    'an @if\'s arm carries its condition, alias and parentheses taken off, and an @else\'s and an @if\'s inside a repeat or an ng-template carry none',
+    (() => {
+      const { i, b, u, s } = armsBy(
+        '@if ((!m()); as v) {\n  <i></i>\n} @else {\n  <b></b>\n}\n@for (r of rows; track r) {\n  @if (!r.open) {\n    <u></u>\n  }\n}\n' +
+          '<ng-template #row let-open>\n  @if (!open) {\n    <s></s>\n  }\n</ng-template>'
+      );
+      return [i, b, u, s].map((arms) => arms.map(({ condition }) => condition));
+    })(),
+    [['!m()'], [undefined], [undefined], [undefined]]
+  );
 
   // --- the sibling rule: must hit ---
   const siblingLines = (source, componentRepeated = false) =>
@@ -4856,6 +4980,65 @@ function selfTest() {
       [15, 'mat-datepicker-toggle', [6]],
     ]
   );
+  const IF_APART = (first, second) =>
+    `@if (${first}) {\n  ${SIBLING('common.retry')}\n}\n@if (${second}) {\n  ${SIBLING('common.retry')}\n}`;
+  check(
+    '@if (!m()) and @if (n()) can render at once, and so can a negation the condition does not hold whole',
+    [
+      ['!m()', 'n()'],
+      ['!a || b', 'a'],
+      ['!a == b', 'a == b'],
+      ['!a ? b : c', 'a'],
+      ['!a && b || c', 'a'],
+      ['!a && b ? c : d', 'a'],
+      ['!a && b | async', 'a'],
+      ['a ?? !b && c', 'b'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+    ]
+  );
+  check(
+    'one ng-template stamped by two outlets with two contexts renders @if (convertible) and @if (!convertible) at once: the recurring list\'s rows',
+    siblingLines(
+      '<ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ groups: declared() }" />\n' +
+        '<ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ groups: detected(), convertible: true }" />\n' +
+        '<ng-template #rows let-groups="groups" let-convertible="convertible">\n' +
+        `  @if (convertible) {\n    ${SIBLING('insights.showAll')}\n  }\n  @if (!convertible) {\n    ${SIBLING('insights.showAll')}\n  }\n` +
+        '</ng-template>'
+    ),
+    [5, 8]
+  );
+  check(
+    'a let- name on an ng-template may shadow a member of the component, so an @if (open) inside it renders beside an @if (!open) outside',
+    siblingLines(
+      `@if (!open) {\n  ${SIBLING('common.close')}\n}\n<ng-template #panel let-open="expanded">\n  @if (open) {\n    ${SIBLING('common.close')}\n  }\n` +
+        '</ng-template>\n<ng-container *ngTemplateOutlet="panel; context: { expanded: true }"></ng-container>'
+    ),
+    [2, 6]
+  );
+  check(
+    '@if (m()) and @if (!m()) in one ng-template are read as rendering together, erring toward a hit, since its context may shadow m',
+    siblingLines(
+      `<ng-template #retry>\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n</ng-template>`
+    ),
+    [3, 6]
+  );
+  check(
+    'a condition inside an @for may read the item, so its negation outside the @for is no exclusion',
+    siblingLines(
+      "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      @if (!card.open) {\n" +
+        `        ${SIBLING('common.retry')}\n      }\n    }\n  }\n}\n@if (card.open) {\n  ${SIBLING('common.retry')}\n}`
+    ),
+    [5, 11]
+  );
   check(
     'cases of two switches on the @for\'s own item, which the per-item tally counts apart, render on two cards at once',
     (() => {
@@ -4903,6 +5086,30 @@ function selfTest() {
     'an arm that closes after an element still hands its chain to the @else',
     siblingLines(
       `@if (a) {\n  <div class="row">\n    ${SIBLING('common.close')}\n  </div>\n} <!-- the other arm --> @else {\n  ${SIBLING('common.close')}\n}`
+    ),
+    []
+  );
+  check(
+    '@if (!m()) and @if (m() && x()) are apart, the transaction page\'s two totals headers in two projected slots',
+    siblingLines(IF_APART('!isMobileViewport()', "isMobileViewport() && totalsState() !== 'hidden'")),
+    []
+  );
+  check(
+    'a negation is read in each spelling: !(m()), ! m(), an alias, !!m() against !m(), a conjunct on each side, and one beside a ?? that binds tighter than &&',
+    [
+      ['!(m())', 'm()'],
+      ['! m()', 'm(); as shown'],
+      ['!!m()', '!m()'],
+      ['!m() && a()', 'b() && m()'],
+      ['(m())', '!m() && a()'],
+      ['!a && b ?? c', 'a'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [[], [], [], [], [], []]
+  );
+  check(
+    'apart below a shared arm',
+    siblingLines(
+      `@if (open()) {\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n}`
     ),
     []
   );
