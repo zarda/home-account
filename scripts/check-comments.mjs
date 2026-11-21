@@ -45,9 +45,18 @@
  *
  * Modes:
  *   - With none, every refused comment as `path:line kind`, and exit 1 when there is one.
- *   - `--added <rev>`: only a comment touching a line added since `git merge-base <rev> HEAD`, the
- *     working tree included; an untracked file in scope counts as wholly added. A line `rev` changed
- *     after the merge base is not the branch's, so it is never read as added.
+ *   - `--added <rev>`: only the branch's own comments: one touching a line added since
+ *     `git merge-base <rev> HEAD`, the working tree included, whose text, each line trimmed, the
+ *     file holds more often than its copy at the merge base did, read with `git show` (a renamed
+ *     file's from the path the diff renames it from). So a comment the base already holds is old
+ *     wherever the diff puts it, re-aligned beside new code, re-indented or beside code that
+ *     changed, and a new or reworded text is the branch's. The text alone is compared, not the
+ *     comment's kind or place, so one the branch deletes in one place and writes again elsewhere in
+ *     the same file passes as moved, a line comment written again as a trailing one and one moved
+ *     into the file's inline template or styles included; one moved into another file is that
+ *     file's new comment. An untracked file in scope, or one the merge base does not hold, counts
+ *     as wholly added. A line `rev` changed after the merge base is not the branch's, so it is
+ *     never read as added.
  *   - `--report [paths]`: one JSON line per block of refused comments, with its file, line range,
  *     kind, text, the constraint words it holds, the declaration around it and the one below it.
  *   - `--to-jsdoc [paths]`: a `//` run standing directly above a module- or class-level declaration
@@ -1717,13 +1726,55 @@ function git(args, { cwd, env } = {}) {
   return execFileSync('git', args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-/**
- * The lines a unified diff adds, by the path it adds them to. Hunk bodies are counted out, so an
- * added line that begins `++` is never read as a file header.
- */
+/** The lines a unified diff adds, by the path it adds them to: readDiff()'s `added`. */
 export function addedLines(diff) {
+  return readDiff(diff).added;
+}
+
+/** The bytes a letter after a backslash stands for in a path git prints in C quotes. */
+const QUOTED_ESCAPES = { a: 0x07, b: 0x08, t: 0x09, n: 0x0a, v: 0x0b, f: 0x0c, r: 0x0d, '"': 0x22, '\\': 0x5c };
+
+/**
+ * A path as a diff header prints it, with git's C quoting undone. `core.quotePath=false` keeps
+ * bytes past ASCII as they are, but git still prints a path holding a tab, a newline, a `"`, a
+ * backslash or another control byte in double quotes, the `a/` or `b/` prefix inside them, those
+ * escaped by a letter and any other byte as three octal digits. The escapes are read byte by byte
+ * and the bytes read as UTF-8, so a UTF-8 path written as octal comes back whole.
+ */
+function unquotedPath(printed) {
+  if (printed.length < 2 || !printed.startsWith('"') || !printed.endsWith('"')) return printed;
+  const raw = Buffer.from(printed.slice(1, -1), 'utf8');
+  const bytes = [];
+  for (let at = 0; at < raw.length; at += 1) {
+    if (raw[at] !== 0x5c) {
+      bytes.push(raw[at]);
+      continue;
+    }
+    const octal = /^[0-7]{3}/.exec(raw.toString('latin1', at + 1, at + 4));
+    if (octal) {
+      bytes.push(Number.parseInt(octal[0], 8));
+      at += 3;
+      continue;
+    }
+    const letter = String.fromCharCode(raw[at + 1]);
+    bytes.push(QUOTED_ESCAPES[letter] ?? raw[at + 1]);
+    at += 1;
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/**
+ * What a unified diff says of each file: `added`, the lines it adds, by the path it adds them to,
+ * and `sources`, the path each file the diff reads as renamed was renamed from, its `--- a/` header
+ * naming another path than its `+++ b/` one. A header's path is read with git's C quoting undone
+ * (see unquotedPath). Hunk bodies are counted out, so an added line that begins `++`, or a deleted
+ * one that begins `--`, is never read as a file header.
+ */
+export function readDiff(diff) {
   const added = new Map();
+  const sources = new Map();
   let file = null;
+  let source = null;
   let oldLeft = 0;
   let newLeft = 0;
   let next = 0;
@@ -1744,10 +1795,17 @@ export function addedLines(diff) {
       }
       continue;
     }
+    if (line.startsWith('--- ')) {
+      const origin = unquotedPath(line.slice(4).replace(/\t$/, ''));
+      source = origin === '/dev/null' ? null : origin.replace(/^a\//, '');
+      continue;
+    }
     if (line.startsWith('+++ ')) {
-      const target = line.slice(4).replace(/\t$/, '');
+      const target = unquotedPath(line.slice(4).replace(/\t$/, ''));
       file = target === '/dev/null' ? null : target.replace(/^b\//, '');
       if (file !== null && !added.has(file)) added.set(file, new Set());
+      if (file !== null && source !== null && source !== file) sources.set(file, source);
+      source = null;
       continue;
     }
     const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
@@ -1757,13 +1815,73 @@ export function addedLines(diff) {
       newLeft = hunk[3] === undefined ? 1 : Number(hunk[3]);
     }
   }
-  return added;
+  return { added, sources };
 }
 
 /**
- * The lines the branch added since its merge base with `rev`, the working tree included, by path;
- * an untracked file maps to 'all'. The diff is read from the merge base, not from `rev`, so a line
- * `rev` changed afterwards is not taken for the branch's.
+ * A comment's text as --added compares it with the merge base's: its own source, each of its lines
+ * trimmed of leading and trailing white space, so a re-indented comment is the same text.
+ */
+function comparedText(comment) {
+  return comment.text.split('\n').map(line => line.trim()).join('\n');
+}
+
+/**
+ * The refused comments of one file that are the branch's own, in file order. `comments` are the
+ * file's comments as the branch holds it, `base` those of its copy at the merge base (a renamed
+ * file's source path's), both as readComments() reads them, or null when the merge base does not
+ * hold the file; `lines` is the set of lines the diff adds to it, or 'all'. Allowed comments are
+ * left out of both.
+ *
+ * The rule: of the refused comments that touch an added line, one is the branch's only when the
+ * branch's file holds more refused comments of that text than the base's file did. So a comment
+ * the base already holds is old wherever the diff puts it, re-aligned beside new code, re-indented
+ * or on a line whose code changed, and a new or reworded text is the branch's. The text alone is
+ * compared, not the comment's kind or place: one the branch deletes in one place and writes again
+ * elsewhere in the same file passes as moved, a line comment written again as a trailing one and
+ * one moved into the file's inline template or styles included, while one moved into another file
+ * is that file's new comment. Per text (see comparedText), with `b` copies at the merge base, `u`
+ * copies in the branch's file that touch no added line and `a` that touch one, min(a, max(0, b - u))
+ * of the `a` are old and pass, and the rest are the branch's, taken from the end of the file. So
+ * how many copies of a text hit does not depend on which of them the diff reads as added, but the
+ * lines listed can: when the diff reads a new copy as unchanged and an old one as added, the hit is
+ * listed on the old copy's line, which holds the same text. With no base, every refused comment
+ * that touches an added line is the branch's.
+ */
+export function ownComments(comments, base, lines) {
+  const refused = comments.filter(comment => !comment.allowed).sort((x, y) => x.start - y.start);
+  const touches = comment => {
+    if (lines === 'all') return true;
+    for (let line = comment.from; line <= comment.to; line += 1) if (lines.has(line)) return true;
+    return false;
+  };
+  const touching = refused.filter(touches);
+  if (base === null || touching.length === 0) return touching;
+  const tally = (counts, comment) => counts.set(comparedText(comment), (counts.get(comparedText(comment)) ?? 0) + 1);
+  const held = new Map();
+  for (const comment of base) if (!comment.allowed) tally(held, comment);
+  const untouched = new Map();
+  for (const comment of refused) if (!touches(comment)) tally(untouched, comment);
+  const copies = new Map();
+  for (const comment of touching) {
+    const text = comparedText(comment);
+    if (!copies.has(text)) copies.set(text, []);
+    copies.get(text).push(comment);
+  }
+  const own = new Set();
+  for (const [text, same] of copies) {
+    const old = Math.min(same.length, Math.max(0, (held.get(text) ?? 0) - (untouched.get(text) ?? 0)));
+    for (const comment of same.slice(old)) own.add(comment);
+  }
+  return touching.filter(comment => own.has(comment));
+}
+
+/**
+ * The lines the branch added since its merge base with `rev`, the working tree included, by path,
+ * and the path each file the diff reads as renamed comes from; an untracked file maps to 'all'. The
+ * diff is read from the merge base, not from `rev`, so a line `rev` changed afterwards is not taken
+ * for the branch's. Which old lines git's diff reads as added depends on how it aligns the two
+ * texts, so addedHits() counts a comment against the merge base's copy of its file as well.
  */
 function addedSince({ root, rev, env }) {
   const base = git(['merge-base', rev, 'HEAD'], { cwd: root, env }).trim();
@@ -1771,30 +1889,48 @@ function addedSince({ root, rev, env }) {
     ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', '--find-renames', '-U0', base, '--'],
     { cwd: root, env },
   );
-  const added = addedLines(diff);
+  const { added, sources } = readDiff(diff);
   for (const path of git(['ls-files', '-z', '--others', '--exclude-standard'], { cwd: root, env }).split('\0')) {
     if (path) added.set(path, 'all');
   }
-  return { base, added };
+  return { base, added, sources };
 }
 
-/** The refused comments touching a line the branch added since its merge base with `rev`. */
+/**
+ * The branch's own refused comments on the lines it added since its merge base with `rev`, as
+ * ownComments() tells them from old ones, and `held`, how many refused comments on added lines it
+ * passed as old. For a file with a refused comment on an added line, the merge base's copy (a
+ * renamed file's source path's) is read once with `git show`, with the same git environment, and
+ * its comments by the same reader; a file with none costs no git call, and an untracked file, or
+ * one the merge base does not hold, is wholly the branch's.
+ */
 export function addedHits({ root, rev, env }) {
-  const { base, added } = addedSince({ root, rev, env });
+  const { base, added, sources } = addedSince({ root, rev, env });
   const hits = [];
   let read = 0;
+  let held = 0;
   for (const [path, lines] of [...added].sort(([a], [b]) => a.localeCompare(b))) {
     const population = populationOf(path);
     const file = join(root, path);
     if (!population || !existsSync(file)) continue;
     read += 1;
-    for (const hit of hitsIn(population, path, readFileSync(file, 'utf8'))) {
-      let touches = lines === 'all';
-      for (let line = hit.from; !touches && line <= hit.to; line += 1) touches = lines.has(line);
-      if (touches) hits.push({ path, ...hit });
+    const comments = hitsIn(population, path, readFileSync(file, 'utf8'));
+    const touching = ownComments(comments, null, lines);
+    if (touching.length === 0) continue;
+    let before = null;
+    if (lines !== 'all') {
+      const source = sources.get(path) ?? path;
+      try {
+        before = readComments(population, source, git(['show', `${base}:${source}`], { cwd: root, env }));
+      } catch {
+        before = null;
+      }
     }
+    const own = ownComments(comments, before, lines);
+    held += touching.length - own.length;
+    for (const hit of own) hits.push({ path, ...hit });
   }
-  return { base, hits, read };
+  return { base, hits, read, held };
 }
 
 /** The repository's root, from wherever the script is run inside it. */
@@ -1903,18 +2039,36 @@ function runAll(options, root, inScope) {
   return 1;
 }
 
-/** --added: the refused comments on lines the branch added. */
-function runAdded(options, root) {
-  const { base, hits, read } = addedHits({ root, rev: options.added });
-  const shown = `${options.added} (merge base ${base.slice(0, 8)})`;
+/**
+ * What --added prints, `out` to standard output and `err` to standard error, and the exit code it
+ * leaves. Its summary counts the old comments on added lines that the merge base already held, so
+ * a pass is not read as there being no comment on those lines at all; when there are none it says
+ * nothing of them. The hint under a failure says what --added refuses: a new or changed comment
+ * that is not JSDoc or a listed directive, while one the merge base already held stays until the
+ * sweep.
+ */
+function addedSummary({ shown, hits, read, held }) {
+  const old = held === 0 ? '' : ` ${counted(held, 'old one')} the merge base already held`;
   if (hits.length === 0) {
-    console.log(`comments:check: no comment on a line added since ${shown}, across ${counted(read, 'changed file')} in scope.`);
-    return 0;
+    return { code: 0, out: [`comments:check: no comment on a line added since ${shown}${old && ` but${old}`}, across ${counted(read, 'changed file')} in scope.`], err: [] };
   }
-  console.log(hits.map(hit => `${hit.path}:${hit.from} ${hit.kind}`).join('\n'));
-  console.error(`\ncomments:check: ${counted(hits.length, 'comment')} on lines added since ${shown} (${countsByKind(hits)}).`);
-  console.error(`New and changed lines carry no comment but JSDoc and the listed directives; see ${DOC}.`);
-  return 1;
+  return {
+    code: 1,
+    out: [hits.map(hit => `${hit.path}:${hit.from} ${hit.kind}`).join('\n')],
+    err: [
+      `\ncomments:check: ${counted(hits.length, 'comment')} on lines added since ${shown} (${countsByKind(hits)})${old && `, besides${old}`}.`,
+      `A new or changed comment is JSDoc or a listed directive; one the merge base already held stays until the sweep; see ${DOC}.`,
+    ],
+  };
+}
+
+/** --added: the branch's own refused comments on the lines it added. */
+function runAdded(options, root) {
+  const { base, hits, read, held } = addedHits({ root, rev: options.added });
+  const summary = addedSummary({ shown: `${options.added} (merge base ${base.slice(0, 8)})`, hits, read, held });
+  for (const line of summary.out) console.log(line);
+  for (const line of summary.err) console.error(line);
+  return summary.code;
 }
 
 /** --report: one JSON line per refused block. */
@@ -2074,6 +2228,26 @@ function fixtureEnv(base, scratch) {
     GIT_COMMITTER_NAME: 'Fixture',
     GIT_COMMITTER_EMAIL: 'fixture@example.test',
   };
+}
+
+/**
+ * Runs `read` with GIT_DIR and GIT_INDEX_FILE naming the caller's repository in this process's own
+ * environment, as a hook has them, and puts both back as they were after, an unset one unset again.
+ * A git call of --added's that left the fixture's env out would then read the caller's repository,
+ * which holds none of the fixture's commits, so the fixture's answer pins that every call passes it.
+ */
+function underCallersGit(caller, read) {
+  const saved = { GIT_DIR: process.env.GIT_DIR, GIT_INDEX_FILE: process.env.GIT_INDEX_FILE };
+  try {
+    process.env.GIT_DIR = join(caller, '.git');
+    process.env.GIT_INDEX_FILE = join(caller, '.git', 'index');
+    return read();
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 }
 
 /** Fixture source from its lines. */
@@ -2671,6 +2845,215 @@ function selfTest() {
   );
   check('--added: reads the lines a diff adds, a header-like added line included', [...(addedLines(diff).get('src/a.ts') ?? [])], [3, 4, 11]);
 
+  const renaming = readDiff(src(
+    'diff --git a/src/old.ts b/src/new.ts',
+    'similarity index 80%',
+    'rename from src/old.ts',
+    'rename to src/new.ts',
+    'index 1..2 100644',
+    '--- a/src/old.ts',
+    '+++ b/src/new.ts',
+    '@@ -3,3 +3,2 @@',
+    '--- a/src/x.ts',
+    '--- a/src/y.ts',
+    '--- a/src/z.ts',
+    '+// a new note',
+    '+export const c = 3;',
+    'diff --git a/src/b.ts b/src/b.ts',
+    'index 3..4 100644',
+    '--- a/src/b.ts',
+    '+++ b/src/b.ts',
+    '@@ -1 +1 @@',
+    '-x',
+    '+y',
+    'diff --git a/src/c.ts b/src/c.ts',
+    'new file mode 100644',
+    'index 0..5',
+    '--- /dev/null',
+    '+++ b/src/c.ts',
+    '@@ -0,0 +1 @@',
+    '+// fresh',
+  ));
+  check(
+    "--added: reads the path a renamed file comes from out of the diff's headers, not out of a deleted line that looks like one, and none for a changed or a new file",
+    [[...renaming.sources], [...renaming.added].map(([path, lines]) => [path, [...lines]])],
+    [[['src/new.ts', 'src/old.ts']], [['src/new.ts', [3, 4]], ['src/b.ts', [1]], ['src/c.ts', [1]]]],
+  );
+  const quoted = readDiff(src(
+    'diff --git "a/src/tab\\there.ts" b/src/plain.ts',
+    'similarity index 58%',
+    'rename from "src/tab\\there.ts"',
+    'rename to src/plain.ts',
+    'index 1..2 100644',
+    '--- "a/src/tab\\there.ts"',
+    '+++ b/src/plain.ts',
+    '@@ -3 +3,2 @@',
+    '-  // why it is one',
+    '+  if (ready) {',
+    '+    // why it is one',
+    'diff --git "a/src/a \\"q\\" \\\\ é.ts" "b/src/a \\"q\\" \\\\ é.ts"',
+    'index 3..4 100644',
+    '--- "a/src/a \\"q\\" \\\\ é.ts"\t',
+    '+++ "b/src/a \\"q\\" \\\\ é.ts"\t',
+    '@@ -1,0 +2 @@',
+    '+// new q',
+    'diff --git "a/src/ctl\\001caf\\303\\251.ts" "b/src/ctl\\001caf\\303\\251.ts"',
+    'index 5..6 100644',
+    '--- "a/src/ctl\\001caf\\303\\251.ts"',
+    '+++ "b/src/ctl\\001caf\\303\\251.ts"',
+    '@@ -1,0 +2 @@',
+    '+// new z',
+  ));
+  check(
+    '--added: reads a path git prints in C quotes, its tab, quote, backslash and other bytes escaped, as the path itself, on either side of a rename',
+    [[...quoted.sources], [...quoted.added].map(([path, lines]) => [path, [...lines]])],
+    [[['src/plain.ts', 'src/tab\there.ts']], [['src/plain.ts', [3, 4]], ['src/a "q" \\ é.ts', [2]], ['src/ctl\u0001café.ts', [2]]]],
+  );
+
+  const own = (path, before, after, lines) =>
+    ownComments(
+      readComments(populationOf(path), path, after),
+      before === null ? null : readComments(populationOf(path), path, before),
+      lines === 'all' ? 'all' : new Set(lines),
+    ).map(comment => `${comment.from} ${comment.kind}`);
+  check(
+    "--added: an old marker the diff reads as deleted and added again beside a new check( is old, not the branch's",
+    own(
+      'scripts/check-x.mjs',
+      src('// --- the sibling rule: must hit ---', "check('a', 1, 1);", '// --- the per-item rule: must not hit ---', "check('b', 2, 2);"),
+      src('// --- the sibling rule: must hit ---', "check('a', 1, 1);", "check('c', 3, 3);", '// --- the per-item rule: must not hit ---', "check('b', 2, 2);"),
+      [3, 4],
+    ),
+    [],
+  );
+  check(
+    '--added: an old line comment and an old block comment re-indented inside a new block are old',
+    own(
+      'src/app/a.ts',
+      src('export function f(ready: boolean): number {', '  // why it is one', '  /*', '   * and not two', '   */', '  return 1;', '}'),
+      src('export function f(ready: boolean): number {', '  if (ready) {', '    // why it is one', '    /*', '     * and not two', '     */', '    return 1;', '  }', '  return 0;', '}'),
+      [2, 3, 4, 5, 6, 7, 8, 9],
+    ),
+    [],
+  );
+  const spaced = src('export const a = 1; // the count ', '/*  ', ' * two\t', ' */');
+  check(
+    '--added: an old comment whose trailing white space the branch strips, and an old block comment whose file the branch turns to CRLF line ends, are old',
+    [
+      own('src/app/a.ts', spaced, src('export const a = 2; // the count', '/*', ' * two', ' */'), [1, 2, 3]),
+      own('src/app/a.ts', spaced, spaced.replace(/\n/g, '\r\n'), [1, 2, 3, 4]),
+    ],
+    [[], []],
+  );
+  check(
+    '--added: an old trailing comment on a line whose code changed is old',
+    own('src/app/a.ts', src('export const a = 1; // the count', 'export const b = 2;'), src('export const a = 2; // the count', 'export const b = 2;'), [1]),
+    [],
+  );
+  check(
+    '--added: an old comment moved elsewhere in its file, with the function it stands in, is old',
+    own(
+      'src/app/a.ts',
+      src('export function a(): number {', '  return 1;', '}', '', 'export function b(): number {', '  // b waits for a', '  return a() + 1;', '}'),
+      src('export function b(): number {', '  // b waits for a', '  return a() + 1;', '}', '', 'export function a(): number {', '  return 1;', '}'),
+      [1, 2, 3, 4, 5],
+    ),
+    [],
+  );
+  const styled = (line, styles) =>
+    src("import { Component } from '@angular/core';", '', line, '/** The a. */', '@Component({', "  selector: 'app-a',", "  template: '<p>{{ a }}</p>',", `  styles: ['${styles}'],`, '})', 'export class AComponent {}');
+  check(
+    "--added: a comment is counted by its text alone, not its kind or place, so an old line comment the branch writes again as a trailing one, or moves into its component's inline styles, is old",
+    [
+      own('src/app/a.ts', src('// the count', 'export const a = 1;'), src('export const a = 1; // the count'), [1]),
+      own('src/app/a.component.ts', styled('// a note', '.a { color: red; }'), styled('', '.a { color: red; } // a note'), [3, 8]),
+    ],
+    [[], []],
+  );
+  check(
+    '--added: of two old copies of one marker, the one the diff reads as added is old',
+    own(
+      'scripts/check-x.mjs',
+      src('// --- must not hit ---', "check('a', 1, 1);", '// --- must not hit ---', "check('b', 2, 2);"),
+      src('// --- must not hit ---', "check('a', 1, 1);", "check('c', 3, 3);", '// --- must not hit ---', "check('b', 2, 2);"),
+      [3, 4],
+    ),
+    [],
+  );
+  check(
+    "--added: a new comment is the branch's",
+    own('src/app/a.ts', src('export const a = 1;', 'export const b = 2;'), src('export const a = 1;', '// a new note', 'export const b = 2;'), [2]),
+    ['2 line'],
+  );
+  const once = src('// --- the rule ---', "check('a', 1, 1);");
+  const twice = src('// --- the rule ---', "check('a', 1, 1);", '// --- the rule ---', "check('b', 2, 2);");
+  check(
+    "--added: a second copy of a text the base holds once is the branch's, one hit on the later copy, whether or not the diff reads the old copy as added too",
+    [own('scripts/check-x.mjs', once, twice, [3, 4]), own('scripts/check-x.mjs', once, twice, [1, 3, 4]), own('scripts/check-x.mjs', once, twice, [1, 2, 3, 4])],
+    [['3 line'], ['3 line'], ['3 line']],
+  );
+  const thrice = src('// --- the rule ---', "check('a', 1, 1);", '// --- the rule ---', "check('b', 2, 2);", '// --- the rule ---', "check('c', 3, 3);");
+  check(
+    '--added: how many copies of a text hit does not depend on which of them the diff reads as added, but the lines listed do: one read on an old copy is listed on that line, which holds the same text',
+    [own('scripts/check-x.mjs', once, twice, [1, 2]), own('scripts/check-x.mjs', once, thrice, [3, 4, 5, 6]), own('scripts/check-x.mjs', once, thrice, [1, 2, 3, 4])],
+    [['1 line'], ['3 line', '5 line'], ['1 line', '3 line']],
+  );
+  check(
+    "--added: an old comment whose words changed is the branch's",
+    own('src/app/a.ts', src('export const a = 1;', '// the count of rows', 'export const b = 2;'), src('export const a = 1;', '// the count of columns', 'export const b = 2;'), [2]),
+    ['2 line'],
+  );
+  check(
+    "--added: a block comment one inner line of which changed is the branch's",
+    own('src/app/a.ts', src('/*', ' * one', ' * two', ' */', 'export const e = 5;'), src('/*', ' * one', ' * two, reworded', ' */', 'export const e = 5;'), [3]),
+    ['1 block'],
+  );
+  check(
+    "--added: a JSDoc the base allowed on a declaration, moved above a statement or above an it(, is the branch's: the base held it as JSDoc, not as a comment",
+    [
+      own('src/app/a.ts', src('/** the a */', 'export const a = 1;'), src('console.log(1);', '/** the a */', 'console.log(2);'), [1, 2, 3]),
+      own(
+        'src/app/a.spec.ts',
+        src("import { x } from 'y';", '', '/** Waits for the page. */', 'export function f(): void {}'),
+        src("import { x } from 'y';", '', "describe('a', () => {", '  /** Waits for the page. */', "  it('b', () => {});", '});'),
+        [3, 4, 5, 6],
+      ),
+    ],
+    [['2 jsdoc'], ['4 jsdoc']],
+  );
+  const fresh = src('// fresh', 'export const d = 4; // and why');
+  check(
+    "--added: every comment of a file the merge base does not hold is the branch's, committed or untracked",
+    [own('src/app/d.ts', null, fresh, [1, 2]), own('src/app/d.ts', null, fresh, 'all')],
+    [['1 line', '2 trailing'], ['1 line', '2 trailing']],
+  );
+  check(
+    "--added: comments are counted by text against the base list handed in, whatever path that list was read from, so a new comment is the branch's and the old ones around it are not",
+    ownComments(
+      readComments('ts', 'src/app/new.ts', src('// about a', 'export const a = 1;', '// a new note', 'export const c = 3;', '// about b', 'export const b = 2;')),
+      readComments('ts', 'src/app/old.ts', src('// about a', 'export const a = 1;', '// about b', 'export const b = 2;')),
+      new Set([3, 4, 5]),
+    ).map(comment => `${comment.from} ${comment.kind}`),
+    ['3 line'],
+  );
+  const shownBase = 'main (merge base 01234567)';
+  check(
+    '--added: the summary counts the old comments on added lines that the merge base already held, and names none when there are none, and the hint under a failure refuses a new or changed comment and lets an old one stay until the sweep',
+    [
+      addedSummary({ shown: shownBase, hits: [], read: 3, held: 0 }).out,
+      addedSummary({ shown: shownBase, hits: [], read: 3, held: 2 }).out,
+      addedSummary({ shown: shownBase, hits: [{ path: 'src/a.ts', from: 2, kind: 'line' }], read: 1, held: 1 }).err,
+    ],
+    [
+      ['comments:check: no comment on a line added since main (merge base 01234567), across 3 changed files in scope.'],
+      ['comments:check: no comment on a line added since main (merge base 01234567) but 2 old ones the merge base already held, across 3 changed files in scope.'],
+      [
+        '\ncomments:check: 1 comment on lines added since main (merge base 01234567) (line 1), besides 1 old one the merge base already held.',
+        'A new or changed comment is JSDoc or a listed directive; one the merge base already held stays until the sweep; see docs/code-comments.md.',
+      ],
+    ],
+  );
+
   check(
     "--added: the fixture's git sees none of the caller's GIT_ variables, only its own",
     Object.keys(fixtureEnv({ GIT_DIR: 'd', GIT_INDEX_FILE: 'i', GIT_WORK_TREE: 'w', GIT_CONFIG_PARAMETERS: 'p', PATH: 'x' }, 'scratch')).sort(),
@@ -2701,34 +3084,56 @@ function selfTest() {
       writeFileSync(join(repo, path), text);
     };
     let added;
+    let reindented;
+    let renamed;
     try {
       mkdirSync(repo);
       run('init', '-q', '-b', 'main');
       const block = ['/*', ' * one', ' */', 'export const e = 5;'];
       put('src/a.ts', src('export const a = 1;', '// old', 'export const b = 2;', ...block));
+      put('src/d.ts', src('export function d(ready: boolean): number {', '  // why it is one', '  /*', '   * and not two', '   */', '  return 1;', '}'));
+      put('src/old.ts', src('export const a = 1;', 'export const b = 2;', 'export function f(ready: boolean): number {', '  // about f', '  return a + b;', '}', 'export const c = 3;', 'export const d = 4;'));
       run('add', '-A');
       run('commit', '-q', '-m', 'base');
       run('checkout', '-q', '-b', 'branch');
-      const branched = ['export const a = 1;', '// old', 'export const b = 2;', '/*', ' * one, reworded on the branch', ' */', 'export const e = 5;', 'export const c = 3; // new'];
+      const branched = ['// old', 'export const a = 1;', '// old', 'export const b = 2;', '/*', ' * one, reworded on the branch', ' */', 'export const e = 5;', 'export const c = 3; // new'];
       put('src/a.ts', src(...branched));
+      put('src/d.ts', src('export function d(ready: boolean): number {', '  if (ready) {', '    // why it is one', '    /*', '     * and not two', '     */', '    return 1;', '  }', '  // a new note', '  return 0;', '}'));
+      run('mv', 'src/old.ts', 'src/moved.ts');
+      put('src/moved.ts', src('export const a = 1;', 'export const b = 2;', 'export function f(ready: boolean): number {', '  if (ready) {', '    // about f', '    return a + b;', '  }', '  // a new note', '  return 0;', '}', 'export const c = 3;', 'export const d = 4;'));
       run('commit', '-q', '-am', 'branch');
       run('checkout', '-q', 'main');
       put('src/a.ts', src('export const a = 1;', '// old, which main later rewords', 'export const b = 2;', ...block));
+      put('src/d.ts', src('export function d(ready: boolean): number {', '  // why it is one, reworded on main', '  /*', '   * and not two', '   */', '  return 1;', '}'));
       run('commit', '-q', '-am', 'main');
       run('checkout', '-q', 'branch');
       put('src/a.ts', src(...branched, '// not yet committed'));
       put('src/c.ts', src('export const s = 1; // staged, not committed'));
       run('add', 'src/c.ts');
       put('src/b.ts', src('// fresh', 'export const d = 4;'));
-      added = addedHits({ root: repo, rev: 'main', env }).hits.map(hit => `${hit.path}:${hit.from} ${hit.kind}`);
+      const result = underCallersGit(caller, () => addedHits({ root: repo, rev: 'main', env }));
+      const named = hits => hits.map(hit => `${hit.path}:${hit.from} ${hit.kind}`);
+      added = named(result.hits.filter(hit => hit.path !== 'src/d.ts' && hit.path !== 'src/moved.ts'));
+      reindented = named(result.hits.filter(hit => hit.path === 'src/d.ts'));
+      renamed = [named(result.hits.filter(hit => hit.path === 'src/moved.ts')), result.held];
       run('reset', '-q', '--hard');
     } catch (error) {
-      added = [`threw: ${String(error.message ?? error).split('\n')[0]}`];
+      added = reindented = renamed = [`threw: ${String(error.message ?? error).split('\n')[0]}`];
     }
     check(
-      "--added: flags the branch's comments, committed, staged or not yet staged, a block one inner line of which changed, and an untracked file's, not a line main later changed",
+      "--added: flags the branch's comments, committed, staged or not yet staged, a block one inner line of which changed, an untracked file's, and of two copies of an old text the one the branch wrote, not the old one on a line main later changed",
       added,
-      ['src/a.ts:4 block', 'src/a.ts:8 trailing', 'src/a.ts:9 line', 'src/b.ts:1 line', 'src/c.ts:1 trailing'],
+      ['src/a.ts:1 line', 'src/a.ts:5 block', 'src/a.ts:9 trailing', 'src/a.ts:10 line', 'src/b.ts:1 line', 'src/c.ts:1 trailing'],
+    );
+    check(
+      "--added: through git, an old line comment and an old block comment the branch re-indents, on lines every diff algorithm reads as added, are old against the merge base's copy, not main's, which rewords one later, and a new one in the same file is the branch's",
+      reindented,
+      ['src/d.ts:9 line'],
+    );
+    check(
+      "--added: through git, a renamed file is read against its source path at the merge base, with the fixture's git and not the one GIT_DIR names in the process: its re-indented old comment is held, a new one is the branch's, and held, counted over the whole fixture, is d.ts's two and this one",
+      renamed,
+      [['src/moved.ts:8 line'], 3],
     );
     check('--added: a repository named by GIT_DIR and GIT_INDEX_FILE, as in a hook, is left as it was', callerState(), callerBefore);
 
