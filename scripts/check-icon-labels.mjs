@@ -177,11 +177,12 @@
  * ternary with parameters on any branch passes.
  *
  *   - **Only a control.** A button, a link, a form field, a Material toggle,
- *     a datepicker's toggle (whose `aria-label` input names the button it
- *     renders) or an element with a control's literal `role`: what a user
- *     acts on, so what the name has to tell apart. A repeated status — the
- *     split indicator's icon, a row's spinner — says the same thing of every
- *     item and may say it in the same words.
+ *     a button toggle, a chip option or a chip row, a datepicker's toggle
+ *     (whose `aria-label` input names the button it renders) or an element
+ *     with a control's literal `role`: what a user acts on, so what the name
+ *     has to tell apart. A static `mat-chip` is no action. A repeated status
+ *     — the split indicator's icon, a row's spinner — says the same thing of
+ *     every item and may say it in the same words.
  *   - **Only a key with nothing beside it.** A key given parameters has a
  *     slot for the item, and a key computed from the item
  *     (`iconNameKeys[icon] | translate`) names it through the key. Whether a
@@ -205,8 +206,9 @@
  *     last `:` translates that branch only, so `c ? 'a' : 'b' | translate`
  *     shows a raw key in one state and is not bare.
  *   - **A control's own text is read too (readOwnTexts).** A link, a button,
- *     a Material toggle or an element with a control's role takes its name
- *     from what it holds when no `aria-label` or `aria-labelledby` names it,
+ *     a Material toggle, a button toggle, a chip option or a chip row, or an
+ *     element with a control's role takes its name from what it holds when
+ *     no `aria-label` or `aria-labelledby` names it,
  *     in any spelling, in every state (a label null in one state leaves the
  *     text the name there, unnamedState), and text that is one key with no
  *     parameters, or a ternary of such keys, names no item as such a label
@@ -303,12 +305,12 @@
  * element a binding or an outlet fills, whose words this template does not
  * hold, or beside an `<img>` whose alt is bound to a constant that is no bare
  * key, all read as adding to the name; the
- * text a toggle projects when an `[attr.aria-label]` sits on its host, which
- * names nothing inside and keeps the text pass away; whether a bound
+ * text a toggle or a chip projects when an `[attr.aria-label]` sits on its
+ * host, which names nothing inside and keeps the text pass away, and a bare
+ * key in that `[attr.aria-label]`, read as its label; and whether a bound
  * `aria-describedby` points each copy at its own element, so one bound to a
  * constant (`[attr.aria-describedby]="hintId"`) points every copy at one and
- * still exempts its control, as one that reads the item does; and an element
- * the rule does not count as a control, such as a chip or a button toggle.
+ * still exempts its control, as one that reads the item does.
  *
  * A seventh rule keeps a reference from pointing at nothing. `aria-labelledby`,
  * `aria-describedby`, `aria-controls`, `aria-owns` and a label's `for` name
@@ -365,6 +367,18 @@
  *     host, not on the control inside, which stays unnamed (Material's host
  *     bindings clear the host's own `aria-label` and `aria-labelledby`). The
  *     input binding is the spelling that reaches the control.
+ *   - **A button toggle is a toggle, and a chip is read like one.**
+ *     `mat-button-toggle` renders a button inside itself, projects what it
+ *     holds into it and hands it its `aria-label` and `aria-labelledby`
+ *     inputs (TOGGLE_NAMES), clearing its host's own. `mat-chip-option` and
+ *     `mat-chip-row`, and their `mat-basic-chip-option` and
+ *     `mat-basic-chip-row` spellings (CHIP_TAGS), render the control a user
+ *     acts on and project what they hold into it too, but take the
+ *     `aria-label` input alone (CHIP_NAMES):
+ *     a chip has no `aria-labelledby` input, and its host binding clears the
+ *     host's `aria-label`, so neither `[attr.aria-label]` nor any
+ *     `aria-labelledby` names one. A static `mat-chip` is no action and is
+ *     not read.
  *   - **What renders a name.** Text and interpolations; an `<img>` whose alt
  *     is not empty; and, read as words since what they render is not in this
  *     template, a component (a tag with a hyphen), an `<ng-content>`, and an
@@ -449,9 +463,12 @@
  * every state; an `@if` on the label's condition spelled any way but it or
  * its negation, such as `@if (c && d)`, read in every state; a
  * name that an `@for`, a `@let` or an `as` inside the control declares
- * again, read as the label's; an element
- * the rule does not count as a control, such as a chip or a button toggle;
- * and whether the text or the name says anything.
+ * again, read as the label's; what a chip projects into its trailing slot,
+ * its remove button's included, read as its words although it sits beside
+ * the chip's control; a chip written as an attribute, `<span
+ * mat-chip-option>` or `<div mat-basic-chip-row>`, which none of these rules
+ * reads, and none is written so today; and whether the text or the name says
+ * anything.
  *
  * A ninth rule keeps two controls that can show together from sharing a
  * name. The sixth reads controls stamped once per item, but a control
@@ -1077,11 +1094,16 @@ export function scanMenuTriggers(source, componentRepeated = false) {
  * The elements the sixth and ninth rules count as controls by their tag alone.
  * A datepicker's toggle renders the button a screen reader lands on, and its
  * `aria-label` input names that button, so a bare key there is the button's
- * whole name; it takes no name from what it holds (TEXT_NAMED_TAGS).
+ * whole name; it takes no name from what it holds (TEXT_NAMED_TAGS). A button
+ * toggle, a chip option and a chip row, each chip in either of Material's tag
+ * spellings (CHIP_TAGS), render the control a user acts on too, each named by
+ * what it projects into it or by its inputs (TOGGLE_NAMES, CHIP_NAMES); a
+ * static `mat-chip` is no action and is not among them.
  */
 const CONTROL_TAGS = new Set([
   'a', 'button', 'input', 'select', 'textarea',
   'mat-select', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button', 'mat-datepicker-toggle',
+  'mat-button-toggle', 'mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row',
 ]);
 
 /** A literal `role` that makes any element a control, its value in either quote. */
@@ -1254,7 +1276,10 @@ function bareKeyLabel(attrs) {
  * and a textarea are named by a label or an attribute, never by their content;
  * an element with a control's literal `role` (CONTROL_ROLE) is read too.
  */
-const TEXT_NAMED_TAGS = new Set(['a', 'button', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button']);
+const TEXT_NAMED_TAGS = new Set([
+  'a', 'button', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button',
+  'mat-button-toggle', 'mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row',
+]);
 
 /** An `aria-describedby` bound to an expression, which can name each copy's own item. */
 const BOUND_DESCRIBEDBY = new Set(['[attr.aria-describedby]', '[aria-describedby]']);
@@ -1896,8 +1921,22 @@ export function scanDanglingIds(source) {
   return references.filter((reference) => !declared.has(reference.id));
 }
 
-/** The Material toggles that render their own control and name it from their label or their inputs. */
-const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-button']);
+/**
+ * The Material toggles that render their own control and name it from their
+ * label or their inputs: a button toggle renders a button, projects what it
+ * holds into it and hands it its `aria-label` and `aria-labelledby` inputs.
+ */
+const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-button', 'mat-button-toggle']);
+
+/**
+ * The Material chips a user acts on, each rendering the control it lands on
+ * inside itself and projecting what it holds into it, in both tag spellings
+ * Material's selectors give each: `mat-chip-option` or
+ * `mat-basic-chip-option`, `mat-chip-row` or `mat-basic-chip-row`. A static
+ * `mat-chip` is no action and is not read, and neither is a chip written as
+ * an attribute (`<span mat-chip-option>`).
+ */
+const CHIP_TAGS = new Set(['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row']);
 
 /**
  * The attributes of a tag as ATTRIBUTE reads them, `{ name, value }`, the
@@ -1970,7 +2009,13 @@ const namedBy = (names) => (attrs) => unnamedState(attrs, names) === null;
  */
 const TOGGLE_NAMES = new Set(['aria-label', 'aria-labelledby', '[aria-label]', '[aria-labelledby]']);
 
-const toggleNamed = namedBy(TOGGLE_NAMES);
+/**
+ * The names a chip hands to the control inside it: its `aria-label` input
+ * alone, literal, interpolated or bound (`[aria-label]`). A chip takes no
+ * `aria-labelledby`, and its host binding clears the host's own `aria-label`,
+ * so `[attr.aria-label]` names nothing.
+ */
+const CHIP_NAMES = new Set(['aria-label', '[aria-label]']);
 
 /** MatSlider's thumb input, in each of its three spellings. */
 const SLIDER_THUMBS = new Set(['matSliderThumb', 'matSliderStartThumb', 'matSliderEndThumb']);
@@ -2269,19 +2314,21 @@ const FIELD_TAGS = new Set(['select', 'textarea', 'mat-select']);
 /**
  * Every control in a template the eighth rule reads, in the order its opening
  * tags come: `{ line, tag, kind, named, ever, always, unhidden, blocks }`. `kind` is
- * `'toggle'` for a checkbox, a slide toggle or a radio button, `'slider'` for
- * a slider, and `'plain'` for a button, a link or an element with a control's
- * literal role (CONTROL_ROLE), a void element or a field (FIELD_TAGS) aside.
- * `named` is true when an attribute names it in every state: for a toggle
- * one of TOGGLE_NAMES (toggleNamed); for a plain control any spelling of
- * `aria-label` or `aria-labelledby` with a value that is not blank, since each
- * lands on a plain element, as on a slider's thumb (thumbNamed); for a slider,
- * every thumb carrying one. `ever`, `always` and `unhidden` say what it holds
- * (heldBy), read only in the state where no attribute names it
- * (unnamedState), and `labelAbsent` is set when an attribute names it in the
- * other: its label is null in one state, and absent there. `blocks` says
- * whether it holds a control-flow block at any depth, whether or not words
- * outside every block already name it.
+ * `'toggle'` for a checkbox, a slide toggle, a radio button or a button
+ * toggle (TOGGLE_TAGS), `'chip'` for a chip option or a chip row
+ * (CHIP_TAGS), `'slider'` for a slider, and `'plain'` for a button, a link or
+ * an element with a control's literal role (CONTROL_ROLE), a void element or
+ * a field (FIELD_TAGS) aside. `named` is true when an attribute names it in
+ * every state (unnamedState): for a toggle one of TOGGLE_NAMES; for a chip
+ * one of CHIP_NAMES; for a plain control any spelling of `aria-label` or
+ * `aria-labelledby` with a value that is not blank, since each lands on a
+ * plain element, as on a slider's thumb (THUMB_NAMES); for a slider, every
+ * thumb carrying one (thumbNamed). `ever`, `always` and `unhidden` say what
+ * it holds (heldBy), read only in the state where no attribute names it, and
+ * `labelAbsent` is set when an attribute names it in the other: its label is
+ * null in one state, and absent there. `blocks` says whether it holds a
+ * control-flow block at any depth, whether or not words outside every block
+ * already name it.
  */
 function readControls(source) {
   const found = [];
@@ -2307,13 +2354,13 @@ function readControls(source) {
         !VOID_ELEMENTS.has(name) &&
         !FIELD_TAGS.has(name)
       ) {
-        const toggle = TOGGLE_TAGS.has(name);
-        const state = unnamedState(attrs, toggle ? TOGGLE_NAMES : THUMB_NAMES);
+        const kind = TOGGLE_TAGS.has(name) ? 'toggle' : CHIP_TAGS.has(name) ? 'chip' : 'plain';
+        const state = unnamedState(attrs, { toggle: TOGGLE_NAMES, chip: CHIP_NAMES, plain: THUMB_NAMES }[kind]);
         const given = state ?? EVERY_STATE;
         found.push({
           line,
           tag: name,
-          kind: toggle ? 'toggle' : 'plain',
+          kind,
           named: state === null,
           ...(state?.size > 0 ? { labelAbsent: true } : {}),
           // An icon that is itself the control is read as spokenBy reads one
@@ -2710,7 +2757,7 @@ function run() {
   // The unnamed-control rule reads what each control holds across the
   // branches of its blocks, and each slider's thumbs, and sets what it finds
   // against the rows frozen when it landed.
-  const controlKinds = { toggle: 0, plain: 0, slider: 0 };
+  const controlKinds = { toggle: 0, chip: 0, plain: 0, slider: 0 };
   let byContent = 0;
   let holdingBlocks = 0;
   const unnamed = [];
@@ -2787,7 +2834,8 @@ function run() {
       `aria-controls, aria-owns or for across ${sources.length} template(s).`
   );
   console.log(
-    `Checked ${controlKinds.toggle} checkbox, slide toggle and radio button tag(s), ` +
+    `Checked ${controlKinds.toggle} checkbox, slide toggle, radio button and button toggle tag(s), ` +
+      `${controlKinds.chip} chip option(s) and chip row(s), ` +
       `${controlKinds.plain} button(s), link(s) and element(s) with a control's role, and ` +
       `${controlKinds.slider} slider(s) across ${sources.length} template(s): ${byContent} take their name ` +
       `from what they hold, ${holdingBlocks} of them hold a control-flow block; ${unnamed.length} name ` +
@@ -2992,7 +3040,7 @@ function run() {
     if (unnamedFindings.length > 0) {
       console.error(`\n${unnamedFindings.length} control(s) name nothing in some state of their blocks, or in all:\n`);
       for (const finding of unnamedFindings) {
-        const toggle = TOGGLE_TAGS.has(finding.tag);
+        const toggle = TOGGLE_TAGS.has(finding.tag) || CHIP_TAGS.has(finding.tag);
         if (finding.tag === 'mat-slider') {
           console.error(`  ${finding.site}  <mat-slider> with a thumb named by nothing`);
           console.error(`    → put the aria-label or aria-labelledby on each <input matSliderThumb>\n`);
@@ -3031,12 +3079,13 @@ function run() {
           `The transaction filter toggle had that shape, its only words a badge's\n` +
           `count inside an @if, and no name with no filter set. A label bound to\n` +
           `null in one state is absent there, and what the control holds names it\n` +
-          `then or nothing does. mat-checkbox,\n` +
-          `mat-slide-toggle and mat-radio-button render the control a screen reader\n` +
-          `lands on inside themselves, and name it from the text projected into their\n` +
-          `own label, held to the same reading, or from their aria-label and\n` +
-          `aria-labelledby inputs. With neither, it is announced as a checkbox or a\n` +
-          `switch and nothing more. [attr.aria-label] does not reach it: it is\n` +
+          `then or nothing does. mat-checkbox, mat-slide-toggle, mat-radio-button\n` +
+          `and mat-button-toggle render the control a screen reader lands on inside\n` +
+          `themselves, and name it from the text projected into their own label,\n` +
+          `held to the same reading, or from their aria-label and aria-labelledby\n` +
+          `inputs; mat-chip-option and mat-chip-row take the aria-label input alone.\n` +
+          `With neither, it is announced as a checkbox, a switch or an option and\n` +
+          `nothing more. [attr.aria-label] does not reach it: it is\n` +
           `written on the host, and the control inside stays unnamed. mat-slider has\n` +
           `no such input and forwards nothing to its thumbs, so a slider's name goes\n` +
           `on each thumb. A site that cannot be fixed in the same change is frozen\n` +
@@ -3095,9 +3144,10 @@ function run() {
       `text, or is frozen by name, no two controls of one template that can ` +
       `show together share a bare key as their aria-label, every id ` +
       `a literal reference names is declared in its own template, and every ` +
-      `button, link, control by role, checkbox, slide toggle and radio button ` +
-      `is named in every state of its blocks, and every slider on each of its ` +
-      `thumbs, or is frozen by name, and every single-choice group carries a name.`
+      `button, link, control by role, checkbox, slide toggle, radio button, ` +
+      `button toggle and chip is named in every state of its blocks, and every ` +
+      `slider on each of its thumbs, or is frozen by name, and every single-choice ` +
+      `group carries a name.`
   );
 }
 
@@ -4062,6 +4112,35 @@ function selfTest() {
     ['1 mat-checkbox']
   );
   check(
+    'an icon-only button toggle is unnamed, and so is one named only by [attr.aria-label], which lands on its host',
+    [
+      scanUnnamedControls(
+        '<mat-button-toggle-group aria-label="View">\n  <mat-button-toggle value="grid">\n    <mat-icon>grid_view</mat-icon>\n' +
+          '  </mat-button-toggle>\n</mat-button-toggle-group>'
+      ),
+      unnamedTags('<mat-button-toggle value="grid" [attr.aria-label]="\'x.grid\' | translate">\n  <mat-icon>grid_view</mat-icon>\n</mat-button-toggle>'),
+    ],
+    [[{ line: 2, tag: 'mat-button-toggle', sometimes: false }], ['1 mat-button-toggle']]
+  );
+  check(
+    'a chip option named only by [attr.aria-label] is unnamed, as is a chip row so named or one named by aria-labelledby, which a chip does not take',
+    [
+      '<mat-chip-option value="a" [attr.aria-label]="\'x.star\' | translate">\n  <mat-icon>star</mat-icon>\n</mat-chip-option>',
+      '<mat-chip-row [attr.aria-label]="\'x.star\' | translate">\n  <mat-icon>star</mat-icon>\n</mat-chip-row>',
+      '<span id="t">Star</span>\n<mat-chip-option value="a" aria-labelledby="t">\n  <mat-icon>star</mat-icon>\n</mat-chip-option>',
+    ].map(unnamedTags),
+    [['1 mat-chip-option'], ['1 mat-chip-row'], ['2 mat-chip-option']]
+  );
+  check(
+    'a chip in Material\'s mat-basic- spelling is read as a chip: unnamed by [attr.aria-label] alone, named by its aria-label input',
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) =>
+      ['[attr.aria-label]', '[aria-label]'].map((name) =>
+        unnamedTags(`<${tag} ${name}="'x.star' | translate">\n  <mat-icon>star</mat-icon>\n</${tag}>`)
+      )
+    ),
+    [['1 mat-basic-chip-option'], [], ['1 mat-basic-chip-row'], []]
+  );
+  check(
     'a slider named on its host alone, by a literal aria-labelledby, leaves its thumb unnamed',
     unnamedTags(
       '<mat-slider min="50" max="100" step="5" aria-labelledby="threshold-label" discrete>\n' +
@@ -4193,6 +4272,47 @@ function selfTest() {
       (name) => unnamedTags(`<mat-slider>\n  <input matSliderThumb ${name}>\n</mat-slider>`)
     ),
     [[], [], [], [], [], []]
+  );
+  check(
+    'a button toggle named by its text, the category manager\'s type, or by its aria-label or aria-labelledby input in each spelling',
+    [
+      unnamedTags(
+        '<mat-button-toggle value="expense">\n  <mat-icon>trending_down</mat-icon>\n' +
+          "  {{ 'common.totalExpenses' | translate }}\n</mat-button-toggle>"
+      ),
+      ...['aria-label="Grid"', 'aria-labelledby="t"', '[aria-label]="label()"', '[aria-labelledby]="labelId"'].map((name) =>
+        unnamedTags(`<mat-button-toggle value="grid" ${name}>\n  <mat-icon>grid_view</mat-icon>\n</mat-button-toggle>`)
+      ),
+    ],
+    [[], [], [], [], []]
+  );
+  check(
+    'a chip named by its text, the form\'s share targets and tags, or by its aria-label input in each spelling',
+    [
+      unnamedTags(
+        '@for (target of shareTargets(); track target.householdId) {\n' +
+          '  <mat-chip-option [value]="target.householdId">{{ target.name }}</mat-chip-option>\n}'
+      ),
+      unnamedTags(
+        '@for (tag of tags(); track tag) {\n  <mat-chip-row (removed)="removeTag(tag)">\n    {{ tag }}\n' +
+          '    <button\n      matChipRemove\n      type="button"\n' +
+          "      [attr.aria-label]=\"'transactions.removeTag' | translate: { tag }\"\n    >\n" +
+          '      <mat-icon>cancel</mat-icon>\n    </button>\n  </mat-chip-row>\n}'
+      ),
+      ...['aria-label="Star"', '[aria-label]="label()"'].map((name) =>
+        unnamedTags(`<mat-chip-option value="a" ${name}>\n  <mat-icon>star</mat-icon>\n</mat-chip-option>`)
+      ),
+    ],
+    [[], [], [], []]
+  );
+  check(
+    'a static mat-chip is no action, and neither rule reads it, by its text or by its aria-label',
+    [
+      unnamedTags('<mat-chip>\n  <mat-icon>star</mat-icon>\n</mat-chip>'),
+      itemlessLines("@for (t of tags(); track t) {\n  <mat-chip>{{ 'common.tag' | translate }}</mat-chip>\n}"),
+      itemlessLines("@for (t of tags(); track t) {\n  <mat-chip [attr.aria-label]=\"'common.tag' | translate\">{{ t }}</mat-chip>\n}"),
+    ],
+    [[], [], []]
   );
   check('a commented-out toggle is not a toggle', unnamedTags('<!-- <mat-checkbox></mat-checkbox> -->'), []);
 
@@ -5131,6 +5251,28 @@ function selfTest() {
     ),
     ['mat-checkbox', 'mat-slide-toggle', 'mat-radio-button'].map((toggle) => [
       { line: 2, tag: toggle, key: 'common.enabled', via: 'text' },
+    ])
+  );
+  check(
+    'an @for of button toggles, chip options or chip rows, each showing one bare key, is reported at each opening tag',
+    ['mat-button-toggle', 'mat-chip-option', 'mat-chip-row'].map((tag) =>
+      scanItemlessLabels(`@for (o of options(); track o) {\n  <${tag} [value]="o">{{ 'common.option' | translate }}</${tag}>\n}`)
+    ),
+    ['mat-button-toggle', 'mat-chip-option', 'mat-chip-row'].map((tag) => [
+      { line: 2, tag, key: 'common.option', via: 'text' },
+    ])
+  );
+  check(
+    'an @for of chips in Material\'s mat-basic- spelling, each showing one bare key or named by one, is reported at each',
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) => [
+      scanItemlessLabels(`@for (o of options(); track o) {\n  <${tag} [value]="o">{{ 'common.option' | translate }}</${tag}>\n}`),
+      scanItemlessLabels(
+        `@for (o of options(); track o) {\n  <${tag} [value]="o" [aria-label]="'common.option' | translate">\n    <mat-icon>star</mat-icon>\n  </${tag}>\n}`
+      ),
+    ]),
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) => [
+      [{ line: 2, tag, key: 'common.option', via: 'text' }],
+      [{ line: 2, tag, key: 'common.option', via: 'label' }],
     ])
   );
   check(
