@@ -547,6 +547,34 @@
  *     detected ones, which alone are `convertible`. So two `@if`s in one
  *     template on `!m()` and `m()` are read as rendering together, which errs
  *     toward a hit; the tree has no such pair.
+ *   - **The steps of one stepper are apart.** A `<mat-step>` is an arm of
+ *     the innermost stepper of its template open around it, `<mat-stepper>`
+ *     or another spelling of MatStepper's selector (elementFrame): MatStepper
+ *     stamps each step's content into a container of its own and binds
+ *     `inert` to every one but the selected step's, which alone it shows, so
+ *     a control in one step never shows beside one in another, while a
+ *     control outside the stepper shows beside each. The import wizard's
+ *     steps each hold a Back. A step's label, an `<ng-template
+ *     matStepLabel>` or an element marked `*matStepLabel`, is drawn in the
+ *     step's header, beside every other step's, so what it holds takes no
+ *     arm of its step.
+ *   - **The tabs of one tab group are apart.** A `<mat-tab>` is an arm of
+ *     the innermost `<mat-tab-group>` of its template open around it, as a
+ *     step is of its stepper (elementFrame): MatTabGroup detaches every tab's
+ *     body but the selected one's unless `preserveContent` keeps it, and
+ *     binds `inert` and `aria-hidden` to every body it does not show, so a
+ *     control in one tab never shows beside one in another, while a control
+ *     outside the group shows beside each. The budgets and reports pages
+ *     hold their sections in tabs. A tab's label, an `<ng-template>` marked
+ *     `mat-tab-label` or `matTabLabel` or an element marked `*matTabLabel`,
+ *     is drawn in the group's header, beside every other tab's, so what it
+ *     holds takes no arm of its tab. A `<mat-tab>` with no tab group of its
+ *     own template open around it is read as in no arm, which errs toward a
+ *     hit, and none is written so today. A control a stepper or a tab group
+ *     holds outside every step or tab never shows in the browser, since
+ *     MatStepper and MatTabGroup project such content only when rendered on
+ *     the server, yet it is read as beside each step or tab, which errs
+ *     toward a hit, and the tree holds none.
  *   - **Only what the sixth rule leaves.** A control stamped once per item,
  *     in its template or by another, or reached by two held-apart cases
  *     lifting one `@for`, in one switch or two, is the sixth rule's and is
@@ -592,7 +620,9 @@
  * name, so `@if (!v)` and `@if (v)` on two such names are read as apart; and
  * an `@if` under an element whose structural directive repeats nothing, such
  * as `*appRows="let v"`, which keeps its condition though that template's
- * context differs from stamp to stamp, and none is written so today.
+ * context differs from stamp to stamp, and none is written so today; and a
+ * `<mat-step>` with no stepper of its own template open around it, read as
+ * in no arm, and none is written so today.
  *
  * A tenth rule keeps a single-choice group from being entered with no name.
  * A `mat-button-toggle-group` that is not `multiple` renders
@@ -927,10 +957,13 @@ function openBlock(keyword, header, frames, { casesApart, at, closed, group = []
 }
 
 /**
- * The arms a block frame puts an element in: `{ chainAt, armAt }`, `chainAt`
+ * The arms a frame puts an element in: `{ chainAt, armAt }`, `chainAt`
  * naming the `@if` or `@switch` by where its `@` sits and `armAt` the branch
  * by its own, for an `@if`, `@else if` or `@else` and for an `@case` or
- * `@default`. An `@if`'s arm carries its `condition` too, when its frame kept
+ * `@default`; and for a `<mat-step>` of a stepper, `chainAt` naming the
+ * stepper and `armAt` the step, each by its tag's offset (elementFrame),
+ * and for a `<mat-tab>` of a tab group, the group and the tab so.
+ * An `@if`'s arm carries its `condition` too, when its frame kept
  * one (openBlock). The cases of a switch on the nearest `@for`'s own item are
  * no arms: every item renders its own case, so two of them show at once on
  * two cards. Null for any other frame.
@@ -949,6 +982,56 @@ function armOf(frame) {
  * as the compiler spells it: blanks on one line, then `never`.
  */
 const DEFAULT_NEVER = /^[^\S\r\n]+never\b/;
+
+/**
+ * The elements MatStepper renders as, its selector being `mat-stepper,
+ * mat-vertical-stepper, mat-horizontal-stepper, [matStepper]`: the three tags
+ * here, the attribute in STEPPER_ATTRIBUTE.
+ */
+const STEPPER_TAGS = new Set(['mat-stepper', 'mat-vertical-stepper', 'mat-horizontal-stepper']);
+
+/** MatStepper's attribute selector, `matStepper`, written as an attribute's name on an element. */
+const STEPPER_ATTRIBUTE = /(?:^|\s)matStepper(?=[\s=/]|$)/;
+
+/**
+ * MatStepLabel's selector, `matStepLabel`, and MatTabLabel's, `mat-tab-label`
+ * or `matTabLabel`, as an attribute's name on an `<ng-template>` or as a
+ * structural one, as `*matStepLabel`: what it marks is a step's label, which
+ * the stepper draws in the step's header, or a tab's, which the tab group
+ * draws in its header, the name it matches saying which.
+ */
+const HEADER_LABEL = /(?:^|\s)\*?(matStepLabel|mat-tab-label|matTabLabel)(?=[\s=/]|$)/;
+
+/**
+ * The frame an opening tag pushes onto walkTemplate's stack: `{ element,
+ * repeat }`, with what the stepper and tab group reading needs. A stepper
+ * (STEPPER_TAGS, STEPPER_ATTRIBUTE) records where it opens, `at`. A
+ * `<mat-step>` inside one of its template is an arm of it, `chainAt` the
+ * innermost stepper open around it and `at` its own offset (armOf):
+ * MatStepper stamps each step's content into a container of its own and
+ * binds `inert` to every container but the selected step's, which it also
+ * hides, so a control in one step never shows beside a control in another.
+ * A step's label (HEADER_LABEL) records the step it labels, `labels`: the
+ * stepper draws it in that step's header, beside every other step's header,
+ * so what it holds is in no arm of that step (walkTemplate). A
+ * `<mat-tab-group>`, its `<mat-tab>`s and a tab's label are read so too:
+ * MatTabGroup detaches the body of every tab but the selected one unless
+ * `preserveContent` keeps it, and binds `inert` and `aria-hidden` to every
+ * body it does not show, while its header draws each tab's label beside the
+ * others.
+ */
+function elementFrame(name, attrs, repeat, at, frames) {
+  const frame = { element: name, repeat };
+  if (STEPPER_TAGS.has(name) || STEPPER_ATTRIBUTE.test(attrs)) return { ...frame, at, stepper: true };
+  if (name === 'mat-tab-group') return { ...frame, at, tabs: true };
+  if (name === 'mat-step' || name === 'mat-tab') {
+    const holder = frames.findLast((open) => (name === 'mat-tab' ? open.tabs : open.stepper));
+    return holder ? { ...frame, at, chainAt: holder.at } : frame;
+  }
+  const label = HEADER_LABEL.exec(attrs)?.[1];
+  if (label) return { ...frame, labels: frames.findLast((open) => open.element === (label === 'matStepLabel' ? 'mat-step' : 'mat-tab')) };
+  return frame;
+}
 
 /** The head that makes the `@case` or `@default` before it bodiless: another `@case` or `@default`. */
 const GROUPED_HEAD = /^@(?:case|default)\b/;
@@ -1069,8 +1152,12 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  * is empty and every `@for` repeats.
  *
  * `arms` is the element's arm ancestry, outermost first: each branch of a
- * conditional or a switch around it, as `{ chainAt, armAt }`, an `@if`'s
- * with its `condition` when it kept one (armOf). Two elements show at once
+ * conditional or a switch around it, and each `<mat-step>` of a stepper
+ * and `<mat-tab>` of a tab group (elementFrame), as `{ chainAt, armAt }`,
+ * an `@if`'s with its `condition` when it kept one (armOf). An element in a
+ * step's or a tab's label, or one that is the label, takes no arm of the
+ * step or tab it labels, since the stepper or the group draws the label in
+ * its header, beside every other's. Two elements show at once
  * only if no `@if` condition of one excludes one of the other's and, at the
  * deepest chain both sit in, they sit in the same arm (exclusiveArms).
  *
@@ -1102,6 +1189,8 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
     const lifted = new Set(cases.map((frame) => frame.lifts));
     const menuAt = frames.findLastIndex((frame) => frame.element === 'mat-menu');
     const repeatAt = frames.findLastIndex((frame) => frame.repeat && !lifted.has(frame));
+    const own = elementFrame(name, attrs, repeat, match.index, frames);
+    const labelled = new Set([...frames, own].map((frame) => frame.labels));
     visit({
       name,
       attrs,
@@ -1112,12 +1201,15 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
       cases: cases.flatMap((frame) =>
         frame.caseAts.map((caseAt) => ({ switchAt: frame.switchAt, caseAt, forAt: frame.lifts.at }))
       ),
-      arms: frames.map(armOf).filter((arm) => arm !== null),
+      arms: frames
+        .filter((frame) => !labelled.has(frame))
+        .map(armOf)
+        .filter((arm) => arm !== null),
       inMenu: menuAt >= 0,
       repeatedInMenu: menuAt >= 0 && (repeat || repeatAt > menuAt),
     });
     const selfClosing = /\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name);
-    if (!selfClosing) frames.push({ element: name, repeat });
+    if (!selfClosing) frames.push(own);
   }
 }
 
@@ -3341,8 +3433,9 @@ function run() {
           `closes or which key it removes. Name each by what it acts on: the\n` +
           `transaction form's two dismissals have a key each, and the AI page's three\n` +
           `removes name their provider. Two controls in different arms of one\n` +
-          `@if…@else, or in different cases of one @switch that is not on its @for's\n` +
-          `own item, never show together and may share a name; each item of an @for\n` +
+          `@if…@else, in different cases of one @switch that is not on its @for's\n` +
+          `own item, or in two steps of one stepper or two tabs of one tab group,\n` +
+          `never show together and may share a name; each item of an @for\n` +
           `renders its own case of a switch on it, so two cards show two cases at once.\n` +
           `Reference: ${DOC}.\n`
       );
@@ -6103,6 +6196,18 @@ function selfTest() {
     })(),
     [['!m()'], [undefined], [undefined], [undefined]]
   );
+  const STEPPED =
+    '<mat-stepper>\n  <mat-step>\n    <ng-template matStepLabel><b></b></ng-template>\n    <i></i>\n  </mat-step>\n' +
+    '  <mat-step>\n    <u></u>\n  </mat-step>\n</mat-stepper>';
+  const TABBED = STEPPED.replaceAll('mat-stepper>', 'mat-tab-group>').replaceAll('mat-step>', 'mat-tab>').replace('matStepLabel', 'mat-tab-label');
+  check(
+    'a mat-step is an arm of the stepper around it and a mat-tab of the tab group around it, the step\'s or tab\'s own tag naming the arm; the stepper and the group take none, nor what a step\'s matStepLabel or a tab\'s mat-tab-label template holds',
+    (() => {
+      const seen = [STEPPED, TABBED].map((source) => armsBy(source));
+      return seen.map((by) => [by['mat-stepper'] ?? by['mat-tab-group'], by.b, by.i, by.u].map((arms) => arms.map(({ chainAt, armAt }) => [chainAt, armAt])));
+    })(),
+    [[STEPPED, '<mat-step>'], [TABBED, '<mat-tab>']].map(([source, tag]) => [[], [], [[0, source.indexOf(tag)]], [[0, source.lastIndexOf(tag)]]])
+  );
 
   // --- the sibling rule: must hit ---
   const siblingLines = (source, componentRepeated = false) =>
@@ -6325,6 +6430,33 @@ function selfTest() {
     siblingLines(`<mat-form-field>\n  <input matInput [attr.aria-label]="'x.amount' | translate">\n</mat-form-field>\n${FIELD('x.amount')}`),
     [2, 5]
   );
+  const BACK = SIBLING('common.back');
+  const STEPS = (bodies, open = 'mat-stepper') =>
+    `<${open}>\n${bodies.map((body) => `  <mat-step>\n    ${body}\n  </mat-step>`).join('\n')}\n</${open.split(' ')[0]}>`;
+  const TABS = (bodies) => STEPS(bodies).replaceAll('mat-stepper>', 'mat-tab-group>').replaceAll('mat-step>', 'mat-tab>');
+  check(
+    'a Back outside the stepper beside a step\'s Back: the import wizard\'s header Back, above its steps',
+    siblingLines(`${BACK}\n${STEPS([BACK, '<p>two</p>'])}`),
+    [1, 4]
+  );
+  check('two Backs in one step or one tab show together, as a Back outside a tab group does beside a tab\'s, and as one in an outer step or tab does beside one in a step or tab of the stepper or tab group it holds, a step being an arm of the innermost stepper around it and a tab of the innermost tab group', [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${BACK}`, '<p>two</p>']))).concat([siblingLines(`${BACK}\n${TABS([BACK, '<p>two</p>'])}`)], [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${build([BACK])}`])))), [[3, 4], [3, 4], [1, 4], [3, 6], [3, 6]]);
+  check(
+    'the steps of two steppers, or the tabs of two tab groups, side by side are not apart: each shows its own selected step or tab',
+    [STEPS, TABS].map((build) => siblingLines(`${build([BACK])}\n${build([BACK])}`)),
+    [[3, 8], [3, 8]]
+  );
+  check(
+    'a control in a step\'s or a tab\'s label, an ng-template or an element marked matStepLabel, mat-tab-label or matTabLabel, or a control so marked itself, sits in the header, which shows beside every step\'s or tab\'s content',
+    [`<ng-template matStepLabel>${BACK}</ng-template>`, `<span *matStepLabel>${BACK}</span>`, `<ng-template mat-tab-label>${BACK}</ng-template>`, `<ng-template matTabLabel>${BACK}</ng-template>`, `<span *matTabLabel>${BACK}</span>`, BACK.replace('<button', '<button *matStepLabel'), BACK.replace('<button', '<button *matTabLabel')].map((label) =>
+      siblingLines((/tab/i.test(label) ? TABS : STEPS)([label, BACK]))
+    ),
+    Array.from({ length: 7 }, () => [3, 6])
+  );
+  check(
+    'a mat-step with no stepper, or a mat-tab with no tab group, open around it in its template takes no arm',
+    ['mat-step', 'mat-tab'].map((tag) => siblingLines(`<${tag}>\n  ${BACK}\n</${tag}>\n<${tag}>\n  ${BACK}\n</${tag}>`)),
+    [[2, 5], [2, 5]]
+  );
 
   // --- the sibling rule: must not hit ---
   check(
@@ -6387,6 +6519,21 @@ function selfTest() {
       `@if (open()) {\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n}`
     ),
     []
+  );
+  check(
+    'Backs in the mat-steps of one stepper or the mat-tabs of one tab group are apart, one in an @if of its step or tab too: the stepper or the group shows the selected one\'s content and makes every other inert, the import wizard\'s steps and the budgets and reports pages\' tabs',
+    [STEPS, TABS].map((build) => siblingLines(build([BACK, BACK, `@if (failed()) {\n      ${BACK}\n    }`]))),
+    [[], []]
+  );
+  check(
+    'a stepper in each spelling MatStepper\'s selector takes holds its steps apart',
+    ['mat-horizontal-stepper', 'mat-vertical-stepper', 'div matStepper'].map((open) => siblingLines(STEPS([BACK, BACK], open))),
+    [[], [], []]
+  );
+  check(
+    'a stepper or a tab group in a step or a tab: its steps or tabs are apart from each other and from the outer one\'s others',
+    [STEPS, TABS].flatMap((outer) => [STEPS, TABS].map((inner) => siblingLines(outer([inner([BACK, BACK]).replaceAll('\n', '\n    '), BACK])))),
+    [[], [], [], []]
   );
   check(
     'one repeated control is the per-item rule\'s, not this one\'s',
