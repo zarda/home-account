@@ -207,7 +207,9 @@
  *   - **A control's own text is read too (readOwnTexts).** A link, a button,
  *     a Material toggle or an element with a control's role takes its name
  *     from what it holds when no `aria-label` or `aria-labelledby` names it,
- *     in any spelling, and text that is one key with no parameters, or a
+ *     in any spelling, in every state (a label null in one state leaves the
+ *     text the name there, unnamedState), and text that is one key with no
+ *     parameters, or a
  *     ternary of such keys, names no item as such a label does: every
  *     transaction row's swipe drawer read "Edit" and "Delete". The text is
  *     every run the control holds, its descendants' included, outside a
@@ -382,6 +384,22 @@
  *     sometimes. A binding on the control itself hides the control in those
  *     states, words and all, so what it holds is read as usual: the
  *     transaction row's swipe buttons carry one, and their `aria-label`.
+ *   - **A label that is null in one state is absent there.** A bound
+ *     `aria-label` or `aria-labelledby`, or a literal one that is a single
+ *     interpolation, whose top-level ternary has a branch that is `null`,
+ *     `undefined` or an empty string, `c ? (…) : null` or `c ? null : (…)`,
+ *     names the control in the other state only (absentWhen, unnamedState):
+ *     where it is null, what the control holds must render words. An `@if`
+ *     or an `@else if` the control holds on the label's own condition, or on
+ *     its negation (`@if (!c)`, read by negatedBy), is read there as Angular
+ *     renders it: a branch whose condition holds there renders and none after
+ *     it does, and one whose condition does not hold is passed over (readTree
+ *     keeps each branch's condition, branchesWhere). The camera's process
+ *     button and the form's submit
+ *     button take that shape: each names itself by its label while a spinner
+ *     stands under `@if (busy)`, and holds its words in the `@else`. A hit
+ *     says so (`labelAbsent`). A slider's thumb with such a label is nameless
+ *     where it is null, as a group is by the tenth rule.
  *   - **A control that holds nothing fails too.** It is the case of every
  *     branch with no block: an icon button with no `aria-label` is unnamed in
  *     every state. A hit says which it is (`sometimes`), since the fixes
@@ -415,11 +433,13 @@
  * binding; a `title`, which names a control only when nothing else does and
  * is not read here, so a control named by one alone fails; a structural
  * `*ngIf`, whose element is read as rendering always (no template here uses
- * one); whether a component, a projection or a binding renders any words; an
- * `aria-label` bound to an expression that is null in some states, read as
- * naming the control in every state, so what the control holds is not read
- * at all (the camera's process button and the form's submit button take that
- * shape, and rely on their `@else` words while the label is null); an element
+ * one); whether a component, a projection or a binding renders any words; a
+ * label null in some state in any shape but a branch of its top-level
+ * ternary, such as `c ? (d ? x : null) : y`, read as naming the control in
+ * every state; an `@if` on the label's condition spelled any way but it or
+ * its negation, such as `@if (c && d)`, read in every state; a
+ * name that an `@for`, a `@let` or an `as` inside the control declares
+ * again, read as the label's; an element
  * the rule does not count as a control, such as a chip or a button toggle;
  * and whether the text or the name says anything.
  *
@@ -508,8 +528,10 @@
  * being chosen. The axe pass the specs run reads no radiogroup's name, so
  * nothing failed. The rule: each such group, and any element with a literal
  * `role="radiogroup"`, carries `aria-label` or `aria-labelledby` in any
- * spelling, with a value that is not blank (readGroups). A `multiple` group
- * renders `role="group"` and is not read.
+ * spelling, with a value that is not blank (readGroups), in every state: a
+ * label null in one state names the group in the other only, as the eighth
+ * rule reads one (unnamedState). A `multiple` group renders `role="group"`
+ * and is not read.
  *
  * What it cannot see: a name or a role set in TypeScript or by a directive's
  * host binding, or bound through `[attr.role]`; a `[multiple]` bound to an
@@ -1332,8 +1354,10 @@ function ownTextKey(runs) {
  * open elements.
  *
  * A control takes its name from its text when no `aria-label` or
- * `aria-labelledby` names it, in any spelling (THUMB_NAMES). Its text is every
- * run of text it holds, its descendants' included, outside a `mat-icon` (whose
+ * `aria-labelledby` names it in every state, in any spelling (THUMB_NAMES,
+ * thumbNamed): one null in some state leaves the text the name there. Its
+ * text is every run of text it holds, its descendants' included, outside a
+ * `mat-icon` (whose
  * ligature MatIcon hides) and outside an element with a literal
  * `aria-hidden="true"`, with BESIDE_THE_TEXT where an `<img>` with an alt or a
  * component adds to the name (addsToName), so that a bare key beside one is
@@ -1852,15 +1876,54 @@ function attributesOf(attrs) {
   }));
 }
 
+/** A label's branch that leaves no name: `null`, `undefined` or an empty string, in any quote. */
+const NO_NAME = /^(?:null|undefined|''|""|``)$/;
+
 /**
- * True when a tag carries one of `names` with a value that is not blank. An
- * empty or blank `aria-label` or `aria-labelledby` names nothing: the name is
- * then computed from what the control holds, as though the attribute were not
- * written, so it is read as not written. An `<img>` with an empty alt is
- * silent the same way (spokenBy).
+ * The state in which a label's expression names nothing: its top-level
+ * ternary (splitTernary), in any parentheses that wrap it whole, with one
+ * branch that leaves no name (NO_NAME), as `{ condition, holds }`, the
+ * condition as normalCondition reads it and `holds` its value in that state:
+ * false for `c ? x : null`, true for `c ? null : x`. Null when the expression
+ * names something in every state as far as this reads it: a branch that
+ * leaves no name nested deeper, and a condition with a pipe at its top level,
+ * are not read.
  */
-const namedBy = (names) => (attrs) =>
-  attributesOf(attrs).some(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+function absentWhen(expression) {
+  const ternary = splitTernary(unwrapParentheses(expression));
+  if (!ternary || topLevelPipe(ternary.condition) >= 0) return null;
+  const whenTrue = NO_NAME.test(unwrapParentheses(ternary.whenTrue));
+  const whenFalse = NO_NAME.test(unwrapParentheses(ternary.whenFalse));
+  return whenTrue === whenFalse ? null : { condition: normalCondition(ternary.condition), holds: whenTrue };
+}
+
+/**
+ * Where none of a tag's attributes among `names` names it: null when one
+ * names it in every state, or else a Map from each condition known in that
+ * state to the value it holds there, empty when nothing names the tag at all.
+ * An empty or blank value names nothing: the name is then computed from what
+ * the control holds, as though the attribute were not written, so it is read
+ * as not written; an `<img>` with an empty alt is silent the same way
+ * (shownBy). A value that is not blank names the tag in every state, unless
+ * it is bound, or a literal that is one interpolation, and its expression
+ * leaves no name in one state (absentWhen): it names the tag in the other
+ * state only. Two such labels, one null while a condition holds and one while
+ * it does not, name the tag in every state.
+ */
+function unnamedState(attrs, names) {
+  const state = new Map();
+  for (const { name, value } of attributesOf(attrs)) {
+    if (!names.has(name) || value === undefined || value.trim() === '') continue;
+    const expression = name.startsWith('[') ? value : ONE_INTERPOLATION.exec(value)?.[1];
+    const absent = expression === undefined ? null : absentWhen(expression);
+    if (!absent || state.get(absent.condition) === !absent.holds) return null;
+    state.set(absent.condition, absent.holds);
+  }
+  return state;
+}
+
+/** True when one of a tag's attributes among `names` names it in every state (unnamedState). */
+const namedBy = (names) => (attrs) => unnamedState(attrs, names) === null;
 
 /**
  * The names a toggle hands to the control inside it: `aria-label` or
@@ -1901,11 +1964,14 @@ const CHAIN_CONTINUES = new Set(['else', 'empty', 'placeholder', 'loading', 'err
  * of open frames, innermost last; the branch opened goes on top of it.
  * `group` holds the keywords of the bodiless heads grouped with this one
  * (readBlockHead): the group is one branch, and one holding an `@default`
- * completes its switch as the `@default` alone does.
+ * completes its switch as the `@default` alone does. The branch of an `@if`
+ * and of an `@else if` keeps its condition (conditionOf).
  */
 function openTreeBlock(keyword, header, open, group = []) {
   const parent = open.at(-1);
-  const branch = { type: 'branch', children: [] };
+  const elseIf = keyword === 'else' && /^\s*if\b/.test(header);
+  const condition = keyword === 'if' || elseIf ? conditionOf(header.replace(/^\s*if\b/, '')) : undefined;
+  const branch = { type: 'branch', children: [], ...(condition === undefined ? {} : { condition }) };
   const previous = parent.children.at(-1);
   if (CHAIN_CONTINUES.has(keyword) && previous?.type === 'chain') {
     previous.branches.push(branch);
@@ -1931,7 +1997,8 @@ function openTreeBlock(keyword, header, open, group = []) {
  * renders something, an interpolation or anything left once block syntax is
  * taken out, is `{ type: 'text' }`; a block is a chain of its branches,
  * `{ type: 'chain', kind, branches, complete }`, `kind` being the keyword
- * that opened it and each branch `{ type: 'branch', children }`. A chain is
+ * that opened it and each branch `{ type: 'branch', children }`, an `@if`'s
+ * and an `@else if`'s carrying its `condition` too (conditionOf). A chain is
  * complete when, whatever its condition, one of its branches renders: an `@if`
  * that ends in a plain `@else`, an `@switch` with an `@default`, alone or in
  * a group of bodiless heads (readBlockHead), or closed by the exhaustive
@@ -2021,18 +2088,23 @@ const ALT_NAMES = new Set(['alt', '[alt]', '[attr.alt]']);
  */
 const FILLED_BY = new Set(['[textContent]', '[innerText]', '[innerHTML]', '*ngTemplateOutlet', '[ngTemplateOutlet]']);
 
+/** The state the readers below read a control in when no condition is known: every state. */
+const EVERY_STATE = new Map();
+
 /**
  * What a list of nodes renders that can name the control holding them:
  * `ever`, in at least one state of their blocks; `always`, in every state.
  * One node that renders in every state is enough, and so are two hidden in
  * turn (shownInTurn); with nothing hidden, one node that would is enough
- * (`unhidden`).
+ * (`unhidden`). `given` narrows the states read to those where each
+ * condition it holds has the value it maps to, as unnamedState gives them:
+ * an `@if` on one of them is read as it renders there (spokenBy).
  */
-function spokenIn(nodes) {
-  const parts = nodes.map(spokenBy);
+function spokenIn(nodes, given = EVERY_STATE) {
+  const parts = nodes.map((node) => spokenBy(node, given));
   return {
     ever: parts.some((part) => part.ever),
-    always: parts.some((part) => part.always) || shownInTurn(nodes),
+    always: parts.some((part) => part.always) || shownInTurn(nodes, given),
     unhidden: parts.some((part) => part.unhidden),
   };
 }
@@ -2046,7 +2118,7 @@ function spokenIn(nodes) {
  * `mat-icon`, an `<ng-template>` and an element with a literal
  * `aria-hidden="true"` take no turn, as spokenBy reads them.
  */
-function shownInTurn(nodes) {
+function shownInTurn(nodes, given = EVERY_STATE) {
   const inTurn = nodes.filter(
     (node) =>
       node.type === 'element' &&
@@ -2054,46 +2126,84 @@ function shownInTurn(nodes) {
       node.name !== 'ng-template' &&
       !literallyHidden(node.attrs) &&
       hiddenOn(node.attrs) !== null &&
-      shownBy(node).always
+      shownBy(node, given).always
   );
   return inTurn.some((a, i) => inTurn.slice(i + 1).some((b) => conditionsExclude(hiddenOn(a.attrs), hiddenOn(b.attrs))));
 }
 
 /** What an element renders inside itself (spokenIn), or SPOKEN when FILLED_BY fills it. */
-function heldBy(element) {
-  return attributesOf(element.attrs).some(({ name }) => FILLED_BY.has(name)) ? SPOKEN : spokenIn(element.children);
+function heldBy(element, given = EVERY_STATE) {
+  return attributesOf(element.attrs).some(({ name }) => FILLED_BY.has(name)) ? SPOKEN : spokenIn(element.children, given);
+}
+
+/**
+ * The value a condition takes in every state `given` narrows to: the value
+ * given for it, or the opposite of the one given for its negation, either way
+ * round (negatedBy), so `!c` is false where `c` holds and `c` where `!c` does;
+ * undefined when neither is given.
+ */
+function holdsIn(given, condition) {
+  if (given.has(condition)) return given.get(condition);
+  const negated = negatedBy(condition);
+  if (negated !== null && given.has(negated)) return !given.get(negated);
+  for (const [known, holds] of given) {
+    if (negatedBy(known) === condition) return !holds;
+  }
+  return undefined;
+}
+
+/**
+ * The branches of a chain that render in some state `given` narrows to, and
+ * whether one of them renders in every such state, read as Angular renders an
+ * `@if` chain: a branch whose condition does not hold there (holdsIn) is
+ * passed over, and one whose condition holds renders wherever no branch before
+ * it does, so no branch after it is read and the chain is complete there. A
+ * branch whose condition `given` does not decide, and every branch of any
+ * other chain, is read as before, complete as the chain is.
+ */
+function branchesWhere(chain, given) {
+  const branches = [];
+  for (const branch of chain.branches) {
+    const holds = branch.condition === undefined ? undefined : holdsIn(given, branch.condition);
+    if (holds === false) continue;
+    branches.push(branch);
+    if (holds === true) return { branches, complete: true };
+  }
+  return { branches, complete: chain.complete };
 }
 
 /**
  * What one node renders that can name its control (spokenIn). Text does. A
  * chain renders in every state when it is complete and each of its branches
- * does. Of the elements, a `mat-icon` renders its name only when it is written
- * to be read, named with a literal `aria-hidden="false"` (the first rule's
- * shape), since MatIcon hides it and its ligature otherwise; one with a
- * literal `aria-hidden="true"` and an `<ng-template>`, stamped elsewhere if at
- * all, render nothing; one with a bound `aria-hidden` (hiddenWhenBound)
- * renders what it would render unhidden (shownBy) in some states only, so
- * never in every state on its own, though two hidden in turn do
- * (shownInTurn), and its `unhidden` is shownBy's; any other element renders
- * what shownBy says.
+ * does, an `@if` chain read as it renders where `given` decides a branch's
+ * condition, or its negation (branchesWhere). Of the elements, a
+ * `mat-icon` renders its name only when it is written to be read, named with a
+ * literal `aria-hidden="false"` (the first rule's shape), since MatIcon hides
+ * it and its ligature otherwise; one with a literal `aria-hidden="true"` and
+ * an `<ng-template>`, stamped elsewhere if at all, render nothing; one with a
+ * bound `aria-hidden` (hiddenWhenBound) renders what it would render unhidden
+ * (shownBy) in some states only, so never in every state on its own, though
+ * two hidden in turn do (shownInTurn), and its `unhidden` is shownBy's; any
+ * other element renders what shownBy says.
  */
-function spokenBy(node) {
+function spokenBy(node, given = EVERY_STATE) {
   if (node.type === 'text') return SPOKEN;
   if (node.type === 'chain') {
-    const parts = node.branches.map((branch) => spokenIn(branch.children));
+    const { branches, complete } = branchesWhere(node, given);
+    const parts = branches.map((branch) => spokenIn(branch.children, given));
     return {
       ever: parts.some((part) => part.ever),
-      always: node.complete && parts.every((part) => part.always),
-      unhidden: node.complete && parts.every((part) => part.unhidden),
+      always: complete && parts.every((part) => part.always),
+      unhidden: complete && parts.every((part) => part.unhidden),
     };
   }
   if (node.name === 'mat-icon') return NAMED.test(node.attrs) && LITERAL_VISIBLE.test(node.attrs) ? SPOKEN : SILENT;
   if (node.name === 'ng-template' || literallyHidden(node.attrs)) return SILENT;
   if (hiddenWhenBound(node.attrs)) {
-    const shown = shownBy(node);
+    const shown = shownBy(node, given);
     return { ever: shown.ever, always: false, unhidden: shown.unhidden };
   }
-  return shownBy(node);
+  return shownBy(node, given);
 }
 
 /**
@@ -2102,12 +2212,12 @@ function spokenBy(node) {
  * any other tag with a hyphen but an `<ng-container>`, words, since what they
  * render is not in this template; any other element what it holds (heldBy).
  */
-function shownBy(node) {
+function shownBy(node, given = EVERY_STATE) {
   if (node.name === 'img') {
     return attributesOf(node.attrs).some(({ name, value }) => ALT_NAMES.has(name) && value) ? SPOKEN : SILENT;
   }
   if (node.name === 'ng-content' || (node.name.includes('-') && node.name !== 'ng-container')) return SPOKEN;
-  return heldBy(node);
+  return heldBy(node, given);
 }
 
 /** True when a list of nodes holds a control-flow block, at any depth. */
@@ -2124,13 +2234,16 @@ const FIELD_TAGS = new Set(['select', 'textarea', 'mat-select']);
  * `'toggle'` for a checkbox, a slide toggle or a radio button, `'slider'` for
  * a slider, and `'plain'` for a button, a link or an element with a control's
  * literal role (CONTROL_ROLE), a void element or a field (FIELD_TAGS) aside.
- * `named` is true when an attribute names it: for a toggle one of
- * TOGGLE_NAMES (toggleNamed); for a plain control any spelling of
+ * `named` is true when an attribute names it in every state: for a toggle
+ * one of TOGGLE_NAMES (toggleNamed); for a plain control any spelling of
  * `aria-label` or `aria-labelledby` with a value that is not blank, since each
  * lands on a plain element, as on a slider's thumb (thumbNamed); for a slider,
  * every thumb carrying one. `ever`, `always` and `unhidden` say what it holds
- * (heldBy), and `blocks` whether it holds a control-flow block at any depth,
- * whether or not words outside every block already name it.
+ * (heldBy), read only in the state where no attribute names it
+ * (unnamedState), and `labelAbsent` is set when an attribute names it in the
+ * other: its label is null in one state, and absent there. `blocks` says
+ * whether it holds a control-flow block at any depth, whether or not words
+ * outside every block already name it.
  */
 function readControls(source) {
   const found = [];
@@ -2157,14 +2270,17 @@ function readControls(source) {
         !FIELD_TAGS.has(name)
       ) {
         const toggle = TOGGLE_TAGS.has(name);
+        const state = unnamedState(attrs, toggle ? TOGGLE_NAMES : THUMB_NAMES);
+        const given = state ?? EVERY_STATE;
         found.push({
           line,
           tag: name,
           kind: toggle ? 'toggle' : 'plain',
-          named: toggle ? toggleNamed(attrs) : thumbNamed(attrs),
+          named: state === null,
+          ...(state?.size > 0 ? { labelAbsent: true } : {}),
           // An icon that is itself the control is read as spokenBy reads one
           // inside a control: MatIcon hides it, ligature and all.
-          ...(name === 'mat-icon' ? spokenBy(node) : heldBy(node)),
+          ...(name === 'mat-icon' ? spokenBy(node, given) : heldBy(node, given)),
           blocks: holdsBlock(node.children),
         });
       }
@@ -2186,7 +2302,10 @@ function readControls(source) {
  * `@default` or an `@for` with no `@empty`, or inside an element with a
  * bound `aria-hidden`. A hit whose words would render in every state were
  * nothing hidden (readControls' `unhidden`) carries `hiddenBound: true`,
- * since a binding hides them and no block is to blame.
+ * since a binding hides them and no block is to blame. A control whose label
+ * is null in one state (readControls' `labelAbsent`) is named in the other,
+ * so it is named sometimes whatever it holds, and its hit carries
+ * `labelAbsent: true`.
  */
 export function scanUnnamedControls(source) {
   return unnamedAmong(readControls(source));
@@ -2196,7 +2315,11 @@ export function scanUnnamedControls(source) {
 function unnamedAmong(controls) {
   return controls
     .filter((control) => !control.named && !control.always)
-    .map(({ line, tag, ever, unhidden }) => ({ line, tag, sometimes: ever, ...(unhidden ? { hiddenBound: true } : {}) }));
+    .map(({ line, tag, ever, unhidden, labelAbsent }) =>
+      labelAbsent
+        ? { line, tag, sometimes: true, labelAbsent }
+        : { line, tag, sometimes: ever, ...(unhidden ? { hiddenBound: true } : {}) }
+    );
 }
 
 /**
@@ -2232,7 +2355,8 @@ function isMultiple(attrs) {
  * not `multiple` (isMultiple), a `mat-radio-group`, and any element with a
  * literal `role="radiogroup"`. Each carries its role on its own host, so every
  * spelling of `aria-label` or `aria-labelledby` lands where the role is, as on
- * a slider's thumb (THUMB_NAMES), each with a value that is not blank.
+ * a slider's thumb (THUMB_NAMES), each with a value that is not blank, and
+ * `named` holds when one names the group in every state (thumbNamed).
  * Returns `{ line, tag, named }` for each, `line` being the opening tag's.
  */
 function readGroups(source) {
@@ -2566,7 +2690,14 @@ function run() {
   }
   const unnamedVerdict = againstFrozen(unnamed, UNNAMED_FROZEN);
   for (const hit of unnamedVerdict.fresh) {
-    findings.push({ rule: 'unnamed', site: hit.site, tag: hit.tag, sometimes: hit.sometimes, hiddenBound: hit.hiddenBound });
+    findings.push({
+      rule: 'unnamed',
+      site: hit.site,
+      tag: hit.tag,
+      sometimes: hit.sometimes,
+      hiddenBound: hit.hiddenBound,
+      labelAbsent: hit.labelAbsent,
+    });
   }
   for (const row of unnamedVerdict.drift) findings.push({ rule: 'unnamed-drift', site: row.file, ...row });
 
@@ -2827,6 +2958,12 @@ function run() {
         if (finding.tag === 'mat-slider') {
           console.error(`  ${finding.site}  <mat-slider> with a thumb named by nothing`);
           console.error(`    → put the aria-label or aria-labelledby on each <input matSliderThumb>\n`);
+        } else if (finding.labelAbsent) {
+          console.error(`  ${finding.site}  <${finding.tag}> whose label is null in a state where it holds no words`);
+          console.error(
+            `    → give it words in that state, as the camera's process button holds its own in the @else ` +
+              `of an @if on the label's condition, or name it in every state\n`
+          );
         } else if (finding.hiddenBound) {
           console.error(`  ${finding.site}  <${finding.tag}> whose words a bound aria-hidden hides in some states`);
           console.error(
@@ -2854,7 +2991,9 @@ function run() {
           `they hold counts only where it renders in every state: words inside an @if\n` +
           `with no @else are gone while the condition is false, and so is the name.\n` +
           `The transaction filter toggle had that shape, its only words a badge's\n` +
-          `count inside an @if, and no name with no filter set. mat-checkbox,\n` +
+          `count inside an @if, and no name with no filter set. A label bound to\n` +
+          `null in one state is absent there, and what the control holds names it\n` +
+          `then or nothing does. mat-checkbox,\n` +
           `mat-slide-toggle and mat-radio-button render the control a screen reader\n` +
           `lands on inside themselves, and name it from the text projected into their\n` +
           `own label, held to the same reading, or from their aria-label and\n` +
@@ -4178,6 +4317,84 @@ function selfTest() {
     [[], [], [], [], ...[1, 2, 3].map(() => [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }])]
   );
   check(
+    'an aria-label null while its condition is false is absent then, the camera\'s process button with its @else words gone',
+    scanUnnamedControls(
+      '<button mat-flat-button\n  [attr.aria-label]="processing() ? (\'import.processWithAI\' | translate) : null"\n>\n' +
+        '  @if (processing()) {\n    <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>\n  }\n</button>'
+    ),
+    [{ line: 1, tag: 'button', sometimes: true, labelAbsent: true }]
+  );
+  check(
+    'a label that is null, undefined or empty in either branch of its ternary, bound or interpolated, is absent in that state',
+    [
+      '[attr.aria-label]="busy() ? (\'x.busy\' | translate) : null"',
+      '[attr.aria-label]="busy() ? null : (\'x.start\' | translate)"',
+      '[aria-label]="busy() ? (\'x.busy\' | translate) : undefined"',
+      '[attr.aria-labelledby]="(busy() ? \'busy-label\' : \'\')"',
+      'aria-label="{{ busy() ? (\'x.busy\' | translate) : \'\' }}"',
+    ].map((label) => unnamedTags(`<button ${label}>\n  <mat-icon>sync</mat-icon>\n</button>`)),
+    [1, 2, 3, 4, 5].map(() => ['1 button'])
+  );
+  check(
+    'an @if on the label\'s condition renders only its later branches while the label is null, and only its first while the condition holds',
+    [
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy()) {\n    {{ 'x.busy' | translate }}\n" +
+          '  } @else {\n    <mat-icon>play_arrow</mat-icon>\n  }\n</button>'
+      ),
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? null : ('x.start' | translate)\">\n  @if (busy()) {\n" +
+          "    <mat-spinner diameter=\"18\" aria-hidden=\"true\"></mat-spinner>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+    ],
+    [['1 button'], ['1 button']]
+  );
+  check(
+    'an @if or an @else if on the label\'s condition or on its negation is read as Angular renders it while the label is ' +
+      'null: the camera\'s process button with its words under @if (!busy()) or @else if (!busy()), or in the @else ' +
+      'beside a label null on !busy(), an @else if (busy()) passed over, and neither an @if (!busy()) that holds an icon ' +
+      'nor an @else if on another condition naming it',
+    [
+      "<button\n  [attr.aria-busy]=\"busy()\"\n  [attr.aria-label]=\"busy() ? ('import.processWithAI' | translate) : null\"\n>\n" +
+        '  @if (busy()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  }\n' +
+        "  @if (!busy()) {\n    {{ 'import.processWithAI' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('import.processWithAI' | translate) : null\">\n" +
+        "  @if (busy()) { <mat-spinner aria-hidden=\"true\"></mat-spinner> } @else if (!busy()) { {{ 'import.processWithAI' | translate }} }\n</button>",
+      "<button [attr.aria-label]=\"!busy() ? null : ('import.processWithAI' | translate)\">\n" +
+        "  @if (busy()) { <mat-spinner aria-hidden=\"true\"></mat-spinner> } @else { {{ 'import.processWithAI' | translate }} }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (idle()) {\n    {{ 'x.start' | translate }}\n" +
+        "  } @else if (busy()) {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.resume' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (!busy()) {\n    <mat-icon>play_arrow</mat-icon>\n" +
+        "  } @else {\n    {{ 'x.busy' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy()) {\n    <mat-icon>sync</mat-icon>\n" +
+        "  } @else if (ready()) {\n    {{ 'x.start' | translate }}\n  }\n</button>",
+    ].map(unnamedTags),
+    [[], [], [], [], ['1 button'], ['1 button']]
+  );
+  check(
+    'an @if on another condition is read in every state while the label is null, and so is one on the label\'s condition ' +
+      'with another conjunct beside it, whose value is not read: the header lists it',
+    [
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (saving()) {\n" +
+          "    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy() && ready()) {\n" +
+          "    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+    ],
+    [['1 button'], ['1 button']]
+  );
+  check(
+    'a thumb and a group whose label is null in one state are nameless then',
+    [
+      unnamedTags('<mat-slider>\n  <input matSliderThumb [attr.aria-label]="ready() ? (\'x.level\' | translate) : null">\n</mat-slider>'),
+      scanUnnamedGroups('<mat-radio-group [attr.aria-label]="ready() ? (\'x.pick\' | translate) : null"></mat-radio-group>'),
+    ],
+    [['1 mat-slider'], [{ line: 1, tag: 'mat-radio-group' }]]
+  );
+  check(
     'a button that holds nothing but an icon and carries no name names nothing in any state',
     scanUnnamedControls('<button mat-icon-button (click)="close()">\n  <mat-icon>close</mat-icon>\n</button>'),
     [{ line: 1, tag: 'button', sometimes: false }]
@@ -4455,6 +4672,60 @@ function selfTest() {
     ],
     [[], []]
   );
+  check(
+    'a label null while its condition is false beside an @if on that condition whose @else holds words, the camera\'s process button and the form\'s submit button',
+    [
+      unnamedTags(
+        '<button\n  mat-flat-button\n  color="primary"\n  (click)="processImage()"\n  [disabled]="isProcessing()"\n' +
+          '  [attr.aria-busy]="isProcessing()"\n' +
+          "  [attr.aria-label]=\"isProcessing() ? (imageCount() > 1 ? ('import.processMultipleWithAI' | translate) : " +
+          "('import.processWithAI' | translate)) : null\"\n>\n  @if (isProcessing()) {\n" +
+          '    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n    @if (imageCount() > 1) {\n' +
+          "      {{ 'import.processMultipleWithAI' | translate }}\n    } @else {\n      {{ 'import.processWithAI' | translate }}\n" +
+          '    }\n  }\n</button>'
+      ),
+      unnamedTags(
+        '<button\n  mat-flat-button\n  color="primary"\n  type="submit"\n  [disabled]="form.invalid || isSubmitting() || !canSubmit()"\n' +
+          '  [attr.aria-busy]="isSubmitting()"\n' +
+          "  [attr.aria-label]=\"isSubmitting() ? (data.mode === 'add' ? ('transactions.addTransaction' | translate) : " +
+          "('transactions.saveChanges' | translate)) : null\"\n  class=\"submit-button\"\n>\n  @if (isSubmitting()) {\n" +
+          '    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n    <ng-container>\n' +
+          "      <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>\n" +
+          "      {{ data.mode === 'add' ? ('transactions.addTransaction' | translate) : ('transactions.saveChanges' | translate) }}\n" +
+          '    </ng-container>\n  }\n</button>'
+      ),
+    ],
+    [[], []]
+  );
+  check(
+    'a label null while its condition holds beside an @if on that condition whose first branch holds words',
+    unnamedTags(
+      "<button [attr.aria-label]=\"busy() ? null : ('x.start' | translate)\">\n  <mat-icon>play_arrow</mat-icon>\n" +
+        "  @if (busy()) {\n    {{ 'x.busy' | translate }}\n  }\n</button>"
+    ),
+    []
+  );
+  check(
+    'the label\'s condition matches its @if in other parentheses, blanks or with an alias',
+    ['((busy()))', '(busy();  as b)', '( busy()\n  )'].map((header) =>
+      unnamedTags(
+        "<button [attr.aria-label]=\"(busy())  ? ('x.busy' | translate) : null\">\n" +
+          `  @if ${header} {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>`
+      )
+    ),
+    [[], [], []]
+  );
+  check(
+    'words outside every block name the control while its label is null, and two labels null in opposite states name it in both',
+    [
+      unnamedTags("<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  {{ 'x.start' | translate }}\n</button>"),
+      unnamedTags(
+        "<button\n  [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\"\n  [attr.aria-labelledby]=\"busy() ? null : 'start-label'\"\n>\n" +
+          '  <mat-icon>sync</mat-icon>\n</button>'
+      ),
+    ],
+    [[], []]
+  );
   check('a commented-out button is not a button', unnamedTags('<!-- <button><mat-icon>x</mat-icon></button> -->'), []);
 
   check(
@@ -4478,15 +4749,6 @@ function selfTest() {
   check(
     'an element under a structural *ngIf is read as rendering always: the header lists it as unseen',
     unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
-    []
-  );
-  check(
-    'an aria-label bound to an expression that is null in some states names the control in all, the camera\'s ' +
-      'process button with its @else words gone: the header lists it as unseen',
-    unnamedTags(
-      '<button mat-flat-button\n  [attr.aria-label]="processing() ? (\'import.processWithAI\' | translate) : null"\n>\n' +
-        '  @if (processing()) {\n    <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>\n  }\n</button>'
-    ),
     []
   );
 
@@ -4840,6 +5102,14 @@ function selfTest() {
         "  <span role=\"button\" tabindex=\"0\">{{ 'common.remove' | translate }}</span>\n}"
     ),
     [2, 3]
+  );
+  check(
+    'a repeated control whose aria-label is null in one state is read by its text, which names it there',
+    scanItemlessLabels(
+      '@for (r of rows; track r.id) {\n' +
+        "  <button [attr.aria-label]=\"r.busy ? ('x.saving' | translate: { name: r.name }) : null\">{{ 'common.save' | translate }}</button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'common.save', via: 'text' }]
   );
   check(
     'a literal aria-describedby names one element for every copy, so it exempts nothing',
