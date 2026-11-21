@@ -583,10 +583,33 @@
  * rule reads one (unnamedState). A `multiple` group renders `role="group"`
  * and is not read.
  *
- * What it cannot see: a name or a role set in TypeScript or by a directive's
- * host binding, or bound through `[attr.role]`; a `[multiple]` bound to an
- * expression, read as multiple whatever it holds; and whether the name says
- * what is chosen.
+ *   - **A `[multiple]` bound to an expression may be single.** Material binds
+ *     the group's role to its `multiple` input, so a group whose `[multiple]`
+ *     is bound to anything but `true`, or whose literal `multiple`
+ *     interpolates, renders `role="radiogroup"` whenever the value is false,
+ *     and is read as single (isMultiple): it needs a name, which is harmless
+ *     on a group that turns out multiple.
+ *   - **A role in host metadata is read.** A component's or directive's
+ *     `host: { role: 'radiogroup' }` puts the role on every element it
+ *     governs, so the same source names it there: an `aria-label` or
+ *     `aria-labelledby` host entry in any spelling, or an `@HostBinding` of
+ *     one, with a value that is not blank (scanHostRoles). Any other literal
+ *     role on a host is not read.
+ *   - **A role is written literally.** A role bound in a template
+ *     (`[attr.role]`, `[role]`, their `bind-` spellings, or `role="{{ … }}"`)
+ *     or on a host (`'[attr.role]'`, `'[role]'`, `@HostBinding('attr.role')`,
+ *     `@HostBinding('role')`, or a `role` given anything but a string
+ *     literal) is an expression this gate cannot evaluate, so a radiogroup
+ *     behind it would pass this rule unread, and a control's role the
+ *     eighth: it is refused (scanBoundRoles, scanHostRoles). Nothing binds a
+ *     role today.
+ *
+ * What it cannot see: a name or a role set in TypeScript outside host
+ * metadata and host bindings, and a name a directive's host gives a group in
+ * a template; a name each template that uses a component writes on its tag,
+ * where the component's own host is the radiogroup; a source that declares
+ * two components or directives, whose host entries are read as one host's;
+ * and whether the name says what is chosen.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -2543,21 +2566,27 @@ const GROUP_TAGS = new Set(['mat-button-toggle-group', 'mat-radio-group']);
 const RADIOGROUP_ROLE = /(?<![\w.[-])role\s*=\s*(["'])radiogroup\1/;
 
 /**
- * True when a toggle group lets more than one choice stand: a literal
- * `multiple`, or `[multiple]` bound to anything but `false`. Such a group
- * renders `role="group"`, which a reader enters without needing its name.
- * A literal `multiple="false"` is read as Material's boolean input reads it.
+ * True when a toggle group surely lets more than one choice stand: a literal
+ * `multiple` that is not `"false"` and does not interpolate, read as
+ * Material's boolean input reads it, or `[multiple]` bound to `true`. Such a
+ * group renders `role="group"`, which a reader enters without needing its
+ * name. A `[multiple]` bound to anything else, or a literal one that
+ * interpolates, may hold false, and the group then renders
+ * `role="radiogroup"` (Material binds the role to `multiple`), so it is read
+ * as possibly single and needs a name, which is harmless on a group that
+ * turns out multiple.
  */
 function isMultiple(attrs) {
   return attributesOf(attrs).some(
     ({ name, value }) =>
-      (name === 'multiple' && value?.trim() !== 'false') || (name === '[multiple]' && value?.trim() !== 'false')
+      (name === 'multiple' && value?.trim() !== 'false' && !value?.includes('{{')) ||
+      (name === '[multiple]' && value?.trim() === 'true')
   );
 }
 
 /**
- * Every single-choice group in a template: a `mat-button-toggle-group` that is
- * not `multiple` (isMultiple), a `mat-radio-group`, and any element with a
+ * Every single-choice group in a template: a `mat-button-toggle-group` that
+ * may be single (isMultiple), a `mat-radio-group`, and any element with a
  * literal `role="radiogroup"`. Each carries its role on its own host, so every
  * spelling of `aria-label` or `aria-labelledby` lands where the role is, as on
  * a slider's thumb (THUMB_NAMES), each with a value that is not blank, and
@@ -2579,6 +2608,119 @@ export function scanUnnamedGroups(source) {
   return readGroups(source)
     .filter((group) => !group.named)
     .map(({ line, tag }) => ({ line, tag }));
+}
+
+/**
+ * The spellings that bind an element's role in a template: the attribute and
+ * the property binding, in brackets or with `bind-`. A literal `role` that
+ * interpolates binds it too.
+ */
+const BOUND_ROLE = new Set(['[attr.role]', '[role]', 'bind-attr.role', 'bind-role']);
+
+/**
+ * Every role a template binds rather than writes (BOUND_ROLE, or a literal
+ * `role="{{ … }}"`), as `{ line, tag, attr }`, `line` the binding's own. A
+ * bound role is an expression this gate cannot evaluate, so a radiogroup or
+ * a control behind one would be read as neither and pass unread: it is
+ * refused, and written literally instead.
+ */
+export function scanBoundRoles(source) {
+  const hits = [];
+  walkTemplate(source, ({ name, attrs, line }) => {
+    for (const attribute of attrs.matchAll(ATTRIBUTE)) {
+      const attr = attribute[1];
+      const value = attribute[2] ?? attribute[3] ?? attribute[4];
+      if (value === undefined || !(BOUND_ROLE.has(attr) || (attr === 'role' && value.includes('{{')))) continue;
+      hits.push({ line: line + attrs.slice(0, attribute.index).split('\n').length - 1, tag: name, attr });
+    }
+  });
+  return hits;
+}
+
+/** A class decorator whose metadata may carry a `host` object. */
+const DECORATED = /@(?:Component|Directive)\s*\(/;
+
+/** A `host:` property opening its object, the match ending at the `{`. */
+const HOST_METADATA = /\bhost\s*:\s*\{/g;
+
+/** An `@HostBinding('…')`, with what it binds. */
+const HOST_BINDING = /@HostBinding\(\s*(['"])([^'"]+)\1\s*\)/g;
+
+/** A string literal written whole, in any quote, with no escape and no substitution. */
+const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
+
+/**
+ * The entries of each `host:` object in a TypeScript source, and each
+ * `@HostBinding`, as `{ name, value, line }`. A `host` entry's `name` is its
+ * key, quotes taken off (`'[attr.role]'` giving `[attr.role]`), and `value`
+ * the string literal it is given, undefined when it is anything else. A
+ * `@HostBinding('attr.role')` is the key its binding would be in `host`,
+ * `[attr.role]`, with no value. Comments are masked first, so a
+ * commented-out entry is none; the object is read to its own closing brace,
+ * quoted strings stepped over (scanOutsideQuotes), and split at its top-level
+ * commas and each entry's first top-level colon.
+ */
+function hostEntries(source) {
+  const masked = maskComments(source);
+  const entries = [];
+  for (const match of masked.matchAll(HOST_METADATA)) {
+    const open = match.index + match[0].length - 1;
+    const body = masked.slice(open);
+    const close = scanOutsideQuotes(body, (i, depth) => body[i] === '}' && depth === 0);
+    if (close < 0) continue;
+    const inner = body.slice(1, close);
+    const bounds = [0];
+    topLevelIndex(inner, (i) => {
+      if (inner[i] === ',') bounds.push(i + 1);
+      return false;
+    });
+    bounds.forEach((start, index) => {
+      const entry = inner.slice(start, index + 1 < bounds.length ? bounds[index + 1] - 1 : inner.length);
+      const colon = topLevelIndex(entry, (i) => entry[i] === ':');
+      if (colon < 0) return;
+      const name = entry.slice(0, colon).trim().replace(/^(['"])(.*)\1$/, '$2');
+      const literal = STRING_LITERAL.exec(entry.slice(colon + 1).trim());
+      const at = open + 1 + start + entry.length - entry.trimStart().length;
+      entries.push({ name, value: literal ? (literal[1] ?? literal[2] ?? literal[3]) : undefined, line: lineOf(masked, at) });
+    });
+  }
+  for (const match of masked.matchAll(HOST_BINDING)) {
+    entries.push({ name: `[${match[2]}]`, value: undefined, line: lineOf(masked, match.index) });
+  }
+  return entries;
+}
+
+/** The `host` keys that bind a role, which this gate cannot evaluate. */
+const HOST_BOUND_ROLE = new Set(['[attr.role]', '[role]']);
+
+/** The `host` keys that name the host, whatever their value says. */
+const HOST_NAMES = new Set([
+  'aria-label', 'aria-labelledby', '[attr.aria-label]', '[attr.aria-labelledby]', '[aria-label]', '[aria-labelledby]',
+]);
+
+/**
+ * The tenth rule over a component's or directive's TypeScript source (DECORATED): each
+ * role its `host` metadata or an `@HostBinding` sets (hostEntries) that this
+ * gate cannot read or that leaves a group unnamed, as `{ line, attr, bound }`.
+ * A role bound in `host` (`'[attr.role]'`, `'[role]'`), by
+ * `@HostBinding('attr.role')` or `@HostBinding('role')`, or given anything but
+ * a string literal is `bound`, refused as a bound role in a template is
+ * (scanBoundRoles). A literal `role: 'radiogroup'` is a single-choice group on
+ * the host and needs a name there: an `aria-label` or `aria-labelledby` in
+ * any spelling among the same source's host entries and host bindings, with
+ * a value that is not blank, as readGroups asks of one in a template. Any
+ * other literal role is not read.
+ */
+export function scanHostRoles(source) {
+  if (!DECORATED.test(source)) return [];
+  const entries = hostEntries(source);
+  const named = entries.some(({ name, value }) => HOST_NAMES.has(name) && value?.trim() !== '');
+  const hits = [];
+  for (const { name, value, line } of entries) {
+    if (HOST_BOUND_ROLE.has(name) || (name === 'role' && value === undefined)) hits.push({ line, attr: name, bound: true });
+    else if (name === 'role' && value.trim() === 'radiogroup' && !named) hits.push({ line, attr: name, bound: false });
+  }
+  return hits;
 }
 
 /**
@@ -2933,7 +3075,6 @@ function run() {
   }
   for (const row of unnamedVerdict.drift) findings.push({ rule: 'unnamed-drift', site: row.file, ...row });
 
-  // The group rule reads each single-choice group's own tag.
   let groups = 0;
   let unnamedGroups = 0;
   for (const template of sources) {
@@ -2941,6 +3082,29 @@ function run() {
     for (const hit of scanUnnamedGroups(template.source)) {
       unnamedGroups++;
       findings.push({ rule: 'group', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag });
+    }
+  }
+  let boundRoles = 0;
+  for (const template of sources) {
+    for (const hit of scanBoundRoles(template.source)) {
+      boundRoles++;
+      findings.push({ rule: 'role', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, attr: hit.attr });
+    }
+  }
+  let hostSources = 0;
+  for (const file of files.filter((path) => path.endsWith('.ts'))) {
+    const source = readFileSync(file, 'utf8');
+    if (!DECORATED.test(source)) continue;
+    hostSources++;
+    for (const hit of scanHostRoles(source)) {
+      const site = `${posix(file)}:${hit.line}`;
+      if (hit.bound) {
+        boundRoles++;
+        findings.push({ rule: 'role', site, tag: 'host', attr: hit.attr });
+      } else {
+        unnamedGroups++;
+        findings.push({ rule: 'group', site, tag: 'host' });
+      }
     }
   }
 
@@ -2992,8 +3156,10 @@ function run() {
       `${UNNAMED_FROZEN.reduce((sum, row) => sum + row.count, 0)} frozen by name.`
   );
   console.log(
-    `Checked ${groups} single-choice group(s), toggle groups that are not multiple, radio groups and ` +
-      `elements with role="radiogroup", across ${sources.length} template(s): ${unnamedGroups} carry no name.`
+    `Checked ${groups} single-choice group(s), toggle groups that may be single, radio groups and ` +
+      `elements with role="radiogroup", across ${sources.length} template(s), and the host metadata of ` +
+      `${hostSources} component and directive source(s): ${unnamedGroups} carry no name, and ${boundRoles} ` +
+      `role(s) are bound where the gate cannot read them.`
   );
 
   if (findings.length > 0) {
@@ -3010,6 +3176,7 @@ function run() {
     const unnamedFindings = findings.filter((f) => f.rule === 'unnamed');
     const unnamedDriftFindings = findings.filter((f) => f.rule === 'unnamed-drift');
     const groupFindings = findings.filter((f) => f.rule === 'group');
+    const roleFindings = findings.filter((f) => f.rule === 'role');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -3267,7 +3434,8 @@ function run() {
     if (groupFindings.length > 0) {
       console.error(`\n${groupFindings.length} single-choice group(s) carry no name:\n`);
       for (const finding of groupFindings) {
-        console.error(`  ${finding.site}  <${finding.tag}> with no aria-label or aria-labelledby`);
+        const where = finding.tag === 'host' ? `host role: 'radiogroup'` : `<${finding.tag}>`;
+        console.error(`  ${finding.site}  ${where} with no aria-label or aria-labelledby`);
         console.error(`    → ${groupHint()}\n`);
       }
       console.error(
@@ -3276,7 +3444,26 @@ function run() {
           `says the group's name before its first choice. With none, it hears the\n` +
           `first choice and its place among the others, and nothing that says what\n` +
           `is being chosen. axe reads no radiogroup's name, so no spec fails for it.\n` +
-          `Name the group on its host, in any spelling: the role is there.\n` +
+          `Name the group on its host, in any spelling: the role is there. A role\n` +
+          `set in a component's host metadata is named in that metadata too.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (roleFindings.length > 0) {
+      console.error(`\n${roleFindings.length} role(s) are bound where the gate cannot read them:\n`);
+      for (const finding of roleFindings) {
+        console.error(`  ${finding.site}  ${finding.tag === 'host' ? 'host' : `<${finding.tag}>`} ${finding.attr}`);
+        console.error(`    → write the role literally so the gate can read it\n`);
+      }
+      console.error(
+        `A role decides what this gate asks of an element: role="radiogroup" needs a\n` +
+          `name, and a control's role a name in every state of its blocks. A role\n` +
+          `bound in a template ([attr.role], [role], role="{{ … }}") or on a host\n` +
+          `('[attr.role]', @HostBinding('attr.role')) is an expression the gate\n` +
+          `cannot evaluate, so a group or a control behind it would pass unread.\n` +
+          `Write the role literally; where it must change, render each element\n` +
+          `with its own literal role, in an @if and its @else.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -3296,8 +3483,8 @@ function run() {
       `a literal reference names is declared in its own template, and every ` +
       `button, link, control by role, checkbox, slide toggle, radio button, ` +
       `button toggle and chip is named in every state of its blocks, and every ` +
-      `slider on each of its thumbs, or is frozen by name, and every single-choice ` +
-      `group carries a name.`
+      `slider on each of its thumbs, or is frozen by name, every single-choice ` +
+      `group carries a name, in a template or in host metadata, and every role is written literally.`
   );
 }
 
@@ -6465,6 +6652,42 @@ function selfTest() {
     groupTags('@if (open()) {\n  <mat-button-toggle-group [value]="v()"></mat-button-toggle-group>\n}'),
     ['2 mat-button-toggle-group']
   );
+  check(
+    'a toggle group whose [multiple] is bound to an expression may be single, so with no name it hits, and so does an interpolated multiple',
+    groupTags(
+      '<mat-button-toggle-group [multiple]="many()"></mat-button-toggle-group>\n' +
+        '<mat-button-toggle-group multiple="{{ many() }}"></mat-button-toggle-group>'
+    ),
+    ['1 mat-button-toggle-group', '2 mat-button-toggle-group']
+  );
+  const boundRoles = (source) => scanBoundRoles(source).map(({ line, tag, attr }) => `${line} ${tag} ${attr}`);
+  check(
+    '[attr.role]="radiogroup" on a div is refused, and a role bound in each spelling, at the binding\'s own line',
+    boundRoles(
+      `<div [attr.role]="'radiogroup'"></div>\n<span\n  class="x"\n  [role]="kind()"\n></span>\n` +
+        '<i bind-attr.role="kind()"></i>\n<b bind-role="kind()"></b>\n<u role="{{ kind() }}"></u>'
+    ),
+    ['1 div [attr.role]', '4 span [role]', '6 i bind-attr.role', '7 b bind-role', '8 u role']
+  );
+  const hostRoles = (source) =>
+    scanHostRoles(source).map(({ line, attr, bound }) => `${line} ${attr} ${bound ? 'bound' : 'unnamed'}`);
+  check(
+    'a host role="radiogroup" with no name, in a component\'s host metadata or a directive\'s, its key quoted or not, or with a blank name',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\nexport class Period {}",
+      "@Directive({\n  selector: '[appChoice]',\n  host: {\n    '(keydown)': 'onKey($event)',\n    'role': \"radiogroup\",\n  },\n})\nexport class Choice {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', 'aria-label': ' ' },\n})\nexport class Period {}",
+    ].map(hostRoles),
+    [['3 role unnamed'], ['5 role unnamed'], ['3 role unnamed']]
+  );
+  check(
+    'a role bound in host metadata or by @HostBinding is refused, as one bound in a template is, and so is a host role that is no string literal',
+    hostRoles(
+      "@Component({\n  selector: 'app-choice',\n  host: { '[attr.role]': 'kind()', '[role]': 'kind()', role: ROLE },\n})\n" +
+        "export class Choice {\n  @HostBinding('attr.role') get role() { return 'radiogroup'; }\n  @HostBinding(\"role\") other = 'group';\n}"
+    ),
+    ['3 [attr.role] bound', '3 [role] bound', '3 role bound', '6 [attr.role] bound', '7 [role] bound']
+  );
 
   // --- the group rule: must not hit ---
   check(
@@ -6480,9 +6703,44 @@ function selfTest() {
     []
   );
   check(
-    'a multiple toggle group renders role="group" and is not read',
-    groupTags('<mat-button-toggle-group multiple></mat-button-toggle-group>\n<mat-button-toggle-group [multiple]="many()"></mat-button-toggle-group>'),
+    'a multiple toggle group renders role="group" and is not read: a literal multiple, multiple="true" or [multiple] bound to true',
+    groupTags(
+      '<mat-button-toggle-group multiple></mat-button-toggle-group>\n<mat-button-toggle-group multiple="true"></mat-button-toggle-group>\n' +
+        '<mat-button-toggle-group [multiple]="true"></mat-button-toggle-group>'
+    ),
     []
+  );
+  check(
+    'a toggle group whose [multiple] is bound to an expression is named, harmless on a multiple group',
+    groupTags(`<mat-button-toggle-group [multiple]="many()" ${GROUP_MODEL}></mat-button-toggle-group>`),
+    []
+  );
+  check(
+    'a literal role, a role inside another attribute\'s value or name, and a commented-out binding are not bound roles',
+    boundRoles(
+      '<div role="radiogroup" aria-label="x"></div>\n<div [title]="role"></div>\n<div data-role="{{ r }}"></div>\n' +
+        '<!-- <div [attr.role]="r"></div> -->'
+    ),
+    []
+  );
+  check(
+    'a host radiogroup named in host metadata in any spelling or by @HostBinding, and a host with another role, none, or one commented out beside a real entry',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', 'aria-label': 'Period' },\n})\nexport class Period {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', '[attr.aria-labelledby]': 'labelId' },\n})\nexport class Period {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n})\nexport class Period {\n  @HostBinding('attr.aria-label') label = 'Period';\n}",
+      "@Component({\n  selector: 'app-row',\n  host: { role: 'listitem', '(click)': 'open()' },\n})\nexport class Row {}",
+      "@Component({\n  selector: 'app-shell',\n  host: {\n    // '(click)': 'open()', role: 'radiogroup',\n    '(document:keydown.escape)': 'onEscape()',\n  },\n})\nexport class Shell {}",
+    ].map(hostRoles),
+    [[], [], [], [], []]
+  );
+  check(
+    'a host object outside a decorated class is not read, nor a host binding of anything but a role',
+    [
+      "export const server = { host: { role: 'radiogroup' } };",
+      "@Component({ selector: 'app-x', templateUrl: './x.html' })\nexport class X {\n  @HostBinding('class.hidden') hidden = false;\n}",
+    ].map(hostRoles),
+    [[], []]
   );
   check(
     'a toggle, a radio button and other roles are not groups',
