@@ -512,9 +512,10 @@
  * name again and nothing that said which offer it closed or which key it
  * removed. The rule: two controls of one template, each named by an
  * `aria-label` that is a bare key (bareKeyLabel, a ternary's every branch,
- * nested or not, being its key), do not share a key when both can render at
- * once, and neither do two fields, each named by such a label or by a
- * `<mat-label>` whose text is bare keys (readFieldLabels).
+ * nested or not, being its key) or by its own text of bare keys
+ * (readOwnTexts), do not share a key when both can render at once, and
+ * neither do two fields, each named by such a label or by a `<mat-label>`
+ * whose text is bare keys (readFieldLabels).
  *
  *   - **Two controls render at once unless their blocks keep them apart.**
  *     Each `@if`, `@else if` and `@else` is an arm of one chain, and each
@@ -538,7 +539,14 @@
  *     join them. A `!` reads only the operand beside it, so `!a == b` is no
  *     negation of `a == b`, and a condition with a `||`, a ternary or a pipe
  *     at its top level is one conjunct, while a `??`, which Angular binds
- *     tighter than `&&`, stops no split (conjunctsOf). A
+ *     tighter than `&&`, stops no split (conjunctsOf). Nor does one whose
+ *     condition holds `x === 'a'` render beside one that holds `x === 'b'`,
+ *     the string in either quote and on either side (equalsOf): the
+ *     transaction list's three load-error Retries sit under
+ *     `@if (windowSource.loadError() === 'prev')`, `'initial'` and `'next'`,
+ *     the signal holding one at a time. A comparison is read only when
+ *     nothing that binds looser stands beside it in its conjunct, a `??`
+ *     among them, so `u() ?? s() === 'a'` is not read. A
  *     condition is read only outside every repeat and every `<ng-template>`:
  *     inside a repeat it may read the item, which differs from card to card,
  *     and inside a template its `let-` context, which differs from stamp to
@@ -588,11 +596,19 @@
  *     once: one under a repeat in that rule's reading, which holds no case
  *     apart, so a trigger in a case of a switch on an `@for`'s item is its,
  *     and every trigger of a component it reads as repeated (readOnce).
- *   - **Only a control named by its `aria-label`, and a field by its
- *     `<mat-label>`.** Two controls named by their own text read the words a
- *     sighted user sees too, and no rule reads them: the AI page's Get API
- *     Key links and Test Key buttons had that shape, and carry their
- *     provider in an `aria-label` now. A field is the exception: an input, a
+ *   - **A control named by its own text is read as one named by its
+ *     label.** Its text of bare keys (readOwnTexts) is its name, and a
+ *     screen reader hears it twice beside another under one of its keys,
+ *     however that one comes by its name: the import wizard's header arrow,
+ *     labelled "Back", stood above every step's Back, and the AI page's Get
+ *     API Key links and Test Key buttons were all alike before each named
+ *     its provider in an `aria-label`. A hit named by its text has a hint of
+ *     its own (siblingTextHint): keep the words it shows inside the name
+ *     that says what it acts on, so a speech user can say what they see.
+ *     A control named by its text inside a `<mat-menu>` is not read, as the
+ *     sixth rule leaves it (readHeldApart), unless a repeat in the menu
+ *     stamps it, when the sixth rule reads it.
+ *   - **A field is read by its `<mat-label>`.** An input, a
  *     textarea, a select or a mat-select that nothing on itself names takes
  *     its name from its form field's `<mat-label>`, whose text is read as a
  *     control's own text is (ownTextKey), so a label of bare keys names no
@@ -608,14 +624,19 @@
  *     beside a dismiss in the form it heads, is not read.
  *
  * What it cannot see: a name built in TypeScript, a limit as the sixth rule
- * states it; a control named by its own
- * text, beside another or beside a label-named one; a form field holding two
+ * states it; two items named by their own text in one menu's panel, which
+ * show together and are left out with every text-named control in a menu;
+ * a control whose text holds two keys side by side, read as named by each,
+ * so it shares a name with a control under either, which errs toward a hit;
+ * a form field holding two
  * controls, as a date range does, or none; the spellings bareKeyLabel does not
  * read, among them `common.moreActions` given parameters, which its sentence
  * has no slot for; controls in two templates shown on one page; two
  * blocks whose conditions keep them apart in any way but a negation and its
- * operand, such as `a > 0` and `a <= 0`, or through an `@else if`'s
- * condition, which is not read, both read as rendering together; a name
+ * operand or one operand strictly equal to two strings, such as `a > 0` and
+ * `a <= 0`, `a == 'x'` and `a == 'y'`, or `a === 1` and `a === 2`, or through
+ * an `@else if`'s condition, which is not read, both read as rendering
+ * together; a name
  * that a `@let` or an `as` alias declares in two blocks apart, read as one
  * name, so `@if (!v)` and `@if (v)` on two such names are read as apart; and
  * an `@if` under an element whose structural directive repeats nothing, such
@@ -1954,15 +1975,46 @@ function negatedBy(conjunct) {
 }
 
 /**
+ * What a conjunct holds strictly equal to a string, `x === 'a'` or
+ * `'a' === x` giving `{ operand: 'x', value: 'a' }`, the operand as
+ * normalCondition reads it and the string in either quote, or null. Only a
+ * `===` beside a string literal (STRING_LITERAL) is read, with nothing at
+ * either side's top level that binds looser than it or compares again: a
+ * `??`, a ternary, a `||`, an `&&`, a pipe, another `==`, `!=` or `===`. An
+ * optional `?.` is no such operator. A loose `==`, a `!==` and a number are
+ * not read.
+ */
+function equalsOf(conjunct) {
+  const at = topLevelIndex(conjunct, (i) => conjunct.startsWith('===', i));
+  if (at < 0) return null;
+  const sides = [conjunct.slice(0, at), conjunct.slice(at + 3)].map(unwrapParentheses);
+  const looser = (side) =>
+    topLevelIndex(side, (i) => /[=|&]/.test(side[i]) || (side[i] === '?' && side[i + 1] !== '.')) >= 0;
+  if (sides.some(looser)) return null;
+  const literals = sides.map((side) => STRING_LITERAL.exec(side));
+  const literalAt = literals.findIndex((literal) => literal !== null);
+  if (literalAt < 0 || literals[1 - literalAt] !== null) return null;
+  const [, single, double, backtick] = literals[literalAt];
+  return { operand: normalCondition(sides[1 - literalAt]), value: single ?? double ?? backtick };
+}
+
+/**
  * True when two `@if` conditions cannot hold at once: a conjunct of one is
  * `!x` (negatedBy) and a conjunct of the other is `x` (conjunctsOf), so
- * `!m()` and `m() && x()` exclude each other and `!m()` and `n()` do not.
+ * `!m()` and `m() && x()` exclude each other and `!m()` and `n()` do not; or
+ * a conjunct of each holds one operand strictly equal to two different
+ * strings (equalsOf), so `s() === 'prev'` and `s() === 'next'` exclude each
+ * other and `s() === 'prev'` and `t() === 'next'` do not.
  */
 function conditionsExclude(x, y) {
   if (x === undefined || y === undefined) return false;
   const xs = conjunctsOf(x);
   const ys = conjunctsOf(y);
-  return xs.some((part) => ys.includes(negatedBy(part))) || ys.some((part) => xs.includes(negatedBy(part)));
+  const equals = (parts) => parts.map(equalsOf).filter((equal) => equal !== null);
+  const differ = equals(xs).some(({ operand, value }) =>
+    equals(ys).some((other) => other.operand === operand && other.value !== value)
+  );
+  return differ || xs.some((part) => ys.includes(negatedBy(part))) || ys.some((part) => xs.includes(negatedBy(part)));
 }
 
 /**
@@ -1987,8 +2039,10 @@ const keysOf = (key) => key.split(' : ');
 
 /**
  * The controls of one template the ninth rule reads (readPerItem): each one
- * named by a bare `aria-label`, or a field by its `<mat-label>`, that the
- * sixth rule leaves as rendered once. Of the menu triggers named by
+ * named by a bare `aria-label` or by its own text, or a field by its
+ * `<mat-label>`, that the sixth rule leaves as rendered once. A control
+ * named by its text inside a `<mat-menu>` is not among them, as readHeldApart
+ * leaves it out. Of the menu triggers named by
  * `common.moreActions` (readHeldApart's `menuItemless`), only those the
  * fourth rule does not report: none in a case of a switch on an `@for`'s
  * item, which that rule reads as repeated (walkTemplate's `cases`), and none
@@ -1996,8 +2050,7 @@ const keysOf = (key) => key.split(' : ');
  */
 function readOnce(source, componentRepeated, across, menuRepeated) {
   return readPerItem(source, componentRepeated, across).filter(
-    (control) =>
-      !control.perItem && control.via !== 'text' && !(control.menuItemless && (menuRepeated || control.cases.length > 0))
+    (control) => !control.perItem && !(control.menuItemless && (menuRepeated || control.cases.length > 0))
   );
 }
 
@@ -2012,19 +2065,22 @@ const comparable = (a, b) =>
 
 /**
  * The ninth rule over one template: each control named by its `aria-label`
- * with a bare key (bareKeyLabel), or a field by its `<mat-label>`, that shares
- * one of its keys, a ternary's every branch, with another such control of the
- * template that can render beside it (readOnce, comparable), so the two read
- * one name side by side. Two controls render
- * beside each other unless they sit in different arms of one `@if` chain or
- * one switch, or under two `@if`s whose conditions exclude each other
- * (exclusiveArms). A control the sixth rule reads as stamped once
+ * with a bare key (bareKeyLabel) or by its own text of bare keys
+ * (readOwnTexts), or a field by its `<mat-label>`, that shares one of its
+ * keys, a ternary's every branch, with another such control of the template
+ * that can render beside it (readOnce, comparable), so the two read one name
+ * side by side, however each comes by it. Two controls render
+ * beside each other unless they sit in different arms of one `@if` chain,
+ * one switch or one stepper, or under two `@if`s whose conditions exclude
+ * each other (exclusiveArms). A control the sixth rule reads as stamped once
  * per item is its, not this rule's (readPerItem, with `componentRepeated`
- * and `across` as scanItemlessLabels takes them), a "More actions" trigger
- * the fourth rule reports is its (`menuRepeated` being that rule's verdict on
- * the component, its own by default), and a control named by its own text is
- * not read. Returns `{ line, tag, key, beside }` for each, `line` the label's
- * own and `beside` the lines of the controls it shares a key with.
+ * and `across` as scanItemlessLabels takes them), and a "More actions"
+ * trigger the fourth rule reports is its (`menuRepeated` being that rule's
+ * verdict on the component, its own by default). Returns `{ line, tag, key,
+ * via, beside }` for each, `line` the label's own, or the opening tag's for a
+ * control named by its text, `via` where its name comes from (`'label'`,
+ * `'text'` or `'field'`, as readHeldApart reads it) and `beside` the lines of
+ * the controls it shares a key with.
  */
 export function scanSiblingLabels(source, componentRepeated = false, across = null, menuRepeated = componentRepeated) {
   const once = readOnce(source, componentRepeated, across, menuRepeated);
@@ -2039,7 +2095,13 @@ export function scanSiblingLabels(source, componentRepeated = false, across = nu
         !exclusiveArms(control.arms, other.arms)
     );
     if (beside.length > 0) {
-      hits.push({ line: control.line, tag: control.tag, key: control.key, beside: beside.map((other) => other.line) });
+      hits.push({
+        line: control.line,
+        tag: control.tag,
+        key: control.key,
+        via: control.via,
+        beside: beside.map((other) => other.line),
+      });
     }
   }
   return hits;
@@ -2086,9 +2148,30 @@ export function itemlessTextHint() {
  */
 export const SIBLING_MODEL = "'settings.removeApiKey' | translate: { provider: providerName('gemini') }";
 
-/** The fix the ninth rule prints under each hit, SIBLING_MODEL its example. */
+/** The fix the ninth rule prints under a hit named by its `aria-label`, or a field's, SIBLING_MODEL its example. */
 export function siblingHint() {
   return `name each by what it acts on, with a key of its own or a slot for it filled, as ${SIBLING_MODEL}`;
+}
+
+/**
+ * The binding the ninth rule's hint for a control named by its own text
+ * gives as its model: the AI page's Test Key, which shows "Test Key" and is
+ * named "Test Key for" its provider. The self-test holds it to the AI page's
+ * template, as it holds SIBLING_MODEL.
+ */
+export const SIBLING_TEXT_MODEL = "'settings.testApiKeyFor' | translate: { provider: providerName('gemini') }";
+
+/**
+ * The fix the ninth rule prints under a hit named by its own text,
+ * SIBLING_TEXT_MODEL its example. The name a screen reader hears has to hold
+ * the words a sighted user sees, so a speech user can say them (WCAG 2.5.3),
+ * as itemlessTextHint asks of a control stamped once per item.
+ */
+export function siblingTextHint() {
+  return (
+    'keep the words it shows, add what it acts on: bind [attr.aria-label] to a key whose sentence holds ' +
+    `the control's own text and says what it acts on, as ${SIBLING_TEXT_MODEL}`
+  );
 }
 
 /**
@@ -2954,9 +3037,10 @@ function acrossOf(apart, key) {
  * templates repeatedTemplates reads as repeated with no case held apart,
  * read from `templates` when not given), so neither is a "More actions"
  * trigger that rule reports. Returns `{ hits, read }`: each hit as
- * `{ site, tag, key, beside }`, `beside` the lines in its file of the
- * controls it shares a key with, and `read` how many controls rendered once
- * and named by a bare `aria-label`, or fields by a bare `<mat-label>`, were
+ * `{ site, tag, key, via, beside }`, `via` where its name comes from and
+ * `beside` the lines in its file of the controls it shares a key with, and
+ * `read` how many controls rendered once and named by a bare `aria-label` or
+ * by their own text of bare keys, or fields by a bare `<mat-label>`, were
  * read (readOnce).
  */
 export function scanSiblingsAcross(templates, { keys, apart, menuKeys = repeatedTemplates(templates) }) {
@@ -2972,6 +3056,7 @@ export function scanSiblingsAcross(templates, { keys, apart, menuKeys = repeated
         site: `${template.key}:${hit.line + template.offset}`,
         tag: hit.tag,
         key: hit.key,
+        via: hit.via,
         beside: hit.beside.map((line) => line + template.offset),
       });
     }
@@ -3135,7 +3220,7 @@ function run() {
   // rule decided, so no control is reported by both.
   const siblings = scanSiblingsAcross(sources, { keys: itemlessKeys, apart, menuKeys: repeatedKeys });
   for (const hit of siblings.hits) {
-    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, beside: hit.beside });
+    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via, beside: hit.beside });
   }
 
   // The id rule reads each template whole, since a reference may come before
@@ -3241,11 +3326,12 @@ function run() {
       `${unreadPerItem.length} field(s) take theirs from a mat-label of bare keys and are not read (perItemReads); ` +
       `${itemlessKeys.size} template(s) belong to a component another template stamps once per item.`
   );
+  const siblingsByText = siblings.hits.filter((hit) => hit.via === 'text').length;
   console.log(
-    `Checked ${siblings.read} control(s) rendered once and named by an aria-label, or as a field by its ` +
-      `mat-label, with a key with no parameters across ${sources.length} template(s): ` +
-      `${siblings.hits.length} share a key with a ` +
-      `control of their template that can show beside them.`
+    `Checked ${siblings.read} control(s) rendered once and named by an aria-label or by their own text, or as ` +
+      `a field by its mat-label, with a key with no parameters across ${sources.length} template(s): ` +
+      `${siblings.hits.length} share a key with a control of their template that can show beside them ` +
+      `(${siblingsByText} named by their own text).`
   );
   console.log(
     `Checked ${idReferences} id(s) named by a literal aria-labelledby, aria-describedby, ` +
@@ -3423,16 +3509,24 @@ function run() {
       console.error(`\n${siblingFindings.length} control(s) share a name with a control that can show beside them:\n`);
       for (const finding of siblingFindings) {
         const beside = finding.beside.map((line) => `:${line}`).join(', ');
-        console.error(`  ${finding.site}  <${finding.tag}> '${finding.key}' | translate, beside ${beside}`);
-        console.error(`    → ${siblingHint()}\n`);
+        if (finding.via === 'text') {
+          console.error(`  ${finding.site}  <${finding.tag}> text {{ '${finding.key}' | translate }}, beside ${beside}`);
+          console.error(`    → ${siblingTextHint()}\n`);
+        } else {
+          console.error(`  ${finding.site}  <${finding.tag}> '${finding.key}' | translate, beside ${beside}`);
+          console.error(`    → ${siblingHint()}\n`);
+        }
       }
       console.error(
         `Two controls of one template named by one key with no parameters read one\n` +
-          `name, and when both can render at once a screen reader moving between\n` +
-          `them hears the same button twice and nothing that says which offer it\n` +
-          `closes or which key it removes. Name each by what it acts on: the\n` +
-          `transaction form's two dismissals have a key each, and the AI page's three\n` +
-          `removes name their provider. Two controls in different arms of one\n` +
+          `name, by their aria-label or by their own text, and when both can render\n` +
+          `at once a screen reader moving between them hears the same button twice\n` +
+          `and nothing that says which offer it closes or which key it removes. Name\n` +
+          `each by what it acts on: the transaction form's two dismissals have a key\n` +
+          `each, and the AI page's three removes name their provider. A control named\n` +
+          `by its own text keeps those words inside the name that says what it acts\n` +
+          `on, so a speech user can say what they see: the AI page's Test Key reads\n` +
+          `"Test Key for" its provider. Two controls in different arms of one\n` +
           `@if…@else, in different cases of one @switch that is not on its @for's\n` +
           `own item, or in two steps of one stepper or two tabs of one tab group,\n` +
           `never show together and may share a name; each item of an @for\n` +
@@ -3584,7 +3678,7 @@ function run() {
       `button names its item, every tooltip icon takes focus, every control ` +
       `stamped once per item and named by its aria-label or by its own text ` +
       `names its item, or is frozen by name, no two controls of one template that can ` +
-      `show together share a bare key as their aria-label, nor two fields as their ` +
+      `show together share a bare key as their aria-label or their own text, nor two fields as their ` +
       `mat-label, every id ` +
       `a literal reference names is declared in its own template, and every ` +
       `button, link, control by role, checkbox, slide toggle, radio button, ` +
@@ -4190,7 +4284,6 @@ function selfTest() {
     ]
   );
 
-  // --- the per-item rule: must not hit (the load-bearing half) ---
   check(
     'a parameterised key names its item, the upload area\'s photo arrows',
     itemlessLines(`@for (file of files(); track file) {\n  <button [attr.aria-label]="${ITEMLESS_MODEL}">x</button>\n}`),
@@ -6222,8 +6315,8 @@ function selfTest() {
         '    <mat-icon>close</mat-icon>\n  </button>\n}'
     ),
     [
-      { line: 2, tag: 'button', key: 'common.close', beside: [8] },
-      { line: 8, tag: 'button', key: 'common.close', beside: [2] },
+      { line: 2, tag: 'button', key: 'common.close', via: 'label', beside: [8] },
+      { line: 8, tag: 'button', key: 'common.close', via: 'label', beside: [2] },
     ]
   );
   check(
@@ -6241,8 +6334,8 @@ function selfTest() {
       "<button [attr.aria-label]=\"(open() ? 'common.close' : 'common.open') | translate\">x</button>\n" + SIBLING('common.close')
     ),
     [
-      { line: 1, tag: 'button', key: 'common.close : common.open', beside: [2] },
-      { line: 2, tag: 'button', key: 'common.close', beside: [1] },
+      { line: 1, tag: 'button', key: 'common.close : common.open', via: 'label', beside: [2] },
+      { line: 2, tag: 'button', key: 'common.close', via: 'label', beside: [1] },
     ]
   );
   check(
@@ -6345,6 +6438,29 @@ function selfTest() {
     ]
   );
   check(
+    'two comparisons that can both hold render at once: one string twice, in two quotes, two !==, two expressions, two behind one || or one ?? that binds looser, and a loose == or a number, which are not read',
+    [
+      ["s() === 'a'", "s() === 'a'"],
+      ["s() === 'a'", 's() === "a"'],
+      ["s() !== 'a'", "s() !== 'b'"],
+      ["s() === 'a'", "t() === 'b'"],
+      ["u() || s() === 'a'", "u() || s() === 'b'"],
+      ["u() ?? s() === 'a'", "u() ?? s() === 'b'"],
+      ["s() == 'a'", "s() == 'b'"],
+      ['s() === 1', 's() === 2'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+    ]
+  );
+  check(
     'one ng-template stamped by two outlets with two contexts renders @if (convertible) and @if (!convertible) at once: the recurring list\'s rows',
     siblingLines(
       '<ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ groups: declared() }" />\n' +
@@ -6382,8 +6498,8 @@ function selfTest() {
     'two once-rendered common.moreActions triggers that show together, a page\'s menu and an editor\'s',
     scanSiblingLabels(`${BARE}</button>\n@if (editing()) {\n  ${BARE}</button>\n}`),
     [
-      { line: 1, tag: 'button', key: 'common.moreActions', beside: [3] },
-      { line: 3, tag: 'button', key: 'common.moreActions', beside: [1] },
+      { line: 1, tag: 'button', key: 'common.moreActions', via: 'label', beside: [3] },
+      { line: 3, tag: 'button', key: 'common.moreActions', via: 'label', beside: [1] },
     ]
   );
   check(
@@ -6399,8 +6515,8 @@ function selfTest() {
     'two fields under one bare mat-label key that show together, each reported at its label',
     scanSiblingLabels(`${FIELD('transactions.amount')}\n${FIELD('transactions.amount')}`),
     [
-      { line: 2, tag: 'input', key: 'transactions.amount', beside: [6] },
-      { line: 6, tag: 'input', key: 'transactions.amount', beside: [2] },
+      { line: 2, tag: 'input', key: 'transactions.amount', via: 'field', beside: [6] },
+      { line: 6, tag: 'input', key: 'transactions.amount', via: 'field', beside: [2] },
     ]
   );
   check(
@@ -6430,14 +6546,43 @@ function selfTest() {
     siblingLines(`<mat-form-field>\n  <input matInput [attr.aria-label]="'x.amount' | translate">\n</mat-form-field>\n${FIELD('x.amount')}`),
     [2, 5]
   );
+  const TEXT = (key) => `<button mat-button>{{ '${key}' | translate }}</button>`;
+  check(
+    'two text-named siblings, each in an @if of its own, read one name',
+    scanSiblingLabels(`@if (a) {\n  ${TEXT('common.close')}\n}\n@if (b) {\n  ${TEXT('common.close')}\n}`),
+    [
+      { line: 2, tag: 'button', key: 'common.close', via: 'text', beside: [5] },
+      { line: 5, tag: 'button', key: 'common.close', via: 'text', beside: [2] },
+    ]
+  );
+  check(
+    'a label-named control and a text-named one under one key, and a text-named one beside a ternary label holding its key',
+    [
+      siblingLines(`${SIBLING('common.close')}\n${TEXT('common.close')}`),
+      siblingLines(`<button [attr.aria-label]="(open() ? 'common.close' : 'common.open') | translate">x</button>\n${TEXT('common.open')}`),
+    ],
+    [
+      [1, 2],
+      [1, 2],
+    ]
+  );
+  check(
+    'a text-named link whose text is a ternary of bare keys beside a button under one of them',
+    siblingLines(`<a mat-button>{{ (open() ? 'common.close' : 'common.open') | translate }}</a>\n${TEXT('common.open')}`),
+    [1, 2]
+  );
   const BACK = SIBLING('common.back');
+  const TEXT_BACK = TEXT('common.back');
   const STEPS = (bodies, open = 'mat-stepper') =>
     `<${open}>\n${bodies.map((body) => `  <mat-step>\n    ${body}\n  </mat-step>`).join('\n')}\n</${open.split(' ')[0]}>`;
   const TABS = (bodies) => STEPS(bodies).replaceAll('mat-stepper>', 'mat-tab-group>').replaceAll('mat-step>', 'mat-tab>');
   check(
-    'a Back outside the stepper beside a step\'s Back: the import wizard\'s header Back, above its steps',
-    siblingLines(`${BACK}\n${STEPS([BACK, '<p>two</p>'])}`),
-    [1, 4]
+    'a Back outside the stepper beside a step\'s Back, named by its label or by its text: the import wizard\'s header Back, above its steps',
+    [BACK, TEXT_BACK].map((back) => siblingLines(`${BACK}\n${STEPS([back, '<p>two</p>'])}`)),
+    [
+      [1, 4],
+      [1, 4],
+    ]
   );
   check('two Backs in one step or one tab show together, as a Back outside a tab group does beside a tab\'s, and as one in an outer step or tab does beside one in a step or tab of the stepper or tab group it holds, a step being an arm of the innermost stepper around it and a tab of the innermost tab group', [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${BACK}`, '<p>two</p>']))).concat([siblingLines(`${BACK}\n${TABS([BACK, '<p>two</p>'])}`)], [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${build([BACK])}`])))), [[3, 4], [3, 4], [1, 4], [3, 6], [3, 6]]);
   check(
@@ -6514,6 +6659,21 @@ function selfTest() {
     [[], [], [], [], [], []]
   );
   check(
+    'one expression strictly equal to two different strings cannot hold both, in either order, either quote, parenthesised or beside another conjunct: the transaction list\'s three load-error Retries',
+    [
+      ["windowSource.loadError() === 'prev'", "windowSource.loadError() === 'next'"],
+      ["'prev' === s()", "s() === 'initial'"],
+      ['s() === "prev"', "(s()) === ('next') && ready()"],
+      ["ready() && s()?.kind === 'a'", "s()?.kind === 'b'"],
+    ].map(([first, second]) => [siblingLines(IF_APART(first, second)), siblingLines(IF_APART(first, second).replaceAll(SIBLING('common.retry'), TEXT('common.retry')))]),
+    [
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+    ]
+  );
+  check(
     'apart below a shared arm',
     siblingLines(
       `@if (open()) {\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n}`
@@ -6521,9 +6681,9 @@ function selfTest() {
     []
   );
   check(
-    'Backs in the mat-steps of one stepper or the mat-tabs of one tab group are apart, one in an @if of its step or tab too: the stepper or the group shows the selected one\'s content and makes every other inert, the import wizard\'s steps and the budgets and reports pages\' tabs',
-    [STEPS, TABS].map((build) => siblingLines(build([BACK, BACK, `@if (failed()) {\n      ${BACK}\n    }`]))),
-    [[], []]
+    'Backs in the mat-steps of one stepper or the mat-tabs of one tab group are apart, one in an @if of its step or tab too, named by their label or by their text: the stepper or the group shows the selected one\'s content and makes every other inert, the import wizard\'s steps and the budgets and reports pages\' tabs',
+    [STEPS, TABS].flatMap((build) => [BACK, TEXT_BACK].map((back) => siblingLines(build([back, back, `@if (failed()) {\n      ${back}\n    }`])))),
+    [[], [], [], []]
   );
   check(
     'a stepper in each spelling MatStepper\'s selector takes holds its steps apart',
@@ -6589,14 +6749,6 @@ function selfTest() {
     []
   );
   check(
-    'two text-named siblings: no rule reads them',
-    siblingLines(
-      "@if (a) {\n  <button mat-button>{{ 'common.close' | translate }}</button>\n}\n" +
-        "@if (b) {\n  <button mat-button>{{ 'common.close' | translate }}</button>\n}"
-    ),
-    []
-  );
-  check(
     'a name built in TypeScript is read by neither the sixth rule nor the ninth, a limit: its component spec reads it, the form\'s type toggles and the preview table\'s split buttons',
     [
       siblingLines(
@@ -6605,11 +6757,6 @@ function selfTest() {
       itemlessLines('@for (row of rows; track row.id) {\n  <button [attr.aria-label]="splitLabel(row)">x</button>\n}'),
     ],
     [[], []]
-  );
-  check(
-    'a label-named control and a text-named one under one key: only label-named controls are read',
-    siblingLines(`${SIBLING('common.close')}\n<button mat-button>{{ 'common.close' | translate }}</button>`),
-    []
   );
   check(
     'a key with parameters on each: the AI page\'s removes, fixed',
@@ -6800,8 +6947,24 @@ function selfTest() {
       scanSiblingsAcross(templates, { keys, apart }),
       {
         hits: [
-          { site: 'inline:12', tag: 'button', key: 'common.close', beside: [15] },
-          { site: 'inline:15', tag: 'button', key: 'common.close', beside: [12] },
+          { site: 'inline:12', tag: 'button', key: 'common.close', via: 'label', beside: [15] },
+          { site: 'inline:15', tag: 'button', key: 'common.close', via: 'label', beside: [12] },
+        ],
+        read: 2,
+      }
+    );
+  }
+  {
+    const source = `@if (a()) {\n  ${TEXT('common.retry')}\n}\n${SIBLING('common.retry')}\n<button mat-button [attr.aria-label]="'x.keyFor' | translate: { k: 1 }">{{ 'common.retry' | translate }}</button>`;
+    const templates = [{ key: 'list', selector: 'app-list', source, offset: 0 }];
+    const { keys, apart } = scanItemlessAcross(templates);
+    check(
+      'a text-named control is read and counted beside a label-named one through the run\'s path, each hit saying where its name comes from, and one its own aria-label names is not read by its text',
+      scanSiblingsAcross(templates, { keys, apart }),
+      {
+        hits: [
+          { site: 'list:2', tag: 'button', key: 'common.retry', via: 'text', beside: [4] },
+          { site: 'list:4', tag: 'button', key: 'common.retry', via: 'label', beside: [2] },
         ],
         read: 2,
       }
@@ -6818,6 +6981,16 @@ function selfTest() {
   check(
     'the sibling hint names each control by what it acts on and quotes its model',
     [siblingHint().startsWith('name each by what it acts on'), siblingHint().includes(SIBLING_MODEL)],
+    [true, true]
+  );
+  check(
+    'the sibling hint for a control named by its text has its model on the AI page too, a Test Key named by its provider; if it left the AI page, update SIBLING_TEXT_MODEL',
+    existsSync(AI_PAGE_TEMPLATE) && readFileSync(AI_PAGE_TEMPLATE, 'utf8').includes(`[attr.aria-label]="${SIBLING_TEXT_MODEL}"`),
+    true
+  );
+  check(
+    'the sibling hint for a control named by its text keeps the words it shows, says what it acts on and quotes its model',
+    [siblingTextHint().startsWith('keep the words it shows, add what it acts on'), siblingTextHint().includes(SIBLING_TEXT_MODEL)],
     [true, true]
   );
 
