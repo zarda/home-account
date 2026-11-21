@@ -779,15 +779,16 @@
  * splits 檢視交易. The rule: a control named by an `aria-label` in a spelling
  * that reaches it, as the eighth rule reads one (THUMB_NAMES on a plain
  * control, TOGGLE_NAMES on a toggle, CHIP_NAMES on a chip), whose value is
- * catalog keys (keyStates, labelStates), and that shows catalog keys of its
- * own (readOwnTexts' `seen`, shownStates), a field's control showing its
- * `<mat-label>`'s (readFields), holds the words of each key it shows, whole
- * and as words, in the words of its label's key, in en, ja and tc, each read
- * on its own (readLabelInName). Both are read from the catalogs (catalogLeaf,
- * check-i18n.mjs's, copied since that script runs its gate when imported)
- * and compared by holdsShownWords, axe.ts's copied with INTL_LOCALES, which
- * the self-test holds to axe.ts's source, to axe.spec.ts's table and to
- * translation.service.ts's tags.
+ * catalog keys (keyStates, labelStates), or by a literal `aria-labelledby`
+ * that points at catalog keys in its own template (pointerStates, below), and
+ * that shows catalog keys of its own (readOwnTexts' `seen`, shownStates), a
+ * field's control showing its `<mat-label>`'s (readFields), holds the words
+ * of each key it shows, whole and as words, in the words of its name's keys,
+ * in en, ja and tc, each read on its own (readLabelInName). Both are read
+ * from the catalogs (catalogLeaf, check-i18n.mjs's, copied since that script
+ * runs its gate when imported) and compared by holdsShownWords, axe.ts's
+ * copied with INTL_LOCALES, which the self-test holds to axe.ts's source, to
+ * axe.spec.ts's table and to translation.service.ts's tags.
  *
  *   - **Placeholders stand as written.** `{{name}}` and `{{count}}` are words
  *     of both sentences where they stand, and what fills them is not read: the
@@ -853,14 +854,47 @@
  *     Items, details, or notes... no language's name for it holds, are left
  *     unheld. An `aria-labelledby` the eighth rule
  *     reads on the control wins over an `aria-label` beside it, so that label
- *     is not read.
+ *     is not read, and a literal one is read where it points.
+ *   - **An `aria-labelledby` is read where it points.** Material hands a
+ *     toggle's `aria-labelledby` input to the control it renders (a slide
+ *     toggle's `role="switch"` button, a checkbox's or a radio button's
+ *     input, a button toggle's button) and projects what the toggle holds into
+ *     that control's label, or into the button itself for a button toggle,
+ *     so what the toggle holds is the words it shows,
+ *     and the elements its `aria-labelledby` points at are its name; a
+ *     button, a link and an element with a control's role carry the attribute
+ *     themselves. A literal one in a spelling that reaches the control
+ *     (TOGGLE_NAMES, THUMB_NAMES; a chip takes none), each of whose ids a
+ *     literal `id` in the same template declares, read as readIds reads them,
+ *     is read as the words of the elements it names, in the order its ids
+ *     stand, joined by a space as a browser joins them, so two ids together
+ *     may hold what the control shows (pointerStates, joinedValue). What each
+ *     element holds is read by its keys (shownStates), outside a `mat-icon`
+ *     and an element inside it that a literal `aria-hidden="true"` hides,
+ *     which a browser leaves out of a name it reads from an element it does
+ *     not hide, and with what a class hides from sight inside it, which a
+ *     browser reads into the name (readOwnTexts' `targets`), in each way of
+ *     holding the
+ *     conditions its keys sit under (renderedTogether, conditionsApart): its
+ *     keys that render together read together, a key under an `@if` with no
+ *     `@else` read with them and without, an `@if`'s keys and its `@else`'s
+ *     in turn, and two chains' in each combination. A state in which the
+ *     elements it points at show no key is not read, as a browser reads past
+ *     an `aria-labelledby` that gives no words and names the control by its
+ *     own words. The accessibility settings' switches point at a span inside
+ *     their own label, which holds what they show; pointed at the
+ *     hint beside it, "Increases the contrast between text and backgrounds",
+ *     the high contrast switch would be named without "High". A hit names the
+ *     ids it points at.
  *   - **A hit says what the name lacks**: in each language, the shown words
  *     its name does not hold (missingWords), and for a plural the category it
- *     is read in. It asks for the name's key in that language to hold the
- *     shown words as the rule reads them, the marks at the edges folded
- *     (labelInNameLines).
+ *     is read in. It asks for the name's keys in that language to hold the
+ *     shown words as the rule reads them, the marks at the edges folded, or,
+ *     for an `aria-labelledby` that fails in every language, to point at the
+ *     element that shows them (labelInNameLines).
  *   - **What it found and could not fix is frozen** in LABEL_IN_NAME_FROZEN,
- *     in ITEMLESS_FROZEN's rows with the label's key as the key, set against
+ *     in ITEMLESS_FROZEN's rows with the name's keys as the key, a pointer's
+ *     joined ` + `, set against
  *     the hits by the same helper (againstFrozen, labelInNameAcross), a row's
  *     count being its hits: one for each language, shown key and plural
  *     category its name fails in. A key a catalog lacks is
@@ -882,6 +916,41 @@
  *     holds to the words they show, and the amount button's name, pinned so,
  *     leaves out the sign the button shows. A new name built so gets a case
  *     in its spec that holds it with holdsShownWords in each language.
+ *   - **An `aria-labelledby` that is not read where it points**: one that is
+ *     bound or interpolated, as the dashboard layout's switches' is, one
+ *     beside another spelling of it, one naming an id the template does not
+ *     declare, which the seventh rule fails, one naming an id two elements
+ *     declare, an element with no content, as an `<input>`, among them, which
+ *     a browser resolves to the first, and one naming an element inside an
+ *     `<ng-template>`, or the template itself, which renders where an outlet
+ *     stamps it, if anywhere. Write it as one literal attribute whose ids a
+ *     literal `id` declares once in the same template, outside an
+ *     `<ng-template>`; where it must be bound, hold the name in the
+ *     component's spec (accessibleName, holdsShownWords).
+ *   - **A control that shows no catalog key of its own** is not read where
+ *     its `aria-labelledby` points: the AI page's auto-sync switch, whose
+ *     label stands beside it and is its whole name, and a single-choice group
+ *     or a slider's thumb, which show no words of their own. It shows no
+ *     words to hold; the eighth rule, and for a group the tenth, reads
+ *     whether it has a name at all.
+ *   - **An element an `aria-labelledby` points at that shows no catalog
+ *     key**, or that a literal `aria-hidden="true"` hides, on itself or
+ *     around it, which a browser reads all the same, is read as no words, so
+ *     its control is not read; words beside its keys that are none are read
+ *     past, as shown words are. Point it at the element that shows the key,
+ *     or hold the name in the component's spec.
+ *   - **The keys such an element shows are read joined by a space**,
+ *     whatever stands between them, where Angular renders two with no space
+ *     between them when nothing stands between them in the template, or only
+ *     tags and the white space between tags, which it drops, so a browser
+ *     reads them as one word: this errs toward a hit in ja and tc and toward
+ *     a pass in en. Before rewording a key for such a hit, read the rendered
+ *     name in the component's spec (accessibleName), and give two such keys
+ *     one run of text with white space between them where they must read
+ *     apart.
+ *   - **The blocks around an element it points at**, outside it, are read as
+ *     rendering whenever its control does. Keep the element under the blocks
+ *     its control sits under, or hold the name in the component's spec.
  *   - **A literal `aria-label` with more than one interpolation**, or words
  *     beside one, is not read. Write it as one interpolation of one key, or
  *     bind it, `[attr.aria-label]="'key' | translate"`, the words in the key.
@@ -889,9 +958,11 @@
  *     words its control shows do is read as the same words, which errs toward
  *     a pass. Fill both from one expression, or hold the name in the
  *     component's spec.
- *   - **A field's `<mat-label>` in a `<mat-form-field>` that holds more than
- *     one label or control**, as a date range's does, is not read. Hold such
- *     a field's name in the component's spec.
+ *   - **A field's `<mat-label>` beside a control an `aria-labelledby`
+ *     names**, which MatSelect joins after the label's own id, or in a
+ *     `<mat-form-field>` that holds more than one label or control, as a date
+ *     range's does, is not read. Hold such a field's name in the component's
+ *     spec.
  *   - **Shown words that are no catalog key** are not read: an item's own
  *     (`{{ row.description }}`), a key the item holds (`{{ category.name |
  *     translate }}`), literal words, and what a component or a binding
@@ -931,14 +1002,20 @@
  *     the component's spec.
  *   - **Two conditions that exclude each other in a way conditionsExclude
  *     does not read** are read as rendering together, which errs toward a
- *     hit. Write them as conditionsExclude reads them, `c` and `!c` or
- *     `x === 'a'` and `x === 'b'`, or teach it the shape, with a case.
+ *     hit; inside an element an `aria-labelledby` points at, such conditions
+ *     are read in turn as well, and those conditionsApart reads only in turn,
+ *     which errs toward a hit there too. Write them as conditionsExclude
+ *     reads them, `c` and `!c` or `x === 'a'` and `x === 'b'`, or teach it
+ *     the shape, with a case.
  *   - **An `@case` and an `@for`.** An `@case` adds no condition, so the keys
  *     of its cases are read as rendering together, which errs toward a hit,
- *     and an `@if` under an `@for` inside the control is read on its
- *     condition as written, though that may read the item. No control the
- *     rule reads holds an `@case` or an `@for` today; one that comes is held
- *     in its component's spec until blockState reads the block, with a case.
+ *     though inside an element an `aria-labelledby` points at they are read
+ *     together in each state, which errs toward a pass; an `@if` under an
+ *     `@for` inside the control or the element is read on its condition as
+ *     written, though that may read the item. No control the rule reads, and
+ *     no element an `aria-labelledby` it reads points at, holds an `@case` or
+ *     an `@for` today; one that comes is held in its component's spec until
+ *     blockState reads the block, with a case.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -1901,21 +1978,30 @@ function ownTextKey(runs) {
  * (inChipCell), which that cell's own control still reads. These are the
  * words the eleventh rule holds a name to (readLabelInName). One such an
  * `aria-hidden` hides, on itself or around it, has no name and is not kept.
- * What the sixth and ninth rules read is the same either way. The pass
- * keeps its open elements innermost last, each `{ name, hidden, unseen,
- * cell, control }`, `unseen` when a class hides it from sight, `cell` when a
- * chip projects it into a cell of its own, and `control` being what a
- * control or a `<mat-label>` has gathered (`{ at, runs, seen, textNamed,
- * kept, exposed }`, `kept` when `shown` keeps it and `exposed` when no
- * literal `aria-hidden="true"` hides it) or null.
+ * Given a Map as `targets`, it keeps the runs of every element that declares
+ * a literal `id` (literalId) by that id, as a name read from it holds them,
+ * none for an element with no content, or null for an id two elements
+ * declare and for one declared on or inside an `<ng-template>`, which
+ * renders where an outlet stamps it, if anywhere: the words an
+ * `aria-labelledby` that points there names its control with
+ * (pointerStates). What the sixth and ninth rules read is the same either
+ * way. The pass keeps its open elements
+ * innermost last, each `{ name, hidden, unseen, cell, control }`, `unseen`
+ * when a class hides it from sight, `cell` when a chip projects it into a
+ * cell of its own, and `control` being what a control, a `<mat-label>` or an
+ * element with such an id has gathered (`{ at, runs, seen, textNamed, kept,
+ * exposed, id, stamped }`, `kept` when `shown` keeps it, `exposed` when no
+ * literal `aria-hidden="true"` hides it and `stamped` when an
+ * `<ng-template>` holds it) or null.
  */
-function readOwnTexts(source, shown = null) {
+function readOwnTexts(source, shown = null, targets = null) {
   const masked = maskComments(source);
   const found = new Map();
   const open = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let last = 0;
   let match;
+  const declare = (id, runs) => targets.set(id, targets.has(id) ? null : runs);
   while ((match = tag.exec(masked)) !== null) {
     const run = masked.slice(last, match.index);
     if (!open.some((frame) => frame.hidden)) {
@@ -1938,6 +2024,7 @@ function readOwnTexts(source, shown = null) {
             if (key) found.set(control.at, key);
           }
           if (control?.kept && control.exposed) shown?.set(control.at, control.seen);
+          if (control?.id !== undefined) declare(control.id, control.stamped ? null : control.runs);
         }
         open.length = at;
       }
@@ -1947,7 +2034,12 @@ function readOwnTexts(source, shown = null) {
     if (addsToName(name, attrs) && !open.some((frame) => frame.hidden)) {
       for (const frame of open) frame.control?.runs.push(BESIDE_THE_TEXT);
     }
-    if (selfClosing) continue;
+    const id = targets ? literalId(attrs) : undefined;
+    const stamped = name === 'ng-template' || open.some((frame) => frame.name === 'ng-template');
+    if (selfClosing) {
+      if (id !== undefined) declare(id, stamped ? null : []);
+      continue;
+    }
     const shows = TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs);
     const textNamed = name === 'mat-label' || (shows && !thumbNamed(attrs));
     const kept = shows || name === 'mat-label';
@@ -1958,7 +2050,10 @@ function readOwnTexts(source, shown = null) {
       hidden,
       unseen: hiddenFromSight(attrs),
       cell: open.length > 0 && inChipCell(open.at(-1).name, name, attrs),
-      control: textNamed || shows ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed } : null,
+      control:
+        textNamed || shows || id !== undefined
+          ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed, id, stamped }
+          : null,
     });
   }
   return found;
@@ -2783,6 +2878,15 @@ export function readIds(source) {
   });
   return { declared, references };
 }
+
+/**
+ * The id a tag declares as readIds reads one, a literal `id` holding no
+ * interpolation, or undefined.
+ */
+const literalId = (attrs) =>
+  attributesOf(attrs).find(
+    ({ name, value }) => name.toLowerCase() === 'id' && value !== undefined && !value.includes('{{')
+  )?.value;
 
 /**
  * Every id a literal reference names that no literal `id` in the same
@@ -3673,6 +3777,17 @@ function shownStates(runs) {
 }
 
 /**
+ * The attributes among `names` a tag carries with a value that is not blank,
+ * `{ name, value, index }`, `index` being where each stands in `attrs`.
+ */
+const namesWritten = (attrs, names) =>
+  Array.from(attrs.matchAll(ATTRIBUTE), (attribute) => ({
+    name: attribute[1],
+    value: attribute[2] ?? attribute[3] ?? attribute[4],
+    index: attribute.index,
+  })).filter(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+
+/**
  * The catalog keys an `aria-label` among `names` names a control by, the
  * spellings that reach it (the eighth rule's TOGGLE_NAMES, CHIP_NAMES or
  * THUMB_NAMES), bound or as a literal that is one interpolation: `{ path, key,
@@ -3681,11 +3796,7 @@ function shownStates(runs) {
  * the label's.
  */
 function labelStates(attrs, line, names) {
-  const written = Array.from(attrs.matchAll(ATTRIBUTE), (attribute) => ({
-    name: attribute[1],
-    value: attribute[2] ?? attribute[3] ?? attribute[4],
-    index: attribute.index,
-  })).filter(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+  const written = namesWritten(attrs, names);
   if (written.some(({ name }) => !LABEL_NAMES.has(name))) return [];
   return written.flatMap(({ name, value, index }) => {
     const expression = name.startsWith('[') ? value : ONE_INTERPOLATION.exec(value)?.[1];
@@ -3756,55 +3867,175 @@ function missingWords(reads, shows, locale) {
 }
 
 /**
+ * True when two states, `{ path }` each, never render at once: a condition of
+ * one excludes one of the other's, as two `@if`s are read (conditionsExclude).
+ */
+const statesApart = (a, b) => a.path.some((x) => b.path.some((y) => conditionsExclude(x, y)));
+
+/**
+ * The catalog value a name of several keys reads, from each key's `values`
+ * in the order they stand, joined by a space: as a browser joins the
+ * elements an `aria-labelledby` names, and the keys one of those elements
+ * shows as though white space stood between each two, which a browser joins
+ * as Angular renders them, with none where none renders, a limit the
+ * header states. One value as it is; strings joined; a plural
+ * among them read category by category, a category one lacks read as its
+ * `other` and a string the same in each, as memberPairs reads two plurals.
+ * Undefined when a value is a namespace or a key the catalog lacks.
+ */
+function joinedValue(values) {
+  if (values.length === 1) return values[0];
+  if (values.some((value) => typeof value !== 'string' && !isPlural(value))) return undefined;
+  if (values.every((value) => typeof value === 'string')) return values.join(' ');
+  const categories = new Set(values.flatMap((value) => (isPlural(value) ? Object.keys(value) : [])));
+  const member = (value, category) => (typeof value === 'string' ? value : (value[category] ?? value.other));
+  return Object.fromEntries(
+    [...categories]
+      .map((category) => [category, values.map((value) => member(value, category))])
+      .filter(([, members]) => members.every((value) => value !== undefined))
+      .map(([category, members]) => [category, members.join(' ')])
+  );
+}
+
+/**
+ * True when two conditions cannot hold at once, as renderedTogether reads
+ * them: conditionsExclude reads them so, or one is the other's negation whole
+ * (negatedBy), as the `!(a && b)` an `@else` holds is its `@if`'s `a && b`
+ * negated, which conditionsExclude, reading `a && b` by its conjuncts, does
+ * not set apart.
+ */
+const conditionsApart = (x, y) =>
+  conditionsExclude(x, y) ||
+  negatedBy(normalCondition(x)) === normalCondition(y) ||
+  negatedBy(normalCondition(y)) === normalCondition(x);
+
+/**
+ * The ways the keys one element shows (shownStates) render, each `{ path,
+ * keys }`: one for each way of holding the conditions they sit under, `path`
+ * holding each condition or its negation (negation), and `keys` the keys none
+ * of whose conditions that way sets apart (conditionsApart), in the order
+ * they stand. So a key under no condition is in every way, a key under an
+ * `@if` with no `@else` is in the ways its condition holds in and not in the
+ * others, an `@if`'s keys and its `@else`'s are in different ways, two
+ * chains' keys meet in each combination, and two `@if`s that exclude each
+ * other are in no way together. Conditions that exclude each other in a way
+ * conditionsApart does not read are read together as well as in turn. A way
+ * may hold no key; none when the element shows no key.
+ */
+function renderedTogether(states) {
+  if (states.length === 0) return [];
+  const atomOf = (condition) => negatedBy(normalCondition(condition)) ?? normalCondition(condition);
+  const atoms = [...new Set(states.flatMap(({ path }) => path.map(atomOf)))];
+  const ways = atoms.reduce(
+    (holdings, atom) => holdings.flatMap((holding) => [[...holding, atom], [...holding, negation(atom)]]),
+    [[]]
+  );
+  return ways.map((holding) => ({
+    path: holding,
+    keys: states
+      .filter(({ path }) => path.every((condition) => !holding.some((held) => conditionsApart(held, condition))))
+      .map(({ key }) => key),
+  }));
+}
+
+/**
+ * The name a literal `aria-labelledby` among `names` gives a control, read
+ * where it points: `{ ids, states }`, `ids` as it lists them and each state
+ * `{ path, keys, line }`, `keys` the catalog keys of the elements it names in
+ * that state, in the order its ids stand, and `line` the attribute's own. An
+ * element is read by what it holds as a control's own words are (readOwnTexts'
+ * `targets`, shownStates), in each way of holding the conditions its keys
+ * sit under (renderedTogether), and the states are every way of taking one
+ * from each element that no condition keeps apart (statesApart). A state in
+ * which the elements show no key is not read: a browser reads past an
+ * `aria-labelledby` that gives no words, and the control's own words name
+ * it there. Null when it is not read: no such `aria-labelledby`, or one
+ * beside another spelling of it among `names`, one that interpolates, one
+ * naming an id the template does not declare once with a literal `id`
+ * (readIds' `declared`, literalId), one naming an element that shows no
+ * catalog key, or one whose elements show none in any state.
+ */
+function pointerStates(attrs, line, names, declared, targets) {
+  const written = namesWritten(attrs, names).filter(({ name }) => !LABEL_NAMES.has(name));
+  if (written.length !== 1) return null;
+  const [{ name, value, index }] = written;
+  if (name !== 'aria-labelledby' || value.includes('{{')) return null;
+  const ids = value.trim().split(/\s+/);
+  if (!ids.every((id) => declared.has(id) && targets.get(id))) return null;
+  let states = [{ path: [], keys: [] }];
+  for (const id of ids) {
+    const ways = renderedTogether(shownStates(targets.get(id)));
+    states = states.flatMap((state) =>
+      ways
+        .filter((way) => !statesApart(state, way))
+        .map((way) => ({ path: [...state.path, ...way.path], keys: [...state.keys, ...way.keys] }))
+    );
+  }
+  const named = states.filter((state) => state.keys.length > 0);
+  const at = line + attrs.slice(0, index).split('\n').length - 1;
+  return named.length === 0 ? null : { ids, states: named.map((state) => ({ ...state, line: at })) };
+}
+
+/**
  * The eleventh rule's reading of one template: each control named by an
- * `aria-label` of catalog keys that reaches it (labelStates) and showing
- * catalog keys of its own (readOwnTexts' `seen`, shownStates), a
- * `<mat-label>` not among them, and each field's control an `aria-label` of
- * catalog keys names, showing its `<mat-label>`'s keys (readFields), as
- * `{ line, tag, labels, shown, pairs, hits }`, `line` the opening tag's.
- * `pairs` counts the label and shown keys set beside each other: two whose
- * states no condition keeps apart, a condition of one excluding one of the
- * other's as two `@if`s are read (conditionsExclude). Each pair is read in
- * every locale `catalogs` holds that INTL_LOCALES knows (catalogLeaf,
+ * `aria-label` of catalog keys that reaches it (labelStates), or by a literal
+ * `aria-labelledby` read where it points (pointerStates), and showing catalog
+ * keys of its own (readOwnTexts' `seen`, shownStates), a `<mat-label>` not
+ * among them, and each field's control an `aria-label` of catalog keys names,
+ * showing its `<mat-label>`'s keys (readFields), as `{ line, tag, labels,
+ * shown, pairs, hits }`, `line` the opening tag's, and `ids`, the ids it
+ * points at, for one named by its `aria-labelledby`. `pairs` counts the
+ * name's keys and shown keys set beside each other: two whose states no
+ * condition keeps apart, a condition of one excluding one of the other's as
+ * two `@if`s are read (statesApart). Each pair is read in every locale
+ * `catalogs` holds that INTL_LOCALES knows (catalogLeaf, joinedValue,
  * memberPairs), the marks at the edges folded on both sides (foldEdges),
  * each placeholder read as a word (slotted) and shown words with no letter
  * or digit not read (WORD_CHARACTER), and `hits` are those whose name does
  * not hold the shown words (holdsShownWords): `{ line, tag, key, shown,
- * locale, reads, shows, missing }`, `line` the label's own, `key` its key,
- * `shown` the shown key, `reads` and `shows` the sentences compared,
- * `missing` the shown words the name lacks (missingWords), and `category`
- * beside them where a plural is read by its category.
+ * locale, reads, shows, missing }`, `line` the label's or the pointer's own,
+ * `key` the name's keys joined ` + `, `shown` the shown key, `reads` and
+ * `shows` the sentences compared, `missing` the shown words the name lacks
+ * (missingWords), `category` beside them where a plural is read by its
+ * category, and for a pointer `ids`.
  */
 function readLabelInName(source, catalogs) {
   const kept = new Map();
-  readOwnTexts(source, kept);
+  const targets = new Map();
+  readOwnTexts(source, kept, targets);
   const labelOf = new Map(readFields(source).map(({ label, control }) => [control.at, label]));
+  const { declared } = readIds(source);
   const locales = Object.keys(catalogs).filter((locale) => Object.hasOwn(INTL_LOCALES, locale));
-  const apart = (a, b) => a.path.some((x) => b.path.some((y) => conditionsExclude(x, y)));
   const reads = [];
   walkTemplate(source, ({ name, attrs, line, at }) => {
     const field = labelOf.get(at);
     const seen = field !== undefined ? kept.get(field) : name === 'mat-label' ? undefined : kept.get(at);
     if (seen === undefined) return;
     const names = TOGGLE_TAGS.has(name) ? TOGGLE_NAMES : CHIP_TAGS.has(name) ? CHIP_NAMES : THUMB_NAMES;
-    const labels = labelStates(attrs, line, names);
+    const pointer = field === undefined ? pointerStates(attrs, line, names, declared, targets) : null;
+    const labels =
+      pointer?.states ?? labelStates(attrs, line, names).map(({ key, ...state }) => ({ ...state, keys: [key] }));
     const shown = shownStates(seen);
     if (labels.length === 0 || shown.length === 0) return;
     const pairs = new Map();
     for (const label of labels) {
       for (const words of shown) {
-        if (!apart(label, words)) pairs.set(`${label.line} ${label.key} ${words.key}`, { label, words });
+        if (statesApart(label, words)) continue;
+        pairs.set(`${label.line} ${label.keys.join(' + ')} ${words.key}`, { label, words });
       }
     }
     const hits = new Map();
     for (const { label, words } of pairs.values()) {
       for (const locale of locales) {
         const catalog = catalogs[locale];
-        for (const [reads, shows, category] of memberPairs(catalogLeaf(catalog, label.key), catalogLeaf(catalog, words.key))) {
+        const named = joinedValue(label.keys.map((key) => catalogLeaf(catalog, key)));
+        for (const [reads, shows, category] of memberPairs(named, catalogLeaf(catalog, words.key))) {
           const held = foldEdges(shows);
           if (!WORD_CHARACTER.test(held) || holdsShownWords(slotted(foldEdges(reads)), slotted(held), locale)) continue;
-          const hit = { line: label.line, tag: name, key: label.key, shown: words.key, locale, ...(category ? { category } : {}), reads, shows };
+          const key = label.keys.join(' + ');
+          const hit = { line: label.line, tag: name, key, shown: words.key, locale, ...(category ? { category } : {}), reads, shows };
           hit.missing = missingWords(reads, shows, locale);
+          if (pointer) hit.ids = pointer.ids;
           hits.set(JSON.stringify(hit), hit);
         }
       }
@@ -3812,10 +4043,11 @@ function readLabelInName(source, catalogs) {
     reads.push({
       line,
       tag: name,
-      labels: [...new Set(labels.map(({ key }) => key))],
+      labels: [...new Set(labels.flatMap(({ keys }) => keys))],
       shown: [...new Set(shown.map(({ key }) => key))],
       pairs: pairs.size,
       hits: [...hits.values()],
+      ...(pointer ? { ids: pointer.ids } : {}),
     });
   });
   return reads;
@@ -3826,7 +4058,9 @@ function readLabelInName(source, catalogs) {
  * of `catalogs`, a map from each of en, ja and tc to its parsed catalog, as
  * readLabelInName reads them: `{ line, tag, key, shown, locale, reads, shows,
  * missing }` for each, with `category` where a plural is read by its
- * category, `line` being the label's own and `key` its key.
+ * category, `line` being the label's own and `key` its key, or for a name an
+ * `aria-labelledby` gives, the pointer's line, the keys of the elements it
+ * names joined ` + `, and `ids` beside them.
  */
 export function scanLabelInName(source, catalogs) {
   return readLabelInName(source, catalogs).flatMap(({ hits }) => hits);
@@ -3849,40 +4083,63 @@ export const LABEL_IN_NAME_FROZEN = [];
  * The eleventh rule across the templates the run reads, `{ key, source,
  * offset }` each, `key` its repo-relative file and `offset` the lines before
  * its source in that file: `names` the names it reads (readLabelInName),
- * `pairs` their pairs of keys, `unheld` every hit with its `site`,
- * `file:line`, and `fresh` and `drift`, the hits set against `frozen`
- * (againstFrozen).
+ * `pointers` those an `aria-labelledby` gives, `pairs` their pairs of keys,
+ * `unheld` every hit with its `site`, `file:line`, and `fresh` and `drift`,
+ * the hits set against `frozen` (againstFrozen).
  */
 function labelInNameAcross(sources, catalogs, frozen) {
   let names = 0;
+  let pointers = 0;
   let pairs = 0;
   const unheld = [];
   for (const template of sources) {
     for (const read of readLabelInName(template.source, catalogs)) {
       names++;
+      if (read.ids) pointers++;
       pairs += read.pairs;
       for (const hit of read.hits) unheld.push({ ...hit, site: `${template.key}:${hit.line + template.offset}` });
     }
   }
-  return { names, pairs, unheld, ...againstFrozen(unheld, frozen) };
+  return { names, pointers, pairs, unheld, ...againstFrozen(unheld, frozen) };
 }
+
+/** Quoted keys as a sentence lists them: `'a'`, `'a' and 'b'`, `'a', 'b' and 'c'`. */
+const quotedKeys = (keys) =>
+  keys.length === 1 ? `'${keys[0]}'` : `${keys.slice(0, -1).map((key) => `'${key}'`).join(', ')} and '${keys.at(-1)}'`;
 
 /**
  * The lines the run prints for the eleventh rule's `findings`, each a hit
  * with its `site`, two for each: what the name reads in the hit's language,
  * the plural category it is read in where a plural is, beside what its
- * control shows, and the shown words it lacks (missingWords); then the fix,
- * which asks for its key in that language's catalog to hold the shown words
- * as the rule reads them, the marks at the edges folded (foldEdges).
+ * control shows, and the shown words it lacks (missingWords); then the fix.
+ * A name an `aria-label` gives, or an `aria-labelledby` that fails beside a
+ * shown key in some of `locales` and not in all, asks for its keys in that
+ * language's catalog to hold the shown words as the rule reads them, the
+ * marks at the edges folded (foldEdges): the element it points at holds
+ * them in another language, so that language's keys split them. An
+ * `aria-labelledby` that fails beside a shown key in every one of `locales`
+ * asks to point at the element that shows them, a hint left to
+ * `aria-describedby`.
  */
-function labelInNameLines(findings) {
+function labelInNameLines(findings, locales) {
+  const failsIn = (finding) =>
+    new Set(
+      findings
+        .filter(({ site, key, shown }) => site === finding.site && key === finding.key && shown === finding.shown)
+        .map(({ locale }) => locale)
+    );
   return findings.flatMap((finding) => {
-    const { site, tag, key, shown, locale, category, reads, shows, missing } = finding;
+    const { site, tag, key, shown, locale, category, reads, shows, missing, ids } = finding;
     const read = `reads "${reads}" in ${locale}${category ? ` (${category})` : ''}`;
     const lacks = `it lacks ${missing.map((word) => `"${word}"`).join(', ')}`;
+    const keys = key.split(' + ');
+    const hold = keys.length === 1 ? ' it holds' : ', joined by a space, they hold';
+    const reword = `    → reword ${quotedKeys(keys)} in ${locale}.json so that${hold} "${foldEdges(shows)}" whole, as words\n`;
+    if (!ids) return [`  ${site}  <${tag}> '${key}' ${read}, beside '${shown}' showing "${shows}": ${lacks}`, reword];
+    const everywhere = locales.every((each) => failsIn(finding).has(each));
     return [
-      `  ${site}  <${tag}> '${key}' ${read}, beside '${shown}' showing "${shows}": ${lacks}`,
-      `    → reword '${key}' in ${locale}.json so that it holds "${foldEdges(shows)}" whole, as words\n`,
+      `  ${site}  <${tag}> aria-labelledby="${ids.join(' ')}" ${read} ('${key}'), beside '${shown}' showing "${shows}": ${lacks}`,
+      everywhere ? `    → point aria-labelledby at the element that shows "${shows}", and a hint at aria-describedby\n` : reword,
     ];
   });
 }
@@ -4466,7 +4723,8 @@ function run() {
       `role(s) are bound where the gate cannot read them.`
   );
   console.log(
-    `Checked ${labelInName.names} name(s) of catalog keys set beside the catalog keys their control shows across ` +
+    `Checked ${labelInName.names} name(s) of catalog keys set beside the catalog keys their control shows, ` +
+      `${labelInName.pointers} of them given by a literal aria-labelledby and read where it points, across ` +
       `${sources.length} template(s), ${labelInName.pairs} pair(s) of a name's key and a shown key that can show together, ` +
       `each in ${Object.keys(catalogs).join(', ')}: ${new Set(labelInName.unheld.map(({ site }) => site)).size} name(s) do not hold the words their control shows ` +
       `in some language, ${LABEL_IN_NAME_FROZEN.reduce((sum, row) => sum + row.count, 0)} hit(s) frozen by name, ` +
@@ -4800,7 +5058,7 @@ function run() {
     if (labelInNameFindings.length > 0) {
       const names = new Set(labelInNameFindings.map(({ site }) => site)).size;
       console.error(`\n${names} name(s) do not hold the words their control shows, in some language:\n`);
-      for (const line of labelInNameLines(labelInNameFindings)) console.error(line);
+      for (const line of labelInNameLines(labelInNameFindings, Object.keys(catalogs))) console.error(line);
       console.error(
         `A voice user reaches a control by saying the words it shows, and a name\n` +
           `that does not hold them whole, as words, does not answer: "Retry" reaches\n` +
@@ -4809,8 +5067,12 @@ function run() {
           `its own, so a sentence that splits the shown words round its item fails in\n` +
           `that language only: tc's household Remove reads 移除 {{name}}, which keeps\n` +
           `移除 whole. Placeholders stand in both sentences as written, and a trailing\n` +
-          `ellipsis is folded. A site that cannot be fixed in the same change is\n` +
-          `frozen in LABEL_IN_NAME_FROZEN with its reason (ADR 0145).\n` +
+          `ellipsis is folded. An aria-labelledby names its control with the words\n` +
+          `of the elements it points at, joined by a space, so it points at the words\n` +
+          `the control shows, as the accessibility settings' switches point at the\n` +
+          `span in their own label; a hint describes, through aria-describedby. A\n` +
+          `site that cannot be fixed in the same change is frozen in\n` +
+          `LABEL_IN_NAME_FROZEN with its reason (ADR 0145).\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -4853,7 +5115,8 @@ function run() {
       `button toggle and chip is named in every state of its blocks, and every ` +
       `slider on each of its thumbs, or is frozen by name, every single-choice ` +
       `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
-      `name of catalog keys holds the catalog words its control shows, in en, ja and tc, or is frozen by name.`
+      `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
+      `shows, in en, ja and tc, or is frozen by name.`
   );
 }
 
@@ -9264,11 +9527,11 @@ function selfTest() {
     ]
   );
   check(
-    'every frozen label-in-name row names its file, its name\'s key, a count of hits and why',
+    'every frozen label-in-name row names its file, its name\'s keys, a pointer\'s joined by " + ", a count of hits and why',
     LABEL_IN_NAME_FROZEN.filter(
       (r) =>
         !/^src\/app\/.+\.(html|ts)$/.test(r.file) ||
-        !/^[\w-]+(?:\.[\w-]+)*$/.test(r.key ?? '') ||
+        !/^[\w-]+(?:\.[\w-]+)*(?: \+ [\w-]+(?:\.[\w-]+)*)*$/.test(r.key ?? '') ||
         !(Number.isInteger(r.count) && r.count > 0) ||
         !r.why
     ),
@@ -9419,6 +9682,435 @@ function selfTest() {
       return Array.from(body.matchAll(/['"]?(\w+)['"]?\s*:\s*['"]([^'"]+)['"]/g), ([, locale, tag]) => [locale, tag]).sort();
     })(),
     Object.entries(INTL_LOCALES).sort()
+  );
+  const POINTER_ROWS = {
+    'settings.highContrast': ['High contrast', 'ハイコントラスト', '高對比'],
+    'settings.highContrastHint': [
+      'Increases the contrast between text and backgrounds throughout the app.',
+      'アプリ全体でテキストと背景のコントラストを高めます。',
+      '提高整個應用程式中文字與背景的對比度。',
+    ],
+    'k.keep': ['Keep the original', '元のファイルを残す', '保留原始檔案'],
+    'k.keepHint': ['The photo stays on this device.', '写真はこの端末に残ります。', '照片會保留在此裝置上。'],
+    'd.delete': ['Delete', '削除', '刪除'],
+    'd.deleteHint': ['This cannot be undone.', '元に戻せません。', '此動作無法復原。'],
+  };
+  /**
+   * The accessibility settings' high contrast switch as its template writes
+   * it, its `aria-labelledby` pointing at `target`: the switch's opening tag
+   * on line 2, the pointer on line 4, the span inside its label on line 7 and
+   * the hint beside it on line 9.
+   */
+  const switchPointingAt = (target) =>
+    '<div class="setting-row">\n' +
+    '  <mat-slide-toggle\n' +
+    '    [checked]="highContrast()"\n' +
+    `    aria-labelledby="${target}"\n` +
+    '    aria-describedby="high-contrast-hint"\n' +
+    '  >\n' +
+    `    <span id="high-contrast-label">{{ 'settings.highContrast' | translate }}</span>\n` +
+    '  </mat-slide-toggle>\n' +
+    `  <p class="setting-hint" id="high-contrast-hint">{{ 'settings.highContrastHint' | translate }}</p>\n` +
+    '</div>';
+  /** The eleventh rule's reads over `source`, each `{ line, ids }`, `ids` absent where an aria-label names the control. */
+  const pointerReads = (source, rows) =>
+    readLabelInName(source, catalogsOf(rows)).map(({ line, ids }) => ({ line, ids }));
+  check(
+    'a switch that shows its words and points aria-labelledby at its hint fails',
+    labelHits(switchPointingAt('high-contrast-hint'), POINTER_ROWS),
+    [
+      '4 en settings.highContrastHint settings.highContrast',
+      '4 ja settings.highContrastHint settings.highContrast',
+      '4 tc settings.highContrastHint settings.highContrast',
+    ]
+  );
+  check(
+    'a checkbox that shows its words and points aria-labelledby at its hint fails',
+    labelHits(
+      `<mat-checkbox aria-labelledby="keep-hint">{{ 'k.keep' | translate }}</mat-checkbox>\n` +
+        `<p id="keep-hint">{{ 'k.keepHint' | translate }}</p>`,
+      POINTER_ROWS
+    ),
+    ['1 en k.keepHint k.keep', '1 ja k.keepHint k.keep', '1 tc k.keepHint k.keep']
+  );
+  check(
+    'a button that shows its words and points aria-labelledby at its hint fails',
+    labelHits(
+      `<button type="button" aria-labelledby="delete-hint">{{ 'd.delete' | translate }}</button>\n` +
+        `<p id="delete-hint">{{ 'd.deleteHint' | translate }}</p>`,
+      POINTER_ROWS
+    ),
+    ['1 en d.deleteHint d.delete', '1 ja d.deleteHint d.delete', '1 tc d.deleteHint d.delete']
+  );
+  check(
+    'a pointer\'s hit names the ids it points at and, in each language, the shown words its name lacks, the whole run where each word is there apart, and a mark at the edges folded',
+    [
+      scanLabelInName(switchPointingAt('high-contrast-hint'), catalogsOf(POINTER_ROWS)),
+      scanLabelInName(
+        `<button aria-labelledby="split-label">{{ 'settings.highContrast' | translate }}</button>\n` +
+          `<span id="split-label">{{ 'x.split' | translate }}</span>`,
+        catalogsOf({ ...POINTER_ROWS, 'x.split': ['Contrast: high', 'ハイコントラスト', '高對比'] })
+      ),
+      scanLabelInName(
+        `<button aria-labelledby="hint">{{ 'x.colon' | translate }}</button>\n` +
+          `<p id="hint">{{ 'settings.highContrastHint' | translate }}</p>`,
+        catalogsOf({ ...POINTER_ROWS, 'x.colon': ['High contrast:', 'ハイコントラスト：', '高對比：'] })
+      ),
+    ].map((hits) => hits.map(({ locale, ids, missing }) => ({ locale, ids, missing }))),
+    [
+      [
+        { locale: 'en', ids: ['high-contrast-hint'], missing: ['High'] },
+        { locale: 'ja', ids: ['high-contrast-hint'], missing: ['ハイコントラスト'] },
+        { locale: 'tc', ids: ['high-contrast-hint'], missing: ['高對比'] },
+      ],
+      [{ locale: 'en', ids: ['split-label'], missing: ['High contrast'] }],
+      [
+        { locale: 'en', ids: ['hint'], missing: ['High'] },
+        { locale: 'ja', ids: ['hint'], missing: ['ハイコントラスト'] },
+        { locale: 'tc', ids: ['hint'], missing: ['高對比'] },
+      ],
+    ]
+  );
+  check(
+    'the accessibility settings\' switch is read where its aria-labelledby points, a span inside its own label, which holds its words',
+    readLabelInName(switchPointingAt('high-contrast-label'), catalogsOf(POINTER_ROWS)).map(
+      ({ line, ids, labels, shown, pairs, hits }) => ({ line, ids, labels, shown, pairs, hits })
+    ),
+    [
+      {
+        line: 2,
+        ids: ['high-contrast-label'],
+        labels: ['settings.highContrast'],
+        shown: ['settings.highContrast'],
+        pairs: 1,
+        hits: [],
+      },
+    ]
+  );
+  const TOGETHER_ROWS = {
+    'b.name': ['Groceries', '食料品', '日用品'],
+    'b.alerts': ['alerts', '通知', '提醒'],
+    'r.remindDaily': ['Remind me daily', '毎日', '每日'],
+    'r.remind': ['Remind me', '毎日', '每日'],
+    'r.daily': ['daily', '通知する', '提醒我'],
+  };
+  check(
+    'a pointer at two ids whose words together hold the shown words passes: two keys, one in each, and one sentence across both',
+    [
+      `<span id="budget-name">{{ 'b.name' | translate }}</span>\n<span id="budget-alerts">{{ 'b.alerts' | translate }}</span>\n` +
+        `<mat-checkbox aria-labelledby="budget-name budget-alerts">{{ 'b.name' | translate }} {{ 'b.alerts' | translate }}</mat-checkbox>`,
+      `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+    ].map((source) =>
+      readLabelInName(source, catalogsOf(TOGETHER_ROWS)).map(({ line, ids, labels, pairs, hits }) => ({
+        line,
+        ids,
+        labels,
+        pairs,
+        hits,
+      }))
+    ),
+    [
+      [{ line: 3, ids: ['budget-name', 'budget-alerts'], labels: ['b.name', 'b.alerts'], pairs: 2, hits: [] }],
+      [{ line: 3, ids: ['remind-label', 'remind-when'], labels: ['r.remind', 'r.daily'], pairs: 1, hits: [] }],
+    ]
+  );
+  check(
+    'a plural among the keys two ids point at is read by category, and a key that lacks the category is read there as its other: {{count}} row and deleted hold the {{count}} row deleted the checkbox shows in the one form',
+    (() => {
+      const rows = {
+        'q.rows': { one: '{{count}} row', other: '{{count}} rows' },
+        'q.when': { other: 'deleted' },
+        'q.shown': { one: '{{count}} row deleted', other: '{{count}} rows deleted' },
+      };
+      return readLabelInName(
+        `<span id="n">{{ 'q.rows' | translate: { count: n } }}</span>\n<span id="w">{{ 'q.when' | translate: { count: n } }}</span>\n` +
+          `<mat-checkbox aria-labelledby="n w">{{ 'q.shown' | translate: { count: n } }}</mat-checkbox>`,
+        catalogsOf(Object.fromEntries(Object.entries(rows).map(([key, value]) => [key, [value, value, value]])))
+      ).map(({ line, ids, pairs, hits }) => ({ line, ids, pairs, hits: hits.map(({ locale, reads }) => `${locale} ${reads}`) }));
+    })(),
+    [{ line: 3, ids: ['n', 'w'], pairs: 1, hits: [] }]
+  );
+  check(
+    'two ids are joined by a space, as a browser joins them, which splits words a language writes without one: ja 毎日 and 通知する do not hold 毎日通知する',
+    labelHits(
+      `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+      { ...TOGETHER_ROWS, 'r.remindDaily': ['Remind me daily', '毎日通知する', '每日'] }
+    ),
+    ['3 ja r.remind + r.daily r.remindDaily']
+  );
+  check(
+    'the keys one element an aria-labelledby points at shows are read joined by a space whatever stands between them, a limit: ja 毎日 and 通知する written with nothing between, which render 毎日通知する, fail as they do written apart',
+    ['', ' '].map((between) =>
+      labelHits(
+        `<span id="rl">{{ 'r.remind' | translate }}${between}{{ 'r.daily' | translate }}</span>\n` +
+          `<mat-slide-toggle aria-labelledby="rl">{{ 'r.both' | translate }}</mat-slide-toggle>`,
+        { ...TOGETHER_ROWS, 'r.both': ['Remind me daily', '毎日通知する', '每日提醒我'] }
+      )
+    ),
+    [
+      ['2 ja r.remind + r.daily r.both', '2 tc r.remind + r.daily r.both'],
+      ['2 ja r.remind + r.daily r.both', '2 tc r.remind + r.daily r.both'],
+    ]
+  );
+  const WAY_ROWS = {
+    'n.daily': ['Daily', '毎日', '每日'],
+    'n.weekly': ['Weekly', '毎週', '每週'],
+    'n.digest': ['digest', 'ダイジェスト', '摘要'],
+    'p.save': ['Save', '保存', '儲存'],
+    'p.store': ['Store', '格納', '存放'],
+    'p.final': ['final', '確定版', '定稿'],
+    'p.draft': ['draft', '下書き', '草稿'],
+    'k.hi': ['High', 'ハイ', '高'],
+    'k.co': ['contrast', 'コントラスト', '對比'],
+    'k.hint': ['Sharper text', 'くっきりした文字', '更清晰的文字'],
+  };
+  /** The eleventh rule's reads over `source` and WAY_ROWS, each `{ line, labels, pairs, hits }`, a hit `line locale key shown`, sorted. */
+  const wayReads = (source) =>
+    readLabelInName(source, catalogsOf(WAY_ROWS)).map(({ line, labels, pairs, hits }) => ({
+      line,
+      labels,
+      pairs,
+      hits: hits.map((hit) => `${hit.line} ${hit.locale} ${hit.key} ${hit.shown}`).sort(),
+    }));
+  check(
+    'the keys one element an aria-labelledby points at shows are read together, in the order they stand: a span of High and contrast holds the two words its switch shows',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['k.hi', 'k.co'], pairs: 2, hits: [] }]
+  );
+  check(
+    'a key outside an @if and its @else where an aria-labelledby points is read with each in turn: High contrast holds the contrast its switch shows, High and the hint does not',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }} @if (x()) { {{ 'k.co' | translate }} } @else { {{ 'k.hint' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['k.hi', 'k.co', 'k.hint'],
+        pairs: 2,
+        hits: ['2 en k.hi + k.hint k.co', '2 ja k.hi + k.hint k.co', '2 tc k.hi + k.hint k.co'],
+      },
+    ]
+  );
+  check(
+    'a key under an @if with no @else where an aria-labelledby points is read where it renders and where it does not, beside its element\'s other keys or as all one of two ids shows: named Daily alone, the switch lacks the digest it shows',
+    [
+      `<span id="t">{{ 'n.daily' | translate }} @if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.daily' | translate }} {{ 'n.digest' | translate }}</mat-slide-toggle>`,
+      `<span id="when">{{ 'n.daily' | translate }}</span>\n<span id="what">@if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="when what">{{ 'n.daily' | translate }} {{ 'n.digest' | translate }}</mat-slide-toggle>`,
+    ].map((source) => wayReads(source).flatMap(({ hits }) => hits)),
+    [
+      ['2 en n.daily n.digest', '2 ja n.daily n.digest', '2 tc n.daily n.digest'],
+      ['3 en n.daily n.digest', '3 ja n.daily n.digest', '3 tc n.daily n.digest'],
+    ]
+  );
+  check(
+    'an element an aria-labelledby points at that shows no key while its @if fails names nothing there, and the switch is named by its own words: read only while b() holds',
+    wayReads(
+      `<span id="t">@if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.digest' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['n.digest'], pairs: 1, hits: [] }]
+  );
+  check(
+    'two @if and @else chains where an aria-labelledby points are read in each combination: named Store draft when both fail, the button lacks the Save it shows while d() fails',
+    wayReads(
+      `<span id="t">@if (c()) { {{ 'p.save' | translate }} } @else { {{ 'p.store' | translate }} } @if (d()) { {{ 'p.final' | translate }} } @else { {{ 'p.draft' | translate }} }</span>\n` +
+        `<button type="button" aria-labelledby="t">@if (!d()) { {{ 'p.save' | translate }} }</button>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['p.save', 'p.final', 'p.draft', 'p.store'],
+        pairs: 2,
+        hits: ['2 en p.store + p.draft p.save', '2 ja p.store + p.draft p.save', '2 tc p.store + p.draft p.save'],
+      },
+    ]
+  );
+  check(
+    'an @if whose condition holds an && and its @else, where an aria-labelledby points, are read in turn: named Save while both hold, the button lacks the Store it shows',
+    wayReads(
+      `<span id="t">@if (a() && b()) { {{ 'p.save' | translate }} } @else { {{ 'p.store' | translate }} }</span>\n` +
+        `<button type="button" aria-labelledby="t">{{ 'p.store' | translate }}</button>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['p.save', 'p.store'],
+        pairs: 2,
+        hits: ['2 en p.save p.store', '2 ja p.save p.store', '2 tc p.save p.store'],
+      },
+    ]
+  );
+  check(
+    'two @ifs that exclude each other where an aria-labelledby points are never read together: named Weekly in the week, the switch lacks the Daily it shows',
+    wayReads(
+      `<span id="t">@if (s() === 'day') { {{ 'n.daily' | translate }} } @if (s() === 'week') { {{ 'n.weekly' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.daily' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['n.daily', 'n.weekly'],
+        pairs: 2,
+        hits: ['2 en n.weekly n.daily', '2 ja n.weekly n.daily', '2 tc n.weekly n.daily'],
+      },
+    ]
+  );
+  check(
+    'two elements an aria-labelledby points at that never render at once are read in turn, each alone: named Sharper text while x() fails, the switch lacks the contrast it shows',
+    wayReads(
+      `<span id="on">@if (x()) { {{ 'k.co' | translate }} }</span>\n<span id="off">@if (!x()) { {{ 'k.hint' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="on off">{{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 3,
+        labels: ['k.co', 'k.hint'],
+        pairs: 2,
+        hits: ['3 en k.hint k.co', '3 ja k.hint k.co', '3 tc k.hint k.co'],
+      },
+    ]
+  );
+  check(
+    'a control that projects nothing is not read, its aria-labelledby its whole name: the auto-sync switch, beside a switch that is read',
+    pointerReads(
+      `<span id="auto-sync-label">{{ 'a.autoSync' | translate }}</span>\n` +
+        `<mat-slide-toggle [checked]="autoSync()" aria-labelledby="auto-sync-label" color="primary">\n</mat-slide-toggle>\n` +
+        switchPointingAt('high-contrast-label'),
+      { ...POINTER_ROWS, 'a.autoSync': ['Auto-sync when online', 'オンライン時に自動同期', '連線時自動同步'] }
+    ),
+    [{ line: 5, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an aria-labelledby that is interpolated or bound, or names an id the template does not declare, is not read, beside one that is; the seventh rule fails the undeclared id',
+    (() => {
+      const source = [
+        `<mat-slide-toggle aria-labelledby="hint-{{ id }}">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="hint-{{ id }}">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle [aria-labelledby]="hintId">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<button [attr.aria-labelledby]="'high-contrast-hint'">{{ 'settings.highContrast' | translate }}</button>`,
+        `<mat-checkbox aria-labelledby="nowhere-hint">{{ 'settings.highContrast' | translate }}</mat-checkbox>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n');
+      return [pointerReads(source, POINTER_ROWS), scanDanglingIds(source).map(({ line, id }) => `${line} ${id}`)];
+    })(),
+    [[{ line: 7, ids: ['high-contrast-label'] }], ['5 nowhere-hint']]
+  );
+  check(
+    'an aria-labelledby is not read where it names an id two elements declare, an element a literal aria-hidden hides on itself or around it, or one that shows no catalog key, alone or beside one that does, nor beside another spelling of it, nor on a chip, beside a switch that is',
+    pointerReads(
+      [
+        `<p id="twice">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<span id="twice">{{ 'settings.highContrast' | translate }}</span>`,
+        `<mat-slide-toggle aria-labelledby="twice">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="hidden-hint" aria-hidden="true">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="hidden-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<div aria-hidden="true"><p id="hidden-within">{{ 'settings.highContrastHint' | translate }}</p></div>`,
+        `<mat-slide-toggle aria-labelledby="hidden-within">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="words-hint">Increases the contrast</p>`,
+        `<p id="key-hint">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="words-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<mat-slide-toggle aria-labelledby="words-hint key-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<button type="button" aria-labelledby="key-hint" [attr.aria-labelledby]="hintId">{{ 'settings.highContrast' | translate }}</button>`,
+        `<mat-chip-option aria-labelledby="key-hint">{{ 'settings.highContrast' | translate }}</mat-chip-option>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      POINTER_ROWS
+    ),
+    [{ line: 15, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an id an element with no content declares counts, so one an input and a paragraph both declare is not read, and an element inside an ng-template, or the template itself, renders where an outlet stamps it, if anywhere, so an aria-labelledby that points there is not read, beside a switch that is',
+    pointerReads(
+      [
+        `<input id="twice" /><p id="twice">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="twice">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="again">{{ 'settings.highContrastHint' | translate }}</p><input id="again">`,
+        `<mat-slide-toggle aria-labelledby="again">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<input id="field" />`,
+        `<mat-slide-toggle aria-labelledby="field">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<ng-template #tpl><p id="stamped">{{ 'settings.highContrastHint' | translate }}</p></ng-template>`,
+        `<mat-slide-toggle aria-labelledby="stamped">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<ng-template id="template">{{ 'settings.highContrastHint' | translate }}</ng-template>`,
+        `<mat-slide-toggle aria-labelledby="template">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      POINTER_ROWS
+    ),
+    [{ line: 12, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an element an aria-labelledby points at holds in the name the words a class hides from sight inside it, as a browser reads them: High with contrast hidden from sight holds the High contrast its switch shows',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }}<span class="cdk-visually-hidden"> {{ 'k.co' | translate }}</span></span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['k.hi', 'k.co'], pairs: 2, hits: [] }]
+  );
+  check(
+    'a single-choice group and a slider\'s thumb are not read where their aria-labelledby points, since neither shows words of its own, beside a switch that is',
+    pointerReads(
+      [
+        `<span id="scale-label">{{ 'f.scale' | translate }}</span>`,
+        `<mat-button-toggle-group aria-labelledby="scale-label">`,
+        `  <mat-button-toggle value="s">{{ 'f.small' | translate }}</mat-button-toggle>`,
+        `</mat-button-toggle-group>`,
+        `<mat-radio-group aria-labelledby="scale-label">`,
+        `  <mat-radio-button value="s">{{ 'f.small' | translate }}</mat-radio-button>`,
+        `</mat-radio-group>`,
+        `<div role="radiogroup" aria-labelledby="scale-label">{{ 'f.small' | translate }}</div>`,
+        `<mat-slider><input matSliderThumb aria-labelledby="scale-label" /></mat-slider>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      { ...POINTER_ROWS, 'f.scale': ['Text size', '文字サイズ', '文字大小'], 'f.small': ['Small', '小', '小'] }
+    ),
+    [{ line: 11, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'a pointer\'s hit that fails in every language asks for its aria-labelledby to point at the words its control shows, and one that fails in fewer asks for that language\'s keys to hold them, joined by a space where it names more than one',
+    [
+      [switchPointingAt('high-contrast-hint'), POINTER_ROWS],
+      [
+        `<button aria-labelledby="split-label">{{ 'settings.highContrast' | translate }}</button>\n` +
+          `<span id="split-label">{{ 'x.split' | translate }}</span>`,
+        { ...POINTER_ROWS, 'x.split': ['Contrast: high', 'ハイコントラスト', '高對比'] },
+      ],
+      [
+        `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+          `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+        { ...TOGETHER_ROWS, 'r.remindDaily': ['Remind me daily', '毎日通知する', '每日'] },
+      ],
+    ].map(([source, rows]) =>
+      labelInNameLines(
+        scanLabelInName(source, catalogsOf(rows)).map((hit) => ({ ...hit, site: `${FROZEN_FILE}:${hit.line}` })),
+        ['en', 'ja', 'tc']
+      )
+    ),
+    [
+      [
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][0]}" in en ('settings.highContrastHint'), beside 'settings.highContrast' showing "High contrast": it lacks "High"`,
+        `    → point aria-labelledby at the element that shows "High contrast", and a hint at aria-describedby\n`,
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][1]}" in ja ('settings.highContrastHint'), beside 'settings.highContrast' showing "ハイコントラスト": it lacks "ハイコントラスト"`,
+        `    → point aria-labelledby at the element that shows "ハイコントラスト", and a hint at aria-describedby\n`,
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][2]}" in tc ('settings.highContrastHint'), beside 'settings.highContrast' showing "高對比": it lacks "高對比"`,
+        `    → point aria-labelledby at the element that shows "高對比", and a hint at aria-describedby\n`,
+      ],
+      [
+        `  ${FROZEN_FILE}:1  <button> aria-labelledby="split-label" reads "Contrast: high" in en ('x.split'), beside 'settings.highContrast' showing "High contrast": it lacks "High contrast"`,
+        `    → reword 'x.split' in en.json so that it holds "High contrast" whole, as words\n`,
+      ],
+      [
+        `  ${FROZEN_FILE}:3  <mat-slide-toggle> aria-labelledby="remind-label remind-when" reads "毎日 通知する" in ja ('r.remind + r.daily'), beside 'r.remindDaily' showing "毎日通知する": it lacks "毎日通知する"`,
+        `    → reword 'r.remind' and 'r.daily' in ja.json so that, joined by a space, they hold "毎日通知する" whole, as words\n`,
+      ],
+    ]
   );
 
   const failed = cases.filter((c) => !c.ok);
