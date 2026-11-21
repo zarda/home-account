@@ -247,21 +247,20 @@
  *     several lines, and its fix has a hint of its own: keep the visible
  *     words, add the item, in an `aria-label` whose sentence holds them, so a
  *     speech user can say what they see (WCAG 2.5.3).
- *   - **Two text-named controls are exempt.** One inside a `<mat-menu>`: its
+ *   - **A text-named control inside a `<mat-menu>` is exempt.** Its
  *     panel is open only for the one trigger that opened it, and that trigger
  *     is already held to name its item, by the fourth rule and this one. That
  *     holds for a menu stamped once per item, and not for a control a repeat
  *     inside the menu stamps: its copies share the one open panel under one
  *     name, so it is read. A control named by its `aria-label` is read inside
  *     a menu as anywhere.
- *     And one with a bound `aria-describedby` (`[attr.aria-describedby]`,
- *     `[aria-describedby]`, or a literal that interpolates,
- *     `aria-describedby="{{ r.hintId }}"`): the household's six buttons are
- *     named by what they do and described by their item. That second
- *     exemption is a Known gap, not a pattern to copy: a description is read
- *     after the name, after a pause or not at all, and a name that holds the
- *     item is still the better fix. A literal `aria-describedby` with no
- *     interpolation points every copy at one element, so it exempts nothing.
+ *   - **A description names no item.** An `aria-describedby` exempts no
+ *     control, in any spelling, bound, interpolated or literal, whether each
+ *     copy points at its own element or every copy at one: a description is
+ *     read after the name, after a pause or not at all, so the item goes into
+ *     the name, beside the words the control shows. The household's six
+ *     buttons had the other shape, named by what they do and described by
+ *     their item.
  *   - **"Once per item" is read two ways, as the fourth rule reads it.**
  *     Inside the template, an `@for` block or an element under a repeating
  *     structural directive. Across templates, a component another template
@@ -322,13 +321,10 @@
  * from `aria-labelledby`; text whose bare keys sit beside a component or an
  * element a binding or an outlet fills, whose words this template does not
  * hold, or beside an `<img>` whose alt is bound to a constant that is no bare
- * key, all read as adding to the name; the
+ * key, all read as adding to the name; and the
  * text a toggle or a chip projects when an `[attr.aria-label]` sits on its
  * host, which names nothing inside and keeps the text pass away, and a bare
- * key in that `[attr.aria-label]`, read as its label; and whether a bound
- * `aria-describedby` points each copy at its own element, so one bound to a
- * constant (`[attr.aria-describedby]="hintId"`) points every copy at one and
- * still exempts its control, as one that reads the item does.
+ * key in that `[attr.aria-label]`, read as its label.
  *
  * A seventh rule keeps a reference from pointing at nothing. `aria-labelledby`,
  * `aria-describedby`, `aria-controls`, `aria-owns` and a label's `for` name
@@ -1360,21 +1356,6 @@ const TEXT_NAMED_TAGS = new Set([
   'mat-button-toggle', 'mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row',
 ]);
 
-/** An `aria-describedby` bound to an expression, which can name each copy's own item. */
-const BOUND_DESCRIBEDBY = new Set(['[attr.aria-describedby]', '[aria-describedby]']);
-
-/**
- * True when a tag's `aria-describedby` is bound: in brackets, or a literal
- * that interpolates (`aria-describedby="{{ r.hintId }}"`), which Angular binds
- * the same way, as bareKeyLabel reads an interpolated `aria-label`. Whether
- * the expression gives each copy its own element is not read.
- */
-const describedByBound = (attrs) =>
-  attributesOf(attrs).some(
-    ({ name, value }) =>
-      value !== undefined && (BOUND_DESCRIBEDBY.has(name) || (name === 'aria-describedby' && value.includes('{{')))
-  );
-
 /** A literal `aria-hidden="true"` among a tag's attributes, read as an attribute and never inside another's value. */
 const literallyHidden = (attrs) =>
   attributesOf(attrs).some(({ name, value }) => name === 'aria-hidden' && value === 'true');
@@ -1389,7 +1370,7 @@ const BOUND_HIDDEN = new Set(['[attr.aria-hidden]', '[aria-hidden]', 'bind-attr.
  * True when a tag's `aria-hidden` is bound: in brackets or with `bind-`
  * (BOUND_HIDDEN), or a literal that interpolates
  * (`aria-hidden="{{ hidden() }}"`), which Angular binds the same way, as
- * describedByBound reads `aria-describedby`. Which states the expression
+ * bareKeyLabel reads an interpolated `aria-label`. Which states the expression
  * hides the element in is not read, a constant `"true"` included.
  */
 const hiddenWhenBound = (attrs) =>
@@ -1500,11 +1481,10 @@ function ownTextKey(runs) {
  * literal `aria-hidden="true"`, with BESIDE_THE_TEXT where a component, an
  * element a binding or an outlet fills, or an `<img>` whose alt is not
  * constant adds to the name (addsToName), so that a bare key beside one is
- * not read as bare. A control with a bound
- * `aria-describedby` (describedByBound) is left out, the household's "named
- * by what it does, described by its item" (a Known gap, see the header). The
- * other exemption, a control inside a `<mat-menu>`, is readHeldApart's, which
- * knows from walkTemplate whether a repeat inside the menu stamps it.
+ * not read as bare. An `aria-describedby`, bound or literal, exempts
+ * nothing, since a description is no part of the name. The one exemption,
+ * a control inside a `<mat-menu>`, is readHeldApart's, which knows from
+ * walkTemplate whether a repeat inside the menu stamps it.
  *
  * Each `<mat-label>` is read the same way, by its own offset, since its text
  * names the field it labels (readFieldLabels).
@@ -1546,7 +1526,7 @@ function readOwnTexts(source) {
     if (selfClosing) continue;
     const textNamed =
       name === 'mat-label' ||
-      ((TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs)) && !thumbNamed(attrs) && !describedByBound(attrs));
+      ((TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs)) && !thumbNamed(attrs));
     open.push({
       name,
       hidden: name === 'mat-icon' || literallyHidden(attrs),
@@ -5727,11 +5707,33 @@ function selfTest() {
     [{ line: 2, tag: 'button', key: 'common.save', via: 'text' }]
   );
   check(
-    'a literal aria-describedby names one element for every copy, so it exempts nothing',
+    'a literal aria-describedby exempts nothing, and points every copy at one element',
     itemlessLines(
       "@for (r of rows; track r.id) {\n  <button aria-describedby=\"row-hint\">{{ 'common.remove' | translate }}</button>\n}\n" +
         '<p id="row-hint">x</p>'
     ),
+    [2]
+  );
+  check(
+    'a bound aria-describedby exempts nothing, the household\'s Remove as it stood and the [aria-describedby] spelling: ' +
+      'a description is read after the name, after a pause or not at all',
+    [
+      itemlessLines(
+        '@for (view of members(); track view.uid) {\n  <span [id]="view.nameId">{{ view.name }}</span>\n' +
+          "  <button mat-stroked-button [attr.aria-describedby]=\"view.nameId\">\n    {{ 'household.members.remove' | translate }}\n  </button>\n}"
+      ),
+      itemlessLines("@for (r of rows; track r.id) {\n  <button [aria-describedby]=\"r.hintId\">{{ 'common.remove' | translate }}</button>\n}"),
+    ],
+    [[3], [2]]
+  );
+  check(
+    'an interpolated literal aria-describedby exempts nothing, though each copy points at its own element',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button aria-describedby=\"{{ r.hintId }}\">{{ 'common.remove' | translate }}</button>\n}"),
+    [2]
+  );
+  check(
+    'a bound aria-describedby that reads a constant exempts nothing, and points every copy at one element',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button [attr.aria-describedby]=\"hintId\">{{ 'common.remove' | translate }}</button>\n}"),
     [2]
   );
   const CONTRIBUTE =
@@ -5917,27 +5919,6 @@ function selfTest() {
     itemlessLines(
       MENU_OF("<button mat-menu-item (click)=\"edit(c)\">\n      <mat-icon>edit</mat-icon>\n      {{ 'common.edit' | translate }}\n    </button>")
     ),
-    []
-  );
-  check(
-    'a text-named control with a bound aria-describedby is exempt, the household\'s Remove',
-    [
-      itemlessLines(
-        '@for (view of members(); track view.uid) {\n  <span [id]="view.nameId">{{ view.name }}</span>\n' +
-          "  <button mat-stroked-button [attr.aria-describedby]=\"view.nameId\">\n    {{ 'household.members.remove' | translate }}\n  </button>\n}"
-      ),
-      itemlessLines("@for (r of rows; track r.id) {\n  <button [aria-describedby]=\"r.hintId\">{{ 'common.remove' | translate }}</button>\n}"),
-    ],
-    [[], []]
-  );
-  check(
-    'an interpolated literal aria-describedby is bound, each copy pointing at its own element',
-    itemlessLines("@for (r of rows; track r.id) {\n  <button aria-describedby=\"{{ r.hintId }}\">{{ 'common.remove' | translate }}</button>\n}"),
-    []
-  );
-  check(
-    'a bound aria-describedby exempts its control whatever it reads, a constant too: the header lists it as unseen',
-    itemlessLines("@for (r of rows; track r.id) {\n  <button [attr.aria-describedby]=\"hintId\">{{ 'common.remove' | translate }}</button>\n}"),
     []
   );
   check(
