@@ -254,16 +254,20 @@
  *     matches it, and the insights card's Refresh is one button on the page.
  *     An `@case` under an `@switch` whose subject is the nearest `@for`'s item
  *     lifts that `@for`, inside the template and across it. What two or
- *     more of the switch's cases reach still repeats, whether a component's
- *     selector or a control under one bare key, and whether a case writes it
+ *     more cases lifting one `@for` reach still repeats, in one switch on
+ *     its item or in two, whether a component's selector or a control under
+ *     one bare key, by its label or by its text, and whether a case writes it
  *     or reaches it through a component it stamps, at any depth: every card
  *     that reaches one of those cases renders a copy, so the page holds one
  *     copy per such card. The card menu is a selector the cases write, into
  *     all five cards; the empty state is one they reach, through four of the
- *     cards they stamp. The tally is per switch and per selector or key, a
+ *     cards they stamp. The tally is per `@for` and per selector or key, a
  *     ternary's every branch counting as its key, so a card whose ternary
  *     holds a key another card gives plainly reads that key too
- *     (heldApartAcross). An `@default`, an `@switch` on something the item
+ *     (heldApartAcross). Each control or stamp counts only its innermost case
+ *     that lifts a given `@for` (innermostCases): a case nested in another on
+ *     the same item renders for that one item too, and counting both would
+ *     read one copy as two. An `@default`, an `@switch` on something the item
  *     holds (`c.kind`) and an outer `@for` around the switch's own still
  *     repeat. The fourth rule reads every `@for` as repeating, as before.
  *   - **A menu trigger the fourth rule reports is reported there**, once.
@@ -276,10 +280,8 @@
  *
  * What it cannot see: a name built in TypeScript; a ternary with a branch
  * that is not a quoted key; a component stamped through an outlet or a
- * dialog rather than by its selector, as the fourth rule cannot; a selector
- * or key that two switches on the same item each
- * reach in one case, since the tally counts the cases of one switch; an item
- * the list holds twice, whose `@case` then renders twice; a name that comes
+ * dialog rather than by its selector, as the fourth rule cannot; an item the
+ * list holds twice, whose `@case` then renders twice; a name that comes
  * from `aria-labelledby`; text that is more than one interpolation, such as a
  * bare key beside literal words or beside a second bare key, or whose one
  * bare key sits beside a component or an `<img>` that adds to the name; the
@@ -438,8 +440,9 @@
  *     template on `!m()` and `m()` are read as rendering together, which errs
  *     toward a hit; the tree has no such pair.
  *   - **Only what the sixth rule leaves.** A control stamped once per item,
- *     in its template or by another, or reached by two cases of one
- *     held-apart switch, is the sixth rule's and is reported there, once;
+ *     in its template or by another, or reached by two held-apart cases
+ *     lifting one `@for`, in one switch or two, is the sixth rule's and is
+ *     reported there, once;
  *     so is every control of a repeated component (readPerItem). A control
  *     rendered once beside a repeated one under its key is not a hit here:
  *     the repeated one's fix, a slot for its item, sets the two apart.
@@ -881,9 +884,9 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  *
  * With `casesApart`, an `@case` on the nearest `@for`'s own item holds that
  * `@for` apart (readBlocks), so an element under it is not repeated by it,
- * and `cases` lists each such `@case` around the element as
- * `{ switchAt, caseAt }`. Without it, `cases` is empty and every `@for`
- * repeats.
+ * and `cases` lists each such `@case` around the element, outermost first, as
+ * `{ switchAt, caseAt, forAt }`, `forAt` naming the `@for` it lifts by where
+ * its `@` sits. Without it, `cases` is empty and every `@for` repeats.
  *
  * `arms` is the element's arm ancestry, outermost first: each branch of a
  * conditional or a switch around it, as `{ chainAt, armAt }`, an `@if`'s
@@ -926,7 +929,7 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
       at: match.index,
       repeated: repeat || repeatAt >= 0,
       inTemplate: frames.some((frame) => frame.element === 'ng-template'),
-      cases: cases.map((frame) => ({ switchAt: frame.switchAt, caseAt: frame.at })),
+      cases: cases.map((frame) => ({ switchAt: frame.switchAt, caseAt: frame.at, forAt: frame.lifts.at })),
       arms: frames.map(armOf).filter((arm) => arm !== null),
       inMenu: menuAt >= 0,
       repeatedInMenu: menuAt >= 0 && (repeat || repeatAt > menuAt),
@@ -1354,18 +1357,33 @@ function selectorIndex(templates) {
 }
 
 /**
+ * Of the held-apart cases around a control or a stamp (walkTemplate's
+ * `cases`), the ones heldApartAcross counts: the innermost per `@for` they
+ * lift. A case nested in another on the same item renders for that one item
+ * too, so counting both would read one copy as two. The cases of one switch
+ * never nest in each other, so the innermost for a `@for` are those of the
+ * switch named last for it.
+ */
+function innermostCases(cases) {
+  const innermost = new Map(cases.map(({ forAt, switchAt }) => [forAt, switchAt]));
+  return cases.filter(({ forAt, switchAt }) => innermost.get(forAt) === switchAt);
+}
+
+/**
  * The one exception to the hold-apart. A held-apart `@case` reaches what it
  * writes and what every component it stamps reaches, to any depth: their
  * selectors, and the bare keys their controls are named by. A selector or key
- * that two or more cases of one switch reach renders once per item reaching
- * any of them, whichever template holds it, so it stays repeated. The tally is
- * per switch and per selector or key, a ternary's keys tallied each on its
- * own (keysOf), so a plain key in one case and a ternary holding it in another
+ * that two or more cases lifting one `@for` reach, in one switch on its item
+ * or in two, renders once per item reaching any of them, whichever template
+ * holds it, so it stays repeated. The tally is per `@for` and per selector or
+ * key, each control or stamp counting only its innermost case that lifts that
+ * `@for` (innermostCases), and a ternary's keys tallied each on its own
+ * (keysOf), so a plain key in one case and a ternary holding it in another
  * are one key reached twice. `templates` is a list of
  * `{ key, selector, source }`. Returns `{ selectors, keys, slots }`: the
  * selectors so reached; by template, the keys so reached that its own
- * controls carry; and, by the template holding the switch, each
- * `switchAt key` so reached, written in its cases or below them.
+ * controls carry; and, by the template holding the `@for`, each
+ * `forAt key` so reached, written in its cases or below them.
  */
 export function heldApartAcross(templates) {
   const bySelector = selectorIndex(templates);
@@ -1416,37 +1434,35 @@ export function heldApartAcross(templates) {
   };
   for (const { key } of templates) {
     const { controls, stamps } = reads.get(key);
-    // Per switch and per selector or key: the cases that reach it, and the
-    // templates below the cases whose controls carry the key.
     const tally = new Map();
-    const reached = (switchAt, caseAt, kind, id, holders = []) => {
-      const slot = `${switchAt} ${kind} ${id}`;
-      if (!tally.has(slot)) tally.set(slot, { switchAt, kind, id, cases: new Set(), holders: new Set() });
+    const reached = (forAt, caseAt, kind, id, holders = []) => {
+      const slot = `${forAt} ${kind} ${id}`;
+      if (!tally.has(slot)) tally.set(slot, { forAt, kind, id, cases: new Set(), holders: new Set() });
       tally.get(slot).cases.add(caseAt);
       for (const holder of holders) tally.get(slot).holders.add(holder);
     };
     for (const control of controls) {
-      for (const { switchAt, caseAt } of control.cases) {
-        for (const label of keysOf(control.key)) reached(switchAt, caseAt, 'key', label);
+      for (const { forAt, caseAt } of innermostCases(control.cases)) {
+        for (const label of keysOf(control.key)) reached(forAt, caseAt, 'key', label);
       }
     }
     for (const stamp of stamps) {
-      for (const { switchAt, caseAt } of stamp.cases) {
-        reached(switchAt, caseAt, 'selector', stamp.name);
+      for (const { forAt, caseAt } of innermostCases(stamp.cases)) {
+        reached(forAt, caseAt, 'selector', stamp.name);
         for (const target of bySelector.get(stamp.name)) {
           const below = reachOf.get(target);
-          for (const selector of below.selectors) reached(switchAt, caseAt, 'selector', selector);
-          for (const [label, holders] of below.keys) reached(switchAt, caseAt, 'key', label, holders);
+          for (const selector of below.selectors) reached(forAt, caseAt, 'selector', selector);
+          for (const [label, holders] of below.keys) reached(forAt, caseAt, 'key', label, holders);
         }
       }
     }
-    for (const { switchAt, kind, id, cases, holders } of tally.values()) {
+    for (const { forAt, kind, id, cases, holders } of tally.values()) {
       if (cases.size < 2) continue;
       if (kind === 'selector') {
         selectors.add(id);
         continue;
       }
-      add(slots, key, `${switchAt} ${id}`);
+      add(slots, key, `${forAt} ${id}`);
       for (const holder of holders) add(keys, holder, id);
     }
   }
@@ -1457,16 +1473,16 @@ export function heldApartAcross(templates) {
  * Every control stamped once per item whose `aria-label` is one catalog key
  * with no parameters, or a ternary of such keys (see bareKeyLabel): inside a
  * repeat in this template, an `@case` on the `@for`'s own item held apart
- * (walkTemplate's `casesApart`) unless two or more cases of that switch reach
- * one of its keys, a ternary's every branch (heldApartAcross, keysOf), or
- * anywhere in it when `componentRepeated`
+ * (walkTemplate's `casesApart`) unless two or more cases lifting that `@for`,
+ * in one switch or two, reach one of its keys, a ternary's every branch
+ * (heldApartAcross, keysOf), or anywhere in it when `componentRepeated`
  * says another template stamps the component it belongs to once per item.
  * `across` is heldApartAcross's verdict for this template, read over every
- * template by the run: `keys`, the keys of its controls that two cases of a
- * switch elsewhere reach through what they stamp, and `slots`, each
- * `switchAt key` its own switches reach in two cases. Without it, this
- * template is read alone. A control with no `aria-label` is read by its own
- * text (readOwnTexts) and judged the same way. `line` is where a finding is
+ * template by the run: `keys`, the keys of its controls that two held-apart
+ * cases elsewhere reach through what they stamp, and `slots`, each
+ * `forAt key` that two cases lifting one of its own `@for`s reach. Without
+ * it, this template is read alone. A control with no `aria-label` is read by
+ * its own text (readOwnTexts) and judged the same way. `line` is where a finding is
  * reported: the label's own line for a control named by its label, the
  * opening tag's for one named by its text. A menu trigger the fourth rule
  * reports is left to it. Returns `{ line, tag, key, via }` for each, `via`
@@ -1491,7 +1507,7 @@ function readPerItem(source, componentRepeated, across) {
   };
   const reachedApart = (control) =>
     keysOf(control.key).some(
-      (key) => apart.keys.has(key) || control.cases.some(({ switchAt }) => apart.slots.has(`${switchAt} ${key}`))
+      (key) => apart.keys.has(key) || control.cases.some(({ forAt }) => apart.slots.has(`${forAt} ${key}`))
     );
   return controls.map((control) => ({
     ...control,
@@ -2106,11 +2122,11 @@ export function groupHint() {
  *
  * With `casesApart`, a selector under an `@case` on the `@for`'s own item is
  * stamped once (walkTemplate), as the dashboard stamps each of its cards,
- * unless two or more of that switch's cases reach it, written there or
- * stamped by what they stamp (heldApartAcross, or `apart` when the caller
- * has it): then it renders once per item that reaches any of them, as the
- * dashboard's card menu and empty state render once per card, and stays
- * repeated.
+ * unless two or more cases lifting that `@for` reach it, in one switch or in
+ * two, written there or stamped by what they stamp (heldApartAcross, or
+ * `apart` when the caller has it): then it renders once per item that
+ * reaches any of them, as the dashboard's card menu and empty state render
+ * once per card, and stays repeated.
  */
 export function repeatedTemplates(templates, { casesApart = false, apart = null } = {}) {
   const bySelector = selectorIndex(templates);
@@ -2125,8 +2141,6 @@ export function repeatedTemplates(templates, { casesApart = false, apart = null 
     );
     return { key, found };
   });
-  // A component two cases of one held-apart switch reach, written there or
-  // stamped by what they stamp, renders once per item reaching either.
   const reachedApart = casesApart ? (apart ?? heldApartAcross(templates)).selectors : new Set();
   const repeated = new Set(templates.filter(({ selector }) => reachedApart.has(selector)).map(({ key }) => key));
   let grew = true;
@@ -2152,7 +2166,7 @@ export function repeatedTemplates(templates, { casesApart = false, apart = null 
  * components another template stamps once per item, an `@case` on the
  * `@for`'s own item held apart (repeatedTemplates with `casesApart`), and
  * each template's controls scanned with its component's verdict and the keys
- * two cases of a held-apart switch reach in it (heldApartAcross,
+ * two held-apart cases lifting one `@for` reach in it (heldApartAcross,
  * scanItemlessLabels). `templates` is a list of
  * `{ key, selector, source, offset }`. Returns `{ hits, keys, apart }`: each
  * hit as `{ site, tag, key, via }`, `site` the template's key and the hit's
@@ -4333,6 +4347,39 @@ function selfTest() {
     itemlessLines(twoCases(DELETE, EDIT)),
     []
   );
+  const twoSwitches = (first, second) =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      ${first}\n    }\n  }\n` +
+    `  @switch (card) {\n    @case ('b') {\n      ${second}\n    }\n  }\n}`;
+  check(
+    'a bare key one case of each of two switches on the @for\'s own item writes still repeats, as two cases of one switch do',
+    itemlessLines(twoSwitches(DELETE, DELETE)),
+    [4, 9]
+  );
+  check(
+    'a selector one case of each of two switches on the @for\'s own item stamps still repeats',
+    repeatedKeys(
+      [
+        ['dashboard', 'app-dashboard', twoSwitches('<app-card-menu />', '<app-card-menu />')],
+        ['menu', 'app-card-menu', `<button [matMenuTriggerFor]="m" [attr.aria-label]="'dashboard.cardActions' | translate: { card: card() }">x</button>`],
+      ],
+      { casesApart: true }
+    ),
+    ['menu']
+  );
+  const nestedCases = (inside) =>
+    "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      @switch (card) {\n" +
+    `        @case ('a') {\n          ${inside}\n        }\n      }\n    }\n  }\n}`;
+  check(
+    'a bare key under two cases nested on the @for\'s own item renders once, its innermost case counted alone',
+    [
+      itemlessLines(nestedCases(DELETE)),
+      itemlessSites([
+        ['dashboard', 'app-dashboard', nestedCases('<app-a />')],
+        ['a', 'app-a', `<mat-card>\n  ${DELETE}\n</mat-card>`],
+      ]),
+    ],
+    [[], []]
+  );
 
   // --- the per-item rule across templates: what a held-apart case reaches through what it stamps ---
   const RETRY = '<button mat-icon-button [attr.aria-label]="\'common.retry\' | translate">x</button>';
@@ -4566,6 +4613,22 @@ function selfTest() {
     'a text-named control written in two cases of one lifted switch still repeats, as a label-named one does',
     itemlessLines(twoCases(RETRY_TEXT, RETRY_TEXT)),
     [4, 7]
+  );
+  check(
+    'a text-named pair across two switches on the @for\'s own item still repeats, one in a case of each',
+    itemlessLines(
+      twoSwitches("<button mat-button>{{ 'common.close' | translate }}</button>", "<button mat-button>{{ 'common.close' | translate }}</button>")
+    ),
+    [4, 9]
+  );
+  check(
+    'one bare key cases of two switches on the @for\'s own item reach through their cards is reported in each card, through the run\'s path',
+    itemlessSites([
+      ['dashboard', 'app-dashboard', twoSwitches('<app-a />', '<app-b />')],
+      ['a', 'app-a', `<mat-card>\n  ${RETRY}\n</mat-card>`],
+      ['b', 'app-b', `<mat-card>\n  ${RETRY_TEXT}\n</mat-card>`],
+    ]),
+    ['a:2', 'b:2']
   );
   // A ternary holding the key a plain control in another case is named by:
   // both cards read the key's words, one of them in one of two states.
@@ -5039,17 +5102,6 @@ function selfTest() {
     ),
     [5, 11]
   );
-  check(
-    'cases of two switches on the @for\'s own item, which the per-item tally counts apart, render on two cards at once',
-    (() => {
-      const source =
-        "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      " + SIBLING('common.close') +
-        "\n    }\n  }\n  @switch (card) {\n    @case ('b') {\n" +
-        "      <button [attr.aria-label]=\"(x ? 'common.close' : 'common.open') | translate\">x</button>\n    }\n  }\n}";
-      return [siblingLines(source), itemlessLines(source)];
-    })(),
-    [[4, 9], []]
-  );
 
   // --- the sibling rule: must not hit ---
   check(
@@ -5149,6 +5201,17 @@ function selfTest() {
       return [siblingLines(source), itemlessLines(source)];
     })(),
     [[], [4, 7]]
+  );
+  check(
+    'a key one case of each of two switches on the @for\'s own item reaches, plain and in a ternary, is the per-item rule\'s: two cards render it',
+    (() => {
+      const source = twoSwitches(
+        SIBLING('common.close'),
+        "<button [attr.aria-label]=\"(x ? 'common.close' : 'common.open') | translate\">x</button>"
+      );
+      return [siblingLines(source), itemlessLines(source)];
+    })(),
+    [[], [4, 9]]
   );
   check(
     'controls of a component another template stamps per item are the per-item rule\'s',
