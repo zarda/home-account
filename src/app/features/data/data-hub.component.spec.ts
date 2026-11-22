@@ -364,6 +364,29 @@ describe('DataHubComponent, in the words a reader sees', () => {
     }
   });
 
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`reads one note in the same words for one unavailable count and for every count offline, in ${locale}`, async () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const [lost, ...rest] = countable;
+      const host = await render(locale, PHONE_PAGE_PX, {
+        [lost.id]: null,
+        ...Object.fromEntries(rest.map(kind => [kind.id, 3])),
+      } as StoredDataCounts);
+      const notes = () => Array.from(host.querySelectorAll<HTMLElement>('.count-note'), note => note.textContent?.trim());
+      expect(notes()).withContext('one count unavailable').toEqual([t('data.countUnavailable')]);
+
+      counts.set(Object.fromEntries(countable.map(kind => [kind.id, null])) as StoredDataCounts);
+      fixture.detectChanges();
+      expect(notes()).withContext('every count unavailable, as offline').toEqual([t('data.countUnavailable')]);
+      rowsIn(host).forEach((link, i) => {
+        const kind = STORED_DATA_KINDS[i];
+        expect(accessibleDescription(link))
+          .withContext(`offline, the ${kind.id} row's description`)
+          .toBe(kind.subcollection === null ? '' : t('data.countUnavailable'));
+      });
+    });
+  }
+
   it('shows no note while no count is unavailable, the loading ones included', async () => {
     const host = await render('en', PHONE_PAGE_PX, { [countable[0].id]: 3 } as StoredDataCounts);
     expect(host.querySelector('.count-note')).withContext('the note, with one count in and the rest loading').toBeNull();
