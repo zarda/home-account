@@ -180,6 +180,7 @@ describe('InsightChipsComponent', () => {
 describe('InsightChipsComponent, through its own chips service', () => {
   let fixture: ComponentFixture<InsightChipsComponent>;
   let translation: TranslationStub;
+  let pets: Transaction;
   // What every key reads through; `switchCatalog` moves to another one the
   // way a language change does.
   let catalog: string;
@@ -199,7 +200,7 @@ describe('InsightChipsComponent, through its own chips service', () => {
       t: (key: string, params?: Record<string, string | number>) =>
         `${catalog}${key}${params ? `:${Object.values(params).join(',')}` : ''}`,
     });
-    const pets: Transaction = createTransaction({
+    pets = createTransaction({
       type: 'expense',
       amount: 30,
       amountInBaseCurrency: 30,
@@ -253,5 +254,19 @@ describe('InsightChipsComponent, through its own chips service', () => {
     fixture.detectChanges();
 
     expect(label()).toBe('ja:transactions.chipNewCategory:ja:Pets');
+  });
+
+  it('leaves out the rows it is handed, and shows them again when they are handed back', () => {
+    const label = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.insight-chip span')?.textContent?.trim();
+    expect(label()).toBe('transactions.chipNewCategory:Pets');
+
+    fixture.componentRef.setInput('exclude', new Set([pets.id]));
+    fixture.detectChanges();
+    expect(label()).withContext("this month's one row waiting for its delete").toBeUndefined();
+
+    fixture.componentRef.setInput('exclude', new Set());
+    fixture.detectChanges();
+    expect(label()).withContext('back on Undo').toBe('transactions.chipNewCategory:Pets');
   });
 });

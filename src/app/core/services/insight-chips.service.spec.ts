@@ -324,6 +324,20 @@ describe('InsightChipsService', () => {
     expect(transactionService.getExpensesInRange).withContext('read once, never again').toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a waiting row of last month out of last month's totals, so a category only it held there reads as new", () => {
+    const hidden = signal<ReadonlySet<string>>(new Set());
+    const lastMonthsPets = expense(20, 'pets', lastMonth);
+    setup([expense(30, 'pets', currentDate), lastMonthsPets, expense(40, 'food', lastMonth)], hidden);
+    const shown = () => service.chips().map(chip => chip.id);
+    expect(shown()).withContext('pets, spent on last month too').toEqual([]);
+
+    hidden.set(new Set([lastMonthsPets.id]));
+    expect(shown()).withContext("last month's one pets row waiting for its delete").toEqual(['new:pets']);
+
+    hidden.set(new Set());
+    expect(shown()).withContext('back on Undo').toEqual([]);
+  });
+
   it('folds last month from the six months it reads, with no live read of last month of its own', () => {
     setup([expense(30, 'pets', currentDate), expense(40, 'food', lastMonth)]);
 
