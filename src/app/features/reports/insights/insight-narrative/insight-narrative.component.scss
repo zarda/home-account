@@ -34,10 +34,11 @@ mat-card-header {
 }
 
 .mat-mdc-card-title {
-  font-size: var(--text-base);
+  font-size: var(--text-lg);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--text-primary);
 }
 
 .refresh {

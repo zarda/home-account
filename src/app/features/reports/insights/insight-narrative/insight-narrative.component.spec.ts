@@ -396,27 +396,81 @@ describe('InsightNarrativeComponent, through its own template', () => {
       .toEqual(['h2 insights.narrativeTitle', 'h3 Groceries', 'h4 Dining out']);
   });
 
-  it("keeps its title's size, weight, tracking and capitals whatever tag carries it, in both themes", async () => {
+  it("sets its title in the look of every other card's title", async () => {
     render(factsFor());
     resolveNarrative('Your **groceries** rose 18%.');
     await drain();
     const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
-    const size = tokenValue('--text-base', 'font-size');
+    const glyph = el().querySelector('.card-icon') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
         settleAnimations(document);
         const style = getComputedStyle(title);
-        expect(style.fontSize).withContext(`${theme}: size`).toBe(size);
-        expect(style.fontWeight).withContext(`${theme}: weight`).toBe('600');
-        expect(style.lineHeight)
-          .withContext(`${theme}: line height, Material's own for a card title`)
-          .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
-        expect(parseFloat(style.letterSpacing)).withContext(`${theme}: tracking, 0.02em`).toBeCloseTo(parseFloat(size) * 0.02, 2);
-        expect(style.textTransform).withContext(`${theme}: capitals`).toBe('uppercase');
-        expect(style.margin).withContext(`${theme}: margin`).toBe('0px');
-        expect(style.color).withContext(`${theme}: colour`).toBe(tokenValue('--text-primary'));
+        expect({
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight: style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          textTransform: style.textTransform,
+          margin: style.margin,
+          color: style.color,
+        })
+          .withContext(`${theme}: Recent Transactions' title, --text-lg at 600 on a line one and a half times`
+            + " its size in the primary text, set as written, over Material's title-large tokens")
+          .toEqual({
+            fontSize: size,
+            fontWeight: '600',
+            lineHeight: `${parseFloat(size) * 1.5}px`,
+            letterSpacing: 'normal',
+            textTransform: 'none',
+            margin: '0px',
+            color: tokenValue('--text-primary'),
+          });
+        expect(getComputedStyle(glyph).color)
+          .withContext(`${theme}: the glyph beside it, still in the brand colour, with the card's gradient and border the mark of the model's text`)
+          .toBe(tokenValue('--color-primary'));
       });
     }
+  });
+
+  it("keeps its title's look whatever tag carries it, in both themes", async () => {
+    render(factsFor());
+    resolveNarrative('Your **groceries** rose 18%.');
+    await drain();
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const look = (node: Element) => {
+      const style = getComputedStyle(node);
+      return {
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        textTransform: style.textTransform,
+        margin: style.margin,
+        color: style.color,
+      };
+    };
+    const twinLook = () => {
+      const twin = document.createElement('span');
+      for (const attr of Array.from(title.attributes)) twin.setAttribute(attr.name, attr.value);
+      twin.textContent = title.textContent;
+      title.replaceWith(twin);
+      try {
+        return look(twin);
+      } finally {
+        twin.replaceWith(title);
+      }
+    };
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        expect(twinLook())
+          .withContext(`${theme}: the same title drawn as a span in the h2's place, its rule naming Material's class, not the tag`)
+          .toEqual(look(title));
+      });
+    }
+    expect(title.isConnected).withContext('the h2 back in its place').toBeTrue();
   });
 
   it('holds the raw headings of text the sanitiser takes from h3 down', async () => {

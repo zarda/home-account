@@ -612,6 +612,37 @@ describe('AiSummaryComponent, through its own template', () => {
     expect(outline()).toEqual(['h2 ai.insights']);
   });
 
+  it("sets its title in the look of every other card's title", () => {
+    render();
+    const title = el().querySelector('.title') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        const style = getComputedStyle(title);
+        expect({
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight: style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          textTransform: style.textTransform,
+          margin: style.margin,
+          color: style.color,
+        })
+          .withContext(`${theme}: Recent Transactions' title, --text-lg at 600 on a line one and a half times`
+            + ' its size in the primary text, set as written, since capitals mark nothing in ja or tc')
+          .toEqual({
+            fontSize: size,
+            fontWeight: '600',
+            lineHeight: `${parseFloat(size) * 1.5}px`,
+            letterSpacing: 'normal',
+            textTransform: 'none',
+            margin: '0px',
+            color: tokenValue('--text-primary'),
+          });
+      });
+    }
+  });
+
   it('holds the summary\'s own headings under the card\'s title', () => {
     render();
     component.isLoading.set(false);
@@ -863,7 +894,7 @@ describe('AiSummaryComponent, through its own template', () => {
       }
     });
 
-    it('paints the title and the AI icon in the brand text over every stop of the gradient, in both themes', () => {
+    it('paints the title in the primary text and the AI icon in the brand text over every stop of the gradient, in both themes', () => {
       showContent();
       for (const theme of THEMES) {
         withTheme(theme, () => {
@@ -873,7 +904,7 @@ describe('AiSummaryComponent, through its own template', () => {
             expectOnItsBackground(title, 4.5, `${theme} title on ${stop}`);
             expectOnItsBackground(icon, 3, `${theme} AI icon on ${stop}`);
           });
-          expect(getComputedStyle(title).color).withContext(`${theme} title`).toBe(tokenValue('--color-primary-text'));
+          expect(getComputedStyle(title).color).withContext(`${theme} title`).toBe(tokenValue('--text-primary'));
           expect(getComputedStyle(icon).color).withContext(`${theme} AI icon`).toBe(tokenValue('--color-primary-text'));
         });
       }

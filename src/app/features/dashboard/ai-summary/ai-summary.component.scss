@@ -44,11 +44,10 @@ mat-card-header {
 }
 
 .title {
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--color-primary-text);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  line-height: 1.5;
+  color: var(--text-primary);
 }
 
 .refresh-btn {
