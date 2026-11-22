@@ -22,6 +22,8 @@ import {
   headingOutline,
   holdsShownWords,
   hoverValue,
+  iconBox,
+  iconSquare,
   paintedBackground,
   paintedColor,
   provideNoMotion,
@@ -222,6 +224,39 @@ describe('RecentTransactionsComponent', () => {
         });
       }
     });
+  });
+
+  it("draws View All in the dashboard's page-link look: --text-sm at 500, a 40px row, a --text-lg chevron", () => {
+    const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
+    const glyph = link.querySelector('mat-icon') as HTMLElement;
+    const style = getComputedStyle(link);
+    expect({
+      display: style.display,
+      alignItems: style.alignItems,
+      gap: style.columnGap,
+      minHeight: style.minHeight,
+      padding: style.padding,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      letterSpacing: style.letterSpacing,
+      textDecoration: style.textDecorationLine,
+    })
+      .withContext('its row and type')
+      .toEqual({
+        display: 'flex',
+        alignItems: 'center',
+        gap: '2px',
+        minHeight: '40px',
+        padding: '0px',
+        fontSize: tokenValue('--text-sm', 'font-size'),
+        fontWeight: '500',
+        letterSpacing: 'normal',
+        textDecoration: 'none',
+      });
+    expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
+    expect(iconBox(glyph))
+      .withContext('its glyph, one em of --text-lg, its box and line box the same')
+      .toEqual(iconSquare('--text-lg'));
   });
 
   /**
