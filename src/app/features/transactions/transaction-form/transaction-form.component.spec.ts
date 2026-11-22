@@ -70,6 +70,7 @@ import {
   createTranslationStub,
   eachOptionState,
   echoKey,
+  holdsShownWords,
   hoverValue,
   paintedBackground,
   paintedColor,
@@ -3595,6 +3596,52 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(group.getAttribute('role')).toBe('radiogroup');
     expect(accessibleName(group)).toBe('transactions.type');
   });
+
+  /**
+   * Each run of words a type toggle shows, as a voice user sees them (WCAG
+   * 2.5.3): its text nodes, past a mat-icon's ligature and what an
+   * aria-hidden element holds. Each toggle's name is built in TypeScript,
+   * where no gate reads it, so each run is held in it here.
+   */
+  function shownRuns(control: Element): string[] {
+    const runs: string[] = [];
+    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
+      const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (run) runs.push(run);
+    }
+    return runs;
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`names each type toggle by the type it shows, its trend or flag glyph no words, at rest and with the scan doubting the type, in ${locale}`, () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      render();
+      const t = catalogTranslator(locale, { strict: true });
+
+      const holdEach = (state: string) => {
+        for (const [value, key] of [['expense', 'common.expense'], ['income', 'common.income']] as const) {
+          const name = accessibleName(toggle(value));
+          const runs = shownRuns(toggle(value));
+          expect(runs).withContext(`${state}, the ${value} toggle shows one run, its type`).toEqual([t(key)]);
+          for (const run of runs) {
+            expect(holdsShownWords(name, run, locale)).withContext(`${state}: "${name}" holds "${run}" whole`).toBeTrue();
+            expect(name.endsWith(run))
+              .withContext(`${state}: "${name}" ends with "${run}", which the flag's sentence before it, naming both types, cannot stand in for`)
+              .toBeTrue();
+          }
+        }
+      };
+      holdEach('at rest');
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag'))
+        .withContext('the doubted type flags the checked toggle')
+        .not.toBeNull();
+      holdEach('with the type doubted');
+    });
+  }
 
   it('tells a part it is one', () => {
     render({

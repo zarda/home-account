@@ -3580,6 +3580,95 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           expect(name).withContext(`the ${id} row: the catalog's words round what the button shows`).toBe(named);
         }
       });
+
+      it(`names the description button by the description it shows, and an unfilled one by its placeholder, in ${l}`, () => {
+        const words = catalogTranslator(l, { strict: true });
+        renderIn(l, [makeRow({ id: 'titled' }), makeRow({ id: 'unfilled', description: '' })]);
+
+        for (const [id, shown] of [['titled', 'Coffee Shop'], ['unfilled', words('import.addDescription')]] as const) {
+          const { name, runs } = read(id, '.description-section .inline-edit');
+          expect(runs).withContext(`the ${id} row's description button shows one run`).toEqual([shown]);
+          expect(holdsShownWords(name, shown, l)).withContext(`the ${id} row: "${name}" holds "${shown}" whole`).toBeTrue();
+        }
+      });
+
+      it(`names the date button by the date it shows, its calendar, check or flag glyph no words, on a plain, a reviewed and a doubted row, in ${l}`, () => {
+        renderIn(l, [
+          makeRow({ id: 'plain' }),
+          makeRow({ id: 'reviewed', dateReviewed: true }),
+          makeRow({ id: 'doubted', fieldConfidence: { date: 0.2 } }),
+        ]);
+        const date = new Intl.DateTimeFormat(INTL_LOCALES[l], { year: 'numeric', month: 'short', day: 'numeric' })
+          .format(new Date('2024-01-15'));
+
+        for (const id of ['plain', 'reviewed', 'doubted']) {
+          const { name, runs } = read(id, '.date-chip');
+          expect(runs).withContext(`the ${id} row's date button shows one run, the date in ${l}'s own conventions`).toEqual([date]);
+          expect(holdsShownWords(name, date, l)).withContext(`the ${id} row: "${name}" holds "${date}" whole`).toBeTrue();
+        }
+      });
+
+      it(`names the currency button by the code it shows, its caret and flag glyphs no words, on a plain and a fallen-back row, in ${l}`, () => {
+        renderIn(l, [makeRow({ id: 'plain' }), makeRow({ id: 'fell-back', currencyFellBack: true })]);
+
+        for (const id of ['plain', 'fell-back']) {
+          const { name, runs } = read(id, '.currency-chip');
+          expect(runs).withContext(`the ${id} row's currency button shows one run, its code`).toEqual(['USD']);
+          expect(holdsShownWords(name, 'USD', l)).withContext(`the ${id} row: "${name}" holds "USD" whole`).toBeTrue();
+        }
+      });
+
+      it(`names the type toggle by the type it shows, its trend or flag glyph no words, on an expense, an income and a doubted row, in ${l}`, () => {
+        const words = catalogTranslator(l, { strict: true });
+        renderIn(l, [
+          makeRow({ id: 'spent' }),
+          makeRow({ id: 'earned', type: 'income', description: 'Salary' }),
+          makeRow({ id: 'doubted', fieldConfidence: { type: 0.3 } }),
+        ]);
+
+        const shows = [['spent', words('common.expense')], ['earned', words('common.income')], ['doubted', words('common.expense')]] as const;
+        for (const [id, shown] of shows) {
+          const { name, runs } = read(id, '.type-toggle');
+          expect(runs).withContext(`the ${id} row's type toggle shows one run, its type`).toEqual([shown]);
+          expect(holdsShownWords(name, shown, l)).withContext(`the ${id} row: "${name}" holds "${shown}" whole`).toBeTrue();
+          expect(name.endsWith(shown))
+            .withContext(`the ${id} row: "${name}" ends with "${shown}", which the flag's sentence before it, naming both types, cannot stand in for`)
+            .toBeTrue();
+        }
+      });
+
+      it(`names the place button by the place it shows, and on a row with a country alone it shows no words, only its edit glyph, so it holds none, in ${l}`, () => {
+        renderIn(l, [
+          makeRow({ id: 'placed', location: { name: 'Myeongdong', country: 'KR' } }),
+          makeRow({ id: 'country-only', location: { country: 'KR' } }),
+        ]);
+
+        const placed = read('placed', '.place-name');
+        expect(placed.runs).withContext("the placed row's place button shows one run, the place").toEqual(['Myeongdong']);
+        expect(holdsShownWords(placed.name, 'Myeongdong', l))
+          .withContext(`the placed row: "${placed.name}" holds "Myeongdong" whole`)
+          .toBeTrue();
+        const unnamed = read('country-only', '.place-name');
+        expect(unnamed.runs).withContext('a row with a country alone: the place button shows its edit glyph and no words').toEqual([]);
+        expect(unnamed.name).withContext('a row with a country alone: the place button still has a name').not.toBe('');
+      });
+
+      it(`names the country button by the country it shows, and on a row with a place alone it shows no words, only its globe glyph, so it holds none, in ${l}`, () => {
+        renderIn(l, [
+          makeRow({ id: 'placed', location: { name: 'Myeongdong', country: 'KR' } }),
+          makeRow({ id: 'place-only', location: { name: 'Myeongdong' } }),
+        ]);
+        const country = new Intl.DisplayNames([INTL_LOCALES[l]], { type: 'region' }).of('KR') ?? '';
+
+        const placed = read('placed', '.extra-country');
+        expect(placed.runs).withContext(`the placed row's country button shows one run, the country in ${l}`).toEqual([country]);
+        expect(holdsShownWords(placed.name, country, l))
+          .withContext(`the placed row: "${placed.name}" holds "${country}" whole`)
+          .toBeTrue();
+        const unset = read('place-only', '.extra-country');
+        expect(unset.runs).withContext('a row with a place alone: the country button shows its globe glyph and no words').toEqual([]);
+        expect(unset.name).withContext('a row with a place alone: the country button still has a name').not.toBe('');
+      });
     }
   });
 

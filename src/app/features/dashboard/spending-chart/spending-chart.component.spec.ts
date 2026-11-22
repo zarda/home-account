@@ -17,7 +17,10 @@ import {
 } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  accessibleName,
+  catalogTranslator,
   headingOutline,
+  holdsShownWords,
   hoverValue,
   paintedBackground,
   paintedColor,
@@ -501,6 +504,57 @@ describe('SpendingChartComponent', () => {
         'dashboard.viewCategoryTransactions, $500.00, 50%'
       );
     });
+
+    /**
+     * Each run of words a legend button shows, as a voice user sees them
+     * (WCAG 2.5.3): its text nodes, past a mat-icon's ligature and what an
+     * aria-hidden element holds. The name is built in TypeScript, where no
+     * gate reads it, so each run is held in it on its own: the category's
+     * name, the amount and the share.
+     */
+    function shownRuns(control: Element): string[] {
+      const runs: string[] = [];
+      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
+        const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (run) runs.push(run);
+      }
+      return runs;
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names each legend button by every run it shows, the category, the amount and the share, each held on its own, in ${l}`, () => {
+        const words = catalogTranslator(l, { strict: true });
+        mockTranslationService.t.and.callFake(catalogTranslator(l));
+        const named = ['categoryNames.food', 'categoryNames.transport', 'categoryNames.shopping'];
+        realFixture.destroy();
+        realFixture = TestBed.createComponent(SpendingChartComponent);
+        realFixture.componentRef.setInput('categoryTotals', [
+          { categoryId: 'cat1', total: 512.34, count: 10 },
+          { categoryId: 'cat2', total: 287.66, count: 5 },
+          { categoryId: 'cat3', total: 200, count: 3 },
+        ]);
+        realFixture.componentRef.setInput('categories', mockCategories.map((category, i) => ({ ...category, name: named[i] })));
+        realFixture.detectChanges();
+
+        const buttons = Array.from(realFixture.nativeElement.querySelectorAll('button.legend-item')) as HTMLElement[];
+        const shows = [
+          [words(named[0]), '$512.34', '51%'],
+          [words(named[1]), '$287.66', '29%'],
+          [words(named[2]), '$200.00', '20%'],
+        ];
+        expect(buttons.length).withContext('a button per category').toBe(shows.length);
+        buttons.forEach((button, i) => {
+          const name = accessibleName(button);
+          const runs = shownRuns(button);
+          expect(runs).withContext(`legend ${i + 1} shows three runs, its glyph's ligature no words`).toEqual(shows[i]);
+          for (const run of runs) {
+            expect(holdsShownWords(name, run, l)).withContext(`legend ${i + 1}: "${name}" holds "${run}" whole`).toBeTrue();
+          }
+        });
+      });
+    }
 
     it('should route a slice click on the canvas through to the output', () => {
       const activated: string[] = [];

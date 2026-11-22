@@ -906,16 +906,16 @@
  *     (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`),
  *     or a branch of a label's ternary that is one, is not read there, a
  *     limit as the sixth rule states it. Its component spec holds it: the
- *     preview table's Split, Merge and Remove and its amount button, named
- *     with the signed figure it shows, to the words they show
- *     (holdsShownWords, in each language), its keep-date and currency-offer
- *     chips by a name that opens with their words, in each language, and the
- *     bottom nav's links by name and words bound to one member, pinned equal;
- *     the preview table's description, date, currency, type, place and
- *     country buttons, the spending chart's legend and the transaction form's
- *     two type toggles are pinned to exact strings, which no spec holds to
- *     the words they show. A new name built so gets a case in its spec that
- *     holds it with holdsShownWords in each language.
+ *     preview table's Split, Merge and Remove, its amount button, named with
+ *     the signed figure it shows, its description, date, currency, type,
+ *     place and country buttons, the spending chart's legend, each of the
+ *     three runs it shows on its own, and the transaction form's two type
+ *     toggles to the words they show (holdsShownWords, in each language),
+ *     the preview table's keep-date and currency-offer chips by a name that
+ *     opens with their words, in each language, and the bottom nav's links
+ *     by name and words bound to one member, pinned equal. A new name built
+ *     so gets a case in its spec that holds it with holdsShownWords in each
+ *     language.
  *   - **An `aria-labelledby` that is not read where it points**: one that is
  *     bound or interpolated, as the dashboard layout's switches' is, one
  *     beside another spelling of it, one naming an id the template does not
