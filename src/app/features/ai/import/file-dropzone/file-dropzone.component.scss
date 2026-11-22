@@ -217,6 +217,7 @@
   &.cdk-drag-preview {
     border-color: var(--color-primary-text);
     box-shadow: var(--shadow-overlay);
+    overflow: visible;
   }
 
   // Where the photo will land: an empty outline, dashed in the primary's text

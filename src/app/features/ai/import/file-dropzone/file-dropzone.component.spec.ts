@@ -1915,6 +1915,26 @@ describe('FileDropzoneComponent, through its own template', () => {
         const transitioned = getComputedStyle(preview).transitionProperty.split(',').map(part => part.trim());
         expect(transitioned).withContext('what the lifted row transitions').not.toContain('all');
         expect(transitioned).withContext('what the lifted row transitions').not.toContain('transform');
+        expect(preview.querySelector('.image-number')).withContext('the lifted row\'s badge').not.toBeNull();
+        expect(getComputedStyle(preview).overflow)
+          .withContext('the lifted row, a popover the browser\'s own rule gives overflow auto, so its badge 6px past its corner is drawn whole')
+          .toBe('visible');
+        const resets = styleRules()
+          .map(({ rule }) => rule)
+          .filter(rule => rule.parentRule instanceof CSSLayerBlockRule && rule.parentRule.name === 'cdk-resets'
+            && rule.selectorText.includes('.cdk-drag-preview') && rule.style.getPropertyValue('overflow') !== '');
+        expect(resets.length)
+          .withContext('CDK\'s cdk-resets rules that set the lifted row\'s overflow, taken out for the next reading')
+          .toBeGreaterThan(0);
+        const kept = resets.map(rule => [rule.style.getPropertyValue('overflow'), rule.style.getPropertyPriority('overflow')] as const);
+        resets.forEach(rule => rule.style.removeProperty('overflow'));
+        try {
+          expect(getComputedStyle(preview).overflow)
+            .withContext('the lifted row with CDK\'s internal reset setting no overflow, held visible by the dropzone\'s own rule over the browser\'s auto')
+            .toBe('visible');
+        } finally {
+          resets.forEach((rule, i) => rule.style.setProperty('overflow', kept[i][0], kept[i][1]));
+        }
         expect(getComputedStyle(list).cursor).withContext('the list, while the photo is held').toBe('grabbing');
 
         // Where the harness holds the pointer, 60px to the side.
