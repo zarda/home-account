@@ -348,6 +348,22 @@ describe('DataHubComponent, in the words a reader sees', () => {
     });
   }
 
+  it('words one note for every unavailable count', async () => {
+    const [first, second] = countable;
+    const host = await render('en', PHONE_PAGE_PX, { [first.id]: null, [second.id]: null } as StoredDataCounts);
+    const notes = host.querySelectorAll<HTMLElement>('.count-note');
+    expect(notes.length).withContext('one note over the list, however many counts it explains').toBe(1);
+    const words = notes[0]?.textContent?.trim();
+    expect(words)
+      .withContext('the words each unavailable row takes as its description, with no number in them')
+      .toBe('Not counted — this needs a connection.');
+    expect(words).withContext("the en catalog's line").toBe(catalogTranslator('en', { strict: true })('data.countUnavailable'));
+    for (const kind of [first, second]) {
+      const link = rowsIn(host)[STORED_DATA_KINDS.findIndex(each => each.id === kind.id)];
+      expect(accessibleDescription(link)).withContext(`the ${kind.id} row's description`).toBe(words!);
+    }
+  });
+
   it('shows no note while no count is unavailable, the loading ones included', async () => {
     const host = await render('en', PHONE_PAGE_PX, { [countable[0].id]: 3 } as StoredDataCounts);
     expect(host.querySelector('.count-note')).withContext('the note, with one count in and the rest loading').toBeNull();
