@@ -10,16 +10,19 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { CurrencyChoiceSessionService } from '../../../../core/services/currency-choice-session.service';
 import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
-import { echoKey, provideNoMotion, styleRules, textLines } from '../../../../core/services/testing';
+import { catalogTranslator, echoKey, provideNoMotion, styleRules, textLines } from '../../../../core/services/testing';
 
 /**
- * The review card in a 288px box, carrying everything a receipt import can
+ * The review card in a 256px box, carrying everything a receipt import can
  * put on it.
  *
- * 288px is a 320px phone less the layout's 16px gutter a side, and it is what
- * such a phone gives the table, or 280px beside the main container's 8px
- * scrollbar: below 600px the wizard keeps no gutter of its own inside the
- * layout's.
+ * A 320px phone less the layout's 16px gutter a side gives the table 288px,
+ * or 280px beside the main container's 8px scrollbar: below 600px the wizard
+ * keeps no gutter of its own inside the layout's. The probes measure 32px
+ * under that, at 256px: a floor, not the phone itself. Most labels render as
+ * their bare keys, one unbroken token longer than the words they stand for;
+ * where a bare key alone would fail the floor, the probe stands en's words in
+ * (`STANDS_IN_EN`).
  *
  * Every other spec on this component overrides the template away, so this is
  * the only place its own stylesheet is measured — and the card just grew a
@@ -28,9 +31,9 @@ import { echoKey, provideNoMotion, styleRules, textLines } from '../../../../cor
  * already spoken for. Same shape as overflow-guard.spec.ts: real global
  * styles, the probe attached to the document because only an attached element
  * has a layout box, and a container width the case sets rather than the
- * runner's window — 288px throughout, save for the cases that set their own:
- * 262px for a long category name, 256px and 900px for the card on either side
- * of its phone layout, and 2400px where a chip has to stand beside a trigger.
+ * runner's window — 256px throughout, save for the cases that widen it: 900px
+ * for the card past its phone layout, and 2400px where a chip has to stand
+ * beside a trigger.
  *
  * The phone layout a viewport under 600px gives the card, a table 448px wide
  * or less gives it too, through a container query on the table, so this box
@@ -47,12 +50,11 @@ import { echoKey, provideNoMotion, styleRules, textLines } from '../../../../cor
   standalone: true,
   imports: [TransactionPreviewTableComponent],
   template: `
-    <!-- A 320px phone less the layout's gutters, not the wizard's: see above. -->
     <div class="narrow">
       <app-transaction-preview-table [transactions]="rows" [categories]="categories()" [dateAttentionIds]="attention" />
     </div>
   `,
-  styles: ['.narrow { width: 288px; overflow: hidden; }'],
+  styles: ['.narrow { width: 256px; overflow: hidden; }'],
 })
 class PreviewOverflowProbeComponent {
   // Empty by default, so every case but the one below still renders
@@ -120,7 +122,7 @@ class PreviewOverflowProbeComponent {
       <app-transaction-preview-table [transactions]="rows" [categories]="[]" [dateAttentionIds]="attention" />
     </div>
   `,
-  styles: ['.narrow { width: 288px; overflow: hidden; }'],
+  styles: ['.narrow { width: 256px; overflow: hidden; }'],
 })
 class LoneCardProbeComponent {
   readonly attention: ReadonlySet<string> = new Set(['r1']);
@@ -146,6 +148,17 @@ class LoneCardProbeComponent {
     },
   ];
 }
+
+/**
+ * Keys the probe renders in en's words, where the bare key alone would be too
+ * wide for a 256px table. The duplicate badge's label, upper-cased, stood the
+ * badge 48px past r2's top row and its overrule past the table's edge. The
+ * bulk currency button's label is one unbroken token where en's three words
+ * wrap: it left the button 6px inside the table in the Mac's fallback face,
+ * and 3px past it in Verdana, about as wide as the DejaVu Sans CI renders in.
+ */
+const STANDS_IN_EN = new Set(['import.duplicate', 'import.setCurrencyForSelected']);
+const en = catalogTranslator('en');
 
 describe('overflow guard: the import review card', () => {
   let fixture: ComponentFixture<PreviewOverflowProbeComponent>;
@@ -193,7 +206,7 @@ describe('overflow guard: the import review card', () => {
                   ? 'Unknown'
                   : params
                     ? `${key} ${Object.values(params).join(' ')}`
-                    : echoKey(key),
+                    : STANDS_IN_EN.has(key) ? en(key) : echoKey(key),
           },
         },
         {
@@ -306,13 +319,13 @@ describe('overflow guard: the import review card', () => {
     }
   }
 
-  it('keeps the card inside the 288px it was given', () => {
+  it('keeps the card inside the width it was given', () => {
     expect(card.scrollWidth)
       .withContext('nothing hiding past the card\'s right edge')
       .toBeLessThanOrEqual(card.clientWidth + 1);
     expect(card.getBoundingClientRect().width)
       .withContext('card no wider than its container')
-      .toBeLessThanOrEqual(288);
+      .toBeLessThanOrEqual(256);
   });
 
   /** Each card's content box: where its padding ends at the start, and how wide it is, in px. */
@@ -330,9 +343,6 @@ describe('overflow guard: the import review card', () => {
   }
 
   it('stands the checkbox beside the top row and the rows under it across the card', () => {
-    clip.style.width = '256px';
-    fixture.detectChanges();
-
     for (const { id, card: each, start, width } of contentBoxes()) {
       const part = (selector: string) => (each.querySelector(selector) as HTMLElement).getBoundingClientRect();
       expect(getComputedStyle(each).display).withContext(`${id}: the card lays its parts on a grid`).toBe('grid');
@@ -494,7 +504,7 @@ describe('overflow guard: the import review card', () => {
       .toBe('true');
   });
 
-  it('says the type was doubted in the toggle\'s own accessible name, inside the 288px', () => {
+  it('says the type was doubted in the toggle\'s own accessible name, inside the table\'s width', () => {
     // The currency chip's shape again: the sentence leads the toggle's name
     // and the icon adds nothing twice. The flag takes the trend icon's place
     // rather than a place beside it, so r1's toggle is no wider than r2's,
@@ -520,9 +530,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps every suggestion chip, and its remove button, inside the card', () => {
-    // A 27-character place name and three tags on a 288px card is the case
-    // that would push the remove buttons out of reach — the chips wrap and
-    // their text breaks mid-word rather than the row growing sideways.
     const extras = el('.card-extras');
     const chips = Array.from(host.querySelectorAll<HTMLElement>('.extra-chip'));
     expect(chips.length)
@@ -657,12 +664,6 @@ describe('overflow guard: the import review card', () => {
       .withContext('tag chip stays chip-sized')
       .toBeLessThanOrEqual(28);
 
-    // The offer chip is the one exception, and on purpose: its label is a
-    // full sentence rather than a single word, and at 288px the real
-    // sentence needs a second line. Taller here is the label wrapping, not
-    // the chip fattening — the accept button still floors its own hit area
-    // at 40px on top of the taller box, with a smaller overhang than the
-    // 18px-tall single line this shipped with first.
     const offerChip = el('.currency-offer');
     expect(offerChip.getBoundingClientRect().height)
       .withContext('offer chip taller than a one-line chip because its label wrapped')
@@ -733,7 +734,7 @@ describe('overflow guard: the import review card', () => {
       .toBeLessThanOrEqual(card.clientWidth + 1);
   });
 
-  it('carries the add trigger on every row, and its editor, inside the 288px', () => {
+  it('carries the add trigger on every row, and its editor, inside the table\'s width', () => {
     // The trigger is on every card now — a row with nothing suggested still
     // has a tag to add — so it is what the strip is measured with. It is a
     // control rather than a chip, so it takes the 40px floor in its own box
@@ -766,18 +767,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('does not carry the chips beside it up to its own height', () => {
-    // A flex item stretches to its line, and the trigger stands 40px where a
-    // chip is 26 — so every chip sharing its line takes 40 as well, which the
-    // strip's row-gap (derived from a 26px chip) then under-pays for. This is
-    // the one measurement in this file taken at a desktop width rather than
-    // at 288px, and it has to be: at 288px the chips wrap onto lines of their
-    // own and never stand beside the trigger at all, which is exactly why the
-    // chip height pinned above cannot see this. The width is not a desktop's
-    // but one that holds the whole strip on a single line whatever font the
-    // browser has: at 900px the last line's composition was the fonts' to
-    // decide, and once Remove joined the strip, Linux Chrome's wider fallback
-    // face wrapped the trigger onto a line of its own — a precondition
-    // failing, not the stretch it guards.
     clip.style.width = '2400px';
     fixture.detectChanges();
 
@@ -793,12 +782,6 @@ describe('overflow guard: the import review card', () => {
         .toBeLessThanOrEqual(28);
     }
 
-    // Caret order is read only here and in the RTL case beside it: the next
-    // pass hides the caret behind a container query below phone width, which
-    // would make a reading in the 288px or 262px cases above wrong on
-    // arrival. r1's categories are empty here, so its chip reads the Unknown
-    // fallback — fine for an order/geometry reading, and short enough that
-    // appFitText never engages, so there is nothing to flush.
     const label = host.querySelector('[data-row-id="r1"] .category-name') as HTMLElement;
     const caret = host.querySelector('[data-row-id="r1"] .dropdown-icon') as HTMLElement;
     expect(!!(label.compareDocumentPosition(caret) & Node.DOCUMENT_POSITION_FOLLOWING))
@@ -945,7 +928,7 @@ describe('overflow guard: the import review card', () => {
     }
   });
 
-  it('keeps the card inside its 288px with either editor open', () => {
+  it('keeps the card inside its width with either editor open', () => {
     // The description editor is a full-width input and the amount editor a
     // fixed 7em one on the row that already carries the widest figure this
     // fixture has; either could push the top row past the card's edge.
@@ -969,7 +952,7 @@ describe('overflow guard: the import review card', () => {
     }
   });
 
-  it('keeps the refusal under the split editor inside the 288px', () => {
+  it('keeps the refusal under the split editor inside the table\'s width', () => {
     // A refused figure holds the split editor open and writes why next to
     // it — inside the strip that wraps chips, not the amount section the
     // message's rule was written for. Measured as the bare key: one
@@ -991,15 +974,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('never lets one chip\'s tap target reach into the row below', () => {
-    // The chips wrap at 288px, and a hit box 14px taller than its chip is
-    // exactly how a tap on the bottom edge of one tag ends up removing the
-    // tag under it. `.card-extras` pays for the overhang in row-gap, so the
-    // boxes meet and never overlap. The date question's change button
-    // carries `.extra-remove` too, so both of its controls are in this set —
-    // and the country picker is the one control that borrows that hit area
-    // without carrying the class, so it is named here directly. Its chip is
-    // where a sideways collision shows up first: three controls stand side
-    // by side on it, close enough that the overhangs meet exactly.
     const hits = chipHitBoxes();
 
     expect(new Set(hits.map(h => Math.round(h.top))).size)
@@ -1033,10 +1007,6 @@ describe('overflow guard: the import review card', () => {
     // card's own layout.
     clip.setAttribute('dir', 'rtl');
     fixture.detectChanges();
-    // Marked before the flush for the reason the 262px case below spells
-    // out: the directive's own observers never land inside a plain
-    // (non-fakeAsync) spec, so a flush over an empty dirty set re-measures
-    // nothing and the line would be protection this case is not getting.
     const registry = TestBed.inject(FitTextRegistry);
     fixture.debugElement
       .queryAll(By.directive(FitTextDirective))
@@ -1082,7 +1052,7 @@ describe('overflow guard: the import review card', () => {
     expectDisjoint([placeName, country], () => 'the location chip\'s place name and its country control are disjoint');
   });
 
-  it('carries a merge trigger on every row once they share a currency, inside the 288px', () => {
+  it('carries a merge trigger on every row once they share a currency, inside the table\'s width', () => {
     // r1 and r2 are JPY and USD everywhere else in this file, so canMerge is
     // false on both and nothing above ever sees a `.merge-trigger` — the
     // `.extra-add` count pinned above stays three per row. Correcting
@@ -1151,7 +1121,7 @@ describe('overflow guard: the import review card', () => {
       .toBeGreaterThan(Number(weightOf(other)));
   });
 
-  it('carries the add-a-row control under the list, inside the 288px', () => {
+  it('carries the add-a-row control under the list, inside the table\'s width', () => {
     // One control for the whole card rather than one per row: it adds a row,
     // it does not edit one, so it is not in `.card-extras` and takes its 40px
     // in its own box the way the strip's triggers do.
@@ -1216,22 +1186,7 @@ describe('overflow guard: the import review card', () => {
       .toBeTrue();
   });
 
-  it('lets a long category name yield at the width the wizard leaves the card', () => {
-    // 262: .table-container's 1px border takes the clip to 260, then
-    // .transactions-list's 10px padding on both sides takes it to 240 — the
-    // width a stretched flex item in that column list is handed regardless
-    // of what overflows inside it. A driven run once measured exactly this
-    // shape, 240 wide with a 238 clientWidth once the card's own 1px border
-    // is paid too, against a category chip reading Groceries (#393).
-    //
-    // This fixture's two rows are always taller than 70dvh of Karma's own
-    // window, so .transactions-list always carries a real vertical
-    // scrollbar here (never on the touch devices this card ships to, which
-    // overlay theirs) — a fixed cost of this file's shared rows, not of the
-    // width being asserted. Reading it back rather than hard-coding it is
-    // what keeps 240 the number that drifts loudly when the padding or
-    // border above it does, instead of one that is also wrong by whatever a
-    // future browser's scrollbar happens to cost.
+  it('lets a long category name yield on the phone card', () => {
     fixture.componentInstance.categories.set([
       {
         id: 'food',
@@ -1245,7 +1200,6 @@ describe('overflow guard: the import review card', () => {
         isDefault: true,
       },
     ]);
-    clip.style.width = '262px';
     // The wizard hands this input down as a signal read
     // (import-wizard.component.html, [categories]="categories()"), and this
     // probe's host does the same: a component that declares no
@@ -1253,14 +1207,6 @@ describe('overflow guard: the import review card', () => {
     // plain field reassignment would never re-run the host's own template
     // to re-evaluate the [categories] binding below.
     fixture.detectChanges();
-    // The directive's own MutationObserver is what would normally notice
-    // this row's text changed, but it runs outside the zone and fires from
-    // a real browser callback rather than synchronously — nothing in a
-    // plain (non-fakeAsync) spec waits long enough for that callback to
-    // land. Re-marking every appFitText host directly is what makes the
-    // flush below see them all — the amounts and r2's own category label
-    // carry the directive too, and would otherwise keep the scaling they
-    // computed at 288px while the card here is measured at 262.
     const registry = TestBed.inject(FitTextRegistry);
     fixture.debugElement
       .queryAll(By.directive(FitTextDirective))
@@ -1277,8 +1223,8 @@ describe('overflow guard: the import review card', () => {
     expect(getComputedStyle(list).borderInlineStartWidth)
       .withContext('the scrollbar subtraction below only equals the scrollbar when the list has no border')
       .toBe('0px');
-    expect(Math.abs(card.getBoundingClientRect().width - (240 - scrollbarWidth)))
-      .withContext('card at the width the arithmetic above predicts, so drift is visible')
+    expect(Math.abs(card.getBoundingClientRect().width - (234 - scrollbarWidth)))
+      .withContext('the card at the 256px table less its two 1px borders, the list\'s 10px padding a side and the scrollbar the list reads back, so drift is visible')
       .toBeLessThanOrEqual(1);
     expect(card.scrollWidth)
       .withContext('nothing hiding past the card\'s right edge for a long category name')
@@ -1307,42 +1253,16 @@ describe('overflow guard: the import review card', () => {
   });
 });
 
-/**
- * Regression for 05a235d: `.extra-accept .extra-text` used to carry
- * `overflow-wrap: normal`. That did not leave the label's *box* refusing to
- * shrink — every ancestor from `.card-extras` down to here already carries
- * `min-width: 0`, so the box really did shrink to the room the strip left it
- * — it let the *ink* paint straight through that shrunk box and out past the
- * card's edge, which a box measurement (`getBoundingClientRect`,
- * `scrollWidth`) cannot see happen.
- *
- * That is exactly why the 288px guard above did not catch it: at that width
- * the pre-fix label overflowed the card by a single pixel on the machine it
- * was written on (`card.scrollWidth` 257 against a `clientWidth` of 256,
- * inside that assertion's own +1 tolerance) and only went red in CI, where a
- * font fallback renders the same string about 9px wider. Reverting the fix
- * would go green again locally and red again in CI — the same round trip.
- *
- * A single unbreakable token sidesteps the font dependency rather than
- * chasing it: no spaces for `normal` to wrap at even by accident, and long
- * enough that `normal` overflows by hundreds of pixels under any font
- * metrics. The assertion reads the painted text itself via
- * `Range.getClientRects()`, not any element's box, so this fails on
- * `overflow-wrap: normal` and passes on `break-word` regardless of which
- * platform renders it.
- */
 describe('overflow guard: the currency offer label\'s ink, not just its box', () => {
   @Component({
     standalone: true,
     imports: [TransactionPreviewTableComponent],
     template: `
-      <!-- Same 288px probe as the guard above; a narrower one would trip on
-           the category button's min-content, a different component's floor. -->
       <div class="narrow">
         <app-transaction-preview-table [transactions]="rows" [categories]="[]" />
       </div>
     `,
-    styles: ['.narrow { width: 288px; overflow: hidden; }'],
+    styles: ['.narrow { width: 256px; overflow: hidden; }'],
   })
   class InkOverflowProbeComponent {
     readonly rows: CategorizedImportTransaction[] = [

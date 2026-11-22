@@ -523,12 +523,6 @@
   row-gap: 14px;
   margin-top: 8px;
   min-width: 0;
-  // Chips keep their own height. A flex item stretches to its line, and the
-  // add trigger below stands 40px where a chip is 26 — so without this every
-  // chip sharing its line measures 40 as well, and the row-gap above, derived
-  // from a 26px chip, stops describing the gap it is paying for. It shows at
-  // a width where the two stand side by side, which is not the 288px the rest
-  // of the strip is measured at; the guard is measured at 900.
   align-items: flex-start;
 }
 
@@ -894,6 +888,7 @@
   .card-top-row {
     grid-column: 2;
     flex-direction: column;
+    align-items: stretch;
     gap: 6px;
   }
 
