@@ -180,15 +180,13 @@ const PAIRS = [
       "transaction row's location link. Two hovered labels of the import review step sit on the primary's own " +
       "tint instead, 5% in light and 10% in dark: a review card's add-notes label over its card, and the list " +
       "footer's add-row label over the table's --surface-card. The preview spec holds both at 4.5:1 in both " +
-      "themes, the add-notes label on a hovered unchecked card. The upload area's drop slot, a dashed outline " +
-      "owed a graphic's 3:1, shows this fill through it while a mouse drags over the zone; under a finger the " +
-      'zone rests, as the --surface-background row below says',
+      'themes, the add-notes label on a hovered unchecked card',
   },
   {
     fg: '--color-primary-text',
     bg: '--surface-background',
     threshold: 3,
-    why: "the upload area's drop slot under a finger: a dashed outline, a graphic, so 3:1, as --color-ai, drawn on " +
+    why: "the upload area's drop slot, under a finger or a mouse: a dashed outline, a graphic, so 3:1, as --color-ai, drawn on " +
       "the zone's resting fill, which shows through it. It clears 6.30:1 in light and 11.60:1 in dark, and the " +
       'dropzone spec measures it in the four palettes. The ' +
       "budgets tab's count badge sits on a 16% primary tint mixed into the page instead, a color-mix() fill this " +
