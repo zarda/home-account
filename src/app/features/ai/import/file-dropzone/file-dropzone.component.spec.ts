@@ -15,11 +15,13 @@ import {
   channels,
   createTranslationStub,
   dragByHandle,
+  dragByTouch,
   expectOneRule,
   expectPainted,
   fileRowOf,
   hoverValue,
   inPalette,
+  keepThePageWhereFound,
   mouse,
   paintedBackground,
   paintedColor,
@@ -589,6 +591,8 @@ class ZoneInsideALink {}
 describe('FileDropzoneComponent, through its own template', () => {
   let fixture: ComponentFixture<FileDropzoneComponent>;
   let component: FileDropzoneComponent;
+
+  keepThePageWhereFound();
 
   const imageFile = (name: string) => new File(['x'], name, { type: 'image/png' });
   const csvFile = (name = 'rows.csv') => new File(['a,b'], name, { type: 'text/csv' });
@@ -1193,6 +1197,59 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(rowNames()).withContext('the rows, b dropped on a').toEqual(['b.png', 'a.png', 'rows.csv']);
     });
 
+    it('reorders photos by a touch drag on the handle, the CSV held still', async () => {
+      const drop = spyOn(component, 'onFileDrop').and.callThrough();
+      const list = () => el().querySelector('.file-list') as HTMLElement;
+      /** Where the row that shows `name` is drawn, from the list's top: what a user sees move. */
+      const offsetOf = (name: string) =>
+        (rowOf(name)?.getBoundingClientRect().top ?? NaN) - list().getBoundingClientRect().top;
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile()]);
+      const handle = rowOf('b.png')?.querySelector<HTMLElement>('.drag-handle');
+      expect(handle ? getComputedStyle(handle).touchAction : null)
+        .withContext('b\'s handle, where a finger drags the row rather than panning the page, as CDK sets on a handle it can drag by')
+        .toBe('none');
+      const before = offsetOf('rows.csv');
+      const moves: boolean[] = [];
+      const onMove = (event: Event) => {
+        moves.push(event.defaultPrevented);
+      };
+      window.addEventListener('touchmove', onMove);
+
+      try {
+        await dragByTouch(fixture, 'b.png', 'a.png', () => {
+          expect(moves)
+            .withContext('each move of the finger, cancelled by CDK so the page does not pan under it mid-drag')
+            .toEqual([true, true]);
+          expect(rowOf('rows.csv')?.style.transform).withContext('the CSV\'s transform, mid-drag').toBe('');
+          expect(offsetOf('rows.csv')).withContext('the CSV\'s offset from the list, mid-drag').toBe(before);
+          expect(rowOf('a.png')?.style.transform).withContext('a, slid aside for b').toContain('translate3d');
+        });
+      } finally {
+        window.removeEventListener('touchmove', onMove);
+      }
+
+      expect(rowNames()).withContext('the rows, b dropped on a').toEqual(['b.png', 'a.png', 'rows.csv']);
+      expect(badges()).withContext('the badges, b dropped on a').toEqual(['1', '2']);
+      expect(drop).withContext('the drops').toHaveBeenCalledTimes(1);
+      expect(drop.calls.mostRecent()?.args[0].event.type)
+        .withContext('the event CDK took the drop from: a finger lifted, which CDK listens for only after a drag a touch began')
+        .toBe('touchend');
+
+      const atRest = offsetOf('rows.csv');
+      await dragByTouch(fixture, 'a.png', 'rows.csv', () => {
+        expect(rowOf('rows.csv')?.style.transform)
+          .withContext('the CSV\'s transform, a held on its row, where a CSV row CDK held as a drag item would slide up out of a\'s way')
+          .toBe('');
+        expect(offsetOf('rows.csv')).withContext('the CSV\'s offset from the list, a held on its row').toBe(atRest);
+      });
+
+      expect(rowNames()).withContext('the rows, a dropped on the CSV').toEqual(['b.png', 'a.png', 'rows.csv']);
+      expect(drop).withContext('the drops, a dropped on the CSV too').toHaveBeenCalledTimes(2);
+      const landed = drop.calls.mostRecent()?.args[0];
+      expect(landed?.currentIndex).withContext('where a landed on the CSV, against where it started').toBe(landed?.previousIndex);
+    });
+
     it('moves nothing for a photo dropped on the CSV\'s row', async () => {
       const drop = spyOn(component, 'onFileDrop').and.callThrough();
       // The preview, which follows the pointer, is no listed row; the slot is
@@ -1228,10 +1285,12 @@ describe('FileDropzoneComponent, through its own template', () => {
       if (!handle) return;
       handle.style.pointerEvents = 'none';
 
-      const during = jasmine.createSpy('during');
-      await expectAsync(dragByHandle(fixture, 'b.png', 'a.png', during)).toBeRejectedWithError(/presses/);
-      expect(during).withContext('the reading mid-drag').not.toHaveBeenCalled();
-      expect(rowNames()).withContext('the rows, nothing dropped').toEqual(['a.png', 'b.png']);
+      for (const [how, drag] of [['by mouse', dragByHandle], ['by touch', dragByTouch]] as const) {
+        const during = jasmine.createSpy('during');
+        await expectAsync(drag(fixture, 'b.png', 'a.png', during)).withContext(how).toBeRejectedWithError(/presses/);
+        expect(during).withContext(`the reading mid-drag, ${how}`).not.toHaveBeenCalled();
+        expect(rowNames()).withContext(`the rows, nothing dropped ${how}`).toEqual(['a.png', 'b.png']);
+      }
     });
 
     it('refuses a drag that never started', async () => {
@@ -1246,9 +1305,11 @@ describe('FileDropzoneComponent, through its own template', () => {
       if (!drag) return;
       drag.disabled = true;
 
-      const during = jasmine.createSpy('during');
-      await expectAsync(dragByHandle(fixture, 'b.png', 'a.png', during)).toBeRejectedWithError(/did not start/);
-      expect(during).withContext('the reading mid-drag').not.toHaveBeenCalled();
+      for (const [how, dragBy] of [['by mouse', dragByHandle], ['by touch', dragByTouch]] as const) {
+        const during = jasmine.createSpy('during');
+        await expectAsync(dragBy(fixture, 'b.png', 'a.png', during)).withContext(how).toBeRejectedWithError(/did not start/);
+        expect(during).withContext(`the reading mid-drag, ${how}`).not.toHaveBeenCalled();
+      }
     });
 
     // A pin. Mutation: otherNumber counting every file listed, so the second
