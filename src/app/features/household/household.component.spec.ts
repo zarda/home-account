@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, NgZone, Signal, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EnvironmentInjector,
+  NgZone,
+  Signal,
+  afterNextRender,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
@@ -1394,6 +1404,43 @@ describe('HouseholdComponent', () => {
         await settleFocus();
 
         expect(document.activeElement).toBe(overviewTitle());
+      });
+
+      it('leaves focus a render hook moved after the household was lost, before its heading rendered', async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        elsewhere.type = 'button';
+        try {
+          const leave = element().querySelector<HTMLButtonElement>('.stub-leave');
+          leave?.focus();
+          expect(document.activeElement).withContext('on the view about to be lost').toBe(leave);
+          loseAccess();
+          await settleFocus();
+          expect(document.activeElement).withContext('focus went with the view that was lost').toBe(document.body);
+
+          arrive(FLAT);
+          let seen: { active: Element | null; heading: boolean } | undefined;
+          afterNextRender(
+            {
+              earlyRead: () => {
+                seen = { active: document.activeElement, heading: !!overviewTitle() };
+                elsewhere.focus();
+              },
+            },
+            { injector: TestBed.inject(EnvironmentInjector) }
+          );
+          await settleFocus();
+
+          expect(seen)
+            .withContext('the hook ran once the heading rendered, before the landing looked')
+            .toEqual({ active: document.body, heading: true });
+          expect(overviewTitle()).withContext("the next household's first heading").not.toBeNull();
+          expect(pageFocus().awaited())
+            .withContext('the landing was asked for, focus having dropped when it was')
+            .toBeNull();
+          expect(document.activeElement).toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
       });
 
       it("leaves the lost household's address for the next one's, in place", async () => {
