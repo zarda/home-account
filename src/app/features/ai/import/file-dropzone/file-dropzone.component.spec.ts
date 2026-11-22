@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { InteractivityChecker } from '@angular/cdk/a11y';
-import { CdkDrag, CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 
 import { FileDropzoneComponent } from './file-dropzone.component';
 import { IMPORT_FILE_MAX_BYTES, RefusedShare } from '../../../../core/services/share-intake.service';
@@ -229,7 +229,7 @@ describe('FileDropzoneComponent', () => {
 
       component.forget([first, third]);
 
-      expect(names(component.selectedFiles())).toEqual(['ledger.csv', 'kept.jpg', 'last.csv']);
+      expect(names(component.selectedFiles())).toEqual(['kept.jpg', 'ledger.csv', 'last.csv']);
       expect(revoke.calls.allArgs().flat().sort()).toEqual(released.sort());
       expect(component.getFilePreview(first)).withContext('a forgotten preview').toBe('');
       expect(component.getFilePreview(kept)).withContext('a kept preview').toBe(keptPreview);
@@ -247,7 +247,7 @@ describe('FileDropzoneComponent', () => {
 
       select(image('next.jpg'));
 
-      expect(emitted.map(names)).toEqual([['ledger.csv', 'next.jpg']]);
+      expect(emitted.map(names)).toEqual([['next.jpg', 'ledger.csv']]);
     });
 
     // Two iOS captures are both image.jpg. Each photo owns its own preview,
@@ -286,7 +286,7 @@ describe('FileDropzoneComponent', () => {
 
       expect(taken.length).withContext('the files taken').toBe(1);
       expect(taken[0]).withContext('the file taken').toBe(shared);
-      expect(names(component.selectedFiles())).toEqual(['ledger.csv', 'shared.jpg']);
+      expect(names(component.selectedFiles())).toEqual(['shared.jpg', 'ledger.csv']);
       expect(component.getFilePreview(shared)).toMatch(/^blob:/);
       // The host is the one asking, and writes its selection from this list
       // once the call returns; an emit would run its handler a second time.
@@ -964,19 +964,15 @@ describe('FileDropzoneComponent, through its own template', () => {
     ]);
   });
 
-  // A photo's place is its place among the photos: the badge, the arrows'
-  // bounds, a move and a drop all count photos alone, and a CSV picked
-  // between them keeps its row. The wizard sends the photos in the order the
-  // zone lists them, so the badges are the order they are read in.
   describe('a pick that mixes photos and a CSV', () => {
     const badges = () => all('.image-number').map(n => n.textContent?.trim());
 
-    it('with a CSV first, the badges read 1 and 2 and the first photo\'s up arrow is disabled', () => {
+    it('with a CSV picked first, the badges read 1 and 2 and the first photo\'s up arrow is disabled', () => {
       fixture.detectChanges();
       dropFiles([csvFile(), imageFile('a.png'), imageFile('b.png')]);
 
       expect(badges()).withContext('the badges').toEqual(['1', '2']);
-      const [up, down] = arrows(1);
+      const [up, down] = arrows(0);
       expect(up).withContext('the first photo\'s up arrow').toBeDefined();
       expect(up?.disabled).withContext('the first photo\'s up arrow, disabled').toBeTrue();
       expect(down?.disabled).withContext('the first photo\'s down arrow, disabled').toBeFalse();
@@ -993,28 +989,44 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(down?.disabled).withContext('the second photo\'s down arrow, disabled').toBeTrue();
     });
 
-    it('a photo\'s arrow steps past a CSV and leaves it in place', () => {
+    it('moves nothing when the last photo\'s Move down or the first one\'s Move up is called past its disabled arrow, a CSV after the photos', () => {
+      const emitted: File[][] = [];
+      component.filesSelected.subscribe(files => emitted.push(files));
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile()]);
+      const [a, b] = component.selectedFiles();
+      const before = emitted.length;
+
+      component.moveFileDown(b, new MouseEvent('click'));
+      component.moveFileUp(a, new MouseEvent('click'));
+      fixture.detectChanges();
+
+      expect(rowNames()).withContext('the rows, b moved down and a moved up').toEqual(['a.png', 'b.png', 'rows.csv']);
+      expect(emitted.length - before).withContext('what the zone emits for the two moves').toBe(0);
+    });
+
+    it('a photo\'s arrow swaps it with the photo beside it, a CSV picked between them kept below the photos', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
-      const up = arrows(2)[0];
+      const up = arrows(1)[0];
       expect(up).withContext('b\'s up arrow').toBeDefined();
       up?.click();
       fixture.detectChanges();
 
-      expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'rows.csv', 'a.png']);
+      expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'a.png', 'rows.csv']);
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits, b moved up')
-        .toEqual(['b.png', 'rows.csv', 'a.png']);
+        .toEqual(['b.png', 'a.png', 'rows.csv']);
       expect(badges()).withContext('the badges, b moved up').toEqual(['1', '2']);
 
       arrows(0)[1]?.click();
       fixture.detectChanges();
 
-      expect(rowNames()).withContext('the rows, b moved back down').toEqual(['a.png', 'rows.csv', 'b.png']);
+      expect(rowNames()).withContext('the rows, b moved back down').toEqual(['a.png', 'b.png', 'rows.csv']);
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits, b moved back down')
-        .toEqual(['a.png', 'rows.csv', 'b.png']);
+        .toEqual(['a.png', 'b.png', 'rows.csv']);
     });
 
     // Only a photo's row is a drag item, so CDK counts the photos alone: a
@@ -1030,12 +1042,10 @@ describe('FileDropzoneComponent, through its own template', () => {
       component.onFileDrop({ previousIndex: 1, currentIndex: 0 } as CdkDragDrop<File[]>);
       fixture.detectChanges();
 
-      expect(rowNames()).withContext('the rows').toEqual(['b.png', 'rows.csv', 'a.png']);
-      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['b.png', 'rows.csv', 'a.png']);
+      expect(rowNames()).withContext('the rows').toEqual(['b.png', 'a.png', 'rows.csv']);
+      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['b.png', 'a.png', 'rows.csv']);
     });
 
-    // A pin. Mutation: onFileDrop moving the list's own rows by the photos'
-    // indices, which takes the CSV up past a and leaves b where it was.
     it('a downward drop reorders photos among themselves', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
@@ -1045,8 +1055,8 @@ describe('FileDropzoneComponent, through its own template', () => {
       component.onFileDrop({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<File[]>);
       fixture.detectChanges();
 
-      expect(rowNames()).withContext('the rows').toEqual(['b.png', 'rows.csv', 'a.png']);
-      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['b.png', 'rows.csv', 'a.png']);
+      expect(rowNames()).withContext('the rows').toEqual(['b.png', 'a.png', 'rows.csv']);
+      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['b.png', 'a.png', 'rows.csv']);
     });
 
     // A photo held over the CSV's row passes no other photo, so CDK reports
@@ -1061,8 +1071,8 @@ describe('FileDropzoneComponent, through its own template', () => {
       component.onFileDrop({ previousIndex: 1, currentIndex: 1 } as CdkDragDrop<File[]>);
       fixture.detectChanges();
 
-      expect(rowNames()).withContext('the rows').toEqual(['a.png', 'rows.csv', 'b.png']);
-      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['a.png', 'rows.csv', 'b.png']);
+      expect(rowNames()).withContext('the rows').toEqual(['a.png', 'b.png', 'rows.csv']);
+      expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['a.png', 'b.png', 'rows.csv']);
     });
 
     // A disabled cdkDrag is still one of the list's items, and CDK slides
@@ -1080,9 +1090,9 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(rowOf('rows.csv')?.classList.contains('cdk-drag'))
         .withContext('the CSV\'s row, a cdk-drag, two photos and a CSV').toBeFalse();
 
-      arrows(2)[0]?.click();
+      arrows(1)[0]?.click();
       fixture.detectChanges();
-      all('.file-item')[2]?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
+      all('.file-item')[1]?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
       fixture.detectChanges();
 
       expect(rowNames()).withContext('the rows left').toEqual(['b.png', 'rows.csv']);
@@ -1092,11 +1102,7 @@ describe('FileDropzoneComponent, through its own template', () => {
         .withContext('the CSV\'s row, a cdk-drag, one photo and a CSV').toBeFalse();
     });
 
-    // CDK slid every item the dragged photo passed, a CSV's too: b dragged
-    // up onto a pushed the CSV down under it, and the CSV snapped back only
-    // at the drop. Mutation: cdkDrag back on the CSV's row: its transform
-    // reads a translate3d mid-drag, and it is drawn 90px lower than before.
-    it('holds a CSV\'s row still while a photo is dragged past it', async () => {
+    it('keeps a CSV\'s row below the photos while a photo is dragged onto the one above it', async () => {
       const list = () => el().querySelector('.file-list') as HTMLElement;
       /** Where the row that shows `name` is drawn, from the list's top: what a user sees move. */
       const offsetOf = (name: string) =>
@@ -1112,13 +1118,20 @@ describe('FileDropzoneComponent, through its own template', () => {
         expect(el().querySelector('.cdk-drag-placeholder')).withContext('the dragged photo\'s slot').not.toBeNull();
         expect(rowOf('a.png')?.style.transform).withContext('a, slid aside for b').toContain('translate3d');
         expect(offsetOf('a.png')).withContext('a, drawn lower where it slid').toBeGreaterThan(aBefore);
+        const csvTop = rowOf('rows.csv')?.getBoundingClientRect().top ?? NaN;
+        for (const [what, node] of [
+          ['a', rowOf('a.png')],
+          ['b\'s slot', el().querySelector('.file-list > .cdk-drag-placeholder')],
+        ] as const) {
+          expect(node?.getBoundingClientRect().bottom ?? NaN)
+            .withContext(`${what}'s bottom, mid-drag, against the CSV's top: drawn above it, where a CSV listed between the photos has a slide past it to below`)
+            .toBeLessThanOrEqual(csvTop);
+        }
       });
 
-      expect(rowNames()).withContext('the rows, b dropped on a').toEqual(['b.png', 'rows.csv', 'a.png']);
+      expect(rowNames()).withContext('the rows, b dropped on a').toEqual(['b.png', 'a.png', 'rows.csv']);
     });
 
-    // A pin. Mutation: as above; CDK then takes the CSV's slot for b's and
-    // reports a move.
     it('moves nothing for a photo dropped on the CSV\'s row', async () => {
       const drop = spyOn(component, 'onFileDrop').and.callThrough();
       // The preview, which follows the pointer, is no listed row; the slot is
@@ -1132,10 +1145,12 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       await dragByHandle(fixture, 'b.png', 'rows.csv', () => {
         expect(el().querySelector('.cdk-drag-placeholder')).withContext('the dragged photo\'s slot').not.toBeNull();
-        expect(offset()).withContext('the rows offset, mid-drag').toEqual([]);
+        expect(offset())
+          .withContext('the rows offset, mid-drag, where a CSV row CDK held as a drag item would slide up out of b\'s way')
+          .toEqual([]);
       });
 
-      expect(rowNames()).withContext('the rows, b dropped on the CSV').toEqual(['a.png', 'rows.csv', 'b.png']);
+      expect(rowNames()).withContext('the rows, b dropped on the CSV').toEqual(['a.png', 'b.png', 'rows.csv']);
       expect(drop).withContext('the drops').toHaveBeenCalledTimes(1);
       const landed = drop.calls.mostRecent()?.args[0];
       expect(landed?.currentIndex).withContext('where b landed, against where it started').toBe(landed?.previousIndex);
@@ -1184,8 +1199,8 @@ describe('FileDropzoneComponent, through its own template', () => {
       dropFiles([csvFile('rows.csv'), imageFile('image.jpg'), csvFile('rows.csv')]);
 
       expect(all('.remove-btn').map(b => b.getAttribute('aria-label'))).toEqual([
-        'import.removeFileLabel:{"position":1,"name":"rows.csv"}',
         'import.removePhotoLabel:{"position":1,"name":"image.jpg"}',
+        'import.removeFileLabel:{"position":1,"name":"rows.csv"}',
         'import.removeFileLabel:{"position":2,"name":"rows.csv"}',
       ]);
     });
@@ -1203,13 +1218,13 @@ describe('FileDropzoneComponent, through its own template', () => {
         expect(badges()).withContext('the badges').toEqual(['1', '2']);
         const photo = (position: number) => ({ position, name: 'image.jpg' });
         expect(all('.reorder-btn, .remove-btn').map(button => accessibleName(button))).toEqual([
-          t('import.removeFileLabel', { position: 1, name: 'rows.csv' }),
           t('import.movePhotoUpLabel', photo(1)),
           t('import.movePhotoDownLabel', photo(1)),
           t('import.removePhotoLabel', photo(1)),
           t('import.movePhotoUpLabel', photo(2)),
           t('import.movePhotoDownLabel', photo(2)),
           t('import.removePhotoLabel', photo(2)),
+          t('import.removeFileLabel', { position: 1, name: 'rows.csv' }),
         ]);
       });
     }
@@ -1281,15 +1296,13 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe('import.movePhotoUpLabel:{"position":2,"name":"c.png"}');
     });
 
-    // The photo's row is found by its place in the list, a CSV's rows
-    // counted, not by its number among the photos.
-    it('follows a photo a click moves past a CSV to the first place', () => {
+    it('follows a photo a click moves to the first place, a CSV picked between the photos', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
-      pressFocused(arrows(2)[0]);
+      pressFocused(arrows(1)[0]);
 
-      expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'rows.csv', 'a.png']);
+      expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'a.png', 'rows.csv']);
       const [up, down] = arrows(0);
       expect(up?.disabled).withContext('the moved photo\'s up arrow').toBeTrue();
       expect(document.activeElement).withContext('focus, on the moved photo\'s down arrow').toBe(down ?? null);
@@ -1350,10 +1363,31 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       pressFocused(removeOf(2));
 
-      expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png', 'rows.csv']);
+      expect(rowNames()).withContext('the rows, the CSV removed').toEqual(['a.png', 'b.png']);
+      expect(document.activeElement).withContext('focus, on b\'s remove, the row before').toBe(removeOf(1));
+      expect(focusedName()).withContext('the focused control\'s name, the CSV removed')
+        .toBe('import.removePhotoLabel:{"position":2,"name":"b.png"}');
+
+      pressFocused(removeOf(1));
+
+      expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png']);
       expect(el().querySelector('.reorder-controls')).withContext('one photo left, no arrows').toBeNull();
-      expect(document.activeElement).withContext('focus, on the CSV\'s remove, the row before').toBe(removeOf(1));
-      expect(focusedName()).withContext('the focused control\'s name')
+      expect(document.activeElement).withContext('focus, on a\'s remove, the row before').toBe(removeOf(0));
+      expect(focusedName()).withContext('the focused control\'s name, b removed')
+        .toBe('import.removePhotoLabel:{"position":1,"name":"a.png"}');
+    });
+
+    it('hands focus on from a removed photo\'s remove to the remove of the CSV that takes its place', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile()]);
+
+      pressFocused(removeOf(1));
+
+      expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png', 'rows.csv']);
+      expect(document.activeElement)
+        .withContext('focus, on the CSV\'s remove, in b\'s place: the CSV\'s row found by its place as a photo\'s is')
+        .toBe(removeOf(1));
+      expect(focusedName()).withContext('the focused control\'s name, b removed')
         .toBe('import.removeFileLabel:{"position":1,"name":"rows.csv"}');
     });
 
@@ -2138,6 +2172,107 @@ describe('FileDropzoneComponent, through its own template', () => {
             expect(overlaps).withContext(`${label}: the ${what} arrow's touch target over the other arrow`).toBeFalse();
           }
         }
+      }
+    });
+
+    /**
+     * Mid-drag, the rectangle of every photo still listed and of the dragged
+     * photo's slot against the CSV's row: none may meet it. The lifted row is
+     * left out, since it is drawn wherever the pointer holds it.
+     */
+    function expectPhotosOffTheCsv(listed: number): void {
+      const csv = rowOf('rows.csv')?.getBoundingClientRect();
+      expect(csv).withContext('the CSV\'s row, mid-drag').toBeDefined();
+      if (!csv) return;
+      const photos = all('.file-list > .file-item.image-file:not(.cdk-drag-placeholder):not(.cdk-drag-preview)');
+      const slots = all('.file-list > .cdk-drag-placeholder');
+      expect(photos.length).withContext('the photos still listed, mid-drag').toBe(listed);
+      expect(slots.length).withContext('the dragged photo\'s slot, mid-drag').toBe(1);
+      const drawn = [
+        ...photos.map(row => [row.querySelector('.file-name')?.textContent?.trim() ?? '', row] as const),
+        ...slots.map(slot => ['the slot', slot] as const),
+      ];
+      for (const [what, node] of drawn) {
+        const r = node.getBoundingClientRect();
+        const meets = Math.min(r.bottom, csv.bottom) - Math.max(r.top, csv.top) > 0
+          && Math.min(r.right, csv.right) - Math.max(r.left, csv.left) > 0;
+        expect(meets)
+          .withContext(`${what}, drawn from ${Math.round(r.top)} to ${Math.round(r.bottom)}px, against the CSV's row from ${Math.round(csv.top)} to ${Math.round(csv.bottom)}px`)
+          .toBeFalse();
+      }
+    }
+
+    it('keeps every photo and the slot off the CSV\'s row while a shorter photo is dragged onto a taller one', async () => {
+      narrow(303);
+      fixture.detectChanges();
+      const tall = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
+      dropFiles([imageFile(tall), csvFile(), imageFile('b.png')]);
+      const gap = parseFloat(getComputedStyle(el().querySelector('.file-list') as HTMLElement).rowGap);
+      const taller = rowOf(tall)?.getBoundingClientRect().height ?? NaN;
+      const shorter = rowOf('b.png')?.getBoundingClientRect().height ?? NaN;
+      expect(taller - shorter)
+        .withContext(`the long-named photo's row, ${taller}px, against b's, ${shorter}px: a difference past the list's ${gap}px gap, or the drag below reads nothing`)
+        .toBeGreaterThan(gap);
+      const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+      const sorts: (readonly [number, number])[] = [];
+      const sorted = list.sorted.subscribe(({ previousIndex, currentIndex }) => sorts.push([previousIndex, currentIndex]));
+
+      try {
+        await dragByHandle(fixture, 'b.png', tall, () => {
+          expect(sorts)
+            .withContext('the places CDK moved b by among the photos, onto the long-named photo: from the second to the first, so the taller row slides down, or the reading below holds with nothing moved')
+            .toEqual([[1, 0]]);
+          expectPhotosOffTheCsv(1);
+        });
+      } finally {
+        sorted.unsubscribe();
+      }
+    });
+
+    it('keeps every photo and the slot off the CSV\'s row while a taller photo is dragged onto a shorter one', async () => {
+      narrow(303);
+      fixture.detectChanges();
+      const tall = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
+      dropFiles([imageFile('b.png'), csvFile(), imageFile(tall)]);
+      const gap = parseFloat(getComputedStyle(el().querySelector('.file-list') as HTMLElement).rowGap);
+      const taller = rowOf(tall)?.getBoundingClientRect().height ?? NaN;
+      const shorter = rowOf('b.png')?.getBoundingClientRect().height ?? NaN;
+      expect(taller - shorter)
+        .withContext(`the long-named photo's row, ${taller}px, against b's, ${shorter}px: a difference past the list's ${gap}px gap, or the slot below, opened at b's top, ends above a CSV listed right after b, and the reading holds under any order`)
+        .toBeGreaterThan(gap);
+      const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+      const sorts: (readonly [number, number])[] = [];
+      const sorted = list.sorted.subscribe(({ previousIndex, currentIndex }) => sorts.push([previousIndex, currentIndex]));
+
+      try {
+        await dragByHandle(fixture, tall, 'b.png', () => {
+          expect(sorts)
+            .withContext('the places CDK moved the long-named photo by among the photos, onto b: from the second to the first, so its slot opens at b\'s top, or the reading below holds with nothing moved')
+            .toEqual([[1, 0]]);
+          expectPhotosOffTheCsv(1);
+        });
+      } finally {
+        sorted.unsubscribe();
+      }
+    });
+
+    it('keeps every photo and the slot off the CSV\'s row while a photo jumps two rows in one move', async () => {
+      narrow(303);
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile(), imageFile('c.png')]);
+      const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+      const sorts: (readonly [number, number])[] = [];
+      const sorted = list.sorted.subscribe(({ previousIndex, currentIndex }) => sorts.push([previousIndex, currentIndex]));
+
+      try {
+        await dragByHandle(fixture, 'c.png', 'a.png', () => {
+          expect(sorts)
+            .withContext('the places CDK moved c by among the photos, in the one move onto a: from the third to the first, past two rows')
+            .toEqual([[2, 0]]);
+          expectPhotosOffTheCsv(2);
+        });
+      } finally {
+        sorted.unsubscribe();
       }
     });
   });

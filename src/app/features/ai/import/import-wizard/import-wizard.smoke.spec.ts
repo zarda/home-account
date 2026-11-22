@@ -5068,7 +5068,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         Array.from(host.querySelectorAll('app-file-dropzone .file-name'), n => n.textContent?.trim() ?? '');
       const badges = (): string[] =>
         Array.from(host.querySelectorAll('app-file-dropzone .image-number'), n => n.textContent?.trim() ?? '');
-      expect(names()).withContext('the rows as dropped').toEqual([a.name, csv.name, b.name]);
+      expect(names())
+        .withContext('the rows as dropped, the photos listed above the CSV picked between them')
+        .toEqual([a.name, b.name, csv.name]);
       expect(badges()).withContext('the photos numbered among photos').toEqual(['1', '2']);
 
       const rowOf = (name: string): HTMLElement | undefined =>
@@ -5083,9 +5085,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       up!.click();
       fixture.detectChanges();
 
-      expect(names()).withContext('photo 2 moved up, the CSV kept in its row').toEqual([b.name, csv.name, a.name]);
+      expect(names()).withContext('photo 2 moved up, the CSV kept below the photos').toEqual([b.name, a.name, csv.name]);
       expect(badges()).toEqual(['1', '2']);
-      expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, csv.name, a.name]);
+      expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, a.name, csv.name]);
 
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);
@@ -5197,7 +5199,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         Array.from(host.querySelectorAll('app-file-dropzone .file-name'), n => n.textContent?.trim() ?? '');
       const badges = (): string[] =>
         Array.from(host.querySelectorAll('app-file-dropzone .image-number'), n => n.textContent?.trim() ?? '');
-      expect(names()).withContext('the rows as dropped').toEqual([a.name, csv.name, b.name]);
+      expect(names())
+        .withContext('the rows as dropped, the photos listed above the CSV picked between them')
+        .toEqual([a.name, b.name, csv.name]);
       /** Where the row that shows `name` is drawn, from the list's top: what a user sees move. */
       const offsetOf = (name: string): number =>
         (fileRowOf(host, name)?.getBoundingClientRect().top ?? NaN) - (list?.getBoundingClientRect().top ?? NaN);
@@ -5227,9 +5231,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           .toBe(list);
       });
 
-      expect(names()).withContext('b dropped on a, the CSV kept in its row').toEqual([b.name, csv.name, a.name]);
+      expect(names()).withContext('b dropped on a, the CSV kept below the photos').toEqual([b.name, a.name, csv.name]);
       expect(badges()).toEqual(['1', '2']);
-      expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, csv.name, a.name]);
+      expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, a.name, csv.name]);
 
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);

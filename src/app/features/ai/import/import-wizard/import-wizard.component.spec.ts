@@ -3941,7 +3941,7 @@ describe('ImportWizardComponent', () => {
 
           drop(photo('next.png'));
 
-          expect(names(real.selectedFiles())).withContext('the wizard, after the next add').toEqual(['ledger.csv', 'next.png']);
+          expect(names(real.selectedFiles())).withContext('the wizard, after the next add').toEqual(['next.png', 'ledger.csv']);
         }));
       }
 
@@ -3962,9 +3962,9 @@ describe('ImportWizardComponent', () => {
         tick();
         realFixture.detectChanges();
 
-        expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['ledger.csv', 'mid-run.png']);
-        expect(names(zone().selectedFiles())).withContext('the zone\'s list').toEqual(['ledger.csv', 'mid-run.png']);
-        expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['ledger.csv', 'mid-run.png']);
+        expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['mid-run.png', 'ledger.csv']);
+        expect(names(zone().selectedFiles())).withContext('the zone\'s list').toEqual(['mid-run.png', 'ledger.csv']);
+        expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['mid-run.png', 'ledger.csv']);
         expect(real.imagePreviewUrls().map(p => p.name)).withContext('the wizard\'s preview tiles').toEqual(['mid-run.png']);
       }));
 
@@ -4038,22 +4038,18 @@ describe('ImportWizardComponent', () => {
       }));
     });
 
-    // The zone numbers a photo among the photos and moves it among them, so a
-    // CSV picked between two photos keeps its row, and Process reads the
-    // photos in the order their badges show. The up arrow used to swap the
-    // photo with the CSV above it, which left the photos in the old order.
-    it('sends the photos in badge order once a photo is moved past a CSV', fakeAsync(() => {
+    it('sends the photos in badge order once a photo is moved, a CSV picked between them', fakeAsync(() => {
       const real = realFixture.componentInstance;
       const host = realFixture.nativeElement as HTMLElement;
       drop(photo('a.png'), csv(), photo('b.png'));
 
-      const up = host.querySelectorAll('app-file-dropzone .file-item')[2]?.querySelector<HTMLButtonElement>('.reorder-btn');
+      const up = host.querySelectorAll('app-file-dropzone .file-item')[1]?.querySelector<HTMLButtonElement>('.reorder-btn');
       expect(up).withContext('b\'s up arrow').toBeTruthy();
       up?.click();
       realFixture.detectChanges();
 
-      expect(rowNames()).withContext('the zone\'s rows').toEqual(['b.png', 'ledger.csv', 'a.png']);
-      expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['b.png', 'ledger.csv', 'a.png']);
+      expect(rowNames()).withContext('the zone\'s rows').toEqual(['b.png', 'a.png', 'ledger.csv']);
+      expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['b.png', 'a.png', 'ledger.csv']);
 
       uploadStep()?.querySelector<HTMLButtonElement>('.step-actions button')?.click();
       tick();
@@ -4167,8 +4163,8 @@ describe('ImportWizardComponent', () => {
         tick();
         realFixture.detectChanges();
 
-        expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['ledger.csv', 'shared.png']);
-        expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['ledger.csv', 'shared.png']);
+        expect(names(real.selectedFiles())).withContext('the wizard').toEqual(['shared.png', 'ledger.csv']);
+        expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['shared.png', 'ledger.csv']);
       }));
 
       it('names a share the gate refused in the zone\'s alert, and selects nothing for it', fakeAsync(() => {
@@ -4289,7 +4285,7 @@ describe('ImportWizardComponent', () => {
 
           expect(realFixture.componentInstance.stepper.selectedIndex).withContext('the selected step').toBe(0);
           expect(current()?.querySelector('.upload-step')).withContext('the step on screen').not.toBeNull();
-          expect(rowNames()).withContext('the zone\'s rows').toEqual(['ledger.csv', 'shared.png']);
+          expect(rowNames()).withContext('the zone\'s rows').toEqual(['shared.png', 'ledger.csv']);
           expect(current()?.textContent).not.toContain('import.noTransactionsFound');
         }));
 
@@ -4382,7 +4378,7 @@ describe('ImportWizardComponent', () => {
         tick();
         realFixture.detectChanges();
 
-        expect(rowNames()).withContext('the zone\'s rows').toEqual(['ledger.csv', 'shared.png']);
+        expect(rowNames()).withContext('the zone\'s rows').toEqual(['shared.png', 'ledger.csv']);
         expect(processButton()?.disabled).withContext('Process, once the stash answered').toBeFalse();
       }));
 

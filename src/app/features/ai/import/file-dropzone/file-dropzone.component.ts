@@ -255,6 +255,16 @@ export class FileDropzoneComponent implements OnDestroy {
   // the new ones, `upstream` first, are then added after those. Starting
   // empty is a change of its own, so a file refused again, whose list equals
   // the standing one, still brings the banner into view again.
+  /**
+   * Lists what it takes with the photos above every other file: a new photo
+   * goes in before the first file that is no photo, and each kind keeps the
+   * order it came in. CDK slides the photos a drag passes by the dragged
+   * row's height and its gap to the next photo, which is exact only while
+   * the photos stand together; a CSV between two photos widened that gap by
+   * its own row, so a passed photo, or the slot, was drawn over it. The
+   * wizard reads the photos and the other files apart, each in list order,
+   * so what it processes is the same.
+   */
   private take(files: readonly File[], upstream: readonly Refusal[] = [], keepStanding = false): File[] {
     if (!keepStanding) this.refusals.set([]);
     const refused: Refusal[] = [...this.refusals(), ...upstream];
@@ -284,7 +294,16 @@ export class FileDropzoneComponent implements OnDestroy {
     if (validFiles.length === 0) return [];
     if (this.multiple) {
       this.mintPreviews(validFiles);
-      this.selectedFiles.update(current => [...current, ...validFiles]);
+      this.selectedFiles.update(current => {
+        const photo = (f: File) => this.isImageFile(f);
+        const other = (f: File) => !this.isImageFile(f);
+        return [
+          ...current.filter(photo),
+          ...validFiles.filter(photo),
+          ...current.filter(other),
+          ...validFiles.filter(other),
+        ];
+      });
       return validFiles;
     }
     // Single mode replaces the selection, so whatever it displaced has to
@@ -434,10 +453,6 @@ export class FileDropzoneComponent implements OnDestroy {
     ]);
   }
 
-  // The arrows move a photo among the photos: it swaps rows with the photo
-  // before or after it, and a file between them that is no photo keeps its
-  // row. The photos are sent in list order, so the badges stay the order
-  // they are read in.
   moveFileUp(file: File, event: Event): void {
     event.stopPropagation();
     this.swapWithPhoto(file, -1);
@@ -448,13 +463,20 @@ export class FileDropzoneComponent implements OnDestroy {
     this.swapWithPhoto(file, 1);
   }
 
+  /**
+   * The arrows move a photo among the photos: it swaps rows with the photo
+   * before or after it, which stands beside it, since the photos are listed
+   * together above every other file. At either end of the photos, where the
+   * arrow is disabled, nothing moves, and the file after the last photo is
+   * never one it swaps with. The photos are sent in list order, so the
+   * badges stay the order they are read in.
+   */
   private swapWithPhoto(file: File, step: -1 | 1): void {
     const files = this.selectedFiles();
     const from = files.indexOf(file);
     if (from < 0 || !this.isImageFile(file)) return;
-    let to = from + step;
-    while (to >= 0 && to < files.length && !this.isImageFile(files[to])) to += step;
-    if (to < 0 || to >= files.length) return;
+    const to = from + step;
+    if (to < 0 || to >= files.length || !this.isImageFile(files[to])) return;
 
     const moved = [...files];
     [moved[from], moved[to]] = [moved[to], moved[from]];
@@ -475,19 +497,19 @@ export class FileDropzoneComponent implements OnDestroy {
     ]);
   }
 
-  // Only a photo's row is a drag item, so the indices a drop reports count
-  // the photos alone: where the dragged photo started among them and where
-  // it landed. CDK slides every item a drag passes, a disabled one too, and
-  // no sort predicate holds an item in place, so a row that is no photo is no
-  // item at all: it never moves under a drag. The photos are reordered among
-  // themselves and written back into the photos' own rows; every other file
-  // keeps its row.
+  /**
+   * Only a photo's row is a drag item, so the indices a drop reports count
+   * the photos alone: where the dragged photo started among them and where
+   * it landed. CDK slides every item a drag passes, a disabled one too, and
+   * no sort predicate holds an item in place, so a row that is no photo is no
+   * item at all: it never moves under a drag. The photos are listed first, so
+   * a photo's place among them is its row in the list: the move is made on a
+   * copy of the list, the signal's own array left as it was for whoever
+   * holds it, and every other file keeps its row below the photos.
+   */
   onFileDrop(event: CdkDragDrop<File[]>): void {
-    const files = this.selectedFiles();
-    const photos = files.filter(f => this.isImageFile(f));
-    moveItemInArray(photos, event.previousIndex, event.currentIndex);
-    let next = 0;
-    const placed = files.map(f => (this.isImageFile(f) ? photos[next++] : f));
+    const placed = [...this.selectedFiles()];
+    moveItemInArray(placed, event.previousIndex, event.currentIndex);
     this.selectedFiles.set(placed);
     this.filesSelected.emit(placed);
   }
