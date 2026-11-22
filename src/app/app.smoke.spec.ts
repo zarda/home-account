@@ -57,6 +57,7 @@ import { HouseholdService } from './core/services/household.service';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
 import { ThemeService } from './core/services/theme.service';
+import { TranslationService } from './core/services/translation.service';
 import {
   getDocumentAsOwner,
   setDocumentAsOwner,
@@ -69,6 +70,7 @@ import {
   accessibleName,
   auditInView,
   createMockUser,
+  echoTranslation,
   expectHeadingsInOrder,
   runAxe,
   styleRules,
@@ -694,11 +696,27 @@ describe('App routes (emulator smoke test)', () => {
         // filled with its own field's label. With no catalog served both read
         // the slotted key; the unit spec reads the filled words in each
         // language...
-        const toggleNames = Array.from(
-          harness.routeNativeElement?.querySelectorAll('.filter-grid mat-datepicker-toggle button') ?? []
-        ).map(toggle => toggle.getAttribute('aria-label'));
-        expect(toggleNames)
-          .withContext('the From and To toggles')
+        const toggleNames = (): string[] =>
+          Array.from(
+            harness.routeNativeElement?.querySelectorAll('.filter-grid mat-datepicker-toggle button') ?? []
+          ).map(toggle => accessibleName(toggle));
+        const translation = TestBed.inject(TranslationService);
+        const echo = spyOn(translation, 't').and.callFake(echoTranslation);
+        translation.translationsVersion.update(version => version + 1);
+        harness.detectChanges();
+        expect(toggleNames())
+          .withContext("the From and To toggles through an echoing t, each slotting its own field's key, so the two read apart")
+          .toEqual([
+            'datepicker.openCalendarFor:{"field":"transactions.from"}',
+            'datepicker.openCalendarFor:{"field":"transactions.to"}'
+          ]);
+        echo.and.callThrough();
+        translation.translationsVersion.update(version => version + 1);
+        harness.detectChanges();
+        expect(toggleNames())
+          .withContext(
+            'the From and To toggles once the echo is lifted, both the slotted key again as no catalog is served, which every later read of the walkthrough expects'
+          )
           .toEqual(['datepicker.openCalendarFor', 'datepicker.openCalendarFor']);
         // ...and the labels its calendar reads are still the root's, where
         // Material's English default stood: an intl a routed parent provided
