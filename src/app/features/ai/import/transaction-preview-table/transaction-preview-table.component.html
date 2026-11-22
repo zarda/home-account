@@ -133,7 +133,7 @@
                 <!-- The sign stays outside the field: `type` owns it, the
                      toggle below is what changes it, and a minus typed here
                      would flip a row where nothing said it had. -->
-                <span class="amount-sign" aria-hidden="true">{{ row.type === 'income' ? '+' : '-' }}</span>
+                <span class="amount-sign" aria-hidden="true">{{ amountSign(row) }}</span>
                 <input
                   class="inline-input amount-input"
                   type="text"
@@ -170,7 +170,7 @@
                   @if (amountIsUnfilled(row)) {
                     <span class="placeholder">{{ 'import.addAmount' | translate }}</span>
                   } @else {
-                    <span class="amount-text" appFitText>{{ row.type === 'income' ? '+' : '-' }}{{ formatAmount(row) }}</span>
+                    <span class="amount-text" appFitText>{{ signedAmount(row) }}</span>
                   }
                 </button>
               }

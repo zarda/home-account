@@ -29,6 +29,7 @@ import {
   FieldConfidence,
   gradeNeedsVerification,
   roundToMinorUnit,
+  signedAmountText,
 } from '../../../../models';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslationService } from '../../../../core/services/translation.service';
@@ -521,6 +522,25 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   /** Decimals follow the currency: ¥1,200, not ¥1,200.00. */
   formatAmount(row: CategorizedImportTransaction): string {
     return this.currencyService.formatCurrency(row.amount, row.currency);
+  }
+
+  /**
+   * The sign beside the amount field while it is open: what signedAmountText
+   * leads the row's figure with, the figure left out. The field and the
+   * button's figure read the one rule the transactions list reads, so the
+   * field keeps the sign its button showed.
+   */
+  amountSign(row: CategorizedImportTransaction): string {
+    return signedAmountText(row, () => '');
+  }
+
+  /**
+   * The figure the amount button shows, led by the sign the row's type gives
+   * it (signedAmountText). The button's text and its name both read it, so
+   * the name holds the words a voice user sees on the button (WCAG 2.5.3).
+   */
+  signedAmount(row: CategorizedImportTransaction): string {
+    return signedAmountText(row, () => this.formatAmount(row));
   }
 
   /**
@@ -1766,7 +1786,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   editAmountLabel(row: CategorizedImportTransaction): string {
     return amountIsUnfilled(row)
       ? this.translationService.t('import.addAmount')
-      : this.translationService.t('import.editAmount', { amount: this.formatAmount(row) });
+      : this.translationService.t('import.editAmount', { amount: this.signedAmount(row) });
   }
 
   /**

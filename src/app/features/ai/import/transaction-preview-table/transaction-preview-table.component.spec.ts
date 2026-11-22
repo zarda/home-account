@@ -11,8 +11,8 @@ import { Subject } from 'rxjs';
 import { TransactionPreviewTableComponent } from './transaction-preview-table.component';
 import { withEveryCardShown } from './transaction-preview-table.testing';
 import { CategorySuggestionComponent } from '../category-suggestion/category-suggestion.component';
-import { Category, CategorizedImportTransaction } from '../../../../models';
-import { TranslationService } from '../../../../core/services/translation.service';
+import { Category, CategorizedImportTransaction, signedAmountText } from '../../../../models';
+import { INTL_LOCALES, type SupportedLocale, TranslationService } from '../../../../core/services/translation.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { CurrencyChoiceSessionService } from '../../../../core/services/currency-choice-session.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
@@ -2350,7 +2350,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       render(makeRow({ amount: 538, currency: 'JPY' }));
 
       expect(trigger('amount').getAttribute('aria-label'))
-        .toBe('import.editAmount:{"amount":"JPY 538"}');
+        .toBe('import.editAmount:{"amount":"-JPY 538"}');
     });
 
     it('commits a typed amount and stops doubting the figure', () => {
@@ -2613,7 +2613,53 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const box = trigger('amount');
       expect(box.querySelector('.placeholder')).toBeNull();
       expect(box.querySelector('.amount-text')?.textContent?.trim()).toBe('-USD 5.5');
-      expect(box.getAttribute('aria-label')).toBe('import.editAmount:{"amount":"USD 5.5"}');
+      expect(box.getAttribute('aria-label')).toBe('import.editAmount:{"amount":"-USD 5.5"}');
+    });
+
+    it('keeps beside the amount field the sign its button showed, - on an expense row and + on an income row', () => {
+      component.transactions = [
+        makeRow({ id: 'spent', type: 'expense', amount: 5.5 }),
+        makeRow({ id: 'earned', type: 'income', amount: 3000, description: 'Salary' }),
+      ];
+      component.categories = [];
+      fixture.detectChanges();
+
+      for (const [id, sign, figure] of [['spent', '-', 'USD 5.5'], ['earned', '+', 'USD 3000']] as const) {
+        const button = fixture.nativeElement.querySelector(`[data-row-id="${id}"] .amount-section .inline-edit`) as HTMLButtonElement;
+        expect(button.querySelector('.amount-text')?.textContent?.trim()).withContext(`the ${id} row's button`).toBe(`${sign}${figure}`);
+        button.click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector(`[data-row-id="${id}"] .amount-sign`)?.textContent?.trim())
+          .withContext(`the ${id} row's field, open, keeps the sign its button showed`)
+          .toBe(sign);
+      }
+    });
+
+    it("reads the button's figure, its name and the open field's sign from signedAmountText, the rule the transactions list reads, on an expense and an income row", () => {
+      const currency = TestBed.inject(CurrencyService);
+      const format = (amount: number, code: string) => currency.formatCurrency(amount, code);
+      const rows = [
+        makeRow({ id: 'spent', type: 'expense', amount: 5.5 }),
+        makeRow({ id: 'earned', type: 'income', amount: 3000, description: 'Salary' }),
+      ];
+      component.transactions = rows;
+      component.categories = [];
+      fixture.detectChanges();
+
+      for (const row of rows) {
+        const signed = signedAmountText(row, format);
+        const sign = signed.slice(0, signed.length - format(row.amount, row.currency).length);
+        const button = fixture.nativeElement.querySelector(`[data-row-id="${row.id}"] .amount-section .inline-edit`) as HTMLButtonElement;
+        expect(button.querySelector('.amount-text')?.textContent?.trim()).withContext(`the ${row.id} row's button`).toBe(signed);
+        expect(button.getAttribute('aria-label'))
+          .withContext(`the ${row.id} row's name`)
+          .toBe(`import.editAmount:${JSON.stringify({ amount: signed })}`);
+        button.click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector(`[data-row-id="${row.id}"] .amount-sign`)?.textContent?.trim())
+          .withContext(`the ${row.id} row's open field, the sign signedAmountText leads its figure with`)
+          .toBe(sign);
+      }
     });
 
     it('rounds a typed amount to what the currency stores', () => {
@@ -3473,6 +3519,66 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         expect([coffee.map(({ shown }) => shown), coffee.map(({ name }) => name)])
           .withContext('pinned: the words shown, then the names')
           .toEqual([[...pinned[l][0]], [...pinned[l][1]]]);
+      });
+    }
+  });
+
+  describe('a name built in TypeScript holds the words its control shows', () => {
+    /**
+     * Each run of words a control shows, as a voice user sees them (WCAG
+     * 2.5.3): its text nodes, past what an aria-hidden element or a
+     * mat-icon's ligature holds, which nobody reads as words. A name built in
+     * TypeScript is read by no gate, so each such control on the card is held
+     * here, run by run, in each language.
+     */
+    function shownRuns(control: Element): string[] {
+      const runs: string[] = [];
+      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
+        const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (run) runs.push(run);
+      }
+      return runs;
+    }
+
+    /** Renders `rows` through `l`'s own catalog, its dates and countries in `l`'s conventions. */
+    function renderIn(l: SupportedLocale, rows: CategorizedImportTransaction[]): void {
+      const translation = TestBed.inject(TranslationService);
+      spyOn(translation, 't').and.callFake(catalogTranslator(l));
+      Object.assign(translation, { getIntlLocale: () => INTL_LOCALES[l] });
+      component.transactions = rows;
+      component.categories = [];
+      fixture.detectChanges();
+    }
+
+    /** The name of the control `selector` finds on the `id` row, and the runs of words it shows. */
+    function read(id: string, selector: string): { name: string; runs: string[] } {
+      const control = fixture.nativeElement.querySelector(`[data-row-id="${id}"] ${selector}`) as HTMLElement | null;
+      expect(control).withContext(`${selector} renders on the ${id} row`).not.toBeNull();
+      return control ? { name: accessibleName(control), runs: shownRuns(control) } : { name: '', runs: [] };
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names the amount button by the signed figure it shows, on an expense row and an income row, and an unfilled one by its placeholder, in ${l}`, () => {
+        const words = catalogTranslator(l, { strict: true });
+        renderIn(l, [
+          makeRow({ id: 'spent', type: 'expense', amount: 5.5 }),
+          makeRow({ id: 'earned', type: 'income', amount: 3000, description: 'Salary' }),
+          makeRow({ id: 'unfilled', amount: 0 }),
+        ]);
+
+        const shows = [
+          ['spent', '-USD 5.5', words('import.editAmount', { amount: '-USD 5.5' })],
+          ['earned', '+USD 3000', words('import.editAmount', { amount: '+USD 3000' })],
+          ['unfilled', words('import.addAmount'), words('import.addAmount')],
+        ] as const;
+        for (const [id, shown, named] of shows) {
+          const { name, runs } = read(id, '.amount-section .inline-edit');
+          expect(runs).withContext(`the ${id} row's amount button shows one run, its sign before its figure`).toEqual([shown]);
+          expect(holdsShownWords(name, shown, l)).withContext(`the ${id} row: "${name}" holds "${shown}" whole`).toBeTrue();
+          expect(name).withContext(`the ${id} row: the catalog's words round what the button shows`).toBe(named);
+        }
       });
     }
   });
