@@ -61,6 +61,7 @@ import {
   withTheme,
   provideNoMotion,
   createTranslationStub,
+  pressKey,
   TranslationStub,
 } from '../../core/services/testing';
 import {
@@ -1615,6 +1616,19 @@ describe('DashboardComponent', () => {
         expect(document.activeElement).toBe(region);
       });
 
+      it("cancels a held Enter's repeats on the recap it focused", async () => {
+        recap.visible.set(true);
+        open({ recap: '2026-09-21' });
+
+        const fixture = render();
+        await settle(fixture);
+
+        expect(document.activeElement).withContext('focus, on the recap').toBe(region);
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
+      });
+
       it('focuses nothing when the week turns out to have nothing to say', async () => {
         let land!: () => void;
         recap.load.and.returnValue(new Promise<void>(resolve => (land = resolve)));
@@ -2864,6 +2878,18 @@ describe('DashboardComponent', () => {
         expect(document.activeElement).toBe(triggerIn(fixture, 'app-spending-chart'));
       });
 
+      it("cancels a held Enter's repeats on the next card's trigger after a hide", () => {
+        const fixture = render();
+
+        press(fixture, 'app-upcoming-bills', 'hide');
+
+        expect(document.activeElement).withContext("focus, on the next card's trigger")
+          .toBe(triggerIn(fixture, 'app-spending-chart'));
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
+      });
+
       it('moves focus to the customize link after hiding the last card', () => {
         const fixture = render();
 
@@ -2871,6 +2897,18 @@ describe('DashboardComponent', () => {
 
         expect(hostTags(fixture)).not.toContain('app-budget-progress');
         expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.customize-link'));
+      });
+
+      it("cancels a held Enter's repeats on the customize link after hiding the last card", () => {
+        const fixture = render();
+
+        press(fixture, 'app-budget-progress', 'hide');
+
+        expect(document.activeElement).withContext('focus, on the customize link')
+          .toBe(fixture.nativeElement.querySelector('.customize-link'));
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat, which WebKit follows on a link and Chrome does not")
+          .toBeTrue();
       });
 
       it("moves focus to the empty state's customize link after hiding the only card", () => {
@@ -2891,6 +2929,18 @@ describe('DashboardComponent', () => {
 
         expect(hostTags(fixture).slice(0, 2)).toEqual(['app-upcoming-bills', 'app-recent-transactions']);
         expect(document.activeElement).toBe(triggerIn(fixture, 'app-upcoming-bills'));
+      });
+
+      it("cancels a held Enter's repeats on the moved card's trigger", () => {
+        const fixture = render();
+
+        press(fixture, 'app-upcoming-bills', 'up');
+
+        expect(document.activeElement).withContext("focus, on the moved card's trigger")
+          .toBe(triggerIn(fixture, 'app-upcoming-bills'));
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
       });
 
       // Every change made during one save shares its run, which rejects as a

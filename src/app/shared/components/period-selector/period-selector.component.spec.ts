@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MatButtonToggle } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import {
@@ -8,7 +9,7 @@ import {
   defaultPeriodSelection,
 } from './period-selector.component';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
-import { accessibleName, catalogTranslator, holdsShownWords, provideNoMotion } from '../../../core/services/testing';
+import { accessibleName, catalogTranslator, holdsShownWords, pressKey, provideNoMotion } from '../../../core/services/testing';
 
 describe('PeriodSelectorComponent', () => {
   let fixture: ComponentFixture<PeriodSelectorComponent>;
@@ -182,6 +183,31 @@ describe('PeriodSelectorComponent', () => {
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
         expect(thisMonth()?.getAttribute('aria-checked')).withContext('This Month, checked').toBe('true');
         expect(document.activeElement).withContext('focus, on This Month').toBe(thisMonth());
+      });
+
+      it("keeps a held Enter's repeats, as Chrome sends them, from This Month's toggle once the clear has handed it focus", () => {
+        const clear = host().querySelector<HTMLButtonElement>('.period-chip .clear-btn')!;
+        clear.focus();
+
+        clear.click();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(document.activeElement).withContext('focus, on This Month').toBe(thisMonth());
+        const toggle = fixture.debugElement
+          .query(By.css('mat-button-toggle[value="thisMonth"]'))
+          .componentInstance as MatButtonToggle;
+        const heard = jasmine.createSpy('This Month pressed');
+        const listening = toggle.change.subscribe(heard);
+        try {
+          const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true, legacyKeyCode: true });
+          expect(repeat.defaultPrevented).withContext("a held Enter's repeat, cancelled").toBeTrue();
+          expect(heard)
+            .withContext("the toggle group's own Enter handling, never reached by that repeat")
+            .not.toHaveBeenCalled();
+        } finally {
+          listening.unsubscribe();
+        }
       });
 
       it('stays where it is when the clear did not hold it (pin)', () => {

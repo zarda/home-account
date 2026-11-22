@@ -44,6 +44,7 @@ import {
   hoverValue,
   paintedBackground,
   paintedColor,
+  pressKey,
   pressMenuEntry,
   provideNoMotion,
   ratio,
@@ -3101,6 +3102,26 @@ describe('TransactionListComponent select mode', () => {
       finish();
       await settle();
       expect(document.activeElement).toBe(boxOf('c'));
+    });
+
+    it("cancels a held Enter's repeats on the toggle a run handed focus to", async () => {
+      let finish!: () => void;
+      ledger.share.and.callFake(() => new Promise<void>(resolve => (finish = resolve)));
+      closesWith(['h1']);
+      await render();
+      enter();
+      pick('a');
+      barButton('select-share').click();
+      await settle();
+
+      (document.activeElement as HTMLElement | null)?.blur();
+      finish();
+      await settle();
+
+      expect(document.activeElement).withContext('focus, on the toggle').toBe(toggle());
+      expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+        .withContext("a held Enter's repeat")
+        .toBeTrue();
     });
 
     it('leaves a selection made after leaving and re-entering the mode alone when an earlier run finishes', async () => {

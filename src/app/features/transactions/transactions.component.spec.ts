@@ -42,6 +42,7 @@ import {
   createCategory,
   createTranslationStub,
   keepThePageWhereFound,
+  pressKey,
   provideNoMotion,
 } from '../../core/services/testing';
 
@@ -1550,6 +1551,20 @@ describe('TransactionsComponent, through its own template', () => {
         const line = totalsLine()!;
         expect(line.getAttribute('tabindex')).toBe('-1');
         expect(document.activeElement).toBe(line);
+      });
+
+      it("cancels a held Enter's repeats on the totals line it focused", async () => {
+        renderUnavailable();
+        settleReadyOnRetry();
+        retryButton()!.focus();
+
+        await component.onRetryTotals();
+        tickInZone();
+
+        expect(document.activeElement).withContext('focus, on the totals line').toBe(totalsLine());
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
       });
 
       it('leaves focus where the viewer put it while the recount was out', async () => {
