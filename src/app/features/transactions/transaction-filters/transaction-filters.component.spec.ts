@@ -2138,6 +2138,115 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
+  describe('hands focus back to Custom once a picker its menu opened closes (real template)', () => {
+    /** The window from the start of `from`'s day to the last millisecond of `last`'s, as times. */
+    const through = (from: Date, last: Date) => [
+      new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime(),
+      new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59, 999).getTime(),
+    ];
+
+    const pickers = [
+      { picker: 'day', entry: 'transactions.pickDay', held: (now: Date) => through(now, now) },
+      {
+        picker: 'month',
+        entry: 'dashboard.selectMonth',
+        held: (now: Date) =>
+          through(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+      },
+      {
+        picker: 'year',
+        entry: 'dashboard.selectYear',
+        held: (now: Date) => through(new Date(now.getFullYear(), 0, 1), new Date(now.getFullYear(), 11, 31)),
+      },
+    ] as const;
+
+    /** A key on the calendar's focused cell, with the legacy keyCode Material's calendar and its overlay read. */
+    const keyOnCell = (cell: Element, type: 'keydown' | 'keyup', key: 'Escape' | 'Enter') =>
+      cell.dispatchEvent(
+        new KeyboardEvent(type, { key, keyCode: key === 'Escape' ? 27 : 13, bubbles: true, cancelable: true })
+      );
+
+    /** An element as a failure names it: its tag and its classes. */
+    const nameOf = (el: Element | null) =>
+      el ? `${el.tagName.toLowerCase()}${[...el.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+    /** Lets the menu leave the page and the calendar focus its active cell, each a task after a render. */
+    const settle = async () => {
+      fixture.detectChanges();
+      TestBed.tick();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    /**
+     * Opens Custom's menu by the keyboard and chooses `entry` by Enter, as a
+     * keyboard user does, and gives back Custom and the calendar cell holding
+     * focus once the menu, the entry with it, has left the page. By then the
+     * panel's own first filter, This Month a task after it renders, is
+     * applied, so a filter emitted after this is the picker's.
+     */
+    const openFromTheMenu = async (entry: string) => {
+      const custom = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.custom-btn');
+      expect(custom).withContext('the Custom button').not.toBeNull();
+      custom!.focus();
+      pressKey(custom!, 'Enter', { legacyKeyCode: true });
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(custom!.getAttribute('aria-expanded')).withContext("Custom's menu, open").toBe('true');
+      const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
+        .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
+      expect(item).withContext(`the menu's ${entry}`).toBeDefined();
+      item!.focus();
+      pressKey(item!, 'Enter', { legacyKeyCode: true });
+      await settle();
+      expect(item!.isConnected).withContext('the entry, gone with its menu').toBeFalse();
+      const cell = document.activeElement as HTMLElement;
+      expect(cell.matches('.mat-datepicker-content .mat-calendar-body-active'))
+        .withContext(`focus, on the calendar's active cell, found on ${nameOf(cell)}`)
+        .toBeTrue();
+      return { custom: custom!, cell };
+    };
+
+    afterEach(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+
+    for (const { picker, entry, held } of pickers) {
+      it(`the ${picker} picker, closed by Escape`, async () => {
+        const { custom, cell } = await openFromTheMenu(entry);
+        const emitted = spyOn(component.filtersChanged, 'emit');
+
+        keyOnCell(cell, 'keydown', 'Escape');
+        await settle();
+
+        expect(document.querySelector('.mat-datepicker-content')).withContext('the picker, closed').toBeNull();
+        expect(emitted).withContext('no date applied').not.toHaveBeenCalled();
+        expect(document.activeElement)
+          .withContext(`focus, on Custom, found on ${nameOf(document.activeElement)}`)
+          .toBe(custom);
+      });
+
+      it(`the ${picker} picker, closed by a pick`, async () => {
+        const { custom, cell } = await openFromTheMenu(entry);
+        const emitted = spyOn(component.filtersChanged, 'emit');
+
+        pressKey(cell, 'Enter', { legacyKeyCode: true });
+        keyOnCell(cell, 'keyup', 'Enter');
+        await settle();
+
+        expect(document.querySelector('.mat-datepicker-content')).withContext('the picker, closed').toBeNull();
+        expect(emitted).withContext(`the ${picker} picked, applied once`).toHaveBeenCalledTimes(1);
+        const applied = emitted.calls.mostRecent()?.args[0];
+        expect([applied?.startDate?.getTime(), applied?.endDate?.getTime()])
+          .withContext(`the ${picker} the calendar held active, applied`)
+          .toEqual(held(new Date()));
+        expect(document.activeElement)
+          .withContext(`focus, on Custom, found on ${nameOf(document.activeElement)}`)
+          .toBe(custom);
+      });
+    }
+  });
+
   describe('output events', () => {
     it('should emit filtersChanged with clean filters', () => {
       spyOn(component.filtersChanged, 'emit');
