@@ -398,6 +398,79 @@ describe('TransactionWindowService', () => {
       expect(mockFirestore.countDocumentsSpy.calls.length).withContext('counts read').toBe(1);
       expect(service.totalCount()).toBe(300);
     });
+
+    it('moves the basis to the read of a refresh only with the page read beside it', async () => {
+      const seeded = seedTransactions(300);
+      const filters: TransactionFilters = { type: 'expense' };
+      await service.reset(filters);
+      const before = service.countBasis();
+
+      mockFirestore.setMockCollection(PATH, seeded.filter(row => row.id !== seeded[3].id));
+      const release = holdPages();
+      const refreshed = service.refresh();
+      await nextTask();
+      expect(service.countReadsStarted()).withContext('count reads started, the refresh included').toBe(2);
+      expect(service.countBasis()).withContext('the basis, while the page of the refresh is out').toBe(before);
+
+      release();
+      await refreshed;
+      expect(service.countBasis()?.seq).withContext('the read of the refresh').toBe(2);
+      expect(service.countBasis()?.filters).withContext('the filters the reset set').toBe(filters);
+      expect(service.totalCount()).toBe(299);
+    });
+
+    it('moves the basis with the count on a jump, whether or not the jump finds its date', async () => {
+      const seeded = seedTransactions(300);
+      await service.reset();
+
+      await service.jumpTo(seeded[200].date);
+      expect(service.window().map(row => row.id)).toContain(seeded[200].id);
+      expect(service.countBasis()?.seq).withContext('a jump that found its date').toBe(2);
+
+      await service.jumpTo(Timestamp.fromMillis(0));
+      expect(service.window()[0].id).withContext('a jump that found nothing, from the top').toBe(seeded[0].id);
+      expect(service.countBasis()?.seq).withContext('a jump that found nothing').toBe(3);
+    });
+
+    it('names the basis of a count read that failed, with no total', async () => {
+      seedTransactions(300);
+      const filters: TransactionFilters = { type: 'expense' };
+      spyOn(mockFirestore, 'countDocuments').and.rejectWith(new Error('offline'));
+
+      await service.reset(filters);
+
+      expect(service.window().length).toBe(INITIAL_BATCH);
+      expect(service.totalCount()).withContext('no exact total').toBeNull();
+      expect(service.countBasis()?.seq).withContext('the read that failed').toBe(1);
+      expect(service.countBasis()?.filters).toBe(filters);
+    });
+
+    it('keeps the basis of a newer reset when an older read lands after it', async () => {
+      seedTransactions(300);
+      const realCount = mockFirestore.countDocuments.bind(mockFirestore);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => (release = resolve));
+      let reads = 0;
+      spyOn(mockFirestore, 'countDocuments').and.callFake((async (path: string, options: never) => {
+        const first = ++reads === 1;
+        const total = await realCount(path, options);
+        if (first) await gate;
+        return total;
+      }) as never);
+      const older: TransactionFilters = { type: 'expense' };
+      const newer: TransactionFilters = { type: 'income' };
+
+      const superseded = service.reset(older);
+      await service.reset(newer);
+      expect(service.countBasis()?.filters).withContext('the newer reset').toBe(newer);
+      expect(service.countBasis()?.seq).toBe(2);
+
+      release();
+      await superseded;
+      expect(service.countBasis()?.filters).withContext('after the older read landed').toBe(newer);
+      expect(service.countBasis()?.seq).withContext('the read of the newer reset').toBe(2);
+      expect(service.countReadsStarted()).toBe(2);
+    });
   });
 
   describe('jumpTo', () => {
