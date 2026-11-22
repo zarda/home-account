@@ -1,5 +1,9 @@
 @use 'card-link';
 
+.card {
+  border-radius: var(--radius-lg);
+}
+
 // Manage and the card's menu stay one line together, and drop below the
 // title when the rail is too narrow for both on one row (about 229 px at
 // 1024).
@@ -7,6 +11,7 @@ mat-card-header {
   flex-wrap: wrap;
   column-gap: 8px;
   row-gap: 4px;
+  padding: 16px 16px 12px;
 }
 
 // The title wears every other dashboard card's title look: --text-lg,
@@ -127,5 +132,15 @@ mat-card-header {
   .budget-footer {
     @apply flex items-center justify-between mt-1 text-xs;
     color: var(--text-muted);
+  }
+}
+
+@media (max-width: 480px) {
+  mat-card-header {
+    padding: 14px 14px 10px;
+  }
+
+  mat-card-content {
+    padding-inline: 14px;
   }
 }

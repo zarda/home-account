@@ -15,6 +15,7 @@ import {
   PALETTES,
   accessibleName,
   channels,
+  expectOneRule,
   headingOutline,
   hoverValue,
   iconBox,
@@ -23,9 +24,12 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  rulesUnder,
   settleAnimations,
+  styleRules,
   textLines,
   tokenValue,
+  underRule,
   withScheme,
   withTheme,
   provideNoMotion,
@@ -410,9 +414,8 @@ describe('BudgetProgressComponent', () => {
   // and the amounts wrap at their spaces.
   describe('a budget row at the rail width (real template)', () => {
     const HEADER_ROW = 160;
-    // The card content's padding (12 px a side) and the row's own (10 px a
-    // side) around the header row.
-    const RAIL = HEADER_ROW + 2 * 12 + 2 * 10;
+    /** The card's width: the header row, the row's own 10px a side, and the card content's 16px a side. */
+    const RAIL = HEADER_ROW + 2 * 16 + 2 * 10;
     const COPY: Record<string, string> = {
       'dashboard.budgetProgress': 'Budget Progress',
       'budget.manage': 'Manage',
@@ -612,6 +615,41 @@ describe('BudgetProgressComponent', () => {
       expect(style.letterSpacing).withContext('tracking').toBe('normal');
       expect(style.color).withContext('colour').toBe(tokenValue('--text-primary'));
       expect(style.margin).withContext('margin').toBe('0px');
+    });
+
+    it('pads its header and content and rounds its corners as the other dashboard cards do', async () => {
+      const header = fixture.nativeElement.querySelector('mat-card-header') as HTMLElement;
+      const content = fixture.nativeElement.querySelector('mat-card-content') as HTMLElement;
+      const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
+      expect(getComputedStyle(header).padding).withContext('header').toBe('16px 16px 12px');
+      expect(getComputedStyle(content).padding)
+        .withContext("content: Material's 16px a side, and its 16px under a card's last part")
+        .toBe('0px 16px 16px');
+      expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+
+      const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+      const rules = styleRules().map(({ rule }) => rule);
+      const base = rules.findIndex(rule => rule.selectorText === `mat-card-header[${scope}]` && rule.parentRule === null);
+      expect(rules[base]?.style.padding)
+        .withContext("the header's padding from the card's own sheet, which outranks Material's header rule in both sheet"
+          + " orders; a utility in its place ties Material's and loses in the app's order, as material:check holds")
+        .toBe('16px 16px 12px');
+      const phone = rulesUnder('max-width: 480px', selector => selector === `mat-card-header[${scope}]`);
+      expectOneRule(phone);
+      expect(rules.indexOf(phone[0]))
+        .withContext("the header's rule at 480px and under after its base rule, which it ties, so it wins there")
+        .toBeGreaterThan(base);
+      await underRule(phone[0], [header], "the header's rule at 480px and under", () => {
+        expect(getComputedStyle(header).padding).withContext('header at 480px and under').toBe('14px 14px 10px');
+      });
+      const phoneContent = rulesUnder('max-width: 480px', selector => selector === `mat-card-content[${scope}]`);
+      expectOneRule(phoneContent);
+      await underRule(phoneContent[0], [content], "the content's rule at 480px and under", () => {
+        expect(getComputedStyle(content).padding)
+          .withContext("content at 480px and under: 14px a side, in line with the header's, from the card's own sheet,"
+            + " which outranks Material's content rule in both sheet orders")
+          .toBe('0px 14px 16px');
+      });
     });
 
     it('should display manage link', () => {
