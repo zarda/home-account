@@ -27,6 +27,23 @@ const MAX_FETCH_ATTEMPTS = 3;
 type PageCursor = QueryDocumentSnapshot<DocumentData>;
 
 /**
+ * What a published server count describes: the filters its read counted under and which count read
+ * it was, so a reader can tell a count read before some moment from one read after it
+ * (`countReadsStarted`).
+ */
+export interface CountBasis {
+  /** The read's place in the order count reads were started, from 1. */
+  readonly seq: number;
+  /** The filters the read counted under, the very object `reset` was handed. */
+  readonly filters: TransactionFilters;
+}
+
+/** One server count read with its basis; `total` is null when the read failed. */
+interface CountRead extends CountBasis {
+  readonly total: number | null;
+}
+
+/**
  * Fixed-size sliding window over the user's transactions, ordered by date.
  *
  * Bounded alternative to the unbounded live query in
@@ -93,11 +110,26 @@ export class TransactionWindowService {
   // Server-side count of the filtered set (client-only filters excluded). It
   // lands with the page it was read beside (readTotalCount), never alone.
   readonly totalCount = signal<number | null>(null);
+  /**
+   * The basis of `totalCount`, set in the same step from the same read, and null until the first
+   * count lands. A count read that failed still names its basis. A scroll page reads no count and
+   * never moves it.
+   */
+  readonly countBasis = signal<CountBasis | null>(null);
+  private countReads = 0;
   readonly loadError = signal<WindowLoadError | null>(null);
   // Row the list should scroll to and highlight once it is rendered (set
   // after a mutation lands in the window). The list clears it when consumed.
   readonly scrollTarget = signal<{ id: string; seq: number } | null>(null);
   private scrollSeq = 0;
+
+  /**
+   * How many count reads have been started: the `seq` the newest of them carries. A basis whose
+   * `seq` is above a number taken from here came from a read started after it was taken.
+   */
+  countReadsStarted(): number {
+    return this.countReads;
+  }
 
   requestScrollTo(id: string): void {
     this.scrollTarget.set({ id, seq: ++this.scrollSeq });
@@ -134,13 +166,13 @@ export class TransactionWindowService {
 
     try {
       const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
-      const total = await count;
+      const read = await count;
       if (gen !== this.generation) return;
       this.items = page.items;
       this.snaps = page.snapshots as PageCursor[];
       this.reachedStart.set(true);
       this.reachedEnd.set(page.items.length < INITIAL_BATCH);
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
       this.resetSeq.update(seq => seq + 1);
     } catch (error) {
@@ -240,11 +272,11 @@ export class TransactionWindowService {
     const count = this.readTotalCount();
 
     try {
-      let total: number | null;
+      let read: CountRead;
       if (this.reachedStart() || this.items.length === 0) {
         const requested = Math.max(this.items.length, INITIAL_BATCH);
         const page = await this.fetchPage({ limit: requested }, gen);
-        total = await count;
+        read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
@@ -258,7 +290,7 @@ export class TransactionWindowService {
           { startAtValues: [this.items[0].date], limit: requested },
           gen
         );
-        total = await count;
+        read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
@@ -269,7 +301,7 @@ export class TransactionWindowService {
           this.reachedEnd.set(false);
         }
       }
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
@@ -300,13 +332,13 @@ export class TransactionWindowService {
         // Target not reachable under the active server filters; fall back to
         // a plain top-of-list load.
         const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
-        const total = await count;
+        const read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < INITIAL_BATCH);
-        this.totalCount.set(total);
+        this.publishCount(read);
         this.publish();
         return;
       }
@@ -317,7 +349,7 @@ export class TransactionWindowService {
         { endBeforeDoc: below.snapshots[0] as PageCursor, limit: BATCH_SIZE },
         gen
       );
-      const total = await count;
+      const read = await count;
       if (gen !== this.generation) return;
 
       this.items = [...above.items, ...below.items];
@@ -327,7 +359,7 @@ export class TransactionWindowService {
       ];
       this.reachedStart.set(above.items.length < BATCH_SIZE);
       this.reachedEnd.set(below.items.length < INITIAL_BATCH);
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
@@ -359,6 +391,12 @@ export class TransactionWindowService {
     // Arrays are only ever replaced (slice/spread), never mutated in place, so
     // handing the reference to the signal is safe.
     this.window.set(this.items);
+  }
+
+  /** Sets the server count and its basis together, from one read. */
+  private publishCount(read: CountRead): void {
+    this.totalCount.set(read.total);
+    this.countBasis.set({ seq: read.seq, filters: read.filters });
   }
 
   private baseOptions(): Pick<PageQueryOptions, 'where' | 'orderBy'> {
@@ -403,12 +441,15 @@ export class TransactionWindowService {
   // would already lack a row the window still shows, and if that page then
   // failed, lack it until the next refresh. A failed count reads as null (no
   // exact total) rather than failing the page.
-  private readTotalCount(): Promise<number | null> {
+  private readTotalCount(): Promise<CountRead> {
+    const seq = ++this.countReads;
+    const filters = this.filters();
     return this.firestoreService
       .countDocuments(this.userTransactionsPath, {
-        where: buildTransactionWhere(this.filters())
+        where: buildTransactionWhere(filters)
       })
-      .catch(() => null);
+      .catch(() => null)
+      .then(total => ({ seq, filters, total }));
   }
 
   private takeLock(): symbol {

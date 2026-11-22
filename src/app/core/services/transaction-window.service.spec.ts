@@ -11,7 +11,7 @@ import { AuthService } from './auth.service';
 import { CategoryService } from './category.service';
 import { TranslationService } from './translation.service';
 import { MockAuthService, MockFirestoreService, createCategory, createTransaction } from './testing';
-import { Transaction } from '../../models';
+import { Transaction, TransactionFilters } from '../../models';
 
 const PATH = 'users/test-user-123/transactions';
 const TRIM_THRESHOLD = MAX_WINDOW + BATCH_SIZE;
@@ -372,6 +372,31 @@ describe('TransactionWindowService', () => {
       expect(service.loadError()).toBe('initial');
       expect(service.window()[0].id).toBe(seeded[0].id);
       expect(service.totalCount()).withContext('a count read beside a page that never came').toBe(300);
+    });
+
+    it('names the filters and the read its count came from, and no scroll page moves it', async () => {
+      const seeded = seedTransactions(300);
+      const filters: TransactionFilters = { type: 'expense' };
+      expect(service.countBasis()).withContext('before any count is read').toBeNull();
+      expect(service.countReadsStarted()).withContext('count reads started, before any').toBe(0);
+
+      await service.reset(filters);
+      const basis = service.countBasis();
+      expect(basis?.filters).withContext('the filters the count was read under').toBe(filters);
+      expect(basis?.seq).withContext('the read the count came from').toBe(1);
+      expect(service.countReadsStarted()).withContext('count reads started, after the reset').toBe(1);
+
+      await service.fetchNext();
+      await service.fetchNext();
+      await service.fetchNext();
+      await service.fetchPrev();
+      expect(service.window()[0].id).withContext('the window, scrolled down and back').toBe(seeded[0].id);
+      expect(service.window().length).toBe(MAX_WINDOW);
+
+      expect(service.countBasis()).withContext('the basis, after four scroll pages').toBe(basis);
+      expect(service.countReadsStarted()).withContext('count reads started, after four scroll pages').toBe(1);
+      expect(mockFirestore.countDocumentsSpy.calls.length).withContext('counts read').toBe(1);
+      expect(service.totalCount()).toBe(300);
     });
   });
 
