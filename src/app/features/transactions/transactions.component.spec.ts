@@ -81,6 +81,16 @@ class TransactionFiltersStubComponent {
   filtersChanged = output<TransactionFilters>();
 }
 
+/**
+ * The insight chips in the rendered describe: an empty template carrying the input the page binds
+ * and the output it listens to, so what the page hands the chips can be read back.
+ */
+@Component({ selector: 'app-insight-chips', standalone: true, template: '' })
+class InsightChipsStubComponent {
+  exclude = input<ReadonlySet<string>>(new Set());
+  chipSelected = output<TransactionFilters>();
+}
+
 function createMockPeriodTotals() {
   return {
     status: signal<PeriodTotalsStatus>({ kind: 'idle' }),
@@ -1128,19 +1138,6 @@ describe('TransactionsComponent', () => {
   });
 });
 
-/**
- * Every case above compiles the page with `{ imports: [], template: '' }`, so
- * the whole header — the part this page is unusual for — has never rendered.
- * The totals are a five-arm `@switch` rendered twice, once for the desktop
- * actions row and once for the mobile subtitle line, behind a viewport gate
- * whose contract is stated in the template itself: *never both, never
- * neither* (`transactions.component.html:65-68`). Nothing has ever checked
- * that contract holds.
- *
- * Partial render: the list and the insight chips are left unresolved, and
- * the filters are a stub that only carries their inputs. Each has its own
- * spec; of the three, only what the page hands the filters is asserted here.
- */
 describe('TransactionsComponent, through its own template', () => {
   let fixture: ComponentFixture<TransactionsComponent>;
   let component: TransactionsComponent;
@@ -1206,14 +1203,23 @@ describe('TransactionsComponent, through its own template', () => {
             loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
           },
         },
-        { provide: AuthService, useValue: { currentUser: signal<User | null>({ preferences: { baseCurrency: 'USD' } } as User) } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal<User | null>({ preferences: { baseCurrency: 'USD' } } as User),
+            userId: signal<string | null>('user-1'),
+          },
+        },
         { provide: CurrencyService, useValue: { formatCurrency: (value: number, code: string) => `${code} ${value}` } },
         {
           provide: LocaleFormatService,
           useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
         },
         { provide: TranslationService, useValue: createTranslationStub() },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
+        },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', { open: { afterClosed: () => of(undefined) } }) },
         { provide: QuickAddService, useValue: quickAddSpy },
@@ -1241,10 +1247,8 @@ describe('TransactionsComponent, through its own template', () => {
             FitTextDirective,
             TranslatePipe,
             TransactionFiltersStubComponent,
+            InsightChipsStubComponent,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's: the list and the insight chips are left
-          // unresolved and are never asserted about here.
           schemas: [NO_ERRORS_SCHEMA],
           // This override replaces the component's own providers array, so
           // every page-provided service needs its mock listed here.
@@ -1867,6 +1871,26 @@ describe('TransactionsComponent, through its own template', () => {
       expect(await filtersFloor()).toBeNull();
     });
   });
+
+  it('hands the insight chips the rows it hides', fakeAsync(() => {
+    const notice = new FakeNotice('transactions.deleted', 'common.undo');
+    (TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>).withAction.and.returnValue(notice);
+    render();
+    const handed = (): string[] => [
+      ...(fixture.debugElement.query(By.directive(InsightChipsStubComponent)).componentInstance as InsightChipsStubComponent)
+        .exclude(),
+    ];
+    const rent = createTransaction({ id: 'rent', description: 'Rent' });
+
+    void component.onDeleteTransaction(rent, jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']));
+    fixture.detectChanges();
+    expect(handed()).withContext('while its delete waits').toEqual(['rent']);
+
+    notice.press();
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(handed()).withContext('back on Undo').toEqual([]);
+  }));
 
   it('offers all three add entries from the desktop menu', () => {
     render();

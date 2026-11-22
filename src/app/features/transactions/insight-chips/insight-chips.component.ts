@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { InsightChip, InsightChipsService } from '../../../core/services/insight-chips.service';
 import { TransactionFilters } from '../../../models';
@@ -21,12 +21,15 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 export class InsightChipsComponent implements OnInit {
   private chipsService = inject(InsightChipsService);
 
+  /** Ids of the rows every chip leaves out: those the page hides while their delete waits. */
+  readonly exclude = input<ReadonlySet<string>>(new Set());
+
   @Output() chipSelected = new EventEmitter<TransactionFilters>();
 
   chips = this.chipsService.chips;
 
   ngOnInit(): void {
-    this.chipsService.load();
+    this.chipsService.load(this.exclude);
   }
 
   onChipClick(chip: InsightChip): void {

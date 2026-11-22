@@ -575,14 +575,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   /**
    * A confirmed delete from one of the list's three row doors. The row
-   * leaves the list, the count and the totals at once, and the delete itself
-   * waits out its Undo window (PendingDeleteService): Undo only shows the row
-   * again, since nothing was touched. Once the delete is carried out the row
-   * stays hidden until a count read started after the delete has landed and
-   * the window no longer holds the row (see `hidden`); the lastMutation
-   * effect refreshes the window. A delete that fails brings the row back,
-   * which PendingDeleteService names in the error notice, and the
-   * list, which hands focus on as a row leaves, is told it is back.
+   * leaves the list, the count, the totals and the insight chips at once,
+   * and the delete itself waits out its Undo window (PendingDeleteService):
+   * Undo only shows the row again, since nothing was touched. Once the
+   * delete is carried out the row stays hidden until a count read started
+   * after the delete has landed and the window no longer holds the row (see
+   * `hidden`); the lastMutation effect refreshes the window. A delete that
+   * fails brings the row back, which PendingDeleteService names in the error
+   * notice, and the list, which hands focus on as a row leaves, is told it
+   * is back.
    */
   async onDeleteTransaction(
     transaction: Transaction,

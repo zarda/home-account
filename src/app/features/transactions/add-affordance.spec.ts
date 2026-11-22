@@ -70,6 +70,7 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
   let periodTotals: {
     status: ReturnType<typeof signal<PeriodTotalsStatus>>;
     totals: ReturnType<typeof signal<TypeTotals | null>>;
+    exclude: ReturnType<typeof signal<ReadonlySet<string>>>;
     reset: jasmine.Spy;
     refresh: jasmine.Spy;
     calculate: jasmine.Spy;
@@ -97,6 +98,7 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     periodTotals = {
       status: signal<PeriodTotalsStatus>({ kind: 'idle' }),
       totals: signal<TypeTotals | null>(null),
+      exclude: signal<ReadonlySet<string>>(new Set()),
       reset: jasmine.createSpy('reset').and.resolveTo(undefined),
       refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
       calculate: jasmine.createSpy('calculate').and.resolveTo(true),

@@ -191,6 +191,7 @@ describe('InsightChipsComponent, through its own chips service', () => {
 
   const now = new Date();
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 15);
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
 
   beforeEach(async () => {
     catalog = '';
@@ -205,10 +206,15 @@ describe('InsightChipsComponent, through its own chips service', () => {
       categoryId: 'pets',
       date: createTimestamp(thisMonth),
     });
+    const food: Transaction = createTransaction({
+      type: 'expense',
+      amount: 40,
+      amountInBaseCurrency: 40,
+      categoryId: 'food',
+      date: createTimestamp(lastMonth),
+    });
     const transactionService = {
-      getExpensesInRange: jasmine.createSpy('getExpensesInRange').and.returnValue(of([pets])),
-      getPeriodCategoryTotals: jasmine.createSpy('getPeriodCategoryTotals').and.returnValue(
-        of({ income: 0, expense: 40, byCategory: [{ categoryId: 'food', total: 40 }] })),
+      getExpensesInRange: jasmine.createSpy('getExpensesInRange').and.returnValue(of([pets, food])),
     };
 
     await TestBed.configureTestingModule({
