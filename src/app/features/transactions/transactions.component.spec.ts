@@ -1002,6 +1002,21 @@ describe('TransactionsComponent', () => {
       expect(periodTotals.exclude().size).withContext('the row, let go once the window lacks it').toBe(0);
     }));
 
+    it('leaves the count of a reset whose page failed whole for a waiting row its filters lack, though the old window holds it', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+
+      const income: TransactionFilters = { type: 'income' };
+      component.onFiltersChanged(income);
+      counted(5, income);
+      fixture.detectChanges();
+      expect(windowSource.window()).withContext('the window of the filters before, kept').toContain(rent);
+      expect(component.transactionCount())
+        .withContext('the count of the new filters, which never held the waiting row')
+        .toBe('5');
+
+      tick(UNDO_WINDOW_MS);
+    }));
+
     it('lets a settled row go on a count read that failed, so a run of failed counts keeps none', fakeAsync(() => {
       void component.onDeleteTransaction(rent, list);
       tick(UNDO_WINDOW_MS);

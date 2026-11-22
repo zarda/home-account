@@ -4,7 +4,8 @@ import {
   BATCH_SIZE,
   INITIAL_BATCH,
   MAX_WINDOW,
-  TransactionWindowService
+  TransactionWindowService,
+  WindowLoadError
 } from './transaction-window.service';
 import { FirestoreService, PageResult } from './firestore.service';
 import { AuthService } from './auth.service';
@@ -403,6 +404,98 @@ describe('TransactionWindowService', () => {
       expect(service.countBasis()?.filters).withContext('the filters whose page failed').toBe(filters);
       expect(service.countBasis()?.seq).withContext('the read of the failed reset').toBe(2);
       expect(consoleLines(logged, PAGE_FAILED)).withContext('the failure, logged').toEqual([[PAGE_FAILED, failure]]);
+    });
+
+    it('raises the error of a reset whose page failed in the same step as its count', async () => {
+      const seeded = seedTransactions(300);
+      await service.reset();
+
+      mockFirestore.setMockCollection(PATH, seeded.slice(0, 280));
+      const logged = quietConsole('error', [PAGE_FAILED]);
+      const realCount = mockFirestore.countDocuments.bind(mockFirestore);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => (release = resolve));
+      spyOn(mockFirestore, 'countDocuments').and.callFake((async (path: string, options: never) => {
+        const total = await realCount(path, options);
+        await gate;
+        return total;
+      }) as never);
+      const failure = missingIndex();
+      spyOn(mockFirestore, 'getPage').and.rejectWith(failure);
+      const seen: [number | null, number | undefined, WindowLoadError | null][] = [];
+      const seeAfterThisStep = (): unknown =>
+        Promise.resolve().then(() => seen.push([service.totalCount(), service.countBasis()?.seq, service.loadError()]));
+      const raise = service.loadError.set.bind(service.loadError);
+      spyOn(service.loadError, 'set').and.callFake(value => {
+        raise(value);
+        if (value === 'initial') seeAfterThisStep();
+      });
+      const setBasis = service.countBasis.set.bind(service.countBasis);
+      spyOn(service.countBasis, 'set').and.callFake(value => {
+        setBasis(value);
+        seeAfterThisStep();
+      });
+
+      const reset = service.reset({ type: 'expense' });
+      await nextTask();
+      expect(consoleLines(logged, PAGE_FAILED)).withContext('the failure, logged at once').toEqual([[PAGE_FAILED, failure]]);
+      expect(service.loadError()).withContext('the error, while the count is out').toBeNull();
+      expect(service.totalCount()).withContext('the count, while it is out').toBe(300);
+
+      release();
+      await reset;
+      expect(service.loadError()).toBe('initial');
+      expect(service.totalCount()).toBe(280);
+      expect(seen)
+        .withContext('the count, its basis and the error, as the step after the basis and after the error each finds them')
+        .toEqual([[280, 2, 'initial'], [280, 2, 'initial']]);
+    });
+
+    it('settles a reset whose page and count both fail, with no total and the basis of its own read', async () => {
+      const seeded = seedTransactions(300);
+      await service.reset();
+
+      const logged = quietConsole('error', [PAGE_FAILED]);
+      const failure = missingIndex();
+      spyOn(mockFirestore, 'getPage').and.rejectWith(failure);
+      spyOn(mockFirestore, 'countDocuments').and.rejectWith(new Error('offline'));
+      const filters: TransactionFilters = { type: 'expense' };
+
+      await expectAsync(service.reset(filters)).withContext('the reset, with no second failure').toBeResolved();
+      expect(service.loadError()).toBe('initial');
+      expect(service.totalCount()).withContext('no exact total').toBeNull();
+      expect(service.countBasis()?.filters).toBe(filters);
+      expect(service.countBasis()?.seq).toBe(2);
+      expect(service.window()[0].id).withContext('the window of the filters before, kept').toBe(seeded[0].id);
+      expect(consoleLines(logged, PAGE_FAILED)).withContext('one failure, logged').toEqual([[PAGE_FAILED, failure]]);
+    });
+
+    it('keeps the count of a newer reset when the page of an older one fails after it', async () => {
+      const seeded = seedTransactions(300);
+      const logged = quietConsole('error', [PAGE_FAILED]);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const failure = missingIndex();
+      let fail!: () => void;
+      const failing = new Promise<never>((_, reject) => (fail = () => reject(failure)));
+      let pages = 0;
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        ++pages === 1 ? failing : realGetPage(path, options)) as never);
+      const older: TransactionFilters = { type: 'expense' };
+      const newer: TransactionFilters = { type: 'income' };
+
+      const superseded = service.reset(older);
+      mockFirestore.setMockCollection(PATH, seeded.slice(0, 280));
+      await service.reset(newer);
+      expect(service.totalCount()).withContext('the newer reset').toBe(280);
+
+      fail();
+      await superseded;
+      expect(consoleLines(logged, PAGE_FAILED)).withContext('the older page, failed').toEqual([[PAGE_FAILED, failure]]);
+      expect(service.totalCount()).withContext('after the older page failed').toBe(280);
+      expect(service.countBasis()?.filters).toBe(newer);
+      expect(service.countBasis()?.seq).toBe(2);
+      expect(service.loadError()).withContext('no error from a reset the newer one replaced').toBeNull();
+      expect(service.window().length).toBe(INITIAL_BATCH);
     });
 
     it('names the filters and the read its count came from, and no scroll page moves it', async () => {
