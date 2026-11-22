@@ -18,6 +18,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   accessibleName,
   catalogTranslator,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
@@ -280,7 +281,7 @@ describe('AiSettingsPageComponent', () => {
       const card = cards.find(
         (c) =>
           c.querySelector('.storage-icon') &&
-          c.querySelector('mat-card-title')?.textContent?.trim() === 'aiPage.storageInfo'
+          c.querySelector('.mat-mdc-card-title')?.textContent?.trim() === 'aiPage.storageInfo'
       );
       if (!card) throw new Error('Storage Info card not found');
       return card;
@@ -292,6 +293,32 @@ describe('AiSettingsPageComponent', () => {
       expect(rows.length).toBe(1);
       expect(rows[0].querySelector('.info-label')!.textContent!.trim()).toBe('aiPage.platform');
       expect(fixture.nativeElement.textContent).not.toContain('aiPage.totalCache');
+    });
+  });
+
+  describe('its headings (real template)', () => {
+    it('titles each card one level under what heads it: each provider h3 under Cloud AI Providers, every other card h2 under the page', () => {
+      cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+      const configured = TestBed.createComponent(AiSettingsPageComponent);
+      configured.detectChanges();
+      const page = configured.nativeElement as HTMLElement;
+
+      expect(headingOutline(page)).toEqual([
+        'h1 aiPage.title',
+        'h2 settings.cloudAiProviders',
+        'h3 Google Gemini',
+        'h3 OpenAI (ChatGPT)',
+        'h3 Anthropic Claude',
+        'h2 settings.providerPreferences',
+        'h2 aiPage.insightsSettings',
+        'h2 aiPage.offlineQueue',
+        'h2 aiPage.categoryMemoryTitle',
+        'h2 aiPage.tagMemoryTitle',
+        'h2 aiPage.storageInfo',
+      ]);
+      expect(Array.from(page.querySelectorAll('.mat-mdc-card-title'), title => title.tagName))
+        .withContext("every card's own title is one of those headings, Provider preferences shown as two providers are set")
+        .toEqual(['H3', 'H3', 'H3', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
     });
   });
 
@@ -1250,7 +1277,7 @@ describe('AiSettingsPageComponent', () => {
         /** The clear on the card whose title reads `titleKey`'s words. */
         const clearOn = (titleKey: string): HTMLButtonElement => {
           const card = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-card')).find(
-            found => found.querySelector('mat-card-title')?.textContent?.trim() === t(titleKey)
+            found => found.querySelector('.mat-mdc-card-title')?.textContent?.trim() === t(titleKey)
           );
           const button = card?.querySelector<HTMLButtonElement>('mat-card-actions button') ?? null;
           expect(button).withContext(`the clear on the card titled ${t(titleKey)}`).not.toBeNull();

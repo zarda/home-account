@@ -552,6 +552,12 @@ describe('ImportHistoryComponent transaction shortcut', () => {
     expect(outline).toEqual(['h1 import.history', 'h2 import.noHistory']);
   });
 
+  it("heads each record as an h2, one level under the page's own heading", () => {
+    render([itemWith(undefined), { ...itemWith(undefined), id: 'import2', fileName: 'receipt.jpg' }]);
+
+    expect(headingOutline(fixture.nativeElement)).toEqual(['h1 import.history', 'h2 transactions.csv', 'h2 receipt.jpg']);
+  });
+
   it('renders each record\'s day and time of day through the locale formatter', () => {
     render([itemWith(undefined)]);
 
@@ -800,7 +806,7 @@ describe('ImportHistoryComponent overflow', () => {
     fixture.detectChanges();
 
     const card = host.querySelector('.history-item') as HTMLElement;
-    const title = host.querySelector('.history-item mat-card-title') as HTMLElement;
+    const title = host.querySelector('.history-item .mat-mdc-card-title') as HTMLElement;
 
     expect(card.scrollWidth)
       .withContext(`card scrollWidth vs clientWidth at ${HOST_WIDTH_PX}px`)
@@ -993,8 +999,30 @@ describe('ImportHistoryComponent, colours as painted', () => {
           .toEqual(channels(tokenValue('--surface-card', 'background-color')).rgb);
         expect(getComputedStyle(card).borderTopStyle).withContext(`${theme} the edge is drawn`).toBe('solid');
         expect(getComputedStyle(card).borderTopColor).withContext(`${theme} edge`).toBe(tokenValue('--border-primary'));
-        expectPainted(card.querySelector('mat-card-title'), '--text-primary', `${theme} name`);
+        expectPainted(card.querySelector('.mat-mdc-card-title'), '--text-primary', `${theme} name`);
         expectPainted(card.querySelector('mat-card-subtitle'), '--text-muted', `${theme} date`);
+      });
+    }
+  });
+
+  it("keeps each record's name in its own look whatever tag carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
+    const titles = cards().map(card => card.querySelector('.mat-mdc-card-title') as HTMLElement);
+    expect(titles.length).withContext('a name on each of the three records').toBe(3);
+    for (const theme of THEMES) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        for (const title of titles) {
+          const style = getComputedStyle(title);
+          const at = `${theme} ${title.textContent?.trim()}`;
+          expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--mat-sys-title-large-size', 'font-size'));
+          expect(style.fontWeight).withContext(`${at}: weight`).toBe(tokenValue('--mat-sys-title-large-weight', 'font-weight'));
+          expect(style.lineHeight).withContext(`${at}: line height, Material's own beside an avatar`).toBe('normal');
+          expect(style.margin).withContext(`${at}: margin`).toBe('0px');
+          expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
+          expect(style.overflowWrap)
+            .withContext(`${at}: breaks anywhere, as a shared file's name is one unbroken run`)
+            .toBe('anywhere');
+        }
       });
     }
   });
@@ -1323,7 +1351,7 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
 
       // The card's title is the positive proof that this record rendered, so
       // the grid's absence below is not an empty page.
-      expect(fixture.nativeElement.querySelector('mat-card-title')?.textContent?.trim()).toBe('pending.csv');
+      expect(fixture.nativeElement.querySelector('.mat-mdc-card-title')?.textContent?.trim()).toBe('pending.csv');
       expect(statsGrid()).withContext('the tiles').toBeNull();
     });
 

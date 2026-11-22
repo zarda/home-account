@@ -45,7 +45,7 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ImportHistory } from '../../../../models';
 import { silenceFirebaseWarnings } from '../../../../core/services/testing/silence-firebase-warnings';
-import { provideNoMotion } from '../../../../core/services/testing';
+import { headingOutline, provideNoMotion } from '../../../../core/services/testing';
 
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
@@ -478,5 +478,23 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(cardFor('smoke-single-receipt.jpg').querySelector('.stat.types'))
       .withContext('a record no reader flagged')
       .toBeNull();
+  }, 20000);
+
+  it("reads each stored record's file name as an h2 under the page's h1", async () => {
+    await waitFor(
+      () => fixture.componentInstance.importHistory().length === 7,
+      'all seven seeded records');
+
+    const outline = headingOutline(fixture.nativeElement);
+    expect(outline[0]).withContext("the page's own heading").toBe('h1 import.history');
+    expect(outline.slice(1).sort()).toEqual([
+      'h2 smoke-bare-totals.csv',
+      'h2 smoke-batch-receipts.jpg',
+      'h2 smoke-failed-receipt.jpg',
+      'h2 smoke-legacy-statement.csv',
+      'h2 smoke-photo-counters.jpg',
+      'h2 smoke-single-receipt.jpg',
+      'h2 smoke-whole-import-failed.csv',
+    ]);
   }, 20000);
 });

@@ -9,7 +9,7 @@ import { InsightFacts, User } from '../../../../models';
 import { createUser } from '../../../../core/services/testing/test-data';
 import {
   channels, consoleLines, createTranslationStub, expectEveryHeldLineRead, headingOutline,
-  paintedBackground, paintedColor, quietConsole, ratio, tokenValue, withTheme,
+  paintedBackground, paintedColor, quietConsole, ratio, settleAnimations, tokenValue, withTheme,
 } from '../../../../core/services/testing';
 
 function factsFor(overrides: Partial<InsightFacts> = {}): InsightFacts {
@@ -365,7 +365,7 @@ describe('InsightNarrativeComponent, through its own template', () => {
   it('shows the spinner and locks the refresh button while a request is open', () => {
     render(factsFor());
 
-    expect(text('mat-card-title')).toBe('insights.narrativeTitle');
+    expect(text('.mat-mdc-card-title')).toBe('insights.narrativeTitle');
     expect(el().querySelector('app-loading-spinner')).not.toBeNull();
     expect(el().querySelector('app-loading-spinner')?.textContent).toContain('insights.narrativeLoading');
     expect((el().querySelector('.refresh') as HTMLButtonElement).disabled).toBeTrue();
@@ -387,13 +387,36 @@ describe('InsightNarrativeComponent, through its own template', () => {
     expect((el().querySelector('.refresh') as HTMLButtonElement).disabled).toBeFalse();
   });
 
-  it('holds the narrative\'s own headings from h3 down, so a # opens no second h1 on Reports', async () => {
+  it('titles the card as an h2 and holds the narrative\'s own headings from h3 down, so a # opens no second h1 on Reports', async () => {
     render(factsFor());
     resolveNarrative('# Groceries\nYour **groceries** rose 18%.\n## Dining out\nUp a fifth.');
     await drain();
 
-    expect(headingOutline(el().querySelector('.narrative-body') as HTMLElement))
-      .toEqual(['h3 Groceries', 'h4 Dining out']);
+    expect(headingOutline(el()))
+      .toEqual(['h2 insights.narrativeTitle', 'h3 Groceries', 'h4 Dining out']);
+  });
+
+  it("keeps its title's size, weight, tracking and capitals whatever tag carries it, in both themes", async () => {
+    render(factsFor());
+    resolveNarrative('Your **groceries** rose 18%.');
+    await drain();
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const size = tokenValue('--text-base', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        const style = getComputedStyle(title);
+        expect(style.fontSize).withContext(`${theme}: size`).toBe(size);
+        expect(style.fontWeight).withContext(`${theme}: weight`).toBe('600');
+        expect(style.lineHeight)
+          .withContext(`${theme}: line height, Material's own for a card title`)
+          .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+        expect(parseFloat(style.letterSpacing)).withContext(`${theme}: tracking, 0.02em`).toBeCloseTo(parseFloat(size) * 0.02, 2);
+        expect(style.textTransform).withContext(`${theme}: capitals`).toBe('uppercase');
+        expect(style.margin).withContext(`${theme}: margin`).toBe('0px');
+        expect(style.color).withContext(`${theme}: colour`).toBe(tokenValue('--text-primary'));
+      });
+    }
   });
 
   it('holds the raw headings of text the sanitiser takes from h3 down', async () => {
@@ -546,7 +569,7 @@ describe('InsightNarrativeComponent, through its own template', () => {
         withTheme(theme, () => {
           const card = find('.narrative-card');
           const lines = [
-            ['title', 'mat-card-title', 4.5],
+            ['title', '.mat-mdc-card-title', 4.5],
             ['icon', '.card-icon', 3],
             ['refresh', '.refresh mat-icon', 3],
             ['body', '.narrative-body p', 4.5],

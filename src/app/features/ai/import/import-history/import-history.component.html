@@ -41,7 +41,7 @@
             <mat-icon mat-card-avatar [class]="getStatusClass(item.status)">
               {{ getStatusIcon(item.status) }}
             </mat-icon>
-            <mat-card-title>{{ item.fileName }}</mat-card-title>
+            <h2 mat-card-title>{{ item.fileName }}</h2>
             <mat-card-subtitle>
               {{ formatDate(item.importedAt) }}
             </mat-card-subtitle>

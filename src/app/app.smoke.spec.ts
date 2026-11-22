@@ -803,6 +803,9 @@ describe('App routes (emulator smoke test)', () => {
         expect(
           harness.routeNativeElement?.ownerDocument.querySelectorAll('.mdc-tab').length
         ).withContext('report tabs').toBe(REPORT_TABS.length);
+        expect(headingOutline(harness.routeNativeElement!))
+          .withContext("/reports' first tab: the page's h1, then each card's title an h2 under it, the key here as no catalog is served")
+          .toEqual(['h1 reports.title', 'h2 reports.incomeVsExpensesTrend', 'h2 reports.topSpendingCategories']);
 
         // Drive the lazily created Forecast tab: its recurring listener only
         // opens on selection, and with no seeded rules it must land on the

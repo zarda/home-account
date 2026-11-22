@@ -37,7 +37,7 @@
     <mat-card class="chart-card">
       <mat-card-header>
         <div class="chart-card-heading">
-          <mat-card-title>{{ 'reports.incomeVsExpensesTrend' | translate }}</mat-card-title>
+          <h2 mat-card-title>{{ 'reports.incomeVsExpensesTrend' | translate }}</h2>
           @if (savingsTrend(); as trend) {
             <span class="trend-badge" [class]="trend">
               <mat-icon>{{
@@ -70,7 +70,7 @@
     <!-- Top Spending Categories -->
     <mat-card class="categories-card">
       <mat-card-header>
-        <mat-card-title>{{ 'reports.topSpendingCategories' | translate }}</mat-card-title>
+        <h2 mat-card-title>{{ 'reports.topSpendingCategories' | translate }}</h2>
       </mat-card-header>
       <mat-card-content>
         <div class="categories-list">

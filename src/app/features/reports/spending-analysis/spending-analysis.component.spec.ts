@@ -16,6 +16,8 @@ import {
   expectPainted,
   headingOutline,
   provideNoMotion,
+  settleAnimations,
+  tokenValue,
   withScheme,
   withTheme,
 } from '../../../core/services/testing';
@@ -723,7 +725,7 @@ describe('SpendingAnalysisComponent', () => {
 
   // The tab sits directly under the Reports page's h1, with no heading between.
   describe('its headings (real template)', () => {
-    it("heads the empty state one level under the page's own heading", async () => {
+    async function renderTab(transactions: Transaction[]): Promise<HTMLElement> {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [SpendingAnalysisComponent],
@@ -737,13 +739,21 @@ describe('SpendingAnalysisComponent', () => {
 
       const renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
       const instance = renderFixture.componentInstance;
-      instance.transactions = [];
+      instance.transactions = transactions;
       instance.categories = mockCategories;
       instance.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
       renderFixture.detectChanges();
+      return renderFixture.nativeElement as HTMLElement;
+    }
 
-      const outline = headingOutline(renderFixture.nativeElement);
+    it("heads the empty state one level under the page's own heading", async () => {
+      const outline = headingOutline(await renderTab([]));
       expect(outline).toEqual(['h2 reports.noDataAvailable']);
+    });
+
+    it("titles both cards as h2, one level under the page's own heading", async () => {
+      const outline = headingOutline(await renderTab(mockTransactions));
+      expect(outline).toEqual(['h2 reports.incomeVsExpensesTrend', 'h2 reports.topSpendingCategories']);
     });
   });
 
@@ -796,6 +806,27 @@ describe('SpendingAnalysisComponent', () => {
           expectPainted(part('.category-details .category-name'), '--text-primary', `${theme} name`);
           expectPainted(part('.category-details .category-amount'), '--text-muted', `${theme} amount`);
           expectPainted(part('.percentage-text'), '--text-muted', `${theme} share`);
+        });
+      }
+    });
+
+    it("keeps both cards' titles in the tab's own size and weight whatever tag carries them, in both themes", () => {
+      const titles = Array.from((renderFixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
+      expect(titles.length).withContext('the chart and the categories titles').toBe(2);
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          settleAnimations(document);
+          for (const title of titles) {
+            const style = getComputedStyle(title);
+            const at = `${theme} ${title.textContent?.trim()}`;
+            expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--text-lg', 'font-size'));
+            expect(style.fontWeight).withContext(`${at}: weight`).toBe('600');
+            expect(style.lineHeight)
+              .withContext(`${at}: line height, Material's own for a card title`)
+              .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+            expect(style.margin).withContext(`${at}: margin`).toBe('0px');
+            expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
+          }
         });
       }
     });

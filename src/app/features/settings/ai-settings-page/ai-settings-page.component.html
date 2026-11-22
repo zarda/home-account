@@ -60,7 +60,7 @@
             <div mat-card-avatar class="provider-avatar gemini">
               <mat-icon>auto_awesome</mat-icon>
             </div>
-            <mat-card-title>Google Gemini</mat-card-title>
+            <h3 mat-card-title>Google Gemini</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('gemini')) {
                 <span class="status-configured">
@@ -154,7 +154,7 @@
             <div mat-card-avatar class="provider-avatar openai">
               <mat-icon>smart_toy</mat-icon>
             </div>
-            <mat-card-title>OpenAI (ChatGPT)</mat-card-title>
+            <h3 mat-card-title>OpenAI (ChatGPT)</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('openai')) {
                 <span class="status-configured">
@@ -234,7 +234,7 @@
             <div mat-card-avatar class="provider-avatar claude">
               <mat-icon>psychology</mat-icon>
             </div>
-            <mat-card-title>Anthropic Claude</mat-card-title>
+            <h3 mat-card-title>Anthropic Claude</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('claude')) {
                 <span class="status-configured">
@@ -323,7 +323,7 @@
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="preferences-icon">tune</mat-icon>
-            <mat-card-title>{{ 'settings.providerPreferences' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'settings.providerPreferences' | translate }}</h2>
             <mat-card-subtitle>{{ 'settings.providerPreferencesHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -409,7 +409,7 @@
       <mat-card appearance="outlined">
         <mat-card-header>
           <mat-icon mat-card-avatar class="insights-icon">insights</mat-icon>
-          <mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</mat-card-title>
+          <h2 mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</h2>
           <mat-card-subtitle>{{ 'aiPage.insightsSettingsHint' | translate }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
@@ -437,7 +437,7 @@
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="queue-icon">cloud_sync</mat-icon>
-            <mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</h2>
           </mat-card-header>
 
           <mat-card-content>
@@ -481,7 +481,7 @@
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">bookmark</mat-icon>
-            <mat-card-title>{{ 'aiPage.categoryMemoryTitle' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.categoryMemoryTitle' | translate }}</h2>
             <mat-card-subtitle>{{ 'aiPage.categoryMemoryHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -512,7 +512,7 @@
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">label</mat-icon>
-            <mat-card-title>{{ 'aiPage.tagMemoryTitle' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.tagMemoryTitle' | translate }}</h2>
             <mat-card-subtitle>{{ 'aiPage.tagMemoryHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -540,7 +540,7 @@
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">storage</mat-icon>
-            <mat-card-title>{{ 'aiPage.storageInfo' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.storageInfo' | translate }}</h2>
           </mat-card-header>
 
           <mat-card-content>

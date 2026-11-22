@@ -542,7 +542,7 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
       .toBe(catalogTranslator(locale, { strict: true })('aiPage.recommended'));
     const parts: [string, HTMLElement][] = [
       ['the avatar', header.querySelector('.provider-avatar') as HTMLElement],
-      ['the title', header.querySelector('mat-card-title') as HTMLElement],
+      ['the title', header.querySelector('.mat-mdc-card-title') as HTMLElement],
       ['the status', header.querySelector('mat-card-subtitle') as HTMLElement],
     ];
     return { header, chip, parts };
@@ -605,7 +605,7 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
   function expectTitleBesideAvatar(provider: (typeof PROVIDERS)[number], where: string): void {
     const header = host.querySelector(`.provider-avatar.${provider}`)!.closest('mat-card-header') as HTMLElement;
     const avatar = header.querySelector('.provider-avatar')!.getBoundingClientRect();
-    const title = header.querySelector('mat-card-title')!.getBoundingClientRect();
+    const title = header.querySelector('.mat-mdc-card-title')!.getBoundingClientRect();
     expect(title.left).withContext(`${where}: the title's start against the avatar's end, px`).toBeCloseTo(avatar.right, 0);
     expect(title.top).withContext(`${where}: the title's top above the avatar's bottom`).toBeLessThan(avatar.bottom);
   }
@@ -635,7 +635,7 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
       for (const provider of PROVIDERS) {
         const header = host.querySelector(`.provider-avatar.${provider}`)!.closest('mat-card-header') as HTMLElement;
         const avatar = header.querySelector('.provider-avatar')!.getBoundingClientRect();
-        const title = header.querySelector('mat-card-title')!.getBoundingClientRect();
+        const title = header.querySelector('.mat-mdc-card-title')!.getBoundingClientRect();
         const top = header.getBoundingClientRect().top + parseFloat(getComputedStyle(header).paddingTop);
         const where = `${provider} at 320 px, scale ${scale}`;
         expect(avatar.top).withContext(`${where}: the avatar's top at the header's padding, px`).toBeCloseTo(top, 0);

@@ -20,6 +20,8 @@ import {
   createLocaleFormatStub,
   expectPainted,
   headingOutline,
+  settleAnimations,
+  tokenValue,
   withScheme,
   withTheme,
   provideNoMotion,
@@ -596,6 +598,12 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(outline).toEqual(['h2 reports.noDataAvailable']);
   });
 
+  it("titles both cards as h2, one level under the page's own heading", () => {
+    render(mockTransactionSet);
+
+    expect(headingOutline(el())).toEqual(['h2 reports.monthlyIncomeVsExpenses', 'h2 reports.monthlyDetails']);
+  });
+
   it('always shows the two averages, formatted in the page currency', () => {
     render(mockTransactionSet);
 
@@ -686,7 +694,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(canvas).not.toBeNull();
     expect(canvas.getAttribute('ng-reflect-type') ?? fixture.componentInstance.chartType).toBe('bar');
     expect(fixture.componentInstance.chartData().datasets.length).toBeGreaterThan(0);
-    expect(el().querySelectorAll('mat-card-title')[0].textContent?.trim())
+    expect(el().querySelectorAll('.mat-mdc-card-title')[0].textContent?.trim())
       .toBe('reports.monthlyIncomeVsExpenses');
   });
 
@@ -804,6 +812,28 @@ describe('MonthlyComparisonComponent, through its own template', () => {
             expectPainted(th, '--text-muted', `${theme} ${th.textContent?.trim()} header`)
           );
           expectPainted(bodyRows()[0].querySelector('.no-data'), '--text-muted', `${theme} dash`);
+        });
+      }
+    });
+
+    it("keeps both cards' titles in the tab's own size and weight whatever tag carries them, in both themes", () => {
+      render(mockTransactionSet);
+      const titles = Array.from(el().querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
+      expect(titles.length).withContext('the chart and the table titles').toBe(2);
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          settleAnimations(document);
+          for (const title of titles) {
+            const style = getComputedStyle(title);
+            const at = `${theme} ${title.textContent?.trim()}`;
+            expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--text-lg', 'font-size'));
+            expect(style.fontWeight).withContext(`${at}: weight`).toBe('600');
+            expect(style.lineHeight)
+              .withContext(`${at}: line height, Material's own for a card title`)
+              .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+            expect(style.margin).withContext(`${at}: margin`).toBe('0px');
+            expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
+          }
         });
       }
     });

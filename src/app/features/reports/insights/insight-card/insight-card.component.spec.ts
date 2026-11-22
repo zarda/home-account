@@ -14,8 +14,12 @@ import {
   catalogTranslationStub,
   catalogTranslator,
   createTranslationStub,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
+  settleAnimations,
+  tokenValue,
+  withTheme,
 } from '../../../../core/services/testing';
 
 describe('InsightCardComponent', () => {
@@ -330,8 +334,31 @@ describe('InsightCardComponent, through its own template', () => {
     render(insight());
 
     expect(text('.card-icon')).toBe('show_chart');
-    expect(text('mat-card-title')).toBe('insights.trendRisingTitle');
+    expect(text('.mat-mdc-card-title')).toBe('insights.trendRisingTitle');
     expect(text('.card-body')).toContain('insights.trendRisingBody');
+  });
+
+  it("titles the card as an h2, one level under the Reports page's own heading", () => {
+    render(insight());
+
+    expect(headingOutline(el())).toEqual(['h2 insights.trendRisingTitle']);
+  });
+
+  it("keeps its title's own size, weight and line height whatever tag carries it, in both themes", () => {
+    render(insight());
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const size = tokenValue('--text-base', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        const style = getComputedStyle(title);
+        expect(style.fontSize).withContext(`${theme}: size`).toBe(size);
+        expect(style.fontWeight).withContext(`${theme}: weight`).toBe('600');
+        expect(parseFloat(style.lineHeight)).withContext(`${theme}: line height, 1.3 of its size`).toBeCloseTo(parseFloat(size) * 1.3, 2);
+        expect(style.margin).withContext(`${theme}: margin`).toBe('0px');
+        expect(style.color).withContext(`${theme}: colour`).toBe(tokenValue('--text-primary'));
+      });
+    }
   });
 
   it('always says how many transactions the card stands on', () => {
