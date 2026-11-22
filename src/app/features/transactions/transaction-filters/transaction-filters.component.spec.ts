@@ -3,7 +3,9 @@ import { NO_ERRORS_SCHEMA, SimpleChange, WritableSignal, signal } from '@angular
 import { By } from '@angular/platform-browser';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { MatSelect } from '@angular/material/select';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { of } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { TransactionFiltersComponent } from './transaction-filters.component';
@@ -18,6 +20,8 @@ import {
   accessibleName,
   catalogTranslator,
   channels,
+  chipIndicatorParts,
+  chipRemoveIndicatorParts,
   chooseOption,
   contentWidthPx,
   expectIndicatorInEveryPalette,
@@ -33,6 +37,7 @@ import {
   provideAppDatepickerForTests,
   provideNoMotion,
   ratio,
+  readIndicator,
   settleAnimations,
   styleRules,
   tokenValue,
@@ -2066,6 +2071,71 @@ describe('TransactionFiltersComponent', () => {
       }
       flush();
     }));
+  });
+
+  describe('the focus indicator of a tag chip and its remove (real template)', () => {
+    it('each, focused by the keyboard: shown, in its own text colour, 3:1 on the panel and cut off by nothing, in every palette', () => {
+      component.filters.tags = ['travel'];
+      component.expanded.set(true);
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.tags-field mat-chip-row');
+      expect(row).withContext('the tag chip').not.toBeNull();
+      if (!row) return;
+      expect(row.classList)
+        .withContext('a chip with a trailing action, its remove')
+        .toContain('mdc-evolution-chip--with-trailing-action');
+      const primary = row.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary');
+      const remove = row.querySelector<HTMLElement>('.mat-mdc-chip-remove');
+      expect(primary).withContext("the chip's own action").not.toBeNull();
+      expect(remove).withContext("the chip's remove").not.toBeNull();
+      if (!primary || !remove) return;
+      try {
+        for (const [target, control, label, parts] of [
+          [primary, row, 'the tag chip', chipIndicatorParts(row)],
+          [remove, remove, "the tag chip's remove", chipRemoveIndicatorParts(remove)],
+        ] as const) {
+          TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+          fixture.detectChanges();
+          expect(document.activeElement).withContext(`${label}: focus, where the key took it`).toBe(target);
+          expect(readIndicator(control, parts).content).withContext(`${label}: its show rule holds`).toBe('""');
+          expectIndicatorInEveryPalette(control, label, { parts });
+        }
+      } finally {
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+    });
+  });
+
+  describe("the focus indicator of the Custom menu's items (real template)", () => {
+    it('each item, the menu opened by the keyboard: shown, in its own text colour, 3:1 on the menu and cut off by nothing, in every palette', () => {
+      const custom = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.custom-btn');
+      expect(custom).withContext('the Custom button').not.toBeNull();
+      if (!custom) return;
+      const trigger = fixture.debugElement.query(By.css('.custom-btn')).injector.get(MatMenuTrigger);
+      try {
+        custom.focus();
+        pressKey(custom, 'Enter', { legacyKeyCode: true });
+        fixture.detectChanges();
+        TestBed.tick();
+        const items = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')];
+        const labelOf = (item: HTMLElement) => item.querySelector(':scope > span')?.textContent?.trim() ?? '';
+        expect(items.map(labelOf))
+          .withContext("the menu's three items")
+          .toEqual(['transactions.pickDay', 'dashboard.selectMonth', 'dashboard.selectYear']);
+        expect(document.activeElement).withContext('focus, on the first item').toBe(items[0] ?? null);
+        for (const item of items) {
+          TestBed.inject(FocusMonitor).focusVia(item, 'keyboard');
+          fixture.detectChanges();
+          expect(item.classList).withContext('focused by the keyboard').toContain('cdk-keyboard-focused');
+          expectIndicatorInEveryPalette(item, `the Custom menu's ${labelOf(item)}`, {
+            parts: { indicator: item, layer: item, layerPart: '' },
+          });
+        }
+      } finally {
+        trigger.closeMenu();
+        fixture.detectChanges();
+      }
+    });
   });
 
   describe('output events', () => {

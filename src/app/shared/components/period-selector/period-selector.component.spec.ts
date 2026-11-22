@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { MatButtonToggle } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -9,7 +10,14 @@ import {
   defaultPeriodSelection,
 } from './period-selector.component';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
-import { accessibleName, catalogTranslator, holdsShownWords, pressKey, provideNoMotion } from '../../../core/services/testing';
+import {
+  accessibleName,
+  catalogTranslator,
+  expectIndicatorInEveryPalette,
+  holdsShownWords,
+  pressKey,
+  provideNoMotion,
+} from '../../../core/services/testing';
 
 describe('PeriodSelectorComponent', () => {
   let fixture: ComponentFixture<PeriodSelectorComponent>;
@@ -221,6 +229,31 @@ describe('PeriodSelectorComponent', () => {
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
         expect(document.activeElement).withContext('focus, on the calendar button still').toBe(calendar);
       });
+    });
+  });
+
+  describe('the focus indicator of the quick ranges (real template)', () => {
+    it('This Month, checked, and Last Month, not: shown, in its own text colour, 3:1 on the pill and cut off by nothing, in every palette', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      try {
+        for (const [value, state] of [['thisMonth', 'checked'], ['lastMonth', 'not checked']] as const) {
+          const toggle = host.querySelector<HTMLElement>(`mat-button-toggle[value="${value}"]`);
+          const button = toggle?.querySelector<HTMLElement>('button.mat-button-toggle-button') ?? null;
+          const layer = toggle?.querySelector('.mat-button-toggle-focus-overlay') ?? null;
+          expect(button).withContext(`${value}: its button`).not.toBeNull();
+          expect(layer).withContext(`${value}: its focus state layer`).not.toBeNull();
+          if (!toggle || !button || !layer) continue;
+          expect(button.getAttribute('aria-checked')).withContext(`${value}: ${state}`).toBe(String(state === 'checked'));
+          TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+          fixture.detectChanges();
+          expect(toggle.classList).withContext(`${value}: focused by the keyboard`).toContain('cdk-keyboard-focused');
+          expectIndicatorInEveryPalette(toggle, `${value}, ${state}`, {
+            parts: { indicator: button, layer, layerPart: '' },
+          });
+        }
+      } finally {
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
     });
   });
 

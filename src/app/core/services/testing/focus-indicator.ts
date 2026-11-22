@@ -1,22 +1,24 @@
 /// <reference types="jasmine" />
-import type { Rgb } from '../../utils/color-contrast.utils';
-import { settleAnimations } from './axe';
-import { PALETTES, channels, inPalette, paintedBackground, ratio, tokenValue } from './painted-contrast';
-
 /**
- * The focus indicator a keyboard-focused Material button shows (styles.scss),
- * read off the button where it stands, for specs that hold it to 3:1 on the
- * surface the button sits on: focus-indicator.spec.ts on its own host, and a
- * component's spec on its real template.
+ * The focus indicator a keyboard-focused Material control shows (styles.scss),
+ * read off the control where it stands, for specs that hold it to 3:1 on the
+ * surface the control sits on: focus-indicator.spec.ts on its own hosts, and
+ * a component's spec on its real template.
  *
  * It is Material's own indicator, the `::before` of the `.mat-focus-indicator`
- * span inside each button. A scripted focus is no reliable :focus-visible, so
- * nothing here focuses a button: the indicator is read off its `::before`,
- * whose border, margin and display the cascade resolves whether the button
- * has focus or not, as only its `content` waits for :focus-visible. What it
- * is drawn over is read with Material's keyboard-focus class on the button,
- * so the state layer Material lays under a focused button is counted.
+ * element each control holds: a span inside a button, the menu item or the
+ * tab itself, the round span of a checkbox, radio or switch. Its border,
+ * margin and display are read off that `::before`, which the cascade resolves
+ * whether the control has focus or not, as only its `content` waits for the
+ * control's own show rule. What it is drawn over is read with Material's
+ * keyboard-focus class on the control, so a focus tint Material keys on that
+ * class is counted; a tint keyed on real focus (`:focus`, `.cdk-focused`) or on
+ * a key manager's active option is counted once the case has put the control
+ * in that state.
  */
+import type { Rgb } from '../../utils/color-contrast.utils';
+import { settleAnimations } from './axe';
+import { type Channels, PALETTES, channels, inPalette, paintedBackground, ratio, tokenValue } from './painted-contrast';
 
 /** `ink` at `alpha` over the opaque `under`, rounded the way the page is painted. */
 function laidOver(ink: Rgb, alpha: number, under: Rgb): Rgb {
@@ -24,92 +26,280 @@ function laidOver(ink: Rgb, alpha: number, under: Rgb): Rgb {
   return [mix(0), mix(1), mix(2)];
 }
 
-/** What a button's focus indicator shows, and what it is drawn over. */
+/**
+ * Where a control draws its focus indicator and its focus tint: the element
+ * whose `::before` is the indicator, and the element (or its `::before` or
+ * `::after`) Material paints the control's focus state layer on, null for a
+ * control that paints none.
+ */
+export interface IndicatorParts {
+  readonly indicator: Element;
+  readonly layer: Element | null;
+  /** Which box of `layer` holds the tint: its `::before`, its `::after`, or the element's own fill (''). */
+  readonly layerPart: '::before' | '::after' | '';
+  /**
+   * Boxes off the indicator's own ancestors that it is drawn across, each by
+   * the part that holds its fill: a switch's track, under the round
+   * indicator on its handle; a chip remove's own box, where the circle of
+   * its tint reaches past the box. The indicator is read on each as well.
+   */
+  readonly crosses?: readonly { readonly element: Element; readonly part: '::before' | '::after' | '' }[];
+}
+
+/** A Material button's parts: the indicator span, and the persistent ripple's `::before` as its tint. */
+export function buttonIndicatorParts(button: HTMLElement): IndicatorParts {
+  const indicator = button.querySelector(':scope > .mat-focus-indicator');
+  const layer = button.querySelector(':scope > .mat-mdc-button-persistent-ripple');
+  if (!indicator || !layer) throw new Error('focus-indicator: the button holds no focus indicator or state layer');
+  return { indicator, layer, layerPart: '::before' };
+}
+
+/** A chip's parts: the indicator span in its label, and the focus overlay over the whole chip as its tint. */
+export function chipIndicatorParts(chip: HTMLElement): IndicatorParts {
+  const indicator = chip.querySelector('.mat-mdc-chip-primary-focus-indicator');
+  const layer = chip.querySelector(':scope > .mat-mdc-chip-focus-overlay');
+  if (!indicator || !layer) throw new Error('focus-indicator: the chip holds no focus indicator or focus overlay');
+  return { indicator, layer, layerPart: '' };
+}
+
+/**
+ * A chip remove's parts. The remove is its own indicator, and its tint is the
+ * circle its `::after` lays over the line and the chip alike. The circle
+ * reaches past the remove's box, round the line, where a tint read off that
+ * box would stop short; so the remove's box is also read as one the line
+ * crosses, with the tint over the line and over what it is drawn on, as
+ * Material paints it.
+ */
+export function chipRemoveIndicatorParts(remove: HTMLElement): IndicatorParts {
+  return { indicator: remove, layer: remove, layerPart: '::after', crosses: [{ element: remove, part: '' }] };
+}
+
+/** What a control's focus indicator shows, and what it is drawn over. */
 export interface IndicatorReading {
   readonly display: string;
+  /** The `::before`'s content: '""' once the control's show rule holds, 'none' before. */
+  readonly content: string;
   readonly style: string;
   readonly width: string;
   readonly colour: string;
-  /** The button's own computed text colour. */
+  /** The computed colour of the indicator's own element, which its `currentColor` resolves to. */
   readonly textColour: string;
   readonly margin: string;
   readonly corner: string;
-  /** The opacity of the state layer Material lays under a keyboard-focused button. */
+  /** The tint's alpha, its fill's alpha times its opacity: 0 where none is laid, or the fill under it holds it. */
   readonly layerOpacity: number;
-  /** The indicator on what it is drawn over, the worse side where it straddles the button's edge. */
+  /** Whether the tint is painted over the indicator rather than under it. */
+  readonly layerAbove: boolean;
+  /** The indicator as painted on each surface it is drawn over, the tint included. */
+  readonly painted: Rgb[];
+  /** Each surface it is drawn over, the tint included: its element's own box, past its edge, or both. */
+  readonly surfaces: Rgb[];
+  /**
+   * The indicator on what it is drawn over, the worse side where it straddles
+   * its element's edge or crosses a box. Where a band is laid inside the line,
+   * each surface is scored by the better of the two, as a two-colour
+   * indicator is read (WCAG technique C40): one of its colours stands out on
+   * each surface it is drawn over.
+   */
   readonly ratio: number;
+  /** The band an inset shadow lays inside the line, as computed: its colour and its width, '' where none is laid. */
+  readonly band: string;
+  readonly bandWidth: string;
+  /** Each surface's score, in `surfaces`' order: the line's, and the band's where one is laid. */
+  readonly scores: readonly { readonly line: number; readonly band: number | null }[];
   /** The ancestors whose overflow, clip-path or paint containment cuts the indicator off, by class. */
   readonly clippedBy: string[];
 }
 
+/** Whether `outer` holds `inner`, to half a pixel. */
+function holds(outer: DOMRectReadOnly, inner: DOMRectReadOnly): boolean {
+  return (
+    inner.left >= outer.left - 0.5 &&
+    inner.top >= outer.top - 0.5 &&
+    inner.right <= outer.right + 0.5 &&
+    inner.bottom <= outer.bottom + 0.5
+  );
+}
+
 /**
- * Reads `button`'s indicator. Inside the button, it is drawn over the
- * button's own fill (whatever is under a transparent one) with the focus
- * state layer laid on it; a negative margin takes it past the button's edge,
- * over what the button stands on.
+ * The box `indicator`'s `::before` fills: its element's padding box, which an
+ * absolutely placed box is set out from, grown by a negative margin.
  */
-export function readIndicator(button: HTMLElement): IndicatorReading {
-  const indicator = button.querySelector(':scope > .mat-focus-indicator');
-  const ripple = button.querySelector(':scope > .mat-mdc-button-persistent-ripple');
-  if (!indicator || !ripple) throw new Error('focus-indicator: the button holds no focus indicator or state layer');
+function lineBoxOf(indicator: Element, margin: number): DOMRect {
+  const rect = indicator.getBoundingClientRect();
+  return new DOMRect(
+    rect.left + indicator.clientLeft + margin,
+    rect.top + indicator.clientTop + margin,
+    indicator.clientWidth - 2 * margin,
+    indicator.clientHeight - 2 * margin
+  );
+}
+
+/** The nearest element from `from` up whose border box holds `box`, the body at the furthest. */
+function holderOf(from: Element, box: DOMRectReadOnly): Element {
+  for (let node: Element | null = from; node && node !== document.body; node = node.parentElement) {
+    if (holds(node.getBoundingClientRect(), box)) return node;
+  }
+  return document.body;
+}
+
+/**
+ * Whether the tint on `layer`'s `part` is painted over `indicator`'s
+ * `::before`, by tree order: an ancestor's own fill and its `::before` lie
+ * under its children and its `::after` over them, a `::before` lies under its
+ * own element's children, and of two boxes apart the later lies over the
+ * earlier. That is the painting order of positioned boxes in one stacking
+ * context with no z-index of their own, which is how Material lays out the
+ * focus indicators and state layers it draws.
+ */
+function paintedAbove(layer: Element, part: IndicatorParts['layerPart'], indicator: Element): boolean {
+  if (layer.contains(indicator)) return part === '::after';
+  if (indicator.contains(layer)) return true;
+  return !!(layer.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_PRECEDING);
+}
+
+/**
+ * The band a `::before`'s inset shadow, with no offset and no blur, lays just
+ * inside its border: the second colour of a two-colour indicator. Null where
+ * the shadow is none or of any other shape.
+ */
+function bandOf(before: CSSStyleDeclaration): { readonly colour: string; readonly ink: Channels; readonly width: string } | null {
+  const shadow = /^(rgba?\([^)]*\)) 0px 0px 0px ([\d.]+px) inset$/.exec(before.boxShadow.trim());
+  return shadow ? { colour: shadow[1], ink: channels(shadow[1]), width: shadow[2] } : null;
+}
+
+/**
+ * Reads `control`'s indicator, a button's by default. Where the indicator's
+ * `::before` lies on its element's own box, it is drawn over that element's
+ * painted background; where a negative margin takes it past that box, over
+ * the background of the nearest ancestor holding it; and over each box it
+ * crosses. The control's focus tint is laid under it there, or over it and
+ * the surface alike where Material paints the tint above it. A tint that is
+ * an ancestor's own fill is already in the painted background, and past its
+ * element's box a tint is laid only where its box reaches. A band laid
+ * inside the line is drawn over the same surfaces, under the same tint.
+ */
+export function readIndicator(control: HTMLElement, parts: IndicatorParts = buttonIndicatorParts(control)): IndicatorReading {
+  const { indicator, layer, layerPart } = parts;
   // A button already keyboard-focused keeps the class: the reading leaves
   // the button as it found it.
-  const hadFocusClass = button.classList.contains('cdk-keyboard-focused');
-  button.classList.add('cdk-keyboard-focused');
+  const hadFocusClass = control.classList.contains('cdk-keyboard-focused');
+  control.classList.add('cdk-keyboard-focused');
   try {
     settleAnimations(document);
     const before = getComputedStyle(indicator, '::before');
-    const layer = getComputedStyle(ripple, '::before');
     const width = parseFloat(before.borderTopWidth);
     const margin = parseFloat(before.marginTop);
     const ink = channels(before.borderTopColor);
-    const layerInk = channels(layer.backgroundColor);
-    const layerOpacity = Number(layer.opacity);
-    const inside = laidOver(layerInk.rgb, layerInk.alpha * layerOpacity, paintedBackground(button));
-    const outside = paintedBackground(button.parentElement as Element);
-    const surfaces = [...(margin + width > 0 ? [inside] : []), ...(margin < 0 ? [outside] : [])];
-    const ratios = surfaces.map(surface => ratio(laidOver(ink.rgb, ink.alpha, surface), surface));
+    const band = bandOf(before);
+    const fillHoldsIt = !!layer && layerPart === '' && layer.contains(indicator);
+    const tint = layer && !fillHoldsIt ? getComputedStyle(layer, layerPart || null) : null;
+    const tintInk = tint ? channels(tint.backgroundColor) : null;
+    const layerOpacity = tint && tintInk ? tintInk.alpha * Number(tint.opacity) : 0;
+    const above = !!tint && !!layer && paintedAbove(layer, layerPart, indicator);
+    const reach = lineBoxOf(indicator, margin);
+    const grounds = [
+      ...(margin + width > 0 ? [{ under: paintedBackground(indicator), tinted: true }] : []),
+      ...(margin < 0
+        ? [
+            {
+              under: paintedBackground(holderOf(indicator.parentElement as Element, reach)),
+              tinted: !!layer && holds(layer.getBoundingClientRect(), reach),
+            },
+          ]
+        : []),
+      ...(parts.crosses ?? []).map(({ element, part }) => {
+        const fill = getComputedStyle(element, part || null);
+        const { rgb, alpha } = channels(fill.backgroundColor);
+        return { under: laidOver(rgb, alpha * Number(fill.opacity), paintedBackground(element)), tinted: true };
+      }),
+    ];
+    const pairs = grounds.map(({ under, tinted }) => {
+      const withTint = (colour: Rgb) => (tinted && tintInk ? laidOver(tintInk.rgb, layerOpacity, colour) : colour);
+      const surface = withTint(under);
+      const drawn = (paint: Channels) =>
+        above ? withTint(laidOver(paint.rgb, paint.alpha, under)) : laidOver(paint.rgb, paint.alpha, surface);
+      return { surface, line: drawn(ink), inner: band ? drawn(band.ink) : null };
+    });
+    const scores = pairs.map(({ surface, line, inner }) => ({
+      line: ratio(line, surface),
+      band: inner ? ratio(inner, surface) : null,
+    }));
     return {
       display: before.display,
+      content: before.content,
       style: before.borderTopStyle,
       width: before.borderTopWidth,
       colour: before.borderTopColor,
-      textColour: getComputedStyle(button).color,
+      textColour: getComputedStyle(indicator).color,
       margin: before.margin,
       corner: before.borderTopLeftRadius,
       layerOpacity,
+      layerAbove: above,
+      painted: pairs.map(({ line }) => line),
+      surfaces: pairs.map(({ surface }) => surface),
       // A line of no width is drawn over nothing, and reads as nothing.
-      ratio: ratios.length ? Math.min(...ratios) : 1,
+      ratio: scores.length ? Math.min(...scores.map(({ line, band: inner }) => Math.max(line, inner ?? 0))) : 1,
+      band: band?.colour ?? '',
+      bandWidth: band?.width ?? '',
+      scores,
       clippedBy: clippersOf(indicator, margin),
     };
   } finally {
-    if (!hadFocusClass) button.classList.remove('cdk-keyboard-focused');
+    if (!hadFocusClass) control.classList.remove('cdk-keyboard-focused');
   }
 }
 
 /**
- * The ancestors between the indicator and the body, the button included,
- * that cut the indicator's box off: the span's box, which its `::before`
- * fills, grown by a negative margin. An ancestor cuts it when its overflow
- * is not visible or it contains its paint, and its padding box does not
- * hold that box; or when it has a clip-path and its border box does not
- * hold it. A clip-path's own shape is not read: one that keeps less than
- * the border box is held to the border box.
+ * The box `el` is placed against, which its overflow clip comes through: the
+ * parent of a box in flow; for an absolutely placed one the nearest ancestor
+ * that is positioned, transformed, filtered or contains its layout or paint;
+ * for a fixed one the nearest that is transformed, filtered or contains its
+ * layout or paint, and null where none is, the viewport.
+ */
+function containingBlockOf(el: Element): Element | null {
+  const position = getComputedStyle(el).position;
+  if (position !== 'absolute' && position !== 'fixed') return el.parentElement;
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const establishes =
+      style.transform !== 'none' ||
+      style.perspective !== 'none' ||
+      style.filter !== 'none' ||
+      /\b(layout|paint|strict|content)\b/.test(style.contain) ||
+      (position === 'absolute' && style.position !== 'static');
+    if (establishes) return node;
+  }
+  return null;
+}
+
+/**
+ * The ancestors, from the indicator's own element (which its `::before` is
+ * placed against) to the body, that cut the indicator's box off
+ * (`lineBoxOf`). Overflow cuts only what is placed through it: an ancestor
+ * on the indicator's containing-block chain cuts it when its overflow is not
+ * visible or it contains its paint, and its padding box does not hold that
+ * box, while one between an absolutely placed box and the box it is placed
+ * against cuts nothing of it. Paint containment makes its element a box
+ * others are placed against, so it is always on that chain. A clip-path cuts
+ * every descendant wherever it is placed, as it clips all its element paints:
+ * any ancestor with one cuts it when its border box does not hold that box.
+ * A clip-path's own shape is not read: one that keeps less than the border
+ * box is held to the border box.
  */
 function clippersOf(indicator: Element, margin: number): string[] {
-  const span = indicator.getBoundingClientRect();
-  const box = {
-    left: span.left + margin,
-    top: span.top + margin,
-    right: span.right - margin,
-    bottom: span.bottom - margin,
-  };
+  const box = lineBoxOf(indicator, margin);
+  const placedThrough = new Set<Element>();
+  for (let node: Element | null = indicator; node && node !== document.body; node = containingBlockOf(node)) {
+    placedThrough.add(node);
+  }
   const cut: string[] = [];
-  for (let node = indicator.parentElement; node && node !== document.body; node = node.parentElement) {
+  for (let node: Element | null = indicator; node && node !== document.body; node = node.parentElement) {
     const style = getComputedStyle(node);
     const byPaddingBox =
-      !(style.overflowX === 'visible' && style.overflowY === 'visible') ||
-      /\b(paint|strict|content)\b/.test(style.contain);
+      placedThrough.has(node) &&
+      (!(style.overflowX === 'visible' && style.overflowY === 'visible') ||
+        /\b(paint|strict|content)\b/.test(style.contain));
     const byBorderBox = style.clipPath !== 'none';
     if (!byPaddingBox && !byBorderBox) continue;
     const rect = node.getBoundingClientRect();
@@ -121,33 +311,68 @@ function clippersOf(indicator: Element, margin: number): string[] {
           bottom: rect.top + node.clientTop + node.clientHeight,
         }
       : rect;
-    const holds =
+    const held =
       box.left >= edge.left - 0.5 &&
       box.top >= edge.top - 0.5 &&
       box.right <= edge.right + 0.5 &&
       box.bottom <= edge.bottom + 0.5;
-    if (!holds) cut.push(`${node.tagName.toLowerCase()}.${Array.from(node.classList).join('.')}`);
+    if (!held) cut.push(`${node.tagName.toLowerCase()}.${Array.from(node.classList).join('.')}`);
   }
   return cut;
 }
 
+/** What `expectIndicatorInEveryPalette` holds an indicator to, past the design every control shares. */
+export interface IndicatorExpectation {
+  /** The token the indicator is drawn in where it is not drawn in its element's own colour (a held button's). */
+  readonly colourToken?: string;
+  /**
+   * Where the control draws it; a Material button's parts, drawn inside the
+   * button, when left out. Given, the case has put the control in the state
+   * its own show rule keys on (focused it, or made it the active option), so
+   * the indicator is held to showing there, by its `content`, as well as by
+   * its `display`, which the token sets whether or not that rule holds.
+   */
+  readonly parts?: IndicatorParts;
+}
+
 /**
- * Holds `button`'s indicator, read in every palette, to the design: shown,
- * a solid line 2px wide (3px under high contrast) in the button's own text
- * colour, or in `colourToken` where it is not drawn in that (a held
- * button's), drawn inside the button, 3:1 or better on what it is drawn
- * over, and cut off by nothing. An icon button lays no focus state layer
- * under it. `label` names the button in a failure.
+ * Holds `control`'s indicator, read in every palette, to the design: shown, a
+ * solid line 2px wide (3px under high contrast) in its element's own colour,
+ * which is the control's text colour, or in `colourToken` where it is not
+ * drawn in that (a held button's), 3:1 or better on what it is drawn over
+ * (by its line, or by a band laid inside it where the line cannot), and cut
+ * off by nothing. A button's is drawn inside it, and an icon button
+ * lays no focus state layer under it; another control's is drawn where
+ * Material places it. Where focus is on the control or inside it, the focused
+ * element draws no outline of its own beside the indicator: the app's
+ * `:focus-visible` outline gives way, and an element painted at opacity 0 (a
+ * checkbox's or a radio's input) draws none. `label` names the control in a
+ * failure.
  */
-export function expectIndicatorInEveryPalette(button: HTMLElement | null, label: string, colourToken?: string): void {
-  expect(button).withContext(label).toBeTruthy();
-  if (!button) return;
-  const iconButton = button.classList.contains('mat-mdc-icon-button');
+export function expectIndicatorInEveryPalette(
+  control: HTMLElement | null,
+  label: string,
+  { colourToken, parts }: IndicatorExpectation = {}
+): void {
+  expect(control).withContext(label).toBeTruthy();
+  if (!control) return;
+  const iconButton = control.classList.contains('mat-mdc-icon-button');
+  const focused = document.activeElement;
+  const focusedHere = focused && control.contains(focused) ? focused : null;
   for (const palette of PALETTES) {
     inPalette(palette.classes, () => {
       const at = `${label}, ${palette.name}`;
-      const reading = readIndicator(button);
+      if (focusedHere) {
+        const own = getComputedStyle(focusedHere);
+        expect(own.opacity === '0' ? 'none' : own.outlineStyle)
+          .withContext(`${at}: the focused ${focusedHere.tagName.toLowerCase()}'s own outline, beside the indicator`)
+          .toBe('none');
+      }
+      const reading = readIndicator(control, parts);
       expect(reading.display).withContext(`${at}: shown`).toBe('block');
+      if (parts) {
+        expect(reading.content).withContext(`${at}: shown on focus, its show rule holding`).toBe('""');
+      }
       expect(reading.style).withContext(`${at}: a solid line`).toBe('solid');
       expect(reading.width)
         .withContext(`${at}: its width`)
@@ -155,9 +380,11 @@ export function expectIndicatorInEveryPalette(button: HTMLElement | null, label:
       if (colourToken) {
         expect(reading.colour).withContext(`${at}: in ${colourToken}`).toBe(tokenValue(colourToken));
       } else {
-        expect(reading.colour).withContext(`${at}: in the button's own text colour`).toBe(reading.textColour);
+        expect(reading.colour).withContext(`${at}: in its own text colour`).toBe(reading.textColour);
       }
-      expect(reading.margin).withContext(`${at}: drawn inside the button`).toBe('0px');
+      if (!parts) {
+        expect(reading.margin).withContext(`${at}: drawn inside the button`).toBe('0px');
+      }
       expect(reading.ratio).withContext(`${at}: on what it is drawn over`).toBeGreaterThanOrEqual(3);
       expect(reading.clippedBy).withContext(`${at}: what cuts it off`).toEqual([]);
       if (iconButton) {

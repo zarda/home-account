@@ -4,6 +4,7 @@ import { ErrorHandler, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { By } from '@angular/platform-browser';
 
@@ -28,6 +29,7 @@ import {
   channels,
   expectEachContrastScored,
   expectHeadingsInOrder,
+  expectIndicatorInEveryPalette,
   type ContrastPart,
   expectOneRule,
   expectPainted,
@@ -4792,6 +4794,38 @@ describe('ImportWizardComponent', () => {
           expect(realFixture.componentInstance.imageKind()).withContext('the click picked statement').toBe('statement');
           await readFocused(statement, true, 'statement picked, statement focused');
           await readFocused(receipt, false, 'statement picked, receipt focused');
+        } finally {
+          (document.activeElement as HTMLElement | null)?.blur();
+          if (held instanceof HTMLElement && held !== document.body) held.focus();
+          realFixture.detectChanges();
+        }
+      });
+
+      it("shows a focused receipt-or-statement chip's focus indicator, picked or not, in its own text colour, 3:1 on what it is drawn over and cut off by nothing, in the four palettes", async () => {
+        await Promise.resolve();
+        realFixture.detectChanges();
+        const chips = [...(uploadStep()?.querySelectorAll<HTMLElement>('mat-chip-listbox mat-chip-option') ?? [])];
+        expect(chips.length).withContext('the receipt and the statement chip').toBe(2);
+        const held = document.activeElement;
+        try {
+          for (const chip of chips) {
+            const action = chip.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary');
+            const indicator = chip.querySelector('.mat-mdc-chip-primary-focus-indicator');
+            const layer = chip.querySelector('.mat-mdc-chip-focus-overlay');
+            const name = chip.querySelector('.mdc-evolution-chip__text-label')?.textContent?.trim() ?? '';
+            const state = `${name}, ${chip.classList.contains('mdc-evolution-chip--selected') ? 'picked' : 'not picked'}`;
+            expect(action).withContext(`${state}: the chip's primary action`).not.toBeNull();
+            expect(indicator).withContext(`${state}: the chip's focus indicator`).not.toBeNull();
+            expect(layer).withContext(`${state}: the chip's focus state layer`).not.toBeNull();
+            if (!action || !indicator || !layer) continue;
+            TestBed.inject(FocusMonitor).focusVia(action, 'keyboard');
+            realFixture.detectChanges();
+            expect(chip.classList).withContext(`${state}: focused by the keyboard`).toContain('cdk-keyboard-focused');
+            expectIndicatorInEveryPalette(chip, state, { parts: { indicator, layer, layerPart: '' } });
+          }
+          expect(chips.map(chip => chip.classList.contains('mdc-evolution-chip--selected')))
+            .withContext('receipt picked, statement not')
+            .toEqual([true, false]);
         } finally {
           (document.activeElement as HTMLElement | null)?.blur();
           if (held instanceof HTMLElement && held !== document.body) held.focus();

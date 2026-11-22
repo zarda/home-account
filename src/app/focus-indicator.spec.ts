@@ -1,48 +1,46 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDatepicker } from '@angular/material/datepicker';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatStepperModule } from '@angular/material/stepper';
+import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
 import { provideAppDialogs } from './core/config/dialog.config';
 import { TranslationService } from './core/services/translation.service';
 import { DialogHeaderComponent } from './shared/components/dialog-header/dialog-header.component';
 import { PeriodSelectorComponent } from './shared/components/period-selector/period-selector.component';
+import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
 import {
+  IndicatorParts,
+  PALETTES,
   createTranslationStub,
   expectIndicatorInEveryPalette,
   expectOneRule,
+  inPalette,
+  keepThePageWhereFound,
+  pressKey,
   provideNoMotion,
   readIndicator,
   selectorsOf,
   styleRules,
+  tokenValue,
 } from './core/services/testing';
-
-/**
- * The focus indicator a keyboard-focused Material button shows, of every kind:
- * text, flat, stroked, raised, tonal, icon and the FAB (styles.scss).
- *
- * It is Material's own indicator, the `::before` of the `.mat-focus-indicator`
- * span inside each button, which the app turns on, draws in the button's own
- * text colour, 2px wide (3px under high contrast), and keeps inside the
- * button. The text colour is what the button's label or glyph is already read
- * in against what it sits on, so the indicator reads wherever the button
- * does; no one colour does that on every surface a button sits on. Inside,
- * because Material draws it a few px past the edge of a flat, raised,
- * stroked or tonal button and the FAB, where the label's colour meets the
- * page instead of the fill, and a parent that clips its overflow cuts a line
- * out there off. A held button, disabled but kept focusable, draws it in
- * --mat-sys-on-surface-variant, as its label is read at 38%.
- *
- * A scripted focus is no reliable :focus-visible, so nothing here focuses a
- * button. The rules are read from the CSSOM, and the indicator off its
- * `::before`, by `readIndicator` (testing/focus-indicator.ts), which says how.
- */
 
 /** A selector's specificity as [ids, classes, types]. */
 function specificityOf(selector: string): [number, number, number] {
@@ -352,7 +350,7 @@ describe('the focus indicator of a Material button', () => {
         const button = host.querySelector<HTMLButtonElement>(`[data-case="${dataCase}"]`);
         expect(button?.getAttribute('aria-disabled')).withContext(`${label}: held`).toBe('true');
         expect(button?.disabled).withContext(`${label}: kept focusable, not natively disabled`).toBeFalse();
-        expectIndicatorInEveryPalette(button, label, '--mat-sys-on-surface-variant');
+        expectIndicatorInEveryPalette(button, label, { colourToken: '--mat-sys-on-surface-variant' });
       });
     }
 
@@ -401,10 +399,745 @@ describe('the focus indicator of a Material button', () => {
   });
 });
 
+/** Somewhere for the sidebar's Dashboard link to land, so it reads as the active one. */
+@Component({ selector: 'app-focus-stub-page', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
+class FocusStubPageComponent {}
+
+/**
+ * Every other Material control the app holds, on the surface each stands on:
+ * a card for the chips, tabs, switches, checkboxes, radios, button toggles,
+ * the stepper and the expansion panels; the shell's own sidebar for its
+ * links; a menu's, a select's and a datepicker's own panel for their items,
+ * options and day, month and year cells. Each in the states that change the
+ * colour its indicator is drawn in or what it is drawn over: picked or not,
+ * on or off, the active tab, the selected step, the expanded panel, the
+ * active link, the selected day, month, year and option. The day is in a
+ * month far from today, so no cell of its month carries today's outline
+ * whenever the spec runs; today's own cell is read in a picker opened on
+ * today's month, and the month or year read beside the chosen one is never
+ * today's.
+ *
+ * Each shows the indicator a Material button does, from the buttons' own
+ * rule, drawn where Material places it, over the tint Material lays
+ * for focus, and read with that tint on: a control's tint would go only where
+ * it took the indicator under 3:1, and none does. These are focused through
+ * FocusMonitor with the keyboard as the origin, as the classes and `:focus`
+ * their tints key on need; a keyboard-active option never takes focus, and
+ * shows its indicator by its active class, which Material sets on any open,
+ * by the mouse or a touch too. A day cell's indicator is pulled
+ * inside the day's circle: Material draws it past the circle, where the chosen
+ * day's on-primary colour meets the calendar's own surface (1.22:1, dark
+ * 1.10:1). Its round corner is set at the app's own weight too: Material's
+ * ties with the 4px corner every indicator takes, so which one shows would
+ * rest on which of Material's sheets loads last, and a square's corners would
+ * stand off the circle there. A switch's round indicator crosses its track. On the primary
+ * track of a switch that is on, no one colour reads 3:1 there and on the page
+ * alike (the line read 2.42:1 on the track, dark 1.27:1, tint or none), so a
+ * band in --mat-sys-on-primary, the colour Material sets on primary, is laid
+ * inside the line: the line reads on the page, the band on the track.
+ */
+@Component({
+  selector: 'app-focus-controls-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCheckboxModule,
+    MatChipsModule,
+    MatDatepicker,
+    MatDatepickerInput,
+    MatExpansionModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatMenuModule,
+    MatRadioModule,
+    MatSelectModule,
+    MatSlideToggleModule,
+    MatStepperModule,
+    MatTabsModule,
+    SidebarComponent,
+  ],
+  template: `
+    <div class="card">
+      <mat-chip-listbox aria-label="Kind" value="receipt">
+        <mat-chip-option value="receipt" data-case="chip-picked">Receipt</mat-chip-option>
+        <mat-chip-option value="statement" data-case="chip">Statement</mat-chip-option>
+      </mat-chip-listbox>
+      <mat-tab-group>
+        <mat-tab label="Overview">Overview</mat-tab>
+        <mat-tab label="Trends">Trends</mat-tab>
+      </mat-tab-group>
+      <mat-slide-toggle data-case="switch-on" [checked]="true">Remind me</mat-slide-toggle>
+      <mat-slide-toggle data-case="switch-off">Weekly recap</mat-slide-toggle>
+      <mat-checkbox data-case="checkbox-on" [checked]="true">Include receipts</mat-checkbox>
+      <mat-checkbox data-case="checkbox-off">Include notes</mat-checkbox>
+      <mat-radio-group aria-label="Format" value="csv">
+        <mat-radio-button value="csv" data-case="radio-on">CSV</mat-radio-button>
+        <mat-radio-button value="pdf" data-case="radio-off">PDF</mat-radio-button>
+      </mat-radio-group>
+      <mat-button-toggle-group aria-label="Type" value="expense">
+        <mat-button-toggle value="expense" data-case="toggle-on">Expense</mat-button-toggle>
+        <mat-button-toggle value="income" data-case="toggle-off">Income</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-stepper>
+        <mat-step label="Upload">Upload</mat-step>
+        <mat-step label="Review">Review</mat-step>
+      </mat-stepper>
+      <mat-accordion>
+        <mat-expansion-panel [expanded]="true" data-case="panel-open">
+          <mat-expansion-panel-header><mat-panel-title>Preferences</mat-panel-title></mat-expansion-panel-header>
+          <p>Theme</p>
+        </mat-expansion-panel>
+        <mat-expansion-panel data-case="panel-closed">
+          <mat-expansion-panel-header><mat-panel-title>Categories</mat-panel-title></mat-expansion-panel-header>
+          <p>Food</p>
+        </mat-expansion-panel>
+      </mat-accordion>
+      <button mat-button type="button" [matMenuTriggerFor]="menu" data-case="menu-trigger">Custom</button>
+      <mat-menu #menu="matMenu">
+        <button mat-menu-item type="button">Pick a day</button>
+        <button mat-menu-item type="button">Select month</button>
+      </mat-menu>
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select value="food" data-case="select">
+          <mat-option value="food">Food</mat-option>
+          <mat-option value="travel">Travel</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Date</mat-label>
+        <input matInput [matDatepicker]="picker" [value]="day">
+        <mat-datepicker #picker />
+      </mat-form-field>
+    </div>
+    <app-sidebar />
+  `,
+  styles: `
+    .card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding: 16px;
+      background: var(--surface-card);
+    }
+  `,
+})
+class FocusControlsHostComponent {
+  readonly day = new Date(2025, 2, 12);
+}
+
+/**
+ * The selector each control's indicator tokens are set on in styles.scss,
+ * and what a failure calls it.
+ */
+const CONTROL_SELECTORS: readonly (readonly [selector: string, label: string])[] = [
+  ['.mat-mdc-chip', 'a chip'],
+  ['.mat-mdc-menu-item', 'a menu item'],
+  ['.mat-mdc-tab', 'a tab'],
+  ['.mat-mdc-slide-toggle', 'a switch'],
+  ['.mat-mdc-checkbox', 'a checkbox'],
+  ['.mat-mdc-radio-button', 'a radio button'],
+  ['.mat-button-toggle', 'a button toggle'],
+  ['.mat-step-header', 'a step header'],
+  ['.mat-mdc-list-item', "a sidebar link (the nav list's item)"],
+  ['.mat-expansion-panel-header', 'an expansion panel header'],
+  ['.mat-calendar-body-cell', "a datepicker's day, month or year cell"],
+  ['.mat-mdc-option', "a select's or autocomplete's option"],
+];
+
+/**
+ * The element each control takes focus on where Material clears the app's
+ * `:focus-visible` outline with a rule of the same weight, (0,1,0), so which
+ * of the two wins rests on which sheet comes last: Material's in the app, the
+ * app's in Karma. The app clears it there itself at (0,2,0), on the buttons'
+ * own clear, so one look holds in either order. A menu item and a sidebar
+ * link need none, Material's own being (0,2,0); a checkbox and a radio take
+ * focus on an input Material paints at opacity 0; an option never takes it.
+ */
+const OUTLINE_CLEARED: readonly (readonly [selector: string, label: string])[] = [
+  ['.mdc-evolution-chip__action', "a chip's action"],
+  ['.mat-mdc-tab', 'a tab'],
+  ['.mdc-switch', "a switch's button"],
+  ['.mat-button-toggle-button', "a button toggle's button"],
+  ['.mat-step-header', 'a step header'],
+  ['.mat-expansion-panel-header', 'an expansion panel header'],
+  ['.mat-calendar-body-cell', "a datepicker's day, month or year cell"],
+];
+
+describe('the focus indicator of other Material controls', () => {
+  let fixture: ComponentFixture<FocusControlsHostComponent>;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [FocusControlsHostComponent],
+      providers: [
+        provideNoMotion(),
+        provideNativeDateAdapter(),
+        provideRouter([{ path: 'dashboard', component: FocusStubPageComponent }]),
+        { provide: TranslationService, useValue: createTranslationStub() },
+      ],
+    });
+    fixture = TestBed.createComponent(FocusControlsHostComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+  });
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    fixture.destroy();
+    document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+  });
+
+  /** Focuses `target` as a key press does: FocusMonitor records the keyboard as where focus came from. */
+  function focusByKeyboard(target: HTMLElement | null): void {
+    expect(target).withContext('the element to focus').toBeTruthy();
+    if (!target) return;
+    TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+    fixture.detectChanges();
+    expect(document.activeElement).withContext('focus, where the key took it').toBe(target);
+  }
+
+  /** The element a case names by `data-case`, under the host. */
+  const byCase = (dataCase: string) => host.querySelector<HTMLElement>(`[data-case="${dataCase}"]`);
+
+  /** Reads `control` in every palette with `parts`, under `label`. */
+  function expectShown(control: HTMLElement | null, label: string, parts: (control: HTMLElement) => IndicatorParts): void {
+    expect(control).withContext(label).toBeTruthy();
+    if (!control) return;
+    expectIndicatorInEveryPalette(control, label, { parts: parts(control) });
+  }
+
+  /** The element under `root` that `selector` names, failing the case where there is none. */
+  function part(root: Element, selector: string): Element {
+    const found = root.matches(selector) ? root : root.querySelector(selector);
+    expect(found).withContext(`${selector} under ${root.tagName.toLowerCase()}`).not.toBeNull();
+    return found ?? root;
+  }
+
+  describe('from the stylesheet', () => {
+    for (const [selector, label] of CONTROL_SELECTORS) {
+      it(`${label}: shown, in the text colour, 2px wide, 3px under high contrast (${selector})`, () => {
+        const rules = declaring(selector, '--mat-focus-indicator-display');
+        expectOneRule(rules);
+        const read = (prop: string) => rules[0]?.style.getPropertyValue(prop).trim();
+        expect(read('--mat-focus-indicator-display')).withContext('shown').toBe('block');
+        expect(read('--mat-focus-indicator-border-color')?.toLowerCase())
+          .withContext('in the text colour')
+          .toBe('currentcolor');
+        expect(read('--mat-focus-indicator-border-width')).withContext('2px wide').toBe('2px');
+        expect(rules[0]?.selectorText).withContext("on the buttons' own rule").toContain('.mat-mdc-button-base');
+
+        const wide = declaring(`.high-contrast ${selector}`, '--mat-focus-indicator-border-width');
+        expectOneRule(wide);
+        expect(wide[0]?.style.getPropertyValue('--mat-focus-indicator-border-width').trim())
+          .withContext('3px under high contrast')
+          .toBe('3px');
+      });
+    }
+
+    for (const [target, label] of OUTLINE_CLEARED) {
+      it(`${label}: the app's own outline gives way at (0,2,0) whichever sheet comes first, outside forced colours (${target}:focus-visible)`, () => {
+        const focused = `${target}:focus-visible`;
+        const cleared = declaring(focused, 'outline-style', 'forced-colors: none');
+        expectOneRule(cleared);
+        expect(cleared[0]?.style.getPropertyValue('outline-style')).withContext('no outline').toBe('none');
+        expect(cleared[0]?.selectorText)
+          .withContext("on the buttons' own clear")
+          .toContain('.mat-mdc-button-base:focus-visible');
+        expect(specificityOf(focused)).toEqual([0, 2, 0]);
+        expect(outranks(specificityOf(focused), specificityOf(':focus-visible')))
+          .withContext("over the app's own outline, whichever sheet comes first")
+          .toBeTrue();
+        const copies = styleRules().filter(
+          ({ rule }) =>
+            selectorsOf(rule.selectorText).includes(focused) && rule.style.getPropertyValue('outline-style') !== ''
+        );
+        expect(
+          copies
+            .filter(({ media }) => !media?.includes('forced-colors: none'))
+            .map(({ media, rule }) => `${media ?? 'no query'}: ${rule.cssText}`)
+        )
+          .withContext('no copy outside (forced-colors: none), so forced colours keep what Material draws')
+          .toEqual([]);
+      });
+    }
+
+    it("pulls a day cell's indicator inside the day's circle at (0,2,1), over Material's own margin", () => {
+      const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+      picker.open();
+      fixture.detectChanges();
+      TestBed.tick();
+      const ours = '.mat-calendar-body-cell .mat-focus-indicator::before';
+      const rules = declaring(ours, 'margin');
+      expectOneRule(rules);
+      expect(rules[0]?.style.getPropertyValue('margin')).toBe('0px');
+      expect(specificityOf(ours)).toEqual([0, 2, 1]);
+      const theirs = styleRules().flatMap(({ rule }) =>
+        rule.style.getPropertyValue('margin') === ''
+          ? []
+          : selectorsOf(rule.selectorText).filter(
+              selector => selector.endsWith('::before') && selector.includes('.mat-calendar-body-cell-content')
+            )
+      );
+      expect(theirs.length).withContext("Material's own margin for a day cell's indicator").toBeGreaterThan(0);
+      for (const selector of theirs) {
+        expect(outranks(specificityOf(ours), specificityOf(selector))).withContext(`over ${selector}`).toBeTrue();
+      }
+      picker.close();
+    });
+
+    it("rounds a cell's indicator at (0,2,1), over Material's round corner for it and the 4px one every indicator takes, which tie at (0,1,1)", () => {
+      const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+      picker.open();
+      fixture.detectChanges();
+      TestBed.tick();
+      const ours = '.mat-calendar-body-cell .mat-focus-indicator::before';
+      const rules = declaring(ours, 'border-radius');
+      expectOneRule(rules);
+      expect(rules[0]?.style.getPropertyValue('border-radius')).withContext('round').toBe('50%');
+      expect(specificityOf(ours)).toEqual([0, 2, 1]);
+      const theirs = styleRules().flatMap(({ rule }) =>
+        rule.style.getPropertyValue('border-radius') === ''
+          ? []
+          : selectorsOf(rule.selectorText).filter(
+              selector =>
+                selector === '.mat-focus-indicator::before' ||
+                (selector.endsWith('::before') && selector.includes('.mat-calendar-body-cell-content'))
+            )
+      );
+      expect(theirs).withContext('the corner every indicator takes').toContain('.mat-focus-indicator::before');
+      expect(theirs).withContext("Material's round corner for a cell's").toContain('.mat-calendar-body-cell-content::before');
+      for (const selector of theirs) {
+        expect(outranks(specificityOf(ours), specificityOf(selector))).withContext(`over ${selector}`).toBeTrue();
+      }
+      picker.close();
+    });
+
+    it('a switch that is on: a band in on-primary inside its indicator, as wide as the line, at (0,2,1), where Material lays no shadow of its own', () => {
+      const ours = '.mdc-switch--selected .mat-focus-indicator::before';
+      const rules = declaring(ours, 'box-shadow');
+      expectOneRule(rules);
+      expect(rules[0]?.style.getPropertyValue('box-shadow').trim())
+        .withContext('inset, no offset or blur, the width of the line, in on-primary')
+        .toBe('inset 0 0 0 var(--mat-focus-indicator-border-width) var(--mat-sys-on-primary)');
+      expect(specificityOf(ours)).toEqual([0, 2, 1]);
+      const theirs = styleRules().flatMap(({ rule }) =>
+        rule.style.getPropertyValue('box-shadow') === ''
+          ? []
+          : selectorsOf(rule.selectorText).filter(
+              selector => selector !== ours && selector.endsWith('.mat-focus-indicator::before')
+            )
+      );
+      expect(theirs).withContext('another shadow on a focus indicator, whichever sheet comes first').toEqual([]);
+    });
+
+    it("a chip with a trailing action, a tag with its remove: its label places no indicator at (0,4,0), over Material's own (0,3,0), so the chip holds it whichever sheet comes first", () => {
+      const ours = '.mat-mdc-chip.mdc-evolution-chip.mdc-evolution-chip--with-trailing-action .mat-mdc-chip-action-label';
+      const rules = declaring(ours, 'position');
+      expectOneRule(rules);
+      expect(rules[0]?.style.getPropertyValue('position')).withContext('in flow, no containing block').toBe('static');
+      expect(specificityOf(ours)).toEqual([0, 4, 0]);
+      const theirs = styleRules().flatMap(({ rule }) =>
+        rule.style.getPropertyValue('position') === ''
+          ? []
+          : selectorsOf(rule.selectorText).filter(
+              selector => selector !== ours && selector.endsWith('.mat-mdc-chip-action-label')
+            )
+      );
+      expect(theirs.length).withContext("Material's own position for a chip's label").toBeGreaterThan(0);
+      for (const selector of theirs) {
+        expect(outranks(specificityOf(ours), specificityOf(selector))).withContext(`over ${selector}`).toBeTrue();
+      }
+    });
+
+    it("a sidebar link: in forced colours its indicator is drawn 4px inside the link, 2px clear of the outline that marks the page's own link", () => {
+      const ours = '.mat-mdc-list-item > .mat-focus-indicator::before';
+      const rules = declaring(ours, 'margin', 'forced-colors: active');
+      expectOneRule(rules);
+      expect(rules[0]?.style.getPropertyValue('margin')).toBe('4px');
+      expect(declaring(ours, 'margin'))
+        .withContext("outside forced colours it keeps Material's place, at the link's edge")
+        .toEqual([]);
+      const marker = styleRules().filter(
+        ({ media, rule }) =>
+          !!media?.includes('forced-colors: active') &&
+          selectorsOf(rule.selectorText).some(selector => selector.startsWith('.nav-item.active')) &&
+          rule.style.getPropertyValue('outline-offset') !== ''
+      );
+      expectOneRule(marker.map(({ rule }) => rule));
+      const offset = parseFloat(marker[0]?.rule.style.getPropertyValue('outline-offset') ?? '');
+      expect(offset).withContext("the marker's outline, drawn inside the link").toBeLessThanOrEqual(0);
+      expect(parseFloat(rules[0]?.style.getPropertyValue('margin') ?? ''))
+        .withContext(`the indicator's outer edge, against the marker's inner edge ${-offset}px inside the link`)
+        .toBeGreaterThanOrEqual(-offset + 2);
+    });
+  });
+
+  describe('rendered, focused by the keyboard, in every palette', () => {
+    const chipParts = (chip: HTMLElement): IndicatorParts => ({
+      indicator: part(chip, '.mat-mdc-chip-primary-focus-indicator'),
+      layer: part(chip, '.mat-mdc-chip-focus-overlay'),
+      layerPart: '',
+    });
+
+    it('a chip, picked or not: shown, in its own text colour, 3:1 on its surface', () => {
+      for (const [dataCase, state] of [['chip-picked', 'picked'], ['chip', 'not picked']] as const) {
+        const chip = byCase(dataCase);
+        focusByKeyboard(chip?.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary') ?? null);
+        expectShown(chip, `a chip, ${state}`, chipParts);
+      }
+    });
+
+    it('a menu item, the menu opened by the keyboard: shown, in its own text colour, 3:1 on the menu', () => {
+      const trigger = byCase('menu-trigger');
+      focusByKeyboard(trigger);
+      pressKey(trigger!, 'Enter', { legacyKeyCode: true });
+      fixture.detectChanges();
+      TestBed.tick();
+      const item = document.querySelector<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item');
+      expect(document.activeElement).withContext('focus, on the first item').toBe(item);
+      expect(item?.classList).withContext('focused by the keyboard').toContain('cdk-keyboard-focused');
+      expectShown(item, 'a menu item', control => ({ indicator: control, layer: control, layerPart: '' }));
+      fixture.debugElement.query(By.directive(MatMenuTrigger)).injector.get(MatMenuTrigger).closeMenu();
+    });
+
+    it('a tab, active or not: shown, in its own text colour, 3:1 on its surface', () => {
+      const tabs = [...host.querySelectorAll<HTMLElement>('.mat-mdc-tab')];
+      expect(tabs.length).withContext('two tabs').toBe(2);
+      for (const [tab, state] of [[tabs[0], 'active'], [tabs[1], 'not active']] as const) {
+        focusByKeyboard(tab ?? null);
+        expectShown(tab ?? null, `a tab, ${state}`, control => ({
+          indicator: control,
+          layer: part(control, '.mdc-tab__ripple'),
+          layerPart: '::before',
+        }));
+      }
+    });
+
+    /**
+     * A switch's parts: the round indicator on its handle, under the tint
+     * Material lays over it, and, where `overTrack`, the track it crosses,
+     * read by the part that paints the track's fill in its state.
+     */
+    const switchParts = (control: HTMLElement, overTrack: boolean): IndicatorParts => {
+      const on = !!control.querySelector('.mdc-switch--selected');
+      return {
+        indicator: part(control, '.mat-mdc-slide-toggle-ripple'),
+        layer: part(control, '.mdc-switch__ripple'),
+        layerPart: '::after',
+        crosses: overTrack ? [{ element: part(control, '.mdc-switch__track'), part: on ? '::after' : '::before' }] : [],
+      };
+    };
+
+    it('a switch, off: shown, in its own text colour, 3:1 on the page round its handle and on its track', () => {
+      const toggle = byCase('switch-off');
+      focusByKeyboard(toggle?.querySelector<HTMLElement>('button.mdc-switch') ?? null);
+      expectShown(toggle, 'a switch, off', control => switchParts(control, true));
+    });
+
+    it('a switch, on: shown, in its own text colour, 3:1 on the page round its handle by its line and on its primary track by the on-primary band inside it', () => {
+      const toggle = byCase('switch-on');
+      focusByKeyboard(toggle?.querySelector<HTMLElement>('button.mdc-switch') ?? null);
+      expectShown(toggle, 'a switch, on', control => switchParts(control, true));
+      if (!toggle) return;
+      for (const palette of PALETTES) {
+        inPalette(palette.classes, () => {
+          const at = `a switch, on, ${palette.name}`;
+          const reading = readIndicator(toggle, switchParts(toggle, true));
+          expect(reading.band).withContext(`${at}: the band, in on-primary`).toBe(tokenValue('--mat-sys-on-primary'));
+          expect(reading.bandWidth).withContext(`${at}: the band, as wide as the line`).toBe(reading.width);
+          const [page, track] = reading.scores;
+          expect(reading.scores.length).withContext(`${at}: the page round the handle, and the track`).toBe(2);
+          expect(page?.line).withContext(`${at}: the line, on the page`).toBeGreaterThanOrEqual(3);
+          expect(track?.band).withContext(`${at}: the band, on the track under the tint`).toBeGreaterThanOrEqual(3);
+        });
+      }
+    });
+
+    it('a checkbox, checked or not: shown, in its own text colour, 3:1 on its surface', () => {
+      for (const [dataCase, state] of [['checkbox-on', 'checked'], ['checkbox-off', 'not checked']] as const) {
+        const box = byCase(dataCase);
+        focusByKeyboard(box?.querySelector<HTMLElement>('input.mdc-checkbox__native-control') ?? null);
+        expectShown(box, `a checkbox, ${state}`, control => ({
+          indicator: part(control, '.mat-mdc-checkbox-ripple'),
+          layer: part(control, '.mdc-checkbox__ripple'),
+          layerPart: '',
+        }));
+      }
+    });
+
+    const radioParts = (control: HTMLElement): IndicatorParts => ({
+      indicator: part(control, '.mat-radio-ripple'),
+      layer: part(control, '.mdc-radio__background'),
+      layerPart: '::before',
+    });
+
+    it('a radio button, chosen or not: shown, in its own text colour, 3:1 on its surface', () => {
+      for (const [dataCase, state] of [['radio-on', 'chosen'], ['radio-off', 'not chosen']] as const) {
+        const radio = byCase(dataCase);
+        focusByKeyboard(radio?.querySelector<HTMLElement>('input.mdc-radio__native-control') ?? null);
+        expectShown(radio, `a radio button, ${state}`, radioParts);
+      }
+    });
+
+    it('a radio button shows it after a mouse click too, as Material keys it on any focus (decided)', () => {
+      const radio = byCase('radio-off');
+      const input = radio?.querySelector<HTMLElement>('input.mdc-radio__native-control') ?? null;
+      expect(input).withContext("the radio's input").not.toBeNull();
+      if (!radio || !input) return;
+      TestBed.inject(FocusMonitor).focusVia(input, 'mouse');
+      fixture.detectChanges();
+      expect(radio.classList).withContext('focused by the mouse').toContain('cdk-mouse-focused');
+      const reading = readIndicator(radio, radioParts(radio));
+      expect(reading.content).withContext("the indicator's show rule holds").toBe('""');
+      expect(reading.display).withContext('shown').toBe('block');
+    });
+
+    it('a button toggle, checked or not: shown, in its own text colour, 3:1 on its surface', () => {
+      for (const [dataCase, state] of [['toggle-on', 'checked'], ['toggle-off', 'not checked']] as const) {
+        const toggle = byCase(dataCase);
+        focusByKeyboard(toggle?.querySelector<HTMLElement>('button.mat-button-toggle-button') ?? null);
+        expectShown(toggle, `a button toggle, ${state}`, control => ({
+          indicator: part(control, 'button.mat-button-toggle-button'),
+          layer: part(control, '.mat-button-toggle-focus-overlay'),
+          layerPart: '',
+        }));
+      }
+    });
+
+    it('a step header, selected or not: shown, in its own text colour, 3:1 on its surface', () => {
+      const headers = [...host.querySelectorAll<HTMLElement>('mat-step-header')];
+      expect(headers.length).withContext('two step headers').toBe(2);
+      for (const [header, state] of [[headers[0], 'selected'], [headers[1], 'not selected']] as const) {
+        focusByKeyboard(header ?? null);
+        expectShown(header ?? null, `a step header, ${state}`, control => ({
+          indicator: part(control, '.mat-step-header-ripple'),
+          layer: control,
+          layerPart: '',
+        }));
+      }
+    });
+
+    it("a sidebar link, the page's or another: shown, in its own text colour, 3:1 on the sidebar", () => {
+      const links = [...host.querySelectorAll<HTMLElement>('app-sidebar a.nav-item')];
+      const active = links.find(link => link.classList.contains('active')) ?? null;
+      const other = links.find(link => !link.classList.contains('active')) ?? null;
+      expect(active).withContext("the page's own link, Dashboard").not.toBeNull();
+      for (const [link, state] of [[active, "the page's own"], [other, 'another']] as const) {
+        focusByKeyboard(link);
+        expectShown(link, `a sidebar link, ${state}`, control => ({
+          indicator: part(control, ':scope > .mat-focus-indicator'),
+          layer: control,
+          layerPart: '::before',
+        }));
+      }
+    });
+
+    it('an expansion panel header, open or closed: shown, in its own text colour, 3:1 on its surface', () => {
+      for (const [dataCase, state] of [['panel-open', 'open'], ['panel-closed', 'closed']] as const) {
+        const header = byCase(dataCase)?.querySelector<HTMLElement>('mat-expansion-panel-header') ?? null;
+        focusByKeyboard(header);
+        expectShown(header, `an expansion panel header, ${state}`, control => ({
+          indicator: control,
+          layer: control,
+          layerPart: '',
+        }));
+      }
+    });
+
+    const cellParts = (control: HTMLElement): IndicatorParts => {
+      const content = part(control, '.mat-calendar-body-cell-content');
+      return { indicator: content, layer: content, layerPart: '' };
+    };
+
+    it("a datepicker's day cell, the chosen day or another: shown, in its own text colour, 3:1 on its surface", () => {
+      const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+      picker.open();
+      fixture.detectChanges();
+      TestBed.tick();
+      const cell = (day: number) =>
+        [...document.querySelectorAll<HTMLElement>('.mat-calendar-body-cell')].find(
+          node => node.textContent?.trim() === String(day)
+        ) ?? null;
+      for (const [day, state] of [[12, 'the chosen day'], [13, 'another day']] as const) {
+        const target = cell(day);
+        focusByKeyboard(target);
+        expectShown(target, `a day cell, ${state}`, cellParts);
+        if (target) {
+          const reading = readIndicator(target, cellParts(target));
+          expect(reading.margin).withContext(`${state}: drawn inside the day's circle, on its own fill`).toBe('0px');
+          expect(reading.corner).withContext(`${state}: round, the day's circle`).toBe('50%');
+        }
+      }
+      picker.close();
+    });
+
+    it("a datepicker's day cell, today's, in a picker opened on today's month: shown, in its own text colour, 3:1 on its surface, round inside today's outline", () => {
+      const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+      picker.startAt = new Date();
+      picker.open();
+      fixture.detectChanges();
+      TestBed.tick();
+      const today = document.querySelector('.mat-calendar-body-today')?.closest<HTMLElement>('.mat-calendar-body-cell') ?? null;
+      expect(today).withContext("today's cell, marked by its outline").not.toBeNull();
+      focusByKeyboard(today);
+      expectShown(today, "a day cell, today's", cellParts);
+      if (today) {
+        const reading = readIndicator(today, cellParts(today));
+        expect(reading.margin).withContext("today's: drawn inside today's outline, on its own fill").toBe('0px');
+        expect(reading.corner).withContext("today's: round, the day's circle").toBe('50%');
+      }
+      picker.close();
+    });
+
+    it("a datepicker's day cell keeps its round indicator when the 4px corner every indicator takes comes after Material's round one", () => {
+      const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+      picker.open();
+      fixture.detectChanges();
+      TestBed.tick();
+      const radiusOn = (selector: string) =>
+        styleRules().find(
+          ({ rule }) =>
+            selectorsOf(rule.selectorText).includes(selector) && rule.style.getPropertyValue('border-radius') !== ''
+        )?.rule;
+      const corner = radiusOn('.mat-focus-indicator::before');
+      const round = radiusOn('.mat-calendar-body-cell-content::before');
+      expect(corner?.style.getPropertyValue('border-radius')).withContext('the corner every indicator takes').toContain('4px');
+      expect(round?.style.getPropertyValue('border-radius')).withContext("Material's round corner for a cell's").toBe('50%');
+      const last = document.createElement('style');
+      last.textContent = corner?.cssText ?? '';
+      document.head.append(last);
+      try {
+        const sheets = [...document.styleSheets];
+        expect(sheets.indexOf(last.sheet as CSSStyleSheet))
+          .withContext("the 4px corner's rule, after Material's round one")
+          .toBeGreaterThan(round?.parentStyleSheet ? sheets.indexOf(round.parentStyleSheet) : sheets.length);
+        const target =
+          [...document.querySelectorAll<HTMLElement>('.mat-calendar-body-cell')].find(
+            node => node.textContent?.trim() === '13'
+          ) ?? null;
+        focusByKeyboard(target);
+        if (target) {
+          expect(readIndicator(target, cellParts(target)).corner)
+            .withContext("another day, the 4px corner's rule last of all")
+            .toBe('50%');
+        }
+      } finally {
+        last.remove();
+      }
+      picker.close();
+    });
+
+    for (const [view, kind, chosenLabel] of [
+      ['year', 'month', 'MAR'],
+      ['multi-year', 'year', '2025'],
+    ] as const) {
+      it(`a datepicker's ${kind} cell, in its ${view} view, the chosen ${kind} or another: shown, in its own text colour, 3:1 on its surface, on the chosen one's primary capsule too`, () => {
+        const picker = fixture.debugElement.query(By.directive(MatDatepicker)).injector.get(MatDatepicker);
+        picker.startView = view;
+        picker.open();
+        fixture.detectChanges();
+        TestBed.tick();
+        const cells = [...document.querySelectorAll<HTMLElement>(`mat-${view}-view .mat-calendar-body-cell`)];
+        const marked = (cell: HTMLElement, mark: string) =>
+          !!cell.querySelector('.mat-calendar-body-cell-content')?.classList.contains(mark);
+        const chosen = cells.find(cell => marked(cell, 'mat-calendar-body-selected')) ?? null;
+        const other =
+          cells.find(cell => !marked(cell, 'mat-calendar-body-selected') && !marked(cell, 'mat-calendar-body-today')) ??
+          null;
+        expect(chosen?.textContent?.trim()).withContext(`the chosen ${kind}, of 12 March 2025`).toBe(chosenLabel);
+        expect(other).withContext(`another ${kind}, neither chosen nor today's`).not.toBeNull();
+        for (const [target, state] of [[chosen, `the chosen ${kind}`], [other, `another ${kind}`]] as const) {
+          focusByKeyboard(target);
+          expectShown(target, `a ${kind} cell, ${state}`, cellParts);
+          if (target) {
+            const reading = readIndicator(target, cellParts(target));
+            expect(reading.margin).withContext(`${state}: drawn inside the ${kind}'s capsule, on its own fill`).toBe('0px');
+            expect(reading.corner).withContext(`${state}: round, inside the ${kind}'s capsule`).toBe('50%');
+          }
+        }
+        picker.close();
+      });
+    }
+
+    const optionParts = (control: HTMLElement): IndicatorParts => ({
+      indicator: part(control, '.mat-mdc-option-ripple'),
+      layer: control,
+      layerPart: '',
+    });
+
+    it("a select's option, active by the keyboard and holding no focus, chosen or not: shown, in its own text colour, 3:1 on the panel", () => {
+      const trigger = byCase('select');
+      focusByKeyboard(trigger);
+      pressKey(trigger!, 'Enter', { legacyKeyCode: true });
+      fixture.detectChanges();
+      TestBed.tick();
+      const select = fixture.debugElement.query(By.directive(MatSelect)).injector.get(MatSelect);
+      expect(select.panelOpen).withContext('the panel, open').toBeTrue();
+      const options = [...document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option')];
+      expect(options.length).withContext('two options').toBe(2);
+      for (const [index, state] of [[0, 'chosen'], [1, 'not chosen']] as const) {
+        if (index > 0) pressKey(trigger!, 'End', { legacyKeyCode: true });
+        fixture.detectChanges();
+        const option = options[index] ?? null;
+        expect(option?.classList).withContext(`${state}: the active option`).toContain('mat-mdc-option-active');
+        expect(document.activeElement).withContext(`${state}: focus stays on the select`).toBe(trigger);
+        expectShown(option, `an option, ${state}`, optionParts);
+        if (option) {
+          expect(readIndicator(option, optionParts(option)).content)
+            .withContext(`${state}: shown by the active option's class, with no focus of its own`)
+            .toBe('""');
+        }
+      }
+      select.close();
+    });
+
+    it('a select opened by the mouse or a touch shows it on its active option too, the chosen one or else the first, as Material marks the active option on any open (decided)', () => {
+      const trigger = byCase('select');
+      const opener = trigger?.querySelector<HTMLElement>('.mat-mdc-select-trigger') ?? null;
+      expect(opener).withContext("the select's trigger").not.toBeNull();
+      if (!trigger || !opener) return;
+      const select = fixture.debugElement.query(By.directive(MatSelect)).injector.get(MatSelect);
+      for (const origin of ['mouse', 'touch'] as const) {
+        for (const [value, index, state] of [['travel', 1, 'Travel chosen'], [null, 0, 'none chosen']] as const) {
+          const at = `${origin}, ${state}`;
+          select.value = value;
+          TestBed.inject(FocusMonitor).focusVia(trigger, origin);
+          opener.click();
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(select.panelOpen).withContext(`${at}: the panel, open`).toBeTrue();
+          const options = [...document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option')];
+          expect(options.length).withContext(`${at}: two options`).toBe(2);
+          const option = options[index] ?? null;
+          expect(option?.classList).withContext(`${at}: the active option`).toContain('mat-mdc-option-active');
+          if (option) {
+            const reading = readIndicator(option, optionParts(option));
+            expect(reading.content).withContext(`${at}: the active option's show rule holds`).toBe('""');
+            expect(reading.display)
+              .withContext(`${at}: shown; it reads none with .mat-mdc-option off the indicator rule`)
+              .toBe('block');
+          }
+          select.close();
+          fixture.detectChanges();
+          TestBed.tick();
+        }
+      }
+    });
+  });
+});
+
 /**
  * Stroked buttons 100px wide, each in a box 4px narrower that cuts it off
  * one way, and one in a box with room to spare: what `readIndicator` names
- * as cutting the indicator off.
+ * as cutting the indicator off. Two more are placed absolutely against a box
+ * further up, past a narrower box between, which cuts such a button off by
+ * its clip-path and not by its overflow.
  */
 @Component({
   selector: 'app-focus-cut-host',
@@ -415,6 +1148,12 @@ describe('the focus indicator of a Material button', () => {
     <div class="narrow by-clip-path"><button mat-stroked-button type="button" data-case="clip-path">Cut</button></div>
     <div class="narrow by-paint"><button mat-stroked-button type="button" data-case="paint">Cut</button></div>
     <div class="roomy"><button mat-stroked-button type="button" data-case="roomy">Whole</button></div>
+    <div class="placed-against">
+      <div class="narrow by-clip-path"><button mat-stroked-button type="button" data-case="placed-clip-path">Cut</button></div>
+    </div>
+    <div class="placed-against">
+      <div class="narrow by-overflow"><button mat-stroked-button type="button" data-case="placed-overflow">Whole</button></div>
+    </div>
   `,
   styles: `
     div {
@@ -447,6 +1186,19 @@ describe('the focus indicator of a Material button', () => {
     .roomy {
       width: 200px;
     }
+
+    .placed-against {
+      position: relative;
+      width: 200px;
+    }
+
+    .placed-against .narrow {
+      block-size: 48px;
+    }
+
+    .placed-against button {
+      position: absolute;
+    }
   `,
 })
 class FocusCutHostComponent {}
@@ -455,6 +1207,8 @@ describe('what readIndicator reads', () => {
   let fixture: ComponentFixture<FocusCutHostComponent>;
   let host: HTMLElement;
   const button = (dataCase: string) => host.querySelector(`[data-case="${dataCase}"]`) as HTMLElement;
+
+  keepThePageWhereFound();
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [FocusCutHostComponent], providers: [provideNoMotion()] });
@@ -479,6 +1233,29 @@ describe('what readIndicator reads', () => {
 
   it('names nothing where the box that clips its overflow holds the indicator', () => {
     expect(readIndicator(button('roomy')).clippedBy).toEqual([]);
+  });
+
+  /** What a tap 1px in from `placed`'s far edge lands on, the button scrolled into the window first. */
+  function landingPastTheBox(placed: HTMLElement): Element | null {
+    placed.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const box = placed.getBoundingClientRect();
+    return document.elementFromPoint(box.right - 1, box.top + box.height / 2);
+  }
+
+  it('names a box whose clip-path cuts an absolutely placed indicator off, though the box it is placed against lies further up', () => {
+    const placed = button('placed-clip-path');
+    expect(placed.contains(landingPastTheBox(placed)))
+      .withContext('a tap on the button past the narrower box: the clip-path cuts it, as painted')
+      .toBeFalse();
+    expect(readIndicator(placed).clippedBy).toEqual(['div.narrow.by-clip-path']);
+  });
+
+  it('names no box whose overflow lies between an absolutely placed indicator and the box it is placed against', () => {
+    const placed = button('placed-overflow');
+    expect(placed.contains(landingPastTheBox(placed)))
+      .withContext('a tap on the button past the narrower box: its overflow cuts nothing of it, as painted')
+      .toBeTrue();
+    expect(readIndicator(placed).clippedBy).toEqual([]);
   });
 
   it("leaves a button that already showed Material's keyboard focus showing it", () => {
