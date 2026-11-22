@@ -10,7 +10,14 @@ import { FirestoreService, PageResult } from './firestore.service';
 import { AuthService } from './auth.service';
 import { CategoryService } from './category.service';
 import { TranslationService } from './translation.service';
-import { MockAuthService, MockFirestoreService, createCategory, createTransaction } from './testing';
+import {
+  MockAuthService,
+  MockFirestoreService,
+  consoleLines,
+  createCategory,
+  createTransaction,
+  quietConsole
+} from './testing';
 import { Transaction, TransactionFilters } from '../../models';
 
 const PATH = 'users/test-user-123/transactions';
@@ -292,9 +299,6 @@ describe('TransactionWindowService', () => {
     });
   });
 
-  // The page leaves a deleted row out of the count only while the window still
-  // holds it, so the two must describe the same moment: a count that landed
-  // ahead of its page would already lack a row the window still shows.
   describe('the server count', () => {
     /** Holds every page read until the spec lets them go; the count is not held. */
     function holdPages(): () => void {
@@ -309,6 +313,13 @@ describe('TransactionWindowService', () => {
     }
 
     const nextTask = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+
+    /** The line a reset logs when its first page fails. */
+    const PAGE_FAILED = '[TransactionWindow] Initial page failed:';
+
+    /** What a page read answers when the query lacks its composite index; it is never retried. */
+    const missingIndex = (): Error =>
+      Object.assign(new Error('The query requires an index.'), { code: 'failed-precondition' });
 
     it('lands with the page it was read beside on a refresh, not as soon as it is read', async () => {
       const seeded = seedTransactions(300);
@@ -372,6 +383,26 @@ describe('TransactionWindowService', () => {
       expect(service.loadError()).toBe('initial');
       expect(service.window()[0].id).toBe(seeded[0].id);
       expect(service.totalCount()).withContext('a count read beside a page that never came').toBe(300);
+    });
+
+    it('takes its own count when the first page of a reset fails', async () => {
+      const seeded = seedTransactions(300);
+      await service.reset();
+      expect(service.totalCount()).toBe(300);
+
+      mockFirestore.setMockCollection(PATH, seeded.slice(0, 280));
+      const logged = quietConsole('error', [PAGE_FAILED]);
+      const failure = missingIndex();
+      spyOn(mockFirestore, 'getPage').and.rejectWith(failure);
+      const filters: TransactionFilters = { type: 'expense' };
+      await service.reset(filters);
+
+      expect(service.loadError()).toBe('initial');
+      expect(service.window()[0].id).withContext('the window of the filters before, kept').toBe(seeded[0].id);
+      expect(service.totalCount()).withContext('the count of the filters whose page failed').toBe(280);
+      expect(service.countBasis()?.filters).withContext('the filters whose page failed').toBe(filters);
+      expect(service.countBasis()?.seq).withContext('the read of the failed reset').toBe(2);
+      expect(consoleLines(logged, PAGE_FAILED)).withContext('the failure, logged').toEqual([[PAGE_FAILED, failure]]);
     });
 
     it('names the filters and the read its count came from, and no scroll page moves it', async () => {

@@ -23,7 +23,7 @@ import { APP_BREAKPOINTS } from '../../core/layout/breakpoints';
 import { TransactionsComponent } from './transactions.component';
 import { MainLayoutComponent } from '../../shared/layout/main-layout/main-layout.component';
 import { TransactionService } from '../../core/services/transaction.service';
-import { CountBasis, TransactionWindowService } from '../../core/services/transaction-window.service';
+import { CountBasis, TransactionWindowService, WindowLoadError } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
@@ -111,6 +111,7 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
       totalCount: signal<number | null>(null),
       countBasis: signal<CountBasis | null>(null),
       countReadsStarted: jasmine.createSpy('countReadsStarted').and.returnValue(0),
+      loadError: signal<WindowLoadError | null>(null),
       resetSeq: signal(0),
       reset: jasmine.createSpy('reset').and.resolveTo(undefined),
       refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),

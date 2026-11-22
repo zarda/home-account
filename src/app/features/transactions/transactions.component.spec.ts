@@ -17,7 +17,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
-import { CountBasis, TransactionWindowService } from '../../core/services/transaction-window.service';
+import { CountBasis, TransactionWindowService, WindowLoadError } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
@@ -56,6 +56,7 @@ function createMockWindowSource() {
     totalCount: signal<number | null>(null),
     countBasis: signal<CountBasis | null>(null),
     countReadsStarted: jasmine.createSpy('countReadsStarted').and.returnValue(0),
+    loadError: signal<WindowLoadError | null>(null),
     resetSeq: signal(0),
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
@@ -267,6 +268,40 @@ describe('TransactionsComponent', () => {
       windowSource.reachedEnd.set(false);
       component.onFiltersChanged({ tags: ['travel'] });
       expect(component.transactionCount()).toBe('1+');
+    });
+
+    it('shows no count once a reset whose page and count both failed has left the rows of the filters before', () => {
+      const component = build().componentInstance;
+      windowSource.totalCount.set(300);
+      windowSource.countBasis.set({ seq: 1, filters: {} });
+      windowSource.visibleWindow.set([createTransaction(), createTransaction()]);
+      windowSource.reachedEnd.set(false);
+      expect(component.transactionCount()).withContext('the count of the filters before').toBe('300');
+
+      const income: TransactionFilters = { type: 'income' };
+      component.onFiltersChanged(income);
+      windowSource.totalCount.set(null);
+      windowSource.countBasis.set({ seq: 2, filters: income });
+      windowSource.loadError.set('initial');
+      expect(windowSource.visibleWindow().length).withContext('the rows the filters before loaded, kept').toBe(2);
+      expect(component.transactionCount())
+        .withContext('no count read under the new filters, and no row read under them either')
+        .toBeNull();
+    });
+
+    it('shows no count under a search once the first page of a reset has failed, though its count landed', () => {
+      const component = build().componentInstance;
+      windowSource.visibleWindow.set([createTransaction(), createTransaction()]);
+      windowSource.reachedEnd.set(false);
+
+      const searched: TransactionFilters = { type: 'income', searchQuery: 'salary' };
+      component.onFiltersChanged(searched);
+      windowSource.totalCount.set(3);
+      windowSource.countBasis.set({ seq: 2, filters: searched });
+      windowSource.loadError.set('initial');
+      expect(component.transactionCount())
+        .withContext('a count the search never narrows, beside a page that failed: the rows still loaded are the filters before\'s')
+        .toBeNull();
     });
   });
 
@@ -1216,6 +1251,14 @@ describe('TransactionsComponent, through its own template', () => {
     // under it on both themes' page-header background.
     expect(el().querySelector('[header-title-suffix]')?.classList.contains('transaction-count'))
       .toBeTrue();
+  });
+
+  it('leaves the count out beside the title while the first page has failed and no count stands', () => {
+    windowMock.loadError.set('initial');
+    render();
+
+    expect(el().querySelector('[header-title-suffix]')).withContext('the count beside the title').toBeNull();
+    expect(text('h1.page-title')).withContext('the title, with no empty brackets').toBe(text('h1.page-title > span'));
   });
 
   it('shows the spinner instead of the list while the first window loads', () => {

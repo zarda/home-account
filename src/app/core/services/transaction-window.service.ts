@@ -107,8 +107,6 @@ export class TransactionWindowService {
   // Completed reset() count; consumers use it to react once per filter/sort
   // change instead of once per scrolled page.
   readonly resetSeq = signal<number>(0);
-  // Server-side count of the filtered set (client-only filters excluded). It
-  // lands with the page it was read beside (readTotalCount), never alone.
   readonly totalCount = signal<number | null>(null);
   /**
    * The basis of `totalCount`, set in the same step from the same read, and null until the first
@@ -181,7 +179,10 @@ export class TransactionWindowService {
       // from a dead network, and the first of those is invisible to the
       // emulator suite (it does not enforce composite indexes).
       console.error('[TransactionWindow] Initial page failed:', error);
-      if (gen === this.generation) this.loadError.set('initial');
+      const read = await count;
+      if (gen !== this.generation) return;
+      this.publishCount(read);
+      this.loadError.set('initial');
     } finally {
       if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);

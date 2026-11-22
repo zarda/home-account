@@ -144,10 +144,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   });
   isInitialLoading = this.windowSource.isInitialLoading;
 
-  // Header count: the server-side total of the filtered set when it is exact,
-  // otherwise the loaded count with a "+" while more pages remain (client-only
-  // filters shrink rows per fetched page, so no exact total exists for them).
-  transactionCount = computed(() => {
+  /**
+   * The header's count, or null for none. Under the server's filters alone it is the server's count
+   * of the filtered set less the waiting rows that count holds (`hiddenCounted`). Under a filter only
+   * the client applies there is no exact total, so it is the listed rows, with a "+" while more pages
+   * remain. While the list's first page has failed (`loadError` 'initial'), no rows are listed and the
+   * rows still loaded may be those of the filters before a reset whose page failed, so only a server
+   * count is shown, and with none there is no count.
+   */
+  transactionCount = computed<string | null>(() => {
     const filters = this.currentFilters();
     const hasClientOnlyFilter =
       // typeof: a cleared amount box arrives as null and is not a filter, so
@@ -161,6 +166,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       const total = this.windowSource.totalCount();
       if (total !== null) return `${Math.max(0, total - this.hiddenCounted())}`;
     }
+    if (this.windowSource.loadError() === 'initial') return null;
 
     const loaded = this.transactions().length;
     const complete = this.windowSource.reachedStart() && this.windowSource.reachedEnd();
