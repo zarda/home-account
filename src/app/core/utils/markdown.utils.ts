@@ -83,3 +83,94 @@ export function markdownToHtml(markdown: string): string {
 
   return processed.join('');
 }
+
+/**
+ * A tag's attributes as the HTML tokenizer reads them: a quote opens a value only after `=`, and a
+ * value quoted but never closed runs to the end of the input.
+ */
+const TAG_ATTRIBUTES = String.raw`(?:[\t\n\f\r /]|[^\t\n\f\r />][^\t\n\f\r />=]*(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\t\n\f\r >]*))?)*`;
+
+/**
+ * One piece of markup, split the way the HTML tokenizer splits the body of a page.
+ *
+ * In order: a comment, ended where the tokenizer ends one (`-->`, `--!>`, or at once by `<!-->` and
+ * `<!--->`); a bogus comment (`<!`, `<?`, or `</` before anything but a letter), ended at its first
+ * `>`; a raw-text or RCDATA element (script, style, xmp, iframe, noembed, noframes, noscript,
+ * textarea, title) with all its words up to its own end tag, in any case; `<plaintext>` with the rest
+ * of the input; or a tag, named in `closing` and `name`, with its `attributes` whole and `end` holding
+ * its closing `>`. A tag the input ends inside has an empty `end`, as the tokenizer drops it.
+ * Anything else, text among it, is left between tokens. SVG, MathML and a select's own insertion
+ * rules are not followed.
+ */
+const MARKUP_TOKEN = new RegExp(
+  [
+    String.raw`<!--(?:-?>|[\s\S]*?(?:--!?>|$))`,
+    String.raw`<(?:[!?]|\/(?![a-z>]))[^>]*>?`,
+    String.raw`<(?<rawText>script|style|xmp|iframe|noembed|noframes|noscript|textarea|title)(?=[\t\n\f\r />]|$)${TAG_ATTRIBUTES}>?[\s\S]*?(?=<\/\k<rawText>[\t\n\f\r />]|$)`,
+    String.raw`<plaintext(?=[\t\n\f\r />]|$)[\s\S]*`,
+    String.raw`<(?<closing>\/?)(?<name>[a-z][^\t\n\f\r />]*)(?<attributes>${TAG_ATTRIBUTES})(?<end>>?)`,
+  ].join('|'),
+  'gi'
+);
+
+/** The groups MARKUP_TOKEN names; a group the token did not reach is undefined. */
+type MarkupGroups = Partial<Record<'closing' | 'name' | 'attributes' | 'end', string>>;
+
+/** A heading's start or end tag: the letter of its name as written, its level and its attributes. */
+interface HeadingTag {
+  readonly closing: boolean;
+  readonly letter: string;
+  readonly level: number;
+  readonly attributes: string;
+}
+
+/** The heading tag a token of MARKUP_TOKEN is, from its groups, or null for any other token. */
+function headingTag(groups: MarkupGroups | undefined): HeadingTag | null {
+  const name = groups?.name;
+  if (name === undefined || groups?.end !== '>' || !/^h[1-6]$/i.test(name)) {
+    return null;
+  }
+  return { closing: groups.closing === '/', letter: name[0], level: Number(name[1]), attributes: groups.attributes ?? '' };
+}
+
+/**
+ * Moves the headings in model-written HTML under a heading of level `parent`, so they sit inside
+ * the outline of the card that shows them instead of beside its title.
+ *
+ * The first heading becomes h(parent + 1). Each later one keeps its step down from the shallowest
+ * level the text uses, but lands no more than one level under the heading before it, and none goes
+ * past h6. A closing tag takes the level of the heading it closes. Only the tag's name changes: its
+ * attributes stay, the `markdown-hN` class among them, so a markdown heading keeps the class of the
+ * level it was written at.
+ *
+ * Runs on the final string of either render path, markdownToHtml's or the sanitiser's, which keeps
+ * h1 to h6 from raw markup. It reads the markup token by token (MARKUP_TOKEN), so only a tag the
+ * parser makes a heading is held. A heading written as text, a markdown `#` in inline code, a tag
+ * escaped inside a code block, and one inside a comment, a quoted attribute value or the words of a
+ * textarea or title, stay as written.
+ */
+export function holdHeadingsUnder(html: string, parent: number): string {
+  const written = Array.from(html.matchAll(MARKUP_TOKEN), ({ groups }) => headingTag(groups))
+    .flatMap(tag => (tag && !tag.closing ? [tag.level] : []));
+  if (written.length === 0) {
+    return html;
+  }
+  const shallowest = Math.min(...written);
+  const open: number[] = [];
+  let previous: number | null = null;
+  return html.replace(MARKUP_TOKEN, (token: string, ...parts: unknown[]) => {
+    const tag = headingTag(parts.at(-1) as MarkupGroups);
+    if (tag === null) {
+      return token;
+    }
+    if (tag.closing) {
+      const closed = open.pop();
+      return closed === undefined ? token : `</${tag.letter}${closed}${tag.attributes}>`;
+    }
+    const step = parent + 1 + tag.level - shallowest;
+    const held = Math.min(previous === null ? parent + 1 : Math.min(step, previous + 1), 6);
+    previous = held;
+    open.push(held);
+    return `<${tag.letter}${held}${tag.attributes}>`;
+  });
+}

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, SecurityContext, signal, untracked,
+} from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -20,7 +22,7 @@ import {
   hasMaterialChange,
   insightFactsFingerprint,
 } from '../../../../core/utils/insight-facts.utils';
-import { containsPotentialXSS, markdownToHtml } from '../../../../core/utils/markdown.utils';
+import { containsPotentialXSS, holdHeadingsUnder, markdownToHtml } from '../../../../core/utils/markdown.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 
@@ -78,6 +80,10 @@ export class InsightNarrativeComponent {
   readonly isAvailable = computed(
     () => this.cloudLLM.hasAnyCloudProvider() && this.ragLevel() !== 'off');
 
+  /**
+   * The narrative as HTML. On either path its own headings are held from h3 down, the level under
+   * a card title, so a `#` in the text opens no second h1 on Reports.
+   */
   readonly formatted = computed<SafeHtml>(() => {
     const text = this.narrative();
     if (!text) {
@@ -85,9 +91,9 @@ export class InsightNarrativeComponent {
     }
     if (containsPotentialXSS(text)) {
       console.warn('[Insights] Potential XSS detected in narrative content');
-      return this.sanitizer.sanitize(1, text) || '';
+      return holdHeadingsUnder(this.sanitizer.sanitize(SecurityContext.HTML, text) || '', 2);
     }
-    return this.sanitizer.bypassSecurityTrustHtml(markdownToHtml(text));
+    return this.sanitizer.bypassSecurityTrustHtml(holdHeadingsUnder(markdownToHtml(text), 2));
   });
 
   constructor() {

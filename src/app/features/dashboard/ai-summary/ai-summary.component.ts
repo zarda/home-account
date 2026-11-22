@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  SecurityContext,
   signal,
   untracked,
 } from '@angular/core';
@@ -34,6 +35,7 @@ import {
 } from '../../../models';
 import {
   containsPotentialXSS,
+  holdHeadingsUnder,
   markdownToHtml,
 } from '../../../core/utils/markdown.utils';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -393,12 +395,15 @@ export class AiSummaryComponent {
    * shares it rather than carrying a second copy of the XSS pre-check. The
    * sanitizer call stays here, because trusting HTML belongs where it is
    * rendered.
+   *
+   * On either path the text's own headings are held under the card's title, an h2, so the
+   * summary's `## ` sections read as h3.
    */
   formatMarkdown(markdown: string): SafeHtml {
     if (containsPotentialXSS(markdown)) {
       console.warn('[AI Summary] Potential XSS detected in markdown content');
-      return this.sanitizer.sanitize(1, markdown) || ''; // 1 = SecurityContext.HTML
+      return holdHeadingsUnder(this.sanitizer.sanitize(SecurityContext.HTML, markdown) || '', 2);
     }
-    return this.sanitizer.bypassSecurityTrustHtml(markdownToHtml(markdown));
+    return this.sanitizer.bypassSecurityTrustHtml(holdHeadingsUnder(markdownToHtml(markdown), 2));
   }
 }

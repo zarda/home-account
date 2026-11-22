@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { Component, SecurityContext, signal } from '@angular/core';
+import { DomSanitizer, ɵDomSanitizerImpl } from '@angular/platform-browser';
 import { AiSummaryComponent } from './ai-summary.component';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -11,9 +11,9 @@ import { RagContextService } from '../../../core/services/rag-context.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
 import {
-  channels, createCategory, createTimestamp, createTransaction, createUser, createTranslationStub,
-  headingOutline, hoverValue, paintedBackground, paintedColor, ratio, tokenValue, withTheme,
-  provideNoMotion,
+  channels, consoleLines, createCategory, createTimestamp, createTransaction, createUser,
+  createTranslationStub, expectEveryHeldLineRead, headingOutline, hoverValue, paintedBackground,
+  paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion,
 } from '../../../core/services/testing';
 
 describe('AiSummaryComponent', () => {
@@ -113,7 +113,7 @@ describe('AiSummaryComponent', () => {
       const html = build().componentInstance.formatMarkdown(
         '## Heading\n**bold** and *italic*\n- one\n- two\nplain',
       ) as string;
-      expect(html).toContain('<h2 class="markdown-h2">Heading</h2>');
+      expect(html).toContain('<h3 class="markdown-h2">Heading</h3>');
       expect(html).toContain('<strong>bold</strong>');
       expect(html).toContain('<em>italic</em>');
       expect(html).toContain('<ul class="markdown-list">');
@@ -596,13 +596,12 @@ describe('AiSummaryComponent, through its own template', () => {
     expect(refresh.getAttribute('title')).toBe('ai.refresh');
   });
 
-  // The dashboard's h1 heads the page, so the card's title is an h2, as every
-  // other card's is, and the empty state under it an h3. Headings inside the
-  // summary's own text arrive with the provider's answer, and are not held here.
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(el());
     render(rows(2));
-    expect(outline()).toEqual(['h2 ai.insights', 'h3 ai.noInsights']);
+    expect(outline())
+      .withContext("the dashboard's h1 heads the page, so the card's title is an h2, as every other card's is, and its empty state an h3")
+      .toEqual(['h2 ai.insights', 'h3 ai.noInsights']);
 
     render();
     component.isLoading.set(false);
@@ -611,6 +610,52 @@ describe('AiSummaryComponent, through its own template', () => {
     component.advice.set('Try a weekly cap.');
     fixture.detectChanges();
     expect(outline()).toEqual(['h2 ai.insights']);
+  });
+
+  it('holds the summary\'s own headings under the card\'s title', () => {
+    render();
+    component.isLoading.set(false);
+    component.hasError.set(false);
+    component.summary.set([
+      '## Spending Pattern',
+      'Groceries are **up** 18%.',
+      '### Dining out',
+      'Up a fifth on last month.',
+      '## Actionable Insights',
+      '- Cap dining out',
+    ].join('\n'));
+    component.advice.set('');
+    fixture.detectChanges();
+
+    expect(headingOutline(el())).toEqual([
+      'h2 ai.insights', 'h3 Spending Pattern', 'h4 Dining out', 'h3 Actionable Insights',
+    ]);
+  });
+
+  it('holds the raw headings of text the sanitiser takes under the card\'s title', () => {
+    const warn = quietConsole('warn', ['[AI Summary] Potential XSS', 'WARNING: sanitizing HTML']);
+    const real = TestBed.inject(ɵDomSanitizerImpl);
+    const sanitize = TestBed.inject(DomSanitizer).sanitize as jasmine.Spy;
+    sanitize.and.callFake((context: SecurityContext, value: string) => real.sanitize(context, value));
+    const summary = '<h1>Report</h1>\n<script>track()</script>\n<h2>Next month</h2>\nGroceries are up.';
+    render();
+    component.isLoading.set(false);
+    component.hasError.set(false);
+    component.summary.set(summary);
+    component.advice.set('');
+    fixture.detectChanges();
+
+    expect(sanitize).toHaveBeenCalledWith(SecurityContext.HTML, summary);
+    expect(String(component.formatMarkdown(summary)))
+      .withContext("Angular's sanitiser, behind the component's own sanitize call, drops the script before the card's [innerHTML] binding sees the text")
+      .not.toContain('<script');
+    expect(el().querySelector('.structured-content script')).withContext('the script, on the card').toBeNull();
+    expect(headingOutline(el())).toEqual(['h2 ai.insights', 'h3 Report', 'h4 Next month']);
+    expect(consoleLines(warn, '[AI Summary] Potential XSS').length)
+      .withContext('the text took the sanitiser, not the markdown renderer')
+      .toBeGreaterThan(0);
+    consoleLines(warn, 'WARNING: sanitizing HTML');
+    expectEveryHeldLineRead(warn);
   });
 
   it('says there is nothing to summarise below three rows, and locks refresh', () => {
@@ -870,7 +915,7 @@ describe('AiSummaryComponent, through its own template', () => {
       fixture.detectChanges();
 
       const box = find('.structured-content');
-      const headings = Array.from(box.querySelectorAll<HTMLElement>('h2'));
+      const headings = Array.from(box.querySelectorAll<HTMLElement>('h3'));
       const paragraph = find('.structured-content p');
       const emphasis = find('.structured-content strong');
       const list = find('.structured-content ul');
@@ -931,6 +976,48 @@ describe('AiSummaryComponent, through its own template', () => {
             expectOnItsBackground(emphasis, 4.5, `${theme} emphasis on ${stop}`);
             items.forEach((item, i) =>
               expectOnItsBackground(item, 4.5, `${theme} list item ${i + 1} on ${stop}`));
+          });
+        });
+      }
+    });
+
+    it('sets each held heading in the look of the level it was written at, in both themes', () => {
+      render();
+      component.isLoading.set(false);
+      component.hasError.set(false);
+      component.summary.set(['Overview first.', '# Report', '## Spending', '### Dining out', 'Closing line.'].join('\n'));
+      component.advice.set('');
+      fixture.detectChanges();
+
+      const box = find('.structured-content');
+      const held = Array.from(box.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'));
+      expect(held.map(heading => `${heading.tagName.toLowerCase()}.${heading.className}`))
+        .toEqual(['h3.markdown-h1', 'h4.markdown-h2', 'h5.markdown-h3']);
+      const twins = held.map((heading, i) => {
+        const twin = document.createElement(`h${i + 1}`);
+        twin.className = heading.className;
+        twin.textContent = heading.textContent;
+        box.append(twin);
+        return twin;
+      });
+      const look = [
+        'font-size', 'font-weight', 'line-height', 'margin-block-start', 'margin-block-end',
+        'padding-block-end', 'border-block-end-width', 'border-block-end-style', 'border-block-end-color',
+        'color', 'letter-spacing', 'text-transform',
+      ];
+
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          held.forEach((heading, i) => {
+            const mine = getComputedStyle(heading);
+            const written = getComputedStyle(twins[i]);
+            for (const property of look) {
+              expect(mine.getPropertyValue(property))
+                .withContext(`${theme} ${heading.className} held as ${heading.tagName.toLowerCase()}, against`
+                  + ` an unheld ${twins[i].tagName.toLowerCase()} of the same class past the box's first child:`
+                  + ` ${property}`)
+                .toBe(written.getPropertyValue(property));
+            }
           });
         });
       }

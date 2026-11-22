@@ -8,7 +8,8 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { InsightFacts, User } from '../../../../models';
 import { createUser } from '../../../../core/services/testing/test-data';
 import {
-  channels, createTranslationStub, paintedBackground, paintedColor, ratio, tokenValue, withTheme,
+  channels, consoleLines, createTranslationStub, expectEveryHeldLineRead, headingOutline,
+  paintedBackground, paintedColor, quietConsole, ratio, tokenValue, withTheme,
 } from '../../../../core/services/testing';
 
 function factsFor(overrides: Partial<InsightFacts> = {}): InsightFacts {
@@ -384,6 +385,54 @@ describe('InsightNarrativeComponent, through its own template', () => {
     expect(text('.narrative-note')).toBe('insights.narrativeNote');
     expect(el().querySelector('app-loading-spinner')).toBeNull();
     expect((el().querySelector('.refresh') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('holds the narrative\'s own headings from h3 down, so a # opens no second h1 on Reports', async () => {
+    render(factsFor());
+    resolveNarrative('# Groceries\nYour **groceries** rose 18%.\n## Dining out\nUp a fifth.');
+    await drain();
+
+    expect(headingOutline(el().querySelector('.narrative-body') as HTMLElement))
+      .toEqual(['h3 Groceries', 'h4 Dining out']);
+  });
+
+  it('holds the raw headings of text the sanitiser takes from h3 down', async () => {
+    const warn = quietConsole('warn', ['[Insights] Potential XSS', 'WARNING: sanitizing HTML']);
+    render(factsFor());
+    resolveNarrative('<h1>Plan</h1><script>track()</script>\n<h2>Next month</h2>');
+    await drain();
+
+    expect(consoleLines(warn, '[Insights] Potential XSS').length)
+      .withContext('the text took the sanitiser, not the markdown renderer')
+      .toBeGreaterThan(0);
+    const body = el().querySelector('.narrative-body') as HTMLElement;
+    expect(body.querySelector('script')).withContext('the script').toBeNull();
+    expect(headingOutline(body)).toEqual(['h3 Plan', 'h4 Next month']);
+    consoleLines(warn, 'WARNING: sanitizing HTML');
+    expectEveryHeldLineRead(warn);
+  });
+
+  it('sets a held heading in the look of the level it was written at', async () => {
+    render(factsFor());
+    resolveNarrative('Opening line.\n# Groceries\nClosing line.');
+    await drain();
+
+    const body = el().querySelector('.narrative-body') as HTMLElement;
+    const held = body.querySelector('h1, h2, h3, h4, h5, h6') as HTMLElement;
+    expect(`${held.tagName.toLowerCase()}.${held.className}`).toBe('h3.markdown-h1');
+    const twin = document.createElement('h1');
+    twin.className = held.className;
+    twin.textContent = held.textContent;
+    body.append(twin);
+    const look = [
+      'font-size', 'font-weight', 'line-height', 'margin-block-start', 'margin-block-end', 'color',
+      'letter-spacing', 'text-transform',
+    ];
+    for (const property of look) {
+      expect(getComputedStyle(held).getPropertyValue(property))
+        .withContext(`held as h3: ${property}, as the h1 it was written as; a .narrative-body ::ng-deep h1 rule with no h3 beside it would split them`)
+        .toBe(getComputedStyle(twin).getPropertyValue(property));
+    }
   });
 
   it('shows the failure key in its own state rather than an empty card', async () => {
