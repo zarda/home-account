@@ -1783,16 +1783,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
-  /**
-   * At 375px the wizard leaves the zone 303px beside the browser's 8px
-   * scrollbar (311px on a phone), and a row of a multi-image pick lent its
-   * name 51px beside the preview, the arrows, the remove button and the
-   * handle: the name broke over four lines and its size and type ran on
-   * under the arrows. The rows answer the list's own width, so a host this
-   * narrow is the phone; Karma's 756px window never reaches the viewport
-   * query that trims the row's padding and preview, so the row measured
-   * here is the harder one. The faces are pinned because Karma serves none.
-   */
   describe('at a phone\'s width', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
