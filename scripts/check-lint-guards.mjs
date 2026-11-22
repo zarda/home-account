@@ -30,8 +30,8 @@
  * flag the cure; asserting the outcome catches every mechanism that kills a
  * ban, including ones not invented yet.
  *
- * Seven further rules ride the same mechanism through no-restricted-syntax.
- * The first three share one options array precisely because a second block
+ * Eight further rules ride the same mechanism through no-restricted-syntax.
+ * The first four share one options array precisely because a second block
  * setting the same key would replace it; the three template rules (the pipe
  * ban, the sort-header rule and the track-by-name ban) govern templates and
  * share the template block's array, and the last governs specs, which the app
@@ -62,6 +62,23 @@
  *     chain (the transaction form's `transaction?.type || 'expense'` seed) and
  *     `??` (test data's default) are not reading an answer off a model or a
  *     file, and the self-test proves both stay legal.
+ *   - A `.focus()` inside an `afterNextRender` hook anywhere but in
+ *     focusWhenRendered (shared/utils/focus-when-rendered.ts). Chrome and
+ *     WebKit press a focused button on every repeat of a held Enter, and on
+ *     the keyup that ends a held Space, so a hook that focuses a control
+ *     hands the rest of the hold to it; the helper cancels those repeats
+ *     until the key is let go (dropHeldRepeats). The selector reads a focus
+ *     call anywhere in the hook's arguments, a phase object such as
+ *     `{ earlyRead: … }` included, and spares the one function declared with
+ *     the helper's name, so the helper's own `target.focus()` needs no
+ *     exemption block. It is matched on the member name `focus`, whatever it
+ *     is called on, so a signal or method named focus that a hook reads is
+ *     refused too. It sits in the app block's array beside the three above
+ *     and is restated in the analytics transport's block, so both rows below
+ *     list it; a spec, which writes such a hook to run ahead of a landing,
+ *     resolves none of it. Each passing fixture in the self-test holds a raw
+ *     call beside the shape it spares, so its pass is the rule in force
+ *     sparing that shape and not a rule that never ran.
  *   - The built-in `date`, `number` and `currency` pipes in a template (ADR
  *     0058). All three are at zero sites, so nothing in the app would notice
  *     the ban dying — which is the exact condition under which the analytics
@@ -151,6 +168,17 @@
  *     `type`: a destructured `type || 'expense'`, a ternary, or a member called
  *     something else. The selector reads the one shape the five sites it
  *     replaced all had.
+ *   - A focus call a render hook makes indirectly, which is the rule as
+ *     written: through a method (Upcoming Bills' `afterNextRender(() =>
+ *     this.focusRule(id))`, which focuses a `tabindex="-1"` row a held key
+ *     cannot press, kept outside the helper by decision, and the self-test
+ *     proves it passes), a function held in a variable or passed by
+ *     reference, a computed `el['focus']()`, a `.focus.call(el)`, or a
+ *     method of another name, such as the CDK's FocusMonitor.focusVia. Nor a
+ *     hook registered some other way: `afterNextRender` imported under
+ *     another name or called off a namespace, `afterEveryRender`, or
+ *     `afterRenderEffect`. And any function declaration named
+ *     focusWhenRendered is spared, whatever file it stands in.
  *   - What a bound sort-header description says. The selector asks for a
  *     binding, not for the catalog key: `[sortActionDescription]="'Sort'"` is a
  *     binding and passes.
@@ -303,6 +331,18 @@ const LOOSE_TYPE_DEFAULT_SELECTOR =
   "[left.type='TSAsExpression'][left.expression.property.name='type'], " +
   "[left.type='TSAsExpression'][left.expression.property.value='type'])";
 
+/**
+ * A focus call inside an `afterNextRender` hook outside focusWhenRendered. A
+ * plain string, not imported, so a drift from eslint.config.js shows up as a
+ * resolved-selector mismatch below. It rides the app block's array with the
+ * listener pair, the dynamic analytics import and the loose type default, and
+ * is restated in the analytics transport's exemption block.
+ */
+const RENDER_HOOK_FOCUS_SELECTOR =
+  "CallExpression[callee.name='afterNextRender']" +
+  ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
+  "CallExpression[callee.property.name='focus']";
+
 // The spec-only half: listening for a rejection nobody caught on window. Kept
 // as plain strings, not imported, so a drift from eslint.config.js shows up
 // as a resolved-selector mismatch below.
@@ -328,7 +368,7 @@ const CONTROL_FLOW_FILES = [
 
 const SYNTAX_POPULATIONS = [
   {
-    label: 'app code under the firstValueFrom-listener, dynamic-analytics and loose-type-default bans',
+    label: 'app code under the firstValueFrom-listener, dynamic-analytics, loose-type-default and render-hook-focus bans',
     files: [
       'src/app/core/services/insight-snapshot.service.ts',
       'src/app/features/transactions/transactions.component.ts',
@@ -338,6 +378,7 @@ const SYNTAX_POPULATIONS = [
       PIPED_LISTENER_SELECTOR,
       DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
     ],
   },
   {
@@ -349,12 +390,13 @@ const SYNTAX_POPULATIONS = [
     // forget to restate the pair. The loose-type-default selector is restated
     // here too: this file is under src/app like any other, so the exemption
     // exempts it from the analytics selector alone.
-    label: 'the analytics transport — the listener and loose-type-default bans only',
+    label: 'the analytics transport — the listener, loose-type-default and render-hook-focus bans only',
     files: ['src/app/core/services/analytics-transport.ts'],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
       PIPED_LISTENER_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
     ],
   },
   {
@@ -1086,6 +1128,68 @@ async function selfTest() {
       countSyntaxMessages(linted),
       expected
     );
+  }
+
+  const syntaxLines = lintResults =>
+    lintResults.flatMap(result => result.messages).filter(m => m.ruleId === SYNTAX_RULE_KEY).map(m => m.line);
+  const focusAppPath = 'src/app/features/about/focus-fixture.component.ts';
+  const focusImport = "import { Injector, afterNextRender } from '@angular/core';";
+  const rawLanding = [
+    'export function landRaw(el: HTMLElement, injector: Injector): void {',
+    '  afterNextRender(() => el.focus(), { injector });',
+    '}',
+  ];
+  const focusCases = [
+    ['a .focus() inside afterNextRender in app code is refused once', focusAppPath,
+      [focusImport, ...rawLanding], [3]],
+    ['a .focus() through an optional chain in a block-bodied afterNextRender is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function landChained(host: HTMLElement, injector: Injector): void {',
+        '  afterNextRender(() => {',
+        "    host.querySelector<HTMLElement>('.select-toggle')?.focus();",
+        '  }, { injector });',
+        '}',
+      ], [4]],
+    ['a .focus() in a phase of afterNextRender is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function landEarly(el: HTMLElement, injector: Injector): void {',
+        '  afterNextRender({ earlyRead: () => el.focus() }, { injector });',
+        '}',
+      ], [3]],
+    ['a .focus() inside afterNextRender in the analytics transport is refused once',
+      'src/app/core/services/analytics-transport.ts', [focusImport, ...rawLanding], [3]],
+    ['focusWhenRendered’s own .focus() passes, and a raw one beside it is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function focusWhenRendered(host: HTMLElement, injector: Injector): void {',
+        '  afterNextRender(() => {',
+        "    const target = host.querySelector<HTMLElement>('button');",
+        '    if (target) target.focus();',
+        '  }, { injector });',
+        '}',
+        ...rawLanding,
+      ], [9]],
+    ['an indirect focus through a method, as Upcoming Bills makes, passes, and a raw one beside it is refused once',
+      focusAppPath,
+      [
+        focusImport,
+        'export class BillsFixture {',
+        '  constructor(private readonly injector: Injector) {}',
+        '  focusLater(row: HTMLElement): void {',
+        '    afterNextRender(() => this.focusRule(row), { injector: this.injector });',
+        '  }',
+        '  private focusRule(row: HTMLElement): void {',
+        '    row.focus({ preventScroll: true });',
+        '  }',
+        '}',
+        ...rawLanding,
+      ], [12]],
+  ];
+  for (const [shape, filePath, lines, expected] of focusCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, syntaxLines(linted), expected);
   }
 
   // The static import bans. The population probe above proves each ban

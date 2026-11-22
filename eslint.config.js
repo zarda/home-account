@@ -119,6 +119,34 @@ const LOOSE_TYPE_DEFAULT_MESSAGE =
   "answer as the type, \"Income\" and \"refund\" included; the reader files exactly " +
   "\"income\" as income and everything else as an expense (ADR 0162).";
 
+/**
+ * A focus call inside an `afterNextRender` hook outside focusWhenRendered
+ * (shared/utils/focus-when-rendered.ts). Chrome and WebKit press a focused
+ * button on every repeat of a held Enter, and on the keyup that ends a held
+ * Space, so a hook that focuses a control hands the rest of the hold to it;
+ * the helper cancels those repeats until the key is let go. The selector reads
+ * the hook's own arguments, a phase object included, and spares the function
+ * declared with the helper's name, so the helper needs no exemption block. A
+ * focus the hook reaches through a method is not read: Upcoming Bills focuses
+ * a `tabindex="-1"` row that way, which a held key cannot press. It is
+ * matched on the member name `focus`, whatever it is called on, so a signal
+ * or method named focus that a hook reads is refused too, and a focus moved
+ * through a method of another name, such as the CDK's FocusMonitor.focusVia,
+ * passes. It is appended to the app block's array and restated in the
+ * analytics transport's block, which replaces that array; specs resolve
+ * neither block. scripts/check-lint-guards.mjs carries its own copy of the
+ * string.
+ */
+const RENDER_HOOK_FOCUS_SELECTOR =
+  "CallExpression[callee.name='afterNextRender']" +
+  ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
+  "CallExpression[callee.property.name='focus']";
+const RENDER_HOOK_FOCUS_MESSAGE =
+  "Move focus after a render with focusWhenRendered " +
+  "(shared/utils/focus-when-rendered.ts). A .focus() in a render hook lands " +
+  "on a control that every repeat of a held Enter then presses; the helper " +
+  "cancels those repeats until the key is let go.";
+
 const MODEL_IMPORT_PATHS = [
   {
     name: "@google/generative-ai",
@@ -334,6 +362,10 @@ module.exports = defineConfig([
           selector: LOOSE_TYPE_DEFAULT_SELECTOR,
           message: LOOSE_TYPE_DEFAULT_MESSAGE,
         },
+        {
+          selector: RENDER_HOOK_FOCUS_SELECTOR,
+          message: RENDER_HOOK_FOCUS_MESSAGE,
+        },
       ],
     },
   },
@@ -373,6 +405,10 @@ module.exports = defineConfig([
         {
           selector: LOOSE_TYPE_DEFAULT_SELECTOR,
           message: LOOSE_TYPE_DEFAULT_MESSAGE,
+        },
+        {
+          selector: RENDER_HOOK_FOCUS_SELECTOR,
+          message: RENDER_HOOK_FOCUS_MESSAGE,
         },
       ],
     },
