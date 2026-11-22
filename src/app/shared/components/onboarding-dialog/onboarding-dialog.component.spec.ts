@@ -101,6 +101,30 @@ describe('OnboardingDialogComponent', () => {
     expect(element.querySelectorAll('.onboarding-pane').length).toBe(1);
   });
 
+  it('heads the welcome h2 and each pane h3', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const outline = (): string[] =>
+      Array.from(element.querySelectorAll('h1, h2, h3, h4, h5, h6'), heading =>
+        `${heading.tagName.toLowerCase()} ${accessibleName(heading)}`
+      );
+    const panes: string[][] = [];
+    for (let pane = 0; pane < component.totalSteps; pane++) {
+      if (pane > 0) {
+        component.next();
+        fixture.detectChanges();
+      }
+      panes.push(outline());
+    }
+
+    expect(panes)
+      .withContext("each pane's headings, each read as its level and the name a reader hears, the title's icon aside")
+      .toEqual([
+        ['h2 onboarding.title', 'h3 onboarding.welcomeTitle'],
+        ['h2 onboarding.title', 'h3 onboarding.waysTitle'],
+        ['h2 onboarding.title', 'h3 onboarding.startTitle'],
+      ]);
+  });
+
   /**
    * The step indicator is a live region, not a labelled span. A bare <span>
    * is `generic`, whose name from author is prohibited, so the old
