@@ -1406,6 +1406,116 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
+  describe('focus after a pick', () => {
+    /** A pick through the hidden input as the picker ends one: its files, its change, then the render and its hooks. */
+    function pick(...files: File[]): void {
+      const transfer = new DataTransfer();
+      files.forEach(file => transfer.items.add(file));
+      const input = fileInput();
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('hands focus to Add more once a pick through a focused Browse lists its files', () => {
+      fixture.detectChanges();
+      const browse = el().querySelector<HTMLButtonElement>('.browse-btn');
+      expect(browse).withContext('Browse').toBeTruthy();
+      browse?.focus();
+      expect(document.activeElement).withContext('focus, on Browse as the picker opens').toBe(browse);
+
+      pick(csvFile('picked.csv'));
+
+      expect(rowNames()).withContext('the rows').toEqual(['picked.csv']);
+      expect(el().querySelector('.browse-btn')).withContext('Browse, gone with the empty zone').toBeNull();
+      const addMore = el().querySelector<HTMLButtonElement>('.add-more-btn');
+      expect(addMore).withContext('Add more').toBeTruthy();
+      expect(document.activeElement).withContext('focus, on Add more').toBe(addMore);
+      expect(focusedName()).withContext('the focused control\'s name').toBe('import.addMoreFiles');
+    });
+
+    it('hands focus to Add more for a pick through a Browse a mouse press focused, as Chromium focuses the button it presses', () => {
+      fixture.detectChanges();
+      const browse = el().querySelector<HTMLButtonElement>('.browse-btn');
+      expect(browse).withContext('Browse').toBeTruthy();
+      if (!browse) return;
+      const picker = spyOn(fileInput(), 'click');
+
+      browse.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1, detail: 1 }));
+      browse.focus();
+      browse.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, detail: 1 }));
+      browse.click();
+      expect(picker).withContext('the picker, asked once by the press').toHaveBeenCalledTimes(1);
+      expect(document.activeElement).withContext('focus, on Browse as the picker opens').toBe(browse);
+      expect(browse.classList)
+        .withContext('Browse, focused by the mouse press and not by a key')
+        .toContain('cdk-mouse-focused');
+
+      pick(csvFile('picked.csv'));
+
+      expect(rowNames()).withContext('the rows').toEqual(['picked.csv']);
+      const addMore = el().querySelector<HTMLButtonElement>('.add-more-btn');
+      expect(addMore).withContext('Add more').toBeTruthy();
+      expect(document.activeElement)
+        .withContext('focus, on Add more, as after a pick through a Browse a key focused')
+        .toBe(addMore);
+    });
+
+    it('a pick with body focused moves nothing', () => {
+      fixture.detectChanges();
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+      expect(document.activeElement)
+        .withContext('focus, on the page, where a pointer click on the zone or a tap on WebKit leaves it')
+        .toBe(document.body);
+
+      pick(csvFile('picked.csv'));
+
+      expect(rowNames()).withContext('the rows').toEqual(['picked.csv']);
+      expect(document.activeElement).withContext('focus, left on the page').toBe(document.body);
+    });
+
+    it('moves no focus for a drop, for a pick that finds focus outside the zone, or for one whose host moves focus as the files are emitted', () => {
+      fixture.detectChanges();
+      const outside = document.createElement('button');
+      outside.textContent = 'outside';
+      document.body.appendChild(outside);
+      try {
+        const browse = el().querySelector<HTMLButtonElement>('.browse-btn');
+        browse?.focus();
+        expect(document.activeElement).withContext('focus, on Browse before the drop').toBe(browse);
+        dropFiles([csvFile('dropped.csv')]);
+        TestBed.tick();
+        expect(rowNames()).withContext('the rows, after the drop').toEqual(['dropped.csv']);
+        expect(document.activeElement)
+          .withContext('focus after a drop with Browse focused falls to the page as Browse goes, a known gap: a drop hands no focus on')
+          .toBe(document.body);
+
+        outside.focus();
+        pick(csvFile('outside.csv'));
+        expect(rowNames()).withContext('the rows, after a pick with focus outside the zone')
+          .toEqual(['dropped.csv', 'outside.csv']);
+        expect(document.activeElement).withContext('focus after a pick that found it outside the zone').toBe(outside);
+
+        const addMore = el().querySelector<HTMLButtonElement>('.add-more-btn');
+        addMore?.focus();
+        expect(document.activeElement).withContext('focus, on Add more before the pick').toBe(addMore);
+        const told = component.filesSelected.subscribe(() => outside.focus());
+        try {
+          pick(csvFile('moved.csv'));
+        } finally {
+          told.unsubscribe();
+        }
+        expect(rowNames()).withContext('the rows, after a pick whose host moved focus')
+          .toEqual(['dropped.csv', 'outside.csv', 'moved.csv']);
+        expect(document.activeElement).withContext('focus, where the host put it as the files were emitted').toBe(outside);
+      } finally {
+        outside.remove();
+      }
+    });
+  });
+
   it('shows the error banner when a dropped file is refused', () => {
     fixture.detectChanges();
     dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);

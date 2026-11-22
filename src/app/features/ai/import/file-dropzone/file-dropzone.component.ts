@@ -202,6 +202,12 @@ export class FileDropzoneComponent implements OnDestroy {
     this.isDragOver.set(false);
   }
 
+  /**
+   * Takes the dropped files as a pick takes its own, but hands no focus on:
+   * a drop that takes a focused Browse away with the empty zone leaves focus
+   * on the page, where a pick through Browse goes on to Add more. That loss
+   * is known, not intended.
+   */
   onDrop(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -213,17 +219,34 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
+  /**
+   * A pick through Browse takes Browse away: the list stands in the empty
+   * zone's place, and a focused button taken out of the page drops focus to
+   * the page itself. So when focus was inside the zone as the pick landed,
+   * which is Browse or Add more, both buttons, and the pick listed a file,
+   * focus goes on to Add more, the list's own way to pick again, as a remove
+   * hands it on. Whether it was is read before the files are taken. A pointer
+   * click on the zone and a tap on WebKit, which focuses no button, leave
+   * focus on the page, and a pick that finds it outside the zone leaves it
+   * there; a drop never comes here. Focus the host has moved by the render
+   * stays where the host put it.
+   */
   onFileSelect(event: Event): void {
     const input = event.target as HTMLInputElement;
+    const held = this.host.nativeElement.contains(document.activeElement);
     if (input.files) {
-      this.processFiles(Array.from(input.files));
+      const taken = this.processFiles(Array.from(input.files));
+      if (held && taken.length > 0) focusWhenRendered(this.focus, ['.add-more-btn'], { onlyIfDropped: true });
     }
     // Reset input so same file can be selected again
     input.value = '';
   }
 
-  private processFiles(files: File[]): void {
-    if (this.take(files).length > 0) this.filesSelected.emit(this.selectedFiles());
+  /** Takes a pick or a drop, emits the list when it took a file, and returns what it took. */
+  private processFiles(files: File[]): File[] {
+    const taken = this.take(files);
+    if (taken.length > 0) this.filesSelected.emit(this.selectedFiles());
+    return taken;
   }
 
   // Checks each file, writes what the banner refuses, mints the previews of
