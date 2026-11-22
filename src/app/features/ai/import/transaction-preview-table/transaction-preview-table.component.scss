@@ -762,17 +762,16 @@
   inline-size: 28px;
 }
 
-// Unlike the removal, this control can hold text — a country name — so it
-// takes the width that needs rather than the 20px box, keeping the box as
-// its floor for the glyph-only shape. The trailing margin is what keeps the
-// two hit areas apart: each overhangs its box by 6px, and the chip's own
-// 4px gap alone would leave them overlapping by 8. With the margin they meet
-// exactly, which is the same budget every other pair on the chip is held to.
 .extra-country {
   inline-size: auto;
-  min-inline-size: 20px;
+  min-inline-size: 28px;
   padding-inline: 2px;
   margin-inline-end: 8px;
+}
+
+.country-chip .place-name {
+  min-inline-size: 33px;
+  justify-content: center;
 }
 
 .extra-remove:hover,

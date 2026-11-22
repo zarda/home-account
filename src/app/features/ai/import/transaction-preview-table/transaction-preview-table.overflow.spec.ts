@@ -263,9 +263,10 @@ describe('overflow guard: the import review card', () => {
    * `.extra-remove`/`.extra-accept`/`.extra-country` carry that overhang, so
    * this is not something every chip-like control on the card can share —
    * `.extra-add` reads its plain `getBoundingClientRect()` instead.
+   * Under `root` alone when one is given, such as one chip's own controls.
    */
-  function chipHitBoxes(): { top: number; bottom: number; left: number; right: number }[] {
-    return Array.from(host.querySelectorAll<HTMLElement>('.extra-remove, .extra-accept, .extra-country')).map(button => {
+  function chipHitBoxes(root: ParentNode = host): { top: number; bottom: number; left: number; right: number }[] {
+    return Array.from(root.querySelectorAll<HTMLElement>('.extra-remove, .extra-accept, .extra-country')).map(button => {
       const r = button.getBoundingClientRect();
       const after = getComputedStyle(button, '::after');
       return {
@@ -723,6 +724,25 @@ describe('overflow guard: the import review card', () => {
       .withContext('a country with no name is still a chip of its own')
       .not.toBeNull();
 
+    const nameless = host.querySelector('[data-row-id="r2"] .country-chip .place-name') as HTMLElement;
+    expect(country.querySelector('.country-name')).withContext('r1\'s country control holds its glyph alone').toBeNull();
+    expect(nameless.querySelector('.extra-text')).withContext('r2\'s place name control holds its glyph alone').toBeNull();
+    const glyphOnly = [
+      ['r1\'s country control, on a chip with a name and no country', country],
+      ['r2\'s place name control, on a chip with a country and no name', nameless],
+    ] as const;
+    for (const [shape, control] of glyphOnly) {
+      const hit = getComputedStyle(control, '::after');
+      expect(hit.content).withContext(`${shape}: the hit area is generated`).not.toBe('none');
+      expect(hit.position).withContext(`${shape}: the hit area is placed by its insets`).toBe('absolute');
+      expect(getComputedStyle(control).position)
+        .withContext(`${shape}: the hit area is placed against the button`)
+        .not.toBe('static');
+      expect(control.getBoundingClientRect().width - parseFloat(hit.left) - parseFloat(hit.right))
+        .withContext(`${shape}: hit area width, the glyph's box plus overhang`)
+        .toBeGreaterThanOrEqual(40);
+    }
+
     name.click();
     fixture.detectChanges();
 
@@ -732,6 +752,31 @@ describe('overflow guard: the import review card', () => {
     expect(card.scrollWidth)
       .withContext('nothing hiding past the card\'s right edge while a place name is being typed')
       .toBeLessThanOrEqual(card.clientWidth + 1);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    (host.querySelector('[data-row-id="r1"] .extra-country') as HTMLElement).click();
+    fixture.detectChanges();
+    const japan = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item'))
+      .find(item => item.textContent?.trim() === 'Japan');
+    expect(japan).withContext('Japan in r1\'s country menu').toBeDefined();
+    japan?.click();
+    fixture.detectChanges();
+
+    const named = (host.querySelector('[data-row-id="r1"] .place-name') as HTMLElement).closest('.extra-chip') as HTMLElement;
+    expect(named.querySelector('.place-name .extra-text'))
+      .withContext('r1\'s chip still holds its name')
+      .not.toBeNull();
+    expect(named.querySelector('.extra-country .country-name')?.textContent?.trim())
+      .withContext('r1\'s chip now names its country beside the name')
+      .toBe('Japan');
+    const both = chipHitBoxes(named);
+    expect(both.length).withContext('r1\'s location chip: its place name, its country and its removal').toBe(3);
+    const [, countryHit] = both;
+    expect(countryHit.right - countryHit.left)
+      .withContext('r1\'s country control, on a chip with a name and a country: hit area width, the name\'s box plus overhang')
+      .toBeGreaterThanOrEqual(40);
+    expectDisjoint(both, (i, j) => `r1's location chip with a name and a country: hit areas ${i} and ${j} are disjoint`);
   });
 
   it('carries the add trigger on every row, and its editor, inside the table\'s width', () => {
