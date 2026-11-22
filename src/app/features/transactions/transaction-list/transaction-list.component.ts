@@ -62,7 +62,6 @@ import { BulkShareKind, RowSharingService, ShareOutcome } from '../../../core/se
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
-import { focusDropped } from '../../../core/utils/focus.utils';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
@@ -720,9 +719,7 @@ export class TransactionListComponent {
       this.bulkRunning.set(false);
     }
     if (this.destroyRef.destroyed || !this.inSelectMode()) return;
-    afterNextRender(() => {
-      if (focusDropped()) this.selectToggle()?.nativeElement.focus();
-    }, { injector: this.injector });
+    focusWhenRendered(this.focus, '.select-toggle', { onlyIfDropped: true });
   }
 
   /**

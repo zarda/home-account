@@ -1,21 +1,20 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   ViewChild,
-  afterNextRender,
   computed,
   inject,
   input,
   output,
   signal,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
-import { MatButtonToggle, MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { RelabelOpenCalendarDirective } from '../../directives/relabel-open-calendar.directive';
 import { MatMenuModule } from '@angular/material/menu';
@@ -23,6 +22,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 import { CustomPeriod, PeriodOption, PeriodSelection } from '../../../models';
 import { periodWindow, pickerBounds } from '../../../core/utils/transaction-date.utils';
 
@@ -71,6 +71,12 @@ export class PeriodSelectorComponent {
   private translationService = inject(TranslationService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   selectionChange = output<PeriodSelection>();
 
@@ -104,7 +110,6 @@ export class PeriodSelectorComponent {
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;
 
-  private readonly quickRanges = viewChildren(MatButtonToggle);
   private readonly clearButton = viewChild('clearButton', { read: ElementRef<HTMLButtonElement> });
 
   onToggleChange(option: PeriodOption): void {
@@ -144,9 +149,7 @@ export class PeriodSelectorComponent {
     this.customPeriod.set(null);
     this.selectedPeriod.set('thisMonth');
     this.emitSelection();
-    if (held) {
-      afterNextRender(() => this.quickRanges().find(toggle => toggle.checked)?.focus(), { injector: this.injector });
-    }
+    if (held) focusWhenRendered(this.focus, '.mat-button-toggle-checked .mat-button-toggle-button');
   }
 
   private emitSelection(): void {

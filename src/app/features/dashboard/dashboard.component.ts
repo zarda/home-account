@@ -5,7 +5,6 @@ import {
   ElementRef,
   Injector,
   OnInit,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -80,6 +79,7 @@ import {
   PeriodSelection,
   defaultPeriodSelection,
 } from '../../shared/components/period-selector/period-selector.component';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 
 /**
  * How far ahead the upcoming-bills card looks. A fortnight is short enough
@@ -152,6 +152,11 @@ export class DashboardComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
+  private readonly focus: FocusContext = {
+    host: this.host.nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   isLoading = signal(true);
   // True once the first load has painted; keeps period-change refetches
@@ -720,12 +725,8 @@ export class DashboardComponent implements OnInit {
    */
   private async focusRecap(week: string): Promise<void> {
     await this.recap.load();
-    if (this.destroyRef.destroyed) return;
     if (this.recap.weekKey() !== week || !this.recap.visible()) return;
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('app-weekly-recap [role="region"]')?.focus(),
-      { injector: this.injector }
-    );
+    focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]');
   }
 
   private loadPreviousPeriodData(): void {
@@ -797,18 +798,19 @@ export class DashboardComponent implements OnInit {
    * It goes on to the next card with a menu in page order, which is the
    * focus order whichever column a card is drawn in, or, past the last of
    * them, to the editor's link.
+   *
+   * The landings are listed when the menu reports the hide, which the
+   * layout already holds: the trigger of each later card with a menu, in
+   * page order, then the link, and the first of them the next render draws
+   * takes focus.
    */
   focusAfterHide(card: DashboardCardId): void {
-    if (this.destroyRef.destroyed) return;
-    afterNextRender(() => {
-      const order = this.layout().order;
-      const successor = this.menuCards().find(id => order.indexOf(id) > order.indexOf(card));
-      const page = this.host.nativeElement;
-      const trigger = successor
-        ? page.querySelector<HTMLElement>(`.dashboard-grid > .area-${successor} .card-menu-trigger`)
-        : null;
-      (trigger ?? page.querySelector<HTMLElement>('.customize-link'))?.focus();
-    }, { injector: this.injector });
+    const order = this.layout().order;
+    const later = this.menuCards().filter(id => order.indexOf(id) > order.indexOf(card));
+    focusWhenRendered(this.focus, [
+      ...later.map(id => `.dashboard-grid > .area-${id} .card-menu-trigger`),
+      '.customize-link',
+    ]);
   }
 
   /**

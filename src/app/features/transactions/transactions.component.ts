@@ -6,7 +6,6 @@ import {
   Injector,
   OnDestroy,
   OnInit,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -31,7 +30,6 @@ import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
-import { focusDropped } from '../../core/utils/focus.utils';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
@@ -43,6 +41,7 @@ import { QuickAddService } from '../../core/services/quick-add.service';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
@@ -109,6 +108,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: this.host.nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   // The layout gate for both the add affordance and the totals. The
   // bottom-nav "+" that replaces the header FAB binds to this same query,
@@ -461,15 +465,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     // The Retry button left with the state it sat in, dropping focus on the
     // document. Focus lands on the settled line once it renders, unless the
     // viewer has put it somewhere else meanwhile.
-    afterNextRender(
-      () => {
-        if (!focusDropped()) return;
-        this.host.nativeElement
-          .querySelector<HTMLElement>('.period-totals-slot, .period-totals-line')
-          ?.focus();
-      },
-      { injector: this.injector }
-    );
+    focusWhenRendered(this.focus, '.period-totals-slot, .period-totals-line', { onlyIfDropped: true });
   }
 
   // The totals as translated prose. Amounts are spoken without the WORD
