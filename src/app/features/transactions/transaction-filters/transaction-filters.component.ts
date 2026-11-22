@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +10,7 @@ import { RelabelOpenCalendarDirective } from '../../../shared/directives/relabel
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { Category, CurrencyInfo, Goal, SavedSearch, TransactionFilters } from '../../../models';
@@ -93,6 +93,9 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   @ViewChild('endPicker') endPicker!: MatDatepicker<Date>;
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;
+
+  /** Custom, whose menu offers the day, month and year pickers. */
+  private readonly menuTrigger = viewChild(MatMenuTrigger);
 
   @Input() categories: Category[] = [];
   @Input() incomeCategories: Category[] = [];
@@ -604,11 +607,23 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   openMonthPicker(): void {
-    this.monthPicker.open();
+    this.openPastTheMenu(this.monthPicker);
   }
 
   openYearPicker(): void {
-    this.yearPicker.open();
+    this.openPastTheMenu(this.yearPicker);
+  }
+
+  /**
+   * Opens `picker` from its entry in Custom's menu with focus put back on
+   * Custom first. A picker hands focus back, once it closes by Escape or by a
+   * pick, to what held focus when it opened; left on the entry, that is an
+   * element the menu takes off the page as it closes, and focus would fall to
+   * the page. Custom stays, so focus returns to it.
+   */
+  openPastTheMenu(picker: MatDatepicker<Date>): void {
+    this.menuTrigger()?.focus();
+    picker.open();
   }
 
   onMonthSelected(date: Date, picker: MatDatepicker<Date>): void {

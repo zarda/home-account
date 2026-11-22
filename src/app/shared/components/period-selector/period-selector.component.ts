@@ -17,7 +17,7 @@ import { DOCUMENT } from '@angular/common';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { RelabelOpenCalendarDirective } from '../../directives/relabel-open-calendar.directive';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -112,6 +112,9 @@ export class PeriodSelectorComponent {
 
   private readonly clearButton = viewChild('clearButton', { read: ElementRef<HTMLButtonElement> });
 
+  /** The calendar button, whose menu offers the month and year pickers. */
+  private readonly menuTrigger = viewChild(MatMenuTrigger);
+
   onToggleChange(option: PeriodOption): void {
     this.customPeriod.set(null);
     this.selectedPeriod.set(option);
@@ -119,11 +122,23 @@ export class PeriodSelectorComponent {
   }
 
   openMonthPicker(): void {
-    this.monthPicker.open();
+    this.openPastTheMenu(this.monthPicker);
   }
 
   openYearPicker(): void {
-    this.yearPicker.open();
+    this.openPastTheMenu(this.yearPicker);
+  }
+
+  /**
+   * Opens `picker` from its menu entry with focus put back on the calendar
+   * button first. A picker hands focus back, once it closes by Escape or by a
+   * pick, to what held focus when it opened; left on the entry, that is an
+   * element the menu takes off the page as it closes, and focus would fall to
+   * the page. The button stays, so focus returns to it.
+   */
+  private openPastTheMenu(picker: MatDatepicker<Date>): void {
+    this.menuTrigger()?.focus();
+    picker.open();
   }
 
   onMonthSelected(date: Date, picker: MatDatepicker<Date>): void {

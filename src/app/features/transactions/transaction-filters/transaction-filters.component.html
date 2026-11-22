@@ -31,7 +31,7 @@
         <span>{{ 'transactions.custom' | translate }}</span>
       </button>
       <mat-menu #customMenu="matMenu">
-        <button mat-menu-item (click)="dayPicker.open()">
+        <button mat-menu-item (click)="openPastTheMenu(dayPicker)">
           <mat-icon>today</mat-icon>
           <span>{{ 'transactions.pickDay' | translate }}</span>
         </button>
