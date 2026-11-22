@@ -571,6 +571,76 @@ export async function expectHeadingsInOrder(root: Element, where = 'the root'): 
 }
 
 /**
+ * {@link headingsOutOfOrder}'s lines for a root that stands for a whole page,
+ * and one more when the page's first heading is not an h1:
+ * `heading-order: the page opens at h2, not h1`.
+ *
+ * axe judges the first heading of the document at any level, and Karma's
+ * page holds no heading of its own, so a routed page whose h1 had gone, or
+ * been made an h2, opened at h2 and read as ordered. `page-has-heading-one`
+ * asks for an h1, but it judges the whole document and is disabled here
+ * (DISABLED_RULES). The page's first heading is {@link firstReachableHeading},
+ * the first one `heading-order` itself orders, at the level
+ * {@link headingLevel} reads. A root with no heading gives only the line that
+ * says so.
+ */
+export async function pageHeadingsOutOfOrder(root: Element): Promise<string[]> {
+  const lines = await headingsOutOfOrder(root);
+  const opening = firstReachableHeading(root);
+  const level = opening === undefined ? undefined : headingLevel(opening);
+  return level === undefined || level === 1
+    ? lines
+    : [...lines, `heading-order: the page opens at h${level}, not h1`];
+}
+
+/**
+ * The first heading under `root` a reader can reach: an h1 to h6 or a
+ * `role="heading"` that {@link headingLevel} reads as a heading, is drawn and
+ * not `visibility: hidden`, and sits under no `inert` or `aria-hidden="true"`
+ * element. `heading-order` orders only the headings a screen reader reaches,
+ * so a hidden h1 ahead of a page's h2 does not open the page, and a hidden h2
+ * ahead of its h1 does not either. {@link headingOutline} lists every h1 to
+ * h6, reached or not.
+ */
+function firstReachableHeading(root: Element): Element | undefined {
+  return Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')).find(
+    heading =>
+      headingLevel(heading) !== undefined &&
+      heading.checkVisibility({ visibilityProperty: true }) &&
+      !heading.closest('[inert], [aria-hidden="true"]')
+  );
+}
+
+/**
+ * The level a reader hears for `element`, as `heading-order` reads it: its
+ * `aria-level` when that is a whole number from 1 up, else its tag's level,
+ * else 2 for a `role="heading"` that gives neither. Undefined when the first
+ * word of its `role` names another role, as an h1 with `role="presentation"`
+ * is heard as no heading.
+ */
+function headingLevel(element: Element): number | undefined {
+  const role = element.getAttribute('role')?.trim().toLowerCase().split(/\s+/)[0];
+  if (role && role !== 'heading') {
+    return undefined;
+  }
+  const ariaLevel = parseInt(element.getAttribute('aria-level') ?? '', 10);
+  if (ariaLevel >= 1) {
+    return ariaLevel;
+  }
+  const tagLevel = /^h([1-6])$/i.exec(element.tagName)?.[1];
+  return tagLevel === undefined ? 2 : Number(tagLevel);
+}
+
+/**
+ * Expects `root`, a whole page, to open at h1 and to hold headings none more
+ * than one level under the heading before it. `where` names the page in a
+ * failure.
+ */
+export async function expectPageHeadingsInOrder(root: Element, where = 'the page'): Promise<void> {
+  expect(await pageHeadingsOutOfOrder(root)).withContext(`heading-order on ${where}`).toEqual([]);
+}
+
+/**
  * The headings under `root`, in document order, each as its level's tag and
  * its trimmed text: `h2 Budget Progress`. What a reader moving by heading
  * hears, for a spec to hold the outline whole.

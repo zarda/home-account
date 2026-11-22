@@ -11,7 +11,7 @@ import {
   tokenValue,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
-import { expectHeadingsInOrder, provideNoMotion } from '../../../core/services/testing';
+import { expectPageHeadingsInOrder, provideNoMotion } from '../../../core/services/testing';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -233,7 +233,7 @@ describe('LoginComponent', () => {
       expect(mockTranslationService.t).toHaveBeenCalledWith('app.title', undefined);
       expect(h1s[0]?.textContent?.trim()).toBe(mockTranslationService.t('app.title'));
       expect(h1s[0]).withContext('the h1 is the card title').toBe(title() as HTMLHeadingElement);
-      await expectHeadingsInOrder(host(), 'the sign-in page');
+      await expectPageHeadingsInOrder(host(), 'the sign-in page');
     });
 
     /** The look of a mat-card-title twin put in the heading's place, then taken out again. */

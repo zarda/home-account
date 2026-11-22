@@ -16,9 +16,11 @@ import {
   expectContrastScored,
   expectEachContrastScored,
   expectHeadingsInOrder,
+  expectPageHeadingsInOrder,
   headingOutline,
   headingsOutOfOrder,
   holdsShownWords,
+  pageHeadingsOutOfOrder,
   runAxe,
   standOnThePage,
   summarizeViolations,
@@ -265,6 +267,52 @@ class SkippedHeadingFixtureComponent {}
 })
 class NestedHeadingFixtureComponent {}
 
+/** A card's heading and the one under it, with no page heading above them. */
+@Component({
+  selector: 'app-axe-opens-at-two-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h2>Export</h2><h3>Format</h3>',
+})
+class OpensAtTwoFixtureComponent {}
+
+/** A page whose every h1 is out of a reader's reach, so its card's h2 is the first heading heard. */
+@Component({
+  selector: 'app-axe-unreachable-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template:
+    '<h1 hidden>Data</h1><div aria-hidden="true"><h1>Data</h1></div><div inert><h1>Data</h1></div><h2>Export</h2>',
+})
+class UnreachableOpeningFixtureComponent {}
+
+/** A hidden card heading ahead of the page's h1, which is still the first heading heard. */
+@Component({
+  selector: 'app-axe-hidden-heading-first-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h2 hidden>Draft</h2><h1>Data</h1><h2>Export</h2>',
+})
+class HiddenHeadingFirstFixtureComponent {}
+
+/** A page titled by an element that takes the heading role at level 1, then its card's h2. */
+@Component({
+  selector: 'app-axe-heading-role-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<div role="heading" aria-level="1">Data</div><h2>Export</h2>',
+})
+class HeadingRoleOpeningFixtureComponent {}
+
+/** Two h1 tags a reader hears as no heading and as a level 2 one, then an h3 under the second. */
+@Component({
+  selector: 'app-axe-level-overridden-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h1 role="presentation">Data</h1><h1 aria-level="2">Export</h1><h3>Format</h3>',
+})
+class LevelOverriddenOpeningFixtureComponent {}
+
 /** Words and no heading at all. */
 @Component({
   selector: 'app-axe-headingless-fixture',
@@ -505,6 +553,57 @@ describe('the axe harness', () => {
     it("reads the outline as each heading's level and words, in order", () => {
       expect(headingOutline(render(SkippedHeadingFixtureComponent))).toEqual(['h1 Data', 'h3 Export']);
       expect(headingOutline(document.createElement('div'))).withContext('no heading').toEqual([]);
+    });
+
+    it('fails a page that opens at h2 with no h1', async () => {
+      const host = render(OpensAtTwoFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe passes the document's first heading at any level, and Karma's page has none of its own")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
+    });
+
+    it('passes a page that opens at h1', async () => {
+      await expectPageHeadingsInOrder(render(NestedHeadingFixtureComponent), 'a page that opens at h1');
+    });
+
+    it("keeps the run's own lines for a page that opens at h1", async () => {
+      const host = render(SkippedHeadingFixtureComponent);
+      const own = await headingsOutOfOrder(host);
+      expect(own).withContext("the root's run alone: the h3 skips under the h1").toEqual(['heading-order (1): #axe-skipped-heading']);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(own);
+    });
+
+    it('gives only the line that says no heading was found for a page with none', async () => {
+      expect(await pageHeadingsOutOfOrder(render(HeadinglessFixtureComponent))).toEqual(['heading-order: no heading found']);
+    });
+
+    it('fails a page whose only h1 is hidden, under aria-hidden or inert', async () => {
+      const host = render(UnreachableOpeningFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe orders only the headings a reader reaches, so the h2 is the document's first")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
+    });
+
+    it('passes a page whose h1 is the first heading a reader reaches, a hidden h2 before it', async () => {
+      await expectPageHeadingsInOrder(render(HiddenHeadingFirstFixtureComponent), 'a page with a hidden h2 before its h1');
+    });
+
+    it('passes a page opened by role="heading" at aria-level 1', async () => {
+      await expectPageHeadingsInOrder(render(HeadingRoleOpeningFixtureComponent), 'a page whose title is a role="heading"');
+    });
+
+    it("reads the opening's level as a reader hears it: aria-level over the tag, and an h1 that takes another role as no heading", async () => {
+      const host = render(LevelOverriddenOpeningFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe orders the level 2 heading, then the h3 one under it")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
     });
   });
 

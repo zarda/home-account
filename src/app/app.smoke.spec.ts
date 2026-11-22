@@ -71,7 +71,7 @@ import {
   auditInView,
   createMockUser,
   echoTranslation,
-  expectHeadingsInOrder,
+  expectPageHeadingsInOrder,
   headingOutline,
   runAxe,
   styleRules,
@@ -197,10 +197,11 @@ describe('App routes (emulator smoke test)', () => {
    * does not resolve to (light on a dark Mac, dark on CI) still fails here.
    *
    * Then the page's headings are ordered, once, since a scheme cannot move
-   * one: `heading-order` alone (`headingsOutOfOrder`), which fails a heading
-   * more than one level under the heading before it, and a page with no
-   * heading at all. It is best practice, outside the two tags, so the pass
-   * itself never asks it.
+   * one: `pageHeadingsOutOfOrder`, axe's `heading-order` plus a line when the
+   * first heading a reader reaches is not an h1. It fails a heading more than
+   * one level under the heading before it, a page that opens below h1, and a
+   * page with no heading at all. `heading-order` is best practice, outside the
+   * two tags, so the pass itself never asks it.
    *
    * The routes this reaches are the walkthrough's: /dashboard (its top,
    * then the spending legend and the budget widget scrolled into view, and
@@ -242,7 +243,7 @@ describe('App routes (emulator smoke test)', () => {
       });
     }
 
-    await expectHeadingsInOrder(element, url);
+    await expectPageHeadingsInOrder(element, url);
   }
 
   /**
