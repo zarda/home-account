@@ -33,6 +33,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { Transaction } from '../../../models';
+import { accessibleName, echoTranslation } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -130,7 +131,7 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: TranslationService, useValue: { t: echoTranslation } },
         // The replay path converts through amountInBase; the seeded rows carry
         // their own base amounts, so the stub keeps the smoke about Firestore
         // rather than exchange rates.
@@ -193,8 +194,12 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
       () => !!fixture.nativeElement.querySelector('app-nl-answer-card'),
       'the snapshot card');
     text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('aiSearch.historyComputedAt');
+    const seededDate = TestBed.inject(DateFormatService).formatDate(SEEDED_COMPUTED_AT.toDate());
+    expect(text).toContain(echoTranslation('aiSearch.historyComputedAt', { date: seededDate }));
     expect(text).toContain('2026-08-03');
+    expect(accessibleName(fixture.nativeElement.querySelector('.history-refresh') as HTMLButtonElement))
+      .withContext('Refresh names the saved answer it recomputes by its question and the date its row shows')
+      .toBe(echoTranslation('aiSearch.historyRefreshLabel', { query: 'how much on food in august', date: seededDate }));
 
     // Refresh recomputes from the seeded transactions — 80 + 20, not 999 —
     // and persists the corrected figures onto the same document.
