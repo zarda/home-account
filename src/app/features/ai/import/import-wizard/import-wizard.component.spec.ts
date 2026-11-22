@@ -38,6 +38,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  readIndicator,
   rulesUnder,
   runAxe,
   settleAnimations,
@@ -3728,6 +3729,101 @@ describe('ImportWizardComponent', () => {
         const inner = stepper.getBoundingClientRect();
         expect(inner.left).withContext("the stepper's start edge, px, against the wizard's").toBeCloseTo(outer.left, 1);
         expect(inner.width).withContext("the stepper's width, px, against the wizard's: the page's gutter is the shell's alone").toBeCloseTo(outer.width, 1);
+      });
+    });
+
+    describe('the step header Continue focuses', () => {
+      const el = () => realFixture.nativeElement as HTMLElement;
+
+      /**
+       * Presses Continue on the processing step's success card, focused first
+       * as a click focuses it, and returns the Review step's header: with
+       * focus inside the stepper, CDK's key manager hands focus to the header
+       * of the step it moves to, with 'program' as the origin.
+       */
+      function continueToReview(): HTMLElement | null {
+        const real = realFixture.componentInstance;
+        real.stepper.linear = false;
+        real.stepper.selectedIndex = 1;
+        real.extractedTransactions.set([{ ...mockTransactions[0] }]);
+        realFixture.detectChanges();
+        const next = el().querySelector<HTMLButtonElement>('.processing-step .success-card .action-button');
+        expect(next).withContext("Continue on the processing step's success card").not.toBeNull();
+        next?.focus();
+        next?.click();
+        realFixture.detectChanges();
+        expect(real.stepper.selectedIndex).withContext('the Review step, selected').toBe(2);
+        const header = el().querySelectorAll<HTMLElement>('.modern-stepper .mat-step-header')[2] ?? null;
+        expect(header).withContext("the Review step's header").not.toBeNull();
+        expect(document.activeElement).withContext('focus, on the Review step header').toBe(header);
+        return header;
+      }
+
+      beforeEach(() => standOnThePage(el()));
+
+      afterEach(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        realFixture.detectChanges();
+      });
+
+      it('lays no focus fill on the step header Continue focuses, in every palette', () => {
+        const header = continueToReview();
+        if (!header) return;
+        const under = header.parentElement as HTMLElement;
+        const expectNoFill = (how: string) => {
+          for (const { name, classes } of PALETTES) {
+            inPalette(classes, () => {
+              settleAnimations(document);
+              const at = `${name}, ${how}`;
+              expect(getComputedStyle(header).backgroundColor)
+                .withContext(`${at}: the header's own fill`)
+                .toBe('rgba(0, 0, 0, 0)');
+              expect(paintedBackground(header))
+                .withContext(`${at}: the header as painted, against the header row it stands in`)
+                .toEqual(paintedBackground(under));
+            });
+          }
+        };
+
+        expect(header.classList).withContext("focused by the stepper's key manager, the origin 'program'").toContain('cdk-program-focused');
+        expectNoFill('focused by Continue');
+
+        TestBed.inject(FocusMonitor).focusVia(header, 'keyboard');
+        realFixture.detectChanges();
+        expect(header.classList).withContext('focused by the keyboard').toContain('cdk-keyboard-focused');
+        expectNoFill('focused by the keyboard');
+      });
+
+      it("shows the focus indicator of the step header Continue focuses inside the header, which clips its overflow and cuts none of it off, in every palette", () => {
+        const header = continueToReview();
+        const indicator = header?.querySelector<HTMLElement>(':scope > .mat-step-header-ripple.mat-focus-indicator') ?? null;
+        expect(indicator).withContext("the header's focus indicator").not.toBeNull();
+        if (!header || !indicator) return;
+        TestBed.inject(FocusMonitor).focusVia(header, 'keyboard');
+        realFixture.detectChanges();
+        expect(header.classList).withContext('focused by the keyboard').toContain('cdk-keyboard-focused');
+        expect(getComputedStyle(header).overflow).withContext("the header clips its overflow, by Material's own rule").toBe('hidden');
+
+        const parts = { indicator, layer: header, layerPart: '' } as const;
+        expect(readIndicator(header, parts).margin)
+          .withContext("the indicator's margin: it lies on its element's own box")
+          .toBe('0px');
+        const line = indicator.getBoundingClientRect();
+        const box = header.getBoundingClientRect();
+        const left = box.left + header.clientLeft;
+        const top = box.top + header.clientTop;
+        const inFrom = {
+          left: line.left - left,
+          top: line.top - top,
+          right: left + header.clientWidth - line.right,
+          bottom: top + header.clientHeight - line.bottom,
+        };
+        for (const [side, gap] of Object.entries(inFrom)) {
+          expect(gap)
+            .withContext(`the indicator's ${side} edge in from the ${side} of the header's padding box, px`)
+            .toBeGreaterThanOrEqual(-0.5);
+        }
+        expectIndicatorInEveryPalette(header, 'the Review step header, focused by the keyboard', { parts });
       });
     });
 
