@@ -1017,6 +1017,76 @@
  *     an `@for` today; one that comes is held in its component's spec until
  *     blockState reads the block, with a case.
  *
+ * A twelfth rule keeps a file input out of the element whose click opens it.
+ * A file input's own click is the picker, and it bubbles out through every
+ * element around the input, so an element whose `(click)` clicks an input
+ * inside it is reached by the input's click too and asks for the picker a
+ * second time, on every press. The upload area's zone had that shape before
+ * ADR 0187, `(click)="browse(fileInput)"` around its input, and only the
+ * browser's click-in-progress flag left the second request unanswered; the
+ * Data page's import area sets its input beside the area for that reason.
+ * The rule: an `<input>` whose literal `type` is `file` and that declares a
+ * reference, `#ref` or `ref-ref`, stands inside no open element, at any
+ * depth, a component's tag among them, whose `(click)` or `on-click` reads
+ * that reference (readFileInputs, scanFileInputsInsideClick). The tags are
+ * walked over the masked template with ANY_TAG, as the third rule walks
+ * them, walkTemplate left to the rules that read blocks: a control-flow block
+ * is no element and is read through, inline templates are read as `.html`
+ * files are, and a commented-out tag is no tag.
+ *
+ *   - **Only the reference itself is read** (namesRead): a name after a `.`,
+ *     a longer name that holds it and a quoted string are other names, so
+ *     `picker.fileInput.click()`, `fileInputs.click()` and `log('fileInput')`
+ *     read no `#fileInput`, while `browse(fileInput)`, which hands the
+ *     reference to a method, reads it.
+ *   - **A reference with a value names a directive** the input exports,
+ *     `#f="ngModel"`, not the input, and is not read.
+ *   - **A closing tag closes the innermost open element of its name** and
+ *     every element opened inside it, and a void or self-closing element
+ *     holds nothing.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A reference read through a method** (`(click)="openPicker()"`, whose
+ *     method clicks a `viewChild` of the input) is not read. Hand the
+ *     reference to the method in the template, `(click)="openPicker(input)"`,
+ *     so the rule reads it, or set the input beside the element.
+ *   - **A reference read through an alias** (`@let picker = fileInput;`,
+ *     then `(click)="picker.click()"`) is not read. Read the reference
+ *     itself in the handler, `(click)="fileInput.click()"`.
+ *   - **A click bound by a host listener or in TypeScript**, a `host`
+ *     metadata `(click)` entry, an `@HostListener('click')` or a listener
+ *     added in code, is not read. The upload area's zone answers a click on
+ *     its host, so its input sits inside the element clicked, and onZoneClick
+ *     guards itself, opening nothing for a click from inside a control of the
+ *     zone's, the input's own among them, which its spec holds. Give such a
+ *     handler that guard, with a case that lets the input's click through and
+ *     counts the requests.
+ *   - **A `<label>` that wraps the input, or names it by `for`**, clicks the
+ *     input after the handlers of a click inside it have run, so an element
+ *     inside the label, beside the input, whose `(click)` reads the
+ *     reference asks twice, and no element around the input reads it. Make
+ *     that element a button, whose click a label leaves alone, or set it
+ *     outside the label.
+ *   - **A `type` that is bound** (`[type]="'file'"`) or interpolated is not
+ *     read. Write `type="file"` literally.
+ *   - **A click the input stops on itself**, a
+ *     `(click)="$event.stopPropagation()"` on the input, never reaches the
+ *     element around it, which then asks once, and is still a hit. Set the
+ *     input beside the element instead.
+ *   - **A handler that reads the reference but opens nothing**,
+ *     `(click)="f.value = null"`, or that guards on `$event.target`,
+ *     `(click)="$event.target === zone && f.click()"`, is still a hit: the
+ *     rule reads whether a handler reads the reference, not what it does with
+ *     it, so the guard the host-listener entry above asks for does not clear
+ *     a template's handler. Set the input beside the element.
+ *   - **An element HTML closes implicitly**, a `<p>` before a `<div>` or an
+ *     `<li>` before the next `<li>`, stays open here until an element around
+ *     it closes, and a `<` with a letter after it in a block's parameters or
+ *     an `@let`, `@if (a<b)`, reads as a tag that runs to the next `>`,
+ *     swallowing a closing tag on its way. Write the closing tag, and put
+ *     spaces around `<`.
+ *
  * Reference documentation lives in docs/accessibility.md.
  */
 
@@ -4145,6 +4215,71 @@ function labelInNameLines(findings, locales) {
 }
 
 /**
+ * The file inputs of one template as the twelfth rule reads them: each
+ * `<input>` whose literal `type` is `file`, in any case, as `{ line, refs,
+ * inside }`, `line` its opening tag's, `refs` the references it declares
+ * with no value, `#ref` or `ref-ref` (one with a value names a directive the
+ * input exports), and `inside` each open element around it whose `(click)`
+ * or `on-click` reads one of them (namesRead), `{ tag, line, ref, handler }`,
+ * outermost first. The tags are walked over the masked template with
+ * ANY_TAG, as scanOptionIcons walks them, walkTemplate left to the rules
+ * that read blocks: a control-flow block is no element and is read through,
+ * a closing tag closes the innermost open element of its name and every one
+ * opened inside it, and a void or self-closing element holds nothing.
+ */
+function readFileInputs(source) {
+  const masked = maskComments(source);
+  const inputs = [];
+  const open = [];
+  ANY_TAG.lastIndex = 0;
+  let match;
+  while ((match = ANY_TAG.exec(masked)) !== null) {
+    const [, closing, rawName, attrs] = match;
+    const name = rawName.toLowerCase();
+    if (closing) {
+      const at = open.map((element) => element.name).lastIndexOf(name);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const attributes = attributesOf(attrs);
+    const isFile = attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'type' && value?.toLowerCase() === 'file');
+    if (name === 'input' && isFile) {
+      const refs = attributes
+        .filter(({ value }) => value === undefined || value === '')
+        .map(({ name: attr }) => (attr.startsWith('#') ? attr.slice(1) : attr.startsWith('ref-') ? attr.slice(4) : ''))
+        .filter(Boolean);
+      const inside = [];
+      for (const element of open) {
+        for (const handler of element.clicks) {
+          const read = namesRead(handler);
+          const ref = refs.find((each) => read.includes(each));
+          if (ref !== undefined) inside.push({ tag: element.name, line: lineOf(masked, element.index), ref, handler });
+        }
+      }
+      inputs.push({ line: lineOf(masked, match.index), refs, inside });
+    }
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const clicks = attributes
+      .filter(({ name: attr, value }) => CLICK_BINDINGS.has(attr) && value !== undefined)
+      .map(({ value }) => value);
+    open.push({ name, index: match.index, clicks });
+  }
+  return inputs;
+}
+
+/**
+ * Every file input inside an element whose click reads its reference, one
+ * hit for each such element (readFileInputs): `{ line, ref, tag, at,
+ * handler }`, `line` the input's, `ref` the reference read, `tag` and `at`
+ * the element's tag and line, and `handler` its click's expression.
+ */
+export function scanFileInputsInsideClick(source) {
+  return readFileInputs(source).flatMap(({ line, inside }) =>
+    inside.map(({ tag, line: at, ref, handler }) => ({ line, ref, tag, at, handler }))
+  );
+}
+
+/**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
  * owning component's element selector or null. A template is repeated when
@@ -4667,6 +4802,27 @@ function run() {
   for (const { line, ...hit } of labelInName.fresh) findings.push({ rule: 'label-in-name', ...hit });
   for (const row of labelInName.drift) findings.push({ rule: 'label-in-name-drift', site: row.file, ...row });
 
+  let fileInputs = 0;
+  let referencedInputs = 0;
+  let fileInputHits = 0;
+  for (const template of sources) {
+    for (const input of readFileInputs(template.source)) {
+      fileInputs++;
+      if (input.refs.length > 0) referencedInputs++;
+    }
+    for (const hit of scanFileInputsInsideClick(template.source)) {
+      fileInputHits++;
+      findings.push({
+        rule: 'file-input',
+        site: `${template.key}:${hit.line + template.offset}`,
+        ref: hit.ref,
+        area: hit.tag,
+        at: hit.at + template.offset,
+        handler: hit.handler,
+      });
+    }
+  }
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -4730,6 +4886,11 @@ function run() {
       `in some language, ${LABEL_IN_NAME_FROZEN.reduce((sum, row) => sum + row.count, 0)} hit(s) frozen by name, ` +
       `one for each language, shown key and plural category a frozen name fails in.`
   );
+  console.log(
+    `Checked ${fileInputs} input(s) with a literal type="file" across ${sources.length} template(s), ` +
+      `${referencedInputs} of them declaring a reference: ${fileInputHits} time(s) an element around one ` +
+      `reads its reference in a (click) or an on-click.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -4748,6 +4909,7 @@ function run() {
     const roleFindings = findings.filter((f) => f.rule === 'role');
     const labelInNameFindings = findings.filter((f) => f.rule === 'label-in-name');
     const labelInNameDriftFindings = findings.filter((f) => f.rule === 'label-in-name-drift');
+    const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5098,6 +5260,27 @@ function run() {
       );
     }
 
+    if (fileInputFindings.length > 0) {
+      const inputs = new Set(fileInputFindings.map(({ site }) => site)).size;
+      console.error(`\n${inputs} file input(s) sit inside an element whose (click) reads their reference, so the input's own click, the picker, reaches that handler as well:\n`);
+      for (const finding of fileInputFindings) {
+        console.error(`  ${finding.site}  <input type="file" #${finding.ref}> inside <${finding.area}> at :${finding.at}, (click)="${finding.handler}"`);
+        console.error(`    → set the input beside the <${finding.area}>, outside it, as the Data page's import area does\n`);
+      }
+      console.error(
+        `A file input's own click is the picker, and it bubbles out through every\n` +
+          `element around the input. An element whose (click) clicks an input inside\n` +
+          `it is reached by that click too and asks for the picker a second time, on\n` +
+          `every press: the upload area's zone did so before ADR 0187, and only the\n` +
+          `browser's click-in-progress flag left the second request unanswered. The\n` +
+          `rule reads the reference, not what the handler does with it, so a guard on\n` +
+          `$event.target, or an input that stops its own click, is still a hit. Set\n` +
+          `the input beside the element, as data-management.component.html's import\n` +
+          `area does, and the click it bubbles meets no handler that asks again.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5116,7 +5299,8 @@ function run() {
       `slider on each of its thumbs, or is frozen by name, every single-choice ` +
       `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
       `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
-      `shows, in en, ja and tc, or is frozen by name.`
+      `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
+      `whose click reads its reference.`
   );
 }
 
@@ -10110,6 +10294,335 @@ function selfTest() {
         `  ${FROZEN_FILE}:3  <mat-slide-toggle> aria-labelledby="remind-label remind-when" reads "毎日 通知する" in ja ('r.remind + r.daily'), beside 'r.remindDaily' showing "毎日通知する": it lacks "毎日通知する"`,
         `    → reword 'r.remind' and 'r.daily' in ja.json so that, joined by a space, they hold "毎日通知する" whole, as words\n`,
       ],
+    ]
+  );
+
+  /** The twelfth rule's hits over `source`, each `line #ref <tag>:at`, the input's line, its reference, and the element whose click reads it with that element's line. */
+  const fileInputHits = (source, offset = 0) =>
+    scanFileInputsInsideClick(source).map(({ line, ref, tag, at }) => `${line + offset} #${ref} <${tag}>:${at + offset}`);
+
+  check(
+    'a file input inside the element whose click hands it to a method is a hit, the upload area\'s old shape, its tags over several lines, at the input\'s line',
+    fileInputHits(
+      [
+        `<div`,
+        `  class="dropzone"`,
+        `  [class.dragover]="isDragOver()"`,
+        `  (click)="browse(fileInput)"`,
+        `  (keydown.enter)="browse(fileInput)"`,
+        `>`,
+        `  <input`,
+        `    #fileInput`,
+        `    type="file"`,
+        `    [accept]="acceptedTypes"`,
+        `    (change)="onFileSelect($event)"`,
+        `    hidden`,
+        `  />`,
+        `  @if (selectedFiles().length === 0) {`,
+        `    <button mat-stroked-button class="browse-btn" (click)="fileInput.click()">Browse</button>`,
+        `  }`,
+        `</div>`,
+      ].join('\n')
+    ),
+    ['7 #fileInput <div>:1']
+  );
+  check(
+    'a file input inside the element whose click clicks it is a hit at any depth, a component\'s tag among the elements, its type read in any case',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"><input type="file" #f hidden /></div>`,
+        `<section (click)="g.click()">`,
+        `  <div class="zone">`,
+        `    <span><input type="file" #g hidden /></span>`,
+        `  </div>`,
+        `</section>`,
+        `<app-upload-area (click)="h.click()"><input type="FILE" #h hidden></app-upload-area>`,
+        `<div (click)="t.click()"><input TYPE="file" #t hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '4 #g <section>:2', '7 #h <app-upload-area>:7', '8 #t <div>:8']
+  );
+  check(
+    'a same-named element closed inside the area before the file input leaves the area open around it, a closing tag closing the innermost open element of its name',
+    fileInputHits(
+      [
+        `<div class="zone" (click)="f.click()">`,
+        `  <div class="icon"></div>`,
+        `  <input type="file" #f hidden />`,
+        `</div>`,
+      ].join('\n')
+    ),
+    ['3 #f <div>:1']
+  );
+  check(
+    'a file input and the area that clicks it are read through the control-flow blocks around them and between them, the Data page\'s area with its input moved inside',
+    fileInputHits(
+      [
+        `@if (!showImportPreview()) {`,
+        `  <div class="import-dropzone" (click)="fileInput.click()">`,
+        `    @if (isImporting()) {`,
+        `      <app-loading-spinner />`,
+        `    } @else {`,
+        `      <mat-icon>cloud_upload</mat-icon>`,
+        `    }`,
+        `    <input #fileInput type="file" accept=".csv,.json" hidden />`,
+        `  </div>`,
+        `}`,
+      ].join('\n')
+    ),
+    ['8 #fileInput <div>:2']
+  );
+  check(
+    'a reference written ref-f and a click written on-click are read as #f and (click) are',
+    fileInputHits(
+      [
+        `<div on-click="f.click()"><input type="file" #f hidden /></div>`,
+        `<div (click)="g.click()"><input type="file" ref-g hidden /></div>`,
+        `<div on-click="open(h)"><input ref-h type="file" hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '2 #g <div>:2', '3 #h <div>:3']
+  );
+  check(
+    'a file input inside two elements whose click reads it is a hit for each, outermost first, with the handler that reads it',
+    scanFileInputsInsideClick(`<div (click)="f.click()">\n  <label (click)="pick(f); $event.stopPropagation()"><input type="file" #f /></label>\n</div>`),
+    [
+      { line: 2, ref: 'f', tag: 'div', at: 1, handler: 'f.click()' },
+      { line: 2, ref: 'f', tag: 'label', at: 2, handler: 'pick(f); $event.stopPropagation()' },
+    ]
+  );
+  check(
+    'a component\'s inline template is read, a hit reported at its line in the file',
+    (() => {
+      const inline = inlineTemplateOf(
+        [
+          `import { Component } from '@angular/core';`,
+          ``,
+          `@Component({`,
+          `  selector: 'app-picker',`,
+          '  template: `',
+          `    <div class="zone" (click)="picker.click()">`,
+          `      <input #picker type="file" hidden />`,
+          `    </div>`,
+          '  `,',
+          `})`,
+          `export class PickerComponent {}`,
+        ].join('\n')
+      );
+      return inline === null ? null : fileInputHits(inline.source, inline.offset);
+    })(),
+    ['7 #picker <div>:6']
+  );
+  check(
+    'a file input beside the area whose click clicks it, before it or after it, is no hit: the Data page\'s shape',
+    fileInputHits(
+      [
+        `@if (!showImportPreview()) {`,
+        `  <input`,
+        `    #fileInput`,
+        `    type="file"`,
+        `    accept=".csv,.json"`,
+        `    (change)="onFileSelected($event)"`,
+        `    hidden`,
+        `  />`,
+        `  <div class="import-dropzone" role="button" tabindex="0" (click)="fileInput.click()" (keydown.enter)="fileInput.click()">`,
+        `    <mat-icon>cloud_upload</mat-icon>`,
+        `  </div>`,
+        `  <div class="zone" (click)="after.click()"></div>`,
+        `  <input type="file" #after hidden />`,
+        `}`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input beside the button whose click clicks it, inside an area no click is bound on, is no hit: Browse and Add more beside the upload area\'s input',
+    fileInputHits(
+      [
+        `<div class="dropzone">`,
+        `  <input #fileInput type="file" hidden (change)="onFileSelect($event)" />`,
+        `  @if (empty()) {`,
+        `    <button class="browse-btn" (click)="fileInput.click()">Browse</button>`,
+        `  } @else {`,
+        `    <button class="add-more-btn" (click)="fileInput.click()">Add more</button>`,
+        `  }`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'an element whose click reads another reference than the file input\'s inside it is no hit',
+    fileInputHits(`<div (click)="other.click()"><input type="file" #f hidden /></div>\n<input type="file" #other hidden />`),
+    []
+  );
+  check(
+    'a reference read only inside a longer name, after a dot or in a string is no hit: fileInputs, picker.fileInput, \'fileInput\' and fileInput2 read no #fileInput',
+    fileInputHits(
+      `<div (click)="fileInputs.click(); picker.fileInput.click(); log('fileInput'); fileInput2.click()">\n` +
+        `  <input type="file" #fileInput hidden />\n</div>`
+    ),
+    []
+  );
+  check(
+    'an input of another type, or of none, inside the element whose click reads it is no hit, another attribute valued file being no type',
+    fileInputHits(
+      [
+        `<div (click)="f.focus()"><input type="text" #f /></div>`,
+        `<div (click)="g.click()"><input #g type="checkbox" /></div>`,
+        `<div (click)="h.click()"><input #h /></div>`,
+        `<div (click)="k.click()"><input #k name="file" /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input with no reference, or whose reference names a directive it exports, is no hit',
+    fileInputHits(
+      [
+        `<div (click)="open()"><input type="file" hidden /></div>`,
+        `<div (click)="f.reset()"><input type="file" #f="ngModel" ngModel hidden /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a commented-out area around a file input, or a commented-out input inside an area, is no hit',
+    fileInputHits(
+      [
+        `<!-- <div (click)="f.click()"> -->`,
+        `<input type="file" #f hidden />`,
+        `<!-- </div> -->`,
+        `<div (click)="g.click()">`,
+        `  <!-- <input type="file" #g hidden /> -->`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'an element closed before the file input, a void or self-closing one, or one a closing tag of an element around it closes, holds no file input',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"></div>`,
+        `<img (click)="f.click()" src="a.png">`,
+        `<span (click)="f.click()" />`,
+        `<input type="file" #f hidden />`,
+        `<section (click)="g.click()"><p>open</section>`,
+        `<input type="file" #g hidden />`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a reference read through a method that reaches the input in TypeScript is not read, a limit',
+    fileInputHits(`<div class="zone" (click)="openPicker()"><input type="file" #fileInput hidden /></div>`),
+    []
+  );
+  check(
+    'a click bound by a host listener or in TypeScript is not read, a limit: the upload area\'s zone answers its host\'s click',
+    (() => {
+      const inline = inlineTemplateOf(
+        [
+          `@Component({`,
+          `  selector: 'app-file-dropzone',`,
+          `  host: { '(click)': 'onZoneClick($event)' },`,
+          '  template: `<div class="dropzone"><input #fileInput type="file" hidden (change)="onFileSelect($event)" /></div>`,',
+          `})`,
+          `export class FileDropzoneComponent {`,
+          `  @HostListener('click') pick(): void {`,
+          `    this.fileInput().nativeElement.click();`,
+          `  }`,
+          `}`,
+        ].join('\n')
+      );
+      return inline === null ? null : fileInputHits(inline.source, inline.offset);
+    })(),
+    []
+  );
+  check(
+    'a label that wraps the file input, or names it by for, around an element whose click reads the reference beside the input is not read, a limit',
+    fileInputHits(
+      [
+        `<label class="zone">`,
+        `  <input type="file" #f hidden />`,
+        `  <span class="browse" (click)="f.click()">Browse</span>`,
+        `</label>`,
+        `<label for="pick"><span (click)="g.click()">Browse</span></label>`,
+        `<input id="pick" type="file" #g hidden />`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a type that is bound or interpolated is not read, a limit',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"><input [type]="'file'" #f hidden /></div>`,
+        `<div (click)="g.click()"><input type="{{ kind }}" #g hidden /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a reference read through an @let alias in the element whose click clicks the file input is not read, a limit',
+    fileInputHits(
+      [
+        `@let picker = f;`,
+        `<div class="zone" (click)="picker.click()">`,
+        `  <input type="file" #f hidden />`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input that stops its own click inside the element whose click clicks it is still a hit, a limit: its click never reaches that element',
+    fileInputHits(`<div class="zone" (click)="f.click()"><input type="file" #f hidden (click)="$event.stopPropagation()" /></div>`),
+    ['1 #f <div>:1']
+  );
+  check(
+    'a handler that reads the file input\'s reference and opens nothing, or that guards on $event.target before it clicks the input, is still a hit, a limit: the rule reads the reference, not what the handler does with it',
+    fileInputHits(
+      [
+        `<div class="zone" (click)="f.value = null"><input type="file" #f hidden /></div>`,
+        `<div class="zone" #zone (click)="$event.target === zone && g.click()"><input type="file" #g hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '2 #g <div>:2']
+  );
+  check(
+    'an element HTML closes implicitly stays open until an element around it closes, and a < before a letter in a block\'s parameters reads as a tag that swallows a closing tag, each a hit, a limit',
+    fileInputHits(
+      [
+        `<ul>`,
+        `  <li (click)="f.click()">Pick`,
+        `  <li><input type="file" #f hidden />`,
+        `</ul>`,
+        `<section>`,
+        `  <p (click)="g.click()">Pick`,
+        `  <div><input type="file" #g hidden /></div>`,
+        `</section>`,
+        `<div (click)="h.click()">@if (a<b) {more}</div>`,
+        `<input type="file" #h hidden />`,
+      ].join('\n')
+    ),
+    ['3 #f <li>:2', '7 #g <p>:6', '10 #h <div>:9']
+  );
+  check(
+    'the reader keeps every file input it reads, with the references it declares and the elements around it whose click reads one, for the run\'s count',
+    readFileInputs(
+      [
+        `<input type="file" hidden />`,
+        `<div (click)="b.click()"><input type="file" #a #b hidden /></div>`,
+        `<input type="text" #c />`,
+        `<input type="file" ref-d hidden />`,
+      ].join('\n')
+    ).map(({ line, refs, inside }) => ({ line, refs, inside: inside.map(({ tag, line: at, ref }) => `${ref} <${tag}>:${at}`) })),
+    [
+      { line: 1, refs: [], inside: [] },
+      { line: 2, refs: ['a', 'b'], inside: ['b <div>:2'] },
+      { line: 4, refs: ['d'], inside: [] },
     ]
   );
 
