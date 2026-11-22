@@ -10,7 +10,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { CurrencyChoiceSessionService } from '../../../../core/services/currency-choice-session.service';
 import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
-import { echoKey, provideNoMotion, textLines } from '../../../../core/services/testing';
+import { echoKey, provideNoMotion, styleRules, textLines } from '../../../../core/services/testing';
 
 /**
  * The review card in a 288px box, carrying everything a receipt import can
@@ -28,15 +28,20 @@ import { echoKey, provideNoMotion, textLines } from '../../../../core/services/t
  * already spoken for. Same shape as overflow-guard.spec.ts: real global
  * styles, the probe attached to the document because only an attached element
  * has a layout box, and a container width the case sets rather than the
- * runner's window — 288px throughout, save for the one case that widens it to
- * 900px because what it measures only happens with a chip beside the trigger.
+ * runner's window — 288px throughout, save for the cases that set their own:
+ * 262px for a long category name, 256px and 900px for the card on either side
+ * of its phone layout, and 2400px where a chip has to stand beside a trigger.
+ *
+ * The phone layout a viewport under 600px gives the card, a table 448px wide
+ * or less gives it too, through a container query on the table, so this box
+ * reads the card a phone shows: the checkbox beside the top row, every row
+ * under it the card's width. Karma's 756px window never takes the viewport
+ * query itself.
  *
  * Containment is asserted on width alone. `.transactions-list` is a
  * deliberate vertical scroller, so a card taller than its 70dvh fold is
- * reachable by scrolling and hides nothing — and the card's height here is an
- * artefact anyway, since the media query that stacks it reads the Karma
- * window, not this 288px box. The one height that is asserted is a tap
- * target, which does not depend on either.
+ * reachable by scrolling and hides nothing. The one height that is asserted
+ * is a tap target.
  */
 @Component({
   standalone: true,
@@ -106,7 +111,7 @@ class PreviewOverflowProbeComponent {
   ];
 }
 
-/** One receipt, one row: the review a single scanned receipt opens on. */
+/** One receipt, one row: the review a single scanned receipt opens on, reopened once on a refused confirm so the card says why. */
 @Component({
   standalone: true,
   imports: [TransactionPreviewTableComponent],
@@ -133,6 +138,8 @@ class LoneCardProbeComponent {
       categoryConfidence: 0.8,
       isDuplicate: false,
       selected: true,
+      importFailure: 'import.rowFailedAmount',
+      importAttempts: 1,
       location: { name: '東京都渋谷区道玄坂一丁目二番三号 渋谷マークシティ店' },
       tags: ['coffee', 'work', 'reimbursable'],
       notes: 'Market\n26.10.30 JPY\nTea ¥150\nBento ¥480\nTotal ¥630\nThank you\nPlease come again',
@@ -306,6 +313,136 @@ describe('overflow guard: the import review card', () => {
     expect(card.getBoundingClientRect().width)
       .withContext('card no wider than its container')
       .toBeLessThanOrEqual(288);
+  });
+
+  /** Each card's content box: where its padding ends at the start, and how wide it is, in px. */
+  function contentBoxes(root: HTMLElement = host): { id: string; card: HTMLElement; start: number; width: number }[] {
+    return Array.from(root.querySelectorAll<HTMLElement>('.transaction-card')).map(each => {
+      const style = getComputedStyle(each);
+      const start = parseFloat(style.paddingInlineStart);
+      return {
+        id: each.dataset['rowId'] ?? '',
+        card: each,
+        start: each.getBoundingClientRect().left + parseFloat(style.borderInlineStartWidth) + start,
+        width: each.clientWidth - start - parseFloat(style.paddingInlineEnd),
+      };
+    });
+  }
+
+  it('stands the checkbox beside the top row and the rows under it across the card', () => {
+    clip.style.width = '256px';
+    fixture.detectChanges();
+
+    for (const { id, card: each, start, width } of contentBoxes()) {
+      const part = (selector: string) => (each.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      expect(getComputedStyle(each).display).withContext(`${id}: the card lays its parts on a grid`).toBe('grid');
+      const select = part('.card-select');
+      const top = part('.card-top-row');
+      expect(Math.abs(top.top - select.top))
+        .withContext(`${id}: the checkbox's top and the top row's, px apart`)
+        .toBeLessThanOrEqual(1);
+      expect(top.left).withContext(`${id}: the top row starts past the checkbox`).toBeGreaterThanOrEqual(select.right - 1);
+      for (const selector of ['.card-bottom-row', '.card-extras', '.notes-section']) {
+        const under = part(selector);
+        expect(Math.abs(under.left - start))
+          .withContext(`${id}: ${selector}'s start against the card's content edge, px apart`)
+          .toBeLessThanOrEqual(1);
+        expect(Math.abs(under.width - width))
+          .withContext(`${id}: ${selector}'s width against the card's content box, px apart`)
+          .toBeLessThanOrEqual(1);
+      }
+    }
+
+    const lone = TestBed.createComponent(LoneCardProbeComponent);
+    const loneHost = lone.nativeElement as HTMLElement;
+    document.body.appendChild(loneHost);
+    try {
+      lone.detectChanges();
+      TestBed.inject(FitTextRegistry).flush();
+      const refused = contentBoxes(loneHost);
+      expect(refused.length).withContext('the lone probe\'s one card').toBe(1);
+      for (const { card: each, start, width } of refused) {
+        expect(getComputedStyle(each).display).withContext('the refused row\'s card lays its parts on a grid').toBe('grid');
+        const reason = each.querySelector('.import-failure-reason') as HTMLElement;
+        expect(reason).withContext('a row a confirm refused says why on its card').not.toBeNull();
+        const box = reason.getBoundingClientRect();
+        expect(Math.abs(box.left - start))
+          .withContext('the refusal\'s start against the card\'s content edge, px apart')
+          .toBeLessThanOrEqual(1);
+        expect(Math.abs(box.width - width))
+          .withContext('the refusal\'s width against the card\'s content box, px apart')
+          .toBeLessThanOrEqual(1);
+      }
+    } finally {
+      loneHost.remove();
+    }
+  });
+
+  it('keeps the checkbox beside one column of rows where the table is 900px wide', () => {
+    clip.style.width = '900px';
+    fixture.detectChanges();
+
+    for (const { id, card: each } of contentBoxes()) {
+      const part = (selector: string) => (each.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      expect(getComputedStyle(each).display).withContext(`${id}: the card is a flex row`).toBe('flex');
+      const select = part('.card-select');
+      const main = part('.card-main');
+      expect(main.left).withContext(`${id}: the rows' column starts past the checkbox`).toBeGreaterThanOrEqual(select.right - 1);
+      for (const selector of ['.card-top-row', '.card-bottom-row', '.card-extras', '.notes-section']) {
+        const row = part(selector);
+        expect(Math.abs(row.left - main.left))
+          .withContext(`${id}: ${selector}'s start against the rows' column, px apart`)
+          .toBeLessThanOrEqual(1);
+        expect(Math.abs(row.width - main.width))
+          .withContext(`${id}: ${selector}'s width against the rows' column, px apart`)
+          .toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('changes between the desktop row and the phone card at once, with no part of the card sliding', () => {
+    for (const [width, display] of [['900px', 'flex'], ['256px', 'grid']] as const) {
+      clip.style.width = width;
+      fixture.detectChanges();
+      for (const { id, card: each } of contentBoxes()) {
+        expect(getComputedStyle(each).display).withContext(`${id} at ${width}: the layout changed`).toBe(display);
+        const sliding = each
+          .getAnimations({ subtree: true })
+          .filter((animation): animation is CSSTransition => animation instanceof CSSTransition);
+        expect(sliding.map(transition => transition.transitionProperty))
+          .withContext(`${id} at ${width}: properties still on their way to the new layout`)
+          .toEqual([]);
+        sliding.forEach(transition => transition.finish());
+      }
+    }
+  });
+
+  it('lays the phone card out by the same rules under the viewport query and the table\'s container query', () => {
+    const rules = styleRules();
+    const queries = new Set(
+      rules
+        .map(({ rule }) => rule.parentRule)
+        .filter((parent): parent is CSSContainerRule => parent instanceof CSSContainerRule && parent.containerName === 'review-table')
+    );
+    expect(queries.size).withContext('a container query on the review table').toBeGreaterThan(0);
+    for (const query of queries) {
+      expect(query.containerQuery)
+        .withContext('under the 456px a 601px viewport leaves the table beside a 17px scrollbar, so no viewport past the media query takes the phone card')
+        .toBe('(max-width: 448px)');
+      const viewport = rules
+        .filter(({ media, rule }) => media === '(max-width: 600px)' && rule.parentStyleSheet === query.parentStyleSheet)
+        .map(({ rule }) => rule.cssText);
+      expect(viewport.length).withContext('the viewport query\'s rules in the same sheet').toBeGreaterThan(0);
+      expect(Array.from(query.cssRules, rule => rule.cssText))
+        .withContext('the container query\'s rules, in order, against the viewport query\'s')
+        .toEqual(viewport);
+      expect(viewport.some(text => /^\.transaction-card\[[^\]]+\] \{ display: grid;/.test(text)))
+        .withContext('the card is a grid under both')
+        .toBeTrue();
+      expect(viewport.some(text => /^\.card-main\[[^\]]+\] \{ display: contents; \}$/.test(text)))
+        .withContext('the rows\' column lets its rows stand on the card\'s grid under both')
+        .toBeTrue();
+    }
   });
 
   it('shows the amount in full rather than a shortened version of it', () => {
@@ -737,13 +874,6 @@ describe('overflow guard: the import review card', () => {
         .withContext(`${selector} has no box`)
         .toBe(0);
     }
-    // Measured at this width: the row is 174px once the list's and the
-    // card's own chrome and the checkbox column are paid for, the date
-    // button 104px (icon, date, 40px of chrome, no caret) and the currency
-    // chip 80px — 190 with the gap between them — so the two wrap here and
-    // the 6px is the row gap; on a wider card they sit side by side and
-    // the gap is horizontal. Whichever axis the wrap chose, nothing else
-    // fits in it: an unhidden picker host between them would read as 12.
     const dateBox = dates[0].getBoundingClientRect();
     const currencyBox = (meta.querySelector('.currency-chip') as HTMLElement).getBoundingClientRect();
     const gap = currencyBox.top >= dateBox.bottom - 0.5
@@ -1169,13 +1299,10 @@ describe('overflow guard: the import review card', () => {
       .withContext('the caret yields at phone width')
       .toBe('none');
 
-    // Measured, not chosen: 5 lines with the caret still beside the name,
-    // 3 once it drops — the number the caret's own width buys back at this
-    // card width, for this fixture's name, nothing more.
     const rects = document.createRange();
     rects.selectNodeContents(label);
     expect(rects.getClientRects().length)
-      .withContext('the caret\'s width is what the name gained, and the chip beside the amount cannot give it more than that; two lines needs the chip on a line of its own, which this wave did not take')
+      .withContext('the long name wraps on the chip in three lines at most')
       .toBeLessThanOrEqual(3);
   });
 });
