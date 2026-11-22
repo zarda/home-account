@@ -1,5 +1,12 @@
-import { applyClientTransactionFilters, buildTransactionWhere } from './transaction-query.utils';
+import { Timestamp } from '@angular/fire/firestore';
+import {
+  applyClientTransactionFilters,
+  buildTransactionWhere,
+  matchesTransactionWhere,
+  matchesWhereClauses
+} from './transaction-query.utils';
 import { createTransaction } from '../services/testing/test-data';
+import { Transaction, TransactionFilters } from '../../models';
 
 describe('buildTransactionWhere', () => {
   it('is undefined when there is nothing to constrain', () => {
@@ -72,6 +79,170 @@ describe('buildTransactionWhere', () => {
       tags: ['coffee'],
       searchQuery: 'latte'
     })).toBeUndefined();
+  });
+});
+
+describe('matchesTransactionWhere', () => {
+  type Clause = NonNullable<ReturnType<typeof buildTransactionWhere>>[number];
+
+  /** One filter field: its value, the clauses the query sends for it, and rows those clauses keep and drop. */
+  interface FieldCase<K extends keyof TransactionFilters> {
+    readonly value: NonNullable<TransactionFilters[K]>;
+    /** None for a field the query leaves to the client pass. */
+    readonly clauses: readonly Clause[];
+    /** Changes to `kept` that each make a row the clauses still keep. */
+    readonly alsoKept: readonly Partial<Transaction>[];
+    /** Changes to `kept` that each make a row the clauses drop. */
+    readonly dropped: readonly Partial<Transaction>[];
+  }
+
+  const start = new Date(2026, 2, 1);
+  const end = new Date(2026, 2, 31, 9, 30);
+  const startBound = Timestamp.fromDate(start);
+  const endBound = Timestamp.fromDate(new Date(2026, 2, 31, 23, 59, 59, 999));
+
+  /** A row every clause below keeps, and one the client pass drops under each client-only field. */
+  const kept = createTransaction({
+    id: 'kept',
+    type: 'expense',
+    categoryId: 'food',
+    currency: 'JPY',
+    goalId: 'g1',
+    location: { name: 'Myeongdong', country: 'KR' },
+    date: Timestamp.fromDate(new Date(2026, 2, 15, 12)),
+    amount: 5,
+    description: 'Rent',
+    tags: []
+  });
+
+  /**
+   * Every field of TransactionFilters, so a field added there does not compile here until it is
+   * named with the clauses the query sends for it and the rows they keep and drop.
+   */
+  const FIELDS: { readonly [K in keyof TransactionFilters]-?: FieldCase<K> } = {
+    type: {
+      value: 'expense',
+      clauses: [{ field: 'type', op: '==', value: 'expense' }],
+      alsoKept: [],
+      dropped: [{ type: 'income' }]
+    },
+    categoryId: {
+      value: 'food',
+      clauses: [{ field: 'categoryId', op: '==', value: 'food' }],
+      alsoKept: [],
+      dropped: [{ categoryId: 'food_restaurants' }]
+    },
+    startDate: {
+      value: start,
+      clauses: [{ field: 'date', op: '>=', value: startBound }],
+      alsoKept: [{ date: startBound }],
+      dropped: [{ date: new Timestamp(startBound.seconds - 1, 999_999_999) }, { date: undefined }]
+    },
+    endDate: {
+      value: end,
+      clauses: [{ field: 'date', op: '<=', value: endBound }],
+      alsoKept: [{ date: endBound }],
+      dropped: [
+        { date: new Timestamp(endBound.seconds, endBound.nanoseconds + 1) },
+        { date: Timestamp.fromDate(new Date(2026, 3, 1)) }
+      ]
+    },
+    minAmount: { value: 50, clauses: [], alsoKept: [], dropped: [] },
+    maxAmount: { value: 1, clauses: [], alsoKept: [], dropped: [] },
+    currency: {
+      value: 'JPY',
+      clauses: [{ field: 'currency', op: '==', value: 'JPY' }],
+      alsoKept: [],
+      dropped: [{ currency: 'USD' }]
+    },
+    searchQuery: { value: 'coffee', clauses: [], alsoKept: [], dropped: [] },
+    tags: { value: ['travel'], clauses: [], alsoKept: [], dropped: [] },
+    goalId: {
+      value: 'g1',
+      clauses: [{ field: 'goalId', op: '==', value: 'g1' }],
+      alsoKept: [],
+      dropped: [{ goalId: 'g2' }, { goalId: undefined }]
+    },
+    country: {
+      value: 'KR',
+      clauses: [{ field: 'location.country', op: '==', value: 'KR' }],
+      alsoKept: [],
+      dropped: [{ location: { name: 'Osaka', country: 'JP' } }, { location: { name: 'Seoul' } }, { location: undefined }]
+    }
+  };
+
+  const fields = Object.entries(FIELDS);
+  const shown = (row: Partial<Transaction>): string =>
+    JSON.stringify(row, (_key, value: unknown) => (value === undefined ? '(absent)' : value));
+
+  describe('matches a row exactly as the where clauses it builds', () => {
+    for (const [field, entry] of fields) {
+      const filters = { [field]: entry.value } as TransactionFilters;
+
+      if (entry.clauses.length > 0) {
+        it(`keeps and drops a row by ${field} as the clauses the query sends for it do`, () => {
+          expect(buildTransactionWhere(filters)).withContext('the clauses the query sends').toEqual([...entry.clauses]);
+          expect(matchesTransactionWhere(kept, filters)).withContext('a row the clauses keep').toBeTrue();
+          for (const change of entry.alsoKept) {
+            expect(matchesTransactionWhere({ ...kept, ...change }, filters))
+              .withContext(`a row the clauses keep: ${shown(change)}`)
+              .toBeTrue();
+          }
+          for (const change of entry.dropped) {
+            expect(matchesTransactionWhere({ ...kept, ...change }, filters))
+              .withContext(`a row the clauses drop: ${shown(change)}`)
+              .toBeFalse();
+          }
+        });
+      } else {
+        it(`keeps a row ${field} would drop, since the query leaves ${field} to the client and the count never applies it`, () => {
+          expect(buildTransactionWhere(filters)).withContext('the clauses the query sends').toBeUndefined();
+          expect(applyClientTransactionFilters([kept], filters)).withContext('the client pass, which drops the row').toEqual([]);
+          expect(matchesTransactionWhere(kept, filters)).withContext('the row, as the count holds it').toBeTrue();
+        });
+      }
+    }
+
+    it('names every clause the query sends with every field set, and keeps and drops each row the same', () => {
+      const filters = Object.fromEntries(fields.map(([field, entry]) => [field, entry.value])) as TransactionFilters;
+
+      expect(buildTransactionWhere(filters))
+        .withContext('the clauses the query sends, each named by a field above, none left out')
+        .toEqual(jasmine.arrayWithExactContents(fields.flatMap(([, entry]) => entry.clauses)));
+      expect(matchesTransactionWhere(kept, filters)).withContext('the row every clause keeps').toBeTrue();
+      for (const [field, entry] of fields) {
+        for (const change of entry.alsoKept) {
+          expect(matchesTransactionWhere({ ...kept, ...change }, filters))
+            .withContext(`${field}, a row every clause keeps: ${shown(change)}`)
+            .toBeTrue();
+        }
+        for (const change of entry.dropped) {
+          expect(matchesTransactionWhere({ ...kept, ...change }, filters))
+            .withContext(`${field}, a row its clause drops: ${shown(change)}`)
+            .toBeFalse();
+        }
+      }
+    });
+  });
+
+  it('holds no row under a clause op it does not read, so a waiting row stays in the count as every other tab counts it', () => {
+    const row: Transaction = { ...kept, tags: ['travel'] };
+    const keptByFirestore: readonly Clause[] = [
+      { field: 'amount', op: '<', value: 10 },
+      { field: 'amount', op: '>', value: 1 },
+      { field: 'type', op: '!=', value: 'income' },
+      { field: 'type', op: 'in', value: ['expense'] },
+      { field: 'type', op: 'not-in', value: ['income'] },
+      { field: 'tags', op: 'array-contains', value: 'travel' },
+      { field: 'tags', op: 'array-contains-any', value: ['travel', 'food'] }
+    ];
+
+    expect(matchesWhereClauses(row, [])).withContext('no clause, the row held').toBeTrue();
+    for (const clause of keptByFirestore) {
+      expect(matchesWhereClauses(row, [clause]))
+        .withContext(`${clause.field} ${clause.op} ${JSON.stringify(clause.value)}, which Firestore would keep the row under`)
+        .toBeFalse();
+    }
   });
 });
 

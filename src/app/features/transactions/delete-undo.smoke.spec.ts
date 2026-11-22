@@ -347,11 +347,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
         .withContext('its household copy, after Undo and a flush')
         .not.toBeNull();
 
-      // Deleted again, and made real at once: the row and its household
-      // copy go together, and the notice is taken down. The page hides the
-      // row until its delete is done and the loaded window no longer holds
-      // it, so once it hides nothing, the rows it shows are the window's
-      // own: the list has refreshed without the row, and the row stays gone.
       await deleteByKeyboard(ownId);
       await waitFor('the row gone again', () => !rowIds().includes(ownId), rows);
       await waitFor(

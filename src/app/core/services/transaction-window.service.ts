@@ -434,13 +434,6 @@ export class TransactionWindowService {
     throw lastError ?? new Error('superseded');
   }
 
-  // Read beside a page, in parallel, and set only in the step that publishes
-  // that page, under the same generation. The transactions page takes a
-  // deleted row off this count while the window still holds it, so the two
-  // must describe the same moment: a count that landed ahead of its page
-  // would already lack a row the window still shows, and if that page then
-  // failed, lack it until the next refresh. A failed count reads as null (no
-  // exact total) rather than failing the page.
   private readTotalCount(): Promise<CountRead> {
     const seq = ++this.countReads;
     const filters = this.filters();

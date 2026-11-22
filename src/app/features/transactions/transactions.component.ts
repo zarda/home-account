@@ -31,6 +31,7 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
+import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -55,10 +56,13 @@ export interface HeaderFigure {
 
 /** A row hidden after its delete was confirmed (see `hidden`). */
 interface HiddenRow {
-  /** Whether the delete has been carried out. */
-  readonly deleted: boolean;
-  /** The filters the row was listed and deleted under. */
-  readonly filters: TransactionFilters;
+  /** The row as the list showed it when its delete was confirmed. */
+  readonly row: Transaction;
+  /**
+   * `countReadsStarted()` once the delete was carried out, or null while it waits: a count read that
+   * carries a higher `seq` was started after the row left the server.
+   */
+  readonly settledAt: number | null;
 }
 
 @Component({
@@ -120,13 +124,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   readonly isMobileViewport = injectIsMobileViewport();
 
   /**
-   * Rows whose delete was confirmed, by id, hidden while the delete waits
-   * out its Undo window (PendingDeleteService) and after, with whether it has
-   * been carried out and the filters it was deleted under. The window still
-   * holds such a row until a refresh lands without it, and a refresh can fail
-   * without a word, so an id is let go only once its delete is done and the
-   * loaded window no longer holds it (or the page goes). The totals leave the
-   * same rows out.
+   * Rows whose delete was confirmed, by id, hidden while the delete waits out its Undo window
+   * (PendingDeleteService) and after, with the row and when its delete was carried out. A row whose
+   * delete is done stays until the published count was read after that delete and the loaded window
+   * no longer holds it, or the page goes: the window holds the row until a refresh lands without it,
+   * a refresh can fail without a word, and until then the count holds the row too. The first count
+   * started after a delete to land lets go of every such row the window lacks, so the map keeps no
+   * more than the rows the window holds and those deleted since a count last landed. The totals leave
+   * the same rows out.
    */
   private readonly hidden = signal<ReadonlyMap<string, HiddenRow>>(new Map());
 
@@ -163,22 +168,22 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   });
 
   /**
-   * How many hidden rows the server count still holds. The count lands with
-   * the page it was read beside (TransactionWindowService), so a row the
-   * window holds is one the count holds, before its delete and after it
-   * until a refresh lands. A row whose delete still waits is on the server
-   * whatever the window holds, so under the filters it was deleted under,
-   * whose rows it was listed among, it is counted even once a scroll has
-   * trimmed it from the window or a jump has re-seeded the window elsewhere.
+   * How many hidden rows the published server count holds, read from its basis
+   * (`TransactionWindowService.countBasis`) and never from the window, so a scroll page moves
+   * nothing. A row is counted when the filters that count was read under hold it
+   * (`matchesTransactionWhere`, the query's own clauses) and the read was started before the row left
+   * the server: its delete still waits, or the read was started no later than the delete was carried
+   * out. A read started while the delete was on its way may already lack the row; it is taken to hold
+   * it, which leaves the header one low until the next count lands.
    */
   private readonly hiddenCounted = computed(() => {
     const hidden = this.hidden();
-    if (hidden.size === 0) return 0;
-    const held = new Set(this.windowSource.window().map(row => row.id));
-    const filters = this.currentFilters();
+    const basis = this.windowSource.countBasis();
+    if (hidden.size === 0 || !basis) return 0;
     let counted = 0;
-    for (const [id, row] of hidden) {
-      if (held.has(id) || (!row.deleted && row.filters === filters)) counted++;
+    for (const { row, settledAt } of hidden.values()) {
+      if (settledAt !== null && basis.seq > settledAt) continue;
+      if (matchesTransactionWhere(row, basis.filters)) counted++;
     }
     return counted;
   });
@@ -304,13 +309,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       });
     });
 
-    // A hidden row is let go once its delete is done and the loaded window
-    // no longer holds it.
     effect(() => {
       const hidden = this.hidden();
-      if (hidden.size === 0) return;
+      const basis = this.windowSource.countBasis();
+      if (hidden.size === 0 || !basis) return;
       const held = new Set(this.windowSource.window().map(row => row.id));
-      const gone = [...hidden].filter(([id, { deleted }]) => deleted && !held.has(id)).map(([id]) => id);
+      const gone = [...hidden]
+        .filter(([id, { settledAt }]) => settledAt !== null && basis.seq > settledAt && !held.has(id))
+        .map(([id]) => id);
       if (gone.length > 0) untracked(() => this.unhide(...gone));
     });
 
@@ -566,16 +572,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * leaves the list, the count and the totals at once, and the delete itself
    * waits out its Undo window (PendingDeleteService): Undo only shows the row
    * again, since nothing was touched. Once the delete is carried out the row
-   * stays hidden until the window lets it go (see `hidden`); the
-   * lastMutation effect refreshes the window. A delete that fails brings the
-   * row back, which PendingDeleteService names in the error notice, and the
+   * stays hidden until a count read started after the delete has landed and
+   * the window no longer holds the row (see `hidden`); the lastMutation
+   * effect refreshes the window. A delete that fails brings the row back,
+   * which PendingDeleteService names in the error notice, and the
    * list, which hands focus on as a row leaves, is told it is back.
    */
   async onDeleteTransaction(
     transaction: Transaction,
     list: Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>
   ): Promise<void> {
-    this.hide(transaction.id);
+    this.hide(transaction);
     const outcome = await this.pendingDelete.defer(transaction);
     if (outcome === 'deleted') {
       this.markDeleted(transaction.id);
@@ -589,17 +596,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     else list.deleteUndone(transaction.id);
   }
 
-  private hide(id: string): void {
+  private hide(row: Transaction): void {
     const next = new Map(this.hidden());
-    next.set(id, { deleted: false, filters: this.currentFilters() });
+    next.set(row.id, { row, settledAt: null });
     this.setHidden(next);
   }
 
   private markDeleted(id: string): void {
-    const row = this.hidden().get(id);
-    if (!row) return;
+    const entry = this.hidden().get(id);
+    if (!entry) return;
     const next = new Map(this.hidden());
-    next.set(id, { ...row, deleted: true });
+    next.set(id, { ...entry, settledAt: this.windowSource.countReadsStarted() });
     this.setHidden(next);
   }
 

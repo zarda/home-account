@@ -62,6 +62,57 @@ export function buildTransactionWhere(
   return whereConditions.length > 0 ? whereConditions : undefined;
 }
 
+type WhereClause = NonNullable<QueryOptions['where']>[number];
+
+/**
+ * Whether the server count under `filters` holds `row`: every clause `buildTransactionWhere` sends,
+ * read on the row as Firestore reads it, so the query and this cannot drift apart. The filters the
+ * query leaves to the client (amounts, tags, search) are not read, since the count never applies
+ * them; under any of them the header counts the listed rows instead. A clause whose op is not read
+ * here holds no row, so such a row is left in the count, as the server and every other tab count it
+ * until its delete is made.
+ */
+export function matchesTransactionWhere(row: Transaction, filters: TransactionFilters): boolean {
+  return matchesWhereClauses(row, buildTransactionWhere(filters) ?? []);
+}
+
+/**
+ * Whether `row` holds every one of `clauses`, each read as `holdsClause` reads it. Every clause holds
+ * the row when there are none; a clause whose op is not read holds no row.
+ */
+export function matchesWhereClauses(row: Transaction, clauses: readonly WhereClause[]): boolean {
+  return clauses.every(clause => holdsClause(row, clause));
+}
+
+/**
+ * One clause on one row. `==` is strict equality; `>=` and `<=` compare Timestamps by seconds and then
+ * nanoseconds and, as Firestore's own range does, hold no row whose field is absent or of another type.
+ */
+function holdsClause(row: Transaction, clause: WhereClause): boolean {
+  const value = fieldOf(row, clause.field);
+  switch (clause.op) {
+    case '==':
+      return value === clause.value;
+    case '>=':
+    case '<=': {
+      if (!(value instanceof Timestamp) || !(clause.value instanceof Timestamp)) return false;
+      const order = value.seconds - clause.value.seconds || value.nanoseconds - clause.value.nanoseconds;
+      return clause.op === '>=' ? order >= 0 : order <= 0;
+    }
+    default:
+      return false;
+  }
+}
+
+/** A row's field by the clause's path, a dotted one reading inside a map, as Firestore addresses it. */
+function fieldOf(row: Transaction, path: string): unknown {
+  let held: unknown = row;
+  for (const key of path.split('.')) {
+    held = held !== null && typeof held === 'object' ? (held as Record<string, unknown>)[key] : undefined;
+  }
+  return held;
+}
+
 // Cross-field data the search needs but a Transaction row doesn't carry.
 export interface ClientFilterContext {
   // categoryId -> display name as the user currently sees it (translated).

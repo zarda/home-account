@@ -17,7 +17,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
-import { TransactionWindowService } from '../../core/services/transaction-window.service';
+import { CountBasis, TransactionWindowService } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
@@ -54,6 +54,8 @@ function createMockWindowSource() {
     reachedStart: signal(true),
     reachedEnd: signal(true),
     totalCount: signal<number | null>(null),
+    countBasis: signal<CountBasis | null>(null),
+    countReadsStarted: jasmine.createSpy('countReadsStarted').and.returnValue(0),
     resetSeq: signal(0),
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
@@ -749,11 +751,22 @@ describe('TransactionsComponent', () => {
 
     const listed = (): string[] => component.transactions().map(row => row.id);
 
+    /** The count reads the window has started, which `countReadsStarted()` answers. */
+    let reads: number;
+
+    /** A count read started and landed: its total and the filters it read under, published together. */
+    function counted(total: number, filters: TransactionFilters = {}): void {
+      windowSource.totalCount.set(total);
+      windowSource.countBasis.set({ seq: ++reads, filters });
+    }
+
     beforeEach(() => {
       list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+      reads = 0;
+      windowSource.countReadsStarted.and.callFake(() => reads);
       fixture = build();
       component = fixture.componentInstance;
-      windowSource.totalCount.set(3);
+      counted(3);
       load([coffee, rent, tea]);
     });
 
@@ -824,13 +837,13 @@ describe('TransactionsComponent', () => {
 
       // Another filter, whose rows and server count do not hold the row.
       component.onFiltersChanged({ type: 'income' });
-      windowSource.totalCount.set(2);
+      counted(2, { type: 'income' });
       load([coffee, tea]);
       expect(component.transactionCount()).withContext('a server count that never held it').toBe('2');
 
       // And back.
       component.onFiltersChanged({});
-      windowSource.totalCount.set(3);
+      counted(3);
       load([coffee, rent, tea]);
       expect(listed()).toEqual(['coffee', 'tea']);
       expect([...periodTotals.exclude()]).toEqual(['rent']);
@@ -856,7 +869,7 @@ describe('TransactionsComponent', () => {
       expect([...periodTotals.exclude()]).toEqual(['rent']);
 
       // The next refresh lands without it.
-      windowSource.totalCount.set(2);
+      counted(2);
       load([coffee, tea]);
       expect(periodTotals.exclude().size).withContext('the rows the totals leave out').toBe(0);
       expect(component.transactionCount()).toBe('2');
@@ -864,6 +877,41 @@ describe('TransactionsComponent', () => {
       // Nothing hides it any more: a window holding it again would list it.
       load([coffee, rent, tea]);
       expect(listed()).toEqual(['coffee', 'rent', 'tea']);
+    }));
+
+    it('counts a waiting row out of a new filter that holds it beyond the first page', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+
+      const expenses: TransactionFilters = { type: 'expense' };
+      component.onFiltersChanged(expenses);
+      counted(3, expenses);
+      windowSource.reachedEnd.set(false);
+      load([coffee, tea]);
+      expect(component.transactionCount())
+        .withContext('a count under the new filter, which holds the waiting row past its first page')
+        .toBe('2');
+
+      tick(UNDO_WINDOW_MS);
+    }));
+
+    it('does not count a settled row back in before a count read after its delete lands', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      load([coffee, tea]);
+      expect(component.transactionCount()).withContext('a scroll trimmed the row while its delete waits').toBe('2');
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+      fixture.detectChanges();
+      expect(transactionService.deleteTransaction).toHaveBeenCalledOnceWith('rent');
+      expect(component.transactionCount())
+        .withContext('its delete made, under the one count landed, read before it')
+        .toBe('2');
+      expect([...periodTotals.exclude()]).withContext('the rows the totals leave out').toEqual(['rent']);
+
+      counted(2);
+      fixture.detectChanges();
+      expect(component.transactionCount()).withContext('a count read after its delete').toBe('2');
+      expect(periodTotals.exclude().size).withContext('the row, let go').toBe(0);
     }));
 
     it('is made real at once when the page goes', fakeAsync(() => {
