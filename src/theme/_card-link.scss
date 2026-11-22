@@ -1,0 +1,23 @@
+@mixin view-all-link {
+  .view-all-link {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-accent);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .view-all-link:hover {
+    color: color-mix(in srgb, var(--color-accent) 75%, var(--text-primary));
+  }
+
+  .view-all-icon {
+    font-size: var(--text-lg);
+    width: 1em;
+    height: 1em;
+  }
+}

@@ -1,3 +1,5 @@
+@use 'card-link';
+
 // Manage and the card's menu stay one line together, and drop below the
 // title when the rail is too narrow for both on one row (about 229 px at
 // 1024).
@@ -23,20 +25,12 @@ mat-card-header {
 .header-actions {
   display: flex;
   align-items: center;
+  gap: 4px;
   margin-inline-start: auto;
   white-space: nowrap;
 }
 
-// The Manage link's arrow, a size under Material's button icon. The
-// attribute selector outranks Material's own `.mat-mdc-button > .mat-icon`,
-// which sets the size and box this replaces; a type utility would also bring
-// a line height taller than the font size and drop the glyph low.
-a[mat-button] > mat-icon {
-  font-size: var(--text-base);
-  width: 1em;
-  height: 1em;
-  line-height: 1;
-}
+@include card-link.view-all-link;
 
 .budget-item {
   @apply p-2.5 rounded-lg;

@@ -1,3 +1,5 @@
+@use 'card-link';
+
 // Card chrome is the dashboard's shared card anatomy, matched to
 // recent-transactions so the two cards sit side by side without drifting.
 .card {
@@ -40,30 +42,11 @@
 
 // A 40px target, the floor every target in the app keeps: its words are a
 // 21px line, and the link was no taller.
-.view-all-link {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 40px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-accent);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
 
 // Toward the text colour, so the hover reads stronger in either theme:
 // darker in light, lighter in dark. --color-accent-light, the lighter step,
 // is under 3:1 on the light card.
-.view-all-link:hover {
-  color: color-mix(in srgb, var(--color-accent) 75%, var(--text-primary));
-}
-
-.view-all-icon {
-  font-size: var(--text-lg);
-  width: 1em;
-  height: 1em;
-}
+@include card-link.view-all-link;
 
 .card-content {
   padding: 0;

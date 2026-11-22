@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Budget, Category } from '../../../models';
 import { getBudgetAlertSeverity } from '../../../core/utils/budget-alert.utils';
@@ -19,7 +18,6 @@ import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
     RouterLink,
     MatCardModule,
     MatIconModule,
-    MatButtonModule,
     MatProgressBarModule,
     TranslatePipe,
     CategoryGlyphPipe
