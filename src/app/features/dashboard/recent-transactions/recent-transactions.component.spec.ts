@@ -19,6 +19,7 @@ import {
   accessibleName,
   catalogTranslator,
   createUser,
+  expectOneRule,
   headingOutline,
   holdsShownWords,
   hoverValue,
@@ -28,8 +29,11 @@ import {
   paintedColor,
   provideNoMotion,
   ratio,
+  rulesUnder,
+  styleRules,
   textLines,
   tokenValue,
+  underRule,
   withTheme,
 } from '../../../core/services/testing';
 import { parseDayKey } from '../../../core/utils/transaction-date.utils';
@@ -257,6 +261,26 @@ describe('RecentTransactionsComponent', () => {
     expect(iconBox(glyph))
       .withContext('its glyph, one em of --text-lg, its box and line box the same')
       .toEqual(iconSquare('--text-lg'));
+  });
+
+  it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-lg', async () => {
+    const header = fixture.nativeElement.querySelector('.card-header') as HTMLElement;
+    const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
+    expect(getComputedStyle(header).padding).withContext('header').toBe('16px 16px 12px');
+    expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+
+    const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+    const rules = styleRules().map(({ rule }) => rule);
+    const base = rules.findIndex(rule => rule.selectorText === `.card-header[${scope}]` && rule.parentRule === null);
+    expect(base).withContext("the header's base rule").toBeGreaterThan(-1);
+    const phone = rulesUnder('max-width: 480px', selector => selector === `.card-header[${scope}]`);
+    expectOneRule(phone);
+    expect(rules.indexOf(phone[0]))
+      .withContext("the header's rule at 480px and under after its base rule, which it ties, so it wins there")
+      .toBeGreaterThan(base);
+    await underRule(phone[0], [header], "the header's rule at 480px and under", () => {
+      expect(getComputedStyle(header).padding).withContext('header at 480px and under').toBe('14px 14px 10px');
+    });
   });
 
   /**
