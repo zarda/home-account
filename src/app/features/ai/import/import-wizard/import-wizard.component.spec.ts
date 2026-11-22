@@ -4635,25 +4635,6 @@ describe('ImportWizardComponent', () => {
           .toBe('import.imageKindQuestion');
       });
 
-      // axe leaves the chips unscored (see the contrast case below), so they
-      // are measured here as painted. Each label is read in the token Material
-      // gives it and on what is painted behind it: the selected chip's on its
-      // own fill, --mat-sys-secondary-container, the other's on the page,
-      // through a body Material leaves clear; the selected chip's checkmark, a
-      // graphic, at 3:1. A click on the other chip flips the selection, and all
-      // of it is read again, at rest. The click also focuses that chip, and a
-      // focused chip paints a state layer over its fill: a sibling of the
-      // label, which the walk does not see. It brings the selected label to
-      // about 6.0:1 in light and 5.4:1 in dark, still AA, worked by hand and
-      // not pinned. So focus is let go before the second reading, and each
-      // reading first holds that layer clear. High contrast leaves
-      // --mat-sys-* alone (styles.scss's .high-contrast bumps only the app's
-      // own border tokens and its secondary, muted and disabled text), so its
-      // two palettes paint the chips as plain and dark do; they are measured
-      // all the same, in case that changes. A pin. Mutation: the selected chip's
-      // --mat-chip-selected-label-text-color set to
-      // var(--mat-sys-secondary-container), its own fill, which fails the
-      // selected label in every palette (1:1 on the fill).
       it('reads each receipt-or-statement chip\'s label at AA and the checkmark at 3:1 in the four palettes, in both states', async () => {
         // The listbox writes its value to the chips in a microtask once its
         // content is in.
@@ -4673,8 +4654,6 @@ describe('ImportWizardComponent', () => {
           expect(other.classList).withContext(`${state}: the other is not`).not.toContain('mdc-evolution-chip--selected');
           const [pickedLabel, otherLabel] = [label(picked), label(other)];
           const overlay = picked.querySelector('.mat-mdc-chip-focus-overlay');
-          // This is the chips' only contrast reading, so a part that stops
-          // matching fails here rather than skipping every palette.
           expect(pickedLabel).withContext(`${state}: the selected chip's label`).not.toBeNull();
           expect(otherLabel).withContext(`${state}: the other chip's label`).not.toBeNull();
           expect(overlay).withContext(`${state}: the selected chip's focus overlay`).not.toBeNull();
@@ -4713,6 +4692,70 @@ describe('ImportWizardComponent', () => {
         realFixture.detectChanges();
         expect(statement.classList).withContext('focus has left the picked chip').not.toContain('cdk-focused');
         measure(statement, receipt, 'statement picked');
+      });
+
+      it('reads a focused receipt-or-statement chip\'s label at AA with its state layer over the fill, picked or not, in the four palettes', async () => {
+        await Promise.resolve();
+        realFixture.detectChanges();
+        const listbox = uploadStep()?.querySelector('mat-chip-listbox');
+        const chips = [...(listbox?.querySelectorAll<HTMLElement>('mat-chip-option') ?? [])];
+        const label = (chip: HTMLElement) => chip.querySelector<HTMLElement>('.mdc-evolution-chip__text-label');
+        expect(chips.map(chip => label(chip)?.textContent?.trim()))
+          .withContext('the two chips, receipt first')
+          .toEqual(['import.imageKindReceipt', 'import.imageKindStatement']);
+        const [receipt, statement] = chips;
+        if (!receipt || !statement) return;
+
+        const readFocused = async (chip: HTMLElement, picked: boolean, state: string) => {
+          const action = chip.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary');
+          const chipLabel = label(chip);
+          const layer = chip.querySelector('.mat-mdc-chip-focus-overlay');
+          expect(action).withContext(`${state}: the chip's primary action`).not.toBeNull();
+          expect(chipLabel).withContext(`${state}: the chip's label`).not.toBeNull();
+          expect(layer).withContext(`${state}: the chip's focus state layer`).not.toBeNull();
+          if (!action || !chipLabel || !layer) return;
+          action.focus();
+          realFixture.detectChanges();
+          settleAnimations(document);
+          expect(chip.classList).withContext(`${state}: the chip holds focus`).toContain('cdk-focused');
+          expect(chip.classList.contains('mdc-evolution-chip--selected'))
+            .withContext(`${state}: the chip is ${picked ? '' : 'not '}picked`)
+            .toBe(picked);
+          for (const { name, classes } of PALETTES) {
+            await inPalette(classes, async () => {
+              const where = `${name}, ${state}`;
+              settleAnimations(document);
+              const painted = getComputedStyle(layer);
+              expect(painted.opacity)
+                .withContext(`${where}: the state layer at Material's --mat-sys-focus-state-layer-opacity`)
+                .toBe('0.12');
+              const { rgb: [r, g, b], alpha } = channels(painted.backgroundColor);
+              const over = `background-color: rgb(${r} ${g} ${b} / ${alpha * Number(painted.opacity)})`;
+              await withInlineStyle([chipLabel], over, () => {
+                expectPainted(
+                  chipLabel,
+                  picked ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface-variant',
+                  `${where}: the label with the state layer over ${picked ? 'the chip\'s fill' : 'the page'}`
+                );
+              });
+            });
+          }
+        };
+
+        const held = document.activeElement;
+        try {
+          await readFocused(receipt, true, 'receipt picked, receipt focused');
+          await readFocused(statement, false, 'receipt picked, statement focused');
+          statement.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary')?.click();
+          realFixture.detectChanges();
+          expect(realFixture.componentInstance.imageKind()).withContext('the click picked statement').toBe('statement');
+          await readFocused(statement, true, 'statement picked, statement focused');
+          await readFocused(receipt, false, 'statement picked, receipt focused');
+        } finally {
+          (document.activeElement as HTMLElement | null)?.blur();
+          if (held instanceof HTMLElement && held !== document.body) held.focus();
+          realFixture.detectChanges();
+        }
       });
 
       for (const scheme of AUDIT_SCHEMES) {
