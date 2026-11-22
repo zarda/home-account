@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular/core';
 import { LoginComponent } from './login.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
@@ -343,6 +344,48 @@ describe('LoginComponent', () => {
       };
       expectLogoFirst("Karma's sheet order");
       inTheAppSheetOrder(() => expectLogoFirst("the app's sheet order"));
+    });
+
+    it("sets its title in the size and weight of every page's title, at text sizes 1 and 1.3, in both sheet orders", () => {
+      const heading = title();
+      expect(heading).withContext('the card title').toBeTruthy();
+      if (!heading) return;
+
+      const hostElement = document.createElement('div');
+      document.body.appendChild(hostElement);
+      const pageHeader = createComponent(PageHeaderComponent, {
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+        hostElement,
+      });
+      pageHeader.setInput('titleKey', 'app.title');
+      pageHeader.changeDetectorRef.detectChanges();
+      const pageTitle = hostElement.querySelector('.page-title') as HTMLElement;
+      const type = (el: Element) => ({ fontSize: getComputedStyle(el).fontSize, fontWeight: getComputedStyle(el).fontWeight });
+      const root = document.documentElement;
+      const scaleBefore = root.style.getPropertyValue('--app-font-scale');
+      try {
+        root.style.removeProperty('--app-font-scale');
+        const pageAtOne = parseFloat(type(pageTitle).fontSize);
+        for (const scale of ['1', '1.3']) {
+          root.style.setProperty('--app-font-scale', scale);
+          expect(parseFloat(type(pageTitle).fontSize))
+            .withContext(`text size ${scale}: the page header's h1 grows with the text size`)
+            .toBeCloseTo(pageAtOne * Number(scale), 1);
+          expect(type(heading))
+            .withContext(`text size ${scale}, Karma's sheet order: the sign-in title beside the page header's h1`)
+            .toEqual(type(pageTitle));
+          inTheAppSheetOrder(() =>
+            expect(type(heading))
+              .withContext(`text size ${scale}, the app's sheet order: the sign-in title beside the page header's h1`)
+              .toEqual(type(pageTitle))
+          );
+        }
+      } finally {
+        if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+        else root.style.removeProperty('--app-font-scale');
+        pageHeader.destroy();
+        hostElement.remove();
+      }
     });
   });
 
