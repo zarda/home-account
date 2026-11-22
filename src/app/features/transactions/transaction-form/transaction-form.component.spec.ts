@@ -70,8 +70,10 @@ import {
   createTranslationStub,
   eachOptionState,
   echoKey,
+  expectTapsWithin,
   holdsShownWords,
   hoverValue,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   placeholderWidthPx,
@@ -3753,6 +3755,27 @@ describe('TransactionFormComponent, through its own template', () => {
         ]);
       });
     }
+  });
+
+  describe("where a tap on an offer's dismiss lands", () => {
+    keepThePageWhereFound();
+
+    it('takes a tap 20px from the centre of each 32px suggestion dismiss, both offers shown', () => {
+      render();
+      component.suggestedCurrency.set({ code: 'EUR', reason: 'receipt' } as never);
+      component.suggestedCoordinates.set({ lat: 3, lng: 4 });
+      fixture.detectChanges();
+
+      const dismissals = Array.from(el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss'));
+      expect(dismissals.length).withContext('both offers shown').toBe(2);
+      for (const dismiss of dismissals) {
+        const box = dismiss.getBoundingClientRect();
+        const label = dismiss.getAttribute('aria-label');
+        expect(box.width).withContext(`${label}: its box's width`).toBeCloseTo(32, 0);
+        expect(box.height).withContext(`${label}: its box's height`).toBeCloseTo(32, 0);
+        expectTapsWithin(dismiss, 40);
+      }
+    });
   });
 
   it('withdraws the category chip when the type moves to a side its category does not fit', () => {

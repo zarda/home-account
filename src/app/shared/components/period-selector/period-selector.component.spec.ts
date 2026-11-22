@@ -14,7 +14,9 @@ import {
   accessibleName,
   catalogTranslator,
   expectIndicatorInEveryPalette,
+  expectTapsWithin,
   holdsShownWords,
+  keepThePageWhereFound,
   pressKey,
   provideNoMotion,
 } from '../../../core/services/testing';
@@ -228,6 +230,25 @@ describe('PeriodSelectorComponent', () => {
 
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
         expect(document.activeElement).withContext('focus, on the calendar button still').toBe(calendar);
+      });
+    });
+
+    describe('where a tap on it lands', () => {
+      keepThePageWhereFound();
+
+      it("the chip's clear, a 24px box, takes a tap 20px from its centre each way, in a phone page's 16px gutter", () => {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.padding = '16px';
+        component.onMonthSelected(new Date(2026, 9, 15), fakePicker);
+        fixture.detectChanges();
+
+        const clear = host.querySelector<HTMLElement>('.period-chip .clear-btn');
+        expect(clear).withContext("the chip's clear").not.toBeNull();
+        if (!clear) return;
+        const box = clear.getBoundingClientRect();
+        expect(box.width).withContext("the clear's box's width").toBeCloseTo(24, 0);
+        expect(box.height).withContext("the clear's box's height").toBeCloseTo(24, 0);
+        expectTapsWithin(clear, 40);
       });
     });
   });

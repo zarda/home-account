@@ -39,9 +39,11 @@ import {
   createTranslationStub,
   createUser,
   echoTranslation,
+  expectTapsWithin,
   headingOutline,
   holdsShownWords,
   hoverValue,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   pressKey,
@@ -1889,6 +1891,21 @@ describe('TransactionListComponent desktop hit boxes', () => {
     const hit = hitBox(button);
     expect(hit.width).withContext('action button hit area width').toBeGreaterThanOrEqual(40);
     expect(hit.height).withContext('action button hit area height').toBeGreaterThanOrEqual(40);
+  });
+
+  describe('where a tap on the row actions trigger lands', () => {
+    keepThePageWhereFound();
+
+    it("takes a tap 20px from the row actions trigger's centre each way, its box 32, in the page's 24px gutter", () => {
+      host.style.padding = '24px';
+      const button = host.querySelector<HTMLElement>('.action-btn');
+      expect(button).withContext('the first row actions trigger').not.toBeNull();
+      if (!button) return;
+      const box = button.getBoundingClientRect();
+      expect(box.width).withContext("the trigger's box's width").toBeCloseTo(32, 0);
+      expect(box.height).withContext("the trigger's box's height").toBeCloseTo(32, 0);
+      expectTapsWithin(button, 40);
+    });
   });
 });
 
