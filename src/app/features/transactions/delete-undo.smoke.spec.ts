@@ -39,6 +39,10 @@ import {
   addDoc,
   doc,
   setDoc,
+  getCountFromServer,
+  query,
+  where,
+  writeBatch,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -53,11 +57,14 @@ import { HouseholdService } from '../../core/services/household.service';
 import { LedgerShareService } from '../../core/services/ledger-share.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
+import { BATCH_SIZE, MAX_WINDOW, TransactionWindowService } from '../../core/services/transaction-window.service';
+import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { ledgerCopyPath } from '../../models/household-ledger.model';
 import {
   MockAuthService,
   createMockUser,
   getDocumentAsOwner,
+  listDocumentIdsAsOwner,
   pressKey,
   provideNoMotion
 } from '../../core/services/testing';
@@ -170,6 +177,176 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     yes.focus();
     press(yes, 'Enter');
     await waitFor('the confirm, closed', () => !document.querySelector('mat-dialog-container'));
+  }
+
+  /** A row a case seeds: its type and category, and how many minutes before the seed it is dated. */
+  interface SeedRow {
+    readonly type: 'expense' | 'income';
+    readonly categoryId: string;
+    readonly minutesAgo: number;
+    readonly description: string;
+  }
+
+  /**
+   * Brings a client of the case's own online against the emulators, signed in anonymously, and sets
+   * the TestBed up as the first case does: the real routes, the app's own dialogs, and the mock user's
+   * id the emulator uid, so users/{uid}/… reads pass the isOwner rules. The module is kept alive after
+   * the case, since a Firestore timer that fires into a torn-down injector crashes with NG0205;
+   * afterEach makes any waiting delete real and deletes the client.
+   */
+  async function bringOnline(name: string): Promise<{ firestore: Firestore; uid: string }> {
+    const app = initializeApp(
+      {
+        apiKey: 'fake-api-key',
+        projectId: 'demo-home-account',
+        storageBucket: 'demo-home-account.appspot.com'
+      },
+      `${name}-${Date.now()}`
+    );
+    caseApp = app;
+    const auth = getAuth(app);
+    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
+    const firestore = getFirestore(app);
+    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    const storage = getStorage(app);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    const uid = (await signInAnonymously(auth)).user.uid;
+
+    const mockAuth = new MockAuthService();
+    mockAuth.setMockUser(createMockUser(uid));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideNoMotion(),
+        provideHttpClient(),
+        provideAppDatepicker(),
+        provideAppCharts(),
+        provideAppDialogs(),
+        { provide: Firestore, useValue: firestore },
+        { provide: Auth, useValue: auth },
+        { provide: Storage, useValue: storage },
+        { provide: AuthService, useValue: mockAuth }
+      ],
+      teardown: { destroyAfterEach: false }
+    });
+    pendingDelete = TestBed.inject(PendingDeleteService);
+    return { firestore, uid };
+  }
+
+  /** Adds a category of `type` named `name` to the account, with the fields the first case's category has. */
+  async function addCategory(
+    firestore: Firestore,
+    uid: string,
+    name: string,
+    type: 'expense' | 'income',
+    order: number
+  ): Promise<string> {
+    return (
+      await addDoc(collection(firestore, `users/${uid}/categories`), {
+        userId: uid,
+        name,
+        icon: 'sell',
+        color: '#FF9800',
+        type,
+        order,
+        isActive: true,
+        isDefault: false
+      })
+    ).id;
+  }
+
+  /**
+   * Writes `rows` to the account in one commit, each shaped as TransactionService.addTransaction
+   * writes a row, and hands back their ids in the order given.
+   */
+  async function seedRows(firestore: Firestore, uid: string, rows: readonly SeedRow[]): Promise<string[]> {
+    const now = Timestamp.now();
+    const batch = writeBatch(firestore);
+    const ids = rows.map(row => {
+      const ref = doc(collection(firestore, `users/${uid}/transactions`));
+      batch.set(ref, {
+        userId: uid,
+        type: row.type,
+        categoryId: row.categoryId,
+        date: Timestamp.fromMillis(now.toMillis() - row.minutesAgo * 60_000),
+        createdAt: now,
+        updatedAt: now,
+        isRecurring: false,
+        amount: 6.4,
+        currency: 'USD',
+        amountInBaseCurrency: 6.4,
+        exchangeRate: 1,
+        description: row.description
+      });
+      return ref.id;
+    });
+    await batch.commit();
+    return ids;
+  }
+
+  /** The header's count as the page shows it, brackets and all, e.g. "(59)". */
+  function headerCount(): string {
+    return document.querySelector('app-transactions .transaction-count')?.textContent?.trim() ?? '';
+  }
+
+  /** The window the page reads its rows and its count from, which TransactionsComponent provides itself. */
+  function pageWindow(page: RouterTestingHarness): TransactionWindowService {
+    return page.fixture.debugElement.query(By.css('app-transactions')).injector.get(TransactionWindowService);
+  }
+
+  /** The ids the page hides: its own PeriodTotalsService's exclude set, which the page keeps to them. */
+  function pageHidden(page: RouterTestingHarness): PeriodTotalsService['exclude'] {
+    return page.fixture.debugElement.query(By.css('app-transactions')).injector.get(PeriodTotalsService).exclude;
+  }
+
+  /**
+   * Picks `option` in the filter panel's select labelled `label` by pointer, as a reader does: the
+   * panel's toggle opens the panel when it is shut, the select's trigger opens its options, and the
+   * option is clicked. Resolves once the options have closed.
+   */
+  async function choose(label: 'transactions.type' | 'transactions.category', option: string): Promise<void> {
+    const field = (): Element | undefined =>
+      Array.from(document.querySelectorAll('app-transaction-filters .filter-grid mat-form-field')).find(
+        candidate => candidate.querySelector('mat-label')?.textContent?.trim() === label
+      );
+    if (!field()) {
+      document.querySelector<HTMLElement>('app-transaction-filters .filter-toggle')?.click();
+      await waitFor(`the filter panel with its ${label} select`, () => !!field());
+    }
+    const trigger = field()?.querySelector<HTMLElement>('.mat-mdc-select-trigger');
+    if (!trigger) throw new Error(`No ${label} select in the filter panel`);
+    trigger.click();
+    const named = (): HTMLElement | undefined =>
+      Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option')).find(
+        candidate => candidate.textContent?.trim() === option
+      );
+    await waitFor(`the ${label} option ${option}`, () => !!named(), () =>
+      `options ${JSON.stringify(Array.from(document.querySelectorAll('.mat-mdc-select-panel mat-option'), o => o.textContent?.trim()))}`
+    );
+    named()!.click();
+    await waitFor(`the ${label} options, closed`, () => !document.querySelector('.mat-mdc-select-panel mat-option'));
+  }
+
+  /**
+   * Reads the header's count on every animation frame until the function handed back is called or
+   * the case's page goes, the page brought up to date in each frame first, so a figure the header
+   * shows for a single frame is among those read. The function hands back what was read, in order.
+   */
+  function sampleHeaderEachFrame(): () => string[] {
+    const samples: string[] = [];
+    const page = harness;
+    let sampling = true;
+    const frame = (): void => {
+      if (!sampling || harness !== page) return;
+      page?.detectChanges();
+      samples.push(headerCount());
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    return () => {
+      sampling = false;
+      return samples;
+    };
   }
 
   afterEach(async () => {
@@ -369,6 +546,202 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
         () => `hidden ${JSON.stringify([...hidden()])}`
       );
       expect(rowIds()).withContext('the rows of the refreshed window').toEqual([newerId, olderId]);
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    'header equals the filtered server count less the waiting row after a filter change inside the window',
+    async () => {
+      const { firestore, uid } = await bringOnline('delete-undo-filter-count');
+      const coffee = await addCategory(firestore, uid, 'Coffee', 'expense', 0);
+      const bakery = await addCategory(firestore, uid, 'Bakery', 'expense', 1);
+      const salary = await addCategory(firestore, uid, 'Salary', 'income', 2);
+      const newerExpenses = Array.from({ length: 55 }, (_, i): SeedRow => ({
+        type: 'expense',
+        categoryId: coffee,
+        minutesAgo: i + 1,
+        description: `Blue Bottle Coffee ${i}`
+      }));
+      const incomes = Array.from({ length: 3 }, (_, i): SeedRow => ({
+        type: 'income',
+        categoryId: salary,
+        minutesAgo: 60 + i,
+        description: `Salary ${i}`
+      }));
+      const [ownId, olderBakeryId] = await seedRows(firestore, uid, [
+        { type: 'expense', categoryId: bakery, minutesAgo: 100, description: 'Corner Bakery' },
+        { type: 'expense', categoryId: bakery, minutesAgo: 101, description: 'Tokyo Bakery' },
+        ...newerExpenses,
+        ...incomes
+      ]);
+      const transactionsPath = `users/${uid}/transactions`;
+      expect((await listDocumentIdsAsOwner(transactionsPath)).length).withContext('the rows seeded').toBe(60);
+
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const source = pageWindow(routed);
+      const rows = (): string => `rows ${JSON.stringify(rowIds())}, header ${headerCount()}`;
+      await waitFor('the 60 rows counted', () => headerCount() === '(60)', rows, 15000);
+
+      await choose('transactions.type', 'common.expense');
+      await choose('transactions.category', 'Bakery');
+      await waitFor(
+        'the two bakery rows, newest first, and counted',
+        () => rowIds().join() === [ownId, olderBakeryId].join() && headerCount() === '(2)' && !!menuButton(ownId),
+        rows
+      );
+
+      await deleteByKeyboard(ownId);
+      await waitFor('the row gone, and the header one lower', () => !rowIds().includes(ownId) && headerCount() === '(1)', rows);
+
+      const readsBefore = source.countReadsStarted();
+      await choose('transactions.category', 'transactions.all');
+      await waitFor(
+        'the count read for every expense row, started by the change, landed',
+        () => (source.countBasis()?.seq ?? 0) > readsBefore && !source.countBasis()?.filters.categoryId,
+        () => `basis ${JSON.stringify(source.countBasis())}`
+      );
+      routed.detectChanges();
+      const shown = headerCount();
+      const counted = source.countBasis()?.filters;
+      const windowRows = source.window();
+      const filtered = (
+        await getCountFromServer(query(collection(firestore, transactionsPath), where('type', '==', 'expense')))
+      ).data().count;
+      const stored = await listDocumentIdsAsOwner(transactionsPath);
+
+      expect(counted).withContext('the filters the count was read under').toEqual({ type: 'expense' });
+      expect(windowRows.length).withContext('the rows of the first page, all the window holds').toBe(50);
+      expect(windowRows.some(row => row.id === ownId))
+        .withContext('the waiting row, beyond the first page under every expense row')
+        .toBeFalse();
+      expect(stored).withContext('the waiting row, still stored once the header was read').toContain(ownId);
+      expect(filtered).withContext('the expense rows the server counts, the waiting row among them').toBe(57);
+      expect(shown)
+        .withContext(`the header, against the ${filtered} expense rows the server counts with the delete still waiting`)
+        .toBe(`(${filtered - 1})`);
+      expect(undoButton()).withContext("the waiting delete's Undo, still offered").not.toBeNull();
+
+      const returned = windowRows[0];
+      expect(matchesTransactionWhere(returned, { startDate: returned.date.toDate(), endDate: returned.date.toDate() }))
+        .withContext("a row the SDK returned, under the date clauses of a range from its own moment to that day's end")
+        .toBeTrue();
+      expect(matchesTransactionWhere(returned, { startDate: new Date(returned.date.toMillis() + 1) }))
+        .withContext('the same row, under a range that starts a millisecond after it')
+        .toBeFalse();
+
+      const readsBeforeIncome = source.countReadsStarted();
+      await choose('transactions.type', 'common.income');
+      await waitFor(
+        'the count read for every income row, started by the change, landed',
+        () => (source.countBasis()?.seq ?? 0) > readsBeforeIncome && source.countBasis()?.filters.type === 'income',
+        () => `basis ${JSON.stringify(source.countBasis())}`
+      );
+      routed.detectChanges();
+      const shownIncome = headerCount();
+      const countedIncome = source.countBasis()?.filters;
+      const incomeCount = (
+        await getCountFromServer(query(collection(firestore, transactionsPath), where('type', '==', 'income')))
+      ).data().count;
+      const storedAfterIncome = await listDocumentIdsAsOwner(transactionsPath);
+
+      expect(countedIncome).withContext('the filters the income count was read under').toEqual({ type: 'income' });
+      expect(storedAfterIncome)
+        .withContext('the waiting row, still stored once the income header was read')
+        .toContain(ownId);
+      expect(incomeCount).withContext('the income rows the server counts, the waiting expense row not among them').toBe(3);
+      expect(shownIncome)
+        .withContext(`the header, against the ${incomeCount} income rows the server counts: nothing taken off for a waiting row they lack`)
+        .toBe(`(${incomeCount})`);
+      expect(undoButton()).withContext("the waiting delete's Undo, still offered after the income count").not.toBeNull();
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "holds the header steady from confirm through the delete's refresh, with the row trimmed by a scroll",
+    async () => {
+      const { firestore, uid } = await bringOnline('delete-undo-trimmed-count');
+      const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
+      const seeded = MAX_WINDOW + BATCH_SIZE + 5;
+      const ids = await seedRows(
+        firestore,
+        uid,
+        Array.from({ length: seeded }, (_, i): SeedRow => ({
+          type: 'expense',
+          categoryId: groceries,
+          minutesAgo: i + 1,
+          description: `Blue Bottle Coffee ${i}`
+        }))
+      );
+      const ownId = ids[1];
+      const transactionsPath = `users/${uid}/transactions`;
+      const rowPath = `${transactionsPath}/${ownId}`;
+
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const source = pageWindow(routed);
+      const hidden = pageHidden(routed);
+      const state = (): string =>
+        `header ${headerCount()}, window of ${source.window().length} from ${source.window()[0]?.id}, ` +
+        `basis ${JSON.stringify(source.countBasis()?.seq)}, hidden ${JSON.stringify([...hidden()])}`;
+      await waitFor(
+        `the ${seeded} rows counted, the row listed`,
+        () => headerCount() === `(${seeded})` && !!menuButton(ownId),
+        state,
+        15000
+      );
+
+      await deleteByKeyboard(ownId);
+      await waitFor(
+        'the row gone, and the header one lower',
+        () => !rowIds().includes(ownId) && headerCount() === `(${seeded - 1})`,
+        state
+      );
+      const stop = sampleHeaderEachFrame();
+      const basis = source.countBasis();
+      expect(basis).withContext('the basis of the count the header shows').not.toBeNull();
+
+      const container = document.querySelector<HTMLElement>('.main-container');
+      if (!container) throw new Error('No .main-container to scroll');
+      await waitFor(
+        'the waiting row trimmed from the window by scrolling to the end of the list',
+        () => {
+          container.scrollTop = container.scrollHeight;
+          return !source.window().some(row => row.id === ownId);
+        },
+        state,
+        15000
+      );
+      expect(source.countBasis()).withContext('the count basis, which no scroll page moves').toBe(basis);
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored while its delete waits').not.toBeNull();
+
+      await TestBed.inject(NgZone).run(() => pendingDelete!.flush());
+      routed.detectChanges();
+      expect(source.countBasis())
+        .withContext('the count basis the moment the delete is real, before any read its refresh started lands')
+        .toBe(basis);
+      expect(headerCount())
+        .withContext('the header the moment the delete is real, under a count read before it')
+        .toBe(`(${seeded - 1})`);
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, once its delete is real').toBeNull();
+      await waitFor(
+        "the row let go once the count read by the delete's refresh has landed",
+        () => hidden().size === 0 && (source.countBasis()?.seq ?? 0) > basis!.seq,
+        state
+      );
+      const seen = stop();
+      const stored = await listDocumentIdsAsOwner(transactionsPath);
+
+      expect(stored.length).withContext('the rows the server holds once the delete is real').toBe(seeded - 1);
+      expect(source.totalCount()).withContext("the count of the delete's refresh").toBe(stored.length);
+      expect(seen.length).withContext('the frames sampled').toBeGreaterThan(0);
+      expect([...new Set(seen)])
+        .withContext(`the header on each of the ${seen.length} frames from the row leaving through its delete's refresh`)
+        .toEqual([`(${stored.length})`]);
     },
     SPEC_TIMEOUT
   );
