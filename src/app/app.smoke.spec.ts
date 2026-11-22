@@ -928,6 +928,15 @@ describe('App routes (emulator smoke test)', () => {
         expect(switchNames)
           .withContext('the app lock, reminders, weekly recap and usage statistics switches, by name')
           .toEqual(['appLock.enable', 'settings.reminderNotificationsEnable', 'settings.weeklyRecapEnable', 'analytics.enable']);
+        const accessibilitySwitchNames = Array.from(
+          harness.routeNativeElement?.querySelectorAll('app-accessibility-settings button[role="switch"]') ?? [],
+          toggle => accessibleName(toggle)
+        );
+        expect(accessibilitySwitchNames)
+          .withContext(
+            'the high contrast and reduced motion switches, each named by the words its own label shows and not by its hint, the key here as no catalog is served'
+          )
+          .toEqual(['settings.highContrast', 'settings.reducedMotion']);
         // The hub counts each stored kind through a server-side aggregate. The
         // seeded categories prove the counts land as numbers rather than as the
         // dash a failed aggregate would leave behind.

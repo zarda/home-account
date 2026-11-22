@@ -6,9 +6,20 @@ import { AccessibilityService } from '../../../core/services/accessibility.servi
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { User, UserPreferences } from '../../../models';
-import { provideNoMotion } from '../../../core/services/testing';
+import {
+  TranslationStub,
+  Translator,
+  accessibleDescription,
+  accessibleName,
+  catalogTranslator,
+  createTranslationStub,
+  holdsShownWords,
+  provideNoMotion,
+  runAxe,
+  summarizeViolations,
+} from '../../../core/services/testing';
 
 describe('AccessibilitySettingsComponent', () => {
   let fixture: ComponentFixture<AccessibilitySettingsComponent>;
@@ -20,6 +31,9 @@ describe('AccessibilitySettingsComponent', () => {
   let analytics: jasmine.SpyObj<AnalyticsService>;
   let fontScale: ReturnType<typeof signal<number>>;
   let highContrast: ReturnType<typeof signal<boolean>>;
+  /** The words the template is rendered in: the keys themselves, unless a case reads a catalog. */
+  let translate: Translator;
+  let translation: TranslationStub;
 
   const userWith = (preferences: Partial<UserPreferences>): User =>
     ({ id: 'user-1', preferences }) as User;
@@ -28,6 +42,8 @@ describe('AccessibilitySettingsComponent', () => {
     currentUser = signal<User | null>(userWith({}));
     fontScale = signal(1);
     highContrast = signal(false);
+    translate = (key: string) => key;
+    translation = createTranslationStub({ t: (key, params) => translate(key, params) });
 
     mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences'], {
       currentUser,
@@ -50,7 +66,7 @@ describe('AccessibilitySettingsComponent', () => {
         { provide: AccessibilityService, useValue: mockAccessibilityService },
         { provide: NotificationService, useValue: notifications },
         { provide: AnalyticsService, useValue: analytics },
-        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: TranslationService, useValue: translation },
         provideNoMotion(),
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -173,6 +189,59 @@ describe('AccessibilitySettingsComponent', () => {
       await component.onReducedMotionChange(true);
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
+    });
+  });
+
+  describe("the switches' names (real template)", () => {
+    /**
+     * The two switches in the order they render, each with the key its own
+     * label shows and the key of the hint under it. Material hands a
+     * toggle's aria-labelledby to its role="switch" button in place of that
+     * label, so a pointer moved to the hint under it names the switch by the
+     * hint, and a voice user saying the words beside the switch reaches
+     * nothing (WCAG 2.5.3). Its aria-describedby reaches the same button, so
+     * the hint is read after the name, and a pointer dropped or moved to the
+     * label loses it or reads the name twice.
+     */
+    const SWITCHES = [
+      { name: 'high contrast', key: 'settings.highContrast', hint: 'settings.highContrastHint' },
+      { name: 'reduced motion', key: 'settings.reducedMotion', hint: 'settings.reducedMotionHint' },
+    ] as const;
+
+    function renderIn(l: SupportedLocale): HTMLElement {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      translate = catalogTranslator(l);
+      translation.currentLocale.set(l);
+      fixture = TestBed.createComponent(AccessibilitySettingsComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    SWITCHES.forEach(({ name, key, hint }, index) => {
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`names the ${name} switch by the words its own label shows, not by its hint, which reaches it as its description, in ${l}`, async () => {
+          const t = catalogTranslator(l, { strict: true });
+          const root = renderIn(l);
+          const toggle = root.querySelectorAll('mat-slide-toggle')[index];
+          const control = toggle?.querySelector('button[role="switch"]');
+          expect(control).withContext(`the ${name} switch`).not.toBeNull();
+          const shown = toggle?.querySelector('label')?.textContent?.trim() ?? '';
+
+          expect(shown).withContext('the words beside the switch').toBe(t(key));
+          expect(accessibleName(control!)).withContext("the switch's name").toBe(t(key));
+          expect(holdsShownWords(accessibleName(control!), shown, l))
+            .withContext('the name holds the shown words')
+            .toBeTrue();
+          expect(accessibleDescription(control!))
+            .withContext('the hint under the switch reaches it as its description, not its name')
+            .toBe(t(hint));
+
+          const names = summarizeViolations(await runAxe(root))
+            .filter(line => line.startsWith('button-name') || line.startsWith('aria-toggle-field-name'));
+          expect(names).withContext('the name rules of the shared pass').toEqual([]);
+        });
+      }
     });
   });
 });
