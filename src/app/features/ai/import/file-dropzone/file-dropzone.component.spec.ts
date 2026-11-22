@@ -989,6 +989,67 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(down?.disabled).withContext('the second photo\'s down arrow, disabled').toBeTrue();
     });
 
+    it('lists a pick\'s photos above a CSV picked between them, in the order picked, and badges and names each photo by its row among them', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png'), imageFile('c.png')]);
+
+      expect(all('.file-list > .file-item').map(row => [
+        row.querySelector('.file-name')?.textContent?.trim(),
+        row.querySelector('.image-number')?.textContent?.trim() ?? null,
+        row.querySelector('.remove-btn')?.getAttribute('aria-label'),
+      ])).withContext('each row from a pick of a, the CSV, b and c: its name, its badge and its remove button\'s name').toEqual([
+        ['a.png', '1', 'import.removePhotoLabel:{"position":1,"name":"a.png"}'],
+        ['b.png', '2', 'import.removePhotoLabel:{"position":2,"name":"b.png"}'],
+        ['c.png', '3', 'import.removePhotoLabel:{"position":3,"name":"c.png"}'],
+        ['rows.csv', null, 'import.removeFileLabel:{"position":1,"name":"rows.csv"}'],
+      ]);
+    });
+
+    it('disables the up arrow of the first photo and the down arrow of the last at the ends of the photos, a CSV picked between them listed below with no arrows', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
+
+      expect(all('.file-list > .file-item').map(row => [
+        row.querySelector('.file-name')?.textContent?.trim(),
+        Array.from(row.querySelectorAll<HTMLButtonElement>('.reorder-btn'), arrow => arrow.disabled),
+      ])).withContext('each row from a pick of a, the CSV and b: its name, then its up and down arrows, disabled').toEqual([
+        ['a.png', [true, false]],
+        ['b.png', [false, true]],
+        ['rows.csv', []],
+      ]);
+    });
+
+    it('lists a later pick\'s photos above the CSV an earlier pick listed, and its CSV below that one, each kind in the order picked', () => {
+      const emitted: File[][] = [];
+      component.filesSelected.subscribe(files => emitted.push(files));
+      fixture.detectChanges();
+      dropFiles([csvFile('first.csv'), imageFile('a.png')]);
+      dropFiles([imageFile('b.png'), csvFile('second.csv'), imageFile('c.png')]);
+
+      expect(rowNames()).withContext('the rows, after the second pick')
+        .toEqual(['a.png', 'b.png', 'c.png', 'first.csv', 'second.csv']);
+      expect(badges()).withContext('the badges, after the second pick').toEqual(['1', '2', '3']);
+      expect(emitted.map(files => files.map(f => f.name))).withContext('what the zone emits for each pick').toEqual([
+        ['a.png', 'first.csv'],
+        ['a.png', 'b.png', 'c.png', 'first.csv', 'second.csv'],
+      ]);
+    });
+
+    it('lists a photo removed and picked again at the end of the photos, above the CSV, and badges it there', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png'), imageFile('c.png')]);
+      rowOf('b.png')?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
+      fixture.detectChanges();
+      expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png', 'c.png', 'rows.csv']);
+
+      dropFiles([imageFile('b.png')]);
+
+      expect(rowNames()).withContext('the rows, b picked again').toEqual(['a.png', 'c.png', 'b.png', 'rows.csv']);
+      expect(badges()).withContext('the badges, b picked again').toEqual(['1', '2', '3']);
+      expect(rowOf('b.png')?.querySelector('.image-number')?.textContent?.trim())
+        .withContext('b\'s badge, picked again').toBe('3');
+    });
+
     it('moves nothing when the last photo\'s Move down or the first one\'s Move up is called past its disabled arrow, a CSV after the photos', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));

@@ -4060,6 +4060,51 @@ describe('ImportWizardComponent', () => {
       expect(names(sent)).withContext('the photos Process sends, in order').toEqual(['b.png', 'a.png']);
     }));
 
+    it('reads the photos, then each other file, in the order each kind was picked, though the zone lists the photos above the CSVs picked before and between them', fakeAsync(() => {
+      drop(new File(['a,b'], 'ledger-1.csv', { type: 'text/csv' }), photo('a.png'));
+      drop(new File(['a,b'], 'ledger-2.csv', { type: 'text/csv' }), photo('b.png'));
+      expect(rowNames()).withContext('the zone\'s rows, from a pick of ledger-1 and a, then one of ledger-2 and b')
+        .toEqual(['a.png', 'b.png', 'ledger-1.csv', 'ledger-2.csv']);
+
+      uploadStep()?.querySelector<HTMLButtonElement>('.step-actions button')?.click();
+      tick();
+      realFixture.detectChanges();
+
+      expect(mockImportService.importFromMultipleImages.calls.allArgs().map(([files]) => names(files)))
+        .withContext('the photos Process reads, one batch in the order they were picked')
+        .toEqual([['a.png', 'b.png']]);
+      expect(mockImportService.importFromFile.calls.allArgs().map(([file]) => file.name))
+        .withContext('the other files Process reads, one at a time in the order they were picked')
+        .toEqual(['ledger-1.csv', 'ledger-2.csv']);
+      expect(mockImportService.importFromMultipleImages)
+        .withContext('the photos, read before any other file')
+        .toHaveBeenCalledBefore(mockImportService.importFromFile);
+    }));
+
+    it('names the history record of a CSV picked before a photo after the photo, the first file listed, while its kind still follows the CSV\'s rows', fakeAsync(() => {
+      mockImportService.importFromMultipleImages.and.resolveTo({
+        ...mockImportResult, source: 'image' as const, fileType: 'receipt_image' as const,
+        transactions: [mockTransactions[0]]
+      });
+      drop(csv(), photo('r.png'));
+      expect(rowNames()).withContext('the zone\'s rows, from a pick of ledger.csv and then r.png').toEqual(['r.png', 'ledger.csv']);
+
+      uploadStep()?.querySelector<HTMLButtonElement>('.step-actions button')?.click();
+      tick();
+      realFixture.detectChanges();
+      realFixture.componentInstance.confirmImport();
+      tick();
+
+      expect(mockImportService.confirmImport).withContext('the batch confirmed').toHaveBeenCalledTimes(1);
+      const args = mockImportService.confirmImport.calls.mostRecent()?.args;
+      expect(args?.[1])
+        .withContext('the record\'s name, taken from the first file listed, and the zone lists the photos above the CSV picked before them')
+        .toBe('r.png');
+      expect([args?.[3], args?.[4]])
+        .withContext('the record\'s kind, from the CSV\'s two rows against the photo\'s one')
+        .toEqual(['csv', 'generic_csv']);
+    }));
+
     // A share reached the wizard's selection and never the zone, so the zone
     // listed nothing, and its next pick or remove emitted a list without the
     // shared file, which then left the selection with nothing said (#518).

@@ -53,11 +53,6 @@
 //
 // The last three cases drop files on the real upload area, as a drag from the
 // desktop does. A CSV dropped on the empty zone is followed into the ledger.
-// A mixed pick has its second photo moved up past the CSV between them, so
-// the photos are read, and their bytes stored, in the order their badges
-// show. The last makes that move with a real drag of the photo's handle, so
-// the CSV is seen held still under it and the photos are read in the order
-// they were dropped in.
 //
 // Import the Firebase SDK through @angular/fire (not the root `firebase/*`
 // packages) — see app.smoke.spec.ts for why the copies must match.
@@ -4996,9 +4991,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a mixed pick confirms its photos in the order their badges show',
     async () => {
-      // A pin written after the fix: with the move swapping by list index,
-      // photo 2's up arrow trades rows with the CSV between the photos, the
-      // badges keep their photos, and the photos are read as [a, b].
       // Dated today, so neither receipt asks about its date before Import.
       const today = dayKey(new Date());
       stubReceiptSeams(undefined, [
@@ -5071,7 +5063,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(names())
         .withContext('the rows as dropped, the photos listed above the CSV picked between them')
         .toEqual([a.name, b.name, csv.name]);
-      expect(badges()).withContext('the photos numbered among photos').toEqual(['1', '2']);
+      expect(badges()).withContext('the photos numbered among photos, in the order they are listed').toEqual(['1', '2']);
 
       const rowOf = (name: string): HTMLElement | undefined =>
         Array.from(host.querySelectorAll<HTMLElement>('app-file-dropzone .file-item'))
@@ -5139,15 +5131,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
-    'a photo dragged by its handle past the CSV is read where it was dropped, the CSV held still',
+    'a photo dragged by its handle onto the taller photo above it, in the wizard\'s own layout, is read where it was dropped, the CSV below the photos met by no photo',
     async () => {
-      // The upload area's suite drags on the zone alone; this drag is made
-      // on the real wizard, in the layout the zone sits in there, and the
-      // order it leaves is followed to the reader. A pin written after the
-      // fix: with cdkDrag back on the CSV's row, the CSV slides down under
-      // the dragged photo, and its transform reads a translate3d mid-drag.
-      // The case stops at the reader: the case above follows the order the
-      // photos are read in into the stored objects.
       const today = dayKey(new Date());
       stubReceiptSeams(undefined, [
         {
@@ -5183,7 +5168,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       const component = fixture.componentInstance;
 
-      const a = new File([new Uint8Array([0xff, 0xd8, 0x61, 0xd9])], 'smoke-drag-a.jpg', { type: 'image/jpeg' });
+      const a = new File(
+        [new Uint8Array([0xff, 0xd8, 0x61, 0xd9])],
+        'smoke-drag-a-receipt-from-the-corner-shop-on-the-high-street-photographed-twice-and-kept-for-the-end-of-year-tax-folder.jpg',
+        { type: 'image/jpeg' }
+      );
       const csv = new File(
         ['Date,Description,Amount,Type\n2026-10-29,Smoke dragged pick row,4567,expense\n'],
         'smoke-drag.csv',
@@ -5207,12 +5196,32 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         (fileRowOf(host, name)?.getBoundingClientRect().top ?? NaN) - (list?.getBoundingClientRect().top ?? NaN);
       const csvBefore = offsetOf(csv.name);
       const aBefore = offsetOf(a.name);
+      const gap = parseFloat(list ? getComputedStyle(list).rowGap : 'NaN');
+      const taller = fileRowOf(host, a.name)?.getBoundingClientRect().height ?? NaN;
+      const shorter = fileRowOf(host, b.name)?.getBoundingClientRect().height ?? NaN;
+      expect(taller - shorter)
+        .withContext(`a's row, its long name wrapped, ${taller}px, against b's, ${shorter}px: a difference past the list's ${gap}px gap, or the CSV's reading mid-drag holds under any order`)
+        .toBeGreaterThan(gap);
 
-      // b, photo 2, is dragged up onto a, photo 1, past the CSV between them.
       await dragByHandle(fixture, b.name, a.name, () => {
         expect(fileRowOf(host, csv.name)?.style.transform).withContext("the CSV's transform, mid-drag").toBe('');
         expect(offsetOf(csv.name)).withContext("the CSV's offset from the list, mid-drag").toBe(csvBefore);
         expect(offsetOf(a.name)).withContext('a, drawn lower where it slid aside for b').toBeGreaterThan(aBefore);
+        const csvRect = fileRowOf(host, csv.name)?.getBoundingClientRect();
+        expect(csvRect).withContext("the CSV's row, mid-drag").toBeDefined();
+        const drawn: [string, Element | null | undefined][] = [
+          [a.name, fileRowOf(host, a.name)],
+        ];
+        for (const [what, node] of drawn) {
+          const r = node?.getBoundingClientRect();
+          expect(r).withContext(`${what}, mid-drag`).toBeDefined();
+          if (!r || !csvRect) continue;
+          const meets = Math.min(r.bottom, csvRect.bottom) - Math.max(r.top, csvRect.top) > 0
+            && Math.min(r.right, csvRect.right) - Math.max(r.left, csvRect.left) > 0;
+          expect(meets)
+            .withContext(`${what}, drawn from ${Math.round(r.top)} to ${Math.round(r.bottom)}px, against the CSV's row from ${Math.round(csvRect.top)} to ${Math.round(csvRect.bottom)}px`)
+            .toBeFalse();
+        }
 
         // The slot b will land in is an empty dashed outline in the primary's
         // text step. The colour is read off the token under whichever scheme
@@ -5242,7 +5251,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       // photos are told apart by name.
       expect(read).toHaveBeenCalledTimes(1);
       expect(read.calls.mostRecent().args[0].map(f => f.name))
-        .withContext('the photos read, in the order they were dropped in')
+        .withContext('the photos read, in badge order once b is dropped on a; the mixed pick\'s case above follows that order into the stored photos')
         .toEqual([b.name, a.name]);
 
       history.replaceState({}, '');
