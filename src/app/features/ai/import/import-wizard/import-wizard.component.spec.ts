@@ -4798,6 +4798,27 @@ describe('ImportWizardComponent', () => {
           });
         });
 
+        it(`scores the receipt-or-statement chips' labels for contrast with their focus-indicator spans hidden in the ${scheme} scheme`, async () => {
+          await Promise.resolve();
+          realFixture.detectChanges();
+          const chips = [...(uploadStep()?.querySelectorAll<HTMLElement>('mat-chip-listbox mat-chip-option') ?? [])];
+          const labels = chips.map(chip => chip.querySelector('.mdc-evolution-chip__text-label'));
+          const spans = labels.map(label => label?.querySelector<HTMLElement>(':scope > .mat-mdc-chip-primary-focus-indicator') ?? null);
+          expect(labels.map(label => label?.textContent?.trim()))
+            .withContext('the two chips, receipt first')
+            .toEqual(['import.imageKindReceipt', 'import.imageKindStatement']);
+          expect(spans.map(span => span !== null))
+            .withContext('each label holds the focus-indicator span axe finds over its words')
+            .toEqual([true, true]);
+          const parts = labels.flatMap((label, i) => (label ? [[label, `chip ${i + 1}'s label`] as const] : []));
+          const hidden = spans.filter((span): span is HTMLElement => span !== null);
+
+          await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+            realFixture.detectChanges();
+            await withInlineStyle(hidden, 'display: none', () => expectEachContrastScored(parts));
+          });
+        });
+
         // With photos picked the zone's title is gone, and the previews'
         // heading follows the page's h1 with none between, so it is an h2,
         // as the title is.
