@@ -18,14 +18,10 @@
 
 .dropzone:hover {
   border-color: var(--color-primary);
-  background: var(--surface-hover);
 }
 
-.dropzone.dragover {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  border-style: solid;
-  transform: scale(1.01);
+.dropzone:not(.has-files):not(.dragover):hover {
+  background: var(--surface-hover);
 }
 
 // Once files are picked a click on the zone opens nothing (Add more does), so
@@ -36,6 +32,13 @@
   padding: 20px;
   min-height: auto;
   cursor: default;
+}
+
+.dropzone.dragover {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  border-style: solid;
+  transform: scale(1.01);
 }
 
 .dropzone.error {
@@ -166,10 +169,6 @@
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  // Mixed into the zone's fill rather than into transparent, so the text on it
-  // is measured against one opaque colour. The zone repaints itself on hover
-  // and under a drag, so each of those states names its own mix below, on the
-  // zone's own timing so the two never show a seam mid-fade.
   background: color-mix(in srgb, var(--color-ai) 8%, var(--surface-background));
   border: 1px solid color-mix(in srgb, var(--color-ai) 20%, transparent);
   border-radius: var(--radius-sm);
@@ -186,10 +185,6 @@
     height: 1em;
     flex-shrink: 0;
   }
-}
-
-.dropzone:hover .multi-image-hint {
-  background: color-mix(in srgb, var(--color-ai) 8%, var(--surface-hover));
 }
 
 // The dragged-over zone is itself a tint over whatever holds it, so there is

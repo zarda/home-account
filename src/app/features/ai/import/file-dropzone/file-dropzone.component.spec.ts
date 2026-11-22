@@ -1781,6 +1781,59 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(() => lift(rowOf('first.png'))).withContext('a lone photo, its shadow').toThrowError(/no :hover rule/);
       expect(() => edge(rowOf('first.png'))).withContext('a lone photo, its edge').toThrowError(/no :hover rule/);
     });
+
+    it('repaints only the empty zone under the pointer', () => {
+      fixture.detectChanges();
+      const zone = () => el().querySelector('.dropzone') as HTMLElement;
+      const fill = () => hoverValue(zone(), '.dropzone', 'background');
+      const fillAsColor = () => hoverValue(zone(), '.dropzone', 'background-color');
+      const edge = () => hoverValue(zone(), '.dropzone', 'border-color');
+      const drag = (type: 'dragover' | 'dragleave') => {
+        zone().dispatchEvent(new DragEvent(type, { bubbles: true }));
+        fixture.detectChanges();
+      };
+
+      expect(fill()).withContext('the empty zone, which opens the picker, its fill').toBe('var(--surface-hover)');
+      expect(edge()).withContext('the empty zone, its edge').toBe('var(--color-primary)');
+
+      drag('dragover');
+      expect(zone().classList).withContext('the empty zone, dragged over').toContain('dragover');
+      expect(fill).withContext('the dragged-over zone, whose own tint stands, its fill').toThrowError(/no :hover rule/);
+      expect(fillAsColor).withContext('the dragged-over zone, its fill as a longhand').toThrowError(/no :hover rule/);
+      expect(edge()).withContext('the dragged-over zone, its edge').toBe('var(--color-primary)');
+      drag('dragleave');
+
+      dropFiles([imageFile('first.png'), imageFile('second.png')]);
+      const hint = el().querySelector('.multi-image-hint') as HTMLElement;
+      expect(hint).withContext('the multi-image hint').toBeTruthy();
+      expect(fill).withContext('the zone that holds files, which opens nothing, its fill').toThrowError(/no :hover rule/);
+      expect(fillAsColor).withContext('the zone that holds files, its fill as a longhand').toThrowError(/no :hover rule/);
+      expect(() => hoverValue(hint, '.multi-image-hint', 'background'))
+        .withContext('the hint on the zone that holds files, its fill')
+        .toThrowError(/no :hover rule/);
+      expect(() => hoverValue(hint, '.multi-image-hint', 'background-color'))
+        .withContext('the hint on the zone that holds files, its fill as a longhand')
+        .toThrowError(/no :hover rule/);
+      settleAnimations(document);
+      expect(getComputedStyle(zone()).borderColor)
+        .withContext('the zone that holds files, its success edge, which its own rule, as specific as the hover rule and after it, keeps under the pointer')
+        .toBe(tokenValue('--color-success'));
+
+      drag('dragover');
+      settleAnimations(document);
+      expect(getComputedStyle(zone()).borderColor)
+        .withContext('the zone that holds files, dragged over, its edge: a drop is all that zone takes from a pointer, so the dragged-over rule, after the success edge, gives it the primary edge the empty zone takes, beside a tint of 1.12:1 in light')
+        .toBe(tokenValue('--color-primary'));
+      drag('dragleave');
+
+      dropFiles([new File(['hi'], 'notes.txt', { type: 'text/plain' })]);
+      expect(zone().classList).withContext('the zone that holds files, a refusal standing').toContain('error');
+      drag('dragover');
+      settleAnimations(document);
+      expect(getComputedStyle(zone()).borderColor)
+        .withContext('the zone that holds files and a refusal, dragged over, its error edge, which the error rule, as specific as the dragged-over rule and after it, keeps as it does on the empty zone')
+        .toBe(tokenValue('--color-error'));
+    });
   });
 
   describe('at a phone\'s width', () => {
@@ -2083,13 +2136,7 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    /**
-     * The zone repaints itself while hovered and while a drag is over it, so
-     * a hint held to the resting fill shows as a patch of it: in dark the
-     * hovered zone is #3d3d3d and the resting fill #121212. Every state is
-     * held to one sum, 8% of --color-ai over whatever the zone paints.
-     */
-    it('keeps the multi-image hint 8% --color-ai over the zone\'s own fill at rest, hovered and dragged over, in both themes', () => {
+    it('keeps the multi-image hint 8% --color-ai over the zone\'s own fill at rest and dragged over, the two fills a zone that holds files paints, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
       const zone = el().querySelector('.dropzone') as HTMLElement;
@@ -2100,19 +2147,8 @@ describe('FileDropzoneComponent, through its own template', () => {
         fixture.detectChanges();
       };
       const states = [
-        { name: 'at rest', enter: () => undefined, leave: () => undefined },
+        { name: 'at rest, as under the pointer', enter: () => undefined, leave: () => undefined },
         { name: 'dragged over', enter: () => drag('dragover'), leave: () => drag('dragleave') },
-        {
-          name: 'hovered',
-          enter: () => {
-            zone.style.background = hoverValue(zone, '.dropzone', 'background');
-            hint.style.background = hoverValue(hint, '.multi-image-hint', 'background');
-          },
-          leave: () => {
-            zone.style.background = '';
-            hint.style.background = '';
-          },
-        },
       ];
 
       for (const theme of THEMES) {
@@ -2262,8 +2298,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
       const zone = el().querySelector('.dropzone') as HTMLElement;
-      const hovered = hoverValue(zone, '.dropzone', 'background');
-      expect(hovered).withContext('the zone\'s hover rule').toBe('var(--surface-hover)');
 
       await dragByHandle(fixture, 'second.png', 'first.png', () => {
         const slot = el().querySelector<HTMLElement>('.file-list > .cdk-drag-placeholder');
@@ -2288,19 +2322,16 @@ describe('FileDropzoneComponent, through its own template', () => {
             // shows the zone through, so what is under it cannot catch the
             // fade; only the edge's own reading can.
             const drawn = outline.borderColor;
-            for (const [state, fill] of [['at rest', ''], ['hovered', hovered]] as const) {
-              zone.style.background = fill;
-              slot.style.color = drawn;
-              try {
-                const under = paintedBackground(slot);
-                expect(under).withContext(`${name}, ${state}: what shows through the slot`).toEqual(paintedBackground(zone));
-                expect(ratio(paintedColor(slot), under))
-                  .withContext(`${name}, ${state}: the slot's edge on the zone`)
-                  .toBeGreaterThanOrEqual(3);
-              } finally {
-                zone.style.background = '';
-                slot.style.color = '';
-              }
+            const state = 'at rest, as under a finger or a mouse';
+            slot.style.color = drawn;
+            try {
+              const under = paintedBackground(slot);
+              expect(under).withContext(`${name}, ${state}: what shows through the slot`).toEqual(paintedBackground(zone));
+              expect(ratio(paintedColor(slot), under))
+                .withContext(`${name}, ${state}: the slot's edge on the zone`)
+                .toBeGreaterThanOrEqual(3);
+            } finally {
+              slot.style.color = '';
             }
 
             const lifted = getComputedStyle(preview);
