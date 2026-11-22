@@ -10,7 +10,7 @@ import { DateFormatService } from '../../../core/services/date-format.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { SecurityEvent } from '../../../models';
-import { headingOutline } from '../../../core/services/testing';
+import { accessibleName, headingOutline, tokenValue } from '../../../core/services/testing';
 
 describe('SecurityActivityComponent', () => {
   let component: SecurityActivityComponent;
@@ -158,14 +158,34 @@ describe('SecurityActivityComponent', () => {
       expect(meta?.textContent).toContain('settings.activityAt:Yesterday:TIME-FROM-FORMATTER');
     });
 
-    // Settings' panels are titled by no heading, and the section's own label
-    // is a line of text, so the empty state sits directly under the page's h1.
-    it("heads the empty state one level under the page's own heading", async () => {
+    it('heads its section as an h2', async () => {
+      mockSecurityLog.watchRecent.and.returnValue(of([event()]));
+      await setup();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const label = root.querySelector('#security-activity-label') as HTMLElement;
+
+      expect(headingOutline(root)).toEqual(['h2 settings.securityActivity']);
+      expect(label.tagName).withContext('the label the list names itself by').toBe('H2');
+      expect(accessibleName(root.querySelector('.activity-list')!)).withContext("the list's name").toBe('settings.securityActivity');
+
+      const style = getComputedStyle(label);
+      const size = tokenValue('--text-sm', 'font-size');
+      expect(style.fontSize).withContext('size').toBe(size);
+      expect(style.fontWeight).withContext('weight').toBe('500');
+      expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+      expect(style.margin).withContext('margin').toBe('0px');
+      expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
+    });
+
+    it("heads the empty state under the section's own h2", async () => {
       await setup();
       fixture.detectChanges();
 
-      const outline = headingOutline(fixture.nativeElement);
-      expect(outline).toEqual(['h2 settings.securityActivityEmpty']);
+      expect(headingOutline(fixture.nativeElement)).toEqual([
+        'h2 settings.securityActivity',
+        'h3 settings.securityActivityEmpty',
+      ]);
     });
   });
 });

@@ -72,6 +72,7 @@ import {
   createMockUser,
   echoTranslation,
   expectHeadingsInOrder,
+  headingOutline,
   runAxe,
   styleRules,
   tokenValue,
@@ -955,6 +956,17 @@ describe('App routes (emulator smoke test)', () => {
             'the high contrast and reduced motion switches, each named by the words its own label shows and not by its hint, the key here as no catalog is served'
           )
           .toEqual(['settings.highContrast', 'settings.reducedMotion']);
+        expect(headingOutline(harness.routeNativeElement!).filter(line => line.startsWith('h2 ')))
+          .withContext("/settings' h2s: each section of the Preferences panel, in the order it shows them, the key here as no catalog is served")
+          .toEqual([
+            'h2 settings.theme',
+            'h2 settings.accessibility',
+            'h2 appLock.settingsTitle',
+            'h2 settings.reminderNotifications',
+            'h2 settings.weeklyRecap',
+            'h2 analytics.settingsTitle',
+            'h2 settings.securityActivity'
+          ]);
         // The hub counts each stored kind through a server-side aggregate. The
         // seeded categories prove the counts land as numbers rather than as the
         // dash a failed aggregate would leave behind.

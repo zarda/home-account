@@ -53,7 +53,7 @@
 
   <!-- Theme Selection -->
   <div class="theme-section">
-    <span class="section-label" id="theme-label">{{ 'settings.theme' | translate }}</span>
+    <h2 class="section-label" id="theme-label">{{ 'settings.theme' | translate }}</h2>
     <mat-button-toggle-group [(ngModel)]="theme" (change)="onThemeChange()" class="theme-toggle" hideSingleSelectionIndicator="false" aria-labelledby="theme-label">
       <mat-button-toggle value="light">
         <mat-icon>light_mode</mat-icon>

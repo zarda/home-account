@@ -1,7 +1,7 @@
 <div class="security-activity">
-  <span class="section-label" id="security-activity-label">
+  <h2 class="section-label" id="security-activity-label">
     {{ 'settings.securityActivity' | translate }}
-  </span>
+  </h2>
   <p class="section-description">{{ 'settings.securityActivityDescription' | translate }}</p>
 
   @if (isLoading()) {
@@ -12,7 +12,6 @@
     <app-empty-state
       size="sm"
       icon="history"
-      [headingLevel]="2"
       [title]="'settings.securityActivityEmpty' | translate"
     />
   } @else {

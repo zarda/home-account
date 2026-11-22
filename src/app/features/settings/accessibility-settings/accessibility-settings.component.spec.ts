@@ -15,10 +15,12 @@ import {
   accessibleName,
   catalogTranslator,
   createTranslationStub,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   summarizeViolations,
+  tokenValue,
 } from '../../../core/services/testing';
 
 describe('AccessibilitySettingsComponent', () => {
@@ -79,6 +81,22 @@ describe('AccessibilitySettingsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#accessibility-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 settings.accessibility']);
+    expect(label.tagName).withContext('the label, by its id').toBe('H2');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   describe('display state', () => {

@@ -19,7 +19,7 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { RateSource } from '../../../models';
-import { provideNoMotion } from '../../../core/services/testing';
+import { accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
@@ -145,6 +145,35 @@ describe('ProfileSettingsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#theme-label') as HTMLElement;
+
+    expect(headingOutline(root.querySelector('.theme-section')!)).withContext('the theme section').toEqual(['h2 settings.theme']);
+    expect(label.tagName).withContext('the label the toggle group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('.theme-toggle')!)).withContext("the toggle group's name").toBe('settings.theme');
+    expect(headingOutline(root))
+      .withContext('the Preferences panel: one h2 per section, in order, and the empty sign-in list under its own')
+      .toEqual([
+        'h2 settings.theme',
+        'h2 settings.accessibility',
+        'h2 appLock.settingsTitle',
+        'h2 settings.reminderNotifications',
+        'h2 settings.weeklyRecap',
+        'h2 analytics.settingsTitle',
+        'h2 settings.securityActivity',
+        'h3 settings.securityActivityEmpty',
+      ]);
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   it('should mount the weekly recap opt-in beside the reminders one', () => {

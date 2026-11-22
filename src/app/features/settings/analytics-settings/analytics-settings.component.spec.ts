@@ -11,10 +11,12 @@ import {
   accessibleDescription,
   accessibleName,
   catalogTranslator,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   summarizeViolations,
+  tokenValue,
 } from '../../../core/services/testing';
 
 describe('AnalyticsSettingsComponent', () => {
@@ -61,6 +63,23 @@ describe('AnalyticsSettingsComponent', () => {
     fixture = TestBed.createComponent(AnalyticsSettingsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#usage-analytics-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 analytics.settingsTitle']);
+    expect(label.tagName).withContext('the label the group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('[role="group"]')!)).withContext("the group's name").toBe('analytics.settingsTitle');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   describe('free tier', () => {
