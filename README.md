@@ -253,6 +253,7 @@ Local only:
 | `npm run cap:ios` | Open iOS project in Xcode |
 | `npm test` | Run unit tests |
 | `npm run test:ios` | Run AppTests, the Swift logic tests (share seams, biometric outcome, the widget snapshot's decoder, faces and tap URL), in the iOS Simulator — CI never builds iOS; edit the destination if iPhone 17 is not installed |
+| `npm run test:forced-colors` | Run the forced-colours specs (`*.forced-colors.spec.ts`) in ChromeHeadless started with `--force-high-contrast`, which turns forced colours on (`karma.forced-colors.conf.cjs`) — local only: `test:ci` excludes them and CI never runs them |
 | `npx firebase deploy --only hosting,firestore,storage` | Manual web deploy — merges to `main` deploy automatically ([docs/deploy.md](docs/deploy.md)) |
 
 ## Continuous Integration

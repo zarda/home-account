@@ -17,6 +17,7 @@
     "smoke:dates": "node scripts/emulator-ticker.mjs --self-test && firebase emulators:exec --only auth,storage,firestore --project demo-home-account \"node scripts/emulator-ticker.mjs npm run test:smoke:dates:zones\"",
     "test:smoke:dates:zones": "TZ=America/New_York npm run test:smoke:dates && TZ=Asia/Tokyo npm run test:smoke:dates",
     "test:ios": "xcodebuild test -project ios/App/App.xcodeproj -scheme AppTests -destination 'platform=iOS Simulator,name=iPhone 17' -quiet",
+    "test:forced-colors": "ng test --watch=false --karma-config=karma.forced-colors.conf.cjs --browsers=ChromeHeadlessForcedColors --include='**/*.forced-colors.spec.ts'",
     "lint": "ng lint",
     "comments:check": "node scripts/check-comments.mjs --self-test && node scripts/check-comments.mjs --added origin/main",
     "lint-guards:check": "node scripts/check-lint-guards.mjs --self-test && node scripts/check-lint-guards.mjs",
@@ -44,7 +45,7 @@
     "build:ios": "ng build --configuration=production-local && npx cap sync ios",
     "build:web": "npm run build:prod",
     "postinstall": "bash scripts/patch-capacitor-firebase-auth.sh",
-    "test:ci": "ng test --watch=false --browsers=ChromeHeadless --code-coverage --exclude='**/*.smoke.spec.ts'"
+    "test:ci": "ng test --watch=false --browsers=ChromeHeadless --code-coverage --exclude='**/*.smoke.spec.ts' --exclude='**/*.forced-colors.spec.ts'"
   },
   "engines": {
     "node": ">=20"
