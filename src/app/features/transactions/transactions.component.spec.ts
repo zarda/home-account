@@ -754,10 +754,20 @@ describe('TransactionsComponent', () => {
     /** The count reads the window has started, which `countReadsStarted()` answers. */
     let reads: number;
 
-    /** A count read started and landed: its total and the filters it read under, published together. */
-    function counted(total: number, filters: TransactionFilters = {}): void {
+    /** A count read started, as a reset, a refresh or a jump starts one; it lands with `land`. */
+    function started(): number {
+      return ++reads;
+    }
+
+    /** A started count read landing: its total, null for a read that failed, and the filters it read under. */
+    function land(seq: number, total: number | null, filters: TransactionFilters = {}): void {
       windowSource.totalCount.set(total);
-      windowSource.countBasis.set({ seq: ++reads, filters });
+      windowSource.countBasis.set({ seq, filters });
+    }
+
+    /** A count read started and landed at once. */
+    function counted(total: number, filters: TransactionFilters = {}): void {
+      land(started(), total, filters);
     }
 
     beforeEach(() => {
@@ -912,6 +922,74 @@ describe('TransactionsComponent', () => {
       fixture.detectChanges();
       expect(component.transactionCount()).withContext('a count read after its delete').toBe('2');
       expect(periodTotals.exclude().size).withContext('the row, let go').toBe(0);
+    }));
+
+    it('decides a waiting row by the filters its count was read under, not ones whose reset has not landed', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+
+      component.onFiltersChanged({ type: 'income' });
+      expect(component.transactionCount())
+        .withContext('the count read under the filters before, which hold the row, until the reset lands')
+        .toBe('2');
+
+      tick(UNDO_WINDOW_MS);
+    }));
+
+    it('counts a settled row out of a count read started before its delete was made, even one landing after', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      component.onFiltersChanged({});
+      const resetRead = started();
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+      expect(transactionService.deleteTransaction).toHaveBeenCalledOnceWith('rent');
+
+      land(resetRead, 3);
+      load([coffee, rent, tea]);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount())
+        .withContext('a count started while the row waited, which still holds it')
+        .toBe('2');
+    }));
+
+    it('takes a count read after its delete whole, even while the window still holds the row', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+      expect(transactionService.deleteTransaction).toHaveBeenCalledOnceWith('rent');
+
+      counted(2);
+      fixture.detectChanges();
+      expect(listed()).withContext('the window, still holding the row, which stays hidden').toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('a count read after its delete, which lacks it').toBe('2');
+
+      load([coffee, tea]);
+      expect(periodTotals.exclude().size).withContext('the row, let go once the window lacks it').toBe(0);
+    }));
+
+    it('lets a settled row go on a count read that failed, so a run of failed counts keeps none', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+
+      land(started(), null);
+      load([coffee, tea]);
+      expect(periodTotals.exclude().size).withContext('the row, let go').toBe(0);
+      expect(component.transactionCount()).withContext('the listed rows, with no count to read').toBe('2');
+    }));
+
+    it('counts the listed rows under a search, so a waiting row the search holds is never taken off the server count', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+
+      component.onFiltersChanged({ searchQuery: 'Rent' });
+      counted(3, { searchQuery: 'Rent' });
+      windowSource.visibleWindow.set([rent]);
+      fixture.detectChanges();
+      expect(component.transactionCount())
+        .withContext('the rows the search lists, the waiting one left out')
+        .toBe('0');
+
+      tick(UNDO_WINDOW_MS);
     }));
 
     it('is made real at once when the page goes', fakeAsync(() => {
