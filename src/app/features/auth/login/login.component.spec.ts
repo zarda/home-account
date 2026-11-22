@@ -205,6 +205,49 @@ describe('LoginComponent', () => {
   });
 
   /**
+   * Runs `read` with Material's card sheet moved after the global sheet, the order those two sheets
+   * have in the built app, then puts each sheet back where Karma put it. The built app links the
+   * global sheet in the head, before the sheets components add, so there a Material rule as heavy
+   * as a utility wins; Karma links the global sheet in its body, after them, so there the utility
+   * wins. The card sheet is the one whose rule is `.mat-mdc-card-title` alone, and the global sheet
+   * the one that holds `.text-center`. Every other component sheet, the login card's own among
+   * them, stays ahead of the global sheet where Karma put it, though the built app has it after:
+   * a case that rests on a tie between such a sheet and a utility still reads Karma's answer here.
+   * A sheet from another origin keeps its rules to itself, so it is passed over.
+   */
+  function inTheAppSheetOrder(read: () => void): void {
+    const sheetsHolding = (selector: string): Element[] =>
+      Array.from(document.styleSheets)
+        .filter(sheet => {
+          try {
+            return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
+          } catch {
+            return false;
+          }
+        })
+        .map(sheet => sheet.ownerNode as Element);
+    const cardSheets = sheetsHolding('.mat-mdc-card-title');
+    const globalSheets = sheetsHolding('.text-center');
+    expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
+    expect(globalSheets.length).withContext('the global sheet, which holds the utilities').toBeGreaterThan(0);
+    if (cardSheets.length === 0 || globalSheets.length === 0) return;
+
+    const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
+    const karmaOrder = sheetOrder();
+    const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
+    globalSheets[globalSheets.length - 1].after(...cardSheets);
+    try {
+      read();
+    } finally {
+      for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
+    }
+    const restored = sheetOrder();
+    expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
+      .withContext("the page's sheets, back in Karma's order")
+      .toBeTrue();
+  }
+
+  /**
    * /login is a page of its own, outside the shell, and its title is the only
    * words that say where the reader is. A reader who moves by headings found
    * none there: the title was a plain mat-card-title.
@@ -248,46 +291,6 @@ describe('LoginComponent', () => {
       } finally {
         twin.replaceWith(heading);
       }
-    }
-
-    /**
-     * Runs `read` with the page's sheets in the built app's order, then puts each sheet back where
-     * Karma put it. The built app links the global sheet in the head, before the sheets components
-     * add, so there a Material rule as heavy as a utility wins; Karma links the global sheet in its
-     * body, after them, so there the utility wins. The real sheets that hold the card title's rule
-     * are moved after the global sheet, found by the title's `.text-center`. A sheet from another
-     * origin keeps its rules to itself, so it is passed over.
-     */
-    function inTheAppSheetOrder(read: () => void): void {
-      const sheetsHolding = (selector: string): Element[] =>
-        Array.from(document.styleSheets)
-          .filter(sheet => {
-            try {
-              return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
-            } catch {
-              return false;
-            }
-          })
-          .map(sheet => sheet.ownerNode as Element);
-      const cardSheets = sheetsHolding('.mat-mdc-card-title');
-      const globalSheets = sheetsHolding('.text-center');
-      expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
-      expect(globalSheets.length).withContext('the global sheet, which holds the utilities').toBeGreaterThan(0);
-      if (cardSheets.length === 0 || globalSheets.length === 0) return;
-
-      const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
-      const karmaOrder = sheetOrder();
-      const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
-      globalSheets[globalSheets.length - 1].after(...cardSheets);
-      try {
-        read();
-      } finally {
-        for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
-      }
-      const restored = sheetOrder();
-      expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
-        .withContext("the page's sheets, back in Karma's order")
-        .toBeTrue();
     }
 
     it("keeps its title's look, in both themes", () => {
@@ -386,6 +389,49 @@ describe('LoginComponent', () => {
         pageHeader.destroy();
         hostElement.remove();
       }
+    });
+  });
+
+  describe('its subtitle and content (real template)', () => {
+    it('draws its subtitle and content alike in both sheet orders', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const card = host.querySelector('.login-card') as HTMLElement | null;
+      const subtitle = host.querySelector('.mat-mdc-card-subtitle') as HTMLElement | null;
+      const content = host.querySelector('.mat-mdc-card-content') as HTMLElement | null;
+      expect(card).withContext('the card').toBeTruthy();
+      expect(subtitle).withContext('the subtitle').toBeTruthy();
+      expect(content).withContext('the content').toBeTruthy();
+      if (!card || !subtitle || !content) return;
+
+      const margin = (style: CSSStyleDeclaration) =>
+        [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft].join(' ');
+      const padding = (style: CSSStyleDeclaration) =>
+        [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].join(' ');
+      const box = (el: Element) => {
+        const edge = card.getBoundingClientRect();
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return { left: left - edge.left, top: top - edge.top, width, height };
+      };
+      const drawn = () => ({
+        subtitleMargin: margin(getComputedStyle(subtitle)),
+        contentDisplay: getComputedStyle(content).display,
+        contentPadding: padding(getComputedStyle(content)),
+        boxes: [card, subtitle, content, ...Array.from(content.children)].map(box),
+      });
+
+      const inKarmasOrder = drawn();
+      const inTheAppsOrder: ReturnType<typeof drawn>[] = [];
+      inTheAppSheetOrder(() => inTheAppsOrder.push(drawn()));
+      const [app] = inTheAppsOrder;
+      expect(app).withContext("the page read in the app's sheet order").toBeDefined();
+      if (!app) return;
+
+      expect({ subtitleMargin: app.subtitleMargin, contentDisplay: app.contentDisplay, contentPadding: app.contentPadding })
+        .withContext("the app's sheet order, Material's card sheet last: the subtitle's margin and the content's display and padding as the app shows them")
+        .toEqual({ subtitleMargin: '0px 0px 0px 0px', contentDisplay: 'block', contentPadding: '0px 16px 0px 16px' });
+      expect(inKarmasOrder)
+        .withContext("Karma's sheet order, the global sheet last, beside the app's: the same margin, display and padding, and each box, read from the card's corner so its entrance slide is left out, where it was")
+        .toEqual(app);
     });
   });
 
