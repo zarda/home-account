@@ -483,6 +483,9 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
             expect(accessibleName(button)).withContext(`${at}: the name carries the transaction`).toContain(name);
             expect(description).withContext(`${at}: the tooltip describes it`).not.toBe('');
             expect(description).withContext(`${at}: in the tooltip's own words`).toBe(tooltip.message);
+            expect(description)
+              .withContext(`${at}: which are the catalog's View image in ${locale}, not another control's words`)
+              .toBe(t('receiptImages.viewImage'));
             expect(description).withContext(`${at}: and does not say the transaction again`).not.toContain(name);
           }
         });
