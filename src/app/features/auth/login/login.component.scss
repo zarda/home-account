@@ -117,6 +117,10 @@ mat-card-header {
 
   .mat-mdc-card-title {
     color: var(--text-primary);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    line-height: 2rem;
+    margin-top: 1rem;
   }
 
   // Secondary, not muted: the template fades the subtitle to 80% over the
@@ -139,6 +143,7 @@ mat-card-header {
   justify-content: center;
   box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
   animation: pulse 2s ease-in-out infinite;
+  order: -1;
 }
 
 @keyframes pulse {

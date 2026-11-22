@@ -250,22 +250,45 @@ describe('LoginComponent', () => {
     }
 
     /**
-     * The title became its heading with nothing redrawn: an h1 draws what the
-     * mat-card-title drew. That claim is read from a mat-card-title twin put in
-     * the h1's place, so a rule that reaches an h1 and not the card title (an
-     * element selector in the component's stylesheet, Tailwind's preflight,
-     * Material's own) fails here. Mutation: an `h1 { margin-bottom: 1rem }` in
-     * login.component.scss.
-     *
-     * The pinned figures, 24px / 700 / 32px with a 16px top margin, are what
-     * Karma's sheet order gives, not what the app shows. Karma's page links the
-     * global stylesheet in its body, after the sheets components add to the
-     * head, so the template's utilities win over the card's own rule. The
-     * built app links the global sheet in the head, before them, so the card's
-     * sheet wins: there the same h1, and a twin beside it, read 22px / 400 /
-     * 28px with no margin. The twin comparison holds in both orders; the next
-     * case reads it in the app's.
+     * Runs `read` with the page's sheets in the built app's order, then puts each sheet back where
+     * Karma put it. The built app links the global sheet in the head, before the sheets components
+     * add, so there a Material rule as heavy as a utility wins; Karma links the global sheet in its
+     * body, after them, so there the utility wins. The real sheets that hold the card title's rule
+     * are moved after the global sheet, found by the title's `.text-center`. A sheet from another
+     * origin keeps its rules to itself, so it is passed over.
      */
+    function inTheAppSheetOrder(read: () => void): void {
+      const sheetsHolding = (selector: string): Element[] =>
+        Array.from(document.styleSheets)
+          .filter(sheet => {
+            try {
+              return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
+            } catch {
+              return false;
+            }
+          })
+          .map(sheet => sheet.ownerNode as Element);
+      const cardSheets = sheetsHolding('.mat-mdc-card-title');
+      const globalSheets = sheetsHolding('.text-center');
+      expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
+      expect(globalSheets.length).withContext('the global sheet, which holds the utilities').toBeGreaterThan(0);
+      if (cardSheets.length === 0 || globalSheets.length === 0) return;
+
+      const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
+      const karmaOrder = sheetOrder();
+      const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
+      globalSheets[globalSheets.length - 1].after(...cardSheets);
+      try {
+        read();
+      } finally {
+        for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
+      }
+      const restored = sheetOrder();
+      expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
+        .withContext("the page's sheets, back in Karma's order")
+        .toBeTrue();
+    }
+
     it("keeps its title's look, in both themes", () => {
       const heading = title();
       expect(heading).withContext('the card title').toBeTruthy();
@@ -275,7 +298,7 @@ describe('LoginComponent', () => {
         withTheme(theme, () => {
           const drawn = look(heading);
           expect({ ...drawn, color: undefined })
-            .withContext(`${theme}: the title's type and spacing in Karma's sheet order, utilities last`)
+            .withContext(`${theme}: the title's type and spacing in Karma's sheet order, the global sheet last`)
             .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
           expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
           expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
@@ -283,59 +306,43 @@ describe('LoginComponent', () => {
       }
     });
 
-    /**
-     * The same claim in the app's sheet order. The real sheet that holds the
-     * card title's rule is moved after the one that holds the utilities, as
-     * the built app orders them, both elements are read again, and the sheet
-     * goes back where it was. The figures are then the card's own, as read in
-     * the running app, and the h1 still draws what its twin draws. Mutations:
-     * the same `h1 { margin-bottom: 1rem }`; leaving the sheet where Karma put
-     * it fails the figures.
-     */
-    it("keeps its title's look in the app's sheet order, in both themes", () => {
+    it("draws its title in the app's sheet order as in Karma's, in both themes", () => {
       const heading = title();
       expect(heading).withContext('the card title').toBeTruthy();
       if (!heading) return;
 
-      const sheetsHolding = (selector: string): Element[] =>
-        Array.from(document.styleSheets)
-          .filter(sheet => {
-            try {
-              return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
-            } catch {
-              // A sheet from another origin keeps its rules to itself.
-              return false;
-            }
-          })
-          .map(sheet => sheet.ownerNode as Element);
-      const cardSheets = sheetsHolding('.mat-mdc-card-title');
-      const utilitySheets = sheetsHolding('.text-2xl');
-      expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
-      expect(utilitySheets.length).withContext('the sheets that hold the utilities').toBeGreaterThan(0);
-      if (cardSheets.length === 0 || utilitySheets.length === 0) return;
-
-      const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
-      const karmaOrder = sheetOrder();
-      const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
-      utilitySheets[utilitySheets.length - 1].after(...cardSheets);
-      try {
+      inTheAppSheetOrder(() => {
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
             const drawn = look(heading);
             expect({ ...drawn, color: undefined })
-              .withContext(`${theme}: the title's type and spacing in the app's sheet order, the card's own`)
-              .toEqual({ fontSize: '22px', fontWeight: '400', lineHeight: '28px', margin: '0px 0px 0px 0px', color: undefined });
+              .withContext(`${theme}: the title's type and spacing in the app's sheet order, Material's card sheet last`)
+              .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
             expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
             expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
           });
         }
-      } finally {
-        for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
-      }
-      const restored = sheetOrder();
-      expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
-        .withContext("the page's sheets, back in Karma's order")
-        .toBeTrue();
+      });
+    });
+
+    it('draws the logo above its title', () => {
+      const logo = host().querySelector('.icon-wrapper') as HTMLElement | null;
+      const heading = title();
+      expect(logo).withContext('the logo').toBeTruthy();
+      expect(heading).withContext('the card title').toBeTruthy();
+      if (!logo || !heading) return;
+
+      const expectLogoFirst = (order: string) => {
+        const logoBox = logo.getBoundingClientRect();
+        const titleBox = heading.getBoundingClientRect();
+        const boxes = `logo ${logoBox.top}–${logoBox.bottom}, title ${titleBox.top}–${titleBox.bottom}`;
+        expect(logoBox.bottom).withContext(`${order}: the logo's foot at or above the title's top (${boxes})`).toBeLessThanOrEqual(titleBox.top);
+        expect(titleBox.top - logoBox.bottom)
+          .withContext(`${order}: the space from the logo to the title, its 16px top margin, to a hundredth of a pixel, since the card's entrance slide can move both edges by a fraction that the page's float boxes round apart where a power of two lies between them (${boxes})`)
+          .toBeCloseTo(16, 2);
+      };
+      expectLogoFirst("Karma's sheet order");
+      inTheAppSheetOrder(() => expectLogoFirst("the app's sheet order"));
     });
   });
 
