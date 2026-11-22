@@ -653,6 +653,30 @@ describe('UpcomingBillsComponent', () => {
       .toEqual(iconSquare('--text-lg'));
   });
 
+  it("sets its title in the dashboard's card-title look: --text-lg at 600, on a line one and a half times its size", () => {
+    render([occurrence()]);
+    const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
+    const style = getComputedStyle(title);
+    expect({
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+      letterSpacing: style.letterSpacing,
+      textTransform: style.textTransform,
+      margin: style.margin,
+    })
+      .withContext('the type the insights summary, the narrative and Budget Progress share with this card')
+      .toEqual({
+        fontSize: size,
+        fontWeight: '600',
+        lineHeight: `${parseFloat(size) * 1.5}px`,
+        letterSpacing: 'normal',
+        textTransform: 'none',
+        margin: '0px',
+      });
+  });
+
   it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-lg', async () => {
     render([occurrence()]);
     const header = fixture.nativeElement.querySelector('.card-header') as HTMLElement;
