@@ -69,6 +69,7 @@
 /* Stepper Styling */
 .modern-stepper {
   background: transparent;
+  --mat-stepper-header-focus-state-layer-color: transparent;
 }
 
 ::ng-deep .modern-stepper .mat-horizontal-stepper-header-container {
