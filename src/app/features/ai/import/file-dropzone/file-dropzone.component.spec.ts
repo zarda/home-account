@@ -706,6 +706,31 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(stops).toEqual(['browse']);
   });
 
+  it('leaves the drag handle out of the tab order and each arrow and remove in it', () => {
+    fixture.detectChanges();
+    dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png'), csvFile()]);
+    const checker = TestBed.inject(InteractivityChecker);
+    const handles = all('.drag-handle');
+    expect(handles.length).withContext('a handle on each photo').toBe(3);
+
+    const stops = all('*')
+      .filter(node => checker.isFocusable(node) && checker.isTabbable(node))
+      .map(node => (node.classList.contains('drag-handle') ? 'a drag handle' : accessibleName(node)));
+    expect(stops)
+      .withContext('the handle is pointer-only; the arrows are its keyboard path, the ends disabled')
+      .toEqual([
+        'import.movePhotoDownLabel:{"position":1,"name":"a.png"}',
+        'import.removePhotoLabel:{"position":1,"name":"a.png"}',
+        'import.movePhotoUpLabel:{"position":2,"name":"b.png"}',
+        'import.movePhotoDownLabel:{"position":2,"name":"b.png"}',
+        'import.removePhotoLabel:{"position":2,"name":"b.png"}',
+        'import.movePhotoUpLabel:{"position":3,"name":"c.png"}',
+        'import.removePhotoLabel:{"position":3,"name":"c.png"}',
+        'import.removeFileLabel:{"position":1,"name":"rows.csv"}',
+        'import.addMoreFiles',
+      ]);
+  });
+
   describe('a key pressed on Browse', () => {
     let browse: HTMLElement;
     let picker: jasmine.Spy;
