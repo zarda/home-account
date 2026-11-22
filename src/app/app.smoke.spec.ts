@@ -807,6 +807,74 @@ describe('App routes (emulator smoke test)', () => {
         expect(headingOutline(harness.routeNativeElement!))
           .withContext("/reports' first tab: the page's h1, then each card's title an h2 under it, the key here as no catalog is served")
           .toEqual(['h1 reports.title', 'h2 reports.incomeVsExpensesTrend', 'h2 reports.topSpendingCategories']);
+        const reportTabBodies: Record<(typeof REPORT_TABS)[number], string> = {
+          analysis: 'app-spending-analysis',
+          categories: 'app-category-breakdown',
+          monthly: 'app-monthly-comparison',
+          insights: 'app-insights-tab',
+          forecast: 'app-forecast'
+        };
+        const reportTabs = (): HTMLElement[] =>
+          Array.from(harness.routeNativeElement?.querySelectorAll<HTMLElement>('.mdc-tab') ?? []);
+        const reportTabShownAlone = (index: number): boolean => {
+          const route = harness.routeNativeElement;
+          return !!reportTabs()[index]?.classList.contains('mdc-tab--active')
+            && REPORT_TABS.every((tab, at) => !!route?.querySelector(reportTabBodies[tab]) === (at === index))
+            && !route?.querySelector('app-loading-spinner');
+        };
+        const reportTabRun: Record<'categories' | 'monthly' | 'insights', string> = {
+          categories: '/reports categories',
+          monthly: '/reports monthly',
+          insights: "/reports insights, a young account's getting-started state, no insight card or narrative drawn"
+        };
+        for (const tab of ['categories', 'monthly', 'insights'] as const) {
+          const index = REPORT_TABS.indexOf(tab);
+          reportTabs()[index].click();
+          harness.detectChanges();
+          await waitForDom(`/reports ${tab}: its tab chosen, its body alone, past its spinner`, () =>
+            reportTabShownAlone(index)
+          );
+          await expectPageHeadingsInOrder(harness.routeNativeElement!, reportTabRun[tab]);
+        }
+        expect(headingOutline(harness.routeNativeElement!))
+          .withContext(
+            "/reports insights, the loop's last tab: two expenses dated today meet no detector's data gate and no provider is set up, " +
+            "so the getting-started state is all it draws, and no insight card's or narrative's title meets a page run here"
+          )
+          .toEqual(['h1 reports.title', 'h2 insights.gettingStartedTitle']);
+        const pickReportPeriod = (option: 'thisMonth' | 'lastMonth'): void => {
+          const toggle = harness.routeNativeElement?.querySelector<HTMLElement>(
+            `app-period-selector mat-button-toggle[value="${option}"] .mat-button-toggle-button`
+          );
+          if (!toggle) {
+            throw new Error(`/reports: no period toggle for ${option}`);
+          }
+          toggle.click();
+          harness.detectChanges();
+        };
+        const monthlyIndex = REPORT_TABS.indexOf('monthly');
+        const monthlyShows = (selector: string): boolean =>
+          reportTabShownAlone(monthlyIndex)
+          && !!harness.routeNativeElement?.querySelector(`app-monthly-comparison ${selector}`);
+        reportTabs()[monthlyIndex].click();
+        harness.detectChanges();
+        await waitForDom('/reports monthly, chosen again: its cards drawn, its body alone, past its spinner', () =>
+          monthlyShows('.monthly-comparison')
+        );
+        pickReportPeriod('lastMonth');
+        await waitForDom(
+          '/reports monthly on last month: every seeded row is dated today, so it holds none and the tab draws its empty state',
+          () => monthlyShows('app-empty-state')
+        );
+        await expectPageHeadingsInOrder(harness.routeNativeElement!, '/reports monthly on last month, which holds no row');
+        expect(headingOutline(harness.routeNativeElement!))
+          .withContext("/reports monthly on last month: the page's h1, then the empty state's title an h2 under it, the key here as no catalog is served")
+          .toEqual(['h1 reports.title', 'h2 reports.noDataAvailable']);
+        pickReportPeriod('thisMonth');
+        await waitForDom(
+          '/reports monthly back on this month, the period every later read of the walkthrough expects: its cards drawn again',
+          () => monthlyShows('.monthly-comparison')
+        );
 
         // Drive the lazily created Forecast tab: its recurring listener only
         // opens on selection, and with no seeded rules it must land on the
@@ -818,6 +886,10 @@ describe('App routes (emulator smoke test)', () => {
           'forecast empty state',
           () => pageText().includes('reports.forecastNoRulesTitle')
         );
+        await waitForDom('/reports forecast, before its first rule: its tab chosen, its body alone', () =>
+          reportTabShownAlone(REPORT_TABS.indexOf('forecast'))
+        );
+        await expectPageHeadingsInOrder(harness.routeNativeElement!, '/reports forecast, before its first rule');
 
         // Seeded live, after the empty state is proven rather than instead of
         // it: the tab's listener is already open, so a new rule has to reach
@@ -855,6 +927,10 @@ describe('App routes (emulator smoke test)', () => {
         // projected net and rate caption.
         await expectNoAxeViolationsInView('/reports', 'app-forecast .forecast-header');
         await expectNoAxeViolationsInView('/reports', 'app-forecast .forecast-summary');
+        await waitForDom('/reports forecast, its chart drawn: its tab chosen, its body alone', () =>
+          reportTabShownAlone(REPORT_TABS.indexOf('forecast'))
+        );
+        await expectPageHeadingsInOrder(harness.routeNativeElement!, '/reports forecast, its chart drawn');
 
         // A paused rule beside the active one, in the same orange category:
         // the Recurring tab draws each rule's glyph on a tile of that colour,
