@@ -26,11 +26,14 @@ import {
   chooseOption,
   createTranslationStub,
   eachOptionState,
+  expectPainted,
   paintedBackground,
   paintedColor,
+  paintedVerdict,
   ratio,
   tokenValue,
   withScheme,
+  withTheme,
   provideNoMotion,
 } from '../../../../core/services/testing';
 import { defaultCategories } from '../../../../core/utils/category-merge.utils';
@@ -747,6 +750,37 @@ describe('HouseholdBudgetDialogComponent', () => {
     expect(reading.surfaceScrolls).withContext('the surface scrolls, taking the actions with it').toBeFalse();
     expect(reading.actionsOutside).withContext('actions out of view').toEqual([]);
     expect(reading.shortestAction).withContext('the 40px floor').toBeGreaterThanOrEqual(40);
+  });
+
+  it("paints its category, currency and period values and its threshold's % suffix at AA on the dialog, in both themes", async () => {
+    const dialog = await openPlanDialog(
+      HouseholdBudgetDialogComponent,
+      { currency: 'USD', save },
+      {},
+      { prepare: budget => budget.form.patchValue({ categoryIds: ['food'] }) }
+    );
+    try {
+      const values = Array.from(dialog.container.querySelectorAll<HTMLElement>('.mat-mdc-select-value-text'));
+      expect(values.map(value => value.textContent?.trim()))
+        .withContext('the chosen category, the currency and the period')
+        .toEqual(['categoryNames.food', 'USD', 'transactions.monthly']);
+      const suffix = dialog.container.querySelector<HTMLElement>('.mat-mdc-form-field-text-suffix');
+      expect(suffix?.textContent?.trim()).withContext("the alert threshold's suffix").toBe('%');
+      expect(suffix?.checkVisibility({ visibilityProperty: true })).withContext('the suffix is drawn').toBeTrue();
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          for (const value of values) {
+            expectPainted(value, '--mat-sys-on-surface', `${theme} ${value.textContent?.trim()}, a select value on the dialog`);
+          }
+          if (!suffix) return;
+          expect(paintedVerdict(suffix, '--mat-sys-on-surface-variant').ratio)
+            .withContext(`${theme} the %, inherited from the dialog's supporting text, Material giving a suffix no colour of its own`)
+            .toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    } finally {
+      dialog.close();
+    }
   });
 
   for (const theme of PLAN_AUDIT_THEMES) {

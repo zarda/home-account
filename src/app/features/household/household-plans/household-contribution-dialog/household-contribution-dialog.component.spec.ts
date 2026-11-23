@@ -9,12 +9,19 @@ import {
 import { HouseholdError } from '../../../../core/services/household.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
-import { catalogTranslationStub, createTranslationStub, provideNoMotion } from '../../../../core/services/testing';
+import {
+  catalogTranslationStub,
+  createTranslationStub,
+  paintedVerdict,
+  provideNoMotion,
+  withTheme
+} from '../../../../core/services/testing';
 import { startOfDay } from '../../../../core/utils/transaction-date.utils';
 import {
   PLAN_AUDIT_THEMES,
   auditPlanDialog,
   measurePinnedActions,
+  openPlanDialog,
   readAtEveryScale,
   readReservedRows,
   readSubscripts,
@@ -197,6 +204,25 @@ describe('HouseholdContributionDialogComponent', () => {
     expect(reading.surfaceScrolls).withContext('the surface scrolls, taking the actions with it').toBeFalse();
     expect(reading.actionsOutside).withContext('actions out of view').toEqual([]);
     expect(reading.shortestAction).withContext('the 40px floor').toBeGreaterThanOrEqual(40);
+  });
+
+  it("paints its amount's currency suffix at AA on the dialog, in both themes", async () => {
+    const dialog = await openPlanDialog(HouseholdContributionDialogComponent, { goalName: 'Holiday', currency: 'EUR', save }, {});
+    try {
+      const suffix = dialog.container.querySelector<HTMLElement>('.mat-mdc-form-field-text-suffix');
+      expect(suffix?.textContent?.trim()).withContext("the amount's suffix, the goal's currency").toBe('EUR');
+      expect(suffix?.checkVisibility({ visibilityProperty: true })).withContext('the suffix is drawn').toBeTrue();
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          if (!suffix) return;
+          expect(paintedVerdict(suffix, '--mat-sys-on-surface-variant').ratio)
+            .withContext(`${theme} EUR, inherited from the dialog's supporting text, Material giving a suffix no colour of its own`)
+            .toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    } finally {
+      dialog.close();
+    }
   });
 
   for (const theme of PLAN_AUDIT_THEMES) {

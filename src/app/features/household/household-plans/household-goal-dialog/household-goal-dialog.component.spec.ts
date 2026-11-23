@@ -10,7 +10,14 @@ import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdGoalInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
-import { catalogTranslationStub, createTranslationStub, provideAppDatepickerForTests, provideNoMotion } from '../../../../core/services/testing';
+import {
+  catalogTranslationStub,
+  createTranslationStub,
+  expectPainted,
+  provideAppDatepickerForTests,
+  provideNoMotion,
+  withTheme
+} from '../../../../core/services/testing';
 import { HouseholdGoal } from '../../../../models';
 import {
   PLAN_AUDIT_THEMES,
@@ -323,6 +330,19 @@ describe('HouseholdGoalDialogComponent', () => {
     expect(reading.surfaceScrolls).withContext('the surface scrolls, taking the actions with it').toBeFalse();
     expect(reading.actionsOutside).withContext('actions out of view').toEqual([]);
     expect(reading.shortestAction).withContext('the 40px floor').toBeGreaterThanOrEqual(40);
+  });
+
+  it('paints its currency value at AA on the dialog, in both themes', async () => {
+    const dialog = await openPlanDialog(HouseholdGoalDialogComponent, { currency: 'USD', save }, {});
+    try {
+      const values = Array.from(dialog.container.querySelectorAll<HTMLElement>('.mat-mdc-select-value-text'));
+      expect(values.map(value => value.textContent?.trim())).withContext('its one select, the currency').toEqual(['USD']);
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => expectPainted(values[0] ?? null, '--mat-sys-on-surface', `${theme} the currency value on the dialog`));
+      }
+    } finally {
+      dialog.close();
+    }
   });
 
   for (const theme of PLAN_AUDIT_THEMES) {
