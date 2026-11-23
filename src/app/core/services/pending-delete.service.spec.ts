@@ -106,6 +106,8 @@ describe('PendingDeleteService', () => {
   let deleteTransaction: jasmine.Spy<(id: string) => Promise<void>>;
   let announce: jasmine.Spy;
   let userId: ReturnType<typeof signal<string | null>>;
+  /** AuthService.stillSignedInAs: the SDK's session, which follows the signal until a case moves it apart. */
+  let stillSignedInAs: jasmine.Spy<(uid: string) => boolean>;
   let locks: FakeLocks;
 
   const coffee = createTransaction({ id: 'txn-coffee', description: 'Coffee' });
@@ -130,6 +132,7 @@ describe('PendingDeleteService', () => {
     deleteTransaction = jasmine.createSpy('deleteTransaction').and.resolveTo();
     announce = jasmine.createSpy('announce');
     userId = signal<string | null>('user-1');
+    stillSignedInAs = jasmine.createSpy('stillSignedInAs').and.callFake((uid: string) => userId() === uid);
     locks = new FakeLocks();
     build(locks);
   });
@@ -141,7 +144,7 @@ describe('PendingDeleteService', () => {
       providers: [
         { provide: NotificationService, useValue: { withAction, error: notificationError } },
         { provide: TransactionService, useValue: { deleteTransaction } },
-        { provide: AuthService, useValue: { userId } },
+        { provide: AuthService, useValue: { userId, stillSignedInAs } },
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t } },
         { provide: LOCK_MANAGER, useValue: lockManager },
@@ -377,6 +380,22 @@ describe('PendingDeleteService', () => {
 
     expect(deleteTransaction).not.toHaveBeenCalled();
     await expectAsync(outcome).toBeResolvedTo('signed-out');
+  });
+
+  it('sends nothing when another tab signed the account out before this page reloaded', async () => {
+    const { landed } = deferred(coffee);
+    stillSignedInAs.and.returnValue(false);
+
+    jasmine.clock().tick(UNDO_WINDOW_MS);
+    await settle();
+
+    expect(userId()).withContext('the page\'s own signal, left on the account until the reload').toBe('user-1');
+    expect(stillSignedInAs).withContext('the SDK\'s session, asked for the account the delete was asked for').toHaveBeenCalledWith('user-1');
+    expect(deleteTransaction).withContext('nothing written under the session that replaced it').not.toHaveBeenCalled();
+    expect(landed()).toBe('signed-out');
+    expect(notices[0].dismissCalls).withContext('its notice, taken down at the window\'s end').toBe(1);
+    expect(notificationError).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
   });
 
   describe('a failed delete, while the next row\'s Undo is up', () => {
@@ -653,6 +672,22 @@ describe('PendingDeleteService', () => {
         { id: 'txn-coffee', slots: [], type: coffee.type, categoryId: coffee.categoryId }
       ]);
       expect(locks.held()).withContext('its lock, held while it runs').toEqual([LOCK]);
+    });
+
+    it('keeps a delete whose account was signed out elsewhere, for that account\'s next start', async () => {
+      deleteTransaction.and.rejectWith(Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }));
+      const { outcome } = deferred(coffee);
+      await settle();
+      stillSignedInAs.and.returnValue(false);
+
+      await service.flush();
+
+      await expectAsync(outcome).withContext('the hide-time flush, as the page reloads').toBeResolvedTo('signed-out');
+      expect(deleteTransaction).withContext('a write the next session\'s rules refuse, never sent').not.toHaveBeenCalled();
+      expect(kept()).withContext('for that account\'s next signed-in start on this device').toEqual(['txn-coffee']);
+      expect(locks.held()).withContext('its lock, let go').toEqual([]);
+      await settle();
+      expect(notificationError).withContext('no failure told on a page about to reload').not.toHaveBeenCalled();
     });
 
     it('holds the row\'s lock from confirm until its delete settles', async () => {

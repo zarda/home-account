@@ -187,13 +187,17 @@ describe('TransactionsComponent', () => {
       snapshot: { queryParamMap: { get: (k: string) => routeSnapshotParams[k] ?? null } },
       queryParams: queryParams$.asObservable(),
     };
+    const userId = signal<string | null>('user-1');
 
     await TestBed.configureTestingModule({
       imports: [TransactionsComponent],
       providers: [
         { provide: TransactionService, useValue: transactionService },
         { provide: CategoryService, useValue: categoryService },
-        { provide: AuthService, useValue: { currentUser: authUser, userId: signal<string | null>('user-1') } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: authUser, userId, stillSignedInAs: (uid: string) => userId() === uid },
+        },
         {
           provide: CurrencyService,
           useValue: { formatCurrency: (value: number, code: string) => `${code} ${value}` }

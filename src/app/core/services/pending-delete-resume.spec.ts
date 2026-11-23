@@ -122,7 +122,7 @@ describe('PendingDeleteResume', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { userId } },
+        { provide: AuthService, useValue: { userId, stillSignedInAs: (uid: string) => userId() === uid } },
         { provide: FirestoreService, useValue: { getDocument } },
         { provide: TransactionService, useValue: { deleteTransaction } },
         { provide: StorageService, useValue: { deleteReceiptSlots } },

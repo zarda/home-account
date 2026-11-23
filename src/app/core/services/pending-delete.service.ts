@@ -258,13 +258,22 @@ export class PendingDeleteService {
     this.reportFailures();
   }
 
+  /**
+   * Makes the delete real, or settles it 'signed-out' and sends nothing when
+   * its account is no longer signed in, by the page's own signal or by the
+   * SDK's session (AuthService.stillSignedInAs). Another tab's sign-out
+   * moves the session at once, while this page's signals stay on the account
+   * until the reload it asks for, and a write sent then would go out under
+   * the session that replaced it and be refused. The record stays for that
+   * account's next signed-in start.
+   */
   private finish(record: Pending): void {
     this.pending = null;
     this.stop(record);
     record.notice.dismiss();
 
     const signedIn = this.auth.userId();
-    if (signedIn === null || signedIn !== record.owner) {
+    if (signedIn === null || signedIn !== record.owner || !this.auth.stillSignedInAs(signedIn)) {
       record.settle('signed-out');
       return;
     }

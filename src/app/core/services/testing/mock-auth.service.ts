@@ -27,6 +27,15 @@ export class MockAuthService {
   updatePreferenceFieldsSpy = jasmine.createSpy('updatePreferenceFields');
   updateUserProfileSpy = jasmine.createSpy('updateUserProfile');
 
+  /**
+   * AuthService.stillSignedInAs, which asks the SDK's session: this double
+   * has none, so the account its signal names stands in for it. A spec that
+   * moves the session apart from the signal spies on this method.
+   */
+  stillSignedInAs(uid: string): boolean {
+    return this.userId() === uid;
+  }
+
   // Set a mock user for testing
   setMockUser(user: User | null): void {
     this.currentUser.set(user);

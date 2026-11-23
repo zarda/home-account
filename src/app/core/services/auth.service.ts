@@ -371,7 +371,7 @@ export class AuthService {
    * hands the listener a fresh FirebaseUser for the same person, and that is
    * the session continuing rather than a switch away from it.
    */
-  private stillSignedInAs(uid: string): boolean {
+  stillSignedInAs(uid: string): boolean {
     return this.auth.currentUser?.uid === uid;
   }
 
