@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ErrorHandler, WritableSignal, signal } from '@angular/core';
 import { PendingDeleteResume } from './pending-delete-resume';
 import { PendingDeleteService, UNDO_WINDOW_MS } from './pending-delete.service';
-import { LOCK_MANAGER, keepDelete, keptDeletesKey, pendingDeleteLockName, readKeptDeletes } from './pending-delete-store';
+import { LOCK_MANAGER, forgetKeptDelete, keepDelete, keptDeletesKey, pendingDeleteLockName, readKeptDeletes } from './pending-delete-store';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { BudgetService } from './budget.service';
@@ -18,6 +18,29 @@ import { Transaction } from '../../models';
 /** Lets every settled promise run its callbacks without moving the clock. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i++) await Promise.resolve();
+}
+
+/**
+ * Waits one real task, which the installed clock does not hold back: by then
+ * the browser's Web Locks have answered a request made before it, and
+ * zone.js has reported any rejection nobody caught, to console.error.
+ */
+function nextTask(): Promise<void> {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
+/** Whether the browser's Web Locks hold `name`, read until it says `want` or twenty tasks have passed. */
+async function heldInBrowser(name: string, want: boolean): Promise<boolean> {
+  const held = async () => ((await navigator.locks.query()).held ?? []).some(lock => lock.name === name);
+  for (let task = 0; task < 20 && (await held()) !== want; task++) await nextTask();
+  return held();
 }
 
 /** One request the fake lock manager was handed, and where it stands. */
@@ -223,6 +246,165 @@ describe('PendingDeleteResume', () => {
     expect(kept()).toEqual([]);
   });
 
+  it('leaves a record another tab holds in the browser\'s own Web Locks, without waiting for it', async () => {
+    build(navigator.locks);
+    const stamps = createTransaction({ id: 'txn-browser-held', description: 'Stamps' });
+    keepDelete(UID, stamps);
+    getDocument.and.resolveTo(stamps);
+    const name = pendingDeleteLockName(UID, stamps.id);
+    let letGo!: () => void;
+    const elsewhere = navigator.locks.request(name, () => new Promise<void>(resolve => (letGo = resolve)));
+    expect(await heldInBrowser(name, true)).withContext('held by the other tab').toBeTrue();
+
+    let done = false;
+    void resume.finishKeptDeletes(UID).then(() => (done = true));
+    for (let trip = 0; trip < 20 && !done; trip++) {
+      await navigator.locks.query();
+      await nextTask();
+    }
+
+    expect(done).withContext('the finish does not wait for the lock, within twenty round trips to the browser\'s lock manager').toBeTrue();
+    expect(getDocument).not.toHaveBeenCalled();
+    expect(kept()).toEqual([stamps.id]);
+
+    letGo();
+    await elsewhere;
+    await resume.finishKeptDeletes(UID);
+    expect(deleteTransaction).withContext('once that tab has let it go').toHaveBeenCalledOnceWith(stamps.id);
+    expect(kept()).toEqual([]);
+  });
+
+  it('holds the row\'s lock while it finishes the delete, and lets it go after', async () => {
+    let finish!: () => void;
+    deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(groceries);
+    const name = pendingDeleteLockName(UID, groceries.id);
+
+    const run = resume.finishKeptDeletes(UID);
+    await settle();
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(groceries.id);
+    expect(locks.held()).withContext('while its delete runs, so another tab\'s start leaves it').toEqual([name]);
+
+    finish();
+    await run;
+    expect(locks.held()).withContext('once it is made').toEqual([]);
+    expect(kept()).toEqual([]);
+  });
+
+  it('recalculates no budget for a kept income whose row is gone', async () => {
+    keepDelete(UID, createTransaction({
+      id: 'txn-salary',
+      type: 'income',
+      categoryId: 'employment_salary',
+      receiptUrls: ['https://receipts/0'],
+    }));
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(deleteReceiptSlots).toHaveBeenCalledOnceWith(UID, 'txn-salary', [0]);
+    expect(invalidateCount).toHaveBeenCalledTimes(1);
+    expect(recalculate).withContext('no budget counts an income').not.toHaveBeenCalled();
+    expect(kept()).toEqual([]);
+  });
+
+  it('finishes each kept delete once when a sign-in and a reconnect start it in one tick', async () => {
+    const stored = createTransaction({ id: 'txn-stored', type: 'expense', categoryId: 'food' });
+    const gone = createTransaction({ id: 'txn-gone', type: 'expense', categoryId: 'transport', receiptUrls: ['https://receipts/0'] });
+    const managers: [string, FakeLocks | null][] = [['with Web Locks', new FakeLocks()], ['with none', null]];
+    for (const [label, lockManager] of managers) {
+      build(lockManager);
+      keepDelete(UID, stored);
+      keepDelete(UID, gone);
+      getDocument.and.callFake(path => Promise.resolve(path === rowPath(stored.id) ? stored : null));
+      for (const spy of [getDocument, deleteTransaction, deleteReceiptSlots, invalidateCount, recalculate]) spy.calls.reset();
+
+      await Promise.all([resume.finishKeptDeletes(UID), resume.finishKeptDeletes(UID)]);
+
+      expect(deleteTransaction.calls.allArgs()).withContext(`${label}: the row still stored`).toEqual([[stored.id]]);
+      expect(deleteReceiptSlots.calls.allArgs()).withContext(`${label}: the slots swept`).toEqual([[UID, gone.id, [0]]]);
+      expect(recalculate.calls.allArgs()).withContext(`${label}: the budget recalculated`).toEqual([['transport']]);
+      expect(kept()).withContext(label).toEqual([]);
+    }
+  });
+
+  it('leaves a record another tab finished after this start read the list', async () => {
+    const stored = createTransaction({ id: 'txn-stored' });
+    keepDelete(UID, stored);
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(stored);
+    deleteTransaction.and.callFake(async () => forgetKeptDelete(UID, groceries.id));
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(getDocument.calls.allArgs()).withContext('read afresh under its lock, and gone').toEqual([[rowPath(stored.id)]]);
+    expect(deleteTransaction.calls.allArgs()).toEqual([[stored.id]]);
+    expect(deleteReceiptSlots).not.toHaveBeenCalled();
+    expect(recalculate).not.toHaveBeenCalled();
+  });
+
+  it('finishes nothing for an account no longer signed in, nor another account\'s, and keeps the record of one that left mid-finish', async () => {
+    const theirs = createTransaction({ id: 'txn-theirs' });
+    keepDelete(UID, groceries);
+    keepDelete(OTHER, theirs);
+
+    userId.set(OTHER);
+    await resume.finishKeptDeletes(UID);
+    expect(getDocument).withContext('another account signed in').not.toHaveBeenCalled();
+    expect(kept()).toEqual([groceries.id]);
+
+    userId.set(UID);
+    getDocument.and.callFake(() => {
+      userId.set(null);
+      return Promise.resolve(groceries);
+    });
+    await resume.finishKeptDeletes(UID);
+    expect(deleteTransaction).withContext('signed out while its row was read').not.toHaveBeenCalled();
+    expect(kept()).toEqual([groceries.id]);
+
+    userId.set(UID);
+    getDocument.and.resolveTo(null);
+    deleteReceiptSlots.and.callFake(async () => userId.set(null));
+    await resume.finishKeptDeletes(UID);
+    expect(deleteReceiptSlots).toHaveBeenCalledTimes(1);
+    expect(kept()).withContext('signed out while its receipts were swept: run again at its next start').toEqual([groceries.id]);
+
+    expect(kept(OTHER)).withContext('another account\'s, never read').toEqual([theirs.id]);
+  });
+
+  it('keeps the record of a step that fails for the next start, finishes the rest, and lets nothing reach the reader or the error handler', async () => {
+    const warn = spyOn(console, 'warn');
+    const consoleError = spyOn(console, 'error');
+    const unread = createTransaction({ id: 'txn-unread' });
+    const unbudgeted = createTransaction({ id: 'txn-unbudgeted', type: 'expense', categoryId: 'food' });
+    const stored = createTransaction({ id: 'txn-stored' });
+    for (const row of [unread, unbudgeted, stored]) keepDelete(UID, row);
+    const offline = Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' });
+    getDocument.and.callFake(path => {
+      if (path === rowPath(unread.id)) return Promise.reject(offline);
+      return Promise.resolve(path === rowPath(stored.id) ? stored : null);
+    });
+    recalculate.and.rejectWith(new Error('permission-denied'));
+
+    await expectAsync(resume.finishKeptDeletes(UID)).toBeResolved();
+
+    expect(deleteTransaction).withContext('the rest, finished').toHaveBeenCalledOnceWith(stored.id);
+    expect(kept()).withContext('the two that failed, for the next start').toEqual([unread.id, unbudgeted.id]);
+    expect(warn.calls.allArgs().map(args => [String(args[0]).startsWith('[PendingDeleteResume]'), String(args[1])]))
+      .toEqual([[true, `Error: ${offline.message}`], [true, 'Error: permission-denied']]);
+    await nextTask();
+    expect(handleError).not.toHaveBeenCalled();
+    expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
+    expect(withAction).not.toHaveBeenCalled();
+    expect(notificationError).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+
+    getDocument.and.resolveTo(null);
+    recalculate.and.resolveTo();
+    await resume.finishKeptDeletes(UID);
+    expect(kept()).withContext('at the next start').toEqual([]);
+  });
+
   describe('beside a delete its page still waits on', () => {
     beforeEach(() => jasmine.clock().install());
     afterEach(() => jasmine.clock().uninstall());
@@ -279,6 +461,47 @@ describe('PendingDeleteResume', () => {
       jasmine.clock().tick(UNDO_WINDOW_MS / 2);
       await settle();
       expect(deleteTransaction).withContext('by its own page, at the window\'s end').toHaveBeenCalledOnceWith('txn-groceries');
+      expect(kept()).toEqual([]);
+    });
+
+    it('skips a delete this page still holds where the browser has no Web Locks, and finishes it once its page has let it go', async () => {
+      build(null);
+      pendingDeletes.defer(groceries);
+      getDocument.and.resolveTo(groceries);
+
+      await resume.finishKeptDeletes(UID);
+      expect(getDocument).withContext('its Undo still up').not.toHaveBeenCalled();
+      expect(kept()).toEqual([groceries.id]);
+
+      userId.set(null);
+      await pendingDeletes.flush();
+      expect(deleteTransaction).withContext('nobody signed in to delete it for').not.toHaveBeenCalled();
+      expect(kept()).withContext('kept through the sign-out').toEqual([groceries.id]);
+
+      userId.set(UID);
+      await resume.finishKeptDeletes(UID);
+      expect(deleteTransaction).withContext('at the next sign-in').toHaveBeenCalledOnceWith(groceries.id);
+      expect(kept()).toEqual([]);
+    });
+
+    it('skips a delete this page still holds when the browser refused the page its lock, and leaves it to the page', async () => {
+      build({
+        request: (name: string, ...rest: unknown[]) =>
+          rest.length > 1 ? locks.request(name, ...rest) : Promise.reject(new DOMException('The lock was refused.', 'SecurityError'))
+      } as unknown as LockManager);
+      pendingDeletes.defer(groceries);
+      getDocument.and.resolveTo(groceries);
+      await settle();
+
+      await resume.finishKeptDeletes(UID);
+
+      expect(getDocument).withContext('its Undo still up, with no lock to say so').not.toHaveBeenCalled();
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(kept()).toEqual([groceries.id]);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+      expect(deleteTransaction).withContext('by its own page, at the window\'s end').toHaveBeenCalledOnceWith(groceries.id);
       expect(kept()).toEqual([]);
     });
   });

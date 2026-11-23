@@ -48,6 +48,7 @@ import {
   firestorePersistentCacheSettings,
   ledgerSweepHooks,
   notificationTapLoader,
+  pendingDeleteResumeHooks,
   provideAppAnalytics,
   provideAppRemoteConfig,
   whenBrowserIdle,
@@ -57,6 +58,7 @@ import { AuthService } from './core/services/auth.service';
 import { PwaService } from './core/services/pwa.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
 import { NotificationTapService } from './core/services/notification-tap.service';
+import { PendingDeleteResume } from './core/services/pending-delete-resume';
 // The hosts the `emulators` build configuration swaps in; imported directly
 // because the unit build compiles the committed, null EMULATOR_HOSTS.
 import { EMULATOR_HOSTS as EMULATOR_BUILD_HOSTS } from '../environments/emulators.on';
@@ -771,6 +773,84 @@ describe('armPendingDeleteResume', () => {
     expect(finished(armed)).withContext('once it is back online').toEqual([['u1'], ['u1'], ['u2'], ['u2'], ['u3']]);
 
     expect(arm({ online: false }).idle).withContext('a start offline').toEqual([]);
+  });
+
+  it('loads the kept-delete finish only from an idle task, never while the app starts', () => {
+    const armed = arm();
+
+    expect(armed.idle.length).toBe(1);
+    expect(armed.load).not.toHaveBeenCalled();
+  });
+
+  it('drops an idle finish whose account signed out, or whose device went offline, before it ran', async () => {
+    const signedOut = arm();
+    const offline = arm();
+    signedOut.userId.set(null);
+    offline.online.set(false);
+    await runIdle(signedOut);
+    await runIdle(offline);
+
+    expect(signedOut.load).not.toHaveBeenCalled();
+    expect(offline.load).not.toHaveBeenCalled();
+  });
+
+  it('logs a finish that does not load or run, and lets nothing reach the error handler', async () => {
+    const warn = spyOn(console, 'warn');
+    const armed = arm();
+    armed.load.and.rejectWith(new Error('the chunk did not load'));
+    await runIdle(armed);
+
+    change(() => armed.online.set(false));
+    change(() => armed.online.set(true));
+    armed.load.and.resolveTo(armed.finisher);
+    armed.finisher.finishKeptDeletes.and.rejectWith(new Error('the finish failed'));
+    await runIdle(armed);
+
+    expect(warn.calls.allArgs().map(args => [String(args[0]).startsWith('[PendingDeleteResume]'), String(args[1])]))
+      .toEqual([[true, 'Error: the chunk did not load'], [true, 'Error: the finish failed']]);
+  });
+
+  it('never throws, whatever its collaborators do', () => {
+    const warn = spyOn(console, 'warn');
+
+    expect(() => {
+      armPendingDeleteResume(
+        {
+          userId: signal<string | null>('u1'),
+          isOnline: () => true,
+          whenIdle: () => {
+            throw new Error('no scheduler');
+          },
+          load: () => Promise.reject(new Error('unused')),
+        },
+        TestBed.inject(Injector),
+      );
+      TestBed.tick();
+    }).not.toThrow();
+    expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe('pendingDeleteResumeHooks', () => {
+  it('holds no reference to the finish until its load runs, and then reaches it through the injector', async () => {
+    const finisher = { finishKeptDeletes: () => Promise.resolve() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { userId: () => 'u1' } },
+        { provide: PwaService, useValue: { isOnline: () => false } },
+        { provide: PendingDeleteResume, useValue: finisher },
+      ],
+    });
+    const injector = TestBed.inject(Injector);
+    const get = spyOn(injector, 'get').and.callThrough();
+
+    const hooks = pendingDeleteResumeHooks(injector);
+    expect(get.calls.allArgs().some(([token]) => token === PendingDeleteResume)).toBeFalse();
+    expect(hooks.userId()).toBe('u1');
+    expect(hooks.isOnline()).toBeFalse();
+
+    expect(await hooks.load()).toBe(finisher as unknown as KeptDeleteFinisher);
+    expect(get.calls.allArgs().some(([token]) => token === PendingDeleteResume)).toBeTrue();
   });
 });
 

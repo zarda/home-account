@@ -679,6 +679,30 @@ describe('PendingDeleteService', () => {
       expect(locks.requests.length).withContext('one request for the row').toBe(1);
     });
 
+    it('says it holds a row from its defer until its outcome lands, its delete on its way included', async () => {
+      let finish!: () => void;
+      deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+      expect(service.holds('txn-coffee')).withContext('before it is confirmed').toBeFalse();
+
+      const { outcome } = deferred(coffee);
+      expect(service.holds('txn-coffee')).withContext('its window running').toBeTrue();
+      expect(service.holds('txn-rent')).withContext('another row').toBeFalse();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      expect(service.holds('txn-coffee')).withContext('its delete on its way').toBeTrue();
+
+      finish();
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(service.holds('txn-coffee')).withContext('once it is made').toBeFalse();
+
+      const undone = deferred(rent);
+      notices[1].press();
+      await expectAsync(undone.outcome).toBeResolvedTo('undone');
+      expect(service.holds('txn-rent')).withContext('taken back').toBeFalse();
+    });
+
     it('lets go of the row\'s lock on Undo, on a failed delete and when its account has gone', async () => {
       spyOn(console, 'error');
 
