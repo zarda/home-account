@@ -39,6 +39,7 @@ import {
   AUDIT_SCHEMES,
   MockAuthService,
   createMockUser,
+  expectEachContrastScored,
   runAxe,
   summarizeViolations,
   withScheme,
@@ -122,6 +123,7 @@ describe('Shortcuts (emulator smoke test)', () => {
   const palette = () => overlay()?.querySelector<HTMLElement>('app-command-palette') ?? null;
   const panel = () => overlay()?.querySelector<HTMLElement>('.mat-mdc-dialog-surface') ?? null;
   const shortcuts = () => palette()?.querySelector<HTMLElement>('.palette-shortcuts') ?? null;
+  const contentArea = () => palette()?.querySelector<HTMLElement>('.palette-content') ?? null;
 
   beforeAll(async () => {
     app = initializeApp(
@@ -210,22 +212,81 @@ describe('Shortcuts (emulator smoke test)', () => {
       expect(titles[0]).withContext('the palette opens on the section').toBe('palette.sectionShortcuts');
       expect(shortcuts()!.querySelectorAll('dl kbd').length).withContext('its keys').toBeGreaterThan(0);
 
-      // In view, inside the panel and the window: a section past the fold is
-      // one the pass below would skip and the user would not see.
-      const section = shortcuts()!.getBoundingClientRect();
-      const surface = panel()!.getBoundingClientRect();
-      expect(section.top).toBeGreaterThanOrEqual(surface.top);
-      expect(section.bottom).toBeLessThanOrEqual(Math.min(surface.bottom, window.innerHeight));
+      const content = contentArea()!;
+      const surface = panel()!;
+      const clip = content.getBoundingClientRect();
+      const fold = Math.min(clip.bottom, surface.getBoundingClientRect().bottom, window.innerHeight);
+      const sectionEnd = () => shortcuts()!.getBoundingClientRect().bottom;
+      const openedAt = content.scrollTop;
+      expect(openedAt).withContext('the content area, at its top as the palette opens').toBe(0);
+      expect(surface.scrollHeight)
+        .withContext('the panel, never scrolled as a whole: the content area is the one scroller, so the header stays in view and a row under the fold is reached by scrolling the content')
+        .toBeLessThanOrEqual(surface.clientHeight + 1);
+      expect(shortcuts()!.getBoundingClientRect().top)
+        .withContext("the Shortcuts section's top, inside the content area as the palette opens: the section leads, so a reader meets it unscrolled")
+        .toBeGreaterThanOrEqual(clip.top);
+      expect(shortcuts()!.getBoundingClientRect().top)
+        .withContext("the Shortcuts section's top, above the content area's fold as the palette opens, so it is in view unscrolled")
+        .toBeLessThan(fold);
+      expect(shortcuts()!.querySelector('.palette-section-title')!.getBoundingClientRect().bottom)
+        .withContext("the section's title, whole inside the content area, the panel and the window as the palette opens")
+        .toBeLessThanOrEqual(fold);
 
       const themes = TestBed.inject(ThemeService);
-      for (const scheme of AUDIT_SCHEMES) {
-        await withScheme(themes, scheme, async () => {
-          harness.detectChanges();
-          expect(summarizeViolations(await runAxe(panel()!)))
-            .withContext(`axe-core (wcag2a, wcag2aa) violations in the palette panel in the ${scheme} scheme`)
-            .toEqual([]);
-        });
+      try {
+        let stop = openedAt;
+        if (content.scrollHeight > content.clientHeight) {
+          expect(getComputedStyle(content).overflowY)
+            .withContext('the content area holds more than it shows, so it is one a reader can scroll: a row past its bottom is reached that way or not at all')
+            .toMatch(/^(auto|scroll)$/);
+          stop = openedAt + Math.max(0, Math.ceil(sectionEnd() - fold));
+          expect(content.scrollHeight - content.clientHeight)
+            .withContext("how far the content area can scroll, against the scroll that brings the section's end into view")
+            .toBeGreaterThanOrEqual(stop);
+          content.scrollTo({ top: stop, behavior: 'instant' });
+          expect(content.scrollTop).withContext("the content area, scrolled to the section's end").toBe(stop);
+        }
+        expect(sectionEnd())
+          .withContext("the Shortcuts section's end, whole inside the content area, the panel and the window once the content is scrolled to it")
+          .toBeLessThanOrEqual(fold);
+        expect(shortcuts()!.getBoundingClientRect().top)
+          .withContext("the section's top, still inside the content area there, so the whole section is in view for the pass below: axe leaves what its scroller hides unscored, and a reader would not see it")
+          .toBeGreaterThanOrEqual(clip.top);
+
+        for (const scheme of AUDIT_SCHEMES) {
+          await withScheme(themes, scheme, async () => {
+            harness.detectChanges();
+            expect(content.scrollTop).withContext(`the content area, still at the section's end in the ${scheme} scheme`).toBe(stop);
+            expect(summarizeViolations(await runAxe(panel()!)))
+              .withContext(`axe-core (wcag2a, wcag2aa) violations in the palette panel in the ${scheme} scheme, scrolled to show the whole Shortcuts section`)
+              .toEqual([]);
+            await expectEachContrastScored(Array.from(
+              shortcuts()!.querySelectorAll('.shortcut-row'),
+              (row, i) => [row.querySelector('.shortcut-label')!, `the Shortcuts section's row ${i + 1} label in the ${scheme} scheme, at the section's end`] as const
+            ));
+          });
+        }
+
+        content.scrollTo({ top: openedAt, behavior: 'instant' });
+        const search = palette()!.querySelector<HTMLInputElement>('.palette-search input')!;
+        expect(document.activeElement)
+          .withContext('focus in the search box, where the palette puts it as it opens, with the content area back at its top')
+          .toBe(search);
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        expect(document.activeElement)
+          .withContext('ArrowDown from the search box, on the first command: the Shortcuts section holds nothing focusable, so a keyboard reader passes it')
+          .toBe(palette()!.querySelector('.palette-item'));
+        expect(sectionEnd())
+          .withContext("the Shortcuts section's end, inside the content area, the panel and the window once focus moves past the section: the content area is scrolled by the focus move alone, as it is for a reader with no pointer")
+          .toBeLessThanOrEqual(fold);
+        expect(fold - (content.scrollTop - openedAt))
+          .withContext("the line the content area's fold drew across the section at open, still inside the content area after that focus move, so all that lay under it comes into view together rather than scrolled past")
+          .toBeGreaterThanOrEqual(clip.top);
+        search.focus();
+      } finally {
+        content.scrollTo({ top: openedAt, behavior: 'instant' });
       }
+      expect(content.scrollTop).withContext('the content area, back where the palette opened it').toBe(openedAt);
 
       // The CDK dialog reads keyCode for Escape.
       const target = (document.activeElement as HTMLElement | null) ?? document.body;
