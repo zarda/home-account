@@ -53,7 +53,7 @@ import { WIDGET_SNAPSHOT_PLUGIN } from '../../core/plugins/widget-snapshot.plugi
 import { APP_LOCK_STORAGE_PREFIX, writePinRecord } from '../../core/utils/app-lock.utils';
 import { derivePinRecord, PinRecord } from '../../core/utils/pin-hash.utils';
 import { DEFAULT_USER_PREFERENCES, WidgetSnapshot, WidgetSnapshotInput } from '../../models';
-import { provideNoMotion } from '../../core/services/testing';
+import { keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { emulatorCustomToken } from '../../core/services/testing/emulator-custom-token';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -62,6 +62,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('A profile that could not be read, behind the app lock (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const SPEC_TIMEOUT = 60000;

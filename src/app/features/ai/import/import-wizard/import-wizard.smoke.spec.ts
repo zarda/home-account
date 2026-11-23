@@ -93,6 +93,7 @@ import {
   createMockUser,
   dragByHandle,
   fileRowOf,
+  keepTheThemeWhereFound,
   provideNoMotion,
   tokenValue,
 } from '../../../../core/services/testing';
@@ -276,6 +277,8 @@ function stubReceiptSeams(parsed?: ParsedReceipt, items?: MultiImageExtractedTra
 }
 
 describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   let app: FirebaseApp;
   let auth: Auth;
   let firestore: Firestore;

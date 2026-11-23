@@ -35,7 +35,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { addDays, budgetPeriodWindow, dayKey, startOfDay } from '../../core/utils/transaction-date.utils';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { dashboardGridAreas } from './dashboard-layout.utils';
 import { BUDGET_TABS } from '../budgets/budgets.component';
@@ -45,6 +45,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('dashboard card arrangement (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';

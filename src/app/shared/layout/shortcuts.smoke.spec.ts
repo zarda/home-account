@@ -40,6 +40,7 @@ import {
   MockAuthService,
   createMockUser,
   expectEachContrastScored,
+  keepTheThemeWhereFound,
   runAxe,
   summarizeViolations,
   withScheme,
@@ -97,6 +98,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('Shortcuts (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 

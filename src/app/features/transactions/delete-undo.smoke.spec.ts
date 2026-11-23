@@ -97,6 +97,7 @@ import {
   createTranslationStub,
   emulatorCustomToken,
   getDocumentAsOwner,
+  keepTheThemeWhereFound,
   listDocumentIdsAsOwner,
   pressKey,
   provideNoMotion
@@ -108,6 +109,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('Delete, Undo and focus on the transactions page (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 

@@ -53,7 +53,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { StorageService } from '../../core/services/storage.service';
 import { ReceiptTranslationService } from '../../core/services/receipt-translation.service';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
@@ -120,6 +120,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('Receipt viewer doors and lens (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
   const DESCRIPTION = 'Lawson Ginza';

@@ -174,6 +174,30 @@ export function withTheme<T>(theme: 'light' | 'dark', fn: () => T): T {
 }
 
 /**
+ * Puts `<html>`'s `.light-theme` and `.dark-theme` back as each case of the
+ * calling describe found them, as `keepThePageWhereFound` does for the
+ * scroll. Called first in the describe's body: its `beforeEach` then records
+ * both classes before any other hook of the describe runs, and its
+ * `afterEach` puts them back after every other one.
+ *
+ * For a describe whose module outlives its cases (`teardown: {
+ * destroyAfterEach: false }`) and builds ThemeService. The service stamps the
+ * scheme it resolves to, and puts back the classes it found only once its
+ * injector goes; the injector of a module kept alive never goes.
+ */
+export function keepTheThemeWhereFound(): void {
+  const root = document.documentElement;
+  let found = { light: false, dark: false };
+  beforeEach(() => {
+    found = { light: root.classList.contains('light-theme'), dark: root.classList.contains('dark-theme') };
+  });
+  afterEach(() => {
+    root.classList.toggle('light-theme', found.light);
+    root.classList.toggle('dark-theme', found.dark);
+  });
+}
+
+/**
  * Runs `fn` and returns what it returns, calling `restore` once it is done:
  * after the returned promise settles, resolved or rejected, when `fn` is
  * async, and at once otherwise, a throw included.

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Rgb, contrastRatio } from '../../utils/color-contrast.utils';
+import { ThemeService } from '../theme.service';
 import {
   PALETTES,
   channels,
@@ -9,6 +10,7 @@ import {
   expectToken,
   hoverValue,
   inPalette,
+  keepTheThemeWhereFound,
   paintedBackground,
   paintedColor,
   paintedVerdict,
@@ -247,6 +249,48 @@ describe('painted-contrast', () => {
       await run;
       expect(root.classList.contains('dark-theme')).toBeFalse();
       expect(root.classList.contains('light-theme')).toBeFalse();
+    });
+  });
+
+  describe('keepTheThemeWhereFound', () => {
+    const root = document.documentElement;
+    const THEME_CLASSES = ['light-theme', 'dark-theme'];
+    const themeClasses = () => THEME_CLASSES.filter(name => root.classList.contains(name));
+    /** The theme classes this describe found, put back by hand: the helper is what is under test. */
+    let outside: string[];
+
+    beforeEach(() => {
+      outside = themeClasses();
+      root.classList.add('light-theme');
+      root.classList.remove('dark-theme');
+    });
+
+    afterEach(() => {
+      expect(themeClasses())
+        .withContext("the theme classes the case found, read after the helper's own afterEach, which an inner describe's comes before")
+        .toEqual(['light-theme']);
+      for (const name of THEME_CLASSES) root.classList.toggle(name, outside.includes(name));
+    });
+
+    describe('called in a describe', () => {
+      keepTheThemeWhereFound();
+
+      it('puts back a theme a case swapped by hand', () => {
+        root.classList.replace('light-theme', 'dark-theme');
+        expect(themeClasses()).withContext('the case swapped the theme').toEqual(['dark-theme']);
+      });
+
+      it('puts back a theme class a case took off', () => {
+        root.classList.remove('light-theme');
+        expect(themeClasses()).withContext('the case took the theme off').toEqual([]);
+      });
+
+      it('puts back the theme a ThemeService stamped on a module the case kept, whose injector never goes', () => {
+        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+        TestBed.inject(ThemeService).setTheme('dark');
+        TestBed.tick();
+        expect(themeClasses()).withContext("the kept module's ThemeService, forced dark").toEqual(['dark-theme']);
+      });
     });
   });
 

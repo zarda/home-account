@@ -48,7 +48,7 @@ import { WIDGET_SNAPSHOT_PLUGIN } from '../plugins/widget-snapshot.plugin';
 import { DashboardLayoutService } from '../../features/dashboard/dashboard-layout.service';
 import { APP_LOCK_STORAGE_PREFIX } from '../utils/app-lock.utils';
 import { addDays, budgetPeriodWindow, dayKey } from '../utils/transaction-date.utils';
-import { MockAuthService, createMockUser, provideNoMotion } from './testing';
+import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from './testing';
 import { DashboardCardId, DEFAULT_USER_PREFERENCES, User, WidgetSnapshot } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { stripProviderKeys } from './testing/provider-keys';
@@ -56,6 +56,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('widget snapshot from real rows (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';

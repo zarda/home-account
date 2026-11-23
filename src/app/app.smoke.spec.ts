@@ -74,6 +74,7 @@ import {
   expectPageHeadingsInOrder,
   expectPainted,
   headingOutline,
+  keepTheThemeWhereFound,
   runAxe,
   styleRules,
   tokenValue,
@@ -94,6 +95,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('App routes (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';
@@ -121,10 +124,18 @@ describe('App routes (emulator smoke test)', () => {
   let groceriesId: string;
   let mockAuth: MockAuthService;
   let harness: RouterTestingHarness;
-  /** The running case's ThemeService, which every pass forces each scheme through: taken by takeThemeService. */
+  /**
+   * The running case's ThemeService, which every pass forces each scheme
+   * through: taken by takeThemeService, let go by restoreTheme. The
+   * describe's afterAll lets go of it as well, without restoreTheme's flush,
+   * for a case a timeout abandoned: jasmine moves on while that case's body
+   * runs, and the body's own restoreTheme then does nothing, where it would
+   * reset the preference and tick whichever module is current by then, in a
+   * later spec. The flush itself, run from the afterAll, would come after
+   * keepTheThemeWhereFound's afterEach and could stamp a class on <html>
+   * after both were put back.
+   */
   let themeService: ThemeService | undefined;
-  /** The theme classes <html> carried before the running case took its ThemeService, until restoreTheme puts them back. */
-  let themeClassesBefore: { light: boolean; dark: boolean } | undefined;
 
   // Polls until the rendered DOM satisfies the predicate; flushes change
   // detection between polls because Firestore listener callbacks arrive
@@ -285,45 +296,33 @@ describe('App routes (emulator smoke test)', () => {
 
   /**
    * Takes the running case's ThemeService for every pass to force each scheme
-   * through, and records the theme classes <html> carries now for restoreTheme
-   * to put back. A case that takes it calls restoreTheme in a finally, so the
-   * case after it, and the smoke files after this one, start from the classes
-   * it found.
+   * through. A case that takes it calls restoreTheme in a finally, and
+   * keepTheThemeWhereFound's afterEach then puts back the theme classes the
+   * case found, so the case after it, and the smoke files after this one,
+   * start from them.
    */
   function takeThemeService(): ThemeService {
-    const root = document.documentElement;
-    themeClassesBefore = {
-      light: root.classList.contains('light-theme'),
-      dark: root.classList.contains('dark-theme')
-    };
     themeService = TestBed.inject(ThemeService);
     return themeService;
   }
 
   /**
-   * Puts the theme preference back on 'system', flushes it, and then both
-   * classes on <html> as they were before the running case took its
-   * ThemeService.
+   * Puts the running case's theme preference back on 'system' and flushes
+   * it, before keepTheThemeWhereFound's afterEach puts both classes on <html>
+   * back as the case found them.
    *
    * The preference goes first: ThemeService stamps a class whenever the
-   * effective theme changes, so classes restored before it is flushed would
+   * effective theme changes, so classes put back before it is flushed would
    * be overwritten on the next tick, and a forced scheme would leak into the
    * case or the smoke files that run after it (ADR 0151). Safe to call twice;
    * the second call does nothing.
    */
   function restoreTheme(): void {
-    const before = themeClassesBefore;
-    if (!before) return;
-    themeClassesBefore = undefined;
-    const root = document.documentElement;
-    try {
-      themeService?.setTheme('system');
-      TestBed.inject(NgZone).run(() => TestBed.tick());
-    } finally {
-      themeService = undefined;
-      root.classList.toggle('light-theme', before.light);
-      root.classList.toggle('dark-theme', before.dark);
-    }
+    const service = themeService;
+    if (!service) return;
+    themeService = undefined;
+    service.setTheme('system');
+    TestBed.inject(NgZone).run(() => TestBed.tick());
   }
 
   /**
@@ -512,11 +511,8 @@ describe('App routes (emulator smoke test)', () => {
   afterAll(async () => {
     // Normally already done at the end of the walkthrough spec; this is the
     // safety net if a spec failed before reaching it.
-    try {
-      restoreTheme();
-    } finally {
-      await deleteApp(app).catch(() => undefined);
-    }
+    themeService = undefined;
+    await deleteApp(app).catch(() => undefined);
   });
 
   beforeEach(async () => {
