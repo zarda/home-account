@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Component, NgZone, signal } from '@angular/core';
+import { Component, EnvironmentInjector, NgZone, createEnvironmentInjector, signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
 import { NotificationService } from './notification.service';
@@ -516,6 +516,196 @@ describe('PendingDeleteService', () => {
       expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
       await settle();
       expect(landed()).toBe('deleted');
+    });
+
+    it('holds the window again under a second dialog opened after the first closed, counting only the time no dialog was open', async () => {
+      const { landed } = deferred();
+      jasmine.clock().tick(2000);
+
+      const form = cover();
+      jasmine.clock().tick(30_000);
+      await uncover(form);
+      jasmine.clock().tick(3000);
+
+      const palette = cover();
+      jasmine.clock().tick(30_000);
+      await settle();
+      expect(deleteTransaction).withContext('under the second dialog, with 5 of the 10 seconds gone').not.toHaveBeenCalled();
+
+      await uncover(palette);
+      jasmine.clock().tick(5000 - 1);
+      await settle();
+      expect(deleteTransaction).withContext('a moment before the 5 seconds left run out').not.toHaveBeenCalled();
+
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+      await settle();
+      expect(landed()).toBe('deleted');
+    });
+
+    it('starts the window as the confirm that asked for the delete closes, and holds it from the start under a dialog still open beneath', async () => {
+      let alone: ReturnType<typeof deferred> | undefined;
+      const confirm = cover();
+      confirm.afterClosed().subscribe(() => (alone = deferred(coffee)));
+      await uncover(confirm);
+      expect(alone).withContext('asked for as the confirm closed').toBeDefined();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS - 1);
+      await settle();
+      expect(deleteTransaction).withContext('the confirm gone, a moment before the window ends').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+      await settle();
+      expect(alone?.landed()).toBe('deleted');
+
+      let beneath: ReturnType<typeof deferred> | undefined;
+      const form = cover();
+      const confirmOverForm = cover();
+      confirmOverForm.afterClosed().subscribe(() => (beneath = deferred(rent)));
+      await uncover(confirmOverForm);
+      expect(beneath).withContext('asked for as the confirm over the form closed').toBeDefined();
+
+      jasmine.clock().tick(60_000);
+      await settle();
+      expect(deleteTransaction).withContext('a minute under the form beneath the confirm').not.toHaveBeenCalledWith(rent.id);
+
+      await uncover(form);
+      jasmine.clock().tick(UNDO_WINDOW_MS - 1);
+      await settle();
+      expect(deleteTransaction).withContext('the form gone, a moment before the whole window ends').not.toHaveBeenCalledWith(rent.id);
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).toHaveBeenCalledWith(rent.id);
+      await settle();
+      expect(beneath?.landed()).toBe('deleted');
+    });
+
+    it('runs no timer for a window turned off when dialogs open and close over it, and makes it on a flush', async () => {
+      chose(0);
+      const { landed } = deferred();
+
+      const palette = cover();
+      jasmine.clock().tick(60_000);
+      await uncover(palette);
+      await uncover(cover());
+      jasmine.clock().tick(60 * 60 * 1000);
+      await settle();
+
+      expect(deleteTransaction).withContext('two dialogs opened and closed, an hour later').not.toHaveBeenCalled();
+      expect(landed()).withContext('still waiting').toBeNull();
+      expect(notices[0].dismissCalls).withContext('its notice, still up').toBe(0);
+
+      await service.flush();
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+      await settle();
+      expect(landed()).toBe('deleted');
+    });
+
+    it('takes the delete back on its Undo while a dialog holds the window, and starts nothing as the dialog closes', async () => {
+      const { landed } = deferred();
+      const palette = cover();
+      jasmine.clock().tick(2000);
+
+      notices[0].press();
+      await settle();
+      expect(landed()).withContext('taken back under the dialog').toBe('undone');
+      expect(announce).toHaveBeenCalledOnceWith(t('transactions.restored', { description: '「Coffee」' }), 'polite');
+
+      await uncover(palette);
+      jasmine.clock().tick(60 * 60 * 1000);
+      await settle();
+      expect(deleteTransaction).withContext('the dialog gone, an hour later').not.toHaveBeenCalled();
+    });
+
+    it('makes the delete on a flush while a dialog holds the window, and once only', async () => {
+      const { landed } = deferred();
+      const palette = cover();
+      jasmine.clock().tick(2000);
+
+      await service.flush();
+      expect(deleteTransaction).withContext('made under the dialog').toHaveBeenCalledOnceWith(coffee.id);
+      expect(notices[0].dismissCalls).withContext('its notice, taken down as the delete starts').toBe(1);
+      await settle();
+      expect(landed()).toBe('deleted');
+
+      await uncover(palette);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+      expect(deleteTransaction).withContext('the dialog gone, the window long over').toHaveBeenCalledTimes(1);
+    });
+
+    it('makes the delete before a sign-out while a dialog holds the window, and waits for it', async () => {
+      let finish!: () => void;
+      deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+      const { landed } = deferred();
+      const palette = cover();
+
+      let done = false;
+      void service.flushBeforeSignOut().then(() => (done = true));
+      await settle();
+      expect(deleteTransaction).withContext('made under the dialog').toHaveBeenCalledOnceWith(coffee.id);
+      expect(done).withContext('while the delete runs').toBeFalse();
+
+      finish();
+      await settle();
+      expect(done).toBeTrue();
+      expect(landed()).toBe('deleted');
+      await uncover(palette);
+    });
+
+    it('still makes the delete when a notice opened from inside the dialog takes the Undo notice\'s place, the window timed or off', async () => {
+      for (const [seconds, row, at] of [[10, coffee, 0], [0, rent, 1]] as const) {
+        const which = seconds ? 'a timed window' : 'the window off';
+        chose(seconds);
+        const { landed } = deferred(row);
+        const form = cover();
+
+        notices[at].left(false);
+        await settle();
+
+        expect(deleteTransaction).withContext(`${which}: made under the open dialog, its Undo gone`).toHaveBeenCalledWith(row.id);
+        expect(landed()).withContext(which).toBe('deleted');
+        await uncover(form);
+      }
+      expect(deleteTransaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the window still while either the notice or a dialog holds it, and runs once neither does', async () => {
+      deferred();
+      jasmine.clock().tick(3000);
+
+      notices[0].hold(true);
+      const palette = cover();
+      notices[0].hold(false);
+      jasmine.clock().tick(60_000);
+      await settle();
+      expect(deleteTransaction).withContext('focus gone into the dialog, the dialog still open').not.toHaveBeenCalled();
+
+      notices[0].hold(true);
+      await uncover(palette);
+      jasmine.clock().tick(60_000);
+      await settle();
+      expect(deleteTransaction).withContext('the dialog gone, focus given back to the notice').not.toHaveBeenCalled();
+
+      notices[0].hold(false);
+      jasmine.clock().tick(7000 - 1);
+      await settle();
+      expect(deleteTransaction).withContext('a moment before the 7 seconds left run out').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+    });
+
+    it('listens to the dialogs no longer once its app has gone, so a dialog closing then starts no window', async () => {
+      const app = createEnvironmentInjector([PendingDeleteService], TestBed.inject(EnvironmentInjector));
+      const palette = cover();
+      void app.get(PendingDeleteService).defer(rent);
+      expect(notices.length).withContext('its Undo notice, under the dialog').toBe(1);
+
+      app.destroy();
+      await uncover(palette);
+      jasmine.clock().tick(60 * 60 * 1000);
+      await settle();
+
+      expect(deleteTransaction).withContext('the dialog closed after the app went, an hour later').not.toHaveBeenCalled();
     });
   });
 
