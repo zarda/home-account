@@ -24,6 +24,21 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
+/**
+ * Waits one real task, which the installed clock does not hold back: by then
+ * zone.js has reported any rejection nobody caught, to console.error.
+ */
+function nextTask(): Promise<void> {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
 /** One request the fake lock manager was handed, and where it stands. */
 interface FakeLockRequest {
   readonly name: string;
@@ -116,7 +131,12 @@ describe('PendingDeleteService', () => {
     announce = jasmine.createSpy('announce');
     userId = signal<string | null>('user-1');
     locks = new FakeLocks();
+    build(locks);
+  });
 
+  /** Builds the service over this describe's doubles and the lock manager given, in place of any built before. */
+  function build(lockManager: FakeLocks | LockManager | null): void {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         { provide: NotificationService, useValue: { withAction, error: notificationError } },
@@ -124,11 +144,11 @@ describe('PendingDeleteService', () => {
         { provide: AuthService, useValue: { userId } },
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t } },
-        { provide: LOCK_MANAGER, useValue: locks },
+        { provide: LOCK_MANAGER, useValue: lockManager },
       ],
     });
     service = TestBed.inject(PendingDeleteService);
-  });
+  }
 
   afterEach(() => {
     jasmine.clock().uninstall();
@@ -657,6 +677,164 @@ describe('PendingDeleteService', () => {
       await settle();
       expect(locks.held()).withContext('once it is made').toEqual([]);
       expect(locks.requests.length).withContext('one request for the row').toBe(1);
+    });
+
+    it('lets go of the row\'s lock on Undo, on a failed delete and when its account has gone', async () => {
+      spyOn(console, 'error');
+
+      deferred(coffee);
+      await settle();
+      expect(locks.held()).toEqual([LOCK]);
+      notices[0].press();
+      await settle();
+      expect(locks.held()).withContext('taken back').toEqual([]);
+
+      deleteTransaction.and.rejectWith(new Error('permission-denied'));
+      deferred(rent);
+      await settle();
+      expect(locks.held()).toEqual(['pending-delete:user-1:txn-rent']);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+      expect(locks.held()).withContext('failed').toEqual([]);
+
+      deferred(createTransaction({ id: 'txn-bread', description: 'Bread' }));
+      await settle();
+      userId.set(null);
+      await service.flush();
+      await settle();
+      expect(locks.held()).withContext('nobody signed in').toEqual([]);
+      expect(kept()).withContext('the record, kept all the same').toEqual(['txn-bread']);
+    });
+
+    it('keeps the delete and makes it at the window\'s end where the browser has no Web Locks', async () => {
+      build(null);
+
+      const { outcome } = deferred(coffee);
+      expect(kept()).toEqual(['txn-coffee']);
+      expect(notices.length).withContext('its Undo notice').toBe(1);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      expect(kept()).toEqual([]);
+    });
+
+    it('makes the delete at the window\'s end when its lock is refused, and leaves no rejection uncaught', async () => {
+      const consoleError = spyOn(console, 'error');
+      locks.answer = 'refuse';
+
+      const { outcome } = deferred(coffee);
+      await nextTask();
+      expect(locks.requests.map(request => request.state)).toEqual(['refused']);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      expect(kept()).toEqual([]);
+      await nextTask();
+      expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
+    });
+
+    it('opens the notice and makes the delete at the window\'s end when asking for its lock throws at once', async () => {
+      const consoleError = spyOn(console, 'error');
+      build({
+        request: () => {
+          throw new DOMException('The lock manager is gone.', 'InvalidStateError');
+        }
+      } as unknown as LockManager);
+
+      const { outcome } = deferred(coffee);
+      expect(notices.length).withContext('its Undo notice').toBe(1);
+      expect(kept()).toEqual(['txn-coffee']);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      expect(kept()).toEqual([]);
+      await nextTask();
+      expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
+    });
+
+    it('makes the delete at the window\'s end while another holder keeps the lock, and lets go of one granted late at once', async () => {
+      locks.answer = 'wait';
+
+      const { outcome } = deferred(coffee);
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('another holder has it').toEqual(['waiting']);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+
+      locks.grantWaiting();
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('granted after it settled').toEqual(['released']);
+    });
+
+    it('lets go of the row\'s lock when the app goes, and keeps the delete for the next start', async () => {
+      deferred(coffee);
+      await settle();
+      expect(locks.held()).toEqual([LOCK]);
+
+      TestBed.resetTestingModule();
+      await settle();
+
+      expect(locks.held()).toEqual([]);
+      expect(kept()).toEqual(['txn-coffee']);
+    });
+
+    it('opens the notice and makes the delete when the device storage is refused or full', async () => {
+      spyOn(Storage.prototype, 'getItem').and.throwError('SecurityError');
+      const setItem = spyOn(Storage.prototype, 'setItem').and.throwError('QuotaExceededError');
+      const removeItem = spyOn(Storage.prototype, 'removeItem').and.throwError('SecurityError');
+
+      const { outcome } = deferred(coffee);
+      expect(notices.length).withContext('its Undo notice').toBe(1);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      setItem.and.callThrough();
+      removeItem.and.callThrough();
+    });
+
+    it('keeps one record and asks for one lock for a row deferred again on its way, and fresh ones once it has settled', async () => {
+      let finish!: () => void;
+      deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+      const first = service.defer(coffee);
+      void service.flush();
+      expect(service.defer({ ...coffee, categoryId: 'drinks' })).toBe(first);
+
+      expect(readKeptDeletes('user-1').map(record => record.categoryId)).toEqual([coffee.categoryId]);
+      expect(locks.requests.length).toBe(1);
+      finish();
+      await expectAsync(first).toBeResolvedTo('deleted');
+
+      deferred({ ...coffee, categoryId: 'drinks' });
+      expect(readKeptDeletes('user-1').map(record => record.categoryId)).withContext('confirmed again').toEqual(['drinks']);
+      expect(locks.requests.length).toBe(2);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+    });
+
+    it('holds the row\'s lock in the browser\'s own Web Locks until its delete settles', async () => {
+      build(navigator.locks);
+      const row = createTransaction({ id: 'txn-browser-lock', description: 'Stamps' });
+      const held = async () =>
+        ((await navigator.locks.query()).held ?? []).some(lock => lock.name === 'pending-delete:user-1:txn-browser-lock');
+      const heldBy = async (want: boolean) => {
+        for (let task = 0; task < 20 && (await held()) !== want; task++) await nextTask();
+        return held();
+      };
+
+      const { outcome } = deferred(row);
+      expect(await heldBy(true)).withContext('granted').toBeTrue();
+      for (let task = 0; task < 5; task++) await nextTask();
+      expect(await held()).withContext('a few tasks later, with its Undo still up').toBeTrue();
+
+      notices[0].press();
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(await heldBy(false)).withContext('taken back').toBeFalse();
     });
   });
 });

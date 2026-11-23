@@ -167,6 +167,28 @@ describe('pending delete store', () => {
 
       removeItem.and.callThrough();
     });
+
+    it('reads as nothing kept, and never throws, when the browser refuses localStorage itself (blocked site data)', () => {
+      keepDelete(UID, coffee);
+      const own = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get: () => {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        }
+      });
+      try {
+        expect(readKeptDeletes(UID)).toEqual([]);
+        expect(() => keepDelete(UID, salary)).not.toThrow();
+        expect(() => forgetKeptDelete(UID, 'txn-coffee')).not.toThrow();
+        expect(() => clearKeptDeletes(UID)).not.toThrow();
+      } finally {
+        if (own) Object.defineProperty(globalThis, 'localStorage', own);
+        else delete (globalThis as { localStorage?: Storage }).localStorage;
+      }
+
+      expect(readKeptDeletes(UID).map(kept => kept.id)).withContext('what was kept before, untouched').toEqual(['txn-coffee']);
+    });
   });
 
   describe('the lock manager the app is handed', () => {
