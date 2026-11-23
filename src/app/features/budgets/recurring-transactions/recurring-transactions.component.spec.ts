@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { EMPTY, of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -191,6 +191,15 @@ describe('RecurringTransactionsComponent', () => {
 
     it('should set isLoading to false after loading', () => {
       expect(component.isLoading()).toBeFalse();
+    });
+
+    it('lowers the spinner when the rules read ends before its first list', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      const freshFixture = TestBed.createComponent(RecurringTransactionsComponent);
+      freshFixture.detectChanges();
+
+      expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
+      expect(freshFixture.componentInstance.recurringTransactions()).withContext('the list').toEqual([]);
     });
 
     it('should store loaded recurring transactions', () => {
@@ -544,6 +553,16 @@ describe('RecurringTransactionsComponent', () => {
 
       const outline = headingOutline(host);
       expect(outline).toEqual(['h2 settings.noRecurring']);
+    });
+
+    it('shows the empty state, not a spinner, when the rules read ends before its first list', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      fixture = TestBed.createComponent(RecurringTransactionsComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(headingOutline(host)).withContext('the empty state').toEqual(['h2 settings.noRecurring']);
     });
 
     it('shows the next date of a rule whose pointer reads', () => {

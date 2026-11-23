@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
-import { of } from 'rxjs';
+import { Observable, Subscriber, of } from 'rxjs';
 import {
   InsightSnapshotService,
   SNAPSHOT_BACKFILL_MONTHS,
@@ -19,6 +19,7 @@ import {
   createTransaction,
   createUser,
 } from './testing/test-data';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 
 describe('InsightSnapshotService', () => {
@@ -188,6 +189,137 @@ describe('InsightSnapshotService', () => {
       // getDocs rejects on a cold cache offline; onSnapshot serves the cache.
       expect(firestoreService.subscribeToCollection).toHaveBeenCalled();
       expect(firestoreService.getCollection).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[InsightSnapshot] The snapshots read stopped; the page keeps what it last showed:';
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[InsightSnapshot]']);
+      errors = quietConsole('error', ['[InsightSnapshot]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `rows`, if
+     * given, as it opens, and `fail` delivers an error inside the Angular
+     * zone, where ɵzoneWrap runs every callback, recording that it ran there.
+     */
+    function listener(rows?: InsightSnapshot[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<InsightSnapshot[]> | undefined;
+      const stream = new Observable<InsightSnapshot[]>(subscriber => {
+        opened = subscriber;
+        if (rows) subscriber.next(rows);
+      });
+      const fail = (error: unknown): void => {
+        const subscriber = opened;
+        if (!subscriber) throw new Error('the listener was never opened');
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, fail, inAngularZone };
+    }
+
+    /** Subscribes as the insights tab does, and answers what the subscription heard. */
+    function subscribe() {
+      const heard = {
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      };
+      service.watch().subscribe(heard);
+      return heard;
+    }
+
+    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener([stored('2026-05'), stored('2026-06')]);
+        firestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const heard = subscribe();
+        const shown = service.snapshots();
+        expect(shown.map(s => s.monthKey)).withContext('the months shown').toEqual(['2026-06', '2026-05']);
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.snapshots()).withContext('the months the tab showed').toBe(shown);
+        expect(service.hasLoadedOnce()).withContext('loaded once, as before it stopped').toBeTrue();
+        expect(consoleLines(warnings, '[InsightSnapshot]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[InsightSnapshot]')).withContext('console.error').toEqual([]);
+      });
+    }
+
+    it('isLoading falls back to false when the listener stops before its first list', async () => {
+      const live = listener();
+      firestoreService.subscribeToCollection.and.returnValue(live.stream);
+      const heard = subscribe();
+      expect(service.isLoading()).withContext('loading before the first list').toBeTrue();
+
+      live.fail(failure('aborted'));
+      await settle();
+
+      expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+      expect(service.isLoading()).withContext('loading once the listener stopped').toBeFalse();
+      expect(service.hasLoadedOnce()).withContext('never loaded').toBeFalse();
+      expect(consoleLines(warnings, '[InsightSnapshot]')).withContext('an abort says nothing').toEqual([]);
+    });
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const live = listener({} as unknown as InsightSnapshot[]);
+      firestoreService.subscribeToCollection.and.returnValue(live.stream);
+
+      const heard = subscribe();
+      await settle();
+
+      expect(heard.error).withContext('the read of rows that are no list').toHaveBeenCalledOnceWith(jasmine.any(TypeError));
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[InsightSnapshot]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const first = listener([stored('2026-05')]);
+      const second = listener([stored('2026-05'), stored('2026-06')]);
+      firestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const before = subscribe();
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = subscribe();
+
+      expect(firestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.snapshots().map(s => s.monthKey))
+        .withContext('the new listener published its list')
+        .toEqual(['2026-06', '2026-05']);
+      expect(service.isLoading()).withContext('loading once it answered').toBeFalse();
     });
   });
 

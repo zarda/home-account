@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { Timestamp, FieldValue, deleteField } from '@angular/fire/firestore';
-import { of } from 'rxjs';
+import { Observable, Subscriber, of } from 'rxjs';
 import {
   RecurringService,
   MAX_OCCURRENCES_PER_CLAIM,
@@ -15,6 +15,7 @@ import { AuthService } from './auth.service';
 import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { addDays, dayKey, startOfDay } from '../utils/transaction-date.utils';
@@ -356,6 +357,146 @@ describe('RecurringService', () => {
         expect(service.recurringTransactions()).toEqual(data);
         done();
       });
+    });
+  });
+
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[Recurring] The recurring rules read stopped; the page keeps what it last showed:';
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[Recurring]']);
+      errors = quietConsole('error', ['[Recurring]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `rows` as
+     * it opens, and `fail` delivers an error inside the Angular zone, where
+     * ɵzoneWrap runs every callback, recording that it ran there.
+     */
+    function listener(rows: RecurringTransaction[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<RecurringTransaction[]> | undefined;
+      const stream = new Observable<RecurringTransaction[]>(subscriber => {
+        opened = subscriber;
+        subscriber.next(rows);
+      });
+      const fail = (error: unknown): void => {
+        const subscriber = opened;
+        if (!subscriber) throw new Error('the listener was never opened');
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, fail, inAngularZone };
+    }
+
+    /** What a subscription heard, as a page subscribes. */
+    const ear = () => ({
+      next: jasmine.createSpy('next'),
+      error: jasmine.createSpy('error'),
+      complete: jasmine.createSpy('complete'),
+    });
+
+    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const heard = ear();
+        service.getRecurring().subscribe(heard);
+        const shown = service.recurringTransactions();
+        expect(shown.map(r => r.id)).withContext('the rules shown').toEqual(['rent', 'gym']);
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.recurringTransactions()).withContext('the rules the pages showed').toBe(shown);
+        expect(consoleLines(warnings, '[Recurring]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[Recurring]')).withContext('console.error').toEqual([]);
+      });
+    }
+
+    it('ends the occurrences and the upcoming schedule read on it quietly too', async () => {
+      const forOccurrences = listener([createRecurring({ id: 'rent' })]);
+      const forSchedule = listener([createRecurring({ id: 'rent' })]);
+      mockFirestoreService.subscribeToCollection.and.returnValues(forOccurrences.stream, forSchedule.stream);
+      const occurrences = ear();
+      const schedule = ear();
+      service.getNextOccurrences(30).subscribe(occurrences);
+      service.getUpcomingSchedule(30).subscribe(schedule);
+
+      const error = failure('unavailable');
+      forOccurrences.fail(error);
+      forSchedule.fail(error);
+      await settle();
+
+      expect(occurrences.error).withContext('the error reached the occurrences').not.toHaveBeenCalled();
+      expect(occurrences.complete).withContext('the occurrences completed').toHaveBeenCalledTimes(1);
+      expect(schedule.error).withContext('the error reached the schedule').not.toHaveBeenCalled();
+      expect(schedule.complete).withContext('the schedule completed').toHaveBeenCalledTimes(1);
+      expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+      expect(consoleLines(warnings, '[Recurring]'))
+        .withContext('one warning for each read, with the error')
+        .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
+    });
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const fault = new TypeError('the rules signal refused the write');
+      spyOn(service.recurringTransactions, 'set').and.throwError(fault);
+      const live = listener([createRecurring({ id: 'rent' })]);
+      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      const heard = ear();
+
+      service.getRecurring().subscribe(heard);
+      await settle();
+
+      expect(heard.error).withContext('the write that threw').toHaveBeenCalledOnceWith(fault);
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[Recurring]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const first = listener([createRecurring({ id: 'rent' })]);
+      const second = listener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const before = ear();
+      service.getRecurring().subscribe(before);
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = ear();
+      service.getRecurring().subscribe(again);
+
+      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.recurringTransactions().map(r => r.id))
+        .withContext('the new listener published its list')
+        .toEqual(['rent', 'gym']);
     });
   });
 

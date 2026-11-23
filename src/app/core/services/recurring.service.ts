@@ -1,6 +1,6 @@
 import { Injectable, effect, inject, signal, computed } from '@angular/core';
 import { Timestamp, FieldValue, deleteField } from '@angular/fire/firestore';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
 import { BudgetService } from './budget.service';
@@ -8,6 +8,7 @@ import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { addDays, dateAtClampedDay, endOfDay, startOfDay, toDate } from '../utils/transaction-date.utils';
 import { isSeed, newSeed, opaqueRowId } from '../utils/opaque-id.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import {
   RecurringTransaction,
   RecurringFrequency,
@@ -134,6 +135,12 @@ export class RecurringService {
   }
 
   // Get all recurring transactions
+  /**
+   * The live list of rules; publishes the signal. A listener that stops ends
+   * the stream as a completion (listenerStopped), with the signal as it last
+   * stood, and so does every read built on it (getNextOccurrences,
+   * getUpcomingSchedule); the next call opens a new listener.
+   */
   getRecurring(): Observable<RecurringTransaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -142,6 +149,10 @@ export class RecurringService {
       this.userRecurringPath,
       this.recurringQueryOptions()
     ).pipe(
+      catchError(error => {
+        listenerStopped('Recurring', 'recurring rules')(error);
+        return EMPTY;
+      }),
       map(recurring => {
         this.recurringTransactions.set(recurring);
         return recurring;

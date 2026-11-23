@@ -1801,12 +1801,6 @@ describe('DashboardComponent', () => {
         painted: [createTransaction({ id: 't1' })],
         shown: page => page.recentTransactions(),
       },
-      {
-        name: 'upcoming schedule',
-        opens: () => recurringService.getUpcomingSchedule,
-        painted: { occurrences: [rent], olderCount: 1 },
-        shown: page => page.upcomingSchedule(),
-      },
     ];
 
     let errorHandler: jasmine.SpyObj<ErrorHandler>;
@@ -1904,46 +1898,47 @@ describe('DashboardComponent', () => {
       });
     }
 
-    // The card answers a bill link only once the window has emitted, since
-    // the signal's empty start would answer "absent" for every rule. A read
-    // that fails first, however it fails, leaves the waiting link unanswered,
-    // and a link followed after the failure waits as well.
-    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`leaves bill links unanswered when the upcoming read fails with ${code} before its first emission`, async () => {
-        const live = listener();
-        recurringService.getUpcomingSchedule.and.returnValue(live.stream);
-        activatedRoute.queryParamMap.next(convertToParamMap({ bill: 'r1' }));
-        const fixture = build();
-        fixture.detectChanges();
+    it('leaves bill links unanswered when the upcoming read ends before its first emission, since its empty start would answer absent for every rule', async () => {
+      const window$ = new Subject<UpcomingSchedule>();
+      recurringService.getUpcomingSchedule.and.returnValue(window$);
+      activatedRoute.queryParamMap.next(convertToParamMap({ bill: 'r1' }));
+      const fixture = build();
+      fixture.detectChanges();
 
-        live.fail(failure(code));
-        await settle();
-        activatedRoute.queryParamMap.next(convertToParamMap({ bill: 'r2' }));
-        await settle();
+      TestBed.inject(NgZone).run(() => window$.complete());
+      await settle();
+      activatedRoute.queryParamMap.next(convertToParamMap({ bill: 'r2' }));
+      await settle();
 
-        expectNothingUnhandled(live.inAngularZone);
-        expect(fixture.componentInstance.billInFocus()).withContext('the card is asked').toBeNull();
-        expect(recurringService.getUpcomingScheduleFromServer).not.toHaveBeenCalled();
-        // Each link leaves the URL with a navigation of its own; the rules
-        // page is the one that must not be opened.
-        expect(router.navigate)
-          .withContext('sent to the recurring rules')
-          .not.toHaveBeenCalledWith(['/budgets'], jasmine.anything());
-        expect(announcer.announce).not.toHaveBeenCalled();
-        expect(fixture.componentInstance.upcomingSchedule()).toEqual({ occurrences: [], olderCount: 0 });
-      });
-    }
+      expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+      expect(errorHandler.handleError).withContext('the global handler').not.toHaveBeenCalled();
+      expect(consoleError).withContext('console.error').not.toHaveBeenCalled();
+      expect(consoleWarn).withContext('console.warn').not.toHaveBeenCalled();
+      expect(fixture.componentInstance.billInFocus()).withContext('the card is asked').toBeNull();
+      expect(recurringService.getUpcomingScheduleFromServer).not.toHaveBeenCalled();
+      expect(router.navigate)
+        .withContext('sent to the recurring rules, though each link leaves the URL with a navigation of its own')
+        .not.toHaveBeenCalledWith(['/budgets'], jasmine.anything());
+      expect(announcer.announce).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.upcomingSchedule()).toEqual({ occurrences: [], olderCount: 0 });
+    });
 
-    // A window that emitted before it failed is still on the card, so a link
-    // followed after the failure is asked of the rows the card shows.
-    it('answers a bill link from the window it showed when the upcoming read fails after painting', async () => {
-      const upcoming = READS.find(read => read.name === 'upcoming schedule')!;
-      const { page, inAngularZone } = await paintThenFail(upcoming, 'unavailable');
+    it('answers a bill link from the window it showed when the upcoming read ends after painting', async () => {
+      const painted: UpcomingSchedule = { occurrences: [rent], olderCount: 1 };
+      const window$ = new Subject<UpcomingSchedule>();
+      recurringService.getUpcomingSchedule.and.returnValue(window$);
+      const fixture = build();
+      fixture.detectChanges();
+      window$.next(painted);
 
+      TestBed.inject(NgZone).run(() => window$.complete());
+      await settle();
       activatedRoute.queryParamMap.next(convertToParamMap({ bill: 'r1' }));
 
-      expectNothingUnhandled(inAngularZone);
-      expect(page.billInFocus()).withContext('the card is asked').toBe('r1');
+      expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+      expect(errorHandler.handleError).withContext('the global handler').not.toHaveBeenCalled();
+      expect(fixture.componentInstance.upcomingSchedule()).withContext('the window the card showed').toEqual(painted);
+      expect(fixture.componentInstance.billInFocus()).withContext('the card is asked').toBe('r1');
     });
   });
 

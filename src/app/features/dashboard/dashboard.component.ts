@@ -584,9 +584,6 @@ export class DashboardComponent implements OnInit {
           this.upcomingArrived = true;
           this.bindRequestedBill();
         },
-        // upcomingArrived is left as it was: a window that never emitted
-        // would answer a waiting bill link "absent" for every rule.
-        error: listenerStopped('Dashboard', 'upcoming schedule'),
       });
   }
 

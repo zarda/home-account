@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { deleteField } from '@angular/fire/firestore';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import {
@@ -19,6 +19,7 @@ import {
   searchRecordDedupeKey,
 } from '../utils/search-answer.utils';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 
 export const MAX_SEARCH_ANSWERS = 50;
 
@@ -70,6 +71,11 @@ export class SearchAnswerHistoryService {
     return `users/${userId}/searchAnswers`;
   }
 
+  /**
+   * Live list of the account's stored answers; publishes the signal. A
+   * listener that stops ends the stream as a completion (listenerStopped),
+   * with the signal as it last stood; the next call opens a new listener.
+   */
   loadAnswers(): Observable<SearchRecord[]> {
     const userId = this.authService.userId();
     if (!userId) {
@@ -84,6 +90,10 @@ export class SearchAnswerHistoryService {
         orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
       })
       .pipe(
+        catchError(error => {
+          listenerStopped('SearchAnswerHistory', 'saved answers')(error);
+          return EMPTY;
+        }),
         map(records => {
           // The one read path, so the one place a pre-version-2 record without
           // a kind is settled: aggregates are all this collection ever held.

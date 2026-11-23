@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { EMPTY, Observable, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
 import { FirestoreService } from './firestore.service';
@@ -17,6 +17,7 @@ import {
 } from '../../models';
 import { toStorableCards, buildInsightCards } from '../utils/insight-card.utils';
 import { computeInsightFacts, transactionFingerprint } from '../utils/insight-facts.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import {
   CurrentSnapshotInputs,
   compareSnapshotFingerprint,
@@ -121,6 +122,10 @@ export class InsightSnapshotService {
    *
    * A null user clears the signal, so a previous account's history can never
    * flash on a shared device.
+   *
+   * A listener that stops ends the stream as a completion (listenerStopped),
+   * with the list as it last stood and isLoading lowered; the next call opens
+   * a new listener.
    */
   watch(): Observable<InsightSnapshot[]> {
     const userId = this.authService.userId();
@@ -136,6 +141,11 @@ export class InsightSnapshotService {
         orderBy: [{ field: 'monthKey', direction: 'desc' }],
       })
       .pipe(
+        catchError(error => {
+          listenerStopped('InsightSnapshot', 'snapshots')(error);
+          this.loading.set(false);
+          return EMPTY;
+        }),
         // A document written by a newer build is dropped rather than
         // half-rendered; readSnapshot owns that decision.
         map(rows => sortSnapshotsDescending(

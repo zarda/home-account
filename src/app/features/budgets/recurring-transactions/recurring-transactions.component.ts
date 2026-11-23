@@ -67,7 +67,9 @@ export class RecurringTransactionsComponent implements OnInit {
   /**
    * Holds the live rules and categories until the page goes: both reads stay
    * open while their listeners live, so without the destroy hook a closed
-   * settings page would keep its listeners for the rest of the session.
+   * settings page would keep its listeners for the rest of the session. The
+   * spinner falls with the first list of rules, or with a completion that
+   * came before one (a listener that stopped).
    */
   private loadData(): void {
     this.recurringService.getRecurring()
@@ -77,7 +79,7 @@ export class RecurringTransactionsComponent implements OnInit {
           this.recurringTransactions.set(recurring);
           this.isLoading.set(false);
         },
-        error: () => this.isLoading.set(false)
+        complete: () => this.isLoading.set(false)
       });
 
     this.categoryService.loadCategories()

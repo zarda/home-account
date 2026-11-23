@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, of, map } from 'rxjs';
+import { EMPTY, Observable, catchError, of, map } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { SavedSearch } from '../../models';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 
 export const MAX_RECENT_SEARCHES = 10;
 export const MIN_RECORDED_QUERY_LENGTH = 2;
@@ -46,6 +47,11 @@ export class SearchHistoryService {
     return `users/${userId}/savedSearches`;
   }
 
+  /**
+   * Live list of the account's searches; publishes the signal. A listener
+   * that stops ends the stream as a completion (listenerStopped), with the
+   * signal as it last stood; the next call opens a new listener.
+   */
   loadSearches(): Observable<SavedSearch[]> {
     const userId = this.authService.userId();
     if (!userId) {
@@ -60,6 +66,10 @@ export class SearchHistoryService {
         orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
       })
       .pipe(
+        catchError(error => {
+          listenerStopped('SearchHistory', 'saved searches')(error);
+          return EMPTY;
+        }),
         map(searches => {
           this.allSearches.set(searches);
           return searches;

@@ -421,6 +421,15 @@ export class ReminderService {
     return run;
   }
 
+  /**
+   * The bill read takes its first snapshot through take(1), which then closes
+   * its listener. It reaches Firestore through getRecurring(), which sets the
+   * shared recurringTransactions signal as a side effect, so every sweep
+   * refreshes state the UI owns from a background path. No Firestore write
+   * hangs off it (unlike the freshenSpent recalculations a getBudgets()
+   * subscription would make this service a second writer of), and nothing
+   * here may add one.
+   */
   private async runSweep(userId: string, pass: number): Promise<void> {
     const nudge = await this.recapNudge(userId);
 
@@ -440,15 +449,6 @@ export class ReminderService {
     // pass that cannot produce a single bill.
     if (!this.enabled()) return this.deliver(userId, nudge, true);
 
-    // getNextOccurrences opens a listener that never completes; take(1) closes
-    // it once the first snapshot has been read.
-    //
-    // It reaches Firestore through getRecurring(), which sets the shared
-    // recurringTransactions signal as a side effect, so every sweep refreshes
-    // state the UI owns from a background path. No Firestore write hangs off
-    // it — unlike the freshenSpent recalculations a getBudgets() subscription
-    // would make this service a second writer of — and nothing here may grow
-    // one.
     const closedUnread = await new Promise<boolean>(resolve => {
       let delivering = false;
       // A pass already delivering finishes and settles on its own.

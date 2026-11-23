@@ -132,15 +132,17 @@ export class InsightsTabComponent implements OnInit {
     });
   }
 
+  /**
+   * The rules read keeps InsightsService's coverage input fresh: a conversion
+   * (or a rule added anywhere else) recomputes the facts, so what the rules
+   * cover leaves the figures and the list together. It stays open while its
+   * listener lives and ends with the tab.
+   */
   ngOnInit(): void {
     // The constructor effect above performs the initial load once inputs are
     // bound; loading here as well opened a second six-month listener on every
     // first render.
     this.snapshots.watch().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    // Keeps InsightsService's coverage input fresh: a conversion (or a rule
-    // added anywhere else) recomputes the facts, so the covered group leaves
-    // the figures and the list together. Never completes, so its lifetime is
-    // the tab's.
     this.recurringService.getRecurring().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     // Also triggered from the dashboard; the service shares one in-flight run,
     // so this only matters for someone deep-linking straight to Reports, who

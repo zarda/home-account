@@ -96,9 +96,9 @@ export class ForecastComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * The stream never completes (it is an onSnapshot under the hood), so the
-   * previous subscription must be closed before a new window opens — a
-   * horizon toggle must swap listeners, not stack them.
+   * The stream stays open while its listener lives (it is an onSnapshot under
+   * the hood), so the previous subscription must be closed before a new
+   * window opens — a horizon toggle must swap listeners, not stack them.
    */
   private subscribeOccurrences(): void {
     this.occurrenceSub?.unsubscribe();
