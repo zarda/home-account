@@ -1703,6 +1703,74 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(menuButton('c'));
       });
 
+      it('lands on the row before when the row that followed goes too in the change the row leaves', async () => {
+        await confirmDeleteOf('b');
+        const fig = createTransaction({ id: 'y', amount: 6, description: 'Fig' });
+        const date = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([fig, date, banana]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row before, now third, not the row now second')
+          .toBe(menuButton('a'));
+      });
+
+      it('lands on the row now at its place when neither row beside it is listed any more', async () => {
+        await confirmDeleteOf('b');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        const grape = createTransaction({ id: 'e', amount: 50, description: 'Grape' });
+
+        show([elderberry, grape]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row now second, where the row stood')
+          .toBe(menuButton('e'));
+      });
+
+      it('takes a row loaded below the last row while it is listed for the row that followed it', async () => {
+        const own = await confirmDeleteOf('c');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        show([...txns, elderberry]);
+        expect(document.activeElement)
+          .withContext("focus, still on the row's menu button while its row is listed")
+          .toBe(own);
+
+        show([banana, apple, elderberry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row loaded below it, the row that followed it as it left')
+          .toBe(menuButton('d'));
+      });
+
+      it('lands on the row before the last row, not on rows loaded below it in the change it leaves', async () => {
+        await confirmDeleteOf('c');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        const grape = createTransaction({ id: 'e', amount: 50, description: 'Grape' });
+
+        show([banana, apple, elderberry, grape]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row before, as with no page loaded below, not the row now third')
+          .toBe(menuButton('b'));
+      });
+
+      it('follows a row its Undo brought back no more, though rows load above it as it leaves again', async () => {
+        const own = await confirmDeleteOf('b');
+        fixture.componentInstance.deleteUndone('b');
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(document.activeElement).withContext('focus, still on the menu button of the row brought back').toBe(own);
+        expect(windowSource().requestScrollTo).toHaveBeenCalledOnceWith('b');
+        own.blur();
+        const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([earlier, banana, cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, left on the document: the row its Undo brought back is followed no more, nor are its neighbours')
+          .toBe(document.body);
+      });
+
       it('keeps the place a row had as its confirm opened, when the row leaves while it is open', async () => {
         const ref = await openConfirmOf('b');
         show([banana, cherry]);
