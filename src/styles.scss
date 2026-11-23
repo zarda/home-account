@@ -741,6 +741,10 @@ body.bottom-nav-shown .mat-mdc-snack-bar-container {
   margin-bottom: calc(64px + var(--safe-bottom) + 8px);
 }
 
+body.action-notice-shown .main-container.with-bottom-nav {
+  padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;

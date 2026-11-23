@@ -129,6 +129,58 @@ describe('NotificationService: a notice with an action', () => {
   const actionButton = (container: HTMLElement): HTMLButtonElement =>
     container.querySelector<HTMLButtonElement>('button')!;
 
+  /** Whether the body carries the mark a notice with an action puts on it. */
+  const marked = (): boolean => document.body.classList.contains('action-notice-shown');
+
+  /** The pages a case built, taken off the document after it. */
+  const pages: HTMLElement[] = [];
+
+  afterEach(() => {
+    for (const page of pages.splice(0)) page.remove();
+  });
+
+  /**
+   * A page that scrolls in its own box pinned over the whole window, as the
+   * shell's main container does, with a full-width 40px control whose top
+   * edge stands `top` px down the window and a window's height of page below
+   * it to scroll.
+   */
+  function pageWithControlAt(top: number): { scroller: HTMLElement; control: HTMLButtonElement } {
+    const scroller = document.createElement('div');
+    scroller.style.cssText = 'position: fixed; inset: 0; overflow-y: auto;';
+    const above = document.createElement('div');
+    above.style.height = `${top}px`;
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.textContent = 'Coffee';
+    control.style.cssText = 'display: block; width: 100%; height: 40px; margin: 0;';
+    const below = document.createElement('div');
+    below.style.height = `${window.innerHeight}px`;
+    scroller.append(above, control, below);
+    document.body.append(scroller);
+    pages.push(scroller);
+    return { scroller, control };
+  }
+
+  /** How far the notice's top edge stands below the control's bottom edge. */
+  const gapAbove = (notice: HTMLElement, control: HTMLElement): number =>
+    notice.getBoundingClientRect().top - control.getBoundingClientRect().bottom;
+
+  /** Lets every task queued so far run, as the browser does before the next input event. */
+  const nextTask = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+
+  /** A box carrying the shell's phone page classes, which the room's rule reads, taken off after the case. */
+  function phonePage(): HTMLElement {
+    const page = document.createElement('div');
+    page.className = 'main-container with-bottom-nav';
+    document.body.append(page);
+    pages.push(page);
+    return page;
+  }
+
+  /** A message long enough to run the notice to three lines or more. */
+  const LONG_MESSAGE = `Deleted ${'Weekly groceries and household supplies from the market '.repeat(5)}`;
+
   it('opens with its own action and no Material duration, and stays until it is taken down', async () => {
     service.withAction('Deleted Coffee', 'Undo');
     await shown();
@@ -256,6 +308,206 @@ describe('NotificationService: a notice with an action', () => {
     expect(firstPressed).not.toHaveBeenCalled();
     expect(firstLeft).toHaveBeenCalledTimes(1);
     expect(firstHeld).not.toHaveBeenCalled();
+  });
+
+  it('scrolls a control that takes focus under the notice clear of it', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const { control } = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+
+    control.focus();
+
+    expect(document.activeElement).withContext('the control, focused').toBe(control);
+    expect(gapAbove(notice, control))
+      .withContext("the notice's top edge, below the focused control's bottom edge")
+      .toBeCloseTo(8, 0);
+  });
+
+  it('scrolls a control focused less than 8px above the notice to 8px clear, so its focus indicator is not under it', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const top = notice.getBoundingClientRect().top;
+
+    for (const gap of [1, 4, 7]) {
+      const { scroller, control } = pageWithControlAt(top - 40 - gap);
+      expect(gapAbove(notice, control)).withContext(`a control ${gap}px above the notice, before it is focused`).toBeCloseTo(gap, 0);
+
+      control.focus();
+
+      expect(document.activeElement).withContext(`the control ${gap}px above the notice, focused`).toBe(control);
+      expect(scroller.scrollTop).withContext(`the page, for a control ${gap}px above the notice`).toBeGreaterThan(0);
+      expect(gapAbove(notice, control))
+        .withContext(`the notice's top edge, below the bottom edge of a control focused ${gap}px above it`)
+        .toBeCloseTo(8, 0);
+    }
+
+    const { scroller, control } = pageWithControlAt(top - 48);
+    control.focus();
+    expect(scroller.scrollTop).withContext('the page, for a control 8px above the notice').toBe(0);
+  });
+
+  it('scrolls clear a control that held focus where the notice opens, once it has opened', async () => {
+    const { control } = pageWithControlAt(window.innerHeight - 40);
+    control.focus();
+
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+
+    expect(document.activeElement).withContext('focus, still on the control').toBe(control);
+    expect(gapAbove(notice, control))
+      .withContext("the notice's top edge, below the focused control's bottom edge")
+      .toBeCloseTo(8, 0);
+  });
+
+  it('leaves a control a mouse press focuses under it where it stands until the click, then scrolls it clear', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const { scroller, control } = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+
+    control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    control.focus();
+    expect(document.activeElement).withContext('the control, focused by the press').toBe(control);
+    expect(scroller.scrollTop).withContext('the page, as the press focuses the control').toBe(0);
+
+    await nextTask();
+    control.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    control.click();
+    expect(scroller.scrollTop).withContext('the page, as the click lands where the press began').toBe(0);
+
+    await nextTask();
+    expect(gapAbove(notice, control))
+      .withContext("once the click has landed, the notice's top edge below the focused control's bottom edge")
+      .toBeCloseTo(8, 0);
+  });
+
+  it('holds the scroll through a tap, whose mouse events all come in the one task after it', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const { scroller, control } = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+
+    control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    control.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+    control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    control.focus();
+    control.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    control.click();
+    expect(scroller.scrollTop).withContext('the page, as the tap lands where it began').toBe(0);
+
+    await nextTask();
+    expect(gapAbove(notice, control))
+      .withContext("once the tap has landed, the notice's top edge below the focused control's bottom edge")
+      .toBeCloseTo(8, 0);
+  });
+
+  it('scrolls nothing for a press whose click moved focus on, as a menu opening does', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const pressed = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+    const opened = pageWithControlAt(notice.getBoundingClientRect().top - 200);
+    pressed.control.addEventListener('click', () => opened.control.focus());
+
+    pressed.control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    pressed.control.focus();
+    await nextTask();
+    pressed.control.click();
+    await nextTask();
+
+    expect(document.activeElement).withContext('focus, moved on by the click').toBe(opened.control);
+    expect(pressed.scroller.scrollTop).withContext('the page of the control pressed').toBe(0);
+    expect(opened.scroller.scrollTop).withContext('the page of the control focus moved to, clear of the notice').toBe(0);
+  });
+
+  it('scrolls clear what focus lands on next after a press that never ended in a click', async () => {
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const [notice] = containers();
+    const pressed = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+    const next = pageWithControlAt(notice.getBoundingClientRect().top - 20);
+
+    pressed.control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    pressed.control.focus();
+    expect(pressed.scroller.scrollTop).withContext('the page, as the press focuses its control').toBe(0);
+    await nextTask();
+
+    next.control.focus();
+
+    expect(document.activeElement).withContext('the next control, focused by a key').toBe(next.control);
+    expect(gapAbove(notice, next.control))
+      .withContext("the notice's top edge, below the next focused control's bottom edge")
+      .toBeCloseTo(8, 0);
+  });
+
+  it('marks the body while a notice with an action is up', async () => {
+    const notice = service.withAction('Deleted Coffee', 'Undo');
+    expect(marked()).withContext('as it opens').toBeTrue();
+    await shown();
+    expect(marked()).withContext('while it is up').toBeTrue();
+
+    notice.dismiss();
+    await shown();
+
+    expect(containers().length).withContext('the notice, gone').toBe(0);
+    expect(marked()).withContext('once it has gone').toBeFalse();
+  });
+
+  it("gives a phone page's main container room at its end for the notice's band while the body is marked", async () => {
+    const page = phonePage();
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const band = containers()[0].getBoundingClientRect().height + 8;
+
+    const rooms = styleRules()
+      .filter(({ rule }) => rule.selectorText === 'body.action-notice-shown .main-container.with-bottom-nav')
+      .map(({ media, rule }) => ({ media, paddingBottom: rule.style.paddingBottom }));
+
+    expect(band).withContext("the notice's height on one line, and its 8px gap above the bar").toBe(56);
+    expect(rooms)
+      .withContext('the rules that give the main container its room while the body is marked')
+      .toEqual([{ media: null, paddingBottom: 'calc(var(--action-notice-height, 48px) + 8px)' }]);
+    expect(getComputedStyle(page).paddingBottom).withContext('the room a page so marked gains').toBe(`${band}px`);
+  });
+
+  it('gives a notice that runs to three lines room as tall as it is, and takes the room away with it', async () => {
+    const page = phonePage();
+    const notice = service.withAction(LONG_MESSAGE, 'Undo');
+    await shown();
+    const height = containers()[0].getBoundingClientRect().height;
+    expect(height).withContext("the notice's height, on three lines or more").toBeGreaterThanOrEqual(88);
+
+    expect(getComputedStyle(page).paddingBottom)
+      .withContext("the room, the notice's height and its 8px gap")
+      .toBe(`${height + 8}px`);
+
+    notice.dismiss();
+    await shown();
+    expect(document.body.style.getPropertyValue('--action-notice-height'))
+      .withContext("the notice's height on the body, once it has gone")
+      .toBe('');
+    expect(getComputedStyle(page).paddingBottom).withContext('the room, once the notice has gone').toBe('0px');
+  });
+
+  it('sizes the room to a notice with an action opened in its place, and keeps it as the first one leaves', async () => {
+    const page = phonePage();
+    service.withAction('Deleted Coffee', 'Undo');
+    await shown();
+    const second = service.withAction(LONG_MESSAGE, 'Undo');
+    await shown();
+    expect(containers().length).withContext('the first notice, gone').toBe(1);
+    const height = containers()[0].getBoundingClientRect().height;
+
+    expect(getComputedStyle(page).paddingBottom)
+      .withContext("the room, the second notice's height and its 8px gap")
+      .toBe(`${height + 8}px`);
+
+    second.dismiss();
+    await shown();
+    expect(getComputedStyle(page).paddingBottom).withContext('the room, once the second notice has gone').toBe('0px');
   });
 
   // The phone's bottom nav sits on the viewport's bottom edge, where the
