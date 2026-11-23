@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import axe, { type AxeResults, type IncompleteResult, type RunOptions } from 'axe-core';
 
-import { keepThePageWhereFound, provideNoMotion } from '../../../core/services/testing';
+import { keepThePageWhereFound, provideNoMotion, withTheme } from '../../../core/services/testing';
 import { auditPlanDialog } from './household-plan-dialog.testing';
 
 /**
@@ -41,6 +41,28 @@ class TallPlanDialog {
 })
 class BarePlanDialog {}
 
+/** A plan dialog whose content fits the frame, so its audit takes one stop. */
+@Component({
+  imports: [MatButtonModule, MatDialogModule],
+  template: `
+    <h2 mat-dialog-title>Plan</h2>
+    <mat-dialog-content><p>One line</p></mat-dialog-content>
+    <mat-dialog-actions><button mat-button mat-dialog-close>Close</button></mat-dialog-actions>
+  `,
+})
+class ShortPlanDialog {}
+
+/**
+ * The time a case that walks every stop of TallPlanDialog is given. Its audit
+ * runs a whole wcag2a and wcag2aa pass at every half-screenful of the 900px
+ * content, eight passes in Karma's 413px frame, and one such case outlasted
+ * jasmine's five seconds once on a loaded run. Three cases walk them all: the
+ * two that score the faint line, and the one whose content cannot scroll,
+ * since the stops advance on the scroll asked for, not on where the content
+ * went, and it is refused only after the last of them.
+ */
+const FULL_SWEEP_TIMEOUT_MS = 15000;
+
 describe('auditPlanDialog', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideNoMotion()] });
@@ -54,7 +76,7 @@ describe('auditPlanDialog', () => {
     expect(audit.violations.filter(line => line.startsWith('color-contrast')).join('\n'))
       .withContext('the faint line at the content end')
       .toContain('.faint');
-  });
+  }, FULL_SWEEP_TIMEOUT_MS);
 
   it('scores the same line when an earlier spec left the page scrolled far down', async () => {
     // Jasmine's report outgrows Karma's frame, and a focus() on a fixture
@@ -76,7 +98,7 @@ describe('auditPlanDialog', () => {
     } finally {
       tall.remove();
     }
-  });
+  }, FULL_SWEEP_TIMEOUT_MS);
 
   it('refuses a dialog with no content area rather than audit it in one blind pass', async () => {
     await expectAsync(auditPlanDialog(BarePlanDialog, {}, 'light-theme'))
@@ -86,7 +108,7 @@ describe('auditPlanDialog', () => {
   it('refuses a content area whose last stop does not show its end', async () => {
     await expectAsync(auditPlanDialog(TallPlanDialog, {}, 'light-theme', dialog => dialog.overflow.set('visible')))
       .toBeRejectedWithError(/never showed the end of its content/);
-  });
+  }, FULL_SWEEP_TIMEOUT_MS);
 
   it('refuses a stop at which axe skipped a rule on an error rather than read it clean', async () => {
     // Any rule at any stop: the second stop's results gain a rule filed as
@@ -124,5 +146,48 @@ describe('auditPlanDialog', () => {
       root.style.removeProperty('top');
       tall.remove();
     }
+  });
+
+  it('leaves <html> with the theme classes it found', async () => {
+    const root = document.documentElement;
+    const themeClasses = () => ['light-theme', 'dark-theme'].filter(name => root.classList.contains(name));
+    const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
+    let scored: string[][] = [];
+    spyOn(axe, 'run').and.callFake(((context: Element, options: RunOptions) => {
+      scored.push(themeClasses());
+      return run(context, options);
+    }) as unknown as typeof axe.run);
+    let opened: string[] = [];
+    const readOpened = () => {
+      opened = themeClasses();
+    };
+
+    await withTheme('dark', async () => {
+      scored = [];
+      await auditPlanDialog(ShortPlanDialog, {}, 'dark-theme');
+      expect(scored)
+        .withContext('<html> at each axe pass of a dark audit on a dark page')
+        .toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a dark page').toEqual(['dark-theme']);
+    });
+    await withTheme('light', async () => {
+      scored = [];
+      await auditPlanDialog(ShortPlanDialog, {}, 'dark-theme');
+      expect(scored)
+        .withContext('<html> at each axe pass of a dark audit on a light page')
+        .toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a light page').toEqual(['light-theme']);
+    });
+    await withTheme('light', async () => {
+      opened = [];
+      await expectAsync(auditPlanDialog(BarePlanDialog, {}, 'dark-theme', readOpened))
+        .toBeRejectedWithError(/no \.mat-mdc-dialog-content/);
+      expect(opened)
+        .withContext('<html> while a dark audit that is then refused runs on a light page')
+        .toEqual(['dark-theme']);
+      expect(themeClasses())
+        .withContext('<html> after a dark audit that was refused, on a light page')
+        .toEqual(['light-theme']);
+    });
   });
 });

@@ -4,7 +4,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { AxeResults } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
-import { runAxe, summarizeViolations } from '../../../core/services/testing';
+import { runAxe, summarizeViolations, withTheme } from '../../../core/services/testing';
 import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 
 /**
@@ -378,6 +378,11 @@ async function fromThePageTop<T>(fn: () => Promise<T>): Promise<T> {
  * on the dialog's own surface in `theme`, and reports what axe finds in it,
  * scrolled through. `prepare` sets the dialog's state before the audit. The
  * page is at its top while the dialog is open, and back where it was after.
+ *
+ * `<html>` carries `theme` alone while the dialog is open, through
+ * `withTheme`, and both theme classes as it found them once the audit
+ * settles: a dark audit on a light page reads no light token, and a page
+ * that was dark before the audit is still dark after it.
  */
 export function auditPlanDialog<T>(
   component: ComponentType<T>,
@@ -385,26 +390,25 @@ export function auditPlanDialog<T>(
   theme: (typeof PLAN_AUDIT_THEMES)[number],
   prepare?: (dialog: T) => void
 ): Promise<PlanDialogAudit> {
-  return fromThePageTop(async () => {
-    const root = document.documentElement;
-    root.classList.add(theme);
-    const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
-    try {
-      prepare?.(ref.componentInstance);
-      TestBed.tick();
-      await firstValueFrom(ref.afterOpened());
-      TestBed.tick();
-      const container = document.querySelector<HTMLElement>('.mat-mdc-dialog-container');
-      if (!container) throw new Error('The dialog did not open');
-      const title = container.querySelector<HTMLElement>('.mat-mdc-dialog-title');
-      return {
-        ...(await sweepScrolledThrough(container)),
-        labelledByTitle: !!title?.id && container.getAttribute('aria-labelledby') === title.id
-      };
-    } finally {
-      ref.close();
-      TestBed.tick();
-      root.classList.remove(theme);
-    }
-  });
+  return fromThePageTop(() =>
+    withTheme(theme === 'dark-theme' ? 'dark' : 'light', async () => {
+      const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
+      try {
+        prepare?.(ref.componentInstance);
+        TestBed.tick();
+        await firstValueFrom(ref.afterOpened());
+        TestBed.tick();
+        const container = document.querySelector<HTMLElement>('.mat-mdc-dialog-container');
+        if (!container) throw new Error('The dialog did not open');
+        const title = container.querySelector<HTMLElement>('.mat-mdc-dialog-title');
+        return {
+          ...(await sweepScrolledThrough(container)),
+          labelledByTitle: !!title?.id && container.getAttribute('aria-labelledby') === title.id
+        };
+      } finally {
+        ref.close();
+        TestBed.tick();
+      }
+    })
+  );
 }
