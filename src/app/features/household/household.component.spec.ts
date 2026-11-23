@@ -10,6 +10,8 @@ import {
   signal
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { Subject } from 'rxjs';
@@ -35,7 +37,15 @@ import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { TranslationService } from '../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../core/services/testing';
+import {
+  PALETTES,
+  createTranslationStub,
+  eachOptionState,
+  expectPainted,
+  inPalette,
+  type OptionState,
+  provideNoMotion
+} from '../../core/services/testing';
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
 import { HouseholdPageFocus } from './household-focus';
@@ -601,6 +611,50 @@ describe('HouseholdComponent', () => {
 
       expect(options()[0].textContent).toContain('household.members.roleOwner');
       expect(options()[1].textContent).not.toContain('household.members.roleOwner');
+    });
+
+    /**
+     * Puts every choice of the open switcher through each state Material
+     * paints behind it (eachOptionState), in each of the four palettes, as
+     * high contrast overrides the role's --text-secondary: first with the
+     * household shown, then with the setup shown, so the setup choice is seen
+     * chosen as well as the household. `check` is given the choice, its state
+     * and the words a failure names it by.
+     */
+    async function eachChoicePainted(check: (choice: HTMLElement, state: OptionState, where: string) => void): Promise<void> {
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+      await settleRoute();
+      const select = fixture.debugElement.query(By.directive(MatSelect)).injector.get(MatSelect);
+      for (const shown of ['household', 'setup'] as const) {
+        if (shown === 'setup') {
+          choose('household.switcher.setup');
+          await settleRoute();
+        }
+        expect(switcherValue())
+          .withContext(`the ${shown} shown`)
+          .toBe(shown === 'setup' ? 'household.switcher.setup' : 'The Lins');
+        for (const { name, classes } of PALETTES) {
+          inPalette(classes, () =>
+            eachOptionState(select, render, (option, state) =>
+              check(option._getHostElement(), state, `${name}, the ${shown} shown, ${String(option.value)} ${state}`)
+            )
+          );
+        }
+      }
+    }
+
+    it("paints the setup choice in --color-primary-text at AA on the open panel, at rest and active, and in the chosen fill's own words once the setup shows, in the four palettes", async () => {
+      const read: string[] = [];
+      await eachChoicePainted((choice, state, where) => {
+        if (!choice.classList.contains('switcher-setup')) return;
+        read.push(where);
+        expectPainted(
+          choice.querySelector(':scope > .mdc-list-item__primary-text'),
+          state === 'selected' ? '--mat-sys-on-secondary-container' : '--color-primary-text',
+          `${where}: the setup choice`
+        );
+      });
+      expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
     });
 
     it('shows with one membership, so starting or joining another stays one choice away', () => {
