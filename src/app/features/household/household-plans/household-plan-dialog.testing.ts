@@ -4,7 +4,8 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { AxeResults } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
-import { runAxe, summarizeViolations, withTheme } from '../../../core/services/testing';
+import { runAxe, summarizeViolations, withScheme } from '../../../core/services/testing';
+import { ThemeService } from '../../../core/services/theme.service';
 import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 
 /**
@@ -379,10 +380,15 @@ async function fromThePageTop<T>(fn: () => Promise<T>): Promise<T> {
  * scrolled through. `prepare` sets the dialog's state before the audit. The
  * page is at its top while the dialog is open, and back where it was after.
  *
- * `<html>` carries `theme` alone while the dialog is open, through
- * `withTheme`, and both theme classes as it found them once the audit
- * settles: a dark audit on a light page reads no light token, and a page
- * that was dark before the audit is still dark after it.
+ * The scheme is forced through the real ThemeService, `withScheme`, as the
+ * theme choice in Settings forces it: `<html>` carries `theme` alone while the
+ * dialog is open, a dialog that reads `effectiveTheme()` (the budget dialog's
+ * category glyphs) paints the same scheme, and both theme classes are as the
+ * audit found them once it settles. Stamping the class alone let a dialog
+ * that reads the service build it mid-audit: its effect stamped the machine's
+ * scheme over the one the audit named, and the service, which puts back the
+ * classes it found once its injector goes, found the audit's class and put it
+ * back after the spec. The service is built here, before anything is forced.
  */
 export function auditPlanDialog<T>(
   component: ComponentType<T>,
@@ -390,8 +396,9 @@ export function auditPlanDialog<T>(
   theme: (typeof PLAN_AUDIT_THEMES)[number],
   prepare?: (dialog: T) => void
 ): Promise<PlanDialogAudit> {
+  const themeService = TestBed.inject(ThemeService);
   return fromThePageTop(() =>
-    withTheme(theme === 'dark-theme' ? 'dark' : 'light', async () => {
+    withScheme(themeService, theme === 'dark-theme' ? 'dark' : 'light', async () => {
       const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
       try {
         prepare?.(ref.componentInstance);

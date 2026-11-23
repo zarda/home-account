@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import axe, { type AxeResults, type IncompleteResult, type RunOptions } from 'axe-core';
 
-import { keepThePageWhereFound, provideNoMotion, withTheme } from '../../../core/services/testing';
+import { keepThePageWhereFound, provideNoMotion, withScheme } from '../../../core/services/testing';
+import { ThemeService } from '../../../core/services/theme.service';
 import { auditPlanDialog } from './household-plan-dialog.testing';
 
 /**
@@ -51,6 +52,22 @@ class BarePlanDialog {}
   `,
 })
 class ShortPlanDialog {}
+
+/**
+ * A plan dialog that paints the scheme ThemeService resolves to, as the
+ * budget dialog's category glyphs do through their pipe.
+ */
+@Component({
+  imports: [MatButtonModule, MatDialogModule],
+  template: `
+    <h2 mat-dialog-title>Plan</h2>
+    <mat-dialog-content><p class="scheme">{{ themeService.effectiveTheme() }}</p></mat-dialog-content>
+    <mat-dialog-actions><button mat-button mat-dialog-close>Close</button></mat-dialog-actions>
+  `,
+})
+class SchemePlanDialog {
+  readonly themeService = inject(ThemeService);
+}
 
 /**
  * The time a case that walks every stop of TallPlanDialog is given. Its audit
@@ -149,6 +166,7 @@ describe('auditPlanDialog', () => {
   });
 
   it('leaves <html> with the theme classes it found', async () => {
+    const themeService = TestBed.inject(ThemeService);
     const root = document.documentElement;
     const themeClasses = () => ['light-theme', 'dark-theme'].filter(name => root.classList.contains(name));
     const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
@@ -162,7 +180,7 @@ describe('auditPlanDialog', () => {
       opened = themeClasses();
     };
 
-    await withTheme('dark', async () => {
+    await withScheme(themeService, 'dark', async () => {
       scored = [];
       await auditPlanDialog(ShortPlanDialog, {}, 'dark-theme');
       expect(scored)
@@ -170,7 +188,7 @@ describe('auditPlanDialog', () => {
         .toEqual([['dark-theme']]);
       expect(themeClasses()).withContext('<html> after a dark audit on a dark page').toEqual(['dark-theme']);
     });
-    await withTheme('light', async () => {
+    await withScheme(themeService, 'light', async () => {
       scored = [];
       await auditPlanDialog(ShortPlanDialog, {}, 'dark-theme');
       expect(scored)
@@ -178,7 +196,7 @@ describe('auditPlanDialog', () => {
         .toEqual([['dark-theme']]);
       expect(themeClasses()).withContext('<html> after a dark audit on a light page').toEqual(['light-theme']);
     });
-    await withTheme('light', async () => {
+    await withScheme(themeService, 'light', async () => {
       opened = [];
       await expectAsync(auditPlanDialog(BarePlanDialog, {}, 'dark-theme', readOpened))
         .toBeRejectedWithError(/no \.mat-mdc-dialog-content/);
@@ -189,5 +207,26 @@ describe('auditPlanDialog', () => {
         .withContext('<html> after a dark audit that was refused, on a light page')
         .toEqual(['light-theme']);
     });
+  });
+
+  it('audits a dialog that reads ThemeService in the scheme it names, and leaves <html> as it found it once the module goes', async () => {
+    const root = document.documentElement;
+    const themeClasses = () => ['light-theme', 'dark-theme'].filter(name => root.classList.contains(name));
+    const found = themeClasses();
+    const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
+    const scored: string[] = [];
+    spyOn(axe, 'run').and.callFake(((context: Element, options: RunOptions) => {
+      scored.push(`${themeClasses().join(' ')} / ${context.querySelector('.scheme')?.textContent?.trim()}`);
+      return run(context, options);
+    }) as unknown as typeof axe.run);
+
+    await auditPlanDialog(SchemePlanDialog, {}, 'light-theme');
+    await auditPlanDialog(SchemePlanDialog, {}, 'dark-theme');
+    expect(scored)
+      .withContext('<html> and the scheme the dialog paints, at the axe pass of a light audit, then of a dark one')
+      .toEqual(['light-theme / light', 'dark-theme / dark']);
+
+    TestBed.resetTestingModule();
+    expect(themeClasses()).withContext('<html> once the module and its ThemeService are gone').toEqual(found);
   });
 });

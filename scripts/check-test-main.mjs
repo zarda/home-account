@@ -4,10 +4,10 @@
  *
  * angular.json names src/test-main.ts as the test target's `main`, and a named main replaces the
  * `angular:test-bed-init` module the builder otherwise generates, in
- * node_modules/@angular/build/src/builders/karma/application_builder.js. The copy exists for one
- * statement of its own, jasmine's failSpecWithNoExpectations (ADR 0187), and is otherwise meant to be
- * the builder's init: an upgrade that adds an option, a provider or a statement there would leave the
- * copy without it, and no spec would turn red (#545).
+ * node_modules/@angular/build/src/builders/karma/application_builder.js. The copy exists for two
+ * statements of its own, jasmine's failSpecWithNoExpectations (ADR 0187) and the page guard's import,
+ * and is otherwise meant to be the builder's init: an upgrade that adds an option, a provider or a
+ * statement there would leave the copy without it, and no spec would turn red (#545).
  *
  * The builder writes its init as an array of source lines, some chosen by two arms it works out for
  * the project: `usesZoneJS`, whether the test polyfills (less `zone.js/testing`, which it moves to a
@@ -18,10 +18,18 @@
  * removed, its trailing commas dropped and the named imports of an import read as a set, then compared
  * token by token, so line breaks and quote style do not count either.
  *
- * Two differences are allowed, each for a stated reason:
+ * Three differences are allowed, each for a stated reason:
  *   - one `jasmine.getEnv().configure(...)` statement in the copy, the reason the copy exists,
  *     standing before the test-bed init; one that stands after it is an order failure, and a second
  *     is a difference like any other;
+ *   - one side-effect `import './app/core/services/testing/page-guard'`, the page guard, which puts
+ *     the page back before each spec and fails a run in which a spec left one of `<html>`'s app
+ *     classes or the font scale changed. The copy is the only first-party code that runs after jasmine
+ *     in every run (the polyfills and angular.json's scripts load before jasmine, and which specs load
+ *     depends on `--include`), so the guard's hooks can be registered nowhere else. The copy must hold
+ *     it: every spec stays green without the guard, so nothing else would notice it gone, and a copy
+ *     that leaves it out fails with kind `guard`. A second import of it, or a side-effect import of
+ *     any other module, is a difference like any other;
  *   - the builder's `import '@angular/localize/init'`, which the copy leaves out because the test
  *     polyfills load it. That holds only while they do: the day `@angular/localize/init` leaves
  *     angular.json's test polyfills, the missing import fails like any other difference.
@@ -47,6 +55,7 @@ const INIT_NAMESPACE = 'angular:test-bed-init';
 const LOCALIZE_INIT = '@angular/localize/init';
 const ZONE_JS = 'zone.js';
 const ZONE_TESTING = 'zone.js/testing';
+const PAGE_GUARD = './app/core/services/testing/page-guard';
 
 /** The builder's own way of working out its zone arm, as its source spells it. */
 const USES_ZONE_JS = "buildOptions.polyfills?.includes('zone.js')";
@@ -449,8 +458,9 @@ function diffStatements(builder, copy) {
 
 function allowancesNote(copyPath) {
   return (
-    `Two differences are allowed: one \`jasmine.getEnv().configure(...)\` statement of ${copyPath}'s own, standing\n` +
-    `before the test-bed init, and leaving out the builder's \`import '${LOCALIZE_INIT}'\` while ${ANGULAR_JSON}'s\n` +
+    `Three differences are allowed: one \`jasmine.getEnv().configure(...)\` statement of ${copyPath}'s own, standing\n` +
+    `before the test-bed init; one \`import '${PAGE_GUARD}'\`, the page guard, imported for its hooks alone,\n` +
+    `which the copy must hold; and leaving out the builder's \`import '${LOCALIZE_INIT}'\` while ${ANGULAR_JSON}'s\n` +
     `test polyfills load it.\n` +
     `Comments, trailing commas, layout, quote style and the order of an import's named imports do not count.`
   );
@@ -493,9 +503,9 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
     return { ok: false, kind: 'copy', message: `${copyPath} does not parse: ${copy.errors.join('; ')}` };
   }
 
-  // One configure statement is the copy's reason to exist; a second is a difference like any other.
   const jasmineConfigure = copy.statements.find(statement => isJasmineConfigure(statement.node));
-  const copyKept = copy.statements.filter(statement => statement !== jasmineConfigure);
+  const guardImport = copy.statements.find(statement => isSideEffectImport(statement.node, PAGE_GUARD));
+  const copyKept = copy.statements.filter(statement => statement !== jasmineConfigure && statement !== guardImport);
   let builderKept = builder.statements;
   const localizeImport = builder.statements.find(statement => isSideEffectImport(statement.node, LOCALIZE_INIT));
   const copyImportsLocalize = copy.statements.some(statement => isSideEffectImport(statement.node, LOCALIZE_INIT));
@@ -532,6 +542,18 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
     };
   }
 
+  if (!guardImport) {
+    return {
+      ok: false,
+      kind: 'guard',
+      message:
+        `${copyPath} no longer imports the page guard (\`import '${PAGE_GUARD}'\`), so what a spec\n` +
+        `leaves on the page is neither put back nor reported.\n` +
+        `Put the import back after the copy's other imports.\n` +
+        allowancesNote(copyPath),
+    };
+  }
+
   const testBedInit = copy.statements.find(statement => isTestBedInit(statement.node));
   if (
     jasmineConfigure &&
@@ -559,6 +581,7 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
     builderShown,
     allowed: [
       ...(jasmineConfigure ? ['`jasmine.getEnv().configure(...)`'] : []),
+      `\`import '${PAGE_GUARD}'\`, the page guard`,
       ...(localizeLeftToPolyfills ? [`\`import '${LOCALIZE_INIT}'\` left to the test polyfills`] : []),
     ],
   };
@@ -711,6 +734,7 @@ const COPY = `// Copies the virtual test-bed init.
 import { NgModule, provideZoneChangeDetection } from '@angular/core';
 import { getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import './app/core/services/testing/page-guard';
 
 // A spec that sets no expectation fails.
 jasmine.getEnv().configure({ failSpecWithNoExpectations: true });
@@ -752,8 +776,6 @@ function selfTest() {
   const asItStands = evaluate();
   check('accepts the copy as it stands against the builder as it stands', asItStands.kind, 'match');
 
-  // Every difference here is a comment or a trailing comma; the copy carries the localize import
-  // itself, and the polyfills do not hold it, so no allowance is in play.
   const twin = evaluate({
     copy: `import '@angular/localize/init'; // loads $localize
 /* the zone arm */
@@ -763,6 +785,7 @@ import {
   BrowserTestingModule,
   platformBrowserTesting,
 } from '@angular/platform-browser/testing';
+import './app/core/services/testing/page-guard';
 @NgModule({ providers: [/* zone */ provideZoneChangeDetection()], })
 export class TestModule {}
 getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBrowserTesting(), {
@@ -772,7 +795,11 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
 `,
     polyfills: [ZONE_JS, ZONE_TESTING],
   });
-  check('accepts a pair that differs only in comments and trailing commas', twin.kind, 'match');
+  check(
+    'accepts a copy that carries its own localize import and differs only in comments, trailing commas and the guard import',
+    twin.kind,
+    'match',
+  );
 
   // The printer keeps a list's own line breaks, so only the token comparison reads these as one.
   const relaidOut = evaluate({
@@ -810,7 +837,7 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
   check("fails when the builder's init gains a teardown option", teardown.kind, 'drift');
   check(
     'a drift failure names the builder, the copy and the allowances',
-    [BUILDER_SOURCE, 'src/test-main.ts', 'jasmine.getEnv().configure', LOCALIZE_INIT, 'teardown'].every(needle =>
+    [BUILDER_SOURCE, 'src/test-main.ts', 'jasmine.getEnv().configure', PAGE_GUARD, LOCALIZE_INIT, 'teardown'].every(needle =>
       (teardown.message ?? '').includes(needle),
     ),
     true,
@@ -946,6 +973,34 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
     ],
     ['order', true],
   );
+
+  const GUARD_IMPORT = `import '${PAGE_GUARD}';\n`;
+  const LAST_IMPORT = "import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';\n";
+  const copyImporting = (...specifiers) =>
+    COPY.replace(GUARD_IMPORT, '').replace(
+      LAST_IMPORT,
+      `${LAST_IMPORT}${specifiers.map(specifier => `import '${specifier}';\n`).join('')}`,
+    );
+
+  const guardImported = evaluate({ copy: copyImporting(PAGE_GUARD) });
+  check(
+    'accepts a copy that imports the page guard',
+    [guardImported.kind, (guardImported.allowed ?? []).some(allowance => allowance.includes(PAGE_GUARD))],
+    ['match', true],
+  );
+
+  const guardGone = evaluate({ copy: copyImporting() });
+  check(
+    'fails a copy without the page guard import',
+    [guardGone.kind, (guardGone.message ?? '').includes(`import '${PAGE_GUARD}'`)],
+    ['guard', true],
+  );
+
+  const guardTwice = evaluate({ copy: copyImporting(PAGE_GUARD, PAGE_GUARD) });
+  check('fails a second guard import', guardTwice.kind, 'drift');
+
+  const otherImport = evaluate({ copy: copyImporting('./app/core/services/testing/console-quiet') });
+  check('fails another side-effect import', otherImport.kind, 'drift');
 
   const swapped = evaluate({
     copy: COPY.replace(
