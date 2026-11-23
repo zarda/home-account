@@ -41,6 +41,7 @@ describe('MainLayoutComponent', () => {
       'handleAddHotkey',
       'handlePaletteHotkey',
       'handleHelpHotkey',
+      'handleUndoHotkey',
     ]);
 
     await TestBed.configureTestingModule({
@@ -325,6 +326,25 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handlePaletteHotkey).not.toHaveBeenCalled();
     });
   });
+
+  describe('undo hotkey (#557)', () => {
+    const chords: [string, KeyboardEventInit][] = [
+      ['ctrl+z', { key: 'z', ctrlKey: true }],
+      ['meta+z', { key: 'z', metaKey: true }],
+    ];
+    for (const [chord, init] of chords) {
+      it(`reaches the service on ${chord}, and only that handler`, () => {
+        const event = new KeyboardEvent('keydown', init);
+        document.dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(keyboardShortcuts.handleUndoHotkey).toHaveBeenCalledOnceWith(event);
+        expect(keyboardShortcuts.handleAddHotkey).not.toHaveBeenCalled();
+        expect(keyboardShortcuts.handlePaletteHotkey).not.toHaveBeenCalled();
+        expect(keyboardShortcuts.handleHelpHotkey).not.toHaveBeenCalled();
+      });
+    }
+  });
 });
 
 /**
@@ -368,7 +388,7 @@ describe('MainLayoutComponent, through its own template', () => {
         {
           provide: KeyboardShortcutService,
           useValue: jasmine.createSpyObj('KeyboardShortcutService', [
-            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey',
+            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey', 'handleUndoHotkey',
           ]),
         },
         { provide: TranslationService, useValue: createTranslationStub() },

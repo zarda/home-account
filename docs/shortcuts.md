@@ -12,6 +12,7 @@ one-time hint exist is in
 | `n` | Opens the add-transaction dialog |
 | `Ctrl+K` / `Cmd+K` | Toggles the command palette |
 | `?` | Opens the command palette on its Shortcuts section |
+| `Ctrl+Z` / `Cmd+Z` | Takes back the delete still waiting for its Undo; in a text field, under a dialog or during a composition it is left to the browser |
 
 The header's palette button opens the same palette at every width, and is
 the only way in on a touch screen.

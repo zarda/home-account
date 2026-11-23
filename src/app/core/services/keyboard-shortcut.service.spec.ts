@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSelectModule } from '@angular/material/select';
 import { Subject } from 'rxjs';
 import { KeyboardShortcutService } from './keyboard-shortcut.service';
+import { PendingDeleteService } from './pending-delete.service';
 import { QuickAddService } from './quick-add.service';
+import { provideNoMotion } from './testing';
 import { CommandPaletteComponent } from '../../shared/components/command-palette/command-palette.component';
 
 interface FakeDialogRef {
@@ -11,10 +15,27 @@ interface FakeDialogRef {
   closed$: Subject<undefined>;
 }
 
+/** A Material select as a form or the filters show one, whose panel opens in the CDK overlay. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatSelectModule],
+  template: `
+    <mat-form-field>
+      <mat-label>Category</mat-label>
+      <mat-select value="food">
+        <mat-option value="food">Food</mat-option>
+        <mat-option value="travel">Travel</mat-option>
+      </mat-select>
+    </mat-form-field>
+  `,
+})
+class SelectHost {}
+
 describe('KeyboardShortcutService', () => {
   let service: KeyboardShortcutService;
   let dialog: { openDialogs: unknown[]; open: jasmine.Spy };
   let quickAdd: jasmine.SpyObj<QuickAddService>;
+  let pendingDeletes: jasmine.SpyObj<Pick<PendingDeleteService, 'undoWaiting'>>;
   let openedRefs: FakeDialogRef[];
 
   function makeRef(): FakeDialogRef {
@@ -40,12 +61,15 @@ describe('KeyboardShortcutService', () => {
       }),
     };
     quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
+    pendingDeletes = jasmine.createSpyObj('PendingDeleteService', ['undoWaiting']);
 
     TestBed.configureTestingModule({
       providers: [
         KeyboardShortcutService,
         { provide: MatDialog, useValue: dialog },
         { provide: QuickAddService, useValue: quickAdd },
+        { provide: PendingDeleteService, useValue: pendingDeletes },
+        provideNoMotion(),
       ],
     });
 
@@ -452,6 +476,96 @@ describe('KeyboardShortcutService', () => {
 
       expect(dialog.open).not.toHaveBeenCalled();
       expect(service.paletteOpened()).toBeFalse();
+    });
+  });
+
+  describe('undo hotkey (Ctrl/Cmd+Z)', () => {
+    function keydownZ(target: EventTarget, overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true, ...overrides });
+      Object.defineProperty(event, 'target', { value: target, configurable: true });
+      return event;
+    }
+
+    function editableRegion(): HTMLElement {
+      const region = document.createElement('div');
+      region.setAttribute('contenteditable', 'true');
+      return region;
+    }
+
+    it('Ctrl/Cmd+Z takes back the waiting delete, but not in a text field, a composition or under a dialog', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const chords: [string, Partial<KeyboardEvent>][] = [
+        ['Ctrl+Z', { ctrlKey: true }],
+        ['Cmd+Z', { ctrlKey: false, metaKey: true }],
+      ];
+      for (const [chord, modifiers] of chords) {
+        const event = keydownZ(document.body, modifiers);
+
+        service.handleUndoHotkey(event);
+
+        expect(event.defaultPrevented).withContext(`${chord} that took a delete back is claimed`).toBeTrue();
+      }
+      expect(pendingDeletes.undoWaiting).toHaveBeenCalledTimes(2);
+      pendingDeletes.undoWaiting.calls.reset();
+
+      const nested = document.createElement('span');
+      editableRegion().appendChild(nested);
+      const search = document.createElement('input');
+      search.type = 'search';
+      const textFields: [string, EventTarget][] = [
+        ['a text input', document.createElement('input')],
+        ['a search box', search],
+        ['a textarea', document.createElement('textarea')],
+        ['a select', document.createElement('select')],
+        ['an editable region', editableRegion()],
+        ['a node inside an editable region', nested],
+      ];
+      const legacyComposition = keydownZ(document.body);
+      Object.defineProperty(legacyComposition, 'keyCode', { value: 229 });
+      const leftAlone: [string, KeyboardEvent][] = [
+        ...textFields.map(([what, target]): [string, KeyboardEvent] => [what, keydownZ(target)]),
+        ['an IME composition', keydownZ(document.body, { isComposing: true } as unknown as KeyboardEventInit)],
+        ['a composition an older engine reports as keyCode 229', legacyComposition],
+      ];
+      for (const [where, event] of leftAlone) {
+        service.handleUndoHotkey(event);
+
+        expect(event.defaultPrevented).withContext(`${where} keeps the key`).toBeFalse();
+      }
+
+      dialog.openDialogs = [{}];
+      const underDialog = keydownZ(document.body);
+      service.handleUndoHotkey(underDialog);
+
+      expect(underDialog.defaultPrevented).withContext('under a dialog the key is the dialog\'s').toBeFalse();
+      expect(pendingDeletes.undoWaiting).withContext('a key left alone takes nothing back').not.toHaveBeenCalled();
+    });
+
+    it('stands down while a real select\'s panel is open, and acts once it has closed', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const fixture = TestBed.createComponent(SelectHost);
+      fixture.detectChanges();
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('mat-select');
+      expect(select).withContext('the select, rendered').not.toBeNull();
+      if (!select) return;
+
+      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
+      fixture.detectChanges();
+      const travel = [...document.querySelectorAll<HTMLElement>('mat-option')].find(option => option.textContent?.trim() === 'Travel');
+      expect(travel).withContext('its panel, open on the page').toBeDefined();
+
+      const underPanel = keydownZ(select);
+      service.handleUndoHotkey(underPanel);
+      expect(underPanel.defaultPrevented).withContext('the panel is open').toBeFalse();
+      expect(pendingDeletes.undoWaiting).withContext('a key left alone takes nothing back').not.toHaveBeenCalled();
+
+      travel?.click();
+      fixture.detectChanges();
+      expect(document.querySelector('mat-option')).withContext('its panel, closed by the option picked').toBeNull();
+
+      const closed = keydownZ(select);
+      service.handleUndoHotkey(closed);
+      expect(closed.defaultPrevented).withContext('the panel closed').toBeTrue();
     });
   });
 });

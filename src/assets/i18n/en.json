@@ -2006,7 +2006,8 @@
     "openPalette": "Open or close this palette",
     "showShortcuts": "Show these shortcuts",
     "hint": "Press ? to see the keyboard shortcuts",
-    "hintDismiss": "Dismiss this tip"
+    "hintDismiss": "Dismiss this tip",
+    "undoDelete": "Take back a delete while its Undo is shown"
   },
   "widget": {
     "spent": "Spent",

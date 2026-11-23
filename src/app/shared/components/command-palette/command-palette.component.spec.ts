@@ -43,6 +43,7 @@ const EN_LABELS: Record<string, string> = {
   'shortcuts.addTransaction': 'Add a transaction',
   'shortcuts.openPalette': 'Open or close this palette',
   'shortcuts.showShortcuts': 'Show these shortcuts',
+  'shortcuts.undoDelete': 'Take back a delete while its Undo is shown',
 };
 
 describe('CommandPaletteComponent', () => {
@@ -487,6 +488,7 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
       // Both modifiers: there is no platform detection to pick one.
       { keys: ['Ctrl', 'K', '⌘', 'K'], label: 'Open or close this palette' },
       { keys: ['?'], label: 'Show these shortcuts' },
+      { keys: ['Ctrl', 'Z', '⌘', 'Z'], label: 'Take back a delete while its Undo is shown' },
     ]);
   });
 

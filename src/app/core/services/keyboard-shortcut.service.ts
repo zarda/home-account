@@ -1,5 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { PendingDeleteService } from './pending-delete.service';
 import { QuickAddService } from './quick-add.service';
 import {
   CommandPaletteComponent,
@@ -10,6 +12,36 @@ import { isImeComposition, ownsTypedKey } from '../utils/keyboard.utils';
 /** The header's one-time hint, and the palette button beside it (shared/layout/header). */
 const SHORTCUTS_HINT_SELECTOR = '.shortcuts-hint';
 const PALETTE_BUTTON_SELECTOR = '.palette-button';
+
+/** Input types that take no typing, so the browser keeps nothing in them to undo. */
+const UNTYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+]);
+
+/** Native text entry other than an input. */
+const TEXT_ENTRY_SELECTOR = 'textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * An open overlay that covers the page: one with a backdrop (a menu, a
+ * select's panel, a date picker), from the moment it opens until its
+ * backdrop has gone, or a modal one (the phone's navigation drawer).
+ */
+const COVERING_OVERLAY_SELECTOR = '.cdk-overlay-backdrop, [aria-modal="true"]';
+
+/**
+ * Whether a keydown target is native text entry, where the browser's own
+ * undo takes back the typing: a text input, a textarea, a select, or a node
+ * in an editable region. A checkbox, a button, or the notice's own Undo
+ * keeps no typing, which ownsTypedKey (every input, every overlay pane)
+ * would not tell apart.
+ */
+function keepsTypingToUndo(target: EventTarget | null): boolean {
+  const element = target as Element | null;
+  if (!element?.closest) return false;
+  const input = element.closest('input');
+  if (input) return !UNTYPED_INPUT_TYPES.has(input.type);
+  return !!element.closest(TEXT_ENTRY_SELECTOR);
+}
 
 /**
  * Global keyboard shortcuts for the authed shell (#80). Only that shell
@@ -32,6 +64,8 @@ const PALETTE_BUTTON_SELECTOR = '.palette-button';
 export class KeyboardShortcutService {
   private dialog = inject(MatDialog);
   private quickAdd = inject(QuickAddService);
+  private injector = inject(Injector);
+  private document = inject(DOCUMENT);
 
   /** The palette this service opened, while it is open. */
   private paletteRef: MatDialogRef<CommandPaletteComponent> | null = null;
@@ -116,6 +150,36 @@ export class KeyboardShortcutService {
 
     event.preventDefault();
     this.openPaletteDialog({ section: 'shortcuts' });
+  }
+
+  /**
+   * Ctrl/Cmd+Z takes back the delete still waiting for its Undo
+   * (PendingDeleteService.undoWaiting), from wherever focus is: the list, the
+   * row that took the deleted row's place, the notice itself. It stands
+   * down, and leaves the key to whatever has it, for:
+   *
+   *  - an IME composition committing the key;
+   *  - Shift, which makes the chord redo;
+   *  - a repeat, from a key held down;
+   *  - an open dialog, whose key it is, or an open overlay that covers the
+   *    page (COVERING_OVERLAY_SELECTOR);
+   *  - native text entry (keepsTypingToUndo), where the browser's own undo
+   *    takes back the typing.
+   *
+   * Like 'n' and unlike Ctrl/Cmd+K, the chord is claimed only when a delete
+   * came back: with none waiting, the browser's own Ctrl/Cmd+Z is untouched.
+   * The delete service is looked up only as the key is pressed, so building
+   * the shortcuts builds no delete service.
+   */
+  handleUndoHotkey(event: KeyboardEvent): void {
+    if (isImeComposition(event)) return;
+    if (event.shiftKey || event.repeat) return;
+    if (this.dialog.openDialogs.length > 0) return;
+    if (this.document.querySelector(COVERING_OVERLAY_SELECTOR)) return;
+    if (keepsTypingToUndo(event.target)) return;
+    if (!this.injector.get(PendingDeleteService).undoWaiting()) return;
+
+    event.preventDefault();
   }
 
   private openPaletteDialog(data?: CommandPaletteData): void {

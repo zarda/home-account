@@ -1847,7 +1847,8 @@
     "openPalette": "このパレットを開く／閉じる",
     "showShortcuts": "このショートカット一覧を表示",
     "hint": "? キーを押すとキーボードショートカットを表示します",
-    "hintDismiss": "このヒントを閉じる"
+    "hintDismiss": "このヒントを閉じる",
+    "undoDelete": "「元に戻す」が表示されている間に削除を取り消す"
   },
   "widget": {
     "spent": "支出",

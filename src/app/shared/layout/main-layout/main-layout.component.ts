@@ -39,6 +39,8 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
     // unshifted '?' send it bare.
     '(document:keydown.?)': 'onHelpHotkey($event)',
     '(document:keydown.shift.?)': 'onHelpHotkey($event)',
+    '(document:keydown.control.z)': 'onUndoHotkey($event)',
+    '(document:keydown.meta.z)': 'onUndoHotkey($event)',
   },
 })
 export class MainLayoutComponent {
@@ -155,6 +157,15 @@ export class MainLayoutComponent {
 
   onHelpHotkey(event: Event): void {
     this.keyboardShortcuts.handleHelpHotkey(event as KeyboardEvent);
+  }
+
+  /**
+   * Ctrl+Z and Cmd+Z, one binding each, since a binding names its modifier
+   * and not the platform's. Shift or Alt held with either makes another key
+   * name, which neither binding matches.
+   */
+  onUndoHotkey(event: Event): void {
+    this.keyboardShortcuts.handleUndoHotkey(event as KeyboardEvent);
   }
 
   onNavItemClicked(): void {

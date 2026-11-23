@@ -1847,7 +1847,8 @@
     "openPalette": "開啟或關閉此面板",
     "showShortcuts": "顯示這份快捷鍵列表",
     "hint": "按 ? 鍵即可查看鍵盤快捷鍵",
-    "hintDismiss": "關閉此提示"
+    "hintDismiss": "關閉此提示",
+    "undoDelete": "在「復原」仍顯示時取消刪除"
   },
   "widget": {
     "spent": "支出",

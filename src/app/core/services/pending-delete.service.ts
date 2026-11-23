@@ -231,6 +231,18 @@ export class PendingDeleteService {
   }
 
   /**
+   * Takes back the delete still waiting, whichever row it is: true when there
+   * was one (Ctrl/Cmd+Z, KeyboardShortcutService). Only the newest can be
+   * waiting, since deferring a second makes the first real: with two asked
+   * for in turn, this takes back the second, and the first is already on its
+   * way. False with none waiting, and once a flush has begun.
+   */
+  undoWaiting(): boolean {
+    const record = this.pending;
+    return record ? this.undo(record.id) : false;
+  }
+
+  /**
    * Whether a delete this page deferred for the row has yet to settle, its
    * window still running or its delete on its way. A kept delete's finish at
    * a reconnect (pending-delete-resume.ts) leaves such a row to this page.
