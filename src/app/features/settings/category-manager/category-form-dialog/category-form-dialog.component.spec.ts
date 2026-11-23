@@ -5,9 +5,11 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { ThemeService } from '../../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  type ContrastPart,
   GLYPH_PROBE_COLOURS,
   channels,
   computedAs,
+  expectEachContrastScored,
   expectPainted,
   hoverValue,
   paintedBackground,
@@ -149,6 +151,35 @@ describe('CategoryFormDialogComponent', () => {
 
       const violations = summarizeViolations(await runAxe(fixture.nativeElement));
       expect(violations.filter(line => line.startsWith('button-name'))).toEqual([]);
+    });
+
+    it('passes the axe sweep on its dialog surface, title, labels and Cancel scored, in both themes', async () => {
+      await setup({ type: 'expense' });
+      const host = fixture.nativeElement as HTMLElement;
+      const cancel = Array.from(host.querySelectorAll('mat-dialog-actions button')).find(
+        button => button.textContent?.trim() === 'cancel-t'
+      );
+      const words: [Element | null | undefined, string][] = [
+        [host.querySelector('.dialog-header-text'), 'title'],
+        [host.querySelector('mat-label'), 'name label'],
+        ...Array.from(host.querySelectorAll('.section-label'), (label, i): [Element, string] => [
+          label,
+          `${['icon', 'colour', 'preview'][i]} section label`,
+        ]),
+        [cancel?.querySelector('.mdc-button__label'), 'Cancel'],
+      ];
+      expect(words.filter(([part]) => !part).map(([, label]) => label)).withContext('the parts not rendered').toEqual([]);
+      expect(words.length).withContext('the title, the name label, three section labels and Cancel').toBe(6);
+      host.style.display = 'block';
+      host.style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+
+      for (const scheme of AUDIT_SCHEMES) {
+        await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+          fixture.detectChanges();
+          expect(summarizeViolations(await runAxe(host))).withContext(`${scheme} scheme`).toEqual([]);
+          await expectEachContrastScored(words.map(([part, label]): ContrastPart => [part!, `${scheme} ${label}`]));
+        });
+      }
     });
 
     it('falls back to the translated name label in the preview when the name is empty', async () => {
