@@ -5,6 +5,7 @@ import {
   PALETTES,
   channels,
   expectPainted,
+  expectToken,
   hoverValue,
   inPalette,
   paintedBackground,
@@ -382,6 +383,86 @@ describe('painted-contrast', () => {
         expect(verdict.colourMatches).withContext('the colour it reads').toBeTrue();
         expect(verdict.ratio).withContext('the token on white').toBeGreaterThanOrEqual(4.5);
       });
+    });
+
+    it('expectToken resolves the token as the property it compares, so a size is held to a size', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const words = box('font-size: var(--text-lg)');
+          words.textContent = 'Words';
+          expect(tokenValue('--text-lg', 'font-size')).withContext(`${theme}: the token, read as a size`).toMatch(/^[\d.]+px$/);
+          expectToken(words, '--text-lg', `${theme} size`, 'font-size');
+        });
+      }
+    });
+
+    it('expectToken refuses a node the page does not draw, and one not in the document, rather than comparing it', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const card = box('background-color: #ffffff');
+          const edges: [string, HTMLElement][] = [
+            ['display: none', box('border-top: 2px solid var(--border-primary); display: none', card)],
+            ['visibility: hidden', box('border-top: 2px solid var(--border-primary); visibility: hidden', card)],
+            ['no size', box('border-top: 2px solid var(--border-primary); width: 0; height: 0; overflow: hidden', card)],
+            ['drawn', box('border-top: 2px solid var(--border-primary)', card)],
+          ];
+          for (const [, edge] of edges) edge.textContent = 'Words';
+
+          for (const [label, edge] of edges.slice(0, 3)) {
+            expect(() => expectToken(edge, '--border-primary', `${theme} ${label}`, 'border-top-color'))
+              .withContext(`${theme}: ${label}`)
+              .toThrowError(/not drawn/);
+          }
+          expectToken(edges[3][1], '--border-primary', `${theme} drawn`, 'border-top-color');
+          expect(() => expectToken(document.createElement('div'), '--border-primary', `${theme} detached`, 'border-top-color'))
+            .withContext(`${theme}: detached`)
+            .toThrowError(/not in the document/);
+        });
+      }
+    });
+
+    it('expectToken refuses a name that is not a hyphenated longhand, and a token the palette does not define, rather than comparing what they read', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const card = box('background-color: #ffffff');
+          const edge = box('border-top: 2px solid #ffffff', card);
+          const words = box('', card);
+          edge.textContent = 'Words';
+          words.textContent = 'Words';
+
+          for (const property of ['borderTopColor', 'border-top', 'border-top-colour']) {
+            expect(() => expectToken(edge, '--border-primary', `${theme} edge`, property))
+              .withContext(`${theme}: ${property}`)
+              .toThrowError(/is not a longhand/);
+          }
+          expect(() => expectToken(words, '--no-such-token', `${theme} words`))
+            .withContext(`${theme}: a token no palette defines`)
+            .toThrowError(/--no-such-token is not defined/);
+        });
+      }
+    });
+
+    it('expectToken reads a border caught mid-transition at the colour it rests on', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const rest = tokenValue('--border-primary', 'border-top-color');
+          expect(rest).withContext(`${theme}: the token against the colour the edge starts from`).not.toBe('rgb(255, 255, 255)');
+          const card = box('background-color: #ffffff');
+          const edge = box('border-top: 2px solid #ffffff; transition: border-top-color 60s linear', card);
+          edge.textContent = 'Words';
+          expect(getComputedStyle(edge).borderTopColor)
+            .withContext(`${theme}: the colour the transition starts from`)
+            .toBe('rgb(255, 255, 255)');
+          edge.style.borderTopColor = 'var(--border-primary)';
+
+          expect(edge.getAnimations().length).withContext(`${theme}: the transition is running`).toBe(1);
+          expect(getComputedStyle(edge).borderTopColor)
+            .withContext(`${theme}: a plain read, caught mid-transition`)
+            .not.toBe(rest);
+          expectToken(edge, '--border-primary', `${theme} edge`, 'border-top-color');
+          expect(edge.getAnimations().length).withContext(`${theme}: the transition, once the edge is read`).toBe(0);
+        });
+      }
     });
   });
 

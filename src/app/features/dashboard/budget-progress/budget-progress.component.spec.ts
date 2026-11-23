@@ -16,6 +16,7 @@ import {
   accessibleName,
   channels,
   expectOneRule,
+  expectToken,
   headingOutline,
   hoverValue,
   iconBox,
@@ -758,7 +759,7 @@ describe('BudgetProgressComponent', () => {
       // .budget-period wears the token means resolving the token itself
       // here, not asserting whichever theme happened to be active when the
       // suite reached this test.
-      expect(getComputedStyle(period).color).toBe(tokenValue('--text-muted'));
+      expectToken(period, '--text-muted', 'the period label');
     });
 
     it('should display progress bar', () => {

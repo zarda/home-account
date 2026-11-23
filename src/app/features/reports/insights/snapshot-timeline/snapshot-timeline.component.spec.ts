@@ -8,7 +8,7 @@ import en from '../../../../../assets/i18n/en.json';
 import ja from '../../../../../assets/i18n/ja.json';
 import tc from '../../../../../assets/i18n/tc.json';
 import {
-  channels, createTranslationStub, paintedBackground, paintedColor, ratio, tokenValue, withTheme,
+  channels, createTranslationStub, expectPainted, paintedBackground, paintedColor, ratio, withTheme,
 } from '../../../../core/services/testing';
 
 /**
@@ -371,11 +371,7 @@ describe('SnapshotTimelineComponent, through its own template', () => {
             .withContext(`${theme} stale tint is opaque`)
             .toBe(1);
 
-          const icon = find('.stale-strip mat-icon');
-          expect(getComputedStyle(icon).color)
-            .withContext(`${theme} stale icon`)
-            .toBe(tokenValue('--color-warning-text'));
-          expectOnItsBackground(icon, 3, `${theme} stale icon on its tint`);
+          expectPainted(find('.stale-strip mat-icon'), '--color-warning-text', `${theme} stale icon`, 3);
 
           expectOnItsBackground(find('.stale-title'), 4.5, `${theme} stale title on its tint`);
           expectOnItsBackground(find('.stale-reason'), 4.5, `${theme} stale reason on its tint`);

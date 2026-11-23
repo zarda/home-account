@@ -271,6 +271,43 @@ export function expectPainted(node: Element | null, token: string, label: string
 }
 
 /**
+ * `node`'s `property` computes to what `token` computes to as that property,
+ * once its motion has settled: a value read mid-transition is one the node
+ * only passes through, the colour it started from. For a value with no ratio
+ * to hold, such as an edge's colour (`'border-top-color'`); words held to a
+ * floor go through `expectPainted`, which checks their colour as well. Throws,
+ * as `expectPainted` does, when `node` is detached or the page does not draw
+ * it. `label` names the node in a failure.
+ *
+ * `property` is a hyphenated longhand, as `'border-top-color'`; anything else
+ * throws, because `'borderTopColor'` or a misspelt name reads '' on both sides
+ * and could never fail, and a shorthand such as `'border-top'` reads the
+ * probe's other longhands at their initial values and could never pass. It
+ * throws as well when no palette on <html> defines `token`: an undefined
+ * `var()` falls back to what the probe inherits, which a node can match by
+ * chance. A token that holds `currentcolor` is resolved on the body's probe,
+ * so it reads as the body's colour, not the node's own.
+ */
+export function expectToken(node: Element | null, token: string, label: string, property = 'color'): void {
+  expect(node).withContext(label).toBeTruthy();
+  if (!node) return;
+  drawn(settled(node));
+  const page = getComputedStyle(document.body);
+  if (!Array.from(page).includes(property)) {
+    throw new Error(
+      `painted-contrast: "${property}" is not a longhand the browser computes; name one hyphenated, ` +
+        `as 'border-top-color', not 'border-top' or 'borderTopColor'`
+    );
+  }
+  if (page.getPropertyValue(token).trim() === '') {
+    throw new Error(`painted-contrast: ${token} is not defined under the palette on <html>`);
+  }
+  expect(getComputedStyle(node).getPropertyValue(property))
+    .withContext(`${label}, its ${property} in ${token}`)
+    .toBe(tokenValue(token, property));
+}
+
+/**
  * The four palettes the app renders: the two themes, each with and without
  * high contrast. Two tokens can share a value in one palette and part in
  * another, so a check run in one palette only proves that one.

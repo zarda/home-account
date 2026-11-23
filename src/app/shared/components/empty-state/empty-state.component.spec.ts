@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EmptyStateComponent } from './empty-state.component';
 import {
+  expectPainted,
   headingOutline,
   iconBox,
   iconSquare,
@@ -8,7 +9,6 @@ import {
   paintedColor,
   provideNoMotion,
   ratio,
-  tokenValue,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -126,12 +126,8 @@ describe('EmptyStateComponent', () => {
       const description = host.querySelector('p') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(getComputedStyle(title).color)
-            .withContext(`${theme} title`)
-            .toBe(tokenValue('--text-primary'));
-          expect(getComputedStyle(description).color)
-            .withContext(`${theme} description`)
-            .toBe(tokenValue('--text-muted'));
+          expectPainted(title, '--text-primary', `${theme} title`);
+          expectPainted(description, '--text-muted', `${theme} description`);
         });
       }
     });

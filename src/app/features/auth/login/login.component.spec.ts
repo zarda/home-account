@@ -6,13 +6,13 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
+  expectToken,
   paintedBackground,
   paintedColor,
   ratio,
-  tokenValue,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
-import { expectPageHeadingsInOrder, provideNoMotion } from '../../../core/services/testing';
+import { expectPageHeadingsInOrder, provideNoMotion, settleAnimations } from '../../../core/services/testing';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -258,6 +258,7 @@ describe('LoginComponent', () => {
 
     /** What a reader sees of a title: its type and its spacing, and its colour. */
     function look(el: Element) {
+      settleAnimations(el.ownerDocument);
       const style = getComputedStyle(el);
       return {
         fontSize: style.fontSize,
@@ -304,7 +305,7 @@ describe('LoginComponent', () => {
           expect({ ...drawn, color: undefined })
             .withContext(`${theme}: the title's type and spacing in Karma's sheet order, the global sheet last`)
             .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
-          expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
+          expectToken(heading, '--text-primary', `${theme}: the title's colour`);
           expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
         });
       }
@@ -322,7 +323,7 @@ describe('LoginComponent', () => {
             expect({ ...drawn, color: undefined })
               .withContext(`${theme}: the title's type and spacing in the app's sheet order, Material's card sheet last`)
               .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
-            expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
+            expectToken(heading, '--text-primary', `${theme}: the title's colour`);
             expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
           });
         }

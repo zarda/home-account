@@ -25,11 +25,11 @@ import {
 import { createCategory, createTransaction } from '../../../core/services/testing/test-data';
 import { accessibleName, catalogTranslator, provideNoMotion } from '../../../core/services/testing';
 import {
+  expectToken,
   hoverValue,
   paintedBackground,
   paintedColor,
   ratio,
-  tokenValue,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
 
@@ -637,9 +637,7 @@ describe('AiSearchDialogComponent', () => {
       const chip = host.querySelector('.summary-chip') as HTMLElement;
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          expect(getComputedStyle(chip).borderTopColor)
-            .withContext(`${theme} chip edge`)
-            .toBe(tokenValue('--border-primary'));
+          expectToken(chip, '--border-primary', `${theme} chip edge`, 'border-top-color');
         });
       }
     });

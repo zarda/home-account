@@ -24,6 +24,7 @@ import {
   chooseOption,
   contentWidthPx,
   eachOptionState,
+  expectToken,
   iconBox,
   iconSquare,
   paintedBackground,
@@ -791,10 +792,10 @@ describe('BudgetFormComponent', () => {
     });
 
     it('colours the actions rule with --border-primary, in both themes', () => {
-      const actions = getComputedStyle(el().querySelector('mat-dialog-actions') as HTMLElement);
+      const actions = el().querySelector('mat-dialog-actions');
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          expect(actions.borderTopColor).withContext(`${theme} actions rule`).toBe(tokenValue('--border-primary'));
+          expectToken(actions, '--border-primary', `${theme} actions rule`, 'border-top-color');
         });
       }
     });

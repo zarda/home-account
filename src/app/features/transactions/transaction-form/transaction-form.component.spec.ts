@@ -71,6 +71,7 @@ import {
   eachOptionState,
   echoKey,
   expectTapsWithin,
+  expectToken,
   holdsShownWords,
   hoverValue,
   keepThePageWhereFound,
@@ -4710,7 +4711,7 @@ describe('TransactionFormComponent, through its own template', () => {
               // Only Material's rule gives the row a minimum height.
               expect(drawn.minHeight).withContext("Material's dialog stylesheet applies").toBe('52px');
               expect(drawn.borderTopStyle).withContext(`${theme} actions rule is solid`).toBe('solid');
-              expect(drawn.borderTopColor).withContext(`${theme} actions rule`).toBe(tokenValue('--border-primary'));
+              expectToken(actions, '--border-primary', `${theme} actions rule`, 'border-top-color');
             });
           }
         } finally {

@@ -12,7 +12,7 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
 import {
   channels, consoleLines, createCategory, createTimestamp, createTransaction, createUser,
-  createTranslationStub, expectEveryHeldLineRead, headingOutline, hoverValue, paintedBackground,
+  createTranslationStub, expectEveryHeldLineRead, expectToken, headingOutline, hoverValue, paintedBackground,
   paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion,
 } from '../../../core/services/testing';
 
@@ -1061,14 +1061,13 @@ describe('AiSummaryComponent, through its own template', () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
           try {
+            expectToken(icon, '--text-muted', `${theme} refresh at rest`);
             const rest = getComputedStyle(icon).color;
-            expect(rest).withContext(`${theme} refresh at rest`).toBe(tokenValue('--text-muted'));
             overEveryStop(theme, stop => expectOnItsBackground(icon, 3, `${theme} refresh at rest on ${stop}`));
 
             button.style.color = hoverValue(button, '.refresh-btn', 'color');
-            const hovered = getComputedStyle(icon).color;
-            expect(hovered).withContext(`${theme} refresh hovered`).toBe(tokenValue('--text-primary'));
-            expect(hovered).withContext(`${theme} refresh hover differs from rest`).not.toBe(rest);
+            expectToken(icon, '--text-primary', `${theme} refresh hovered`);
+            expect(getComputedStyle(icon).color).withContext(`${theme} refresh hover differs from rest`).not.toBe(rest);
             overEveryStop(theme, stop => expectOnItsBackground(icon, 3, `${theme} refresh hovered on ${stop}`));
           } finally {
             button.style.removeProperty('color');

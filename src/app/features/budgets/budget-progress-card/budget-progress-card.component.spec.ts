@@ -9,6 +9,7 @@ import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
 import {
   channels,
   expectPainted,
+  expectToken,
   headingOutline,
   iconBox,
   iconSquare,
@@ -369,7 +370,7 @@ describe('BudgetProgressCardComponent', () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
           expect(card.borderTopStyle).withContext(`${theme} the edge is drawn`).toBe('solid');
-          expect(card.borderTopColor).withContext(`${theme} edge`).toBe(tokenValue('--border-primary'));
+          expectToken(part('.budget-card'), '--border-primary', `${theme} edge`, 'border-top-color');
         });
       }
     });

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AmountDisplayComponent } from './amount-display.component';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { tokenValue, withTheme } from '../../../core/services/testing';
+import { expectPainted, withTheme } from '../../../core/services/testing';
 
 describe('AmountDisplayComponent', () => {
   let mockCurrencyService: jasmine.SpyObj<CurrencyService>;
@@ -131,9 +131,7 @@ describe('AmountDisplayComponent', () => {
           const amount = host.querySelector('span') as HTMLElement;
           for (const theme of ['light', 'dark'] as const) {
             withTheme(theme, () => {
-              expect(getComputedStyle(amount).color)
-                .withContext(`${theme} ${type} amount`)
-                .toBe(tokenValue(token));
+              expectPainted(amount, token, `${theme} ${type} amount`);
             });
           }
         } finally {

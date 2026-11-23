@@ -2461,17 +2461,12 @@ describe('FileDropzoneComponent, through its own template', () => {
         withTheme(theme, () => {
           const stops = getComputedStyle(bubble).backgroundImage.match(/(?:rgba?|color)\([^()]*\)/g) ?? [];
           expect(stops.length).withContext(`${theme} the bubble's two ends`).toBe(2);
-          expect(getComputedStyle(glyph).color)
-            .withContext(`${theme} glyph`)
-            .toBe(tokenValue('--color-primary-text'));
           for (const zoneFill of ['', hovered]) {
             zone.style.background = zoneFill;
             try {
               for (const stop of stops) {
                 container.style.backgroundColor = stop;
-                expect(ratio(paintedColor(glyph), paintedBackground(glyph)))
-                  .withContext(`${theme} glyph ${zoneFill ? 'hovered' : 'at rest'} over ${stop}`)
-                  .toBeGreaterThanOrEqual(3);
+                expectPainted(glyph, '--color-primary-text', `${theme} glyph ${zoneFill ? 'hovered' : 'at rest'} over ${stop}`, 3);
               }
             } finally {
               container.style.backgroundColor = '';
