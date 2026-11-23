@@ -430,14 +430,25 @@ describe('TransactionListComponent', () => {
       isNearEdge(edge: 'top' | 'bottom'): boolean;
     }
     const internals = (c: TransactionListComponent) => c as unknown as Internals;
+    keepThePageWhereFound();
 
-    it('lands a page fetch quietly when the view was destroyed mid-flight', async () => {
+    /**
+     * Starts a page fetch with the first row measured as its anchor, destroys
+     * the view while the page is in flight, then lands the page, which must
+     * resolve quietly. The row is scrolled to the middle of the viewport before
+     * it is measured: an earlier spec can leave the page scrolled past the
+     * fixture, where the row's bottom sits above the viewport's top and the
+     * precondition fails before the guard is reached. The describe puts the
+     * page back where each case found it.
+     */
+    async function landsQuietlyOnceDestroyed(): Promise<void> {
       windowSource.reachedEnd.set(false);
 
       // The anchor is measured before the fetch, so the correction path is
       // only entered when a row was measurable at that moment.
       const rows = fixture.nativeElement.querySelectorAll('[data-tx-id]');
       expect(rows.length).withContext('rows carry the anchor attribute').toBeGreaterThan(0);
+      (rows[0] as HTMLElement).scrollIntoView({ block: 'center', behavior: 'instant' });
       expect(rows[0].getBoundingClientRect().bottom)
         .withContext('the anchor row is measurable, so runAnchored keeps an anchorId')
         .toBeGreaterThan(0);
@@ -471,6 +482,26 @@ describe('TransactionListComponent', () => {
       await expectAsync(pending)
         .withContext('the late fetch must not throw NG0911 out of its own promise chain')
         .toBeResolved();
+    }
+
+    it('lands a page fetch quietly when the view was destroyed mid-flight', () => landsQuietlyOnceDestroyed());
+
+    it('lands a page fetch quietly when the view was destroyed mid-flight, with the page scrolled past the fixture', async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const spacer = document.createElement('div');
+      spacer.style.height = '3000px';
+      host.after(spacer);
+      try {
+        const page = document.scrollingElement ?? document.documentElement;
+        page.scrollTo({ top: page.scrollHeight, behavior: 'instant' });
+        expect(host.getBoundingClientRect().bottom)
+          .withContext('the page is scrolled to its foot, past the fixture')
+          .toBeLessThan(0);
+
+        await landsQuietlyOnceDestroyed();
+      } finally {
+        spacer.remove();
+      }
     });
 
     it('skips the scroll-into-view correction once the view is destroyed', () => {
