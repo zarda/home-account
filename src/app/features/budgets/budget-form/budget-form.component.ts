@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -92,11 +93,13 @@ export class BudgetFormComponent implements OnInit {
     ];
   }
 
+  /**
+   * Holds a categories read of its own for as long as it is open, even when a
+   * list is already cached, so the category picker follows a category another
+   * device adds while the form is up. The read ends with the form.
+   */
   constructor() {
-    // Load categories if not already loaded
-    if (this.categoryService.categories().length === 0) {
-      this.categoryService.loadCategories().subscribe();
-    }
+    this.categoryService.loadCategories().pipe(takeUntilDestroyed()).subscribe();
   }
 
   ngOnInit(): void {

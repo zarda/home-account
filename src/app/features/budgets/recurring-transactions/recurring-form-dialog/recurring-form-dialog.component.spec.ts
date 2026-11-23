@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
 import { signal, NO_ERRORS_SCHEMA } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
 
@@ -143,6 +143,18 @@ describe('RecurringFormDialogComponent', () => {
   describe('initialization', () => {
     it('should load categories on init', () => {
       expect(mockCategoryService.loadCategories).toHaveBeenCalled();
+    });
+
+    it('closes its categories read once it is destroyed', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(RecurringFormDialogComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the dialog is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the dialog is destroyed').toBeFalse();
     });
 
     it('should default to expense type', () => {

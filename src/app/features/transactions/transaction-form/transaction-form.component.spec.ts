@@ -308,6 +308,30 @@ describe('TransactionFormComponent', () => {
     expect(categoryService.loadCategories).toHaveBeenCalled();
   });
 
+  it('closes the categories read it opened once it is destroyed', () => {
+    const live = new Subject<Category[]>();
+    categoryService.categories.set([]);
+    categoryService.loadCategories.and.returnValue(live);
+    const fixture = build();
+    expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+    fixture.destroy();
+
+    expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+  });
+
+  it('opens and closes its own categories read when the list is already cached', () => {
+    const live = new Subject<Category[]>();
+    categoryService.categories.set([expense, income]);
+    categoryService.loadCategories.and.returnValue(live);
+    const fixture = build();
+    expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+    fixture.destroy();
+
+    expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+  });
+
   it('populates the form in edit mode', () => {
     const txn = createTransaction({
       type: 'income', amount: 200, categoryId: 'salary', description: 'Pay',

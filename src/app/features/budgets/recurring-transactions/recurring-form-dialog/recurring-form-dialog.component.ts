@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgModel } from '@angular/forms';
 
@@ -74,6 +75,7 @@ export class RecurringFormDialogComponent implements OnInit {
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
+  private destroyRef = inject(DestroyRef);
 
   // The end date's control, present while the end date field is on screen. An
   // end date is optional, so its model is a null whether the field is empty or
@@ -246,7 +248,7 @@ export class RecurringFormDialogComponent implements OnInit {
   }
 
   private loadCategories(): void {
-    this.categoryService.loadCategories().subscribe({
+    this.categoryService.loadCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (cats) => this.categories.set(cats)
     });
   }

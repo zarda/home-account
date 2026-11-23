@@ -14,7 +14,7 @@ import { SupportedLocale, TranslationService } from '../../../core/services/tran
 import { NotificationService } from '../../../core/services/notification.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { Budget, Category, DEFAULT_FONT_SCALE, FONT_SCALES, User } from '../../../models';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
@@ -231,6 +231,32 @@ describe('BudgetFormComponent', () => {
 
     it('should create', () => {
       expect(component).toBeTruthy();
+    });
+
+    it('closes the categories read it opened once it is destroyed', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.categories.set([]);
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(BudgetFormComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+    });
+
+    it('opens and closes its own categories read when the list is already cached', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.categories.set(mockCategories);
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(BudgetFormComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
     });
 
     it('should initialize form with empty values', () => {

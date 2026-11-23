@@ -528,11 +528,14 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     return name ? this.translationService.t(name) : categoryId;
   }
 
+  /**
+   * Holds a categories read of its own for as long as it is open, even when a
+   * list is already cached, so the pickers follow a category another device
+   * adds while the form is up, as the goal picker does with its goals read.
+   * The read ends with the form.
+   */
   constructor() {
-    // Only load categories if not already loaded
-    if (this.categoryService.categories().length === 0) {
-      this.categoryService.loadCategories().subscribe();
-    }
+    this.categoryService.loadCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   /**
