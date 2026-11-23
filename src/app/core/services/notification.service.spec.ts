@@ -764,41 +764,6 @@ describe('NotificationService: a notice with an action', () => {
     expect(scrolledInAngular).withContext('each scroll, whether it ran inside Angular').toEqual([false]);
   });
 
-  // The phone's bottom nav sits on the viewport's bottom edge, where the
-  // notice opens: the notice would cover its tabs, and its Undo would sit
-  // where a thumb reaches for them. The shell marks the body while the bar
-  // is shown (main-layout), and the lift is keyed on that mark.
-  it('stands clear of the bottom nav while it is shown, and only then', async () => {
-    // A home indicator's inset, as an iPhone reports it: the bar grows by it,
-    // and a notice that cleared only the bar's 64 px would cover its tabs.
-    document.documentElement.style.setProperty('--safe-bottom', '34px');
-    // The bar as main-layout pins it: 64 px over the inset, on the bottom
-    // edge, shown on a phone.
-    const nav = document.createElement('div');
-    nav.className = 'bottom-nav-container';
-    nav.style.cssText = 'position: fixed; bottom: 0; left: 0; right: 0; height: calc(64px + var(--safe-bottom));';
-    document.body.append(nav);
-    try {
-      service.withAction('Deleted Coffee', 'Undo');
-      await shown();
-      const [container] = containers();
-
-      expect(container.getBoundingClientRect().bottom)
-        .withContext('the notice, with the bar not shown')
-        .toBeGreaterThan(nav.getBoundingClientRect().top);
-
-      nav.classList.add('visible');
-      document.body.classList.add('bottom-nav-shown');
-      expect(container.getBoundingClientRect().bottom)
-        .withContext("the notice's bottom edge, against the shown bar's top")
-        .toBeLessThanOrEqual(nav.getBoundingClientRect().top);
-    } finally {
-      nav.remove();
-      document.body.classList.remove('bottom-nav-shown');
-      document.documentElement.style.removeProperty('--safe-bottom');
-    }
-  });
-
   // iOS 15's WebView before 15.4 does not parse :has(), and drops the whole
   // rule that holds it, so a lift keyed on one left the notice over the tabs
   // there. Every rule that moves the notice is keyed on what it reads.

@@ -9,7 +9,9 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { MainLayoutComponent } from './main-layout.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { createTranslationStub } from '../../../core/services/testing';
+import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
+import { AnnouncerService } from '../../../core/services/announcer.service';
 
 const MOBILE = APP_BREAKPOINTS.mobile;
 const TABLET = APP_BREAKPOINTS.tablet;
@@ -406,6 +408,8 @@ describe('MainLayoutComponent, through its own template', () => {
           ]),
         },
         { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -424,6 +428,16 @@ describe('MainLayoutComponent, through its own template', () => {
   });
 
   afterEach(() => localStorage.removeItem('homeaccount.sidebar-collapsed'));
+
+  /** Lets the shell render and a notice on Material's real snack bar settle. */
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** The container of the notice Material's snack bar shows. */
+  const noticeContainer = (): HTMLElement =>
+    document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
 
   it('docks the sidebar on desktop and opens no modal drawer', () => {
     fixture.detectChanges();
@@ -507,6 +521,80 @@ describe('MainLayoutComponent, through its own template', () => {
     at([MOBILE]);
     fixture.destroy();
     expect(marked()).withContext('once the shell is gone').toBeFalse();
+  });
+
+  it('opens a notice above its own bottom nav on a phone, and only there', async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    try {
+      fixture.detectChanges();
+      at([MOBILE]);
+      notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
+      await settled();
+      const container = noticeContainer();
+      const bar = el().querySelector<HTMLElement>('.bottom-nav-container')!;
+
+      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
+        .withContext("on a phone with a home indicator's 34px inset, the shell's own bar's top edge below the notice's bottom edge")
+        .toBeCloseTo(8, 0);
+
+      at([DESKTOP]);
+      expect(document.documentElement.clientHeight - container.getBoundingClientRect().bottom)
+        .withContext("on desktop, the window's bottom edge below the notice's: Material's own margin, and no lift")
+        .toBeCloseTo(8, 0);
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
+  });
+
+  it('gives its page room at the end on a phone while a notice with an action is up, so the last row scrolls clear of it', async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    const page = (): HTMLElement => el().querySelector<HTMLElement>('.main-container')!;
+    try {
+      fixture.detectChanges();
+      at([MOBILE]);
+      const filler = document.createElement('div');
+      filler.style.height = `${document.documentElement.clientHeight}px`;
+      const last = document.createElement('button');
+      last.type = 'button';
+      last.textContent = 'Rent';
+      last.style.cssText = 'display: block; width: 100%; height: 40px; margin: 0;';
+      el().querySelector('.content-wrapper')!.append(filler, last);
+      const messages = [
+        ['one line', 'Deleted Coffee'],
+        ['three lines or more', `Deleted ${'Weekly groceries and household supplies from the market '.repeat(5)}`],
+      ] as const;
+      for (const [lines, message] of messages) {
+        last.blur();
+        page().scrollTop = page().scrollHeight;
+        notice = TestBed.inject(NotificationService).withAction(message, 'Undo');
+        await settled();
+        const container = noticeContainer();
+        if (lines !== 'one line') {
+          expect(container.getBoundingClientRect().height).withContext(`the notice's height, on ${lines}`).toBeGreaterThanOrEqual(88);
+        }
+        expect(container.getBoundingClientRect().top)
+          .withContext(`on ${lines}, the notice's top edge, above the bottom edge of the last row at the page's end`)
+          .toBeLessThan(last.getBoundingClientRect().bottom);
+
+        last.focus();
+
+        expect(document.activeElement).withContext('the last row, focused').toBe(last);
+        expect(container.getBoundingClientRect().top - last.getBoundingClientRect().bottom)
+          .withContext(`on ${lines}, the notice's top edge, below the focused last row's bottom edge`)
+          .toBeCloseTo(8, 0);
+        notice.dismiss();
+        await settled();
+      }
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
+    expect(getComputedStyle(page()).paddingBottom).withContext("the page's end, once the notice has gone").toBe('0px');
   });
 
   it('takes the docked sidebar out of the layout when it is collapsed', () => {
