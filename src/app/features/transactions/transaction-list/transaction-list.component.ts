@@ -80,6 +80,19 @@ const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
+/** Where a row stands in the list: its index, and the ids of the rows right after and right before it. */
+interface RowPlace {
+  index: number;
+  after?: string;
+  before?: string;
+}
+
+/** Row `id`'s place in `rows`, or null when it is not listed. */
+function placeOf(id: string, rows: readonly Transaction[]): RowPlace | null {
+  const index = rows.findIndex(row => row.id === id);
+  return index < 0 ? null : { index, after: rows[index + 1]?.id, before: rows[index - 1]?.id };
+}
+
 @Component({
   selector: 'app-transaction-list',
   standalone: true,
@@ -149,10 +162,11 @@ export class TransactionListComponent {
 
   /**
    * The row of a confirmed delete, from the confirm until focus has been
-   * handed on past it to a row or the empty state: its id, and its place in
-   * the list, kept up to date while rows load or go above it.
+   * handed on past it to a row or the empty state: its id, its place in the
+   * list and the rows on either side of it, kept up to date while rows load
+   * or go around it.
    */
-  private readonly deletedRow = signal<{ readonly id: string; index: number } | null>(null);
+  private readonly deletedRow = signal<({ readonly id: string } & RowPlace) | null>(null);
 
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });
@@ -346,9 +360,9 @@ export class TransactionListComponent {
       const deleted = this.deletedRow();
       if (!deleted) return;
       const rows = this.sortedTransactions();
-      const index = rows.findIndex(row => row.id === deleted.id);
-      if (index >= 0) {
-        deleted.index = index;
+      const place = placeOf(deleted.id, rows);
+      if (place) {
+        Object.assign(deleted, place);
         return;
       }
       const failed = this.windowSource.loadError();
@@ -356,7 +370,7 @@ export class TransactionListComponent {
       const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
         if (!atRetry) this.deletedRow.set(null);
-        this.focusAfterDelete(deleted.index, rows);
+        this.focusAfterDelete(deleted, rows);
       });
     });
   }
@@ -775,7 +789,7 @@ export class TransactionListComponent {
    * shows can change while it is open, and a row gone by then is passed over.
    */
   confirmDelete(transaction: Transaction, from: 'menu' | 'drawer' = 'menu'): void {
-    const index = this.sortedTransactions().findIndex(row => row.id === transaction.id);
+    const opened = placeOf(transaction.id, this.sortedTransactions());
     // A split part deletes just that row — the group is never queried, so
     // the confirm can only say so because the field rides the row itself.
     // A row with a description is quoted by it; an untitled one is asked
@@ -808,8 +822,8 @@ export class TransactionListComponent {
       // Rows can load above the row, or be trimmed from above it, while the
       // confirm is open: its place is read again now, and the place it had
       // as the confirm opened stands only for a row gone by then.
-      const now = this.sortedTransactions().findIndex(row => row.id === transaction.id);
-      this.deletedRow.set({ id: transaction.id, index: now >= 0 ? now : index });
+      const place = placeOf(transaction.id, this.sortedTransactions()) ?? opened ?? { index: -1 };
+      this.deletedRow.set({ id: transaction.id, ...place });
       this.delete.emit(transaction);
     });
   }
@@ -862,11 +876,16 @@ export class TransactionListComponent {
 
   /**
    * Hands focus on once a deleted row has left the list: to the menu button
-   * of the row now in its place, else of the row before it, else to the
-   * empty state's button. The confirm gives focus back to the row's menu
-   * button, from the drawer too (confirmDelete), and that button leaves with
-   * the row, which drops focus to the document. Only then does it move: focus
-   * the reader has put anywhere else stays there.
+   * of the row that followed it as it was last listed, else of the row
+   * before it, wherever rows that loaded or went in the change it left in
+   * have moved them; with neither listed any more, of the row now at its
+   * index, else of the row before that index; else to the empty state's
+   * button. Its neighbours come ahead of its index, which a page loaded
+   * above it in that same change would point at a row above it. The
+   * confirm gives focus back to the row's menu button, from the drawer too
+   * (confirmDelete), and that button leaves with the row, which drops focus
+   * to the document. Only then does it move: focus the reader has put
+   * anywhere else stays there.
    *
    * The menu button rather than the drawer's own Delete, which is shut by
    * then, so a swipe lands where a menu does. Both views' buttons are named,
@@ -891,12 +910,11 @@ export class TransactionListComponent {
    * or below the rows, of a page that failed, is one only once no row is
    * left. A spinner's edge row holds no button, so it is never a landing.
    */
-  private focusAfterDelete(index: number, rows: readonly Transaction[]): void {
-    const after = rows[index];
-    const before = rows[Math.min(index, rows.length) - 1];
+  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[]): void {
+    const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
-      [...this.menuButtonsOf(after?.id), ...this.menuButtonsOf(before?.id), 'app-empty-state button', '.edge-row button'],
+      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row button'],
       { onlyIfDropped: true }
     );
   }

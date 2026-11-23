@@ -1692,6 +1692,17 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(menuButton('c'));
       });
 
+      it('lands on the row that followed when rows load above it in the change the row leaves', async () => {
+        await confirmDeleteOf('b');
+        const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([earlier, banana, cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed, now third, not the row now second')
+          .toBe(menuButton('c'));
+      });
+
       it('keeps the place a row had as its confirm opened, when the row leaves while it is open', async () => {
         const ref = await openConfirmOf('b');
         show([banana, cherry]);
