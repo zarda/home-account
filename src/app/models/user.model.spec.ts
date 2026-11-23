@@ -8,6 +8,7 @@ import {
   RAG_TIER_CONFIGS,
   RagInsightsLevel,
   StoredDashboardLayout,
+  UNDO_WINDOW_SECONDS,
   User,
   UserPreferences,
   baseCurrencyOf,
@@ -15,6 +16,7 @@ import {
   effectiveDashboardLayout,
   effectiveFontScale,
   effectiveRagLevel,
+  effectiveUndoWindowMs,
   highContrastEnabled,
   reducedMotionRequested,
   remindersEnabled,
@@ -87,6 +89,41 @@ describe('effectiveFontScale', () => {
   it('should tolerate junk written by another build', () => {
     const corrupt = prefs({ fontScale: 'large' as unknown as number });
     expect(effectiveFontScale(corrupt)).toBe(DEFAULT_FONT_SCALE);
+  });
+});
+
+describe('the time to undo a delete', () => {
+  const prefs = (overrides: Partial<UserPreferences>): UserPreferences => ({
+    ...DEFAULT_USER_PREFERENCES,
+    ...overrides,
+  });
+
+  it('effectiveUndoWindowMs reads an offered length, 0 as off, and falls back to ten seconds', () => {
+    expect(UNDO_WINDOW_SECONDS).withContext('the lengths the setting offers, in seconds, off last').toEqual([10, 30, 120, 0]);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 10 }))).toBe(10_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 30 }))).toBe(30_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 120 }))).toBe(120_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 0 }))).withContext('turned off').toBe(0);
+
+    expect(effectiveUndoWindowMs(undefined)).withContext('no preferences').toBe(10_000);
+    expect(effectiveUndoWindowMs(null)).withContext('no account').toBe(10_000);
+    expect(effectiveUndoWindowMs(prefs({}))).withContext('never chosen').toBe(10_000);
+    expect(DEFAULT_USER_PREFERENCES.undoWindowSeconds).withContext('left out of a new account').toBeUndefined();
+
+    const written: [string, unknown][] = [
+      ['a length the setting does not offer', 45],
+      ['a negative', -10],
+      ['NaN', NaN],
+      ['Infinity', Infinity],
+      ['a string', '30'],
+      ['null', null],
+      ['a boolean', true],
+    ];
+    for (const [what, value] of written) {
+      expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: value as number })))
+        .withContext(`${what}, as another build might write`)
+        .toBe(10_000);
+    }
   });
 });
 

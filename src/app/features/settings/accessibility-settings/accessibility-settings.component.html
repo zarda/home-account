@@ -38,4 +38,17 @@
     </mat-slide-toggle>
     <p class="setting-hint" id="reduced-motion-hint">{{ 'settings.reducedMotionHint' | translate }}</p>
   </div>
+
+  <mat-form-field appearance="outline" class="undo-window-field" subscriptSizing="dynamic">
+    <mat-label>{{ 'settings.undoWindow' | translate }}</mat-label>
+    <mat-select
+      [value]="undoWindowSeconds()"
+      (selectionChange)="onUndoWindowChange($event.value)"
+    >
+      @for (seconds of undoWindowOptions; track seconds) {
+        <mat-option [value]="seconds">{{ undoWindowOptionLabel(seconds) }}</mat-option>
+      }
+    </mat-select>
+    <mat-hint>{{ 'settings.undoWindowHint' | translate }}</mat-hint>
+  </mat-form-field>
 </div>

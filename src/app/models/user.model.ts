@@ -127,6 +127,13 @@ export interface UserPreferences {
                                   // device gets its own look at the same week.
   onboardingCompleted?: boolean;  // Absent = not yet completed; the first-run welcome is offered.
   dashboardLayout?: StoredDashboardLayout; // Absent = the default order, nothing hidden.
+  /**
+   * How long a deleted transaction's Undo stays offered, in seconds, one of
+   * UNDO_WINDOW_SECONDS; 0 runs no timer, and offers it while the page is
+   * open and on screen. Absent, or a value off that list, is ten seconds
+   * (effectiveUndoWindowMs).
+   */
+  undoWindowSeconds?: number;
 }
 
 /** Auto-lock delays offered in settings, in minutes. 0 locks immediately. */
@@ -168,6 +175,41 @@ export function effectiveFontScale(prefs: UserPreferences | null | undefined): n
     return stored;
   }
   return DEFAULT_FONT_SCALE;
+}
+
+/** The times to undo a delete offered in settings, in seconds, off (0) last. */
+export const UNDO_WINDOW_SECONDS: readonly number[] = [10, 30, 120, 0];
+
+export const DEFAULT_UNDO_WINDOW_SECONDS = 10;
+
+/**
+ * Resolve how long a deleted transaction's Undo stays offered, in
+ * milliseconds, 0 when the account turned the window off. Anything but an
+ * offered length, absent or written by another build, is the default, the
+ * way effectiveAppLockTimeoutMinutes() tolerates unknown delays.
+ */
+export function effectiveUndoWindowMs(prefs: UserPreferences | null | undefined): number {
+  const stored = prefs?.undoWindowSeconds;
+  const seconds = typeof stored === 'number' && UNDO_WINDOW_SECONDS.includes(stored)
+    ? stored
+    : DEFAULT_UNDO_WINDOW_SECONDS;
+  return seconds * 1000;
+}
+
+/**
+ * An offered time to undo a delete in the reader's words, as the setting
+ * lists it and the sentence heard after a delete names it: seconds under a
+ * minute, minutes from one up, and the setting's own words for 0, the window
+ * turned off. The parameter is named `t` so the i18n gate sees the keys.
+ */
+export function undoWindowLabel(
+  seconds: number,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
+  if (seconds === 0) return t('settings.undoWindowOff');
+  return seconds < 60
+    ? t('settings.undoWindowSeconds', { seconds })
+    : t('settings.undoWindowMinutes', { minutes: seconds / 60 });
 }
 
 export function isDashboardCardId(id: unknown): id is DashboardCardId {

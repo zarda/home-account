@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
 import { NotificationService } from './notification.service';
 import { TransactionService } from './transaction.service';
@@ -9,6 +9,7 @@ import { TranslationService } from './translation.service';
 import { FakeNotice, catalogTranslator, createTransaction } from './testing';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
+import { User } from '../../models';
 
 /**
  * Echoes a key and its params, and quotes a name as tc does, so the notice
@@ -108,6 +109,8 @@ describe('PendingDeleteService', () => {
   let userId: ReturnType<typeof signal<string | null>>;
   /** AuthService.stillSignedInAs: the SDK's session, which follows the signal until a case moves it apart. */
   let stillSignedInAs: jasmine.Spy<(uid: string) => boolean>;
+  /** AuthService.currentUser: no profile, so the window is the default, until a case chooses one. */
+  let currentUser: ReturnType<typeof signal<User | null>>;
   let locks: FakeLocks;
 
   const coffee = createTransaction({ id: 'txn-coffee', description: 'Coffee' });
@@ -133,6 +136,7 @@ describe('PendingDeleteService', () => {
     announce = jasmine.createSpy('announce');
     userId = signal<string | null>('user-1');
     stillSignedInAs = jasmine.createSpy('stillSignedInAs').and.callFake((uid: string) => userId() === uid);
+    currentUser = signal<User | null>(null);
     locks = new FakeLocks();
     build(locks);
   });
@@ -144,7 +148,7 @@ describe('PendingDeleteService', () => {
       providers: [
         { provide: NotificationService, useValue: { withAction, error: notificationError } },
         { provide: TransactionService, useValue: { deleteTransaction } },
-        { provide: AuthService, useValue: { userId, stillSignedInAs } },
+        { provide: AuthService, useValue: { userId, stillSignedInAs, currentUser } },
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t } },
         { provide: LOCK_MANAGER, useValue: lockManager },
@@ -157,6 +161,11 @@ describe('PendingDeleteService', () => {
     jasmine.clock().uninstall();
     forgetKept();
   });
+
+  /** The account's profile, with the time to undo a delete it chose. */
+  function chose(undoWindowSeconds: number): void {
+    currentUser.set({ id: 'user-1', preferences: { undoWindowSeconds } } as User);
+  }
 
   /** Defers a row and keeps its outcome as it lands. */
   function deferred(row = coffee): { outcome: Promise<PendingDeleteOutcome>; landed: () => PendingDeleteOutcome | null } {
@@ -173,7 +182,13 @@ describe('PendingDeleteService', () => {
     expect(withAction).toHaveBeenCalledOnceWith(
       t('transactions.deleted', { description: '「Coffee」' }),
       'common.undo',
-      { announcement: t('transactions.deletedWithUndo', { description: '「Coffee」', action: 'common.undo' }) }
+      {
+        announcement: t('transactions.deletedWithUndoFor', {
+          description: '「Coffee」',
+          action: 'common.undo',
+          length: t('settings.undoWindowSeconds', { seconds: 10 }),
+        }),
+      }
     );
     // The snack bar's own live region, which would read the button out with
     // the message, is quiet: what a screen reader hears must name the action.
@@ -197,7 +212,13 @@ describe('PendingDeleteService', () => {
     expect(withAction).toHaveBeenCalledOnceWith(
       t('transactions.deleted', { description: 'transactions.untitledRow' }),
       'common.undo',
-      { announcement: t('transactions.deletedWithUndo', { description: 'transactions.untitledRow', action: 'common.undo' }) }
+      {
+        announcement: t('transactions.deletedWithUndoFor', {
+          description: 'transactions.untitledRow',
+          action: 'common.undo',
+          length: t('settings.undoWindowSeconds', { seconds: 10 }),
+        }),
+      }
     );
   });
 
@@ -357,6 +378,47 @@ describe('PendingDeleteService', () => {
     expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
   });
 
+  it('runs the window the account chose', async () => {
+    for (const [seconds, row] of [[30, coffee], [120, rent]] as const) {
+      chose(seconds);
+      deleteTransaction.calls.reset();
+      const { outcome } = deferred(row);
+
+      jasmine.clock().tick(seconds * 1000 - 1);
+      await settle();
+      expect(deleteTransaction).withContext(`${seconds} seconds, a moment before they are up`).not.toHaveBeenCalled();
+
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).withContext(`${seconds} seconds, once they are up`).toHaveBeenCalledOnceWith(row.id);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+    }
+  });
+
+  it('arms no timer when the account turned it off, and deletes on a flush', async () => {
+    chose(0);
+    const arming = spyOn(TestBed.inject(NgZone), 'runOutsideAngular').and.callThrough();
+    const { outcome, landed } = deferred(coffee);
+    await settle();
+
+    jasmine.clock().tick(24 * 60 * 60 * 1000);
+    await settle();
+    expect(arming).withContext('no timer armed').not.toHaveBeenCalled();
+    expect(deleteTransaction).withContext('a day later').not.toHaveBeenCalled();
+    expect(landed()).withContext('still waiting').toBeNull();
+    expect(notices[0].dismissCalls).withContext('its notice, still up').toBe(0);
+    expect(service.holds(coffee.id)).toBeTrue();
+    expect(readKeptDeletes('user-1').map(record => record.id)).withContext('kept on the device').toEqual([coffee.id]);
+    expect(locks.held()).withContext('its lock, held').toEqual(['pending-delete:user-1:txn-coffee']);
+
+    await service.flush();
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+    expect(notices[0].dismissCalls).withContext('its notice, taken down as the delete starts').toBe(1);
+    await expectAsync(outcome).toBeResolvedTo('deleted');
+    await settle();
+    expect(readKeptDeletes('user-1')).withContext('once made').toEqual([]);
+    expect(locks.held()).withContext('once made').toEqual([]);
+  });
+
   it('flushes quietly with nobody signed in', async () => {
     const consoleError = spyOn(console, 'error');
     const { outcome } = deferred();
@@ -457,6 +519,29 @@ describe('PendingDeleteService', () => {
       await expectAsync(third.outcome).toBeResolvedTo('deleted');
       await settle();
       expect(notificationError).toHaveBeenCalledOnceWith(t('transactions.deleteFailed', { description: '「Coffee」' }));
+    });
+
+    it('waits as long as that Undo has no window, an hour on included, and names the failed row once its notice goes', async () => {
+      chose(0);
+      deferred(coffee);
+      const second = deferred(rent);
+      fail(new Error('permission-denied'));
+      await settle();
+
+      jasmine.clock().tick(60 * 60 * 1000);
+      await settle();
+      const failedRow = t('transactions.deleteFailed', { description: '「Coffee」' });
+      expect(notificationError).withContext('an hour on, the second notice still up').not.toHaveBeenCalled();
+      expect(announce.calls.allArgs().map(([text]) => text))
+        .withContext('nothing heard of the failed row meanwhile')
+        .not.toContain(failedRow);
+      expect(notices[1].dismissCalls).toBe(0);
+      expect(deleteTransaction).not.toHaveBeenCalledWith(rent.id);
+
+      await service.flush();
+      await expectAsync(second.outcome).toBeResolvedTo('deleted');
+      await settle();
+      expect(notificationError).withContext('the page left, the second notice gone').toHaveBeenCalledOnceWith(failedRow);
     });
   });
 
@@ -898,12 +983,13 @@ describe('PendingDeleteService', () => {
   });
 });
 
-/**
- * What a screen reader hears of the notice, in each shipped catalog. The
- * echo stub above holds only that the service hands the catalog the button's
- * word; the sentence names it only while every catalog's
- * transactions.deletedWithUndo keeps its {{action}}.
- */
+/** How long the Undo stays, in the words each catalog's heard sentence should hold. */
+const HEARD_LENGTHS = {
+  en: { ten: 'for 10 seconds', thirty: 'for 30 seconds', twoMinutes: 'for 2 minutes', untilLeft: 'while this page is open and on screen' },
+  ja: { ten: '10秒間', thirty: '30秒間', twoMinutes: '2分間', untilLeft: 'このページを開いて画面に表示している間' },
+  tc: { ten: '10 秒內', thirty: '30 秒內', twoMinutes: '2 分鐘內', untilLeft: '此頁面保持開啟並顯示在螢幕上時' },
+} as const;
+
 describe('PendingDeleteService, in each catalog', () => {
   beforeEach(() => jasmine.clock().install());
   afterEach(() => {
@@ -921,7 +1007,7 @@ describe('PendingDeleteService, in each catalog', () => {
         providers: [
           { provide: NotificationService, useValue: { withAction, error: jasmine.createSpy('error') } },
           { provide: TransactionService, useValue: { deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo() } },
-          { provide: AuthService, useValue: { userId: signal<string | null>('user-1') } },
+          { provide: AuthService, useValue: { userId: signal<string | null>('user-1'), currentUser: signal<User | null>(null) } },
           { provide: AnnouncerService, useValue: { announce: jasmine.createSpy('announce') } },
           { provide: TranslationService, useValue: { t } },
         ],
@@ -934,6 +1020,40 @@ describe('PendingDeleteService, in each catalog', () => {
       expect(announcement).withContext('the spoken text names the button').toContain(t('common.undo'));
       expect(announcement).withContext('the spoken text names the row').toContain(quotedTransactionName('Coffee', t));
       expect(announcement).withContext('the spoken text says more than the shown message').not.toBe(message);
+    });
+
+    it(`names the Undo and its length in what is heard, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const withAction = jasmine.createSpy('withAction').and.callFake(
+        (message: string, action: string) => new FakeNotice(message, action)
+      );
+      const currentUser = signal<User | null>(null);
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: NotificationService, useValue: { withAction, error: jasmine.createSpy('error') } },
+          { provide: TransactionService, useValue: { deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo() } },
+          {
+            provide: AuthService,
+            useValue: { userId: signal<string | null>('user-1'), currentUser, stillSignedInAs: () => true },
+          },
+          { provide: AnnouncerService, useValue: { announce: jasmine.createSpy('announce') } },
+          { provide: TranslationService, useValue: { t } },
+        ],
+      });
+      const service = TestBed.inject(PendingDeleteService);
+      const heard = (undoWindowSeconds: number): string => {
+        currentUser.set({ id: 'user-1', preferences: { undoWindowSeconds } } as User);
+        service.defer(createTransaction({ id: `txn-heard-${undoWindowSeconds}`, description: 'Coffee' }));
+        return withAction.calls.mostRecent().args[2].announcement;
+      };
+      const words = HEARD_LENGTHS[locale];
+
+      for (const [seconds, length] of [[10, words.ten], [30, words.thirty], [120, words.twoMinutes], [0, words.untilLeft]] as const) {
+        const sentence = heard(seconds);
+        expect(sentence).withContext(`${seconds}: the spoken text names the button`).toContain(t('common.undo'));
+        expect(sentence).withContext(`${seconds}: the spoken text names the row`).toContain(quotedTransactionName('Coffee', t));
+        expect(sentence).withContext(`${seconds}: the spoken text says how long the Undo stays`).toContain(length);
+      }
     });
   }
 });

@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
-import { Transaction } from '../../models';
+import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
@@ -8,8 +8,12 @@ import { TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 
-/** How long a deleted transaction's Undo is offered, not counting the time the notice is held. */
-export const UNDO_WINDOW_MS = 10_000;
+/**
+ * How long a deleted transaction's Undo is offered to an account that chose
+ * no other length (effectiveUndoWindowMs), not counting the time the notice
+ * is held.
+ */
+export const UNDO_WINDOW_MS = DEFAULT_UNDO_WINDOW_SECONDS * 1000;
 
 /** The longest a sign-out waits for the deletes it makes real (flushBeforeSignOut). */
 export const SIGN_OUT_WAIT_MS = 5_000;
@@ -35,8 +39,11 @@ interface Pending {
   timer: ReturnType<typeof setTimeout> | null;
   /** When the running timer ends (epoch ms). */
   deadline: number;
-  /** What is left of the window while the timer stands still. */
-  remainingMs: number;
+  /**
+   * What is left of the window while the timer stands still; null for a
+   * window the account turned off, which no timer ends.
+   */
+  remainingMs: number | null;
 }
 
 /**
@@ -60,9 +67,12 @@ interface Pending {
  *
  * The window is this service's own timer, not the notice's duration: it
  * stands still while the notice is hovered or focused and runs out what was
- * left once it is let go. A notice that leaves the screen for any other
- * reason than its Undo (another notice took its place) makes the delete
- * real, since its Undo can no longer be reached.
+ * left once it is let go. Its length is the one the account chose
+ * (effectiveUndoWindowMs), read as each delete is asked for; a window the
+ * account turned off runs no timer, and its delete waits for a flush,
+ * another delete, or its notice leaving. A notice that leaves the screen
+ * for any other reason than its Undo (another notice took its place) makes
+ * the delete real, since its Undo can no longer be reached.
  *
  * The caller flushes on leaving the page and when the page is hidden; the
  * three sign-out doors flush too, and wait (flushBeforeSignOut). A flush
@@ -114,6 +124,12 @@ export class PendingDeleteService {
    *
    * Before it returns it has asked for the row's lock and kept the delete on
    * the device, with the row's receipt slots, type and category.
+   *
+   * The window is the length the account has chosen now; a change made while
+   * this delete waits leaves its window as it was. What a screen reader hears
+   * names that length, or that the Undo stays while the page is open and on
+   * screen: leaving it, or hiding it behind another tab or app or a locked
+   * screen, makes the delete real (the caller's flush).
    */
   defer(transaction: Transaction): Promise<PendingDeleteOutcome> {
     const known = this.unsettled.get(transaction.id);
@@ -125,14 +141,24 @@ export class PendingDeleteService {
     const release = this.holdLock(owner, transaction.id);
     if (owner) keepDelete(owner, transaction);
 
-    const name = quotedTransactionName(transaction.description, (key, params) => this.translation.t(key, params));
+    const windowMs = effectiveUndoWindowMs(this.auth.currentUser()?.preferences);
+    const t = (key: string, params?: Record<string, string | number>) => this.translation.t(key, params);
+    const name = quotedTransactionName(transaction.description, t);
     const undo = this.translation.t('common.undo');
     const notice = this.notifications.withAction(
       this.translation.t('transactions.deleted', { description: name }),
       undo,
       // Heard in place of the message: a screen reader is told the Undo is
       // there, as a sighted reader sees it beside the message.
-      { announcement: this.translation.t('transactions.deletedWithUndo', { description: name, action: undo }) }
+      {
+        announcement: windowMs
+          ? this.translation.t('transactions.deletedWithUndoFor', {
+            description: name,
+            action: undo,
+            length: undoWindowLabel(windowMs / 1000, t),
+          })
+          : this.translation.t('transactions.deletedWithUndoUntilLeft', { description: name, action: undo }),
+      }
     );
     let settle!: (outcome: PendingDeleteOutcome) => void;
     const outcome = new Promise<PendingDeleteOutcome>(resolve => (settle = resolve));
@@ -149,7 +175,7 @@ export class PendingDeleteService {
       },
       timer: null,
       deadline: 0,
-      remainingMs: UNDO_WINDOW_MS,
+      remainingMs: windowMs || null,
     };
     this.pending = record;
     this.unsettled.set(transaction.id, outcome);
@@ -300,10 +326,12 @@ export class PendingDeleteService {
    * error notice opened over it would take it down, and a notice that leaves
    * for any reason but its Undo makes its delete real, so one row's failure
    * would delete the next row with no Undo, under a notice the reader would
-   * take to be about that row. Looked at a turn later, so a flush that a
-   * defer starts, just before it opens its own notice, is not taken for the
-   * last notice going. A failure is told only to the account it was asked
-   * for: with nobody, or someone else, signed in by then it is dropped.
+   * take to be about that row. With the account's window off, that notice
+   * can stay up as long as the page does, and the failure waits as long,
+   * untold. Looked at a turn later, so a flush that a defer starts, just
+   * before it opens its own notice, is not taken for the last notice going.
+   * A failure is told only to the account it was asked for: with nobody, or
+   * someone else, signed in by then it is dropped.
    */
   private reportFailures(): void {
     if (this.failed.length === 0) return;
@@ -317,16 +345,20 @@ export class PendingDeleteService {
     });
   }
 
-  /** Starts the timer on what is left of the window. */
+  /**
+   * Starts the timer on what is left of the window; a window the account
+   * turned off has none to start. The timer runs outside Angular, so a
+   * waiting delete does not keep the app from reporting itself stable for as
+   * long as the window lasts; the delete itself runs inside.
+   */
   private run(record: Pending): void {
-    if (record.timer !== null) return;
-    record.deadline = Date.now() + record.remainingMs;
-    // Outside Angular, so a waiting delete does not keep the app from
-    // reporting itself stable for ten seconds; the delete itself runs inside.
+    const remainingMs = record.remainingMs;
+    if (record.timer !== null || remainingMs === null) return;
+    record.deadline = Date.now() + remainingMs;
     record.timer = this.zone.runOutsideAngular(() =>
       setTimeout(() => this.zone.run(() => {
         if (this.pending === record) this.finish(record);
-      }), record.remainingMs)
+      }), remainingMs)
     );
   }
 

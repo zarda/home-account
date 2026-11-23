@@ -2,6 +2,7 @@ import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AccessibilitySettingsComponent } from './accessibility-settings.component';
+import { validateAnalyticsParams } from '../../../core/config/analytics-events';
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -207,6 +208,30 @@ describe('AccessibilitySettingsComponent', () => {
       await component.onReducedMotionChange(true);
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
+    });
+  });
+
+  describe('the time to undo a delete', () => {
+    const options = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+
+    it('saves the undo window chosen and reports undo_window', async () => {
+      translate = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key);
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger');
+      expect(trigger).withContext('the select under Accessibility').not.toBeNull();
+
+      trigger?.click();
+      fixture.detectChanges();
+      const thirty = options().find(option => option.textContent?.trim() === 'settings.undoWindowSeconds:{"seconds":30}');
+      expect(thirty).withContext('an option reading 30 seconds').toBeDefined();
+      thirty?.click();
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
+      expect(analytics.trackSettingsChange).toHaveBeenCalledOnceWith({ setting: 'undo_window' });
+      expect(validateAnalyticsParams('settings_change', { setting: 'undo_window' }))
+        .withContext('a value the taxonomy declares, or the report is dropped on its way out')
+        .toEqual({ setting: 'undo_window' });
     });
   });
 
