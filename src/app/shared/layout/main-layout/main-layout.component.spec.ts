@@ -344,6 +344,20 @@ describe('MainLayoutComponent', () => {
         expect(keyboardShortcuts.handleHelpHotkey).not.toHaveBeenCalled();
       });
     }
+
+    it('is not reached by Shift or Alt held with the chord, nor by a bare "z" being typed', () => {
+      for (const init of [
+        { key: 'Z', ctrlKey: true, shiftKey: true },
+        { key: 'Z', metaKey: true, shiftKey: true },
+        { key: 'z', ctrlKey: true, altKey: true },
+        { key: 'z' },
+      ]) {
+        document.dispatchEvent(new KeyboardEvent('keydown', init));
+      }
+      fixture.detectChanges();
+
+      expect(keyboardShortcuts.handleUndoHotkey).not.toHaveBeenCalled();
+    });
   });
 });
 

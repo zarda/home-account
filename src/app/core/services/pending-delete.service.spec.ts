@@ -279,6 +279,22 @@ describe('PendingDeleteService', () => {
     expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-rent');
   });
 
+  it('undoWaiting takes back the newer of two deletes asked for in turn, the first already on its way', async () => {
+    const first = deferred(coffee);
+    const second = deferred(rent);
+    expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+
+    expect(service.undoWaiting()).toBe(true);
+
+    expect(notices[1].dismissCalls).withContext('the second notice, taken down').toBe(1);
+    await expectAsync(second.outcome).toBeResolvedTo('undone');
+    await expectAsync(first.outcome).toBeResolvedTo('deleted');
+    expect(announce).toHaveBeenCalledOnceWith(t('transactions.restored', { description: '「Rent」' }), 'polite');
+    jasmine.clock().tick(UNDO_WINDOW_MS);
+    expect(deleteTransaction).toHaveBeenCalledTimes(1);
+    expect(service.undoWaiting()).withContext('the first cannot be taken back').toBe(false);
+  });
+
   it('deletes once when two flush triggers land together', async () => {
     const { outcome } = deferred();
 

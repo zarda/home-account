@@ -541,6 +541,72 @@ describe('KeyboardShortcutService', () => {
       expect(pendingDeletes.undoWaiting).withContext('a key left alone takes nothing back').not.toHaveBeenCalled();
     });
 
+    it('leaves the chord to the browser when no delete is waiting', () => {
+      pendingDeletes.undoWaiting.and.returnValue(false);
+      const event = keydownZ(document.body);
+
+      service.handleUndoHotkey(event);
+
+      expect(pendingDeletes.undoWaiting).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).withContext('nothing came back, so the key is not claimed').toBeFalse();
+    });
+
+    it('leaves Shift with the chord alone, which is redo', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      for (const modifiers of [{ ctrlKey: true }, { ctrlKey: false, metaKey: true }]) {
+        const event = keydownZ(document.body, { ...modifiers, key: 'Z', shiftKey: true });
+
+        service.handleUndoHotkey(event);
+
+        expect(event.defaultPrevented).withContext(JSON.stringify(modifiers)).toBeFalse();
+      }
+      expect(pendingDeletes.undoWaiting).not.toHaveBeenCalled();
+    });
+
+    it('acts once for a key held down, and leaves its repeats alone', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const pressed = keydownZ(document.body);
+      const repeats = [keydownZ(document.body, { repeat: true }), keydownZ(document.body, { repeat: true })];
+
+      for (const event of [pressed, ...repeats]) service.handleUndoHotkey(event);
+
+      expect(pressed.defaultPrevented).toBeTrue();
+      expect(repeats.map(event => event.defaultPrevented)).toEqual([false, false]);
+      expect(pendingDeletes.undoWaiting).toHaveBeenCalledTimes(1);
+    });
+
+    it('stands down under an open menu, a select\'s panel or a date picker, and in the modal navigation drawer', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const backdrop = document.createElement('div');
+      backdrop.className = 'cdk-overlay-backdrop cdk-overlay-transparent-backdrop';
+      const drawer = document.createElement('nav');
+      drawer.setAttribute('role', 'dialog');
+      drawer.setAttribute('aria-modal', 'true');
+      const link = document.createElement('a');
+      drawer.appendChild(link);
+      try {
+        document.body.appendChild(backdrop);
+        const underBackdrop = keydownZ(document.body);
+        service.handleUndoHotkey(underBackdrop);
+        expect(underBackdrop.defaultPrevented).withContext('an overlay with a backdrop is open').toBeFalse();
+        backdrop.remove();
+
+        document.body.appendChild(drawer);
+        const inDrawer = keydownZ(link);
+        service.handleUndoHotkey(inDrawer);
+        expect(inDrawer.defaultPrevented).withContext('inside a modal drawer').toBeFalse();
+        drawer.remove();
+
+        expect(pendingDeletes.undoWaiting).not.toHaveBeenCalled();
+        const once = keydownZ(document.body);
+        service.handleUndoHotkey(once);
+        expect(once.defaultPrevented).withContext('once both have gone').toBeTrue();
+      } finally {
+        backdrop.remove();
+        drawer.remove();
+      }
+    });
+
     it('stands down while a real select\'s panel is open, and acts once it has closed', () => {
       pendingDeletes.undoWaiting.and.returnValue(true);
       const fixture = TestBed.createComponent(SelectHost);
@@ -566,6 +632,60 @@ describe('KeyboardShortcutService', () => {
       const closed = keydownZ(select);
       service.handleUndoHotkey(closed);
       expect(closed.defaultPrevented).withContext('the panel closed').toBeTrue();
+    });
+
+    it('acts from a checkbox, a button, a closed select trigger and the notice\'s own Undo, none of which keeps typing', () => {
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      const trigger = document.createElement('div');
+      trigger.setAttribute('role', 'combobox');
+      const pane = document.createElement('div');
+      pane.className = 'cdk-overlay-pane';
+      const undo = document.createElement('button');
+      pane.appendChild(undo);
+      const targets: [string, EventTarget][] = [
+        ['a row\'s checkbox', checkbox],
+        ['a row\'s button', document.createElement('button')],
+        ['a closed select trigger', trigger],
+        ['the notice\'s Undo, in its overlay pane', undo],
+      ];
+
+      for (const [what, target] of targets) {
+        const event = keydownZ(target);
+
+        service.handleUndoHotkey(event);
+
+        expect(event.defaultPrevented).withContext(what).toBeTrue();
+      }
+      expect(pendingDeletes.undoWaiting).toHaveBeenCalledTimes(targets.length);
+    });
+
+    it('builds no delete service until the chord is pressed', () => {
+      let built = 0;
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          KeyboardShortcutService,
+          { provide: MatDialog, useValue: dialog },
+          { provide: QuickAddService, useValue: quickAdd },
+          {
+            provide: PendingDeleteService,
+            useFactory: () => {
+              built++;
+              return pendingDeletes;
+            },
+          },
+        ],
+      });
+      const shortcuts = TestBed.inject(KeyboardShortcutService);
+      shortcuts.handleAddHotkey(keydownN(document.body));
+
+      expect(built).withContext('the shortcuts built, and n pressed').toBe(0);
+
+      shortcuts.handleUndoHotkey(keydownZ(document.body));
+
+      expect(built).withContext('once Ctrl/Cmd+Z is pressed').toBe(1);
     });
   });
 });
