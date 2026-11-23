@@ -665,31 +665,36 @@ const LOCALIZE_ARM = `let hasLocalize = false;
     catch { }`;
 
 /**
- * The builder's runEsbuild around a set of init lines, shaped as 22.1.6 ships it. `localize` is the
- * source that works out `hasLocalize`; `loadContent` is the name the module's hook goes by;
- * `afterContents` is source put between the `contents` array and the return; `init` is what the
- * hook hands back as the module's `contents`.
+ * The builder's runEsbuild around a set of init lines, shaped as 22.1.6 ships it. `usesZoneJS` is
+ * how the zone arm is worked out and `zone` the declaration that holds it; `localize` is the source
+ * that works out `hasLocalize`; `loadContent` is the name the module's hook goes by; `open` and
+ * `close` wrap the init lines where 22.1.6 writes an array literal's brackets; `afterContents` is
+ * source put between the `contents` array and the return; `init` is what the hook hands back as the
+ * module's `contents`.
  */
 function builderWith(
   lines,
   {
     namespace = INIT_NAMESPACE,
     usesZoneJS = USES_ZONE_JS,
+    zone = `const usesZoneJS = ${usesZoneJS};`,
     localize = LOCALIZE_ARM,
     loadContent = 'loadContent',
+    open = '[',
+    close = ']',
     afterContents = '',
     init = String.raw`contents.join('\n')`,
   } = {},
 ) {
   return `async function runEsbuild(buildOptions, context, projectSourceRoot) {
-    const usesZoneJS = ${usesZoneJS};
+    ${zone}
     ${localize}
     const virtualTestBedInit = (0, virtual_module_plugin_1.createVirtualModulePlugin)({
         namespace: '${namespace}',
         ${loadContent}: async () => {
-            const contents = [
+            const contents = ${open}
 ${lines.map(line => `                ${line}`).join(',\n')},
-            ];${afterContents ? `\n            ${afterContents}` : ''}
+            ${close};${afterContents ? `\n            ${afterContents}` : ''}
             return {
                 contents: ${init},
                 loader: 'js',
@@ -870,6 +875,50 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
     'flags a builder that sets its localize arm before it resolves @angular/localize as a shape failure',
     localizeSetFirst.kind,
     'shape',
+  );
+
+  const shapeNaming = (result, needle) => [result.kind, (result.message ?? '').includes(needle)];
+
+  const contentsCalled = evaluate({ builder: { open: 'Array.of(', close: ')' } });
+  check(
+    'flags a loadContent whose contents is no array literal',
+    shapeNaming(contentsCalled, 'builds no `contents` array'),
+    ['shape', true],
+  );
+
+  const zoneUndeclared = evaluate({ builder: { zone: '' } });
+  check(
+    'flags a builder with no usesZoneJS declaration as a shape failure',
+    shapeNaming(zoneUndeclared, 'no `usesZoneJS` declaration'),
+    ['shape', true],
+  );
+
+  const flagSubstituted = evaluate({ lines: [...BUILDER_LINES, '`const zone = ${usesZoneJS};`'] });
+  check(
+    'flags an init line whose substitution is not a string as a shape failure',
+    shapeNaming(flagSubstituted, 'is not a string'),
+    ['shape', true],
+  );
+
+  const lineSpread = evaluate({ lines: [...BUILDER_LINES, '...(usesZoneJS ? `const zone = true;` : [])'] });
+  check(
+    'flags a spread in the init that is not an array as a shape failure',
+    shapeNaming(lineSpread, 'is not an array'),
+    ['shape', true],
+  );
+
+  const initUnparsable = evaluate({ lines: [...BUILDER_LINES, '`getTestBed().resetTestingModule(;`'] });
+  check(
+    'flags a builder whose init does not parse as a shape failure',
+    shapeNaming(initUnparsable, 'does not parse'),
+    ['shape', true],
+  );
+
+  const polyfillsNamed = evaluate({ polyfills: ZONE_JS });
+  check(
+    'flags a test target whose polyfills are not a list as a shape failure',
+    shapeNaming(polyfillsNamed, 'not a list of module names'),
+    ['shape', true],
   );
 
   const droppedOption = evaluate({ copy: COPY.replace('  errorOnUnknownProperties: true,\n', '') });
