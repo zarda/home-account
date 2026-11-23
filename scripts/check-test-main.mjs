@@ -19,8 +19,9 @@
  * token by token, so line breaks and quote style do not count either.
  *
  * Two differences are allowed, each for a stated reason:
- *   - one `jasmine.getEnv().configure(...)` statement in the copy, the reason the copy exists; a
- *     second is a difference like any other;
+ *   - one `jasmine.getEnv().configure(...)` statement in the copy, the reason the copy exists,
+ *     standing before the test-bed init; one that stands after it is an order failure, and a second
+ *     is a difference like any other;
  *   - the builder's `import '@angular/localize/init'`, which the copy leaves out because the test
  *     polyfills load it. That holds only while they do: the day `@angular/localize/init` leaves
  *     angular.json's test polyfills, the missing import fails like any other difference.
@@ -390,6 +391,25 @@ function isJasmineConfigure(node) {
   );
 }
 
+/**
+ * `getTestBed().initTestEnvironment(...)`: the builder's init of the test bed. The copy's jasmine
+ * configuration stands before it, so the environment is configured before the test bed it runs is set
+ * up. The place has no effect at run time today, since karma-jasmine configures again at its start;
+ * the order is a convention held, so the copy's one statement is read first and stays there.
+ */
+function isTestBedInit(node) {
+  if (!ts.isExpressionStatement(node) || !ts.isCallExpression(node.expression)) return false;
+  const init = node.expression.expression;
+  if (!ts.isPropertyAccessExpression(init) || init.name.text !== 'initTestEnvironment') return false;
+  const getTestBed = init.expression;
+  return (
+    ts.isCallExpression(getTestBed) &&
+    getTestBed.arguments.length === 0 &&
+    ts.isIdentifier(getTestBed.expression) &&
+    getTestBed.expression.text === 'getTestBed'
+  );
+}
+
 function isSideEffectImport(node, specifier) {
   return (
     ts.isImportDeclaration(node) &&
@@ -429,8 +449,9 @@ function diffStatements(builder, copy) {
 
 function allowancesNote(copyPath) {
   return (
-    `Two differences are allowed: one \`jasmine.getEnv().configure(...)\` statement of ${copyPath}'s own, and\n` +
-    `leaving out the builder's \`import '${LOCALIZE_INIT}'\` while ${ANGULAR_JSON}'s test polyfills load it.\n` +
+    `Two differences are allowed: one \`jasmine.getEnv().configure(...)\` statement of ${copyPath}'s own, standing\n` +
+    `before the test-bed init, and leaving out the builder's \`import '${LOCALIZE_INIT}'\` while ${ANGULAR_JSON}'s\n` +
+    `test polyfills load it.\n` +
     `Comments, trailing commas, layout, quote style and the order of an import's named imports do not count.`
   );
 }
@@ -507,6 +528,25 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
         `Top-level statements, in order ('-' only the builder's init has it, '+' only the copy does):\n` +
         `${diffStatements(builderKept, copyKept).join('\n')}\n\n` +
         `Carry what the builder's init gained over into ${copyPath}, and drop what it lost.\n` +
+        allowancesNote(copyPath),
+    };
+  }
+
+  const testBedInit = copy.statements.find(statement => isTestBedInit(statement.node));
+  if (
+    jasmineConfigure &&
+    testBedInit &&
+    copy.statements.indexOf(jasmineConfigure) > copy.statements.indexOf(testBedInit)
+  ) {
+    return {
+      ok: false,
+      kind: 'order',
+      message:
+        `${copyPath}'s jasmine configuration stands after the test-bed init:\n` +
+        `    ${jasmineConfigure.shown}\n` +
+        `  follows\n` +
+        `    ${testBedInit.shown}\n\n` +
+        `Move the \`jasmine.getEnv().configure(...)\` statement above \`getTestBed().initTestEnvironment(...)\`.\n` +
         allowancesNote(copyPath),
     };
   }
@@ -845,6 +885,18 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
 
   const otherReceiver = evaluate({ copy: copyAdding('env.getEnv().configure({ random: false });') });
   check('fails when the copy configures something other than jasmine', otherReceiver.kind, 'drift');
+
+  const configuredLast = evaluate({ copy: `${COPY.replace(JASMINE_CONFIGURE, '')}${JASMINE_CONFIGURE}` });
+  check(
+    'fails a copy whose jasmine configuration stands after the test-bed init',
+    [
+      configuredLast.kind,
+      ['jasmine.getEnv().configure({ failSpecWithNoExpectations: true })', 'getTestBed().initTestEnvironment('].every(
+        needle => (configuredLast.message ?? '').includes(needle),
+      ),
+    ],
+    ['order', true],
+  );
 
   const swapped = evaluate({
     copy: COPY.replace(
