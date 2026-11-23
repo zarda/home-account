@@ -58,7 +58,7 @@ import {
   yearWindow,
 } from '../../core/utils/transaction-date.utils';
 import { welcomeGreeting } from '../../core/utils/person-name.utils';
-import { listenerStopped } from '../../core/utils/firebase-error.utils';
+import { errorCode, isRefused, listenerStopped } from '../../core/utils/firebase-error.utils';
 import { APP_BREAKPOINTS } from '../../core/layout/breakpoints';
 import { DASHBOARD_MAIN_COLUMN, dashboardGridAreas } from './dashboard-layout.utils';
 import { DashboardLayoutService } from './dashboard-layout.service';
@@ -88,6 +88,19 @@ import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-r
  * move", not "what happened in the window I am looking at".
  */
 const UPCOMING_WINDOW_DAYS = 14;
+
+/**
+ * A period read that stops with `aborted` (Firestore shutting down, as when
+ * the site's IndexedDB is deleted under an open page) or a refusal (the
+ * sign-in it was opened under has ended) keeps what it last published, as
+ * listenerStopped's reads do: the summary keeps its "vs previous period"
+ * figures and insights the baseline it was grounded on. Only a read that
+ * answered keeps them: a period change opens a new read without clearing
+ * them, so before its first answer they still belong to the period left.
+ * Any other failure clears them, as before. The window read's error path
+ * touches no figure, and lowers the spinner whatever the code.
+ */
+const keepsWhatItShowed = (error: unknown): boolean => isRefused(error) || errorCode(error) === 'aborted';
 
 @Component({
   selector: 'app-dashboard',
@@ -724,14 +737,17 @@ export class DashboardComponent implements OnInit {
 
     // Use getPeriodCategoryTotals which doesn't update the main transactions
     // signal; the per-category breakdown feeds the RAG grounding for insights
+    let answered = false;
     this.prevPeriodSub = this.transactionService.getPeriodCategoryTotals(prevDates.start, prevDates.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (totals) => {
+          answered = true;
           this.previousPeriodData.set({ income: totals.income, expense: totals.expense });
           this.previousPeriodByCategory.set(totals.byCategory);
         },
-        error: () => {
+        error: error => {
+          if (answered && keepsWhatItShowed(error)) return;
           this.previousPeriodData.set(null);
           this.previousPeriodByCategory.set(null);
         }
@@ -744,13 +760,16 @@ export class DashboardComponent implements OnInit {
     // Non-mutating query so the current-period transactions signal is untouched;
     // the trailing window only feeds the RAG anomaly baseline for insights.
     this.baselineSub?.unsubscribe();
+    let answered = false;
     this.baselineSub = this.transactionService.getExpensesInRange(start, end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (expenses) => {
+          answered = true;
           this.historicalExpenses.set(expenses);
         },
-        error: () => {
+        error: error => {
+          if (answered && keepsWhatItShowed(error)) return;
           this.historicalExpenses.set(null);
         }
       });

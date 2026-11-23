@@ -558,6 +558,70 @@ describe('DashboardComponent', () => {
       expect(component.previousPeriodData()).toBeNull();
     });
 
+    for (const code of ['aborted', 'permission-denied']) {
+      it(`keeps the comparison it showed when the previous period's read stops with ${code}`, () => {
+        const totals$ = new Subject<{ income: number; expense: number; byCategory: { categoryId: string; total: number }[] }>();
+        transactionService.getPeriodCategoryTotals.and.returnValue(totals$);
+        const component = build().componentInstance;
+        component.onPeriodSelection(defaultPeriodSelection());
+
+        totals$.next({ income: 10, expense: 5, byCategory: [{ categoryId: 'food', total: 5 }] });
+        totals$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(component.previousPeriodData()).toEqual({ income: 10, expense: 5 });
+        expect(component.previousPeriodByCategory()).toEqual([{ categoryId: 'food', total: 5 }]);
+      });
+
+      it(`clears the comparison of the period it left when the next period's read stops with ${code} before answering`, () => {
+        interface Totals { income: number; expense: number; byCategory: { categoryId: string; total: number }[] }
+        const left$ = new Subject<Totals>();
+        const next$ = new Subject<Totals>();
+        transactionService.getPeriodCategoryTotals.and.returnValues(left$, next$);
+        const component = build().componentInstance;
+        component.onPeriodSelection(defaultPeriodSelection());
+        left$.next({ income: 10, expense: 5, byCategory: [{ categoryId: 'food', total: 5 }] });
+
+        component.onPeriodSelection(selection('custom', new Date(2025, 0, 1), new Date(2025, 0, 31, 23, 59, 59)));
+        next$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(component.previousPeriodData()).withContext('the figures of the period left').toBeNull();
+        expect(component.previousPeriodByCategory()).withContext('the categories of the period left').toBeNull();
+      });
+
+      it(`lowers the spinner when the window read stops with ${code}`, () => {
+        const window$ = new Subject<unknown[]>();
+        transactionService.getByDateRange.and.returnValue(window$);
+        const fixture = build();
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        expect(component.showInitialSpinner()).withContext('the spinner before the first list').toBeTrue();
+
+        window$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(component.isLoading()).withContext('isLoading').toBeFalse();
+        expect(component.showInitialSpinner()).withContext('the initial spinner').toBeFalse();
+      });
+
+      it(`leaves the published period alone when the window read stops with ${code}`, () => {
+        const window$ = new Subject<unknown[]>();
+        transactionService.getByDateRange.and.returnValue(window$);
+        const fixture = build();
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        window$.next([]);
+
+        const next$ = new Subject<unknown[]>();
+        transactionService.getByDateRange.and.returnValue(next$);
+        component.onPeriodSelection(selection(
+          'lastMonth', new Date(2025, 3, 1), new Date(2025, 3, 30, 23, 59, 59)));
+        next$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(component.publishedPeriodOption())
+          .withContext('the period of the rows still on screen')
+          .toBe(defaultPeriodSelection().option);
+      });
+    }
+
     // The current window is clamped to end-of-today, so its comparison
     // window must stop at the same elapsed offset — part of a month against
     // all of the previous one reads as a large false decline.
@@ -758,6 +822,40 @@ describe('DashboardComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.historicalExpenses()).toBeNull();
     });
+
+    for (const code of ['aborted', 'permission-denied']) {
+      it(`keeps the baseline it held when its read stops with ${code}`, () => {
+        setLevel({ ragInsightsLevel: 'standard' });
+        const baseline$ = new Subject<Transaction[]>();
+        transactionService.getExpensesInRange.and.returnValue(baseline$);
+        const fixture = build();
+        fixture.detectChanges();
+        const expenses = [createTransaction({ id: 'e1', type: 'expense' })];
+
+        baseline$.next(expenses);
+        baseline$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(fixture.componentInstance.historicalExpenses()).toEqual(expenses);
+      });
+
+      it(`clears the baseline of the period it left when the next period's read stops with ${code} before answering`, () => {
+        setLevel({ ragInsightsLevel: 'standard' });
+        const left$ = new Subject<Transaction[]>();
+        const next$ = new Subject<Transaction[]>();
+        transactionService.getExpensesInRange.and.returnValues(left$, next$);
+        const fixture = build();
+        fixture.detectChanges();
+        left$.next([createTransaction({ id: 'e1', type: 'expense' })]);
+
+        fixture.componentInstance.onPeriodSelection(
+          selection('custom', new Date(2025, 3, 1), new Date(2025, 3, 30, 23, 59, 59)));
+        fixture.detectChanges();
+        expect(transactionService.getExpensesInRange).withContext('baseline reads opened').toHaveBeenCalledTimes(2);
+        next$.error(Object.assign(new Error(`Firestore ${code}`), { code }));
+
+        expect(fixture.componentInstance.historicalExpenses()).withContext('the baseline of the period left').toBeNull();
+      });
+    }
 
     // Hidden means composing nothing, not just an unrendered card (#87): a
     // level that would otherwise ground insights must still skip the query
