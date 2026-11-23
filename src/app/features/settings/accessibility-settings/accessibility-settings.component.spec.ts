@@ -233,6 +233,91 @@ describe('AccessibilitySettingsComponent', () => {
         .withContext('a value the taxonomy declares, or the report is dropped on its way out')
         .toEqual({ setting: 'undo_window' });
     });
+
+    /** The lengths offered, in the order offered, as each catalog's reader sees them. */
+    const LENGTHS = {
+      en: ['10 seconds', '30 seconds', '2 minutes', 'Until I leave the page'],
+      ja: ['10秒', '30秒', '2分', 'ページを離れるまで'],
+      tc: ['10 秒', '30 秒', '2 分鐘', '直到離開頁面'],
+    } as const;
+
+    /**
+     * Renders the section afresh in `l`'s words for an account with these
+     * preferences, and waits out the turn Material's select takes to mark the
+     * option its value names once its options are there.
+     */
+    async function renderIn(l: SupportedLocale, preferences: Partial<UserPreferences> = {}): Promise<HTMLElement> {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      currentUser.set(userWith(preferences));
+      translate = catalogTranslator(l);
+      translation.currentLocale.set(l);
+      fixture = TestBed.createComponent(AccessibilitySettingsComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names the select by the words its label shows, and lists each length in those words, in ${l}`, async () => {
+        const t = catalogTranslator(l, { strict: true });
+        const root = await renderIn(l);
+        const field = root.querySelector('.undo-window-field');
+        const select = field?.querySelector<HTMLElement>('mat-select') ?? null;
+        expect(select).withContext('the select').not.toBeNull();
+        const shown = field?.querySelector('mat-label')?.textContent?.trim() ?? '';
+
+        expect(shown).withContext('the words above the select').toBe(t('settings.undoWindow'));
+        expect(select!.getAttribute('role')).toBe('combobox');
+        expect(accessibleName(select!)).withContext("the select's name, its label alone").toBe(shown);
+        expect(holdsShownWords(accessibleName(select!), shown, l))
+          .withContext('the name holds the shown words')
+          .toBeTrue();
+        expect(field?.querySelector('mat-hint')?.textContent?.trim())
+          .withContext('the words under the select: what it changes and what ends it')
+          .toBe(t('settings.undoWindowHint'));
+        expect(accessibleDescription(select!))
+          .withContext('the hint under the select reaches it as its description, not its name')
+          .toBe(t('settings.undoWindowHint'));
+        expect(select!.querySelector('.mat-mdc-select-value')?.textContent?.trim())
+          .withContext('its value, read as its text: the length it holds now')
+          .toBe(LENGTHS[l][0]);
+        const names = summarizeViolations(await runAxe(root))
+          .filter(line => /^(aria-input-field-name|label|button-name)\b/.test(line));
+        expect(names).withContext('the name rules of the shared pass').toEqual([]);
+
+        select!.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+        fixture.detectChanges();
+        expect(options().map(option => option.textContent?.trim()))
+          .withContext('the lengths offered, in the order offered')
+          .toEqual([...LENGTHS[l]]);
+
+        document.querySelector('.mat-mdc-select-panel')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.querySelector('.mat-mdc-select-panel')).withContext('the panel, closed by Escape before the case ends').toBeNull();
+      });
+    }
+
+    it('shows the window the account has, follows a change made on another device, and the default for a length off the list', async () => {
+      const root = await renderIn('en', { undoWindowSeconds: 120 });
+      const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
+      const change = async (undoWindowSeconds: number) => {
+        currentUser.set(userWith({ undoWindowSeconds }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      expect(shown()).toBe('2 minutes');
+
+      await change(0);
+      expect(shown()).withContext('turned off on another device').toBe('Until I leave the page');
+
+      await change(45);
+      expect(shown()).withContext('a length this build does not offer').toBe('10 seconds');
+    });
   });
 
   describe("the switches' names (real template)", () => {

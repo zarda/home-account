@@ -419,6 +419,55 @@ describe('PendingDeleteService', () => {
     expect(locks.held()).withContext('once made').toEqual([]);
   });
 
+  it('keeps the window a delete was asked with when the account changes it while the delete waits', async () => {
+    chose(30);
+    const timed = deferred(coffee);
+    jasmine.clock().tick(5000);
+    chose(0);
+    notices[0].hold(true);
+    jasmine.clock().tick(1000);
+    notices[0].hold(false);
+    jasmine.clock().tick(25_000 - 1);
+    await settle();
+    expect(deleteTransaction).withContext('asked with 30 seconds, held for one, turned off since').not.toHaveBeenCalled();
+    jasmine.clock().tick(1);
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+    await expectAsync(timed.outcome).toBeResolvedTo('deleted');
+
+    const untimed = deferred(rent);
+    chose(10);
+    notices[1].hold(true);
+    notices[1].hold(false);
+    jasmine.clock().tick(60 * 60 * 1000);
+    await settle();
+    expect(deleteTransaction).withContext('asked with the window off, given ten seconds since').not.toHaveBeenCalledWith(rent.id);
+    expect(untimed.landed()).toBeNull();
+    await service.flush();
+    await expectAsync(untimed.outcome).toBeResolvedTo('deleted');
+  });
+
+  it('runs no timer for a window turned off when its notice is hovered or focused and let go', async () => {
+    chose(0);
+    const arming = spyOn(TestBed.inject(NgZone), 'runOutsideAngular').and.callThrough();
+    const { landed } = deferred(coffee);
+
+    for (let turn = 0; turn < 3; turn++) {
+      notices[0].hold(true);
+      jasmine.clock().tick(1000);
+      notices[0].hold(false);
+    }
+    expect(arming).withContext('no timer armed, let go three times').not.toHaveBeenCalled();
+    jasmine.clock().tick(60 * 60 * 1000);
+    await settle();
+
+    expect(deleteTransaction).withContext('let go three times, an hour later').not.toHaveBeenCalled();
+    expect(landed()).toBeNull();
+    expect(notices[0].dismissCalls).withContext('its notice, still up').toBe(0);
+    notices[0].press();
+    await settle();
+    expect(landed()).withContext('its Undo still takes it back').toBe('undone');
+  });
+
   it('flushes quietly with nobody signed in', async () => {
     const consoleError = spyOn(console, 'error');
     const { outcome } = deferred();
