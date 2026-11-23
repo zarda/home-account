@@ -1063,6 +1063,22 @@ describe('AuthService', () => {
       expect(service.currentUser()?.id).toBe('alex');
     });
 
+    it('answers stillSignedInAs from the SDK\'s session once another tab moves it, while the signals stay on the account it left', async () => {
+      await deliver('alex');
+      expect(service.stillSignedInAs('alex')).withContext('signed in').toBeTrue();
+
+      await deliver('sam');
+      expect(service.userId()).withContext('the page\'s signal, left for the reload').toBe('alex');
+      expect(service.firebaseUser()?.uid).withContext('the listener\'s signal, left for the reload').toBe('alex');
+      expect(service.stillSignedInAs('alex')).withContext('moved to another account').toBeFalse();
+      expect(service.stillSignedInAs('sam')).toBeTrue();
+
+      await deliver(null);
+      expect(service.userId()).toBe('alex');
+      expect(service.stillSignedInAs('alex')).withContext('signed out').toBeFalse();
+      expect(service.stillSignedInAs('sam')).toBeFalse();
+    });
+
     it('reloads once when another tab signs in on a page that started signed out', async () => {
       await deliver(null);
       await deliver('sam');

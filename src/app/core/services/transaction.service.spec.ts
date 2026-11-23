@@ -2072,6 +2072,29 @@ describe('TransactionService', () => {
         expect(await mockFirestore.getDocument(`${TX}/txn-1`)).toBeNull();
       });
 
+      it('rejects a goal-linked delete offline, deleting nothing and backing nothing out', async () => {
+        mockFirestore.setMockDocument(
+          `${TX}/txn-1`,
+          createTransaction({ id: 'txn-1', type: 'expense', goalId: 'g1', goalAmount: 92, receiptUrls: ['https://receipts/0'] })
+        );
+        seedGoal('g1', { linkedAmount: 100 });
+        const offline = Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' });
+        mockFirestore.beforeTransaction = () => {
+          throw offline;
+        };
+
+        await expectAsync(service.deleteTransaction('txn-1')).withContext('its transaction needs the network').toBeRejectedWith(offline);
+
+        expect(await mockFirestore.getDocument(`${TX}/txn-1`)).withContext('the row, still stored').not.toBeNull();
+        expect((await goalDoc('g1'))?.['linkedAmount']).withContext('the goal\'s counter, as it stood').toBe(100);
+        expect(mockFirestore.deleteDocumentSpy.calls.length).withContext('no plain delete in its place').toBe(0);
+        expect(mockFirestore.commitBatchSpy.calls.length).withContext('no batch in its place').toBe(0);
+        expect(mockStorage.deleteReceiptSlotsSpy.calls.length).withContext('its receipts, kept').toBe(0);
+        expect(mockQuota.noteImagesRemoved).not.toHaveBeenCalled();
+        expect(service.lastMutation()).withContext('no delete told to the page').toBeNull();
+        expect(service.isLoading()).toBeFalse();
+      });
+
       it('keeps the plain delete path for unlinked rows', async () => {
         mockFirestore.setMockDocument(`${TX}/txn-1`, createTransaction({ id: 'txn-1' }));
 
