@@ -12,7 +12,15 @@ import {
   ratio,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
-import { expectPageHeadingsInOrder, provideNoMotion, settleAnimations } from '../../../core/services/testing';
+import {
+  AUDIT_SCHEMES,
+  expectContrastScored,
+  expectPageHeadingsInOrder,
+  provideNoMotion,
+  runAxe,
+  settleAnimations,
+  summarizeViolations,
+} from '../../../core/services/testing';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -433,6 +441,48 @@ describe('LoginComponent', () => {
       expect(inKarmasOrder)
         .withContext("Karma's sheet order, the global sheet last, beside the app's: the same margin, display and padding, and each box, read from the card's corner so its entrance slide is left out, where it was")
         .toEqual(app);
+    });
+  });
+
+  describe('its axe pass (real template)', () => {
+    it("passes axe's wcag2a and wcag2aa rules in both schemes", async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const states: readonly (readonly [state: string, drawn: string, enter: () => void, leave: () => void])[] = [
+        ['at rest', '.google-btn .btn-content', () => undefined, () => undefined],
+        [
+          'with its error shown',
+          '.error-message',
+          () => component.error.set(mockTranslationService.t('auth.signInFailed')),
+          () => component.error.set(null),
+        ],
+      ];
+
+      for (const [state, drawn, enter, leave] of states) {
+        enter();
+        fixture.detectChanges();
+        try {
+          expect(host.querySelector(drawn)).withContext(`the sign-in page ${state} draws ${drawn}`).not.toBeNull();
+          const words = host.querySelector('.google-btn .btn-content span');
+          expect(words).withContext(`the sign-in button's words, ${state}`).not.toBeNull();
+          for (const scheme of AUDIT_SCHEMES) {
+            await withTheme(scheme, async () => {
+              const results = await runAxe(host);
+              expect(results.passes.map(rule => rule.id))
+                .withContext(`the rules axe scored on the sign-in page ${state} in the ${scheme} scheme hold the sign-in button's name`)
+                .toContain('button-name');
+              expect(summarizeViolations(results))
+                .withContext(`axe-core (wcag2a, wcag2aa) violations on the sign-in page ${state} in the ${scheme} scheme; the card's words are left incomplete over the gradient (bgGradient) and held per stop under 'colours'`)
+                .toEqual([]);
+              if (words) {
+                await expectContrastScored(words, `the sign-in button's words, on its own opaque fill, ${state} in the ${scheme} scheme`);
+              }
+            });
+          }
+        } finally {
+          leave();
+          fixture.detectChanges();
+        }
+      }
     });
   });
 

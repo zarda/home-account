@@ -121,11 +121,9 @@ describe('App routes (emulator smoke test)', () => {
   let groceriesId: string;
   let mockAuth: MockAuthService;
   let harness: RouterTestingHarness;
-  // The walkthrough's ThemeService, which every pass forces each scheme
-  // through.
+  /** The running case's ThemeService, which every pass forces each scheme through: taken by takeThemeService. */
   let themeService: ThemeService | undefined;
-  // The theme classes <html> carried before the walkthrough forced a scheme,
-  // until restoreTheme puts them back.
+  /** The theme classes <html> carried before the running case took its ThemeService, until restoreTheme puts them back. */
   let themeClassesBefore: { light: boolean; dark: boolean } | undefined;
 
   // Polls until the rendered DOM satisfies the predicate; flushes change
@@ -204,7 +202,8 @@ describe('App routes (emulator smoke test)', () => {
    * page with no heading at all. `heading-order` is best practice, outside the
    * two tags, so the pass itself never asks it.
    *
-   * The routes this reaches are the walkthrough's: /dashboard (its top,
+   * The routes this reaches are /login, signed out, where the redirect case
+   * lands, and the walkthrough's: /dashboard (its top,
    * then the spending legend and the budget widget scrolled into view, and
    * once a rule exists, Upcoming), /transactions, /budgets (its Budgets tab,
    * with the overview scrolled into view, then its Recurring tab with an
@@ -216,10 +215,8 @@ describe('App routes (emulator smoke test)', () => {
    * its member view before and after the household's own budget and goal
    * are made, and the switcher's open panel over two memberships, once the
    * walkthrough's account forms its households) and /about. Every other
-   * route is **unswept**: /login is opened by the redirect case, which reads
-   * its lead line's colour and the stylesheet but runs no pass, and /lock,
-   * /ai, /search-history and /import/history are never visited — see
-   * docs/emulator-blind-spots.md.
+   * route is **unswept**: /lock, /ai, /search-history and /import/history
+   * are never visited — see docs/emulator-blind-spots.md.
    */
   async function expectNoAxeViolations(url: string): Promise<void> {
     const element = harness.routeNativeElement;
@@ -281,20 +278,38 @@ describe('App routes (emulator smoke test)', () => {
 
   function requireThemeService(): ThemeService {
     if (!themeService) {
-      throw new Error('No ThemeService to force a scheme through: the walkthrough forces one before its first page');
+      throw new Error('No ThemeService to force a scheme through: a case takes one with takeThemeService before its first pass');
     }
     return themeService;
   }
 
   /**
+   * Takes the running case's ThemeService for every pass to force each scheme
+   * through, and records the theme classes <html> carries now for restoreTheme
+   * to put back. A case that takes it calls restoreTheme in a finally, so the
+   * case after it, and the smoke files after this one, start from the classes
+   * it found.
+   */
+  function takeThemeService(): ThemeService {
+    const root = document.documentElement;
+    themeClassesBefore = {
+      light: root.classList.contains('light-theme'),
+      dark: root.classList.contains('dark-theme')
+    };
+    themeService = TestBed.inject(ThemeService);
+    return themeService;
+  }
+
+  /**
    * Puts the theme preference back on 'system', flushes it, and then both
-   * classes on <html> as they were before the walkthrough forced a scheme.
+   * classes on <html> as they were before the running case took its
+   * ThemeService.
    *
    * The preference goes first: ThemeService stamps a class whenever the
    * effective theme changes, so classes restored before it is flushed would
    * be overwritten on the next tick, and a forced scheme would leak into the
-   * smoke files that run after this one (ADR 0151). Safe to call twice; the
-   * second call does nothing.
+   * case or the smoke files that run after it (ADR 0151). Safe to call twice;
+   * the second call does nothing.
    */
   function restoreTheme(): void {
     const before = themeClassesBefore;
@@ -559,6 +574,13 @@ describe('App routes (emulator smoke test)', () => {
     expect(selectors.filter(selector => /\.ring(?![\w-])/.test(selector)))
       .withContext('rules for the bare focus halo, a word only specs hold')
       .toEqual([]);
+
+    takeThemeService();
+    try {
+      await expectNoAxeViolations('/login');
+    } finally {
+      restoreTheme();
+    }
   }, 20000);
 
   it(
@@ -573,13 +595,7 @@ describe('App routes (emulator smoke test)', () => {
       // Forced before the first page rather than left on 'system', which
       // follows the host (dark on a dark Mac, light on CI): between its
       // passes the walkthrough renders the same scheme on every host.
-      const root = document.documentElement;
-      themeClassesBefore = {
-        light: root.classList.contains('light-theme'),
-        dark: root.classList.contains('dark-theme')
-      };
-      themeService = TestBed.inject(ThemeService);
-      themeService.setTheme(AUDIT_SCHEMES[0]);
+      takeThemeService().setTheme(AUDIT_SCHEMES[0]);
 
       try {
         await expectPage('/dashboard', 'dashboard.title', 'Blue Bottle Coffee', 'app-dashboard');
