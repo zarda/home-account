@@ -124,3 +124,44 @@ export function leftBehindFailure(left: readonly LeftBehind[], fail: (message: s
       named.map(({ spec, changes }) => `  ${spec}: ${changes.map(change => change.text).join('; ')}`).join('\n')
   );
 }
+
+/**
+ * A jasmine reporter that prints the run's seed once, through `log`, at the
+ * first failure it hears of: a spec or a suite that failed, or a run that
+ * ended failed, which is how an `afterAll` at the top fails one (the page
+ * guard's end-of-run check among them). A run that passes, or ends
+ * incomplete on a focused spec, prints nothing, so a green run adds no `LOG: `
+ * line. Jasmine runs the specs in random order and makes up a seed when none
+ * is set; the line says how to run the same order again: that seed in
+ * src/test-main.ts's jasmine configuration, which test-main:check allows and
+ * karma-jasmine's start leaves alone, and the same command. Jasmine orders
+ * by a hash of the seed and each spec's id, and ids are handed out in the
+ * order the specs register, so a run that loads another set of files (a
+ * focused `--include`, another `--exclude`) gets another order from the same
+ * seed.
+ */
+export function seedReporter(log: (line: string) => void): jasmine.CustomReporter {
+  let seed: string | undefined;
+  let printed = false;
+  const printOnce = (): void => {
+    if (printed || seed === undefined) return;
+    printed = true;
+    log(
+      `[jasmine] seed ${seed}: to run this order again, add seed: '${seed}' to jasmine.getEnv().configure(...) in src/test-main.ts and run the same command`
+    );
+  };
+  return {
+    jasmineStarted: info => {
+      seed = String(info.order.seed);
+    },
+    specDone: result => {
+      if (result.status === 'failed') printOnce();
+    },
+    suiteDone: result => {
+      if (result.status === 'failed') printOnce();
+    },
+    jasmineDone: info => {
+      if (info.overallStatus === 'failed') printOnce();
+    },
+  };
+}

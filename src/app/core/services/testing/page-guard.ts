@@ -11,7 +11,9 @@
  * from, puts them back, and remembers which spec left them. A scroll is put
  * back quietly. A class or a scale left behind fails the run once, at its
  * end, naming each spec, through `fail()` in a top-level `afterAll`, never
- * through `expect`.
+ * through `expect`. It also registers `seedReporter`, which prints the run's
+ * seed once, at a failing run's first failure, through the console Karma
+ * captures; a run that passes prints nothing.
  *
  * Hook order: this module imports `@angular/core/testing`, whose own
  * top-level hooks therefore register first. Jasmine runs a suite's
@@ -50,6 +52,7 @@ import {
   PageSnapshot,
   leftBehindFailure,
   pageSnapshot,
+  seedReporter,
   settlePage,
 } from './page-state';
 
@@ -84,6 +87,8 @@ jasmine.getEnv().addReporter({
     running = result.fullName;
   },
 });
+
+jasmine.getEnv().addReporter(seedReporter(console.log.bind(console)));
 
 beforeEach(() => {
   started = { page: settle(), by: running };

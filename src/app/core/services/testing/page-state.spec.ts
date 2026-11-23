@@ -5,6 +5,7 @@ import {
   pageChanges,
   pageSnapshot,
   putPageBack,
+  seedReporter,
   settlePage,
 } from './page-state';
 
@@ -205,5 +206,60 @@ describe('page state', () => {
       'a case that scaled: --app-font-scale 1.3, was unset'
     );
     expect(message).withContext('a scroll is put back quietly').not.toContain('scrolled');
+  });
+
+  describe('its seed reporter', () => {
+    const started = { totalSpecsDefined: 3, order: { random: true, seed: '40213' } } as jasmine.JasmineStartedInfo;
+    const spec = (status: string) => ({ status }) as jasmine.SpecResult;
+    const suite = (status: string) => ({ status }) as jasmine.SuiteResult;
+    const done = (overallStatus: string) => ({ overallStatus }) as jasmine.JasmineDoneInfo;
+
+    it('prints the seed once, at the first failure', () => {
+      const log = jasmine.createSpy('log');
+      const reporter = seedReporter(log);
+
+      reporter.jasmineStarted?.(started);
+      reporter.specDone?.(spec('passed'));
+      const beforeTheFailure = log.calls.count();
+      reporter.specDone?.(spec('failed'));
+      const atTheFailure = log.calls.count();
+      reporter.specDone?.(spec('failed'));
+      reporter.suiteDone?.(suite('failed'));
+      reporter.jasmineDone?.(done('failed'));
+
+      expect([beforeTheFailure, atTheFailure])
+        .withContext('lines printed before the first failed spec, and once it is reported')
+        .toEqual([0, 1]);
+      expect(log.calls.allArgs()).toEqual([
+        [
+          "[jasmine] seed 40213: to run this order again, add seed: '40213' to jasmine.getEnv().configure(...) in src/test-main.ts and run the same command",
+        ],
+      ]);
+    });
+
+    it('prints the seed when only an afterAll at the top fails the run', () => {
+      const log = jasmine.createSpy('log');
+      const reporter = seedReporter(log);
+
+      reporter.jasmineStarted?.(started);
+      reporter.specDone?.(spec('passed'));
+      reporter.suiteDone?.(suite('passed'));
+      reporter.jasmineDone?.(done('failed'));
+
+      expect(log).toHaveBeenCalledOnceWith(jasmine.stringContaining("seed: '40213'"));
+    });
+
+    it('prints nothing on a run that passes', () => {
+      const log = jasmine.createSpy('log');
+      const reporter = seedReporter(log);
+
+      reporter.jasmineStarted?.(started);
+      for (const status of ['passed', 'pending', 'excluded']) reporter.specDone?.(spec(status));
+      reporter.suiteDone?.(suite('passed'));
+      reporter.jasmineDone?.(done('passed'));
+      reporter.jasmineDone?.(done('incomplete'));
+
+      expect(log).not.toHaveBeenCalled();
+    });
   });
 });
