@@ -1540,6 +1540,139 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(retry);
       });
 
+      for (const [edge, page] of [['prev', 'previous'], ['next', 'next']] as const) {
+        it(`lands on the row now in its place, ahead of Retry, when the ${page} page failed and rows remain`, async () => {
+          await confirmDeleteOf('b');
+          windowSource()[edge === 'prev' ? 'reachedStart' : 'reachedEnd'].set(false);
+          windowSource().loadError.set(edge);
+
+          show([banana, cherry]);
+
+          const host = fixture.nativeElement as HTMLElement;
+          expect(host.querySelector('.edge-row button')).withContext(`the ${page} page's Retry`).not.toBeNull();
+          expect(document.activeElement)
+            .withContext('focus, on the menu button of the row that followed, not on Retry')
+            .toBe(menuButton('c'));
+        });
+      }
+
+      it('hands focus to the Retry above when the only row leaves a list whose previous page failed', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedStart.set(false);
+        windowSource().loadError.set('prev');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the previous page's Retry").not.toBeNull();
+        expect(host.querySelector('.window-sentinel + .edge-row button'))
+          .withContext('the Retry right below the top edge')
+          .toBe(retry);
+        expect(document.activeElement).withContext("focus, on the previous page's Retry").toBe(retry);
+      });
+
+      it('waits under the spinner of a next page still loading, and hands focus to its Retry once that page fails', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().fetchingEdge.set('next');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('.edge-row mat-spinner')).withContext("the next page's spinner").not.toBeNull();
+        expect(host.querySelector('.edge-row button')).withContext('a button in an edge row while the page loads').toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while the page loads').toBe(document.body);
+
+        windowSource().fetchingEdge.set(null);
+        windowSource().loadError.set('next');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the next page's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the next page's Retry once that page failed").toBe(retry);
+      });
+
+      it("hands focus to the list's Retry when the only row leaves a list still loading and its load fails", async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('app-empty-state')).withContext('the empty state, while rows are still to load').toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while nothing is listed').toBe(document.body);
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the list's Retry once the list's load failed").toBe(retry);
+      });
+
+      it("cancels a held Enter's repeats on the Retry it handed focus to", async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+
+        show([]);
+
+        const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.edge-row button');
+        expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
+        expect(windowSource().retry).withContext('Retry, pressed by the repeat').not.toHaveBeenCalled();
+      });
+
+      it('leaves focus the reader took off Retry where it is when the rows load in its place', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+        show([]);
+        expect(document.activeElement)
+          .withContext("focus, on the next page's Retry")
+          .toBe((fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.edge-row button'));
+        const elsewhere = document.createElement('button');
+        elsewhere.type = 'button';
+        elsewhere.textContent = 'Search';
+        document.body.append(elsewhere);
+        try {
+          elsewhere.focus();
+
+          windowSource().loadError.set(null);
+          fixture.detectChanges();
+          TestBed.tick();
+          windowSource().reachedEnd.set(true);
+          show([cherry]);
+
+          expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
+      it('leaves focus on the document when a load fails with focus nowhere in the list, as a first load can', () => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('focus, on the document as the list shows').toBe(document.body);
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('.initial-error button')).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement).withContext('focus, left on the document').toBe(document.body);
+      });
+
       it('follows a row still listed once its confirm has closed as rows load above it', async () => {
         // The page never leaves a confirmed row listed (the rows loaded while
         // the confirm is open are held below), but the list follows one that
