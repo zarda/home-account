@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
-import axe, { type AxeResults } from 'axe-core';
+import axe, { type AxeResults, type ElementContext, type IncompleteResult, type RunOptions } from 'axe-core';
 import { type EffectiveTheme, ThemeService } from '../theme.service';
 import {
   AUDIT_SCHEMES,
@@ -157,6 +157,18 @@ class OutOfBandFixtureComponent {}
   `,
 })
 class BelowBodyFixtureComponent {}
+
+/** Words in a box fixed over the viewport, as a dialog's overlay pane stands over the page under it. */
+@Component({
+  selector: 'app-axe-overlay-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<p class="over">Total</p>',
+  styles: `
+    .over { position: fixed; top: 100px; inset-inline: 0; margin: 0; color: #000000; background: #ffffff; }
+  `,
+})
+class OverlayFixtureComponent {}
 
 /** Two parts whose words clear AA, and one whose words are not drawn. */
 @Component({
@@ -717,6 +729,70 @@ describe('the axe harness', () => {
         .withContext('the host paints what body paints')
         .toBe(getComputedStyle(document.body).backgroundColor);
       await expectContrastScored(words, 'on the page\'s fill');
+    });
+  });
+
+  describe('a rule axe skipped on an error', () => {
+    keepThePageWhereFound();
+
+    it('refuses a pass in which axe skipped a rule on an error', async () => {
+      TestBed.configureTestingModule({ imports: [NestedHeadingFixtureComponent] });
+      const fixture = TestBed.createComponent(NestedHeadingFixtureComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const run = axe.run.bind(axe) as (context: ElementContext, options: RunOptions) => Promise<AxeResults>;
+      let planted = '';
+      spyOn(axe, 'run').and.callFake(((context: ElementContext, options: RunOptions) =>
+        run(context, options).then(results => {
+          const skipped: Pick<IncompleteResult, 'id' | 'nodes' | 'error'> = {
+            id: planted,
+            nodes: [],
+            error: { name: 'TypeError', message: 'planted', stack: '' },
+          };
+          return { ...results, incomplete: [...results.incomplete, skipped as IncompleteResult] };
+        })) as unknown as typeof axe.run);
+
+      const passes: readonly (readonly [string, string, () => Promise<unknown>])[] = [
+        ['the shared pass', 'aria-allowed-attr', () => runAxe(host)],
+        ['the contrast sweep', 'color-contrast', () => contrastUnscored([[host, 'the page']])],
+        ['the heading run', 'heading-order', () => headingsOutOfOrder(host)],
+        ['the page heading run', 'heading-order', () => pageHeadingsOutOfOrder(host)],
+      ];
+      for (const [pass, rule, audit] of passes) {
+        planted = rule;
+        await expectAsync(audit())
+          .withContext(`${pass}, with ${rule} filed under incomplete with its error, as axe files a rule that threw`)
+          .toBeRejectedWithError(new RegExp(`^axe skipped ${rule} \\(planted\\) on an error$`));
+      }
+    });
+
+    it('refuses color-contrast thrown on a page pinned above the viewport', async () => {
+      TestBed.configureTestingModule({ imports: [OverlayFixtureComponent] });
+      const fixture = TestBed.createComponent(OverlayFixtureComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const root = document.documentElement;
+      const tall = document.body.appendChild(document.createElement('div'));
+      tall.style.height = '3000px';
+      const pinned = { position: 'fixed', width: '100%', 'overflow-y': 'scroll', top: '-1700px' };
+      root.classList.add('cdk-global-scrollblock');
+      for (const [name, value] of Object.entries(pinned)) root.style.setProperty(name, value);
+      try {
+        expect(document.body.getBoundingClientRect().bottom)
+          .withContext("body's box, with <html> pinned 1700px up as the CDK pins a page it found scrolled")
+          .toBeLessThan(0);
+        expect(host.querySelector('.over')?.getBoundingClientRect().top)
+          .withContext('the words, fixed over the viewport as an overlay pane is')
+          .toBe(100);
+
+        await expectAsync(runAxe(host))
+          .withContext("axe's own throw on color-contrast, ending as axe ends a rule it skipped, and no other rule skipped beside it")
+          .toBeRejectedWithError(/^axe skipped color-contrast \((?:(?!\), ).)+ Skipping color-contrast rule\.\) on an error$/);
+      } finally {
+        root.classList.remove('cdk-global-scrollblock');
+        for (const name of Object.keys(pinned)) root.style.removeProperty(name);
+        tall.remove();
+      }
     });
   });
 

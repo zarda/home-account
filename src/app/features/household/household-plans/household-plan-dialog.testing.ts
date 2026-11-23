@@ -1,6 +1,7 @@
 import { ComponentType, OverlayContainer } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import type { AxeResults } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
 import { runAxe, summarizeViolations } from '../../../core/services/testing';
@@ -301,10 +302,10 @@ export interface PlanDialogAudit {
  * time, so a line cut by the box's edge at one stop is whole at the next.
  *
  * It refuses a dialog with no content area, and one whose last stop does not
- * show the content's end, rather than read either clean unscrolled. It also
- * refuses a stop at which axe skipped a rule on an error: a rule that throws
- * is filed under `incomplete` with its error, never under `violations`, so
- * that stop would read clean with none of the rule's lines scored.
+ * show the content's end, rather than read either clean unscrolled. A stop at
+ * which axe skipped a rule on an error is refused by `runAxe` itself
+ * (`runRefusingSkips`); the sweep throws its message again with the stop and
+ * the content's scroll it was met at.
  */
 async function sweepScrolledThrough(container: HTMLElement): Promise<{ violations: string[]; stops: number }> {
   const content = container.querySelector<HTMLElement>('.mat-mdc-dialog-content');
@@ -318,10 +319,12 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
       // leave the content still travelling when axe reads it.
       content.scrollTo({ top, behavior: 'instant' });
       stops++;
-      const results = await runAxe(container);
-      const skipped = results.incomplete.flatMap(rule => (rule.error ? [`${rule.id} (${rule.error.message})`] : []));
-      if (skipped.length) {
-        throw new Error(`auditPlanDialog: axe skipped ${skipped.join(', ')} on an error at stop ${stops} (${top}px)`);
+      let results: AxeResults;
+      try {
+        results = await runAxe(container);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`auditPlanDialog: ${message} at stop ${stops} (${top}px)`, { cause: error });
       }
       for (const line of summarizeViolations(results)) found.add(line);
       if (top + content.clientHeight >= content.scrollHeight) break;

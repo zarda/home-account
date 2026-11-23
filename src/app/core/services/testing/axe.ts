@@ -1,6 +1,6 @@
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import axe, { type AxeResults, type RunOptions, type Result } from 'axe-core';
+import axe, { type AxeResults, type ElementContext, type RunOptions, type Result } from 'axe-core';
 import type { EffectiveTheme, ThemeService } from '../theme.service';
 import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
 
@@ -38,7 +38,7 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  * Each is disabled by name rather than by dropping a whole tag, so everything
  * else in wcag2a/wcag2aa still runs — and the list is short enough to read.
  *
- * Three more limits would make a pass read clean where it never looked, and
+ * Four more limits would make a pass read clean where it never looked, and
  * each has a helper below rather than a caveat:
  *
  *   - **The fold.** Every page renders inside the shell's fixed scroller,
@@ -52,6 +52,10 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  *   - **The scheme.** A pass renders the host's `prefers-color-scheme`:
  *     dark on a dark Mac, light on CI. `withScheme` forces each of
  *     `AUDIT_SCHEMES` through the real ThemeService.
+ *   - **A rule that throws.** axe files it under `incomplete` with its
+ *     error and runs on, so the lines it never scored read clean.
+ *     `runRefusingSkips`, which every pass here goes through, throws
+ *     instead.
  *
  * What is deliberately NOT disabled:
  *   - **color-contrast.** `src/styles.scss` is in the Karma test target and
@@ -168,13 +172,45 @@ export function settleAnimations(doc: Document): void {
   }
 }
 
-/** Runs `options` over one element, once its motion has settled. */
-function runSettled(element: Element, options: RunOptions): Promise<AxeResults> {
-  settleAnimations(element.ownerDocument);
-  return axe.run(element, options);
+/**
+ * Each rule axe skipped on an error in `results`, as `<id> (<message>)`.
+ *
+ * axe does not fail a rule that throws. It files the rule under `incomplete`
+ * with its error and runs on, so the rule's lines are never scored, and a
+ * pass whose verdicts are read from `violations` or `passes` reads as clean
+ * where the rule never ran. The error is all that tells the two apart.
+ */
+export function skippedOnError(results: AxeResults): string[] {
+  return results.incomplete.flatMap(rule => (rule.error ? [`${rule.id} (${rule.error.message})`] : []));
 }
 
-/** Runs the shared pass over one element, once its motion has settled. */
+/**
+ * `axe.run` over `context` with `options`, refusing a pass in which axe
+ * skipped a rule on an error: it throws `axe skipped <id> (<message>) on an
+ * error`, each rule {@link skippedOnError} finds named in turn, rather than
+ * give results that read clean where the rule never ran. Every pass this file
+ * runs goes through it: the shared pass, the contrast sweep and the heading
+ * run.
+ */
+export async function runRefusingSkips(context: ElementContext, options: RunOptions): Promise<AxeResults> {
+  const results = await axe.run(context, options);
+  const skipped = skippedOnError(results);
+  if (skipped.length > 0) {
+    throw new Error(`axe skipped ${skipped.join(', ')} on an error`);
+  }
+  return results;
+}
+
+/** Runs `options` over one element, once its motion has settled, through {@link runRefusingSkips}. */
+function runSettled(element: Element, options: RunOptions): Promise<AxeResults> {
+  settleAnimations(element.ownerDocument);
+  return runRefusingSkips(element, options);
+}
+
+/**
+ * Runs the shared pass over one element, once its motion has settled. Throws,
+ * as {@link runRefusingSkips} does, when axe skipped a rule on an error.
+ */
 export function runAxe(element: Element): Promise<AxeResults> {
   return runSettled(element, axeOptions());
 }
@@ -205,13 +241,15 @@ export type ContrastPart = readonly [element: Element, label: string];
  *
  * A part's pass is a node of the rule's passes inside its element (the
  * element itself or a descendant), so a part is not held by the text of
- * another part, nor by text around it.
+ * another part, nor by text around it. A run in which axe skipped the rule on
+ * an error throws, as {@link runRefusingSkips} does, rather than read every
+ * part as unscored for no reason it can name.
  */
 export async function contrastUnscored(parts: readonly ContrastPart[]): Promise<string[]> {
   const [first] = parts;
   if (!first) return [];
   settleAnimations(first[0].ownerDocument);
-  const results = await axe.run({ include: parts.map(([element]) => element) }, contrastOptions());
+  const results = await runRefusingSkips({ include: parts.map(([element]) => element) }, contrastOptions());
   const inside = (element: Element, kind: Result[]) =>
     kind
       .find(result => result.id === 'color-contrast')
@@ -567,7 +605,9 @@ const NO_HEADING_FOUND = 'heading-order: no heading found';
  * A root with no heading leaves the rule inapplicable, and an inapplicable
  * rule reports no violation: a page whose headings had all gone would read
  * as ordered. So a run that neither passed nor failed a heading gives the
- * line `heading-order: no heading found`.
+ * line `heading-order: no heading found`. A run in which axe skipped the rule
+ * on an error throws, as {@link runRefusingSkips} does: it neither passed nor
+ * failed a heading, and would read as a page with none.
  *
  * axe orders every heading of the document and judges those inside `root`,
  * so the first heading in `root` is judged against the last one before it
@@ -575,7 +615,7 @@ const NO_HEADING_FOUND = 'heading-order: no heading found';
  * the document passes at any level.
  */
 export async function headingsOutOfOrder(root: Element): Promise<string[]> {
-  const results = await axe.run(root, headingOrderOptions());
+  const results = await runRefusingSkips(root, headingOrderOptions());
   const lines = summarizeViolations(results);
   const judged = [...results.passes, ...results.violations].some(result => result.id === 'heading-order');
   return judged ? lines : [...lines, NO_HEADING_FOUND];
