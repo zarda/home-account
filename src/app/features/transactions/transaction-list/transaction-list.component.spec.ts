@@ -32,6 +32,7 @@ import { ShareDialogComponent, ShareDialogData } from '../sharing/share-dialog.c
 import { MAX_BULK_SHARE, Transaction } from '../../../models';
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
+  PALETTES,
   accessibleName,
   catalogTranslator,
   closeEveryDialog,
@@ -45,6 +46,7 @@ import {
   headingOutline,
   holdsShownWords,
   hoverValue,
+  inPalette,
   keepThePageWhereFound,
   paintedBackground,
   paintedColor,
@@ -3683,10 +3685,31 @@ describe('TransactionListComponent select mode', () => {
       expect(progress()).withContext('a run under way').not.toBeNull();
     }
 
+    /**
+     * A phone row's date. The phone pass leaves a picked row's date undecided
+     * (pseudoContent): axe cannot tell whether the row's bar, a pseudo-element,
+     * sits under the words. So the date is read as painted, on a picked row
+     * and on one that is not.
+     */
+    const dateOf = (id: string) => rowOf(id).querySelector('.row-date');
+
     it('finds nothing on a phone', async () => {
       await busyMode();
 
       expect(summarizeViolations(await runAxe(host))).toEqual([]);
+    });
+
+    it("paints a phone row's date at AA, picked or not, in the four palettes", async () => {
+      await busyMode();
+      expect(rowOf('a').classList).withContext('row a is picked').toContain('row-selected');
+      expect(rowOf('b').classList).withContext('row b is not').not.toContain('row-selected');
+
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          expectPainted(dateOf('a'), '--text-muted', `${name}: date of the picked row`);
+          expectPainted(dateOf('b'), '--text-muted', `${name}: date of a row not picked`);
+        });
+      }
     });
 
     it("finds nothing on a desktop, the select column's header included", async () => {
