@@ -369,6 +369,79 @@ function scheduleLedgerSweep(hooks: LedgerSweepHooks, uid: string, reason: 'star
 }
 
 /**
+ * The finish of the deletes a device kept, as the arming below sees it:
+ * PendingDeleteResume (core/services/pending-delete-resume.ts) by shape, so
+ * nothing in this file names its module outside a dynamic import.
+ */
+export interface KeptDeleteFinisher {
+  finishKeptDeletes(uid: string): Promise<void>;
+}
+
+/** What armPendingDeleteResume reads and calls: the ledger sweep's hooks, with the finish as what `load` reaches. */
+export type PendingDeleteResumeHooks = Omit<LedgerSweepHooks, 'load'> & { load: () => Promise<KeptDeleteFinisher> };
+
+const PENDING_DELETE_RESUME_LOG = '[PendingDeleteResume]';
+
+/**
+ * The app's collaborators for armPendingDeleteResume: the ledger sweep's
+ * account, connection and idle scheduler, and a `load` that is the one
+ * place the finish's module is named, as a dynamic import, so it stays in a
+ * lazy chunk (the initial bundle sits at its budget, docs/performance.md).
+ */
+export function pendingDeleteResumeHooks(injector: Injector = inject(Injector)): PendingDeleteResumeHooks {
+  return {
+    ...ledgerSweepHooks(injector),
+    load: () => import('./core/services/pending-delete-resume')
+      .then(({ PendingDeleteResume }) => injector.get(PendingDeleteResume)),
+  };
+}
+
+/**
+ * Arms the finish of the deletes this device kept and never saw settle
+ * (PendingDeleteResume.finishKeptDeletes): each time the signed-in account
+ * changes to one, a sign-out and a sign-in again in the same tab included,
+ * and each time the device comes back online with one signed in. Online
+ * only: an account that arrives offline is finished at the reconnect, and a
+ * sign-out arms nothing. Each run waits for the browser to be idle and only
+ * then loads the module, and is dropped if the account or the connection
+ * changed meanwhile. Nothing here throws, and a finish that fails to load or
+ * run is logged, never handed to the ErrorHandler: what it leaves waits for
+ * the next start.
+ */
+export function armPendingDeleteResume(
+  hooks: PendingDeleteResumeHooks = pendingDeleteResumeHooks(),
+  injector: Injector = inject(Injector),
+): void {
+  let lastUid: string | null = null;
+  let wasOnline: boolean | null = null;
+  effect(() => {
+    try {
+      const uid = hooks.userId();
+      const online = hooks.isOnline();
+      const arrived = uid !== lastUid;
+      const reconnected = wasOnline === false && online;
+      lastUid = uid;
+      wasOnline = online;
+      if (uid && online && (arrived || reconnected)) untracked(() => scheduleKeptDeleteFinish(hooks, uid));
+    } catch (error) {
+      console.warn(`${PENDING_DELETE_RESUME_LOG} The finish was not armed`, error);
+    }
+  }, { injector });
+}
+
+function scheduleKeptDeleteFinish(hooks: PendingDeleteResumeHooks, uid: string): void {
+  const notRun = (error: unknown) => console.warn(`${PENDING_DELETE_RESUME_LOG} The finish did not run`, error);
+  hooks.whenIdle(() => {
+    try {
+      if (hooks.userId() !== uid || !hooks.isOnline()) return;
+      hooks.load().then(finisher => finisher.finishKeptDeletes(uid)).catch(notRun);
+    } catch (error) {
+      notRun(error);
+    }
+  });
+}
+
+/**
  * NotificationTapService (core/services/notification-tap.service.ts) as the
  * arming below sees it: by shape, as the ledger sweep is, so nothing in this
  * file names the service's module outside a dynamic import.
@@ -536,6 +609,7 @@ export const appConfig: ApplicationConfig = {
       // that loads the service only then (armLedgerSweep).
       armLedgerSweep();
     }),
+    provideAppInitializer(() => armPendingDeleteResume()),
     provideAppInitializer(() => {
       // Opens what a tapped reminder names, or the dashboard for a tap on the
       // iOS widget, in a page already running, from a service loaded only

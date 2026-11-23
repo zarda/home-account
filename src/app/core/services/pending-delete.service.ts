@@ -182,6 +182,15 @@ export class PendingDeleteService {
   }
 
   /**
+   * Whether a delete this page deferred for the row has yet to settle, its
+   * window still running or its delete on its way. A kept delete's finish at
+   * a reconnect (pending-delete-resume.ts) leaves such a row to this page.
+   */
+  holds(id: string): boolean {
+    return this.unsettled.has(id);
+  }
+
+  /**
    * Makes the waiting delete real now, and resolves once every delete
    * running has settled, so a sign-out door that awaits it signs out after
    * the delete, never in the middle of it.

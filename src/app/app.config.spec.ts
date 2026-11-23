@@ -31,6 +31,7 @@ import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/d
 import { MatStepperIntl } from '@angular/material/stepper';
 
 import {
+  KeptDeleteFinisher,
   LEDGER_SWEEP_IDLE_FALLBACK_MS,
   LEDGER_SWEEP_IDLE_TIMEOUT_MS,
   LedgerSweeper,
@@ -42,6 +43,7 @@ import {
   appStorageFactory,
   armLedgerSweep,
   armNotificationTaps,
+  armPendingDeleteResume,
   firestoreCacheTabManager,
   firestorePersistentCacheSettings,
   ledgerSweepHooks,
@@ -697,6 +699,78 @@ describe('armLedgerSweep', () => {
       TestBed.tick();
     }).not.toThrow();
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe('armPendingDeleteResume', () => {
+  interface Armed {
+    userId: WritableSignal<string | null>;
+    online: WritableSignal<boolean>;
+    /** Tasks handed to the idle scheduler and not run yet. */
+    idle: (() => void)[];
+    load: jasmine.Spy<() => Promise<KeptDeleteFinisher>>;
+    finisher: jasmine.SpyObj<KeptDeleteFinisher>;
+  }
+
+  function arm(start: { userId?: string | null; online?: boolean } = {}): Armed {
+    const userId = signal<string | null>(start.userId === undefined ? 'u1' : start.userId);
+    const online = signal(start.online ?? true);
+    const idle: (() => void)[] = [];
+    const finisher = jasmine.createSpyObj<KeptDeleteFinisher>('KeptDeleteFinisher', ['finishKeptDeletes']);
+    finisher.finishKeptDeletes.and.resolveTo();
+    const load = jasmine.createSpy<() => Promise<KeptDeleteFinisher>>('load').and.resolveTo(finisher);
+    armPendingDeleteResume(
+      { userId, isOnline: online, whenIdle: task => idle.push(task), load },
+      TestBed.inject(Injector),
+    );
+    TestBed.tick();
+    return { userId, online, idle, load, finisher };
+  }
+
+  function change(update: () => void): void {
+    update();
+    TestBed.tick();
+  }
+
+  async function runIdle(armed: Armed): Promise<void> {
+    for (const task of armed.idle.splice(0)) task();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  }
+
+  const finished = (armed: Armed) => armed.finisher.finishKeptDeletes.calls.allArgs();
+
+  it('arms the kept-delete finish at each sign-in and reconnect, online only', async () => {
+    const armed = arm({ userId: null });
+    expect(armed.idle).withContext('nobody signed in').toEqual([]);
+
+    change(() => armed.userId.set('u1'));
+    await runIdle(armed);
+    expect(finished(armed)).withContext('a sign-in').toEqual([['u1']]);
+
+    change(() => armed.userId.set(null));
+    expect(armed.idle).withContext('a sign-out').toEqual([]);
+    change(() => armed.userId.set('u1'));
+    await runIdle(armed);
+    expect(finished(armed)).withContext('the same account again, in the same tab').toEqual([['u1'], ['u1']]);
+
+    change(() => armed.userId.set('u2'));
+    await runIdle(armed);
+    expect(finished(armed)).withContext('another account').toEqual([['u1'], ['u1'], ['u2']]);
+
+    change(() => armed.online.set(false));
+    expect(armed.idle).withContext('going offline').toEqual([]);
+    change(() => armed.online.set(true));
+    await runIdle(armed);
+    expect(finished(armed)).withContext('a reconnect').toEqual([['u1'], ['u1'], ['u2'], ['u2']]);
+
+    change(() => armed.online.set(false));
+    change(() => armed.userId.set('u3'));
+    expect(armed.idle).withContext('a sign-in offline').toEqual([]);
+    change(() => armed.online.set(true));
+    await runIdle(armed);
+    expect(finished(armed)).withContext('once it is back online').toEqual([['u1'], ['u1'], ['u2'], ['u2'], ['u3']]);
+
+    expect(arm({ online: false }).idle).withContext('a start offline').toEqual([]);
   });
 });
 
