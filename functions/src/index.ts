@@ -1,5 +1,5 @@
 import { setGlobalOptions } from 'firebase-functions';
-import { onDocumentCreated, onDocumentDeleted } from 'firebase-functions/firestore';
+import { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } from 'firebase-functions/firestore';
 import { onCall } from 'firebase-functions/https';
 import { onObjectDeleted, onObjectFinalized } from 'firebase-functions/storage';
 import { defineSecret } from 'firebase-functions/params';
@@ -33,6 +33,12 @@ import {
   receiptOwnerOf,
   receiptPrefixFor,
 } from './receipt-quota';
+import { reconcileBucketName, receiptReconcileAdminDeps } from './receipt-reconcile-admin-deps';
+import {
+  ReceiptReconcileDeps,
+  handleTransactionDeleted,
+  handleTransactionUpdated,
+} from './receipt-reconcile-handler';
 
 // Firestore lives in asia-east1 (firebase.json), so every function runs beside
 // it; only the storage triggers override the region, as they must.
@@ -342,4 +348,61 @@ export const onReceiptImageFinalized = onObjectFinalized(
 export const onReceiptImageDeleted = onObjectDeleted(
   { bucket: RECEIPT_BUCKET, region: RECEIPT_BUCKET_REGION, concurrency: 1 },
   event => recountReceiptQuota(event.data.name)
+);
+
+/**
+ * The reconcile handler's Admin SDK deps, wired to the receipt bucket, this
+ * project's Firestore and its logger; the error goes to the logger
+ * positionally, for the reason recountReceiptQuota gives. What each dep does
+ * is in ./receipt-reconcile-admin-deps.
+ */
+function receiptReconcileDeps(): ReceiptReconcileDeps {
+  return receiptReconcileAdminDeps({
+    bucket: getStorage().bucket(reconcileBucketName(RECEIPT_BUCKET, process.env)),
+    firestore: getFirestore(),
+    log: {
+      info: (message, context) => logger.info(message, context),
+      warn: (message, context) => logger.warn(message, context),
+      error: (message, error, context) => logger.error(message, error, context),
+    },
+  });
+}
+
+/**
+ * An update of a transaction that empties a receipt slot (a tombstone, a
+ * shortened array, or the fields deleted with the last image) has that slot's
+ * object deleted, when it was written before the update. A backstop: the app
+ * deletes the object before it empties the slot, and this reaches one whose
+ * delete failed, so the recount above stops counting it.
+ *
+ * It runs on every update, where Firestore is, in asia-east1 under the global
+ * options (maxInstances: 1 and the default memory, as every trigger here); an
+ * update that empties no slot asks storage nothing, and the row is read only
+ * when an emptied slot's object is still there. It writes no Firestore
+ * document, so it never sets itself or the delete trigger off; each object it
+ * deletes sets off onReceiptImageDeleted's recount. retry: true, as the
+ * household cleanups: a transient storage failure is delivered again, and a
+ * delivery deletes only an object older than the update, of the generation it
+ * read, in a slot the row does not name again when read, so a redelivery or a
+ * late delivery deletes nothing written after the update or written again
+ * since its read; handleTransactionUpdated names the one append it can still
+ * take.
+ */
+export const onTransactionUpdated = onDocumentUpdated(
+  { document: 'users/{uid}/transactions/{txId}', retry: true },
+  event => handleTransactionUpdated(receiptReconcileDeps(), event)
+);
+
+/**
+ * A deleted transaction has every receipt object named for it deleted, when
+ * written before the delete: the prefix listed, each name held to exactly the
+ * id or the id and a slot. A backstop for the app's own sweep after the
+ * delete, which asks only for the slots the row named when read, so a slot
+ * refilled from another device before the delete, or a sweep that failed or
+ * never ran, leaves an object no row names. One listing per delete, a wipe's
+ * included; the same options as onTransactionUpdated, for the same reasons.
+ */
+export const onTransactionDeleted = onDocumentDeleted(
+  { document: 'users/{uid}/transactions/{txId}', retry: true },
+  event => handleTransactionDeleted(receiptReconcileDeps(), event)
 );
