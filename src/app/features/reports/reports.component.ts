@@ -124,9 +124,12 @@ export class ReportsComponent implements OnInit, OnDestroy {
    */
   priorYearTransactions = signal<Transaction[]>([]);
   private priorYearSub?: Subscription;
-  // The current-window and category streams never complete either; held for
-  // the same supersede-on-reload and release-on-destroy treatment.
+  /**
+   * The current window's read, held as priorYearSub is: a reload supersedes it
+   * and the page's destroy releases it.
+   */
   private rangeSub?: Subscription;
+  /** The categories read, open while its listener lives: released on destroy. */
   private categoriesSub?: Subscription;
 
   // Base-currency value: write-time snapshot first (deterministic), live

@@ -65,7 +65,7 @@ export class CategoryManagerComponent implements OnInit {
           this.categories.set(categories);
           this.isLoading.set(false);
         },
-        error: () => this.isLoading.set(false)
+        complete: () => this.isLoading.set(false)
       });
   }
 

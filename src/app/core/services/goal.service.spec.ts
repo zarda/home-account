@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, NgZone, signal } from '@angular/core';
 import { Timestamp, deleteField } from '@angular/fire/firestore';
-import { firstValueFrom, of } from 'rxjs';
+import { Observable, Subscriber, firstValueFrom, of } from 'rxjs';
 
 import { GoalService, GOAL_CONTRIBUTION_BELOW_ZERO } from './goal.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
 
@@ -82,6 +83,146 @@ describe('GoalService', () => {
     expect(goals).toEqual(mockGoals);
     expect(service.goals()).toEqual(mockGoals);
     expect(service.activeGoals().length).toBe(1);
+  });
+
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[Goals] The goals read stopped; the page keeps what it last showed:';
+    const STOPS = ['unavailable', 'aborted', 'permission-denied'];
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[Goals]']);
+      errors = quietConsole('error', ['[Goals]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `goals`, if
+     * given, as it opens, `emit` delivers a later snapshot, and `fail`
+     * delivers an error inside the Angular zone, where ɵzoneWrap runs every
+     * callback, recording that it ran there.
+     */
+    function listener(goals?: Goal[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<Goal[]> | undefined;
+      const stream = new Observable<Goal[]>(subscriber => {
+        opened = subscriber;
+        if (goals) subscriber.next(goals);
+      });
+      const open = (): Subscriber<Goal[]> => {
+        if (!opened) throw new Error('the listener was never opened');
+        return opened;
+      };
+      const emit = (next: Goal[]): void => open().next(next);
+      const fail = (error: unknown): void => {
+        const subscriber = open();
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, emit, fail, inAngularZone };
+    }
+
+    /** Subscribes as a page does, and answers what the subscription heard. */
+    function subscribe() {
+      const heard = {
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      };
+      service.getGoals().subscribe(heard);
+      return heard;
+    }
+
+    for (const code of STOPS) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener(mockGoals);
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const heard = subscribe();
+        const shown = service.goals();
+        expect(shown).withContext('the goals shown').toEqual(mockGoals);
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.goals()).withContext('the list the pages showed').toBe(shown);
+        expect(consoleLines(warnings, '[Goals]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[Goals]')).withContext('console.error').toEqual([]);
+      });
+
+      it(`isLoading falls back to false: ${code}`, async () => {
+        const live = listener();
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        subscribe();
+        expect(service.isLoading()).withContext('loading before the first snapshot').toBeTrue();
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(service.isLoading()).withContext('loading once the listener stopped').toBeFalse();
+        expect(consoleLines(warnings, '[Goals]').length)
+          .withContext('warnings')
+          .toBe(code === 'unavailable' ? 1 : 0);
+      });
+    }
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const fault = new TypeError('the goals signal refused the write');
+      spyOn(service.goals, 'set').and.throwError(fault);
+      const live = listener(mockGoals);
+      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+
+      const heard = subscribe();
+      await settle();
+
+      expect(heard.error).withContext('the write that threw').toHaveBeenCalledOnceWith(fault);
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[Goals]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const renamed = [{ ...mockGoals[0], name: 'Rainy day fund' }];
+      const first = listener(mockGoals);
+      const second = listener();
+      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const before = subscribe();
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = subscribe();
+      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(service.isLoading()).withContext('loading again until the new listener answers').toBeTrue();
+      second.emit(renamed);
+
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledOnceWith(renamed);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.goals()).withContext('the new listener published its list').toEqual(renamed);
+      expect(service.isLoading()).withContext('loading once it answered').toBeFalse();
+    });
   });
 
   describe('createGoal', () => {

@@ -1,5 +1,5 @@
 import { Injectable, Injector, effect, inject, signal, computed } from '@angular/core';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import type { LedgerShareService } from './ledger-share.service';
@@ -13,6 +13,7 @@ import {
 } from '../../models';
 import type { LedgerCategorySnapshot } from '../../models';
 import { defaultCategories, mergeCategories } from '../utils/category-merge.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import type { HouseholdIndexData } from '../utils/household-index.utils';
 
 /**
@@ -73,6 +74,10 @@ export class CategoryService {
       this.userCategoriesPath,
       { orderBy: [{ field: 'order', direction: 'asc' }] }
     ).pipe(
+      catchError(error => {
+        listenerStopped('Categories', 'categories')(error);
+        return EMPTY;
+      }),
       map(userCategories => {
         const mergedCategories = mergeCategories(defaultCategories(), userCategories);
         this.categories.set(mergedCategories);

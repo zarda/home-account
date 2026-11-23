@@ -64,9 +64,12 @@ export class RecurringTransactionsComponent implements OnInit {
     this.loadData();
   }
 
+  /**
+   * Holds the live rules and categories until the page goes: both reads stay
+   * open while their listeners live, so without the destroy hook a closed
+   * settings page would keep its listeners for the rest of the session.
+   */
   private loadData(): void {
-    // Both are live streams that never complete; without the destroy hook a
-    // closed settings page keeps its listeners for the rest of the session.
     this.recurringService.getRecurring()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

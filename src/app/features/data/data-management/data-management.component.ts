@@ -81,9 +81,12 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
   receiptQuota = inject(ReceiptQuotaService);
-  // The transactions CSV names each row's category from the catalog signal,
-  // and the CSV import matches names against it; only a live subscription
-  // fills it. The stream never completes, so it is released on destroy.
+  /**
+   * The transactions CSV names each row's category from the catalog signal,
+   * and the CSV import matches names against it; only a live subscription
+   * fills it. The read stays open while its listener lives, so it is released
+   * on destroy.
+   */
   private categoriesSub?: Subscription;
 
   constructor() {

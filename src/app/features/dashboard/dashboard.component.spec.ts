@@ -1763,19 +1763,16 @@ describe('DashboardComponent', () => {
     });
   });
 
-  // #546: the five reads the page keeps open while it is shown. A read with no
-  // error path fails through RxJS, which rethrows from a timer in the zone the
-  // error arrived in. AngularFire runs every listener callback in the Angular
-  // zone, so a Firestore shutdown reached NgZone.onError and the global
-  // handler: a console error per read and the Error snackbar.
   describe('a live read that fails', () => {
     interface LiveRead {
       name: string;
       opens: () => jasmine.Spy;
       painted: unknown;
-      // What the real service writes on an emission, where it owns the signal
-      // the card reads or, for budgets and goals, the source that signal is
-      // computed from. A page that cleared it would no longer show `painted`.
+      /**
+       * What the real service writes on an emission: for budgets, the source
+       * `activeBudgets` is computed from. A page that cleared it would no
+       * longer show `painted`.
+       */
       paint?: (value: unknown) => void;
       shown: (page: DashboardComponent) => unknown;
     }
@@ -1797,20 +1794,6 @@ describe('DashboardComponent', () => {
         painted: [{ id: 'b1', name: 'Food', isActive: true }],
         paint: value => budgetService.budgets.set(value as Budget[]),
         shown: page => page.activeBudgets(),
-      },
-      {
-        name: 'goals',
-        opens: () => goalService.getGoals,
-        painted: [{ id: 'g1', name: 'Holiday', isActive: true }],
-        paint: value => goalService.goals.set(value as Goal[]),
-        shown: page => page.activeGoals(),
-      },
-      {
-        name: 'categories',
-        opens: () => categoryService.loadCategories,
-        painted: [createCategory({ id: 'travel' })],
-        paint: value => categoryService.categories.set(value as unknown[]),
-        shown: page => page.categories(),
       },
       {
         name: 'recent transactions',

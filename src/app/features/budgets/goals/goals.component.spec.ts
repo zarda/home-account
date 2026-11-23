@@ -102,6 +102,15 @@ describe('GoalsComponent', () => {
     expect(component.goals()).toEqual([storedGoal]);
   });
 
+  it('lowers the spinner when the goals read ends before its first list', () => {
+    mockGoalService.getGoals.and.returnValue(EMPTY);
+    const freshFixture = TestBed.createComponent(GoalsComponent);
+    freshFixture.detectChanges();
+
+    expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
+    expect(freshFixture.componentInstance.goals()).withContext('the list').toEqual([]);
+  });
+
   it('creates a goal from the add dialog result', fakeAsync(() => {
     const dto = { kind: 'saving', name: 'Fund' } as CreateGoalDTO;
     mockDialog.open.and.returnValue({ afterClosed: () => of(dto) } as never);

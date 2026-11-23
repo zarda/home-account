@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { NgZone } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
+import { Observable, Subscriber } from 'rxjs';
 import { CategoryService } from './category.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
@@ -8,6 +10,7 @@ import { LedgerShareService } from './ledger-share.service';
 import { clearLedgerDeviceState, readLedgerJournal } from './ledger-journal';
 import { MockFirestoreService } from './testing/mock-firestore.service';
 import { MockAuthService } from './testing/mock-auth.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { createCategory, createCategoryHierarchy } from './testing/test-data';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { Category, DEFAULT_EXPENSE_GROUPS, DEFAULT_INCOME_GROUPS } from '../../models';
@@ -588,6 +591,123 @@ describe('CategoryService', () => {
       expect(mockFirestore.subscribeToCollectionSpy.calls[0].args[0]).toBe(path);
       expect(mockFirestore.subscribeToCollectionSpy.calls[0].args[1])
         .toEqual({ orderBy: [{ field: 'order', direction: 'asc' }] });
+    });
+  });
+
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[Categories] The categories read stopped; the page keeps what it last showed:';
+    const stored = createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 });
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[Categories]']);
+      errors = quietConsole('error', ['[Categories]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `rows` as
+     * it opens, and `fail` delivers an error inside the Angular zone, where
+     * ɵzoneWrap runs every callback, recording that it ran there.
+     */
+    function listener(rows: Category[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<Category[]> | undefined;
+      const stream = new Observable<Category[]>(subscriber => {
+        opened = subscriber;
+        subscriber.next(rows);
+      });
+      const fail = (error: unknown): void => {
+        const subscriber = opened;
+        if (!subscriber) throw new Error('the listener was never opened');
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, fail, inAngularZone };
+    }
+
+    /** Subscribes as a page does, and answers what the subscription heard. */
+    function subscribe() {
+      const heard = {
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      };
+      service.loadCategories().subscribe(heard);
+      return heard;
+    }
+
+    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener([stored]);
+        spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+        const heard = subscribe();
+        const shown = service.categories();
+        expect(shown.some(c => c.id === 'custom-1')).withContext('the stored row was shown').toBeTrue();
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.categories()).withContext('the list the pages showed').toBe(shown);
+        expect(consoleLines(warnings, '[Categories]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[Categories]')).withContext('console.error').toEqual([]);
+      });
+    }
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const live = listener(null as unknown as Category[]);
+      spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+
+      const heard = subscribe();
+      await settle();
+
+      expect(heard.error).withContext('the merge that could not read the rows').toHaveBeenCalledOnceWith(jasmine.any(TypeError));
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[Categories]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const added = createCategory({ id: 'custom-2', name: 'Garden', order: 10000 });
+      const first = listener([stored]);
+      const second = listener([stored, added]);
+      const opens = spyOn(mockFirestore, 'subscribeToCollection')
+        .and.returnValues(first.stream, second.stream);
+      const before = subscribe();
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = subscribe();
+
+      expect(opens).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.categories().some(c => c.id === 'custom-2'))
+        .withContext('the new listener published its list')
+        .toBeTrue();
     });
   });
 

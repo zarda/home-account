@@ -478,9 +478,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.translationService.t(key, params);
   }
 
+  /**
+   * Opens the categories read the category selector needs. That read stays
+   * open while its listener lives, so it must not outlive the wizard.
+   */
   ngOnInit(): void {
-    // Load categories for the category selector. A live stream that never
-    // completes, so it must not outlive the wizard.
     this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { EMPTY, of, Subject } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
@@ -207,6 +207,15 @@ describe('CategoryManagerComponent', () => {
 
       freshFixture.destroy();
       expect(stream.observed).toBeFalse();
+    });
+
+    it('lowers the spinner when the read ends before its first list', () => {
+      mockCategoryService.loadCategories.and.returnValue(EMPTY);
+      const freshFixture = TestBed.createComponent(CategoryManagerComponent);
+      freshFixture.detectChanges();
+
+      expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
+      expect(freshFixture.componentInstance.categories()).withContext('the list').toEqual([]);
     });
   });
 

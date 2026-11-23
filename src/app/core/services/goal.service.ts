@@ -1,8 +1,9 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { deleteField } from '@angular/fire/firestore';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import { roundMoney } from '../utils/transaction-aggregation.utils';
 import { CreateGoalDTO, Goal, Transaction } from '../../models';
 
@@ -55,7 +56,12 @@ export class GoalService {
     return `users/${userId}/transactions`;
   }
 
-  /** Live list; publishes the signal. Callers own the subscription (ADR 0009). */
+  /**
+   * Live list; publishes the signal. Callers own the subscription (ADR 0009).
+   * A listener that stops ends the stream as a completion (listenerStopped),
+   * with the signal as it last stood and isLoading lowered; the next call
+   * opens a new listener.
+   */
   getGoals(): Observable<Goal[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -64,6 +70,11 @@ export class GoalService {
     return this.firestoreService
       .subscribeToCollection<Goal>(this.userGoalsPath, this.goalQueryOptions())
       .pipe(
+        catchError(error => {
+          listenerStopped('Goals', 'goals')(error);
+          this.isLoading.set(false);
+          return EMPTY;
+        }),
         map(goals => {
           this.goals.set(goals);
           this.isLoading.set(false);
