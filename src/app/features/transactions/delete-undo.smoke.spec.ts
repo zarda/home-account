@@ -30,6 +30,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { MatDialog } from '@angular/material/dialog';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import {
   getAuth,
@@ -87,7 +88,7 @@ import { TransactionService } from '../../core/services/transaction.service';
 import { BATCH_SIZE, MAX_WINDOW, TransactionWindowService } from '../../core/services/transaction-window.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
-import { Transaction } from '../../models';
+import { Transaction, UNDO_WINDOW_SECONDS, effectiveUndoWindowMs } from '../../models';
 import { ledgerCopyPath } from '../../models/household-ledger.model';
 import {
   FakeNotice,
@@ -110,9 +111,18 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 
+  /**
+   * How long past the end of its window a case reads a delete that a dialog held: past the timer
+   * that would have ended it, with room for the delete that timer would have started to reach the
+   * emulator.
+   */
+  const PAST_THE_WINDOW_MS = 1500;
+
   let caseApp: FirebaseApp | undefined;
   let harness: RouterTestingHarness | undefined;
   let pendingDelete: PendingDeleteService | undefined;
+  /** The account bringOnline signed the case in as, whose kept deletes afterEach clears from the device. */
+  let caseAccount: string | undefined;
 
   /**
    * Polls until `predicate` holds, flushing the page between polls:
@@ -171,6 +181,19 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
   function press(target: Element, key: 'Enter' | 'End'): void {
     expect(document.activeElement).withContext(`focus, on what ${key} is pressed on`).toBe(target);
     pressKey(target, key, { legacyKeyCode: true });
+  }
+
+  /**
+   * A key or a chord pressed on whatever holds focus, as the browser delivers its keydown: it
+   * bubbles to the document's own listeners and can be cancelled. `keyCode` is the legacy code
+   * Chrome sends with it, which a dialog reads to close on Escape. Hands back the keydown, whose
+   * defaultPrevented says whether a listener claimed it.
+   */
+  function pressWhereFocused(init: Pick<KeyboardEventInit, 'key' | 'ctrlKey'>, keyCode?: number): KeyboardEvent {
+    const keydown = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+    if (keyCode !== undefined) Object.defineProperty(keydown, 'keyCode', { value: keyCode });
+    (document.activeElement ?? document.body).dispatchEvent(keydown);
+    return keydown;
   }
 
   /**
@@ -243,6 +266,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     const storage = getStorage(app);
     connectStorageEmulator(storage, '127.0.0.1', 9199);
     const uid = (await signInAnonymously(auth)).user.uid;
+    caseAccount = uid;
 
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(uid));
@@ -385,9 +409,11 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     const app = caseApp;
     const page = harness;
     const deletes = pendingDelete;
+    const account = caseAccount;
     caseApp = undefined;
     harness = undefined;
     pendingDelete = undefined;
+    caseAccount = undefined;
     try {
       // A delete a failed case left waiting is made real here, while the
       // client it writes through is still online: its window's timer must
@@ -405,6 +431,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       }
     } finally {
       if (app) await deleteApp(app).catch(() => undefined);
+      if (account) localStorage.removeItem(keptDeletesKey(account));
       await new Promise(resolve => setTimeout(resolve));
     }
     // Room for the capped flush, the rate load, the two pauses and the
@@ -774,6 +801,131 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       expect([...new Set(seen)])
         .withContext(`the header on each of the ${seen.length} frames from the row leaving through its delete's refresh`)
         .toEqual([`(${stored.length})`]);
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    'keeps the row stored while the palette covers the notice past the window',
+    async () => {
+      const { firestore, uid } = await bringOnline('delete-undo-palette-hold');
+      const windowMs = effectiveUndoWindowMs(TestBed.inject(AuthService).currentUser()?.preferences);
+      expect(windowMs)
+        .withContext("the account's window: the shortest it can choose, which the case waits out in real time")
+        .toBe(Math.min(...UNDO_WINDOW_SECONDS.filter(seconds => seconds > 0)) * 1000);
+      const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
+      const [newerId, ownId, olderId] = await seedRows(firestore, uid, [
+        { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Blue Bottle Coffee' },
+        { type: 'expense', categoryId: groceries, minutesAgo: 2, description: 'Corner Bakery' },
+        { type: 'expense', categoryId: groceries, minutesAgo: 3, description: 'Tokyo Dinner' }
+      ]);
+      const rowPath = `users/${uid}/transactions/${ownId}`;
+
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const rows = (): string => `rows ${JSON.stringify(rowIds())}`;
+      await waitFor(
+        'the three rows, newest first',
+        () => rowIds().join() === [newerId, ownId, olderId].join() && !!menuButton(ownId),
+        rows,
+        15000
+      );
+
+      await deleteByKeyboard(ownId);
+      await waitFor('the row gone, and its Undo offered', () => !rowIds().includes(ownId) && !!undoButton(), rows);
+      const windowEndsBy = Date.now() + windowMs;
+
+      const dialogs = TestBed.inject(MatDialog);
+      const open = (): string => `${dialogs.openDialogs.length} dialogs open, ${focused()}`;
+      pressWhereFocused({ key: 'k', ctrlKey: true });
+      await waitFor(
+        'the palette, opened by Ctrl+K over the notice, with focus in it',
+        () => dialogs.openDialogs.length === 1 && !!document.activeElement?.closest('app-command-palette'),
+        open
+      );
+      expect(Date.now()).withContext('the palette, open before the window would have run out').toBeLessThan(windowEndsBy);
+
+      await waitFor(
+        'the end of the window the delete was asked with, passed under the palette',
+        () => Date.now() > windowEndsBy + PAST_THE_WINDOW_MS,
+        open,
+        windowMs + PAST_THE_WINDOW_MS + 5000
+      );
+      expect(dialogs.openDialogs.length).withContext('the palette, still open past the window').toBe(1);
+      expect(undoButton()).withContext("the notice's Undo, still offered under the palette").not.toBeNull();
+      expect(await getDocumentAsOwner(rowPath))
+        .withContext('the row, still stored past the end of the window the palette covered')
+        .not.toBeNull();
+
+      pressWhereFocused({ key: 'Escape' }, 27);
+      await waitFor(
+        'the palette, closed by Escape and gone from the page',
+        () => dialogs.openDialogs.length === 0 && !document.querySelector('app-command-palette'),
+        open
+      );
+      expect(undoButton()).withContext("the notice's Undo, still offered once the palette has gone").not.toBeNull();
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored once the palette has gone').not.toBeNull();
+
+      undoButton()!.click();
+      await waitFor('the row back', () => rowIds().join() === [newerId, ownId, olderId].join(), rows);
+      await waitFor('the notice, taken down by Undo', () => !undoButton());
+      await TestBed.inject(NgZone).run(() => pendingDelete!.flush());
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, after Undo and a flush').not.toBeNull();
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    'brings the row back by Ctrl+Z pressed from the list, with no focus set by script',
+    async () => {
+      const { firestore, uid } = await bringOnline('delete-undo-ctrl-z');
+      const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
+      const [newerId, ownId, olderId] = await seedRows(firestore, uid, [
+        { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Blue Bottle Coffee' },
+        { type: 'expense', categoryId: groceries, minutesAgo: 2, description: 'Corner Bakery' },
+        { type: 'expense', categoryId: groceries, minutesAgo: 3, description: 'Tokyo Dinner' }
+      ]);
+      const rowPath = `users/${uid}/transactions/${ownId}`;
+
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const rows = (): string => `rows ${JSON.stringify(rowIds())}`;
+      await waitFor(
+        'the three rows, newest first',
+        () => rowIds().join() === [newerId, ownId, olderId].join() && !!menuButton(ownId),
+        rows,
+        15000
+      );
+
+      await deleteByKeyboard(ownId);
+      await waitFor('the row gone, and its Undo offered', () => !rowIds().includes(ownId) && !!undoButton(), rows);
+      await waitFor(
+        'focus, handed by the list to the menu button of the row now in the place of the one deleted',
+        () => document.activeElement === menuButton(olderId),
+        focused
+      );
+      await waitFor(
+        "the row's menu and the confirm, gone from the page",
+        () => !document.querySelector('.cdk-overlay-backdrop, .mat-mdc-menu-panel, mat-dialog-container')
+      );
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored while its delete waits').not.toBeNull();
+
+      const pressed = pressWhereFocused({ key: 'z', ctrlKey: true });
+      expect(pressed.defaultPrevented).withContext('Ctrl+Z, claimed by the delete it took back').toBeTrue();
+      await waitFor('the row back', () => rowIds().join() === [newerId, ownId, olderId].join(), rows);
+      await waitFor('the notice, taken down by Ctrl+Z', () => !undoButton());
+      await TestBed.inject(NgZone).run(() => pendingDelete!.flush());
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, after Ctrl+Z and a flush').not.toBeNull();
+      expect(localStorage.getItem(keptDeletesKey(uid)))
+        .withContext('the kept delete, forgotten once taken back')
+        .toBeNull();
+
+      const again = pressWhereFocused({ key: 'z', ctrlKey: true });
+      expect(again.defaultPrevented)
+        .withContext('a second Ctrl+Z, with no delete waiting, left to the browser')
+        .toBeFalse();
     },
     SPEC_TIMEOUT
   );
