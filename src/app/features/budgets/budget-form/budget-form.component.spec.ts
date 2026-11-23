@@ -784,6 +784,32 @@ describe('BudgetFormComponent', () => {
       }
     });
 
+    it("paints the currency and period values, and the value the slider's focused thumb shows, at AA on the dialog, in both themes", () => {
+      fixture.detectChanges();
+      const values = Array.from(el().querySelectorAll<HTMLElement>('.mat-mdc-select-value-text'));
+      expect(values.map(value => value.textContent?.trim()))
+        .withContext('the values an add form opens on, the category still empty')
+        .toEqual(['USD', 'Monthly']);
+      const thumb = el().querySelector<HTMLInputElement>('mat-slider input[type="range"]');
+      expect(thumb).withContext('the slider thumb').not.toBeNull();
+      const page = document.scrollingElement ?? document.documentElement;
+      const found = page.scrollTop;
+      thumb?.focus({ preventScroll: true });
+      fixture.detectChanges();
+      expect(page.scrollTop).withContext("focusing the thumb leaves Karma's page where it found it").toBe(found);
+      const shown = el().querySelector<HTMLElement>('.mdc-slider__value-indicator-text');
+      expect(shown?.textContent?.trim()).withContext('the value its bubble shows once the thumb has focus').toBe('80');
+
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          for (const value of values) {
+            expectPainted(value, '--mat-sys-on-surface', `${theme} ${value.textContent?.trim()}, a select value axe leaves undecided`);
+          }
+          expectPainted(shown, '--mat-sys-on-primary', `${theme} the slider's shown value, on its --mat-sys-primary bubble`);
+        });
+      }
+    });
+
     it('colours the actions rule with --border-primary, in both themes', () => {
       const actions = el().querySelector('mat-dialog-actions');
       for (const theme of THEMES) {
