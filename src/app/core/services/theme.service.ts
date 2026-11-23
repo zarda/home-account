@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, effect, inject } from '@angular/core';
+import { DestroyRef, Injectable, signal, computed, effect, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -40,7 +40,21 @@ export class ThemeService {
   // Whether dark mode is active
   readonly isDark = computed(() => this.effectiveTheme() === 'dark');
 
+  /**
+   * Puts back the two theme classes `<html>` carried when the service was
+   * built, once its injector goes. The app's root injector lasts as long as
+   * the page, so in the app this never runs; in a test bed that tears its
+   * module down after each spec, the classes the service stamped go with it.
+   * A service built while a spec held a class on `<html>` for the moment finds
+   * that class, and puts it back.
+   */
   constructor() {
+    const root = this.document.documentElement;
+    for (const name of ['light-theme', 'dark-theme']) {
+      const found = root.classList.contains(name);
+      inject(DestroyRef).onDestroy(() => root.classList.toggle(name, found));
+    }
+
     // Initialize system preference detection
     this.initSystemPreferenceListener();
 

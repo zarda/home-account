@@ -798,14 +798,33 @@ describe('the axe harness', () => {
 
   describe('either scheme', () => {
     const root = document.documentElement;
+    /** The theme classes <html> carried as the running case started, which this describe clears for the case. */
+    let found = { light: false, dark: false };
+
+    /**
+     * Tears the case's module down, then puts back the theme classes the case
+     * found. A ThemeService the case built puts back, as its injector goes,
+     * the classes it found: none, since this describe cleared them. TestBed's
+     * own teardown runs after every afterEach of this describe, so without
+     * the reset here it would clear them again. The classes go back even when
+     * a fixture's teardown throws, so a case that fails there still leaves the
+     * page as it found it.
+     */
+    function putBackTheClassesFound(): void {
+      try {
+        TestBed.resetTestingModule();
+      } finally {
+        root.classList.toggle('light-theme', found.light);
+        root.classList.toggle('dark-theme', found.dark);
+      }
+    }
 
     beforeEach(() => {
+      found = { light: root.classList.contains('light-theme'), dark: root.classList.contains('dark-theme') };
       root.classList.remove('light-theme', 'dark-theme');
     });
 
-    afterEach(() => {
-      root.classList.remove('light-theme', 'dark-theme');
-    });
+    afterEach(putBackTheClassesFound);
 
     function renderDarkOnly(): { theme: ThemeService; host: Element } {
       TestBed.configureTestingModule({ imports: [DarkOnlyFixtureComponent] });
