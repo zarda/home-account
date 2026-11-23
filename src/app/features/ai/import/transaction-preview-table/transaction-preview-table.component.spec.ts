@@ -43,6 +43,7 @@ import {
   runAxe,
   settleAnimations,
   summarizeViolations,
+  tokenValue,
   withScheme,
   withTheme,
   provideNoMotion,
@@ -6149,19 +6150,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   // or flagged card has to paint a surface the stylesheet declares, not a
   // tint of whatever happens to be under it.
   describe('the card\'s surface', () => {
-    /** What `background-color: var(token)` computes to under the theme on <html> now. */
-    function surface(token: string): string {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = `var(${token})`;
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    }
-
     /** A computed colour as the whole channels it is painted in. */
     function rounded(computed: string): Rgb {
       const [r, g, b] = channels(computed).rgb;
@@ -6185,10 +6173,10 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
             settleAnimations(document);
             expect(getComputedStyle(card(id)).backgroundColor)
               .withContext(`${theme} ${id} card's own fill`)
-              .toBe(surface(token));
+              .toBe(tokenValue(token, 'background-color'));
             expect(paintedBackground(card(id)))
               .withContext(`${theme} ${id} card as painted`)
-              .toEqual(rounded(surface(token)));
+              .toEqual(rounded(tokenValue(token, 'background-color')));
           }
         });
       }

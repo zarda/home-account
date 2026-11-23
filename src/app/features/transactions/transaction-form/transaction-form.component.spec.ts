@@ -3466,11 +3466,7 @@ describe('TransactionFormComponent, through its own template', () => {
 
     const icons = Array.from(openCategoryPanel().querySelectorAll<HTMLElement>('mat-option mat-icon'));
     expect(icons.length).toBe(1);
-    const probe = document.createElement('span');
-    probe.style.fontSize = 'var(--text-xl)';
-    document.body.appendChild(probe);
-    const expected = getComputedStyle(probe).fontSize;
-    probe.remove();
+    const expected = tokenValue('--text-xl', 'font-size');
     const style = getComputedStyle(icons[0]);
     expect(style.fontSize).toBe(expected);
     expect(style.width).toBe(expected);

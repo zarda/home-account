@@ -17,6 +17,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  tokenValue,
   withScheme,
   provideNoMotion,
 } from '../../../../core/services/testing';
@@ -76,18 +77,6 @@ describe('SplitPartsComponent', () => {
     rows()[index].querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
     fixture.detectChanges();
     flush();
-  }
-
-  /** What `font-size: var(token)` computes to. */
-  function tokenSize(token: string): string {
-    const probe = document.createElement('span');
-    probe.style.fontSize = `var(${token})`;
-    document.body.appendChild(probe);
-    try {
-      return getComputedStyle(probe).fontSize;
-    } finally {
-      probe.remove();
-    }
   }
 
   function render(): void {
@@ -195,7 +184,7 @@ describe('SplitPartsComponent', () => {
       expect(icons.length).toBe(2);
       for (const icon of icons) {
         const style = getComputedStyle(icon);
-        expect(style.fontSize).toBe(tokenSize('--text-xl'));
+        expect(style.fontSize).toBe(tokenValue('--text-xl', 'font-size'));
         expect(style.width).toBe(style.fontSize);
         expect(style.height).toBe(style.fontSize);
       }

@@ -7,6 +7,7 @@ import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
   channels,
+  computedAs,
   expectPainted,
   hoverValue,
   paintedBackground,
@@ -373,18 +374,6 @@ describe('CategoryFormDialogComponent', () => {
       }
     });
 
-    /** `color` as the browser computes a background in it. */
-    function computedFill(color: string): string {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = color;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    }
-
     // The check sits on the colour its swatch offers, which no theme changes.
     it('draws the check on each chosen swatch at AA or better on the colour it offers, in both themes', () => {
       const swatches = Array.from(el().querySelectorAll('.color-btn')) as HTMLElement[];
@@ -403,7 +392,7 @@ describe('CategoryFormDialogComponent', () => {
             fixture.detectChanges();
             expect(paintedBackground(check))
               .withContext(`${scheme} ${color} swatch fill`)
-              .toEqual(rounded(computedFill(color)));
+              .toEqual(rounded(computedAs(color, 'background-color')));
             expect(ratio(paintedColor(check), paintedBackground(check)))
               .withContext(`${scheme} ${color} check on its swatch`)
               .toBeGreaterThanOrEqual(4.5);

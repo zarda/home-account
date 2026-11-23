@@ -510,15 +510,8 @@ describe('GoalProgressCardComponent, through its own template', () => {
     const icon = el().querySelector<HTMLElement>('.kind-icon')!;
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--mat-sys-primary)';
-        document.body.appendChild(probe);
-        try {
-          settleAnimations(document);
-          expect(getComputedStyle(icon).color).withContext(theme).toBe(getComputedStyle(probe).color);
-        } finally {
-          probe.remove();
-        }
+        const primary = tokenValue('--mat-sys-primary');
+        expect(getComputedStyle(icon).color).withContext(theme).toBe(primary);
         expect(ratio(paintedColor(icon), paintedBackground(icon)))
           .withContext(`${theme} on the card`)
           .toBeGreaterThanOrEqual(3);

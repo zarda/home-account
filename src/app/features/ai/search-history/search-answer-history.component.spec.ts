@@ -26,7 +26,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
-  settleAnimations,
+  tokenValue,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -484,12 +484,7 @@ describe('SearchAnswerHistoryComponent', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--text-muted)';
-        document.body.appendChild(probe);
-        settleAnimations(document);
-        const muted = getComputedStyle(probe).color;
-        probe.remove();
+        const muted = tokenValue('--text-muted');
 
         for (const [row, where] of [[open, 'open'], [closed, 'closed']] as const) {
           const meta = row.querySelector('.history-meta') as HTMLElement;

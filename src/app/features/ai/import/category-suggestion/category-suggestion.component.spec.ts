@@ -17,6 +17,7 @@ import {
   paintedColor,
   ratio,
   settleAnimations,
+  tokenValue,
   withScheme,
   withTheme,
   provideNoMotion,
@@ -571,18 +572,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     ] as const;
     const cards = ['--surface-background', '--surface-review-selected', '--surface-review-duplicate'];
 
-    /** What `background-color: var(token)` computes to under the theme on <html> now. */
-    const fill = (token: string) => {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = `var(${token})`;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    };
-
     for (const [confidence, level, token] of levels) {
       fixture.componentRef.setInput('confidence', confidence);
       fixture.detectChanges();
@@ -592,7 +581,7 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
             settleAnimations(document);
-            expect(getComputedStyle(dot()).backgroundColor).withContext(`${theme} ${level}`).toBe(fill(token));
+            expect(getComputedStyle(dot()).backgroundColor).withContext(`${theme} ${level}`).toBe(tokenValue(token, 'background-color'));
             expect(ratio(paintedBackground(dot()), paintedBackground(dot().parentElement!)))
               .withContext(`${theme} ${level} dot on ${card}`)
               .toBeGreaterThanOrEqual(3);
@@ -640,19 +629,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    /** What `background-color: var(token)` computes to under the theme on <html> now. */
-    function surface(token: string): string {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = `var(${token})`;
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    }
-
     /** A computed colour as the whole channels it is painted in. */
     function rounded(computed: string): Rgb {
       const [r, g, b] = channels(computed).rgb;
@@ -680,10 +656,10 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
           settleAnimations(document);
           expect(getComputedStyle(current!).backgroundColor)
             .withContext(`${theme} the item's own fill`)
-            .toBe(surface('--surface-menu-current'));
+            .toBe(tokenValue('--surface-menu-current', 'background-color'));
           expect(paintedBackground(current!))
             .withContext(`${theme} the item as painted`)
-            .toEqual(rounded(surface('--surface-menu-current')));
+            .toEqual(rounded(tokenValue('--surface-menu-current', 'background-color')));
         });
       }
     });

@@ -19,6 +19,7 @@ import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  computedAs,
   headingOutline,
   holdsShownWords,
   hoverValue,
@@ -571,18 +572,6 @@ describe('SpendingChartComponent', () => {
     // The progress bar is not measured: it is a graphic filled with the
     // category's own colour, beside the share printed as text.
     describe('colours', () => {
-      /** `value` as the browser computes a background colour. */
-      function computedBackground(value: string): string {
-        const probe = document.createElement('span');
-        probe.style.backgroundColor = value;
-        document.body.appendChild(probe);
-        try {
-          return getComputedStyle(probe).backgroundColor;
-        } finally {
-          probe.remove();
-        }
-      }
-
       /**
        * Every colour a legend tile can be filled with: the seeded categories',
        * the fifteen a category can be given and the grey a missing one falls
@@ -634,7 +623,7 @@ describe('SpendingChartComponent', () => {
                 const label = `${scheme} ${fills[i]}`;
                 expect(getComputedStyle(tile).backgroundColor)
                   .withContext(`${label} tile filled as its slice`)
-                  .toBe(computedBackground(fills[i]));
+                  .toBe(computedAs(fills[i], 'background-color'));
                 const glyph = tile.querySelector('mat-icon') as HTMLElement;
                 expect(ratio(paintedColor(glyph), paintedBackground(glyph)))
                   .withContext(`${label} glyph on its tile`)

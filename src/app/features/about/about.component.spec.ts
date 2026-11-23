@@ -18,6 +18,7 @@ import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  computedAs,
   echoTranslation,
   expectEachContrastScored,
   expectPainted,
@@ -475,19 +476,6 @@ describe('AboutComponent', () => {
 
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
-
-    /** What `<property>: <value>` computes to under the theme on <html> now. */
-    function computedAs(value: string, property = 'color'): string {
-      const probe = document.createElement('span');
-      probe.style.setProperty(property, value);
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).getPropertyValue(property);
-      } finally {
-        probe.remove();
-      }
-    }
 
     function renderDonateCard(): HTMLElement {
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);

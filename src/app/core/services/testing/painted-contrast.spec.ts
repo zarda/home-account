@@ -4,6 +4,7 @@ import { Rgb, contrastRatio } from '../../utils/color-contrast.utils';
 import {
   PALETTES,
   channels,
+  computedAs,
   expectPainted,
   expectToken,
   hoverValue,
@@ -461,6 +462,53 @@ describe('painted-contrast', () => {
             .not.toBe(rest);
           expectToken(edge, '--border-primary', `${theme} edge`, 'border-top-color');
           expect(edge.getAnimations().length).withContext(`${theme}: the transition, once the edge is read`).toBe(0);
+        });
+      }
+    });
+
+    it('computedAs reads a raw colour as the browser computes it, once motion settles', () => {
+      const mix = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
+      const body = document.body;
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const edge = box(`border-top: 2px solid ${mix}`);
+          const read = computedAs(mix, 'border-top-color');
+          expect(read).withContext(`${theme}: a mix with transparent, kept in its own space`).toMatch(/^color\(srgb /);
+          expect(read).withContext(`${theme}: the mix, as an edge drawn in it computes`).toBe(getComputedStyle(edge).borderTopColor);
+
+          body.style.setProperty('transition', 'color 60s linear');
+          try {
+            expect(getComputedStyle(body).color).withContext(`${theme}: the page's colour before it moves`).not.toBe('rgb(255, 0, 0)');
+            body.style.setProperty('color', '#ff0000');
+            expect(body.getAnimations().length).withContext(`${theme}: the page's colour is in transition`).toBe(1);
+            expect(getComputedStyle(body).color)
+              .withContext(`${theme}: a plain read of the page's colour, caught mid-transition`)
+              .not.toBe('rgb(255, 0, 0)');
+            expect(computedAs('currentcolor'))
+              .withContext(`${theme}: the colour a probe takes from the page, once the page's transition has settled`)
+              .toBe('rgb(255, 0, 0)');
+          } finally {
+            body.style.removeProperty('transition');
+            body.style.removeProperty('color');
+          }
+        });
+      }
+    });
+
+    it('tokenValue reads a background and a size through computedAs', () => {
+      const fill = box('background-color: var(--surface-card)');
+      const words = box('font-size: var(--text-lg)');
+      words.textContent = 'Words';
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const background = tokenValue('--surface-card', 'background-color');
+          expect(background)
+            .withContext(`${theme}: a background, as computedAs reads var() of it`)
+            .toBe(computedAs('var(--surface-card)', 'background-color'));
+          expect(background).withContext(`${theme}: a background, as a box filled with it computes`).toBe(getComputedStyle(fill).backgroundColor);
+          const size = tokenValue('--text-lg', 'font-size');
+          expect(size).withContext(`${theme}: a size, as computedAs reads var() of it`).toBe(computedAs('var(--text-lg)', 'font-size'));
+          expect(size).withContext(`${theme}: a size, as words set in it compute`).toBe(getComputedStyle(words).fontSize);
         });
       }
     });

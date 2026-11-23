@@ -29,6 +29,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  tokenValue,
   withScheme,
   provideNoMotion,
 } from '../../../../core/services/testing';
@@ -259,11 +260,7 @@ describe('HouseholdBudgetDialogComponent', () => {
     it('sizes each option icon at --text-lg, a square of it', () => {
       // A pin: `mat-option > mat-icon` keeps the size the icon had inside its old wrapper.
       openPanel();
-      const probe = document.createElement('span');
-      probe.style.fontSize = 'var(--text-lg)';
-      document.body.appendChild(probe);
-      const expected = getComputedStyle(probe).fontSize;
-      probe.remove();
+      const expected = tokenValue('--text-lg', 'font-size');
 
       const icons = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option mat-icon'));
       expect(icons.length).toBe(EXPENSE_IDS.length);

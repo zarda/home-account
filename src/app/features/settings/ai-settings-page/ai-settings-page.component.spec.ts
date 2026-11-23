@@ -18,6 +18,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   accessibleName,
   catalogTranslator,
+  computedAs,
   headingOutline,
   holdsShownWords,
   provideNoMotion,
@@ -1327,19 +1328,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('colours, as painted', () => {
-    /** What `box-shadow: <value>` computes to under the theme on <html> now. */
-    function shadowOf(value: string): string {
-      const probe = document.createElement('div');
-      probe.style.boxShadow = value;
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).boxShadow;
-      } finally {
-        probe.remove();
-      }
-    }
-
     it("rings a configured provider card in --mat-sys-primary, and in dark lifts it with the theme's --shadow-md", () => {
       cloudLLMProviderMock.isProviderAvailable.and.callFake(provider => provider === 'gemini');
       const configured = TestBed.createComponent(AiSettingsPageComponent);
@@ -1351,13 +1339,13 @@ describe('AiSettingsPageComponent', () => {
         settleAnimations(document);
         expect(getComputedStyle(card).boxShadow)
           .withContext('light')
-          .toBe(shadowOf('0 0 0 1px var(--mat-sys-primary)'));
+          .toBe(computedAs('0 0 0 1px var(--mat-sys-primary)', 'box-shadow'));
       });
       withTheme('dark', () => {
         settleAnimations(document);
         expect(getComputedStyle(card).boxShadow)
           .withContext('dark')
-          .toBe(shadowOf('0 0 0 1px var(--mat-sys-primary), var(--shadow-md)'));
+          .toBe(computedAs('0 0 0 1px var(--mat-sys-primary), var(--shadow-md)', 'box-shadow'));
       });
     });
   });

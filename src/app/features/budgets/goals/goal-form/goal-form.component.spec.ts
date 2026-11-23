@@ -19,6 +19,7 @@ import {
   provideNoMotion,
   ratio,
   settleAnimations,
+  tokenValue,
   withTheme,
 } from '../../../../core/services/testing';
 
@@ -469,22 +470,15 @@ describe('GoalFormComponent, through its own template', () => {
       (p.textContent ?? '').includes('goal.currencyLocked')
     ) as HTMLElement;
     expect(note).toBeDefined();
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--text-muted)';
-    document.body.appendChild(probe);
 
-    try {
-      for (const theme of ['light', 'dark'] as const) {
-        withTheme(theme, () => {
-          settleAnimations(document);
-          expect(getComputedStyle(note).color).withContext(theme).toBe(getComputedStyle(probe).color);
-          expect(ratio(paintedColor(note), paintedBackground(note)))
-            .withContext(`${theme} note on the dialog`)
-            .toBeGreaterThanOrEqual(4.5);
-        });
-      }
-    } finally {
-      probe.remove();
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        expect(getComputedStyle(note).color).withContext(theme).toBe(tokenValue('--text-muted'));
+        expect(ratio(paintedColor(note), paintedBackground(note)))
+          .withContext(`${theme} note on the dialog`)
+          .toBeGreaterThanOrEqual(4.5);
+      });
     }
   });
 

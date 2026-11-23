@@ -2,6 +2,7 @@ import { provideRouter } from '@angular/router';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import {
   catalogTranslator,
+  computedAs,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
@@ -1529,19 +1530,6 @@ describe('DataManagementComponent, through its own template', () => {
 
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
-
-    /** What `<property>: <value>` computes to under the theme on <html> now. */
-    function computedAs(value: string, property = 'color'): string {
-      const probe = document.createElement('span');
-      probe.style.setProperty(property, value);
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).getPropertyValue(property);
-      } finally {
-        probe.remove();
-      }
-    }
 
     /** Runs `fn` with `value` laid inline on `node` as `property`, then takes it off again. */
     function withInline(node: HTMLElement, property: string, value: string, fn: () => void): void {

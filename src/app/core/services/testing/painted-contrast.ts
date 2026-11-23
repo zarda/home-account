@@ -193,12 +193,16 @@ function thenRestore<T>(fn: () => T, restore: () => void): T {
 }
 
 /**
- * What `<property>: var(token)` computes to under the palette on <html> now,
- * read off a probe on the body once motion has settled.
+ * What `<property>: <value>` computes to under the palette on <html> now,
+ * read off a probe on the body once motion has settled: a raw colour as the
+ * browser computes it (a `color-mix()` with `transparent` stays in its own
+ * space), a gradient, or a size. A value taken from the page, such as
+ * `currentcolor`, reads what the page rests on, not a colour it passes
+ * through.
  */
-export function tokenValue(token: string, property = 'color'): string {
+export function computedAs(value: string, property = 'color'): string {
   const probe = document.createElement('span');
-  probe.style.setProperty(property, `var(${token})`);
+  probe.style.setProperty(property, value);
   document.body.appendChild(probe);
   try {
     settleAnimations(document);
@@ -206,6 +210,14 @@ export function tokenValue(token: string, property = 'color'): string {
   } finally {
     probe.remove();
   }
+}
+
+/**
+ * What `<property>: var(token)` computes to under the palette on <html> now,
+ * read off a probe on the body once motion has settled.
+ */
+export function tokenValue(token: string, property = 'color'): string {
+  return computedAs(`var(${token})`, property);
 }
 
 /** Throws unless the page draws `node`: rendered, not hidden, and of some size. */

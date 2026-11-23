@@ -22,6 +22,7 @@ import { BudgetFormComponent } from './budget-form/budget-form.component';
 import { Budget } from '../../models';
 import {
   channels,
+  computedAs,
   createBudget,
   createCategory,
   createTranslationStub,
@@ -31,6 +32,7 @@ import {
   provideNoMotion,
   ratio,
   settleAnimations,
+  tokenValue,
   withTheme,
 } from '../../core/services/testing';
 
@@ -416,26 +418,14 @@ describe('BudgetsComponent, through its own template', () => {
     render();
     const badge = el().querySelector<HTMLElement>('.tab-badge')!;
 
-    /** What `prop: value` computes to under the theme on <html> now. */
-    const computed = (value: string, prop: 'color' | 'backgroundColor') => {
-      const probe = document.createElement('span');
-      probe.style[prop] = value;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe)[prop];
-      } finally {
-        probe.remove();
-      }
-    };
-
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
         settleAnimations(document);
         const painted = getComputedStyle(badge);
-        expect(painted.color).withContext(`${theme} count`).toBe(computed('var(--color-primary-text)', 'color'));
+        expect(painted.color).withContext(`${theme} count`).toBe(tokenValue('--color-primary-text'));
         expect(painted.backgroundColor)
           .withContext(`${theme} tint`)
-          .toBe(computed('color-mix(in srgb, var(--color-primary) 16%, var(--surface-background))', 'backgroundColor'));
+          .toBe(computedAs('color-mix(in srgb, var(--color-primary) 16%, var(--surface-background))', 'background-color'));
         expect(channels(painted.backgroundColor).alpha).withContext(`${theme} tint is opaque`).toBe(1);
         expect(ratio(paintedBackground(badge), paintedBackground(badge.parentElement!)))
           .withContext(`${theme} pill against the strip behind it`)

@@ -694,11 +694,7 @@ describe('BudgetFormComponent', () => {
 
         const icons = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option mat-icon'));
         expect(icons.length).toBe(2);
-        const probe = document.createElement('span');
-        probe.style.fontSize = 'var(--text-lg)';
-        document.body.appendChild(probe);
-        const expected = getComputedStyle(probe).fontSize;
-        probe.remove();
+        const expected = tokenValue('--text-lg', 'font-size');
         for (const icon of icons) {
           const style = getComputedStyle(icon);
           expect(style.fontSize).toBe(expected);
