@@ -10,6 +10,9 @@ import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   AUDIT_SCHEMES,
+  PALETTES,
+  expectPainted,
+  inPalette,
   provideNoMotion,
   runAxe,
   summarizeViolations,
@@ -433,6 +436,20 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
   const rows = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.palette-item'));
   const searchInput = () => el().querySelector('input') as HTMLInputElement;
 
+  /**
+   * The words `node` holds itself, outside its children. axe reads contrast
+   * off an element's own words and never applies it where those are
+   * punctuation alone: the '?' key, the '+' in a chord and the '/' between
+   * two chords. It leaves the '⌘' key undecided (nonBmp). Each is read as
+   * painted instead.
+   */
+  const ownText = (node: Element) =>
+    Array.from(node.childNodes)
+      .filter(child => child.nodeType === Node.TEXT_NODE)
+      .map(child => child.textContent)
+      .join('')
+      .trim();
+
   function type(text: string): void {
     searchInput().value = text;
     searchInput().dispatchEvent(new Event('input'));
@@ -614,6 +631,26 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
         expect(summarizeViolations(await runAxe(el())))
           .withContext(`${scheme} scheme`)
           .toEqual([]);
+      });
+    }
+  });
+
+  it('paints every key, and the + and / between keys, at AA, in the four palettes', async () => {
+    await create({ section: 'shortcuts' });
+    el().style.display = 'block';
+    el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+    const keys = Array.from(section()!.querySelectorAll('kbd'));
+    const ors = Array.from(section()!.querySelectorAll('.shortcut-or'));
+    const joined = Array.from(section()!.querySelectorAll('.shortcut-chord')).filter(chord => ownText(chord) === '+');
+    expect(keys.map(key => key.textContent)).withContext('the keys').toEqual(['n', 'Ctrl', 'K', '⌘', 'K', '?', 'Ctrl', 'Z', '⌘', 'Z']);
+    expect(ors.map(ownText)).withContext("the '/' between two chords").toEqual(['/', '/']);
+    expect(joined.map(chord => chord.textContent)).withContext("the chords joined by '+'").toEqual(['Ctrl+K', 'Ctrl+Z']);
+
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => {
+        for (const key of keys) expectPainted(key, '--text-primary', `${name}: key ${key.textContent}`);
+        for (const or of ors) expectPainted(or, '--text-secondary', `${name}: '/' after ${or.previousElementSibling?.textContent}`);
+        for (const chord of joined) expectPainted(chord, '--text-secondary', `${name}: '+' of ${chord.textContent}`);
       });
     }
   });
