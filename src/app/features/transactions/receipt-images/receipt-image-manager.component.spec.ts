@@ -23,6 +23,7 @@ import {
   createTransaction,
   createTranslationStub,
   createLocaleFormatStub,
+  expectPainted,
   paintedBackground,
   paintedColor,
   ratio,
@@ -656,13 +657,8 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const [name, icon] of icons) {
-            expect(icon).withContext(name).toBeTruthy();
-            expect(getComputedStyle(icon).color).withContext(`${theme} ${name}`).toBe(tokenValue('--color-error-text'));
-            expect(ratio(paintedColor(icon), paintedBackground(icon)))
-              .withContext(`${theme} ${name} on the dialog`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(icon, '--color-error-text', `${theme} ${name}`);
           }
         });
       }

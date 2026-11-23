@@ -39,7 +39,9 @@ import {
   createTranslationStub,
   createUser,
   echoTranslation,
+  expectPainted,
   expectTapsWithin,
+  expectToken,
   headingOutline,
   holdsShownWords,
   hoverValue,
@@ -3994,12 +3996,8 @@ describe('TransactionListComponent colours', () => {
 
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          const expected = tokenValue('--color-error-text');
-          expect(getComputedStyle(label).color).withContext(`${theme} label`).toBe(expected);
-          expect(getComputedStyle(icon).color).withContext(`${theme} icon`).toBe(expected);
-          expect(ratio(paintedColor(label), paintedBackground(label)))
-            .withContext(`${theme} label on the menu`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(label, '--color-error-text', `${theme} label`);
+          expectToken(icon, '--color-error-text', `${theme} icon`);
         });
       }
     });
@@ -4057,12 +4055,7 @@ describe('TransactionListComponent colours', () => {
       withTheme(theme, () => {
         settleAnimations(document);
         for (const [label, selector, token] of lines) {
-          const el = host.querySelector(selector) as HTMLElement;
-          expect(el).withContext(label).toBeTruthy();
-          expect(getComputedStyle(el).color).withContext(`${theme} ${label}`).toBe(tokenValue(token));
-          expect(ratio(paintedColor(el), paintedBackground(el)))
-            .withContext(`${theme} ${label} on the table`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(host.querySelector(selector), token, `${theme} ${label}`);
         }
         const border = tokenValue('--border-primary');
         for (const [label, selector] of rules) {
@@ -4082,11 +4075,7 @@ describe('TransactionListComponent colours', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        settleAnimations(document);
-        expect(getComputedStyle(line).color).withContext(theme).toBe(tokenValue('--text-muted'));
-        expect(ratio(paintedColor(line), paintedBackground(line)))
-          .withContext(`${theme} on the page`)
-          .toBeGreaterThanOrEqual(4.5);
+        expectPainted(line, '--text-muted', `${theme} failed-load line`);
       });
     }
   });

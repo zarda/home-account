@@ -24,6 +24,7 @@ import {
   chooseOption,
   contentWidthPx,
   eachOptionState,
+  expectPainted,
   expectToken,
   iconBox,
   iconSquare,
@@ -738,12 +739,8 @@ describe('BudgetFormComponent', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const [name, node, token] of lines) {
-            expect(getComputedStyle(node).color).withContext(`${theme} ${name}`).toBe(tokenValue(token));
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} on the dialog`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(node, token, `${theme} ${name}`);
           }
         });
       }

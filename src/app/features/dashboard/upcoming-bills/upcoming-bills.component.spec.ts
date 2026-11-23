@@ -27,6 +27,7 @@ import {
   accessibleName,
   catalogTranslator,
   expectOneRule,
+  expectPainted,
   headingOutline,
   holdsShownWords,
   hoverValue,
@@ -600,11 +601,8 @@ describe('UpcomingBillsComponent', () => {
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           try {
-            expect(ratio(paintedColor(link), paintedBackground(link)))
-              .withContext(`${theme} link at rest on the card`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(link, '--color-accent', `${theme} link at rest`);
             const rest = getComputedStyle(link).color;
-            expect(rest).withContext(`${theme} link at rest`).toBe(tokenValue('--color-accent'));
 
             link.style.color = hoverValue(link, '.view-all-link', 'color');
             expect(ratio(paintedColor(link), paintedBackground(link)))

@@ -12,6 +12,7 @@ import { LocaleFormatService } from '../../../../core/services/locale-format.ser
 import {
   createLocaleFormatStub,
   createTranslationStub,
+  expectPainted,
   paintedBackground,
   paintedColor,
   provideNoMotion,
@@ -335,11 +336,7 @@ describe('DuplicateWarningComponent, through its own template', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const warningText = tokenValue('--color-warning-text');
-        expect(getComputedStyle(icon).color).withContext(`${theme} header icon`).toBe(warningText);
-        expect(ratio(paintedColor(icon), paintedBackground(icon)))
-          .withContext(`${theme} header icon on the panel`)
-          .toBeGreaterThanOrEqual(3);
+        expectPainted(icon, '--color-warning-text', `${theme} header icon`, 3);
       });
     }
   });

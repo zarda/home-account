@@ -70,6 +70,7 @@ import {
   createTranslationStub,
   eachOptionState,
   echoKey,
+  expectPainted,
   expectTapsWithin,
   expectToken,
   holdsShownWords,
@@ -4561,13 +4562,11 @@ describe('TransactionFormComponent, through its own template', () => {
           expect(getComputedStyle(chip).backgroundColor)
             .withContext(`${theme} chip at rest`)
             .toBe(tokenValue('--surface-suggestion', 'background-color'));
-          expect(getComputedStyle(icon).color).withContext(`${theme} AI icon`).toBe(tokenValue('--color-primary-text'));
-          expect(getComputedStyle(offer).color).withContext(`${theme} offer`).toBe(tokenValue('--text-secondary'));
-          for (const [label, node] of lines) {
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${label} at rest`)
-              .toBeGreaterThanOrEqual(4.5);
-          }
+          expectPainted(offer, '--text-secondary', `${theme} offer at rest`);
+          expectPainted(icon, '--color-primary-text', `${theme} AI icon at rest`);
+          expect(ratio(paintedColor(reason), paintedBackground(reason)))
+            .withContext(`${theme} reason at rest`)
+            .toBeGreaterThanOrEqual(4.5);
 
           // A plain button: no state layer lies over it, so its own fill is
           // all a pointer over it shows.
@@ -4607,13 +4606,8 @@ describe('TransactionFormComponent, through its own template', () => {
             .toBe(tokenValue('--surface-subtle', 'background-color'));
           expect(rest.borderTopStyle).withContext(`${theme} edge is dashed`).toBe('dashed');
           expect(rest.borderTopColor).withContext(`${theme} edge at rest`).toBe(tokenValue('--border-strong'));
-          expect(getComputedStyle(label).color).withContext(`${theme} label`).toBe(tokenValue('--text-secondary'));
-          expect(getComputedStyle(icon).color).withContext(`${theme} icon`).toBe(tokenValue('--text-muted'));
-          for (const [name, node] of parts) {
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} at rest`)
-              .toBeGreaterThanOrEqual(4.5);
-          }
+          expectPainted(label, '--text-secondary', `${theme} label at rest`);
+          expectPainted(icon, '--text-muted', `${theme} icon at rest`);
           const restFill = paintedBackground(button);
 
           const edge = hoverValue(button, '.scan-receipt-btn', 'border-color');
@@ -4671,11 +4665,7 @@ describe('TransactionFormComponent, through its own template', () => {
         withTheme(theme, () => {
           settleAnimations(document);
           for (const [name, node, token] of painted) {
-            expect(node).withContext(name).toBeTruthy();
-            expect(getComputedStyle(node).color).withContext(`${theme} ${name}`).toBe(tokenValue(token));
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} at AA`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(node, token, `${theme} ${name}`);
           }
           for (const [name, node, style, token] of edges) {
             const drawn = getComputedStyle(node);
@@ -4728,17 +4718,11 @@ describe('TransactionFormComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const flag of flags) {
             // The type flag stands in the checked segment, which names it, and
             // is painted on that segment's fill rather than on the dialog.
             const field = flag.closest('mat-button-toggle') ? 'type' : flag.getAttribute('aria-label');
-            expect(getComputedStyle(flag).color)
-              .withContext(`${theme} ${field}`)
-              .toBe(tokenValue('--color-warning-text'));
-            expect(ratio(paintedColor(flag), paintedBackground(flag)))
-              .withContext(`${theme} ${field} on its ground`)
-              .toBeGreaterThanOrEqual(3);
+            expectPainted(flag, '--color-warning-text', `${theme} ${field}`, 3);
           }
         });
       }
@@ -4753,11 +4737,7 @@ describe('TransactionFormComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
-          expect(getComputedStyle(icon).color).withContext(theme).toBe(tokenValue('--color-error-text'));
-          expect(ratio(paintedColor(icon), paintedBackground(icon)))
-            .withContext(`${theme} on the dialog`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(icon, '--color-error-text', `${theme} remove action`);
         });
       }
     });
