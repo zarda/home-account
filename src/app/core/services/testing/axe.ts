@@ -360,6 +360,25 @@ export function holdsShownWords(name: string, shown: string, locale: SupportedLo
   return false;
 }
 
+/**
+ * Each run of words `control` shows, as a voice user sees them (WCAG 2.5.3):
+ * its text nodes in document order, each on its own with its white space read
+ * as one space, past a mat-icon's ligature and whatever an aria-hidden element
+ * holds, which nobody reads as words. A node of white space alone is no run.
+ * A name built in TypeScript is read by no gate, so a spec holds each run in
+ * the control's name on its own, through {@link holdsShownWords}.
+ */
+export function shownRuns(control: Element): string[] {
+  const runs: string[] = [];
+  const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
+    const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (run) runs.push(run);
+  }
+  return runs;
+}
+
 /** A letter or a digit, in any script. */
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 /** A script written without spaces between its words. */

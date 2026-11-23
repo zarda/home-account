@@ -22,6 +22,7 @@ import {
   holdsShownWords,
   pageHeadingsOutOfOrder,
   runAxe,
+  shownRuns,
   standOnThePage,
   summarizeViolations,
   unexpectedViolations,
@@ -970,6 +971,27 @@ describe('the axe harness', () => {
       expect(holdsShownWords('新增目標', '目標', 'tc')).withContext('tc, beside Han').toBeTrue();
       expect(() => holdsShownWords('Receipt image 1 of 2 for Cafe', ' ', 'en'))
         .withContext('a control that shows no words').toThrowError(/shows no words/);
+    });
+
+    it("reads a control's shown runs as the preview table's, the legend's and the type toggle's own walkers did: each text node apart, its white space one space, past a mat-icon's ligature and whatever an aria-hidden element holds", () => {
+      const node = render(`
+        <button id="legend" type="button">
+          <mat-icon>restaurant</mat-icon>
+          <span>  Food
+            and   drink </span>
+          <span aria-hidden="true">·</span>
+          <span><b>$500.00</b>, <i>50%</i></span>
+          <span aria-hidden="true"><em>hidden deep</em></span>
+          <mat-icon><span>nested ligature</span></mat-icon>
+          Edit
+        </button>
+        <button id="glyph" type="button"><mat-icon>close</mat-icon> <span aria-hidden="true">×</span></button>
+      `);
+
+      expect(shownRuns(node('legend')))
+        .withContext('every run outside a mat-icon and aria-hidden, in document order')
+        .toEqual(['Food and drink', '$500.00', ',', '50%', 'Edit']);
+      expect(shownRuns(node('glyph'))).withContext('a control that shows only a glyph').toEqual([]);
     });
 
     it('refuses to read a name while a pass is still running, and leaves the pass whole', async () => {

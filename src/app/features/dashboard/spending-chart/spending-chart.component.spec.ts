@@ -27,6 +27,7 @@ import {
   paintedColor,
   provideNoMotion,
   ratio,
+  shownRuns,
   textLines,
   tokenValue,
   withScheme,
@@ -505,24 +506,6 @@ describe('SpendingChartComponent', () => {
         'dashboard.viewCategoryTransactions, $500.00, 50%'
       );
     });
-
-    /**
-     * Each run of words a legend button shows, as a voice user sees them
-     * (WCAG 2.5.3): its text nodes, past a mat-icon's ligature and what an
-     * aria-hidden element holds. The name is built in TypeScript, where no
-     * gate reads it, so each run is held in it on its own: the category's
-     * name, the amount and the share.
-     */
-    function shownRuns(control: Element): string[] {
-      const runs: string[] = [];
-      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
-        const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (run) runs.push(run);
-      }
-      return runs;
-    }
 
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names each legend button by every run it shows, the category, the amount and the share, each held on its own, in ${l}`, () => {

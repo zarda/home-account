@@ -81,6 +81,7 @@ import {
   placeholderWidthPx,
   ratio,
   settleAnimations,
+  shownRuns,
   tokenValue,
   withScheme,
   withTheme,
@@ -3620,23 +3621,6 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(group.getAttribute('role')).toBe('radiogroup');
     expect(accessibleName(group)).toBe('transactions.type');
   });
-
-  /**
-   * Each run of words a type toggle shows, as a voice user sees them (WCAG
-   * 2.5.3): its text nodes, past a mat-icon's ligature and what an
-   * aria-hidden element holds. Each toggle's name is built in TypeScript,
-   * where no gate reads it, so each run is held in it here.
-   */
-  function shownRuns(control: Element): string[] {
-    const runs: string[] = [];
-    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
-      const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (run) runs.push(run);
-    }
-    return runs;
-  }
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each type toggle by the type it shows, its trend or flag glyph no words, at rest and with the scan doubting the type, in ${locale}`, () => {

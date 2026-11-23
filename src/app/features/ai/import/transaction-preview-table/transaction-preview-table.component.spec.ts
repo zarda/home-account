@@ -42,6 +42,7 @@ import {
   ratio,
   runAxe,
   settleAnimations,
+  shownRuns,
   summarizeViolations,
   tokenValue,
   withScheme,
@@ -3525,24 +3526,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   describe('a name built in TypeScript holds the words its control shows', () => {
-    /**
-     * Each run of words a control shows, as a voice user sees them (WCAG
-     * 2.5.3): its text nodes, past what an aria-hidden element or a
-     * mat-icon's ligature holds, which nobody reads as words. A name built in
-     * TypeScript is read by no gate, so each such control on the card is held
-     * here, run by run, in each language.
-     */
-    function shownRuns(control: Element): string[] {
-      const runs: string[] = [];
-      const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
-        const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (run) runs.push(run);
-      }
-      return runs;
-    }
-
     /** Renders `rows` through `l`'s own catalog, its dates and countries in `l`'s conventions. */
     function renderIn(l: SupportedLocale, rows: CategorizedImportTransaction[]): void {
       const translation = TestBed.inject(TranslationService);
