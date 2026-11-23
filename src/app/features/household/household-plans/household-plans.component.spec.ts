@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import axe, { type AxeResults, type RunOptions } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
 import { HouseholdPlansComponent } from './household-plans.component';
@@ -1281,6 +1282,27 @@ describe('HouseholdPlansComponent', () => {
     expect(element().querySelector('.plans-empty')).toBeNull();
   });
 
+  /**
+   * What axe reports over the rendered section in `theme`, the section
+   * standing on the page with `<html>` carrying that theme's class alone, and
+   * `<html>` left with the classes it had. The section runs on far below
+   * body's box, and its two subtitles and its New budget and New goal labels
+   * sit on the page with no fill of their own: unpainted, axe left all four
+   * undecided and the pass read clean.
+   */
+  async function auditSection(theme: (typeof PLAN_AUDIT_THEMES)[number]): Promise<string[]> {
+    const host = fixture.nativeElement as HTMLElement;
+    standOnThePage(host);
+    return withTheme(theme === 'dark-theme' ? 'dark' : 'light', async () => {
+      document.body.appendChild(host);
+      try {
+        return summarizeViolations(await runAxe(host));
+      } finally {
+        host.remove();
+      }
+    });
+  }
+
   // In each theme class, for the reason PLAN_AUDIT_THEMES gives.
   for (const theme of PLAN_AUDIT_THEMES) {
     it(`gives axe nothing to report with budgets and goals shown, every note, caption and control included, in the ${theme}`, async () => {
@@ -1301,23 +1323,34 @@ describe('HouseholdPlansComponent', () => {
       render();
       expect(all('.plan-counting').length).toBe(1);
       expect(all('.plan-edit, .plan-delete, .plan-contribute, .contribution-delete').length).toBeGreaterThan(0);
-      const host = fixture.nativeElement as HTMLElement;
-      // The section runs on far below body's box, and its two subtitles and
-      // its New budget and New goal labels sit on the page with no fill of
-      // their own: unpainted, axe left all four undecided and the pass read
-      // clean.
-      standOnThePage(host);
-      document.documentElement.classList.add(theme);
-      document.body.appendChild(host);
-
-      try {
-        expect(summarizeViolations(await runAxe(host))).toEqual([]);
-      } finally {
-        host.remove();
-        document.documentElement.classList.remove(theme);
-      }
+      expect(await auditSection(theme)).toEqual([]);
     });
   }
+
+  it("runs the section's axe pass under its theme's class alone, and leaves <html> with the classes it found", async () => {
+    const root = document.documentElement;
+    const themeClasses = () => ['light-theme', 'dark-theme'].filter(name => root.classList.contains(name));
+    const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
+    let scored: string[][] = [];
+    spyOn(axe, 'run').and.callFake(((context: Element, options: RunOptions) => {
+      scored.push(themeClasses());
+      return run(context, options);
+    }) as unknown as typeof axe.run);
+    render();
+
+    await withTheme('dark', async () => {
+      scored = [];
+      await auditSection('dark-theme');
+      expect(scored).withContext('<html> at the axe pass of a dark audit on a dark page').toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a dark page').toEqual(['dark-theme']);
+    });
+    await withTheme('light', async () => {
+      scored = [];
+      await auditSection('dark-theme');
+      expect(scored).withContext('<html> at the axe pass of a dark audit on a light page').toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a light page').toEqual(['light-theme']);
+    });
+  });
 
   describe('at a phone width', () => {
     let host: HTMLElement;
