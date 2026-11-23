@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
@@ -44,6 +45,8 @@ interface Pending {
    * window the account turned off, which no timer ends.
    */
   remainingMs: number | null;
+  /** Whether the pointer over the notice, or focus inside it, holds the window. */
+  noticeHeld: boolean;
 }
 
 /**
@@ -66,8 +69,11 @@ interface Pending {
  * after the next one has opened, cannot flush the next delete.
  *
  * The window is this service's own timer, not the notice's duration: it
- * stands still while the notice is hovered or focused and runs out what was
- * left once it is let go. Its length is the one the account chose
+ * stands still while the notice is hovered or focused, and while any dialog
+ * is open (MatDialog), since a dialog covers the notice, and runs out what
+ * was left once neither holds it. The notice has no duration of its own: it
+ * stays up under a dialog, and is neither shown nor announced again once
+ * the dialog has gone. Its length is the one the account chose
  * (effectiveUndoWindowMs), read as each delete is asked for; a window the
  * account turned off runs no timer, and its delete waits for a flush,
  * another delete, or its notice leaving. A notice that leaves the screen
@@ -94,6 +100,7 @@ export class PendingDeleteService {
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
   private locks = inject(LOCK_MANAGER);
+  private dialog = inject(MatDialog);
 
   private pending: Pending | null = null;
   /** The outcome of every delete deferred and not yet settled, by row id. */
@@ -106,12 +113,26 @@ export class PendingDeleteService {
   private readonly heldLocks = new Set<() => void>();
 
   /**
+   * A dialog opening stands the waiting delete's window still, and the last
+   * dialog closing runs it again: every MatDialog in the app reports both
+   * through the root one, opened as it starts to appear and closed once it
+   * has left the page. A delete asked for under a dialog starts held (run).
+   *
    * Every row lock goes with the app that asked for it, whether or not its
    * delete has settled; the record stays for the next start. The browser
-   * lets a closed page's locks go itself.
+   * lets a closed page's locks go itself. The dialogs are listened to no
+   * longer either, so a dialog closing after the app has gone starts no
+   * window.
    */
   constructor() {
+    const dialogs = this.dialog.afterOpened.subscribe(() => {
+      if (this.pending) this.pause(this.pending);
+    });
+    dialogs.add(this.dialog.afterAllClosed.subscribe(() => {
+      if (this.pending) this.run(this.pending);
+    }));
     inject(DestroyRef).onDestroy(() => {
+      dialogs.unsubscribe();
       for (const release of [...this.heldLocks]) release();
     });
   }
@@ -176,6 +197,7 @@ export class PendingDeleteService {
       timer: null,
       deadline: 0,
       remainingMs: windowMs || null,
+      noticeHeld: false,
     };
     this.pending = record;
     this.unsettled.set(transaction.id, outcome);
@@ -188,6 +210,7 @@ export class PendingDeleteService {
     });
     notice.onHold(held => {
       if (this.pending !== record) return;
+      record.noticeHeld = held;
       if (held) this.pause(record);
       else this.run(record);
     });
@@ -347,13 +370,18 @@ export class PendingDeleteService {
 
   /**
    * Starts the timer on what is left of the window; a window the account
-   * turned off has none to start. The timer runs outside Angular, so a
-   * waiting delete does not keep the app from reporting itself stable for as
-   * long as the window lasts; the delete itself runs inside.
+   * turned off has none to start, and none starts while the notice is held
+   * or a dialog is open. The timer runs outside Angular, so a waiting delete
+   * does not keep the app from reporting itself stable for as long as the
+   * window lasts; the delete itself runs inside.
+   *
+   * What is left is the deadline the timer was started for less the time
+   * read as it stopped (pause), both by Date.now, so a hold takes nothing
+   * from the window and adds nothing to it.
    */
   private run(record: Pending): void {
     const remainingMs = record.remainingMs;
-    if (record.timer !== null || remainingMs === null) return;
+    if (record.timer !== null || remainingMs === null || record.noticeHeld || this.dialog.openDialogs.length) return;
     record.deadline = Date.now() + remainingMs;
     record.timer = this.zone.runOutsideAngular(() =>
       setTimeout(() => this.zone.run(() => {

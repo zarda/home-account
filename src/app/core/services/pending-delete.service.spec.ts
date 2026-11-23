@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { NgZone, signal } from '@angular/core';
+import { Component, NgZone, signal } from '@angular/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
 import { NotificationService } from './notification.service';
 import { TransactionService } from './transaction.service';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
-import { FakeNotice, catalogTranslator, createTransaction } from './testing';
+import { FakeNotice, catalogTranslator, createTransaction, provideNoMotion } from './testing';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
 import { User } from '../../models';
@@ -39,6 +40,10 @@ function nextTask(): Promise<void> {
     channel.port2.postMessage(null);
   });
 }
+
+/** A dialog with nothing in it, opened over the Undo notice as the palette, a form or a confirm would be. */
+@Component({ template: '' })
+class CoveringDialog {}
 
 /** One request the fake lock manager was handed, and where it stands. */
 interface FakeLockRequest {
@@ -152,6 +157,7 @@ describe('PendingDeleteService', () => {
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t } },
         { provide: LOCK_MANAGER, useValue: lockManager },
+        provideNoMotion(),
       ],
     });
     service = TestBed.inject(PendingDeleteService);
@@ -466,6 +472,51 @@ describe('PendingDeleteService', () => {
     notices[0].press();
     await settle();
     expect(landed()).withContext('its Undo still takes it back').toBe('undone');
+  });
+
+  describe('while a dialog covers its notice', () => {
+    let dialog: MatDialog;
+
+    beforeEach(() => (dialog = TestBed.inject(MatDialog)));
+
+    /** Opens a dialog over the notice, through the app's one MatDialog. */
+    const cover = (): MatDialogRef<CoveringDialog> => dialog.open(CoveringDialog);
+
+    /** Closes a dialog and waits until it has left the page. */
+    async function uncover(ref: MatDialogRef<CoveringDialog>): Promise<void> {
+      ref.close();
+      await settle();
+      expect(dialog.openDialogs).withContext('the dialog closed, gone from the open list').not.toContain(ref);
+    }
+
+    it('stands the window still while a dialog is open, and runs out what was left once the last closes', async () => {
+      const { landed } = deferred();
+      jasmine.clock().tick(4000);
+
+      const palette = cover();
+      jasmine.clock().tick(60_000);
+      await settle();
+      expect(deleteTransaction).withContext('a minute under one dialog').not.toHaveBeenCalled();
+
+      const confirm = cover();
+      await uncover(confirm);
+      jasmine.clock().tick(60_000);
+      await settle();
+      expect(deleteTransaction).withContext('a dialog opened over it and closed, the first still open').not.toHaveBeenCalled();
+
+      await uncover(palette);
+      jasmine.clock().tick(UNDO_WINDOW_MS - 4000 - 1);
+      await settle();
+      expect(deleteTransaction).withContext('a moment before what was left runs out').not.toHaveBeenCalled();
+      expect(withAction).withContext('one notice, never shown again').toHaveBeenCalledTimes(1);
+      expect(notices[0].dismissCalls).withContext('its notice, up under the dialogs and after them').toBe(0);
+      expect(announce).withContext('nothing heard again as the last dialog closes').not.toHaveBeenCalled();
+
+      jasmine.clock().tick(1);
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+      await settle();
+      expect(landed()).toBe('deleted');
+    });
   });
 
   it('flushes quietly with nobody signed in', async () => {

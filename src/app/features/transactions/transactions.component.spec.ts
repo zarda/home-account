@@ -172,7 +172,7 @@ describe('TransactionsComponent', () => {
       notices.push(notice);
       return notice;
     });
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [], afterOpened: EMPTY, afterAllClosed: EMPTY });
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
     quickAdd = jasmine.createSpyObj('QuickAddService', [
       'openAddTransaction',
@@ -1225,7 +1225,14 @@ describe('TransactionsComponent, through its own template', () => {
           useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
         },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', { open: { afterClosed: () => of(undefined) } }) },
+        {
+          provide: MatDialog,
+          useValue: jasmine.createSpyObj(
+            'MatDialog',
+            { open: { afterClosed: () => of(undefined) } },
+            { openDialogs: [], afterOpened: EMPTY, afterAllClosed: EMPTY }
+          ),
+        },
         { provide: QuickAddService, useValue: quickAddSpy },
         {
           provide: ActivatedRoute,

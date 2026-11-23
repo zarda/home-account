@@ -125,7 +125,11 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((k: string) => k);
 
-    const dialog = jasmine.createSpyObj('MatDialog', ['open', 'closeAll']);
+    const dialog = jasmine.createSpyObj('MatDialog', ['open', 'closeAll'], {
+      openDialogs: [],
+      afterOpened: EMPTY,
+      afterAllClosed: EMPTY,
+    });
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
 
     await TestBed.configureTestingModule({
