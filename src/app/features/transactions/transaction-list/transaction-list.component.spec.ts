@@ -1414,6 +1414,132 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(menuButton('c'));
       });
 
+      it('hands focus to Retry when the only row leaves a list whose next page failed', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the next page's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+
+        windowSource().loadError.set(null);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(host.querySelector('.edge-row button'))
+          .withContext('Retry, gone as the refresh the delete starts at the end of its Undo window begins')
+          .toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while that refresh loads').toBe(document.body);
+
+        windowSource().reachedEnd.set(true);
+        show([cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the first row that refresh lists')
+          .toBe(menuButton('c'));
+
+        (document.activeElement as HTMLElement).blur();
+        show([apple]);
+
+        expect(document.activeElement)
+          .withContext('focus, left on the document by a later list change: handed on to a row once, the row is followed no more')
+          .toBe(document.body);
+      });
+
+      it('follows a press of that Retry to the next Retry when the page fails again, and to the first row once it loads', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+        show([]);
+        const host = fixture.nativeElement as HTMLElement;
+
+        /** Presses the Retry holding focus, and lets the window start loading the page again. */
+        function pressRetry(): void {
+          const retry = host.querySelector<HTMLElement>('.edge-row button');
+          expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+          retry!.click();
+          windowSource().loadError.set(null);
+          windowSource().fetchingEdge.set('next');
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(host.querySelector('.edge-row mat-spinner')).withContext("the next page's spinner, in Retry's place").not.toBeNull();
+          expect(document.activeElement).withContext('focus, on the document while the page loads').toBe(document.body);
+        }
+
+        pressRetry();
+        windowSource().fetchingEdge.set(null);
+        windowSource().loadError.set('next');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const again = host.querySelector<HTMLElement>('.edge-row button');
+        expect(again).withContext("the next page's Retry, back once the page failed again").not.toBeNull();
+        expect(document.activeElement).withContext('focus, on the Retry of the page that failed again').toBe(again);
+
+        pressRetry();
+        windowSource().fetchingEdge.set(null);
+        windowSource().reachedEnd.set(true);
+        show([cherry]);
+
+        expect(windowSource().retry).withContext('the window, asked to load the page again on each press').toHaveBeenCalledTimes(2);
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the first row the page loaded')
+          .toBe(menuButton('c'));
+      });
+
+      it('hands focus to Retry when the row leaves as a refresh fails', async () => {
+        const ref = await openConfirmOf('b');
+        windowSource().loadError.set('initial');
+        show([banana, cherry]);
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-tx-id]')).withContext('a row, while the failed load hides them all').toBeNull();
+        expect(document.getElementById(ref.id)?.contains(document.activeElement))
+          .withContext('focus, in the confirm as the refresh fails, not in the list')
+          .toBeTrue();
+
+        await answerConfirm(ref, 'delete');
+
+        expect(deleted).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'b' }));
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement)
+          .withContext("focus, on the list's Retry once the confirm has closed, not on the page")
+          .toBe(retry);
+
+        windowSource().loadError.set(null);
+        show([banana, cherry]);
+
+        expect(host.querySelector('.initial-error')).withContext("the list's Retry, gone as a load starts").toBeNull();
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed once the rows show again')
+          .toBe(menuButton('c'));
+      });
+
+      it('moves focus from the row it was handed to onto Retry when the refresh after the delete fails', async () => {
+        await confirmDeleteOf('b');
+        show([banana, cherry]);
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed')
+          .toBe(menuButton('c'));
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-tx-id]')).withContext('a row, while the failed load hides them all').toBeNull();
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement)
+          .withContext("focus, on the list's Retry once the refresh the delete starts at the end of its Undo window failed")
+          .toBe(retry);
+      });
+
       it('follows a row still listed once its confirm has closed as rows load above it', async () => {
         // The page never leaves a confirmed row listed (the rows loaded while
         // the confirm is open are held below), but the list follows one that

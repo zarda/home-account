@@ -148,8 +148,9 @@ export class TransactionListComponent {
   };
 
   /**
-   * The row of a confirmed delete until it leaves the list: its id, and its
-   * place in the list, kept up to date while rows load or go above it.
+   * The row of a confirmed delete, from the confirm until focus has been
+   * handed on past it to a row or the empty state: its id, and its place in
+   * the list, kept up to date while rows load or go above it.
    */
   private readonly deletedRow = signal<{ readonly id: string; index: number } | null>(null);
 
@@ -337,13 +338,10 @@ export class TransactionListComponent {
       untracked(() => this.scrollToTarget(target.id));
     });
 
-    // A confirmed delete's row leaves the moment the confirm closes, since
-    // the page hides it while its delete waits out the Undo window, and takes
-    // the control that held focus with it. Until it has gone the row's place
-    // is followed; then focus goes to the row now in that place
-    // (focusAfterDelete). A list left with no row and no empty state is still
-    // loading past a filter only the loaded rows are matched against: the
-    // hand-off waits for either.
+    effect(() => {
+      if (this.windowSource.loadError() === 'initial') untracked(() => this.focusRetryInPlaceOfRows());
+    });
+
     effect(() => {
       const deleted = this.deletedRow();
       if (!deleted) return;
@@ -353,9 +351,11 @@ export class TransactionListComponent {
         deleted.index = index;
         return;
       }
-      if (rows.length === 0 && !this.showEmptyState()) return;
+      const failed = this.windowSource.loadError();
+      if (rows.length === 0 && !this.showEmptyState() && failed === null) return;
+      const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
-        this.deletedRow.set(null);
+        if (!atRetry) this.deletedRow.set(null);
         this.focusAfterDelete(deleted.index, rows);
       });
     });
@@ -874,15 +874,47 @@ export class TransactionListComponent {
    * the confirm and the refresh. There is no list heading to fall back on,
    * and the select toggle shows only for an account in a household, so
    * neither is a landing.
+   *
+   * The row leaves the moment the confirm closes, since the page hides it
+   * while its delete waits out the Undo window; until then its place is
+   * followed (deletedRow). A list it leaves with no row, no empty state and
+   * no failed load is still loading past a search, tag or amount only the
+   * loaded rows are matched against, and the hand-off waits for its first
+   * row or its empty state. Once a load has failed it waits no longer: the
+   * last landing is the Retry of that load, the one edge row that holds a
+   * button. Focus rests there, and the row is still followed: that Retry
+   * leaves as soon as a load starts, the reader's press of it or the
+   * refresh the delete itself starts as its Undo window ends, and the
+   * hand-off then waits for that load and lands as it would have, or on the
+   * Retry of a load that failed again. The list's own Retry shows in place
+   * of every row, so it is the landing even with rows left; the Retry above
+   * or below the rows, of a page that failed, is one only once no row is
+   * left. A spinner's edge row holds no button, so it is never a landing.
    */
   private focusAfterDelete(index: number, rows: readonly Transaction[]): void {
     const after = rows[index];
     const before = rows[Math.min(index, rows.length) - 1];
     focusWhenRendered(
       this.focus,
-      [...this.menuButtonsOf(after?.id), ...this.menuButtonsOf(before?.id), 'app-empty-state button'],
+      [...this.menuButtonsOf(after?.id), ...this.menuButtonsOf(before?.id), 'app-empty-state button', '.edge-row button'],
       { onlyIfDropped: true }
     );
+  }
+
+  /**
+   * A load that fails while focus is in the list shows the list's Retry in
+   * place of every row, and the control that held focus leaves with them:
+   * the menu button of the row a delete handed focus to, once the refresh
+   * that delete starts at the end of its Undo window has failed, or any
+   * other row's control. Focus then goes to that Retry once it renders.
+   * Where focus stands is read before the rows go, as the failure is first
+   * seen: focus nowhere in the list, as on a first load that fails, is left
+   * where it is, and so is focus on a control the failure leaves standing.
+   */
+  private focusRetryInPlaceOfRows(): void {
+    const host = this.host.nativeElement;
+    if (!host.contains(host.ownerDocument.activeElement)) return;
+    focusWhenRendered(this.focus, '.initial-error button', { onlyIfDropped: true });
   }
 
   /** The menu button of the row with this id, in the desktop table and in the phone list. */
