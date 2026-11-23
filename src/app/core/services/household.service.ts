@@ -9,6 +9,7 @@ import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { HOUSEHOLD_INVITE_CALLABLE, HouseholdInviteResponse } from './household-invite-callable';
 import { clearLedgerDeviceState } from './ledger-journal';
+import { clearKeptDeletes } from './pending-delete-store';
 import type { LedgerShareProgress, LedgerShareService } from './ledger-share.service';
 import {
   Household,
@@ -742,6 +743,7 @@ export class HouseholdService {
       // After the whole walk, so no membership ended in it writes the
       // journal again behind the erasure.
       clearLedgerDeviceState(uid);
+      clearKeptDeletes(uid);
     });
   }
 

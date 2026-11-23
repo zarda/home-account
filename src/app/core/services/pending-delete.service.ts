@@ -1,8 +1,9 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { Transaction } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
+import { LOCK_MANAGER, forgetKeptDelete, keepDelete, pendingDeleteLockName } from './pending-delete-store';
 import { TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
@@ -15,9 +16,10 @@ export const SIGN_OUT_WAIT_MS = 5_000;
 
 /**
  * How a deferred delete ended: taken back by Undo, carried out, failed, or
- * dropped because the account it was asked for is no longer the one signed
- * in (nobody, or someone else), so there was no one to delete it for and no
- * one to tell.
+ * not sent because the account it was asked for is no longer the one signed
+ * in (nobody, or someone else). Nobody is told of that last one, and the
+ * device keeps it for that account's next signed-in start
+ * (pending-delete-store.ts).
  */
 export type PendingDeleteOutcome = 'undone' | 'deleted' | 'failed' | 'signed-out';
 
@@ -66,6 +68,12 @@ interface Pending {
  * three sign-out doors flush too, and wait (flushBeforeSignOut). A flush
  * finds the account the delete was asked for still signed in or deletes
  * nothing, quietly.
+ *
+ * From confirm until it settles, the device keeps the delete under its
+ * account (pending-delete-store.ts) and this page holds the row's Web Lock
+ * (pendingDeleteLockName). Taken back, made or failed, the record goes; a
+ * delete that met nobody signed in, or still runs when the page goes, keeps
+ * it for that account's next signed-in start on this device.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingDeleteService {
@@ -75,6 +83,7 @@ export class PendingDeleteService {
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
+  private locks = inject(LOCK_MANAGER);
 
   private pending: Pending | null = null;
   /** The outcome of every delete deferred and not yet settled, by row id. */
@@ -83,18 +92,38 @@ export class PendingDeleteService {
   private readonly running = new Set<Promise<void>>();
   /** Deletes that failed and are not yet told (reportFailures), oldest first. */
   private readonly failed: Pick<Pending, 'owner' | 'name'>[] = [];
+  /** What lets go of each row lock this page holds or has asked for (holdLock). */
+  private readonly heldLocks = new Set<() => void>();
+
+  /**
+   * Every row lock goes with the app that asked for it, whether or not its
+   * delete has settled; the record stays for the next start. The browser
+   * lets a closed page's locks go itself.
+   */
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      for (const release of [...this.heldLocks]) release();
+    });
+  }
 
   /**
    * Hides nothing itself: opens the Undo notice for the row and starts its
    * window, after making any delete already waiting real. Resolves with how
    * the delete ended. A row already on its way gets no second notice; its
    * outcome is handed back again.
+   *
+   * Before it returns it has asked for the row's lock and kept the delete on
+   * the device, with the row's receipt slots, type and category.
    */
-  defer(transaction: Pick<Transaction, 'id' | 'description'>): Promise<PendingDeleteOutcome> {
+  defer(transaction: Transaction): Promise<PendingDeleteOutcome> {
     const known = this.unsettled.get(transaction.id);
     if (known) return known;
 
     void this.flush();
+
+    const owner = this.auth.userId();
+    const release = this.holdLock(owner, transaction.id);
+    if (owner) keepDelete(owner, transaction);
 
     const name = quotedTransactionName(transaction.description, (key, params) => this.translation.t(key, params));
     const undo = this.translation.t('common.undo');
@@ -109,11 +138,13 @@ export class PendingDeleteService {
     const outcome = new Promise<PendingDeleteOutcome>(resolve => (settle = resolve));
     const record: Pending = {
       id: transaction.id,
-      owner: this.auth.userId(),
+      owner,
       name,
       notice,
       settle: result => {
         this.unsettled.delete(transaction.id);
+        if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
+        release();
         settle(result);
       },
       timer: null,
@@ -169,7 +200,8 @@ export class PendingDeleteService {
    *
    * The page stays in use meanwhile, so a delete confirmed during the wait is
    * made real and waited for too, within the same time: left waiting, it
-   * would meet nobody signed in once the sign-out lands, and never run.
+   * would meet nobody signed in once the sign-out lands, and wait on this
+   * device for that account's next signed-in start.
    */
   flushBeforeSignOut(): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -181,6 +213,31 @@ export class PendingDeleteService {
     const drain = (): Promise<void> =>
       this.flush().then(() => (this.pending && !waited ? drain() : undefined));
     return Promise.race([drain(), waitedEnough]).finally(() => clearTimeout(timer));
+  }
+
+  /**
+   * Asks for the row's lock and holds it until the function handed back is
+   * called, which the delete's settle does. Nothing waits for the lock: a
+   * browser with no Web Locks, a request refused, or one another holder
+   * keeps waiting, leaves the delete to run as it would, and a lock granted
+   * after its delete settled is let go at once. Nothing here throws or
+   * leaves a rejection unhandled.
+   */
+  private holdLock(owner: string | null, id: string): () => void {
+    let letGo!: () => void;
+    const held = new Promise<void>(resolve => (letGo = resolve));
+    const release = () => {
+      this.heldLocks.delete(release);
+      letGo();
+    };
+    if (!owner || !this.locks) return release;
+    this.heldLocks.add(release);
+    try {
+      void this.locks.request(pendingDeleteLockName(owner, id), () => held).catch(release);
+    } catch {
+      release();
+    }
+    return release;
   }
 
   private takeBack(record: Pending): void {

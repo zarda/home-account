@@ -8,6 +8,7 @@ import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
 import { FakeNotice, catalogTranslator, createTransaction } from './testing';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
+import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
 
 /**
  * Echoes a key and its params, and quotes a name as tc does, so the notice
@@ -23,6 +24,65 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
+/** One request the fake lock manager was handed, and where it stands. */
+interface FakeLockRequest {
+  readonly name: string;
+  readonly options: LockOptions;
+  state: 'waiting' | 'held' | 'released' | 'refused';
+}
+
+/**
+ * A LockManager by shape: it grants a request a turn after it is made, or
+ * leaves it waiting until grantWaiting, or refuses it, as `answer` says, and
+ * keeps a granted lock until the promise its callback returned settles, as
+ * the browser's own does.
+ */
+class FakeLocks {
+  readonly requests: FakeLockRequest[] = [];
+  answer: 'grant' | 'wait' | 'refuse' = 'grant';
+  private readonly waiting: (() => void)[] = [];
+
+  request(name: string, ...rest: unknown[]): Promise<unknown> {
+    const callback = rest[rest.length - 1] as LockGrantedCallback<unknown>;
+    const options = (rest.length > 1 ? rest[0] : {}) as LockOptions;
+    const entry: FakeLockRequest = { name, options, state: 'waiting' };
+    this.requests.push(entry);
+    if (this.answer === 'refuse') {
+      entry.state = 'refused';
+      return Promise.reject(new DOMException('The lock was refused.', 'SecurityError'));
+    }
+    return new Promise((resolve, reject) => {
+      const grant = () => {
+        entry.state = 'held';
+        Promise.resolve()
+          .then(() => callback({ name, mode: 'exclusive' } as Lock))
+          .then(
+            value => {
+              entry.state = 'released';
+              resolve(value);
+            },
+            error => {
+              entry.state = 'released';
+              reject(error);
+            }
+          );
+      };
+      if (this.answer === 'grant') void Promise.resolve().then(grant);
+      else this.waiting.push(grant);
+    });
+  }
+
+  /** Grants every request left waiting, as another holder letting go would. */
+  grantWaiting(): void {
+    for (const grant of this.waiting.splice(0)) grant();
+  }
+
+  /** The names of the locks held now. */
+  held(): string[] {
+    return this.requests.filter(request => request.state === 'held').map(request => request.name);
+  }
+}
+
 describe('PendingDeleteService', () => {
   let service: PendingDeleteService;
   let notices: FakeNotice[];
@@ -31,11 +91,17 @@ describe('PendingDeleteService', () => {
   let deleteTransaction: jasmine.Spy<(id: string) => Promise<void>>;
   let announce: jasmine.Spy;
   let userId: ReturnType<typeof signal<string | null>>;
+  let locks: FakeLocks;
 
   const coffee = createTransaction({ id: 'txn-coffee', description: 'Coffee' });
   const rent = createTransaction({ id: 'txn-rent', description: 'Rent' });
 
+  const forgetKept = () => {
+    for (const uid of ['user-1', 'user-2']) localStorage.removeItem(keptDeletesKey(uid));
+  };
+
   beforeEach(() => {
+    forgetKept();
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 10, 19, 9, 0, 0));
 
@@ -49,6 +115,7 @@ describe('PendingDeleteService', () => {
     deleteTransaction = jasmine.createSpy('deleteTransaction').and.resolveTo();
     announce = jasmine.createSpy('announce');
     userId = signal<string | null>('user-1');
+    locks = new FakeLocks();
 
     TestBed.configureTestingModule({
       providers: [
@@ -57,6 +124,7 @@ describe('PendingDeleteService', () => {
         { provide: AuthService, useValue: { userId } },
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t } },
+        { provide: LOCK_MANAGER, useValue: locks },
       ],
     });
     service = TestBed.inject(PendingDeleteService);
@@ -64,6 +132,7 @@ describe('PendingDeleteService', () => {
 
   afterEach(() => {
     jasmine.clock().uninstall();
+    forgetKept();
   });
 
   /** Defers a row and keeps its outcome as it lands. */
@@ -426,9 +495,6 @@ describe('PendingDeleteService', () => {
       expect(deleteTransaction).not.toHaveBeenCalled();
     });
 
-    // The page stays in use while the sign-out waits: a row deleted then
-    // would otherwise still wait when the sign-out lands, and be dropped
-    // with nobody signed in, never deleted.
     it('makes real a delete confirmed while it waits, and waits for that one too', async () => {
       const finishes = new Map<string, () => void>();
       deleteTransaction.and.callFake(id => new Promise<void>(resolve => finishes.set(id, resolve)));
@@ -489,6 +555,110 @@ describe('PendingDeleteService', () => {
     await expectAsync(first).toBeResolvedTo('deleted');
     expect(deleteTransaction).toHaveBeenCalledTimes(1);
   });
+
+  describe('kept on the device until it settles', () => {
+    const LOCK = 'pending-delete:user-1:txn-coffee';
+    const kept = () => readKeptDeletes('user-1').map(record => record.id);
+
+    it('keeps a confirmed delete under its account\'s key, with its slots, type and category, until it settles', async () => {
+      let finish!: () => void;
+      deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+      const groceries = createTransaction({
+        id: 'txn-groceries',
+        description: 'Groceries',
+        type: 'expense',
+        categoryId: 'food',
+        receiptUrls: ['https://receipts/0', '', 'https://receipts/2']
+      });
+      const record: KeptDelete = { id: 'txn-groceries', slots: [0, 2], type: 'expense', categoryId: 'food' };
+
+      service.defer(groceries);
+
+      expect(readKeptDeletes('user-1')).withContext('the moment it is confirmed').toEqual([record]);
+      expect(readKeptDeletes('user-2')).withContext('another account\'s').toEqual([]);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-groceries');
+      expect(readKeptDeletes('user-1')).withContext('while its delete runs').toEqual([record]);
+
+      finish();
+      await settle();
+      expect(readKeptDeletes('user-1')).withContext('once it is made').toEqual([]);
+    });
+
+    it('forgets it on Undo, once made and once failed, but keeps it when signed out', async () => {
+      spyOn(console, 'error');
+
+      const undone = deferred(coffee);
+      expect(kept()).toEqual(['txn-coffee']);
+      notices[0].press();
+      await expectAsync(undone.outcome).toBeResolvedTo('undone');
+      expect(kept()).withContext('taken back').toEqual([]);
+
+      const made = deferred(rent);
+      expect(kept()).toEqual(['txn-rent']);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(made.outcome).toBeResolvedTo('deleted');
+      expect(kept()).withContext('made').toEqual([]);
+
+      deleteTransaction.and.rejectWith(new Error('permission-denied'));
+      const failed = deferred(createTransaction({ id: 'txn-tea', description: 'Tea' }));
+      expect(kept()).toEqual(['txn-tea']);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(failed.outcome).toBeResolvedTo('failed');
+      expect(kept()).withContext('failed, its row back on screen').toEqual([]);
+
+      const signedOut = deferred(createTransaction({ id: 'txn-bread', description: 'Bread' }));
+      userId.set(null);
+      await service.flush();
+      await expectAsync(signedOut.outcome).toBeResolvedTo('signed-out');
+      expect(kept()).withContext('signed out, for that account\'s next start').toEqual(['txn-bread']);
+    });
+
+    it('keeps a delete still running at sign-out for that account\'s next start', async () => {
+      deleteTransaction.and.returnValue(new Promise<void>(() => undefined));
+      const { landed } = deferred(coffee);
+
+      let done = false;
+      void service.flushBeforeSignOut().then(() => (done = true));
+      jasmine.clock().tick(SIGN_OUT_WAIT_MS);
+      await settle();
+      expect(done).withContext('the sign-out waited all it may').toBe(true);
+      userId.set(null);
+      await settle();
+
+      expect(landed()).withContext('the delete has not settled').toBeNull();
+      expect(readKeptDeletes('user-1')).toEqual([
+        { id: 'txn-coffee', slots: [], type: coffee.type, categoryId: coffee.categoryId }
+      ]);
+      expect(locks.held()).withContext('its lock, held while it runs').toEqual([LOCK]);
+    });
+
+    it('holds the row\'s lock from confirm until its delete settles', async () => {
+      let finish!: () => void;
+      deleteTransaction.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
+
+      service.defer(coffee);
+      expect(locks.requests.map(request => request.name)).withContext('asked for as it is confirmed').toEqual([LOCK]);
+      await settle();
+      expect(locks.held()).toEqual([LOCK]);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS - 1);
+      await settle();
+      expect(locks.held()).withContext('inside the window').toEqual([LOCK]);
+
+      jasmine.clock().tick(1);
+      await settle();
+      expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+      expect(locks.held()).withContext('while its delete runs').toEqual([LOCK]);
+
+      finish();
+      await settle();
+      expect(locks.held()).withContext('once it is made').toEqual([]);
+      expect(locks.requests.length).withContext('one request for the row').toBe(1);
+    });
+  });
 });
 
 /**
@@ -499,7 +669,10 @@ describe('PendingDeleteService', () => {
  */
 describe('PendingDeleteService, in each catalog', () => {
   beforeEach(() => jasmine.clock().install());
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    localStorage.removeItem(keptDeletesKey('user-1'));
+  });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names the Undo and the row in what a screen reader hears, in ${locale}`, () => {

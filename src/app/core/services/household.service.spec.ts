@@ -22,7 +22,9 @@ import { TranslationService } from './translation.service';
 import { MockFirestoreService } from './testing/mock-firestore.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTranslationStub } from './testing/translation-stub';
+import { createTransaction } from './testing/test-data';
 import { journalRows, ledgerJournalKey, ledgerSweepKey, readLedgerJournal, stampSweep } from './ledger-journal';
+import { keepDelete, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
 import { LedgerShareProgress, LedgerShareService } from './ledger-share.service';
 import {
   Household,
@@ -330,6 +332,7 @@ describe('HouseholdService', () => {
       localStorage.removeItem(householdSelectionKey(uid));
       localStorage.removeItem(ledgerJournalKey(uid));
       localStorage.removeItem(ledgerSweepKey(uid, HID));
+      localStorage.removeItem(keptDeletesKey(uid));
     }
   });
 
@@ -2828,6 +2831,17 @@ describe('HouseholdService', () => {
       expect(localStorage.getItem(ledgerSweepKey(ME, HID))).toBeNull();
       expect(readLedgerJournal(OTHER).rows).toEqual([{ hid: HID, txId: 't1' }]);
       expect(localStorage.getItem(ledgerSweepKey(OTHER, HID))).not.toBeNull();
+    });
+
+    it('erases the deletes this device kept for the account, and only the account\'s', async () => {
+      for (const uid of [ME, OTHER]) keepDelete(uid, createTransaction({ id: 't1', receiptUrls: ['https://receipts/0'] }));
+      serveServerReads({});
+      recordCommits();
+
+      await service.deleteAll();
+
+      expect(localStorage.getItem(keptDeletesKey(ME))).toBeNull();
+      expect(readKeptDeletes(OTHER).map(kept => kept.id)).toEqual(['t1']);
     });
 
     it('keeps the selection when the erasure fails, for the retry', async () => {
