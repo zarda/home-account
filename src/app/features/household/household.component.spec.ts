@@ -657,6 +657,28 @@ describe('HouseholdComponent', () => {
       expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
     });
 
+    it("paints each household choice's name and the owner's role at AA on the open panel, at rest, active and chosen, with a household shown and with the setup shown, in the four palettes", async () => {
+      const names: string[] = [];
+      const roles: string[] = [];
+      await eachChoicePainted((choice, state, where) => {
+        if (choice.classList.contains('switcher-setup')) return;
+        names.push(where);
+        expectPainted(
+          choice.querySelector(':scope > .mdc-list-item__primary-text > span:not(.switcher-role)'),
+          state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface',
+          `${where}: its name`
+        );
+        const role = choice.querySelector('.switcher-role');
+        if (!role) return;
+        roles.push(where);
+        expectPainted(role, '--text-secondary', `${where}: its role`);
+      });
+      expect(names.length)
+        .withContext(`each name, chosen or at rest and active, in each palette with each shown: ${names.join('; ')}`)
+        .toBe(28);
+      expect(roles.length).withContext(`the owned household's role, in the same states: ${roles.join('; ')}`).toBe(12);
+    });
+
     it('shows with one membership, so starting or joining another stays one choice away', () => {
       showMember(HOUSEHOLD);
       openSwitcher();

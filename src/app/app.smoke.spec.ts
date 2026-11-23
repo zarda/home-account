@@ -72,6 +72,7 @@ import {
   createMockUser,
   echoTranslation,
   expectPageHeadingsInOrder,
+  expectPainted,
   headingOutline,
   runAxe,
   styleRules,
@@ -1180,6 +1181,21 @@ describe('App routes (emulator smoke test)', () => {
                 `axe-core (wcag2a, wcag2aa) violations on the /household switcher panel in the ${scheme} scheme`
               )
               .toEqual([]);
+            const choices = Array.from(switcherPanel.querySelectorAll<HTMLElement>('.switcher-choice'));
+            expect(choices.length).withContext('the two households and the setup, painted').toBe(3);
+            for (const choice of choices) {
+              const words = choice.querySelector<HTMLElement>(':scope > .mdc-list-item__primary-text');
+              const name = words?.querySelector<HTMLElement>(':scope > span:not(.switcher-role)');
+              const chosenFill =
+                choice.classList.contains('mdc-list-item--selected') && !choice.classList.contains('mat-mdc-option-active');
+              const where = `the /household switcher's ${name?.textContent?.trim() ?? 'setup'} choice in the ${scheme} scheme, axe leaving its words undecided on the panel's layers`;
+              if (choice.classList.contains('switcher-setup')) {
+                expectPainted(words, chosenFill ? '--mat-sys-on-secondary-container' : '--color-primary-text', where);
+                continue;
+              }
+              expectPainted(name ?? null, chosenFill ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface', `${where}: its name`);
+              expectPainted(choice.querySelector('.switcher-role'), '--text-secondary', `${where}: the role of a household the account formed`);
+            }
           });
         }
         harness.fixture.debugElement.query(By.css('mat-select.household-switcher-select')).injector.get(MatSelect).close();
