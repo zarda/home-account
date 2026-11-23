@@ -1,12 +1,18 @@
 // Import the Firebase SDK through @angular/fire (not the root `firebase/*`
 // packages). @angular/fire bundles its own pinned Firebase major, and mixing
 // the two produces instances that do not interoperate.
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, Auth } from '@angular/fire/auth';
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentSingleTabManager,
   connectFirestoreEmulator,
+  disableNetwork,
+  clearIndexedDbPersistence,
   doc,
   getDoc,
   deleteDoc,
@@ -16,11 +22,23 @@ import {
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
+import { NotificationService } from './notification.service';
+import { keptDeletesKey, readKeptDeletes } from './pending-delete-store';
+import { PendingDeleteService } from './pending-delete.service';
 import { StorageService } from './storage.service';
 import { ReceiptQuotaService } from './receipt-quota.service';
 import { TransactionService, GOAL_LINK_INVALID } from './transaction.service';
+import { TranslationService } from './translation.service';
 import { GoalService } from './goal.service';
 import { CreateTransactionDTO, Goal, Transaction } from '../../models';
+import {
+  FakeNotice,
+  consoleLines,
+  createTranslationStub,
+  emulatorCustomToken,
+  getDocumentAsOwner,
+  quietConsole
+} from './testing';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -303,4 +321,131 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
     expect(row && 'goalId' in row).toBeFalse();
     expect(row && 'goalAmount' in row).toBeFalse();
   }, 30000);
+
+  describe('with no connection', () => {
+    /**
+     * A port Chrome refuses to open (10080 is on its restricted list), so a Firestore pointed at it
+     * reaches no server, whatever else runs on the machine.
+     */
+    const UNREACHABLE_PORT = 10080;
+
+    const apps: FirebaseApp[] = [];
+    const disks: Firestore[] = [];
+    let page: EnvironmentInjector | undefined;
+
+    /**
+     * A second client of the suite's account, named `name`, whose Firestore keeps a persistent cache
+     * under that name, one tab's and taken over at once, which a later client of the same name opens
+     * again. Offline, that Firestore points at UNREACHABLE_PORT with its network off before its first
+     * read: it answers reads from the cache, as a device with no connection does, and a transaction
+     * it runs fails, since a transaction's reads and commit go to the server whether the network is
+     * on or off.
+     */
+    async function diskClient(name: string, offline: boolean): Promise<{ app: FirebaseApp; firestore: Firestore }> {
+      const client = initializeApp({ apiKey: 'fake-api-key', projectId: 'demo-home-account' }, name);
+      apps.push(client);
+      const clientAuth = getAuth(client);
+      connectAuthEmulator(clientAuth, AUTH_URL, { disableWarnings: true });
+      const store = initializeFirestore(client, {
+        localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({ forceOwnership: true }) })
+      });
+      connectFirestoreEmulator(store, FIRESTORE_HOST, offline ? UNREACHABLE_PORT : FIRESTORE_PORT);
+      disks.push(store);
+      if (offline) await disableNetwork(store);
+      await signInWithCustomToken(clientAuth, emulatorCustomToken(uid));
+      return { app: client, firestore: store };
+    }
+
+    afterEach(async () => {
+      page?.destroy();
+      page = undefined;
+      for (const client of apps.splice(0)) await deleteApp(client).catch(() => undefined);
+      for (const store of disks.splice(0)) await clearIndexedDbPersistence(store).catch(() => undefined);
+      localStorage.removeItem(keptDeletesKey(uid));
+    });
+
+    it("brings a linked row deleted offline back with the error, deleting nothing and backing nothing out of its goal", async () => {
+      const goalId = await makeGoal('Offline goal', 'USD');
+      const rowId = await transactionService.addTransaction(dto(goalId));
+      createdTransactions.push(rowId);
+      expect((await readGoal(goalId)).linkedAmount).withContext("the goal's counter, the row linked").toBe(100);
+      const rowPath = `users/${uid}/transactions/${rowId}`;
+
+      const name = `goal-link-offline-${Date.now()}`;
+      const online = await diskClient(name, false);
+      expect((await getDoc(doc(online.firestore, rowPath))).exists())
+        .withContext('the row, read online so the disk cache holds it')
+        .toBeTrue();
+      apps.splice(apps.indexOf(online.app), 1);
+      await deleteApp(online.app);
+
+      await expectAsync(fetch(`http://${FIRESTORE_HOST}:${UNREACHABLE_PORT}/`, { mode: 'no-cors' }))
+        .withContext('the port the offline client is pointed at, which the browser will not open')
+        .toBeRejected();
+      const offline = await diskClient(name, true);
+      const errors: string[] = [];
+      page = createEnvironmentInjector(
+        [
+          PendingDeleteService,
+          TransactionService,
+          FirestoreService,
+          { provide: Firestore, useValue: offline.firestore },
+          {
+            provide: AuthService,
+            useValue: { userId: () => uid, currentUser: () => null, stillSignedInAs: (id: string) => id === uid }
+          },
+          {
+            provide: CurrencyService,
+            useValue: {
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
+              ensureRatesLoaded: () => Promise.resolve(),
+              getExchangeRate: () => 1,
+              convert: (amount: number) => amount
+            }
+          },
+          { provide: StorageService, useValue: {} },
+          { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined, noteImagesRemoved: () => undefined } },
+          {
+            provide: NotificationService,
+            useValue: {
+              withAction: (message: string, action: string) => new FakeNotice(message, action),
+              error: (message: string) => errors.push(message)
+            }
+          },
+          { provide: TranslationService, useValue: createTranslationStub() }
+        ],
+        TestBed.inject(EnvironmentInjector)
+      );
+      const row = await page.get(FirestoreService).getDocument<Transaction>(rowPath);
+      expect(row?.goalId).withContext('the row, read from the disk cache with no connection').toBe(goalId);
+      const deletes = page.get(PendingDeleteService);
+      const outcome = deletes.defer(row!);
+      expect(readKeptDeletes(uid).map(kept => kept.id)).withContext('the delete, kept on the device once confirmed').toEqual([rowId]);
+
+      const failures = quietConsole('error', ['[PendingDelete]']);
+      void deletes.flush();
+      let deadline!: ReturnType<typeof setTimeout>;
+      const unsettled = new Promise<string>(resolve => (deadline = setTimeout(resolve, 15000, 'no outcome within 15 s')));
+      try {
+        expect(await Promise.race([outcome, unsettled]))
+          .withContext("the delete's outcome once its window ended with no connection")
+          .toBe('failed');
+      } finally {
+        clearTimeout(deadline);
+      }
+      expect(consoleLines(failures, '[PendingDelete] Delete failed:').map(([, error]) => (error as { code?: string }).code))
+        .withContext('what the linked delete met, logged')
+        .toEqual(['unavailable']);
+      expect(errors)
+        .withContext('the error notice, naming the row brought back')
+        .toEqual(['transactions.deleteFailed:{"description":"Transfer to savings"}']);
+      expect(localStorage.getItem(keptDeletesKey(uid)))
+        .withContext('the kept delete, dropped with its row back on screen')
+        .toBeNull();
+      expect((await getDocumentAsOwner(rowPath))?.['goalId'])
+        .withContext('the row on the server, still linked')
+        .toEqual({ stringValue: goalId });
+      expect((await readGoal(goalId)).linkedAmount).withContext("the goal's counter, nothing backed out").toBe(100);
+    }, 30000);
+  });
 });
