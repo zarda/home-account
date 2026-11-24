@@ -883,6 +883,10 @@ describe('armNotificationTaps', () => {
     idle: (() => void)[];
     load: jasmine.Spy<() => Promise<NotificationTapArmer>>;
     taps: jasmine.SpyObj<NotificationTapArmer>;
+    /** Stands in for `navigator.serviceWorker`, where the worker's messages reach the page. */
+    worker: EventTarget;
+    listen: jasmine.Spy;
+    unlisten: jasmine.Spy;
   }
 
   function arm(): Armed {
@@ -890,12 +894,21 @@ describe('armNotificationTaps', () => {
     const taps = jasmine.createSpyObj<NotificationTapArmer>('NotificationTapArmer', ['arm']);
     taps.arm.and.resolveTo();
     const load = jasmine.createSpy<() => Promise<NotificationTapArmer>>('load').and.resolveTo(taps);
-    armNotificationTaps(load, task => idle.push(task));
-    return { idle, load, taps };
+    const worker = new EventTarget();
+    const listen = spyOn(worker, 'addEventListener').and.callThrough();
+    const unlisten = spyOn(worker, 'removeEventListener').and.callThrough();
+    armNotificationTaps(load, task => idle.push(task), undefined, () => worker);
+    return { idle, load, taps, worker, listen, unlisten };
   }
 
   async function runIdle(armed: Armed): Promise<void> {
     for (const task of armed.idle.splice(0)) task();
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  }
+
+  /** What `public/share-target-sw.js` posts to an open tab when one of its notifications is tapped. */
+  async function postFromWorker(armed: Armed, data: unknown): Promise<void> {
+    armed.worker.dispatchEvent(new MessageEvent('message', { data }));
     for (let i = 0; i < 5; i++) await Promise.resolve();
   }
 
@@ -916,6 +929,7 @@ describe('armNotificationTaps', () => {
     expect(armed.idle.length).toBe(0);
     expect(armed.load).toHaveBeenCalledTimes(1);
     expect(armed.taps.arm).toHaveBeenCalledTimes(1);
+    expect(armed.listen).withContext('the worker is the web\'s: here the plugin holds the tap').not.toHaveBeenCalled();
   });
 
   it('arms the service once the idle task has loaded it', async () => {
@@ -924,6 +938,37 @@ describe('armNotificationTaps', () => {
 
     expect(armed.load).toHaveBeenCalledTimes(1);
     expect(armed.taps.arm).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the route a worker message named before the idle task armed the service', async () => {
+    const armed = arm();
+
+    await postFromWorker(armed, { type: 'SYNC_OFFLINE_QUEUE' });
+    expect(armed.load).withContext('another message from the worker loads nothing').not.toHaveBeenCalled();
+
+    armed.worker.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'notification-route', route: '/dashboard?bill=rule-1' },
+    }));
+    await postFromWorker(armed, { type: 'notification-route', route: '/budgets?tab=budgets' });
+
+    expect(armed.load).withContext('armed at once, not left to the idle task').toHaveBeenCalledTimes(1);
+    expect(armed.taps.arm).withContext('the later of two taps heard while it loads').toHaveBeenCalledOnceWith('/budgets?tab=budgets');
+
+    await runIdle(armed);
+    expect(armed.load).withContext('the idle task arms nothing a second time').toHaveBeenCalledTimes(1);
+  });
+
+  it('removes its early listener once the service is armed', async () => {
+    const armed = arm();
+    expect(armed.listen).toHaveBeenCalledOnceWith('message', jasmine.any(Function));
+    const [, early] = armed.listen.calls.mostRecent().args;
+    expect(armed.unlisten).withContext('kept until the service listens itself').not.toHaveBeenCalled();
+
+    await runIdle(armed);
+
+    expect(armed.unlisten).toHaveBeenCalledOnceWith('message', early);
+    await postFromWorker(armed, { type: 'notification-route', route: '/budgets?tab=budgets' });
+    expect(armed.taps.arm).withContext('the service, armed with nothing held, hears it from here on').toHaveBeenCalledOnceWith(undefined);
   });
 
   it('logs a service that does not load or arm, and lets nothing reach the error handler', async () => {
@@ -947,8 +992,26 @@ describe('armNotificationTaps', () => {
       () => {
         throw new Error('no scheduler');
       },
+      undefined,
+      () => new EventTarget(),
     )).not.toThrow();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('never throws where the page refuses it the worker container, and logs why', () => {
+    const warn = spyOn(console, 'warn');
+    const sandboxed = new DOMException('The document is sandboxed and lacks the allow-same-origin flag.', 'SecurityError');
+    spyOnProperty(navigator, 'serviceWorker').and.callFake(() => {
+      throw sandboxed;
+    });
+    const load = jasmine.createSpy<() => Promise<NotificationTapArmer>>('load');
+
+    expect(() => armNotificationTaps(load, () => undefined, () => false))
+      .withContext('the default worker, read in a frame sandboxed without allow-same-origin')
+      .not.toThrow();
+    expect(warn.calls.allArgs().map(args => [String(args[0]).startsWith('[NotificationTapService]'), args[1]]))
+      .toEqual([[true, sandboxed]]);
+    expect(load).withContext('the service would read the same container and fail the same way').not.toHaveBeenCalled();
   });
 });
 

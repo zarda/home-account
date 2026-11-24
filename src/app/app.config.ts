@@ -48,6 +48,7 @@ import { AnalyticsService } from './core/services/analytics.service';
 import { AuthService } from './core/services/auth.service';
 import { PwaService } from './core/services/pwa.service';
 import { GlobalErrorHandler } from './core/services/global-error-handler';
+import { workerMessageRoute } from './core/utils/notification-route.utils';
 import {
   ANALYTICS_CONSENT_DEFAULTS,
   ANALYTICS_GTAG_CONFIG,
@@ -447,7 +448,7 @@ function scheduleKeptDeleteFinish(hooks: PendingDeleteResumeHooks, uid: string):
  * file names the service's module outside a dynamic import.
  */
 export interface NotificationTapArmer {
-  arm(): Promise<void>;
+  arm(route?: unknown): Promise<void>;
 }
 
 const NOTIFICATION_TAP_LOG = '[NotificationTapService]';
@@ -465,32 +466,63 @@ export function notificationTapLoader(injector: Injector = inject(Injector)): ()
 /**
  * Arms NotificationTapService, which opens what a tapped reminder names in a
  * page that is already running, and the dashboard for a tap on the iOS
- * widget. On the web it loads the service from an idle task, and a tab that
- * receives the worker's message before then is only focused. In the iOS app
- * it loads it at once: the notification plugin and the widget's each hold a
- * tap that started the app until a listener attaches, and attaching one
- * seconds later would open that tap over wherever the user had gone
- * meanwhile. The chunk comes from the app's own files there, so nothing is
- * downloaded early. Nothing here throws, and a service that fails to load or
- * arm is logged, never handed to the ErrorHandler: the tap still focused the
- * app.
+ * widget. On the web it loads the service from an idle task. Until the
+ * service is armed, a listener on `worker` (the page's
+ * `navigator.serviceWorker`) hears the worker's message for a tap: the first
+ * one loads and arms the service at once and hands it the route, the latest
+ * if several arrive while it loads, and the idle task then arms nothing a
+ * second time. Without it a tap in that first idle window would only focus
+ * the tab. The listener comes off once the service is armed, since the
+ * service listens from then on. In the iOS app it loads it at once: the
+ * notification plugin and the widget's each hold a tap that started the app
+ * until a listener attaches, and attaching one seconds later would open that
+ * tap over wherever the user had gone meanwhile. The chunk comes from the
+ * app's own files there, so nothing is downloaded early. Nothing here throws,
+ * and a service that fails to load or arm is logged, never handed to the
+ * ErrorHandler: the tap still focused the app. `worker` is read only on the
+ * web and inside that guard, since a frame sandboxed without
+ * allow-same-origin throws from the getter; the service would read the same
+ * getter, so such a page arms nothing and logs why.
  */
 export function armNotificationTaps(
   load: () => Promise<NotificationTapArmer> = notificationTapLoader(),
   whenIdle: (task: () => void) => void = task => whenBrowserIdle(task),
   isNative: () => boolean = () => Capacitor.isNativePlatform(),
+  worker: () => EventTarget | undefined = () => (typeof navigator === 'undefined' ? undefined : navigator.serviceWorker),
 ): void {
   const notArmed = (error: unknown) => console.warn(`${NOTIFICATION_TAP_LOG} Notification taps were not armed`, error);
+  let started = false;
+  let held: unknown;
+  let heard: EventTarget | undefined;
+  const hear = (event: Event) => {
+    const route = workerMessageRoute((event as MessageEvent<unknown>).data);
+    if (route === undefined) return;
+    held = route;
+    arm();
+  };
+  const stopHearing = () => heard?.removeEventListener('message', hear);
   const arm = () => {
+    if (started) return;
+    started = true;
     try {
-      load().then(taps => taps.arm()).catch(notArmed);
+      load()
+        .then(taps => taps.arm(held))
+        .then(stopHearing, error => {
+          stopHearing();
+          notArmed(error);
+        });
     } catch (error) {
       notArmed(error);
     }
   };
   try {
-    if (isNative()) arm();
-    else whenIdle(arm);
+    if (isNative()) {
+      arm();
+    } else {
+      heard = worker();
+      heard?.addEventListener('message', hear);
+      whenIdle(arm);
+    }
   } catch (error) {
     notArmed(error);
   }
@@ -611,10 +643,6 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => armPendingDeleteResume()),
     provideAppInitializer(() => {
-      // Opens what a tapped reminder names, or the dashboard for a tap on the
-      // iOS widget, in a page already running, from a service loaded only
-      // then: after an idle task on the web, at once in the iOS app
-      // (armNotificationTaps).
       armNotificationTaps();
     })
   ]
