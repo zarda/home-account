@@ -83,6 +83,93 @@ const mockCategories: Category[] = [
   }
 ];
 
+/**
+ * How each catalog names the categorizer behind a sentence, how it quotes the
+ * number the categorizer gave, and the words that would claim a confidence on
+ * its behalf. One rule in every locale: a claim word may stand only in a
+ * quote, as the measure of that number ("72% sure", "confidence was 72%",
+ * 確信度72%, 信心 72%). Anywhere else it vouches for the answer: "the AI is
+ * sure", 確信しています, 很有信心, or a band label such as "High confidence",
+ * 信頼度：高 and 信心度高. "Make sure", 確認, 確かめて and 請確定 ask the reader to
+ * check, and claim nothing.
+ */
+const CATEGORIZER_WORDS = {
+  en: {
+    source: /\bthe AI\b/i,
+    quote: /\b\d+ ?% (?:sure|certain|confident|confidence|certainty)\b|(?<!(?:high|medium|low) )\b(?:confidence|certainty) (?:was |is |of |at )?(?:only )?\d+ ?%/gi,
+    claim: /confiden|(?<!make )\bsure\b|\bcertain/i,
+  },
+  ja: {
+    source: /AI/,
+    quote: /(?:確信度|信頼度|自信度)(?:は|：|:)?\s*\d+\s*[%％]|\d+\s*[%％]\s*の?(?:確信度?|信頼度|自信)/g,
+    claim: /自信|確信|信頼|確実|間違いな/,
+  },
+  tc: {
+    source: /AI/,
+    quote: /(?:信心|把握)度?(?:僅有|只有|僅|為|是|：|:)?\s*\d+\s*[%％]|\d+\s*[%％]\s*的?(?:信心|把握)度?/g,
+    claim: /信心|把握|確信|肯定|(?:很|十分|非常|相當|完全)確定/,
+  },
+} as const;
+
+/** The sentence with each quote of the categorizer's own number taken out, by its locale's rule. */
+function unquoted(locale: keyof typeof CATEGORIZER_WORDS, sentence: string): string {
+  return sentence.replace(CATEGORIZER_WORDS[locale].quote, '');
+}
+
+/**
+ * Sentences that would bring #554's claim back in other words, and sentences
+ * that only quote the categorizer's number, in each locale. The first claim
+ * in each is the high band sentence #554 replaced.
+ */
+const CLAIMS_AND_QUOTES: Record<keyof typeof CATEGORIZER_WORDS, { claims: string[]; quotes: string[] }> = {
+  en: {
+    claims: [
+      'High confidence (72%) — the AI is confident about this category',
+      'The AI is sure this is the right category (72%)',
+      'The AI is certain of this category',
+      'High confidence 72%',
+    ],
+    quotes: [
+      'The AI\'s confidence was 72%',
+      'Suggested by the AI, which was 72% confident — make sure it fits',
+    ],
+  },
+  ja: {
+    claims: [
+      '信頼度：高（72%）— AIはこのカテゴリに自信があります',
+      'AIはこのカテゴリを確信しています（72%）',
+    ],
+    quotes: [
+      'AIの確信度は72%でした',
+      'AIはこのカテゴリに72%の自信がありました — 合っているか確かめてください',
+    ],
+  },
+  tc: {
+    claims: [
+      '信心度高（72%）— AI 對此類別很有把握',
+      'AI 對此類別很有信心（72%）',
+      'AI 很確定是這個類別（72%）',
+    ],
+    quotes: [
+      'AI 對此類別有 72% 的信心',
+      'AI 的把握度為 72% — 請確定是否合適',
+    ],
+  },
+};
+
+/**
+ * How each catalog says the AI's number was only so much, and how it asks the
+ * reader to check a category: the words its low band and its other review
+ * sentences already use. The medium and low bands say both, so a weak number
+ * reads as weak in every language, and a low one asks the reader to check the
+ * category the chip still shows, never to pick one as if none were there.
+ */
+const BAND_WORDS: Record<keyof typeof CATEGORIZER_WORDS, { only: RegExp; check: RegExp }> = {
+  en: { only: /\bonly \d+ ?%/, check: /\bcheck\b/i },
+  ja: { only: /\d+\s*[%％]にとどま/, check: /確認/ },
+  tc: { only: /僅有\s*\d+\s*[%％]/, check: /確認/ },
+};
+
 describe('CategorySuggestionComponent', () => {
   let component: CategorySuggestionComponent;
   let fixture: ComponentFixture<CategorySuggestionComponent>;
@@ -456,6 +543,54 @@ describe('CategorySuggestionComponent', () => {
         expect(new Set(sourced).size).withContext('eight sources, eight sentences').toBe(8);
         for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
           expect(t(key, { percent: 95 })).toContain('95');
+        }
+      });
+
+      it(`names the AI in every sentence of a categorizer's answer, and claims no confidence of it, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { source, claim } = CATEGORIZER_WORDS[locale];
+        for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
+          const sentence = t(key, { percent: 72 });
+          expect(sentence).withContext(`${key} names the AI`).toMatch(source);
+          expect(unquoted(locale, sentence)).withContext(`${key} claims no confidence`).not.toMatch(claim);
+        }
+      });
+
+      it(`tells a claim of confidence from a quote of the AI's own number, in ${locale}`, () => {
+        const { claim } = CATEGORIZER_WORDS[locale];
+        for (const sentence of CLAIMS_AND_QUOTES[locale].claims) {
+          expect(unquoted(locale, sentence)).withContext(`refuses: ${sentence}`).toMatch(claim);
+        }
+        for (const sentence of CLAIMS_AND_QUOTES[locale].quotes) {
+          expect(unquoted(locale, sentence)).withContext(`lets pass: ${sentence}`).not.toMatch(claim);
+        }
+      });
+
+      it(`says the AI's number was only so much in the medium and low bands, and not in the high one, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { only } = BAND_WORDS[locale];
+        expect(t('import.confidenceHigh', { percent: 85 })).withContext('import.confidenceHigh').not.toMatch(only);
+        expect(t('import.confidenceMedium', { percent: 72 })).withContext('import.confidenceMedium').toMatch(only);
+        expect(t('import.confidenceLow', { percent: 30 })).withContext('import.confidenceLow').toMatch(only);
+      });
+
+      it(`asks the reader to check the category the chip shows in the medium and low bands, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { check } = BAND_WORDS[locale];
+        expect(t('import.confidenceMedium', { percent: 72 })).withContext('import.confidenceMedium').toMatch(check);
+        expect(t('import.confidenceLow', { percent: 30 }))
+          .withContext('import.confidenceLow: the chip shows the AI\'s category, so the sentence asks for a check, not a pick')
+          .toMatch(check);
+      });
+    }
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`sets the dash straight after the full-width bracket that quotes the AI's number, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
+          expect(t(key, { percent: 72 }))
+            .withContext(`${key}: a full-width bracket carries its own space, as every other one before a dash in the catalog does`)
+            .not.toMatch(/[）」』]\s+—/);
         }
       });
     }

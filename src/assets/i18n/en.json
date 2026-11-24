@@ -1318,9 +1318,9 @@
       "other": "Review {{count}} Transactions"
     },
     "reviewDescription": "Review and edit extracted transactions before importing",
-    "confidenceHigh": "High confidence ({{percent}}%) — the AI is confident about this category",
-    "confidenceMedium": "Medium confidence ({{percent}}%) — you may want to verify this category",
-    "confidenceLow": "Low confidence ({{percent}}%) — please review and select the correct category",
+    "confidenceHigh": "Suggested by the AI, which was {{percent}}% sure of it",
+    "confidenceMedium": "Suggested by the AI, which was only {{percent}}% sure — check that it fits",
+    "confidenceLow": "The AI was only {{percent}}% sure of this category — check it, or pick another",
     "categoryFromMemory": "You filed this merchant here before",
     "categoryByYou": "You picked this category",
     "categoryFromBackup": "This category comes from the backup",
