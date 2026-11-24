@@ -12,6 +12,7 @@ module.exports = {
     "!./src/app/core/services/testing/**",
     "!./src/test-main.ts",
   ],
+  blocklist: ['container', '!container'],
   // The role aliases below that no template names yet. They are the theme's
   // colour API, documented and read off the page by theme-aliases.spec.ts in
   // every palette, so they keep shipping although only that spec spells them.

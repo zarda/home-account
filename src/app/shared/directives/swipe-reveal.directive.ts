@@ -204,8 +204,8 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
   };
 
   private readonly onDocumentPointerDown = (event: PointerEvent): void => {
-    const container = this.host.parentElement ?? this.host;
-    if (!container.contains(event.target as Node)) {
+    const scope = this.host.parentElement ?? this.host;
+    if (!scope.contains(event.target as Node)) {
       this.close();
     }
   };

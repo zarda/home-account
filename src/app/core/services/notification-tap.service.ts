@@ -70,9 +70,14 @@ export class NotificationTapService {
     }
   }
 
+  /**
+   * Hears the worker's route messages. `navigator.serviceWorker` is global
+   * and outlives this injector, so the listener is taken off when the
+   * injector goes.
+   */
   private listenToWorker(): void {
-    const container = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
-    if (!container) return;
+    const serviceWorker = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+    if (!serviceWorker) return;
     const onMessage = (event: MessageEvent<unknown>) => {
       const data = event.data;
       if (typeof data !== 'object' || data === null) return;
@@ -80,9 +85,8 @@ export class NotificationTapService {
       if (message.type !== NOTIFICATION_ROUTE_MESSAGE) return;
       this.open(message.route);
     };
-    container.addEventListener('message', onMessage);
-    // The container is global and outlives this injector.
-    this.destroyRef.onDestroy(() => container.removeEventListener('message', onMessage));
+    serviceWorker.addEventListener('message', onMessage);
+    this.destroyRef.onDestroy(() => serviceWorker.removeEventListener('message', onMessage));
   }
 
   /**

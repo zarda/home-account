@@ -203,7 +203,12 @@ describe('the stylesheet', () => {
     expect(selectors.some(selector => selector === '.text-fg-disabled'))
       .withContext('the Tailwind sheet is read: a safelisted alias is in it')
       .toBeTrue();
-    expect(selectors.filter(selector => /\.\\!hidden(?![\w-])/.test(selector))).toEqual([]);
+    expect(selectors.filter(selector => /\.\\!(hidden|container)(?![\w-])/.test(selector)))
+      .withContext(
+        'an important rule from a negated variable in code, !hidden or !container: no template ' +
+          'asks for either'
+      )
+      .toEqual([]);
   });
 });
 
