@@ -1,6 +1,7 @@
 import { Directive, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatDatepicker, MatDatepickerContent, MatDatepickerIntl } from '@angular/material/datepicker';
+import { DateAdapter } from '@angular/material/core';
+import { MatDatepicker, MatDatepickerContent, MatDatepickerInput, MatDatepickerIntl } from '@angular/material/datepicker';
 
 /** The part of an open calendar this directive writes. */
 type OpenCalendar = Pick<MatDatepickerContent<unknown>, '_closeButtonText'>;
@@ -31,6 +32,23 @@ export function openCalendarContent<D>(picker: MatDatepicker<D>): OpenCalendar |
  * the length of the exit animation, the month the reader had moved to would
  * be lost, and the dialog would be announced again.
  *
+ * It also revalidates the calendar's input on a change of language or of
+ * the account's date format, both of which reach it as the adapter's
+ * `localeChanges`. Material then writes the input's value again and counts
+ * it as valid, but tells no form so: text that read as no date was cleared,
+ * yet kept its parse error, so the field stayed marked as refused, its
+ * reason was still said and a dialog's Save stayed off until the next
+ * keystroke. `_validatorOnChange()` is the callback forms registers to
+ * revalidate the control; Material's typings mark it public though it
+ * starts with an underscore, and the spec pins it. It is called at once: an
+ * input declared before its calendar, as in every form the app has, has
+ * then already been written again, so the field is revalidated in the same
+ * change detection and never says its stale reason over in the new
+ * language, in a live region. It is called again in a microtask, once every
+ * listener has run, because an input declared after its calendar hears the
+ * change after this directive does. A calendar with no input of its own, or
+ * another kind of input, is left alone.
+ *
  * A component that declares a `<mat-datepicker>` imports this, and
  * `npm run material:check` fails one that does not. The app declares no
  * range picker, so the comparison label a calendar body copies the same way
@@ -50,6 +68,14 @@ export class RelabelOpenCalendarDirective {
       if (!picker.opened || !content) return;
       content._closeButtonText = intl.closeCalendarLabel;
       picker.stateChanges.next();
+    });
+    const revalidate = (): void => {
+      const input = picker.datepickerInput;
+      if (input instanceof MatDatepickerInput) input._validatorOnChange();
+    };
+    inject(DateAdapter).localeChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      revalidate();
+      queueMicrotask(revalidate);
     });
   }
 }

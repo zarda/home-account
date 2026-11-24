@@ -767,6 +767,18 @@ describe('App routes (emulator smoke test)', () => {
         typeIntoFrom('next tuesday');
         await waitForDom('the reason From is refused', () => describedBy(from) === 'datepicker.dateInvalid');
         await expectNoAxeViolationsInView('/transactions', '.filter-grid');
+        const withDateFormat = (dateFormat: string): void => {
+          mockAuth.setMockUser({ ...user, preferences: { ...user.preferences, dateFormat } });
+          harness.detectChanges();
+        };
+        const fromMarkedRefused = (): boolean =>
+          !!from.closest('mat-form-field')?.classList.contains('mat-form-field-invalid');
+        withDateFormat('DD/MM/YYYY');
+        await waitForDom(
+          'From, its refused text cleared by a change of date format, neither marked as refused nor described by why',
+          () => from.value === '' && !fromMarkedRefused() && describedBy(from) === ''
+        );
+        withDateFormat('YYYY-MM-DD');
         typeIntoFrom(fromDate);
         await waitForDom('From described by nothing once it reads as a date', () => describedBy(from) === '');
         // The description sort is not walked here: at the harness's width the

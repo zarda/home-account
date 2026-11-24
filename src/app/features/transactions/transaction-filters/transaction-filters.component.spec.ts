@@ -3052,6 +3052,25 @@ describe('TransactionFiltersComponent', () => {
         expect(describedBy(from)).toBe('');
       }));
 
+      it("a language switch drops From's outline and its described reason", fakeAsync(() => {
+        render();
+        const [from] = dateInputs();
+        const field = from.closest('mat-form-field')!;
+        type(from, 'next tuesday');
+        expect(field.classList).withContext('precondition: marked as refused').toContain('mat-form-field-invalid');
+        expect(describedBy(from)).withContext('precondition: described by why').toBe(reason());
+
+        locale.set('ja');
+        fixture.detectChanges();
+        expect(describedBy(from)).withContext('the reason never re-said in the new language').toBe('');
+        tick();
+        fixture.detectChanges();
+
+        expect(from.value).withContext('the text, cleared as From is written again in Japanese').toBe('');
+        expect(field.classList).withContext('no longer marked as refused').not.toContain('mat-form-field-invalid');
+        expect(describedBy(from)).withContext('no reason left to say').toBe('');
+      }));
+
       it('keeps the reason off the screen and in the accessibility tree', fakeAsync(() => {
         render();
         const [from] = dateInputs();

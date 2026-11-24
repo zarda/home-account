@@ -1,6 +1,7 @@
 import { Component, viewChild } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideNativeDateAdapter } from '@angular/material/core';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { DateAdapter, provideNativeDateAdapter } from '@angular/material/core';
 import {
   MatDatepicker,
   MatDatepickerInput,
@@ -27,6 +28,24 @@ class RelabelledHost {
   `,
 })
 class PlainHost {
+  readonly picker = viewChild.required<MatDatepicker<Date>>('picker');
+}
+
+/**
+ * A calendar declared before its input, bound to a form control. The
+ * directive is then built, and hears a change of language, before Material's
+ * input does, so a revalidation made at once would still find the input
+ * holding its old verdict.
+ */
+@Component({
+  imports: [MatDatepicker, MatDatepickerInput, ReactiveFormsModule, RelabelOpenCalendarDirective],
+  template: `
+    <mat-datepicker #picker></mat-datepicker>
+    <input [matDatepicker]="picker" [formControl]="date">
+  `,
+})
+class FormHost {
+  readonly date = new FormControl<Date | null>(null);
   readonly picker = viewChild.required<MatDatepicker<Date>>('picker');
 }
 
@@ -128,5 +147,42 @@ describe('RelabelOpenCalendarDirective', () => {
     fixture.detectChanges();
 
     expect(openCalendarContent(fixture.componentInstance.picker())).toBeUndefined();
+  });
+
+  it('revalidates its input after a change of language: unreadable text holds no parse error', fakeAsync(() => {
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const control = fixture.componentInstance.date;
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    input.value = 'next tuesday';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(control.hasError('matDatepickerParse')).withContext('refused as it was typed').toBeTrue();
+
+    TestBed.inject(DateAdapter).setLocale('ja-JP');
+    flushMicrotasks();
+    fixture.detectChanges();
+
+    expect(input.value).withContext('the text, cleared by Material as it writes the value again').toBe('');
+    expect(control.errors).withContext('no verdict left on text that is gone').toBeNull();
+    expect(control.valid).toBeTrue();
+  }));
+
+  it('finds the revalidation where Material keeps it', () => {
+    const fixture = TestBed.createComponent(FormHost);
+    fixture.detectChanges();
+    const input = fixture.componentInstance.picker().datepickerInput;
+    const revalidated = spyOn(fixture.componentInstance.date, 'updateValueAndValidity');
+
+    expect(input).withContext("the calendar's input").toBeInstanceOf(MatDatepickerInput);
+    (input as MatDatepickerInput<Date>)._validatorOnChange();
+
+    expect(revalidated)
+      .withContext(
+        "MatDatepickerInput._validatorOnChange, public in Material's typings though it starts with an underscore, " +
+          "no longer revalidates the input's control: revalidate it another way in RelabelOpenCalendarDirective, " +
+          'or drop its localeChanges listener if Material now revalidates on a change of language itself'
+      )
+      .toHaveBeenCalledTimes(1);
   });
 });
