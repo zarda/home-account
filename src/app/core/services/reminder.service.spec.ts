@@ -3,7 +3,11 @@ import { computed, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
-import type { LocalNotificationsPlugin } from '@capacitor/local-notifications';
+import type {
+  LocalNotificationsPlugin,
+  PendingLocalNotificationSchema,
+  PendingResult,
+} from '@capacitor/local-notifications';
 import { Subject, of } from 'rxjs';
 
 import {
@@ -1620,6 +1624,199 @@ describe('ReminderService', () => {
       await sweep();
 
       expect(service.plugin.schedule.calls.count()).toBe(before);
+    });
+
+    /**
+     * 09:00 on 2 September, built from its local parts so it holds in every
+     * zone: when the reminder for a bill due on the 5th with a three-day lead
+     * is booked for on the 1st.
+     */
+    const PENDING_AT = new Date(2026, 8, 2, 9, 0, 0);
+
+    /** 08:00 on the reminder's own day, an hour before it is due. */
+    const THAT_MORNING = new Date(2026, 8, 2, 8, 0, 0);
+
+    /**
+     * `at` the way iOS writes a pending request's moment into getPending's
+     * answer: ISO 8601 in UTC, whole seconds. The plugin's typings say Date.
+     */
+    function asIosWritesIt(at: Date): Date {
+      return at.toISOString().replace('.000Z', 'Z') as unknown as Date;
+    }
+
+    function pendingRequest(id: number, at: Date): PendingLocalNotificationSchema {
+      return { id, title: 'en:app.title', body: 'en:reminders.billDueIn', schedule: { at } };
+    }
+
+    /**
+     * On 1 September at 10:00, books the reminder for Rent, due on the 5th
+     * with a three-day lead, for 09:00 on the 2nd, beside `others`; answers
+     * with the service and that booking's id.
+     */
+    async function bookTheDayBefore(
+      others: RecurringOccurrence[] = []
+    ): Promise<{ service: TestReminderService; id: number }> {
+      occurrences = [occurrence({ date: daysOut(4), remindDaysBefore: 3 }), ...others];
+      const service = createService();
+      await sweep();
+      const [booked] = service.plugin.schedule.calls.mostRecent().args;
+      const rent = booked.notifications.find(n => n.extra?.route === '/dashboard?bill=rule-1');
+      expect(rent?.schedule?.at).withContext('precondition: Rent is booked for 09:00 on the 2nd').toEqual(PENDING_AT);
+      return { service, id: rent?.id ?? -1 };
+    }
+
+    /** The clock moves to `moment` on the 2nd, and there the account turns to Japanese. */
+    async function switchToJapaneseAt(moment: Date): Promise<void> {
+      jasmine.clock().mockDate(moment);
+      setPreferences({ enableReminders: true, language: 'ja' });
+      load('ja');
+      await sweep();
+    }
+
+    it('books a reminder pending for 09:00 today again, at 09:00, after a switch made at 08:00', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).withContext('booked again by the switch\'s sweep').toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.id, n.title, n.body, n.extra, n.schedule?.at])).toEqual([
+        [id, 'ja:app.title', 'ja:reminders.billDueIn', { route: '/dashboard?bill=rule-1' }, PENDING_AT],
+      ]);
+      expect(service.plugin.cancel).withContext('replaced by its id, never cancelled').not.toHaveBeenCalled();
+      expect(bookedLanguage()).toBe('ja');
+    });
+
+    it('books it at that moment as well when the pending list hands the moment back as a Date', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, new Date(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.id, n.body, n.schedule?.at])).toEqual([
+        [id, 'ja:reminders.billDueIn', PENDING_AT],
+      ]);
+    });
+
+    it('leaves a logged reminder that is not pending', async () => {
+      const { service } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({ notifications: [] });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule)
+        .withContext('it fired, or was retired: there is no request left to put into other words')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves one whose moment has passed (09:01)', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(new Date(2026, 8, 2, 9, 1, 0));
+
+      expect(service.plugin.schedule)
+        .withContext('iOS raises a request whose moment has passed at once: a second banner')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves one whose moment is now (09:00:00.000)', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(PENDING_AT);
+
+      expect(service.plugin.schedule)
+        .withContext('iOS raises a moment that is not ahead at once')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('books no pending id again that the sweep did not produce; the prune retires it', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [
+          pendingRequest(id, asIosWritesIt(PENDING_AT)),
+          pendingRequest(4242, asIosWritesIt(PENDING_AT)),
+        ],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => n.id)).withContext('only the key this sweep produced').toEqual([id]);
+      expect(service.plugin.cancel)
+        .withContext('the prune retires what this sweep did not produce, as it always has')
+        .toHaveBeenCalledWith({ notifications: [{ id: 4242 }] });
+    });
+
+    it('still books what it would have when the pending list cannot be read, and says nothing', async () => {
+      const { service } = await bookTheDayBefore([
+        occurrence({ recurringId: 'rule-2', name: 'Gym', date: daysOut(10), remindDaysBefore: 3 }),
+      ]);
+      service.plugin.getPending.and.rejectWith(new Error('not implemented'));
+      const said = [spyOn(console, 'log'), spyOn(console, 'warn'), spyOn(console, 'error')].map(spy =>
+        spy.and.callThrough()
+      );
+      jasmine.clock().mockDate(THAT_MORNING);
+      setPreferences({ enableReminders: true, language: 'ja' });
+      load('ja');
+
+      await expectAsync(service.sweep()).toBeResolved();
+
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.extra, n.body]))
+        .withContext('Gym, still ahead, booked again in the new words')
+        .toEqual([[{ route: '/dashboard?bill=rule-2' }, 'ja:reminders.billDueIn']]);
+      expect(bookedLanguage())
+        .withContext('recorded all the same: the 09:00 request keeps the words it was booked in until it fires')
+        .toBe('ja');
+      expect(said.map(spy => spy.calls.count())).withContext('console lines: log, warn, error').toEqual([0, 0, 0]);
+    });
+
+    it('still books what it would have when the pending list comes back with no list in it', async () => {
+      const { service } = await bookTheDayBefore([
+        occurrence({ recurringId: 'rule-2', name: 'Gym', date: daysOut(10), remindDaysBefore: 3 }),
+      ]);
+      service.plugin.getPending.and.resolveTo({} as PendingResult);
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).withContext('booked again by the switch\'s sweep').toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.extra, n.body]))
+        .withContext('Gym, still ahead, booked again in the new words')
+        .toEqual([[{ route: '/dashboard?bill=rule-2' }, 'ja:reminders.billDueIn']]);
+      expect(bookedLanguage())
+        .withContext('recorded all the same: the 09:00 request keeps the words it was booked in until it fires')
+        .toBe('ja');
+    });
+
+    it('reads no pending list for a booking where the operating system has not granted permission', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+      service.plugin.checkPermissions.and.resolveTo({ display: 'denied' });
+      const read = service.plugin.getPending.calls.count();
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.getPending.calls.count() - read)
+        .withContext('the prune\'s own read, and no other')
+        .toBe(1);
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(1);
     });
 
     it('books nothing again on a start in the language the reminders were booked in', async () => {

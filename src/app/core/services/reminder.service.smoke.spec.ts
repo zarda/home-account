@@ -80,6 +80,8 @@ describe('ReminderService sweep (emulator smoke test)', () => {
   const AHEAD_ID = 'smoke-reminder-ahead';
   /** The expense that gives the week the nudge announces something to say. */
   const EXPENSE_ID = 'smoke-reminder-recap-expense';
+  /** Seeded by the one case that books it the day before its reminder day. */
+  const PENDING_ID = 'smoke-reminder-pending';
 
   let app: FirebaseApp;
   let auth: Auth;
@@ -98,8 +100,9 @@ describe('ReminderService sweep (emulator smoke test)', () => {
   /**
    * The unit harness's three seams, unchanged: the plugin so scheduling can be
    * observed without a native binary, the web notification so nothing reaches
-   * the browser's own, and the clock — read once, since jasmine.clock() cannot
-   * be installed here (it replaces setTimeout, which the Firestore SDK needs).
+   * the browser's own, and the clock — a fixed instant, read once and moved
+   * only by a case that sets `at`, since jasmine.clock() cannot be installed
+   * here (it replaces setTimeout, which the Firestore SDK needs).
    */
   class TestReminderService extends ReminderService {
     readonly webNotifications: WebNotification[] = [];
@@ -110,8 +113,8 @@ describe('ReminderService sweep (emulator smoke test)', () => {
       'checkPermissions',
       'requestPermissions'
     ]);
-    /** The instant every assertion in the case is derived from. */
-    readonly at = new Date();
+    /** The instant every assertion in the case is derived from, and the sweep's clock: a case may move it. */
+    at = new Date();
 
     protected override async showWebNotification(
       title: string,
@@ -265,6 +268,7 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     clearWeeklyRecapDeviceState(uid);
     await deleteDoc(doc(firestore, `users/${uid}/recurring/${DUE_ID}`)).catch(() => undefined);
     await deleteDoc(doc(firestore, `users/${uid}/recurring/${AHEAD_ID}`)).catch(() => undefined);
+    await deleteDoc(doc(firestore, `users/${uid}/recurring/${PENDING_ID}`)).catch(() => undefined);
     await deleteDoc(doc(firestore, `users/${uid}/transactions/${EXPENSE_ID}`)).catch(
       () => undefined
     );
@@ -355,6 +359,69 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     expect(again.every(n => n.title === 'ja:app.title')).toBeTrue();
     expect(again.map(n => n.schedule?.at)).toEqual(jasmine.arrayWithExactContents(booked.map(n => n.schedule?.at)));
     expect(service.plugin.cancel).not.toHaveBeenCalled();
+    expect(localStorage.getItem(reminderLanguageStorageKey(uid))).toBe('ja');
+  }, 30000);
+
+  it('books a stored rule\'s reminder pending for 09:00 today again in the new language', async () => {
+    await seedRule(PENDING_ID, 3, 3);
+    const locale = signal('en');
+    const version = signal(1);
+    const translation = TestBed.inject(TranslationService) as unknown as Record<string, unknown>;
+    translation['currentLocale'] = locale;
+    translation['translationsVersion'] = version;
+    translation['t'] = (key: string) => `${locale()}:${key}`;
+    const today = startOfDay(new Date());
+    const hourOf = (day: Date, hour: number): Date =>
+      new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
+    const nineToday = hourOf(today, 9);
+    const route = (id: string): string => `/dashboard?bill=${id}`;
+
+    const service = createService({ enableReminders: true, language: 'en' });
+    service.at = hourOf(addDays(today, -1), 10);
+    await service.sweep();
+    const booked = service.plugin.schedule.calls.allArgs()
+      .flatMap(([request]) => request.notifications)
+      .filter(n => n.schedule);
+    const pending = booked.find(n => n.extra?.route === route(PENDING_ID));
+    const ahead = booked.find(n => n.extra?.route === route(AHEAD_ID));
+    expect([pending?.body, pending?.schedule?.at as Date])
+      .withContext('booked yesterday at 10:00, four days out with a three-day lead, for 09:00 today')
+      .toEqual(['en:reminders.billDueIn', nineToday]);
+    expect(ahead).withContext('precondition: the twenty-day rule is booked ahead too').toBeDefined();
+
+    service.plugin.getPending.and.resolveTo({
+      notifications: booked.map(n => ({
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        extra: n.extra,
+        schedule: { at: (n.schedule?.at as Date).toISOString().replace('.000Z', 'Z') as unknown as Date }
+      }))
+    });
+    const scheduledBefore = service.plugin.schedule.calls.count();
+
+    service.at = hourOf(today, 8);
+    currentUser.set(createMockUser(uid, {
+      preferences: { ...DEFAULT_USER_PREFERENCES, enableReminders: true, language: 'ja' }
+    }));
+    version.update(v => v + 1);
+    locale.set('ja');
+    TestBed.tick();
+    await service.sweep();
+
+    const passes = service.plugin.schedule.calls.allArgs().slice(scheduledBefore).map(([request]) => request.notifications);
+    expect(passes.flat().map(n => [n.id, n.title, n.body, n.schedule?.at]))
+      .withContext('the rule pending for 09:00 at its own moment, beside the one still ahead; the due rule raised yesterday is not pending')
+      .toEqual(jasmine.arrayWithExactContents([
+        [pending?.id, 'ja:app.title', 'ja:reminders.billDueIn', nineToday],
+        [ahead?.id, 'ja:app.title', 'ja:reminders.billDueIn', ahead?.schedule?.at]
+      ]));
+    expect(passes
+      .filter(notifications => notifications.some(n => n.id === pending?.id))
+      .map(notifications => notifications.map(n => n.id)))
+      .withContext('in the one schedule call that books the rest')
+      .toEqual([jasmine.arrayWithExactContents([pending?.id, ahead?.id])]);
+    expect(service.plugin.cancel).withContext('replaced by its id, never cancelled').not.toHaveBeenCalled();
     expect(localStorage.getItem(reminderLanguageStorageKey(uid))).toBe('ja');
   }, 30000);
 

@@ -5,6 +5,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import type {
   LocalNotificationSchema,
   LocalNotificationsPlugin,
+  PendingLocalNotificationSchema,
 } from '@capacitor/local-notifications';
 import { Subscription, take } from 'rxjs';
 
@@ -704,6 +705,19 @@ export class ReminderService {
     }
   }
 
+  /**
+   * Book what is queued with the operating system and, on a whole sweep,
+   * retire what is pending that the sweep did not produce.
+   *
+   * A whole sweep whose words are the account's own, where the pending
+   * reminders were booked in another language or by a build that kept no
+   * record, books again what is still ahead, in the one schedule call. The id
+   * is the key's, so the operating system replaces each pending request:
+   * nothing is cancelled and nothing forgotten. A reminder booked for 09:00 on
+   * the day of the sweep is among them, at the moment the pending list holds
+   * (`stillPending`). What is not pending, a bill raised when it was due or a
+   * budget alert already shown, is never raised again.
+   */
   private async deliverNative(
     userId: string,
     reminders: PreparedReminder[],
@@ -712,12 +726,6 @@ export class ReminderService {
     const plugin = this.nativePlugin();
     const title = this.translation.t('app.title');
 
-    // A whole sweep whose words are the account's own, where the pending
-    // reminders were booked in another language (or by a build that kept no
-    // record): what is still ahead is booked again. The id is the key's, so
-    // the operating system replaces the pending one; nothing is cancelled and
-    // nothing forgotten. What has no moment ahead of it (a bill due today, a
-    // budget alert) was raised when it was due and is never raised again.
     const language = untracked(() => this.catalogLanguage());
     const rebook = pruneStale
       && language !== null
@@ -741,10 +749,13 @@ export class ReminderService {
       // allowed without it; only delivery is gated.
       const permission = await plugin.checkPermissions();
       const granted = permission.display === 'granted';
+      const booking = rebook && granted
+        ? [...queued, ...(await this.stillPending(plugin, reminders, queued, ahead))]
+        : queued;
 
-      if (granted && queued.length > 0) {
+      if (granted && booking.length > 0) {
         await plugin.schedule({
-          notifications: queued.map<LocalNotificationSchema>(reminder => ({
+          notifications: booking.map<LocalNotificationSchema>(reminder => ({
             id: notificationId(reminder.key),
             title,
             body: reminder.body,
@@ -788,6 +799,49 @@ export class ReminderService {
       // The plugin is absent from this binary, or the OS refused the call.
       // Reminders are a convenience and must never surface as a failure.
     }
+  }
+
+  /**
+   * Each reminder the sweep produced with no moment of its own and did not
+   * queue, so one already logged, whose request is still pending at a moment
+   * after `after`: at that moment, in the words it was produced with.
+   *
+   * On its reminder day a bill is inside its lead, so the sweep produces its
+   * key with no moment while the request booked for 09:00 that day may still
+   * be pending, and only the operating system holds that moment. Asked only
+   * by a re-booking sweep the permission lets book, so no other sweep reads
+   * the pending list a second time. iOS hands `schedule.at` back as an ISO
+   * 8601 string although the plugin's typings say Date, so both are read. A
+   * moment that has passed is left alone, since iOS raises such a request at
+   * once, a second banner. A refused read, or an answer with no list in it,
+   * books none of them and leaves the rest of the sweep to go on, and the
+   * language is still recorded, so such a request keeps the words it was
+   * booked in until it fires and no later sweep tries it again.
+   */
+  private async stillPending(
+    plugin: LocalNotificationsPlugin,
+    reminders: PreparedReminder[],
+    queued: PreparedReminder[],
+    after: number
+  ): Promise<PreparedReminder[]> {
+    let pending: PendingLocalNotificationSchema[];
+    try {
+      pending = (await plugin.getPending()).notifications ?? [];
+    } catch {
+      return [];
+    }
+
+    const moments = new Map<number, number>();
+    for (const request of pending) {
+      const at: Date | string | undefined = request.schedule?.at;
+      if (at !== undefined) moments.set(request.id, new Date(at).getTime());
+    }
+
+    return reminders.flatMap(reminder => {
+      if (reminder.at !== undefined || queued.includes(reminder)) return [];
+      const at = moments.get(notificationId(reminder.key));
+      return at !== undefined && at > after ? [{ ...reminder, at: new Date(at) }] : [];
+    });
   }
 
   /**
