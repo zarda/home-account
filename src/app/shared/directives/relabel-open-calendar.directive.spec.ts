@@ -103,13 +103,14 @@ describe('RelabelOpenCalendarDirective', () => {
   });
 
   it('is what does it: a host without the directive keeps the old label', () => {
-    // The defect, pinned. If this fails, Material has started listening for
-    // itself and the directive can go.
     const fixture = open(PlainHost);
+    expect(closeLabel()).withContext('as it opened').toBe('Close calendar');
 
     switchLanguage(fixture, 'カレンダーを閉じる');
 
-    expect(closeLabel()).toBe('Close calendar');
+    expect(closeLabel())
+      .withContext('Material relabels an open calendar itself: remove RelabelOpenCalendarDirective and the calendar rule of material:check')
+      .toBe('Close calendar');
   });
 
   it('finds the open calendar where Material keeps it', () => {
