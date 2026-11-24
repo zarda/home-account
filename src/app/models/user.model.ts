@@ -134,6 +134,13 @@ export interface UserPreferences {
    * (effectiveUndoWindowMs).
    */
   undoWindowSeconds?: number;
+  /**
+   * Whether the single-key shortcuts, n and ?, act (WCAG 2.1.4). Absent is
+   * on; false turns them off, and each key then reaches the page as typed
+   * (characterShortcutsEnabled). The chords, Ctrl/Cmd+K and Ctrl/Cmd+Z,
+   * are not single keys and never read it.
+   */
+  characterShortcuts?: boolean;
 }
 
 /** Auto-lock delays offered in settings, in minutes. 0 locks immediately. */
@@ -261,6 +268,15 @@ export function highContrastEnabled(prefs: UserPreferences | null | undefined): 
 /** Whether the account asked to reduce interface motion. Absent means off. */
 export function reducedMotionRequested(prefs: UserPreferences | null | undefined): boolean {
   return prefs?.reducedMotion === true;
+}
+
+/**
+ * Whether n and ? act for this account. Absent means on, as the keys have
+ * always been; only a stored false turns them off, so a value that is not a
+ * boolean leaves them on.
+ */
+export function characterShortcutsEnabled(prefs: UserPreferences | null | undefined): boolean {
+  return prefs?.characterShortcuts !== false;
 }
 
 /** Whether the account asked for budget and bill reminders. Absent means off. */

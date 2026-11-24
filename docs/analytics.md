@@ -143,7 +143,7 @@ each whole number from 0 to 5, and the rest of the cell is prose.
 | `severity` | `warning`, `critical`, `exceeded` |
 | `report_type` | `spending_analysis`, `category_breakdown`, `monthly_comparison`, `insights`, `forecast` |
 | `feature` | `receipt_scan`, `categorization`, `pdf_import`, `search`, `summary`, `narrative`, `translation` (a note or receipt photo read back in the UI language — neither the note nor the image is ever sent here), `recap` (the weekly recap's sentence — figures and category names only) |
-| `setting` | `theme`, `language`, `currency`, `font_scale`, `high_contrast`, `reduced_motion`, `undo_window` |
+| `setting` | `theme`, `language`, `currency`, `font_scale`, `high_contrast`, `reduced_motion`, `undo_window`, `character_shortcuts` |
 | `action` | Per event. `search_history_used`: `reopen` (a stored answer's card was shown again), `refresh` (its figures were recomputed locally), `apply` (a stored filter's scope was re-applied to the transactions list) — the question itself is never sent. `household_action`: `create`, `accept`, `decline` (the setup), `invite`, `revoke`, `rename`, `remove`, `leave`, `dissolve` (the member view), `switch` (the viewer picked another household), `share`, `unshare` (transactions shared into a household or taken out of it), `plan_create`, `plan_delete` (a household budget or goal made or deleted), `goal_link` (one of the viewer's own shared transactions set to count toward a household goal, or toward none), `contribute` (a contribution recorded on a household goal) — never the household's name or id, an invitee's address, which member an action concerned, or how many transactions or households it covered |
 <!-- analytics-params:end -->
 

@@ -6,8 +6,11 @@ import { Subject, EMPTY } from 'rxjs';
 
 import { CommandPaletteComponent } from './command-palette.component';
 import { AnnouncerService } from '../../../core/services/announcer.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { User, UserPreferences } from '../../../models';
 import {
   AUDIT_SCHEMES,
   PALETTES,
@@ -47,6 +50,7 @@ const EN_LABELS: Record<string, string> = {
   'shortcuts.openPalette': 'Open or close this palette',
   'shortcuts.showShortcuts': 'Show these shortcuts',
   'shortcuts.undoDelete': 'Take back a delete while its Undo is shown',
+  'shortcuts.characterKeysOff': 'The n and ? keys are off. Turn them back on in Settings → Preferences → Accessibility.',
 };
 
 describe('CommandPaletteComponent', () => {
@@ -87,6 +91,7 @@ describe('CommandPaletteComponent', () => {
         { provide: QuickAddService, useValue: quickAdd },
         { provide: AnnouncerService, useValue: announcer },
         { provide: TranslationService, useValue: translation },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', preferences: {} } as User) } },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -398,7 +403,7 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
   let dialogRef: jasmine.SpyObj<MatDialogRef<CommandPaletteComponent>>;
   let router: jasmine.SpyObj<Router>;
 
-  async function create(data?: unknown): Promise<void> {
+  async function create(data?: unknown, preferences: Partial<UserPreferences> = {}): Promise<void> {
     closed$ = new Subject<undefined>();
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close', 'afterClosed']);
     dialogRef.afterClosed.and.returnValue(closed$.asObservable());
@@ -418,6 +423,7 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
         },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
         { provide: TranslationService, useValue: translation },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', preferences } as User) } },
         ...(data === undefined ? [] : [{ provide: MAT_DIALOG_DATA, useValue: data }]),
         provideNoMotion(),
       ],
@@ -507,6 +513,57 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
       { keys: ['?'], label: 'Show these shortcuts' },
       { keys: ['Ctrl', 'Z', '⌘', 'Z'], label: 'Take back a delete while its Undo is shown' },
     ]);
+    expect(section()!.querySelector('.shortcut-note')).withContext('no word of the keys being off').toBeNull();
+  });
+
+  it('lists what the keys do on this device, which the switch sets before the account has saved it', async () => {
+    await create();
+    TestBed.inject(KeyboardShortcutService).setCharacterShortcuts(false);
+    fixture.detectChanges();
+
+    expect(Array.from(section()!.querySelectorAll('dt'), term => term.querySelector('kbd')?.textContent?.trim()))
+      .withContext('n and ? gone from the list')
+      .toEqual(['Ctrl', 'Ctrl']);
+    expect(section()!.querySelector('.shortcut-note')).withContext('the note that they are off').not.toBeNull();
+  });
+
+  it('lists only the chords, and says n and ? are off and where to turn them on, when the account turned them off', async () => {
+    await create(undefined, { characterShortcuts: false });
+
+    const keys = Array.from(section()!.querySelectorAll('dt'), term =>
+      Array.from(term.querySelectorAll('kbd'), key => key.textContent?.trim())
+    );
+    expect(keys).withContext('the keys still listed').toEqual([
+      ['Ctrl', 'K', '⌘', 'K'],
+      ['Ctrl', 'Z', '⌘', 'Z'],
+    ]);
+    const note = section()!.querySelector<HTMLElement>('.shortcut-note');
+    expect(note?.textContent?.trim()).toBe('The n and ? keys are off. Turn them back on in Settings → Preferences → Accessibility.');
+    expect(note?.compareDocumentPosition(section()!.querySelector('dl')!))
+      .withContext('read after the list it speaks of')
+      .toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(section()!.querySelectorAll('.palette-item, button, a, input, [tabindex]').length)
+      .withContext('still never a command')
+      .toBe(0);
+  });
+
+  it('passes the axe sweep with n and ? off, in both schemes, and paints the note as the section paints its quiet words', async () => {
+    await create(undefined, { characterShortcuts: false });
+    el().style.display = 'block';
+    el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+    const note = section()!.querySelector<HTMLElement>('.shortcut-note');
+    expect(note).withContext('the note').not.toBeNull();
+
+    for (const scheme of AUDIT_SCHEMES) {
+      await withTheme(scheme, async () => {
+        expect(summarizeViolations(await runAxe(el())))
+          .withContext(`${scheme} scheme`)
+          .toEqual([]);
+      });
+    }
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => expectPainted(note!, '--text-secondary', `${name}: the note`));
+    }
   });
 
   // Enter runs filtered()[0] and the arrows rove `.palette-item`: a shortcut

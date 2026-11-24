@@ -136,6 +136,76 @@ describe('Shortcuts (emulator smoke test)', () => {
   });
 
   it(
+    "leaves n and ? to the page while the account has the single-key shortcuts off, stands the '?' hint down, and still opens the palette on Ctrl+K",
+    async () => {
+      const HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
+      const hintBefore = localStorage.getItem(HINT_KEY);
+      localStorage.removeItem(HINT_KEY);
+      const user = createMockUser(uid);
+      const withKeys = (characterShortcuts: boolean) => ({ ...user, preferences: { ...user.preferences, characterShortcuts } });
+      const hint = () => document.querySelector('app-main-layout .shortcuts-hint');
+      mockAuth.setMockUser(withKeys(false));
+      const harness = await RouterTestingHarness.create();
+      try {
+        await harness.navigateByUrl('/about');
+        await waitFor(
+          'the about page inside the shell',
+          () => !!document.querySelector('app-main-layout app-about')
+            && (document.body.textContent ?? '').includes('about.title'),
+          () => harness.detectChanges()
+        );
+
+        const press = (init: KeyboardEventInit): KeyboardEvent => {
+          const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+          document.body.dispatchEvent(event);
+          harness.detectChanges();
+          return event;
+        };
+        const question = press({ key: '?', shiftKey: true });
+        const n = press({ key: 'n' });
+        expect(question.defaultPrevented).withContext("'?', left to the page").toBeFalse();
+        expect(n.defaultPrevented).withContext("'n', left to the page").toBeFalse();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.detectChanges();
+        expect(overlay()?.querySelector('mat-dialog-container') ?? null)
+          .withContext('no dialog opened by either key, half a second on')
+          .toBeNull();
+        expect(hint()).withContext("the '?' hint, stood down at 1440 px").toBeNull();
+
+        mockAuth.setMockUser(withKeys(true));
+        await waitFor("the '?' hint, back with the keys", () => !!hint(), () => harness.detectChanges());
+        mockAuth.setMockUser(withKeys(false));
+        await waitFor("the '?' hint, gone with them again", () => !hint(), () => harness.detectChanges());
+
+        const chord = press({ key: 'k', ctrlKey: true });
+        expect(chord.defaultPrevented).withContext('Ctrl+K, claimed').toBeTrue();
+        await waitFor('the palette Ctrl+K opened, with its Shortcuts section', () => !!shortcuts(), () => harness.detectChanges());
+        expect(Array.from(shortcuts()!.querySelectorAll('dt kbd'), key => key.textContent?.trim()))
+          .withContext('the chords alone')
+          .toEqual(['Ctrl', 'K', '⌘', 'K', 'Ctrl', 'Z', '⌘', 'Z']);
+        expect(shortcuts()!.querySelector('.shortcut-note')?.textContent?.trim())
+          .withContext('the word that n and ? are off')
+          .toBe('shortcuts.characterKeysOff');
+
+        const target = (document.activeElement as HTMLElement | null) ?? document.body;
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true })
+        );
+        await waitFor('the palette closed', () => !palette(), () => harness.detectChanges());
+
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } finally {
+        harness.fixture.destroy();
+        if (hintBefore === null) localStorage.removeItem(HINT_KEY);
+        else localStorage.setItem(HINT_KEY, hintBefore);
+      }
+      await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
     "opens the palette on its Shortcuts section from '?', passes the axe sweep, and closes on Escape",
     async () => {
       // The mock user's id must match the emulator uid so users/{uid}/… reads

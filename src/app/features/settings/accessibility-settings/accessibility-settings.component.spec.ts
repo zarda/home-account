@@ -6,7 +6,9 @@ import { validateAnalyticsParams } from '../../../core/config/analytics-events';
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { User, UserPreferences } from '../../../models';
 import {
@@ -32,6 +34,7 @@ describe('AccessibilitySettingsComponent', () => {
   let mockAccessibilityService: jasmine.SpyObj<AccessibilityService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let analytics: jasmine.SpyObj<AnalyticsService>;
+  let quickAdd: jasmine.SpyObj<QuickAddService>;
   let fontScale: ReturnType<typeof signal<number>>;
   let highContrast: ReturnType<typeof signal<boolean>>;
   /** The words the template is rendered in: the keys themselves, unless a case reads a catalog. */
@@ -61,6 +64,7 @@ describe('AccessibilitySettingsComponent', () => {
 
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     analytics = jasmine.createSpyObj('AnalyticsService', ['trackSettingsChange']);
+    quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
 
     await TestBed.configureTestingModule({
       imports: [AccessibilitySettingsComponent],
@@ -69,6 +73,7 @@ describe('AccessibilitySettingsComponent', () => {
         { provide: AccessibilityService, useValue: mockAccessibilityService },
         { provide: NotificationService, useValue: notifications },
         { provide: AnalyticsService, useValue: analytics },
+        { provide: QuickAddService, useValue: quickAdd },
         { provide: TranslationService, useValue: translation },
         provideNoMotion(),
       ],
@@ -320,9 +325,94 @@ describe('AccessibilitySettingsComponent', () => {
     });
   });
 
+  describe('the single-key shortcuts (WCAG 2.1.4)', () => {
+    const shortcutsSwitch = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'mat-slide-toggle:has(#character-shortcuts-label) button[role="switch"]'
+      );
+
+    async function flip(): Promise<void> {
+      shortcutsSwitch()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('saves the switch and reports character_shortcuts', async () => {
+      expect(shortcutsSwitch()).withContext('the switch under Accessibility').not.toBeNull();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('on for an account that never chose')
+        .toBe('true');
+
+      await flip();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: false });
+      expect(analytics.trackSettingsChange).toHaveBeenCalledOnceWith({ setting: 'character_shortcuts' });
+      expect(validateAnalyticsParams('settings_change', { setting: 'character_shortcuts' }))
+        .withContext('a value the taxonomy declares, or the report is dropped on its way out')
+        .toEqual({ setting: 'character_shortcuts' });
+      expect(mockAccessibilityService.setHighContrast).withContext('no other switch moves').not.toHaveBeenCalled();
+      expect(mockAccessibilityService.setReducedMotion).withContext('no other switch moves').not.toHaveBeenCalled();
+    });
+
+    it('shows what the account holds, and says so when the save fails', async () => {
+      currentUser.set(userWith({ characterShortcuts: false }));
+      fixture.detectChanges();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('turned off on the account').toBe('false');
+
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+      await flip();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: true });
+      expect(notifications.error).toHaveBeenCalledWith('common.error');
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('back to what the account holds once its save has failed')
+        .toBe('false');
+      expect(TestBed.inject(KeyboardShortcutService).characterShortcuts())
+        .withContext('and so are the keys')
+        .toBeFalse();
+    });
+
+    it('puts the switch back when the save fails before the page has drawn the flip', async () => {
+      currentUser.set(userWith({ characterShortcuts: false }));
+      fixture.detectChanges();
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('no authenticated user')));
+
+      shortcutsSwitch()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('a binding that ends where it began writes nothing, so only the switch itself can be set back')
+        .toBe('false');
+      expect(TestBed.inject(KeyboardShortcutService).characterShortcuts())
+        .withContext('and the keys read what the account holds')
+        .toBeFalse();
+    });
+
+    it('turns n and ? off on this device as it is switched, while the account is still saving it', () => {
+      mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>(() => undefined));
+      const keys = TestBed.inject(KeyboardShortcutService);
+
+      shortcutsSwitch()!.click();
+      fixture.detectChanges();
+
+      expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('the switch').toBe('false');
+      expect(keys.characterShortcuts()).withContext('what the keys read').toBeFalse();
+      const n = new KeyboardEvent('keydown', { key: 'n', cancelable: true });
+      Object.defineProperty(n, 'target', { value: document.body });
+      keys.handleAddHotkey(n);
+      expect(n.defaultPrevented).withContext('n, left to the page').toBeFalse();
+      expect(quickAdd.openAddTransaction).withContext('no add form from n').not.toHaveBeenCalled();
+    });
+  });
+
   describe("the switches' names (real template)", () => {
     /**
-     * The two switches in the order they render, each with the key its own
+     * The three switches in the order they render, each with the key its own
      * label shows and the key of the hint under it. Material hands a
      * toggle's aria-labelledby to its role="switch" button in place of that
      * label, so a pointer moved to the hint under it names the switch by the
@@ -334,6 +424,7 @@ describe('AccessibilitySettingsComponent', () => {
     const SWITCHES = [
       { name: 'high contrast', key: 'settings.highContrast', hint: 'settings.highContrastHint' },
       { name: 'reduced motion', key: 'settings.reducedMotion', hint: 'settings.reducedMotionHint' },
+      { name: 'single-key shortcuts', key: 'settings.characterShortcuts', hint: 'settings.characterShortcutsHint' },
     ] as const;
 
     function renderIn(l: SupportedLocale): HTMLElement {

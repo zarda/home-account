@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { AnnouncerService } from '../../../core/services/announcer.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { isImeComposition } from '../../../core/utils/keyboard.utils';
@@ -149,6 +150,15 @@ export class CommandPaletteComponent {
    * rows. It shows while nothing is typed, and a query narrows to commands.
    */
   showShortcuts = computed(() => this.query().trim() === '');
+
+  /**
+   * Whether 'n' and '?' act on this device, read off KeyboardShortcutService,
+   * which holds the switch from the moment it moves. While they are off the
+   * Shortcuts section lists only the chords, and says the two keys are off
+   * and where to turn them back on, so it never lists a key that does
+   * nothing.
+   */
+  readonly characterShortcuts = inject(KeyboardShortcutService).characterShortcuts;
 
   navResults = computed(() => this.filtered().filter(command => command.kind === 'nav'));
   actionResults = computed(() => this.filtered().filter(command => command.kind === 'action'));

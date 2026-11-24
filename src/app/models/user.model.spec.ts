@@ -13,6 +13,7 @@ import {
   UserPreferences,
   baseCurrencyOf,
   canDisableUsageAnalytics,
+  characterShortcutsEnabled,
   effectiveDashboardLayout,
   effectiveFontScale,
   effectiveRagLevel,
@@ -243,6 +244,26 @@ describe('reducedMotionRequested', () => {
     expect(reducedMotionRequested(prefs({ reducedMotion: false }))).toBeFalse();
     const corrupt = prefs({ reducedMotion: 'yes' as unknown as boolean });
     expect(reducedMotionRequested(corrupt)).toBeFalse();
+  });
+});
+
+describe('characterShortcutsEnabled', () => {
+  const prefs = (overrides: Partial<UserPreferences>): UserPreferences => ({
+    ...DEFAULT_USER_PREFERENCES,
+    ...overrides,
+  });
+
+  it('is on for missing preferences, and for an account that never chose', () => {
+    expect(characterShortcutsEnabled(undefined)).toBeTrue();
+    expect(characterShortcutsEnabled(null)).toBeTrue();
+    expect(characterShortcutsEnabled(prefs({}))).toBeTrue();
+    expect(characterShortcutsEnabled(prefs({ characterShortcuts: true }))).toBeTrue();
+  });
+
+  it('is off only for a stored false, and leaves the keys on for junk', () => {
+    expect(characterShortcutsEnabled(prefs({ characterShortcuts: false }))).toBeFalse();
+    const corrupt = prefs({ characterShortcuts: 'no' as unknown as boolean });
+    expect(characterShortcutsEnabled(corrupt)).withContext('a value that is not a boolean').toBeTrue();
   });
 });
 

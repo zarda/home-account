@@ -814,6 +814,8 @@
     "highContrastHint": "アプリ全体でテキストと背景のコントラストを高めます。",
     "reducedMotion": "モーションを減らす",
     "reducedMotionHint": "不要なアニメーションや画面切り替えの動きをオフにします。",
+    "characterShortcuts": "単一キーのショートカット",
+    "characterShortcutsHint": "n キーで取引を追加し、? キーでキーボードショートカットを表示します。音声入力などで誤って押されてしまう場合はオフにしてください。オフにしても、Ctrl+K または ⌘K でコマンドパレットを開けます。",
     "undoWindow": "削除を取り消せる時間",
     "undoWindowSeconds": "{{seconds}}秒",
     "undoWindowMinutes": "{{minutes}}分",
@@ -1849,7 +1851,8 @@
     "showShortcuts": "このショートカット一覧を表示",
     "hint": "? キーを押すとキーボードショートカットを表示します",
     "hintDismiss": "このヒントを閉じる",
-    "undoDelete": "「元に戻す」が表示されている間に削除を取り消す"
+    "undoDelete": "「元に戻す」が表示されている間に削除を取り消す",
+    "characterKeysOff": "n キーと ? キーはオフになっています。設定 → 環境設定 → アクセシビリティ でオンに戻せます。"
   },
   "widget": {
     "spent": "支出",

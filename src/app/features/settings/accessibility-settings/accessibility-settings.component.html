@@ -39,6 +39,18 @@
     <p class="setting-hint" id="reduced-motion-hint">{{ 'settings.reducedMotionHint' | translate }}</p>
   </div>
 
+  <div class="setting-row">
+    <mat-slide-toggle
+      [checked]="characterShortcuts()"
+      (change)="onCharacterShortcutsChange($event)"
+      aria-labelledby="character-shortcuts-label"
+      aria-describedby="character-shortcuts-hint"
+    >
+      <span id="character-shortcuts-label">{{ 'settings.characterShortcuts' | translate }}</span>
+    </mat-slide-toggle>
+    <p class="setting-hint" id="character-shortcuts-hint">{{ 'settings.characterShortcutsHint' | translate }}</p>
+  </div>
+
   <mat-form-field appearance="outline" class="undo-window-field" subscriptSizing="dynamic">
     <mat-label>{{ 'settings.undoWindow' | translate }}</mat-label>
     <mat-select

@@ -24,10 +24,6 @@
 }
 
 .font-scale-row {
-  // What decides whether three labelled options fit is this row's own
-  // width, not the viewport — mirrors .theme-section's container query
-  // (profile-settings.component.scss). The other two .setting-rows wrap
-  // slide toggles, so they get no container context.
   container: font-scale-toggle / inline-size;
 }
 

@@ -75,7 +75,15 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   // Per device, not per account: the hint teaches this device's keyboard.
   private shortcutsHintDismissed = signal(this.readShortcutsHintDismissed());
 
-  showShortcutsHint = computed(() => this.isDesktopViewport() && !this.shortcutsHintDismissed());
+  /**
+   * The one-time '?' hint, at desktop width until it is retired, and only
+   * while the account lets '?' act: a hint for a key turned off would teach
+   * a key that does nothing. Standing down for the switch retires nothing,
+   * so the hint comes back with the keys.
+   */
+  showShortcutsHint = computed(
+    () => this.isDesktopViewport() && !this.shortcutsHintDismissed() && this.keyboardShortcuts.characterShortcuts()
+  );
 
   currentUser = computed(() => this.authService.currentUser());
   isVisible = signal(true);

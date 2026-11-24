@@ -901,6 +901,8 @@
     "highContrastHint": "Increases the contrast between text and backgrounds throughout the app.",
     "reducedMotion": "Reduce motion",
     "reducedMotionHint": "Turns off non-essential animations and transitions.",
+    "characterShortcuts": "Single-key shortcuts",
+    "characterShortcutsHint": "Lets the n key add a transaction and the ? key show the keyboard shortcuts. Turn this off if they get pressed by accident, as with speech input; Ctrl+K or ⌘K still opens the command palette.",
     "undoWindow": "Time to undo a delete",
     "undoWindowSeconds": "{{seconds}} seconds",
     "undoWindowMinutes": "{{minutes}} minutes",
@@ -2008,7 +2010,8 @@
     "showShortcuts": "Show these shortcuts",
     "hint": "Press ? to see the keyboard shortcuts",
     "hintDismiss": "Dismiss this tip",
-    "undoDelete": "Take back a delete while its Undo is shown"
+    "undoDelete": "Take back a delete while its Undo is shown",
+    "characterKeysOff": "The n and ? keys are off. Turn them back on in Settings → Preferences → Accessibility."
   },
   "widget": {
     "spent": "Spent",

@@ -101,6 +101,14 @@
   white-space: nowrap;
 }
 
+.shortcut-note {
+  margin: 4px 0 0;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .shortcut-label {
   // G3 as for the command rows: a long label wraps rather than truncating.
   min-inline-size: 0;

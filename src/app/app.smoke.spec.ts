@@ -1075,9 +1075,9 @@ describe('App routes (emulator smoke test)', () => {
         );
         expect(accessibilitySwitchNames)
           .withContext(
-            'the high contrast and reduced motion switches, each named by the words its own label shows and not by its hint, the key here as no catalog is served'
+            'the high contrast, reduced motion and single-key shortcuts switches, each named by the words its own label shows and not by its hint, the key here as no catalog is served'
           )
-          .toEqual(['settings.highContrast', 'settings.reducedMotion']);
+          .toEqual(['settings.highContrast', 'settings.reducedMotion', 'settings.characterShortcuts']);
         expect(headingOutline(harness.routeNativeElement!).filter(line => line.startsWith('h2 ')))
           .withContext("/settings' h2s: each section of the Preferences panel, in the order it shows them, the key here as no catalog is served")
           .toEqual([

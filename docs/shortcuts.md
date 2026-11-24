@@ -17,6 +17,24 @@ one-time hint exist is in
 The header's palette button opens the same palette at every width, and is
 the only way in on a touch screen.
 
+**`n` and `?` can be turned off**, for anyone who sets them off by accident,
+as speech input can: Settings → Preferences → Accessibility → *Single-key shortcuts*
+(`preferences.characterShortcuts`, absent = on; WCAG 2.1.4). While they are
+off, `handleAddHotkey` and `handleHelpHotkey` return before
+`preventDefault()`, so the key reaches the page as typed; the palette's
+Shortcuts section lists only the chords and says the two keys are off and
+where to turn them back on (`shortcuts.characterKeysOff`), and the header's
+one-time hint stands down without being retired. `Ctrl/Cmd+K`, `Ctrl/Cmd+Z`
+and the palette button never read the switch. It is saved per account and,
+like *High contrast*, holds on this device from the moment it moves
+(`KeyboardShortcutService.setCharacterShortcuts`), before the account has
+saved it, offline included; the keys, the palette and the header all read
+that one signal. A save that fails puts the switch back to what the account
+holds, and a change of the account's answer or of account replaces a choice
+still on its way. It is reported as `settings_change` with
+`setting: 'character_shortcuts'`. Rebinding a key is still not offered (see
+Known gaps).
+
 ## Where they are bound
 
 `MainLayoutComponent`'s host map — nowhere else:
@@ -54,7 +72,11 @@ The handlers take `Event` and narrow to `KeyboardEvent`. A host binding's
 They are different on purpose. Adding a guard to one is not a reason to add it
 to the other.
 
-### `n` — three guards, in order
+### `n` — the account's switch, then three guards, in order
+
+The switch comes first: while `characterShortcuts()` is off the handler
+returns before any guard and before `preventDefault()`, so the key reaches
+the page as typed.
 
 1. **IME composition.** A kana or zhuyin confirmation committing the key
    reaches keydown handlers with `isComposing` set (`keyCode` 229 on older
@@ -74,16 +96,17 @@ to the other.
      `listbox`, `menu`, `menubar`) and by the `.cdk-overlay-pane` the open ones
      render into.
 
-Only once all three pass does the key `preventDefault()` and open the dialog.
+Only once the switch is on and all three pass does the key `preventDefault()`
+and open the dialog.
 `n` is a single unmodified letter, which is cheap to press by accident; these
 guards are what make that acceptable, and they are the first thing to check if
 it ever fires when it should not.
 
-### `?` — `n`'s three guards, in `n`'s order
+### `?` — `n`'s switch and three guards, in `n`'s order
 
 `?` is a printable character too, so `handleHelpHotkey` runs the same chain:
-an IME composition, an open dialog, a target that owns the key. Only then does
-it `preventDefault()` and open the palette with
+the account's switch, an IME composition, an open dialog, a target that owns
+the key. Only then does it `preventDefault()` and open the palette with
 `data: { section: 'shortcuts' }`.
 
 - **A key it stands down for is not claimed**, as with `n`: a `?` typed into a
@@ -209,7 +232,7 @@ past the hint
 
 | | |
 |---|---|
-| Shown | At `APP_BREAKPOINTS.desktop` (1024 px and up), while the key below is absent |
+| Shown | At `APP_BREAKPOINTS.desktop` (1024 px and up), while the key below is absent and the account has the single-key shortcuts on |
 | Stored | `homeaccount.shortcuts-hint-dismissed` = `'true'` in `localStorage`: per device and browser profile, not per account, like the sidebar's collapsed state |
 | Retired by | Its dismiss, or the first time any palette opens — the button, `Ctrl/Cmd+K` or `?` (`KeyboardShortcutService.paletteOpened`). Both write the key |
 | Placed | Absolutely positioned against the palette button's start side, inside the 64 px toolbar band, so the wordmark and the buttons do not move. It comes before the button in the DOM, so focus meets it in the order it is drawn |
@@ -265,7 +288,10 @@ palette — so the dialog config lives in one place.
 2. **Put the logic in `KeyboardShortcutService`**, as a `handleXHotkey(event:
    KeyboardEvent)`. The layout's handler takes `Event` and narrows.
 3. **Start the guard chain with `isImeComposition`.** Always. Three of the
-   app's locales use an IME.
+   app's locales use an IME. A single printable key reads
+   `characterShortcuts()` before it and returns before `preventDefault()`
+   while the switch is off, so the account's off switch covers it (WCAG
+   2.1.4); a chord never reads it.
 4. **Then decide the other two deliberately.** Does an open dialog mean the key
    should stand down (usually yes), and is the key something a person types
    (a printable character: yes, so use `ownsTypedKey`; a chord: no)?

@@ -814,6 +814,8 @@
     "highContrastHint": "提高整個應用程式中文字與背景的對比度。",
     "reducedMotion": "減少動態效果",
     "reducedMotionHint": "關閉非必要的動畫與畫面轉場效果。",
+    "characterShortcuts": "單鍵快捷鍵",
+    "characterShortcutsHint": "按 n 鍵可新增交易，按 ? 鍵可顯示鍵盤快捷鍵。若這些按鍵會被誤觸（例如使用語音輸入時），可關閉此選項；Ctrl+K 或 ⌘K 仍可開啟指令面板。",
     "undoWindow": "可取消刪除的時間",
     "undoWindowSeconds": "{{seconds}} 秒",
     "undoWindowMinutes": "{{minutes}} 分鐘",
@@ -1849,7 +1851,8 @@
     "showShortcuts": "顯示這份快捷鍵列表",
     "hint": "按 ? 鍵即可查看鍵盤快捷鍵",
     "hintDismiss": "關閉此提示",
-    "undoDelete": "在「復原」仍顯示時取消刪除"
+    "undoDelete": "在「復原」仍顯示時取消刪除",
+    "characterKeysOff": "n 鍵與 ? 鍵已關閉。可在「設定 → 偏好設定 → 輔助功能」中重新開啟。"
   },
   "widget": {
     "spent": "支出",

@@ -89,10 +89,12 @@
   <section class="palette-section palette-shortcuts">
     <h3 class="palette-section-title">{{ 'palette.sectionShortcuts' | translate }}</h3>
     <dl class="shortcut-list">
-      <div class="shortcut-row">
-        <dt class="shortcut-keys"><kbd>n</kbd></dt>
-        <dd class="shortcut-label">{{ 'shortcuts.addTransaction' | translate }}</dd>
-      </div>
+      @if (characterShortcuts()) {
+        <div class="shortcut-row">
+          <dt class="shortcut-keys"><kbd>n</kbd></dt>
+          <dd class="shortcut-label">{{ 'shortcuts.addTransaction' | translate }}</dd>
+        </div>
+      }
       <div class="shortcut-row">
         <dt class="shortcut-keys">
           <span class="shortcut-chord"><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
@@ -101,10 +103,12 @@
         </dt>
         <dd class="shortcut-label">{{ 'shortcuts.openPalette' | translate }}</dd>
       </div>
-      <div class="shortcut-row">
-        <dt class="shortcut-keys"><kbd>?</kbd></dt>
-        <dd class="shortcut-label">{{ 'shortcuts.showShortcuts' | translate }}</dd>
-      </div>
+      @if (characterShortcuts()) {
+        <div class="shortcut-row">
+          <dt class="shortcut-keys"><kbd>?</kbd></dt>
+          <dd class="shortcut-label">{{ 'shortcuts.showShortcuts' | translate }}</dd>
+        </div>
+      }
       <div class="shortcut-row">
         <dt class="shortcut-keys">
           <span class="shortcut-chord"><kbd>Ctrl</kbd>+<kbd>Z</kbd></span>
@@ -114,5 +118,8 @@
         <dd class="shortcut-label">{{ 'shortcuts.undoDelete' | translate }}</dd>
       </div>
     </dl>
+    @if (!characterShortcuts()) {
+      <p class="shortcut-note">{{ 'shortcuts.characterKeysOff' | translate }}</p>
+    }
   </section>
 </ng-template>

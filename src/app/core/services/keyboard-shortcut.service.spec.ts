@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, WritableSignal, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { Subject } from 'rxjs';
+import { AuthService } from './auth.service';
 import { KeyboardShortcutService } from './keyboard-shortcut.service';
 import { PendingDeleteService } from './pending-delete.service';
 import { QuickAddService } from './quick-add.service';
 import { provideNoMotion } from './testing';
+import { User, UserPreferences } from '../../models';
 import { CommandPaletteComponent } from '../../shared/components/command-palette/command-palette.component';
 
 interface FakeDialogRef {
@@ -37,6 +39,9 @@ describe('KeyboardShortcutService', () => {
   let quickAdd: jasmine.SpyObj<QuickAddService>;
   let pendingDeletes: jasmine.SpyObj<Pick<PendingDeleteService, 'undoWaiting'>>;
   let openedRefs: FakeDialogRef[];
+  let currentUser: WritableSignal<User | null>;
+
+  const accountWith = (preferences: Partial<UserPreferences>): User => ({ id: 'u1', preferences }) as User;
 
   function makeRef(): FakeDialogRef {
     const closed$ = new Subject<undefined>();
@@ -62,6 +67,7 @@ describe('KeyboardShortcutService', () => {
     };
     quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
     pendingDeletes = jasmine.createSpyObj('PendingDeleteService', ['undoWaiting']);
+    currentUser = signal<User | null>(accountWith({}));
 
     TestBed.configureTestingModule({
       providers: [
@@ -69,6 +75,7 @@ describe('KeyboardShortcutService', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: QuickAddService, useValue: quickAdd },
         { provide: PendingDeleteService, useValue: pendingDeletes },
+        { provide: AuthService, useValue: { currentUser } },
         provideNoMotion(),
       ],
     });
@@ -676,6 +683,7 @@ describe('KeyboardShortcutService', () => {
               return pendingDeletes;
             },
           },
+          { provide: AuthService, useValue: { currentUser } },
         ],
       });
       const shortcuts = TestBed.inject(KeyboardShortcutService);
@@ -686,6 +694,81 @@ describe('KeyboardShortcutService', () => {
       shortcuts.handleUndoHotkey(keydownZ(document.body));
 
       expect(built).withContext('once Ctrl/Cmd+Z is pressed').toBe(1);
+    });
+  });
+
+  describe("the account's switch for the single-key shortcuts (WCAG 2.1.4)", () => {
+    function keydown(init: KeyboardEventInit): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { cancelable: true, ...init });
+      Object.defineProperty(event, 'target', { value: document.body, configurable: true });
+      return event;
+    }
+
+    it('n and ? do nothing and stay unclaimed when character shortcuts are off; Ctrl+K still opens the palette', () => {
+      currentUser.set(accountWith({ characterShortcuts: false }));
+      pendingDeletes.undoWaiting.and.returnValue(true);
+      const n = keydownN(document.body);
+      const question = keydown({ key: '?', shiftKey: true });
+
+      service.handleAddHotkey(n);
+      service.handleHelpHotkey(question);
+
+      expect(n.defaultPrevented).withContext('n, left to the page').toBeFalse();
+      expect(question.defaultPrevented).withContext('?, left to the page').toBeFalse();
+      expect(quickAdd.openAddTransaction).withContext('no add form from n').not.toHaveBeenCalled();
+      expect(dialog.open).withContext('no palette from ?').not.toHaveBeenCalled();
+      expect(service.paletteOpened()).withContext('nothing opened, so the hint has not been answered').toBeFalse();
+
+      const undo = keydown({ key: 'z', ctrlKey: true });
+      service.handleUndoHotkey(undo);
+      expect(undo.defaultPrevented).withContext('Ctrl+Z, a chord, still takes back the waiting delete').toBeTrue();
+
+      const chord = keydownK(document.body);
+      service.handlePaletteHotkey(chord);
+      expect(chord.defaultPrevented).withContext('Ctrl+K, a chord, still claimed').toBeTrue();
+      expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, { width: '520px', maxWidth: '95vw' });
+
+      settleClose(openedRefs[0]);
+      service.openPalette();
+      expect(dialog.open).withContext('the palette button, too').toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the switch as each key is pressed: n acts again once the account turns the keys back on', () => {
+      currentUser.set(accountWith({ characterShortcuts: false }));
+      service.handleAddHotkey(keydownN(document.body));
+      expect(quickAdd.openAddTransaction).withContext('while off').not.toHaveBeenCalled();
+
+      currentUser.set(accountWith({ characterShortcuts: true }));
+      const n = keydownN(document.body);
+      service.handleAddHotkey(n);
+
+      expect(n.defaultPrevented).withContext('claimed once on again').toBeTrue();
+      expect(quickAdd.openAddTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds the switch on this device before the account has it, until the account answers otherwise or another account comes in', () => {
+      service.setCharacterShortcuts(false);
+      const whileSaving = keydownN(document.body);
+      service.handleAddHotkey(whileSaving);
+      expect(whileSaving.defaultPrevented).withContext('off at once, with nothing saved yet').toBeFalse();
+
+      currentUser.set(accountWith({ theme: 'dark' }));
+      expect(service.characterShortcuts())
+        .withContext('another preference of the same account landing keeps the choice')
+        .toBeFalse();
+
+      currentUser.set(accountWith({ characterShortcuts: false }));
+      expect(service.characterShortcuts()).withContext('the choice, saved').toBeFalse();
+      currentUser.set(accountWith({ characterShortcuts: true }));
+      expect(service.characterShortcuts()).withContext('turned back on from another device').toBeTrue();
+
+      service.setCharacterShortcuts(false);
+      currentUser.set({ ...accountWith({}), id: 'u2' });
+      expect(service.characterShortcuts())
+        .withContext('another account, holding the same answer as the first')
+        .toBeTrue();
+      service.handleAddHotkey(keydownN(document.body));
+      expect(quickAdd.openAddTransaction).toHaveBeenCalledTimes(1);
     });
   });
 });

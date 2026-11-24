@@ -115,6 +115,7 @@ export const ANALYTICS_EVENTS = {
         'high_contrast',
         'reduced_motion',
         'undo_window',
+        'character_shortcuts',
       ],
     },
   },

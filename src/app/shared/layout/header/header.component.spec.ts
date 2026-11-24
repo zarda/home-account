@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-search-dialog.component';
 import { CommandPaletteComponent } from '../../components/command-palette/command-palette.component';
-import { User } from '../../../models';
+import { User, UserPreferences } from '../../../models';
 import { TranslationService } from '../../../core/services/translation.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { APP_BREAKPOINTS, AppBreakpointName } from '../../../core/layout/breakpoints';
@@ -564,6 +564,23 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
     expect(hint()).not.toBeNull();
     expect(hint()!.textContent).toContain('shortcuts.hint');
     expect(dismissButton()?.getAttribute('aria-label')).toBe('shortcuts.hintDismiss');
+  });
+
+  it('stands the hint down while the single-key shortcuts are off, without retiring it, and keeps the button', () => {
+    const currentUser = TestBed.inject(AuthService).currentUser as WritableSignal<User | null>;
+    const accountWith = (preferences: Partial<UserPreferences>): User =>
+      ({ id: 'u1', displayName: 'Tester', preferences }) as User;
+    currentUser.set(accountWith({ characterShortcuts: false }));
+    create();
+
+    expect(hint()).withContext('a hint for a key that does nothing').toBeNull();
+    expect(paletteButton()).withContext('the palette button, which no switch turns off').not.toBeNull();
+
+    currentUser.set(accountWith({ characterShortcuts: true }));
+    fixture.detectChanges();
+
+    expect(hint()).withContext('the keys turned back on').not.toBeNull();
+    expect(localStorage.getItem(HINT_KEY)).withContext('never retired').toBeNull();
   });
 
   it('hides the hint at tablet and phone widths without retiring it', () => {
