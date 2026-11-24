@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Injector, computed, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, EffectRef, Injectable, Injector, computed, effect, inject, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -13,11 +13,11 @@ import { AuthService } from './auth.service';
 import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { RecurringService } from './recurring.service';
-import { TransactionService } from './transaction.service';
+import { TransactionService, type TransactionMutation } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { billRoute, budgetRoute, recapRoute } from '../utils/notification-route.utils';
 import { fnv1a32 } from '../utils/transaction-aggregation.utils';
-import { addDays, dayKey, startOfDay, wholeDaysBetween } from '../utils/transaction-date.utils';
+import { addDays, dayKey, startOfDay, toDate, wholeDaysBetween } from '../utils/transaction-date.utils';
 import {
   composeRecapFigures,
   hasSomethingToSay,
@@ -166,6 +166,15 @@ export class ReminderService {
   /** `uid|week` the announced week was last found to have news for. */
   private recapNewsFor: string | null = null;
   private recapNewsRead: { key: string; promise: Promise<boolean> } | null = null;
+
+  /**
+   * The account whose announced week the gate last called quiet, while this
+   * device's own adds and updates are watched for the expense that would
+   * make it news; null once the week has news, or once a write has dropped
+   * it (`watchOwnWrites`).
+   */
+  private recapQuietFor: string | null = null;
+  private ownWrites: EffectRef | null = null;
 
   readonly enabled = computed(() => remindersEnabled(this.auth.currentUser()?.preferences));
 
@@ -541,7 +550,9 @@ export class ReminderService {
    * and not again once it has said yes: within a week a positive answer only
    * changes if every row behind it is deleted, and a nudge for a week that
    * went quiet costs one look at the dashboard. A quiet answer is asked again
-   * on every pass, since the next expense makes it news.
+   * on every pass, since the next expense makes it news, and while it stands
+   * the next add or update this device saves in the fortnight it reads
+   * starts that pass at once (`watchOwnWrites`).
    *
    * Fails open. A nudge for a quiet week costs that look; one withheld on a
    * failed read is a recap nobody was told about. The failure is not
@@ -555,7 +566,12 @@ export class ReminderService {
     const promise = this.recapWeekHasNews(at)
       .then(
         hasNews => {
-          if (hasNews) this.recapNewsFor = key;
+          if (hasNews) {
+            this.recapNewsFor = key;
+            this.stopWatchingOwnWrites();
+          } else {
+            this.watchOwnWrites(userId);
+          }
           return hasNews;
         },
         () => true
@@ -565,6 +581,71 @@ export class ReminderService {
       });
     this.recapNewsRead = { key, promise };
     return promise;
+  }
+
+  /**
+   * Remembers a quiet answer and, while it stands, watches
+   * `TransactionService.lastMutation`, resolved here as `recapWeekHasNews`
+   * resolves it. The first add or update this device saves after the answer
+   * that can give the week news (`mayGiveQuietWeekNews`) drops it and sweeps
+   * at once, past the debounce: the expense that makes the week news books
+   * the nudge without waiting for the app to come back to the foreground.
+   * That sweep asks the gate again, and a quiet answer arms the watch again.
+   * Any other write starts nothing, so an import of last month's statement
+   * asks the gate nothing however many rows it saves. A delete never makes a
+   * quiet week news. Only this device's writes are seen: an expense added on
+   * another device, or saved here while the gate is reading, waits for the
+   * next sweep, and a closed app runs nothing.
+   */
+  private watchOwnWrites(userId: string): void {
+    this.recapQuietFor = userId;
+    if (this.ownWrites) return;
+    const lastMutation = this.injector.get(TransactionService).lastMutation;
+    let seen = untracked(lastMutation)?.seq ?? 0;
+    this.ownWrites = effect(
+      () => {
+        const mutation = lastMutation();
+        if (mutation === null || mutation.seq <= seen) return;
+        seen = mutation.seq;
+        if (mutation.kind === 'delete' || !untracked(() => this.mayGiveQuietWeekNews(mutation))) return;
+        this.recapQuietFor = null;
+        untracked(() => void this.sweepBills());
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * Whether a write can change the gate's quiet answer: one saved under the
+   * account the answer is for, while that account has the recap on, and
+   * dated in the fortnight the gate reads for the week announced now, the
+   * week itself and the week before it, both ends included. With the recap
+   * off no write starts a pass, whatever reminders are set to: only the
+   * nudge reads the answer, and every other door to a pass checks the
+   * preferences first. The answer stays for the recap coming back on, whose
+   * own pass asks the gate again. The fortnight is worked out from the clock
+   * at the write, not kept from the answer, so once Monday 09:00 moves the
+   * announced week on, a row in the new week still counts and one in the
+   * week it left behind does not. A write whose date is not known still
+   * counts. An income row in the week before stays in, though only spending
+   * there makes the week news: a mutation does not say which kind of row it
+   * saved.
+   */
+  private mayGiveQuietWeekNews(mutation: TransactionMutation): boolean {
+    if (this.recapQuietFor === null || !this.recapEnabled() || this.auth.userId() !== this.recapQuietFor) {
+      return false;
+    }
+    const day = toDate(mutation.date);
+    if (day === null) return true;
+    const at = nextRecapMoment(this.now());
+    return day >= weekBeforeWindow(at).start && day <= recapWindow(at).end;
+  }
+
+  /** The week has news: no write of this device's can add to it, so the watch ends. */
+  private stopWatchingOwnWrites(): void {
+    this.recapQuietFor = null;
+    this.ownWrites?.destroy();
+    this.ownWrites = null;
   }
 
   private async deliverBills(

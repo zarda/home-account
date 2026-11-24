@@ -83,6 +83,9 @@ describe('ReminderService sweep (emulator smoke test)', () => {
   /** Seeded by the one case that books it the day before its reminder day. */
   const PENDING_ID = 'smoke-reminder-pending';
 
+  /** The expense a case adds through TransactionService, which names its id; deleted after the case. */
+  let addedId: string | null = null;
+
   let app: FirebaseApp;
   let auth: Auth;
   let firestore: Firestore;
@@ -272,7 +275,19 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     await deleteDoc(doc(firestore, `users/${uid}/transactions/${EXPENSE_ID}`)).catch(
       () => undefined
     );
+    if (addedId) {
+      await deleteDoc(doc(firestore, `users/${uid}/transactions/${addedId}`)).catch(() => undefined);
+      addedId = null;
+    }
   });
+
+  async function waitFor(predicate: () => boolean, what: string, timeoutMs = 15000): Promise<void> {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${what}`);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
 
   /** The account's preferences decide the pass, so they are set before it. */
   const createService = (prefs: Partial<UserPreferences>): TestReminderService => {
@@ -465,6 +480,28 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     // The cancel takes the log entry with it, so a week that has news again
     // is booked again.
     expect(sentKeys()).toEqual([]);
+  }, 30000);
+
+  it('books the nudge once an expense this device adds gives a quiet fortnight news', async () => {
+    await deleteDoc(doc(firestore, `users/${uid}/transactions/${EXPENSE_ID}`));
+    const service = createService({ enableReminders: false, enableWeeklyRecap: true });
+    await service.sweep();
+    expect(service.plugin.schedule).withContext('a quiet fortnight books nothing').not.toHaveBeenCalled();
+
+    addedId = await TestBed.inject(TransactionService).addTransaction({
+      type: 'expense',
+      amount: 42,
+      currency: 'USD',
+      categoryId: 'food',
+      description: 'smoke-reminder-recap-added',
+      date: recapWindow(nextRecapMoment(new Date())).start
+    });
+    TestBed.tick();
+    await waitFor(() => service.plugin.schedule.calls.count() > 0, 'the nudge the add books, with no sweep asked for');
+
+    const booked = service.plugin.schedule.calls.allArgs().flatMap(([request]) => request.notifications);
+    expect(booked.map(n => [n.body, n.schedule?.at])).toEqual([['reminders.recapReady', nextRecapMoment(service.at)]]);
+    expect(sentKeys()).toEqual([`recap|${dayKey(nextRecapMoment(service.at))}`]);
   }, 30000);
 
   it('retires what is pending and books nothing once both preferences are off', async () => {

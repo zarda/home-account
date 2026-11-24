@@ -20,7 +20,7 @@ import { AuthService } from './auth.service';
 import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { RecurringService } from './recurring.service';
-import { TransactionService } from './transaction.service';
+import { TransactionService, type TransactionMutation } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { createMockUser } from './testing/mock-auth.service';
 import {
@@ -793,6 +793,9 @@ describe('ReminderService', () => {
 
       let transactions: jasmine.SpyObj<TransactionService>;
 
+      /** This device's last write, as TransactionService publishes it once the write has landed. */
+      let lastMutation: ReturnType<typeof signal<TransactionMutation | null>>;
+
       /** Rows each window read answers with, keyed by the day it opens on. */
       let rowsByWeek: Map<string, Transaction[]>;
 
@@ -851,11 +854,24 @@ describe('ReminderService', () => {
         return service;
       }
 
+      /** This device saves a row, in the announced week unless dated otherwise, and the service says so. */
+      function save(kind: TransactionMutation['kind'], date = new Date(2026, 7, 31, 12)): void {
+        lastMutation.set({
+          kind,
+          id: 'tx-saved',
+          date: Timestamp.fromDate(date),
+          seq: (lastMutation()?.seq ?? 0) + 1,
+        });
+      }
+
       beforeEach(() => {
         rowsByWeek = new Map();
-        transactions = jasmine.createSpyObj<TransactionService>('TransactionService', [
-          'getTransactionsInRangeFromServer',
-        ]);
+        lastMutation = signal<TransactionMutation | null>(null);
+        transactions = jasmine.createSpyObj<TransactionService>(
+          'TransactionService',
+          ['getTransactionsInRangeFromServer'],
+          { lastMutation }
+        );
         answerReads();
 
         TestBed.configureTestingModule({
@@ -1050,6 +1066,201 @@ describe('ReminderService', () => {
         // is not asked about again.
         expect(service.plugin.getPending.calls.count()).toBe(3);
         expect(transactions.getTransactionsInRangeFromServer).toHaveBeenCalledTimes(4);
+      });
+
+      it('books the nudge when an expense lands in a week the gate called quiet', async () => {
+        save('add');
+        const service = createReadingService();
+        await sweep();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+        save('delete');
+        await sweep();
+        expect(readWindows().length)
+          .withContext('a write saved before the gate answered, and a delete, ask nothing again')
+          .toBe(2);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        save('add');
+        await sweep();
+
+        expect(bookedNudges(service))
+          .withContext('booked by the add, inside the debounce and with no return to the foreground')
+          .toBe(1);
+        expect(readWindows().length).toBe(4);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('books the nudge when an update moves an expense into a week the gate called quiet', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        save('update');
+        await sweep();
+
+        expect(bookedNudges(service))
+          .withContext('booked by the update, inside the debounce and with no return to the foreground')
+          .toBe(1);
+        expect(readWindows().length).toBe(4);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('drops the quiet answer with the write that asks again', async () => {
+        const service = createReadingService();
+        await sweep();
+        writeDismissedRecapWeek(USER_ID, ANNOUNCED_WEEK);
+        const before = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+        expect(passes).withContext('the first write after the quiet answer starts a pass').toBeGreaterThan(before);
+
+        save('add');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('the answer went with the first write, and a week dismissed here asks the gate nothing to arm it again')
+          .toBe(passes);
+        expect(readWindows().length).withContext('only the first pass read the fortnight').toBe(2);
+      });
+
+      it('asks nothing again for a write dated outside the fortnight it reads, and books on the first one inside it', async () => {
+        const service = createReadingService();
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+        const outside = [
+          new Date(2026, 7, 1, 12),
+          new Date(2026, 7, 23),
+          new Date(2026, 8, 7),
+          new Date(2026, 8, 30, 12),
+        ];
+
+        for (let row = 0; row < 50; row += 1) {
+          save('add', outside[row % outside.length]);
+          await sweep();
+        }
+
+        expect(readWindows().length)
+          .withContext('fifty rows dated before the week before or after the announced week, as an import saves them')
+          .toBe(2);
+        expect(service.plugin.getPending.calls.count()).withContext('and no pass for any of them').toBe(passes);
+
+        rowsByWeek.set(WEEK_BEFORE, [expense(new Date(2026, 7, 24))]);
+        save('add', new Date(2026, 7, 24));
+        await sweep();
+
+        expect(readWindows().length).withContext('the first instant of the week before is inside').toBe(4);
+        expect(bookedNudges(service)).toBe(1);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('reads the fortnight from the clock at the write, once Monday 09:00 has moved the announced week on', async () => {
+        jasmine.clock().mockDate(new Date(2026, 8, 6, 20, 0, 0));
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows()).toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
+
+        jasmine.clock().mockDate(new Date(2026, 8, 7, 10, 0, 0));
+        rowsByWeek.set('2026-09-07', [expense(new Date(2026, 8, 7, 9, 30))]);
+        save('add', new Date(2026, 7, 25, 12));
+        await sweep();
+        expect(readWindows().length)
+          .withContext('a row in the week the gate read on Sunday, which Monday has left behind')
+          .toBe(2);
+
+        save('add', new Date(2026, 8, 7, 9, 30));
+        await sweep();
+
+        expect(readWindows().slice(2))
+          .withContext('a row in the week Monday opened asks about that week and the one before it')
+          .toEqual(['2026-09-07..2026-09-13', '2026-08-31..2026-09-06']);
+        expect(bookedNudges(service)).toBe(1);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-14']);
+      });
+
+      it('starts no pass for a write saved under another account than the one it called quiet', async () => {
+        createReadingService();
+        await sweep();
+        expect(readWindows().length).toBe(2);
+
+        currentUser.set(
+          createMockUser('user-2', {
+            preferences: { ...DEFAULT_USER_PREFERENCES, enableReminders: true, enableWeeklyRecap: false },
+          })
+        );
+        await sweep();
+        const passes = recurring.getNextOccurrences.calls.count();
+        expect(passes).withContext('the account that came in has had a pass of its own').toBeGreaterThan(0);
+
+        save('add');
+        await sweep();
+
+        expect(recurring.getNextOccurrences.calls.count()).toBe(passes);
+        expect(readWindows().length).toBe(2);
+      });
+
+      it('starts no pass for a write once the account has turned both reminders and the recap off', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows().length).withContext('precondition: the gate called the week quiet').toBe(2);
+
+        setPreferences({ enableReminders: false, enableWeeklyRecap: false });
+        await service.sweep();
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('no pass, and no permission check or prune, for an account that asked for neither')
+          .toBe(passes);
+        expect(readWindows().length).toBe(2);
+      });
+
+      it('starts no bills pass for a write once the recap alone is off', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows().length).withContext('precondition: the gate called the week quiet').toBe(2);
+
+        setPreferences({ enableReminders: true, enableWeeklyRecap: false });
+        await service.sweep();
+        await sweep();
+        const passes = recurring.getNextOccurrences.calls.count();
+        expect(passes).withContext('the switch has had its bills pass').toBeGreaterThan(0);
+
+        save('update');
+        await sweep();
+
+        expect(recurring.getNextOccurrences.calls.count())
+          .withContext('the watch is the recap\'s, and a write moves no bill')
+          .toBe(passes);
+      });
+
+      it('stops watching once the week has news', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        jasmine.clock().tick(5 * 60_000);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(bookedNudges(service)).withContext('news found by a return to the foreground').toBe(1);
+        const passes = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+        save('update');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('no pass for a week whose nudge is booked')
+          .toBe(passes);
+        expect(readWindows().length).toBe(4);
       });
     });
   });
