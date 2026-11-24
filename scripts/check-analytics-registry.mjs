@@ -10,6 +10,10 @@
  * helper: a file in a `testing/` directory or named `*.testing.ts`, which only
  * specs import (`isAppSource`). A helper is neither a call site nor a place a
  * value is written.
+ * A tracking call belongs in a class. One made from a template, an `.html`
+ * file or a component's inline `template:`, fails (`templateCallProblems`),
+ * and a template is read neither for call sites nor for written values: its
+ * attribute values (`mode="none"`) would pass a common word.
  * Two further pairs are checked the same way. The routed paths in
  * app.routes.ts against the automatic screen_view table, because the iOS
  * transport builds screen names by hand and the table is the only place the
@@ -51,13 +55,21 @@
  *     AnalyticsService drops anything outside the allowlist at runtime.
  *   - A tracking call whose method name is computed rather than written out.
  *     There are none today; the typed API makes them awkward to write.
+ *   - A template that no `template:` of a decorator written as `Component`
+ *     holds as written, such as one kept in a constant or under an aliased
+ *     decorator (`Component as C`, `core.Component`), and a component's `host`
+ *     bindings: a tracking call in either reads as a call from the class.
  *   - Direct SDK use that bypasses AnalyticsService — the no-restricted-imports
  *     rule in eslint.config.js covers that, and scripts/check-lint-guards.mjs
  *     fails the build if that rule ever stops resolving (#262).
  */
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
 
 const TAXONOMY = 'src/app/core/config/analytics-events.json';
 const ROUTES = 'src/app/app.routes.ts';
@@ -88,8 +100,12 @@ const ROUTE_PATH = /path:\s*'([^']*)'/g;
 
 const failures = [];
 
-function fail(message, sites = []) {
-  failures.push({ message, sites });
+/**
+ * Records a failure to print. One marked `template` is a tracking call made from a template; it
+ * is fixed in the component's class, so it alone asks for no change to the doc or the taxonomy.
+ */
+function fail(message, sites = [], { template = false } = {}) {
+  failures.push({ message, sites, template });
 }
 
 function walk(dir) {
@@ -98,7 +114,7 @@ function walk(dir) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) {
       out.push(...walk(path));
-    } else if (/\.ts$/.test(entry) && !/\.spec\.ts$/.test(entry)) {
+    } else if ((/\.ts$/.test(entry) && !/\.spec\.ts$/.test(entry)) || /\.html$/.test(entry)) {
       out.push(path);
     }
   }
@@ -147,23 +163,124 @@ function isAppSource(path) {
   return !path.split(/[\\/]/).slice(0, -1).includes('testing') && !/\.testing\.ts$/.test(path);
 }
 
+/** `text` with each `{ start, end }` span blanked, newlines kept, so an index still maps to its line. */
+function blankSpans(text, spans) {
+  let out = text;
+  for (const { start, end } of spans) {
+    out = out.slice(0, start) + out.slice(start, end).replace(/[^\n]/g, ' ') + out.slice(end);
+  }
+  return out;
+}
+
+/** A template with its `<!-- -->` comments blanked, newlines kept. */
+function blankTemplateComments(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ' '));
+}
+
+/**
+ * The inline templates of a `.ts` file, as `{ start, end }` offsets into `text`: the value of each
+ * `template:` in the metadata of a decorator written as `Component`, read whole whatever is written
+ * there. The file is parsed, so a `template:` in a comment or a string is none. A template kept in
+ * a constant or imported is not followed: only the expression written as the value is read. A
+ * decorator written any other way (`Component as C`, `core.Component`) is not matched.
+ */
+function inlineTemplates(path, text) {
+  if (!/\btemplate\b/.test(text)) return [];
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const spans = [];
+  const visit = node => {
+    if (
+      ts.isDecorator(node) &&
+      ts.isCallExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'Component'
+    ) {
+      const [metadata] = node.expression.arguments;
+      for (const property of metadata && ts.isObjectLiteralExpression(metadata) ? metadata.properties : []) {
+        const { name } = property;
+        if (
+          ts.isPropertyAssignment(property) &&
+          (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === 'template'
+        ) {
+          spans.push({ start: property.initializer.getStart(file), end: property.initializer.end });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return spans;
+}
+
+/**
+ * Every template the app's own files hold, as `{ path, text }`: each `.html` file whole, and each
+ * inline template of a `.ts` with the rest of its file blanked, so an index into `text` is one
+ * into the file. A template's `<!-- -->` comments are blanked.
+ */
+function templatesOf(files) {
+  const templates = [];
+  for (const { path, text } of files) {
+    if (!isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
+    if (path.endsWith('.html')) {
+      templates.push({ path, text: blankTemplateComments(text) });
+    } else if (path.endsWith('.ts')) {
+      for (const { start, end } of inlineTemplates(path, text)) {
+        const outside = [
+          { start: 0, end: start },
+          { start: end, end: text.length },
+        ];
+        templates.push({ path, text: blankTemplateComments(blankSpans(text, outside)) });
+      }
+    }
+  }
+  return templates;
+}
+
+/**
+ * Pure: every tracking call made from a template, as `{ message, sites }`. Call sites are read
+ * from the classes only, so a call made from a template would leave its event looking unsent and
+ * its Source cell stale. Reading templates as call sites instead would also read their attribute
+ * values (`mode="none"`) as written values and thin the value check further, so a call there
+ * fails, at its line, whether the template is an `.html` file or a component's inline
+ * `template:`. Only a call naming a taxonomy event counts: a `[trackBy]` binding, or a function
+ * an `@for`'s `track` calls, is no wrapper's call. `templates` is what templatesOf returns, read
+ * once by the caller, since finding an inline template parses its file.
+ */
+function templateCallProblems(templates, events) {
+  const problems = [];
+  for (const { path, text } of templates) {
+    for (const match of text.matchAll(CALL_SITE)) {
+      if (!events.includes(eventNameOf(match[1]))) continue;
+      problems.push({
+        message: `${path}:${lineOf(text, match.index)} calls ${match[1]} from a template; call it from the class`,
+        sites: [],
+      });
+    }
+  }
+  return problems;
+}
+
 /**
  * Pure: what the app's own files hold for the checks. `files` is `{ path, text }` for each file
  * the walk found, `path` relative to the repository, and `events` the taxonomy's event names.
  * Returns each event's call sites (`event -> Set of file:line`), the number of `track*()` calls
- * that name no event, and every file a declared value could be written in. A `track*()` call
- * naming no event is some other method on some other object; it is counted so that the summary
- * cannot quietly hide a renamed wrapper. A testing helper (isAppSource) and the files
- * SKIP_PREFIXES names are neither call sites nor sources.
+ * that name no event, and every file a declared value could be written in, its inline templates
+ * blanked. A `track*()` call naming no event is some other method on some other object; it is
+ * counted so that the summary cannot quietly hide a renamed wrapper. A testing helper
+ * (isAppSource), the files SKIP_PREFIXES names and a template (an `.html` file, or a `.ts`
+ * file's inline template) are neither call sites nor sources: templateCallProblems reads the
+ * templates.
  */
 function appCode(files, events) {
   const callSites = new Map();
   const sources = [];
   let unknownMethods = 0;
   for (const { path, text: raw } of files) {
-    if (!isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
-    sources.push({ path, text: raw });
-    const text = blankComments(raw);
+    if (!path.endsWith('.ts') || !isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
+    const code = blankSpans(raw, inlineTemplates(path, raw));
+    sources.push({ path, text: code });
+    const text = blankComments(code);
     for (const match of text.matchAll(CALL_SITE)) {
       const event = eventNameOf(match[1]);
       if (!events.includes(event)) {
@@ -498,6 +615,96 @@ function selfTest() {
     }
   );
 
+  const templateCalls = (files, events = ['report_view']) =>
+    templateCallProblems(templatesOf(files), events).map(problem => problem.message);
+  check(
+    'a tracking call in a template is reported',
+    templateCalls([
+      source(
+        'src/app/features/reports/reports.component.html',
+        [
+          '<!--',
+          '  <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+          '-->',
+          '<section>',
+          '  <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+          '</section>',
+        ].join('\n')
+      ),
+    ]),
+    ['src/app/features/reports/reports.component.html:5 calls trackReportView from a template; call it from the class']
+  );
+  check(
+    'a trackBy binding is not a call',
+    templateCalls(
+      [
+        source(
+          'src/app/features/transactions/transaction-list/transaction-list.component.html',
+          [
+            '<table mat-table [dataSource]="rows" [trackBy]="trackById">',
+            '  @for (row of rows; track trackById($index, row)) {',
+            '    <tr>{{ row.name }}</tr>',
+            '  }',
+            '  @for (cell of cells; track grid.trackCell($index, cell)) {',
+            '    <td>{{ cell }}</td>',
+            '  }',
+            '</table>',
+          ].join('\n')
+        ),
+      ],
+      ['report_view', eventNameOf('trackById')]
+    ),
+    []
+  );
+
+  const inlineComponent = source(
+    'src/app/features/reports/report-card.component.ts',
+    [
+      '@Component({',
+      "  selector: 'app-report-card',",
+      '  template: `',
+      '    <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+      '  `,',
+      '})',
+      'export class ReportCardComponent {',
+      '  protected readonly analytics = inject(AnalyticsService);',
+      '  show(tab: string) { this.analytics.trackReportView({ report_type: tab }); }',
+      '}',
+    ].join('\n')
+  );
+  const quotedKey = source(
+    'src/app/features/reports/report-chip.component.ts',
+    [
+      '@Component({',
+      "  selector: 'app-report-chip',",
+      `  "template": "<a (click)='analytics.trackReportView({ report_type: tab })'>Show</a>",`,
+      '})',
+      'export class ReportChipComponent {',
+      '  protected readonly analytics = inject(AnalyticsService);',
+      '}',
+    ].join('\n')
+  );
+  const inline = appCode([inlineComponent, quotedKey], ['report_view']);
+  check(
+    'a tracking call in an inline template is reported, and the template is neither a call site nor a source',
+    {
+      problems: templateCalls([inlineComponent, quotedKey]),
+      calls: [...(inline.callSites.get('report_view') ?? [])],
+      unwritten: valueProblems(
+        { report_view: { since: '1.0.0', params: { report_type: ['list'] } } },
+        inline.sources
+      ).map(problem => problem.message),
+    },
+    {
+      problems: [
+        'src/app/features/reports/report-card.component.ts:4 calls trackReportView from a template; call it from the class',
+        'src/app/features/reports/report-chip.component.ts:3 calls trackReportView from a template; call it from the class',
+      ],
+      calls: ['src/app/features/reports/report-card.component.ts:9'],
+      unwritten: ['report_view.report_type declares `list`, which no code under src/app writes'],
+    }
+  );
+
   let failed = 0;
   for (const result of results) {
     if (result.ok) {
@@ -545,10 +752,14 @@ for (const prefix of SKIP_PREFIXES) {
 
 // -------------------------------------------------------------- call sites
 
-const { callSites, unknownMethods, sources } = appCode(
-  walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') })),
-  taxonomyEvents
-);
+const appFiles = walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') }));
+const { callSites, unknownMethods, sources } = appCode(appFiles, taxonomyEvents);
+const templates = templatesOf(appFiles);
+const templateCount = templates.length;
+
+for (const { message, sites } of templateCallProblems(templates, taxonomyEvents)) {
+  fail(message, sites, { template: true });
+}
 
 // ------------------------------------------------------------------ tables
 
@@ -702,7 +913,8 @@ console.log(
     `and ${routedPaths.size} routed paths against ${documentedScreens.size} documented screens, ` +
     `and ${declaredParameters(taxonomy).size} parameters against the Parameter values table ` +
     `and the custom-dimension list, ` +
-    `and every declared value against ${sources.length} source files`
+    `and every declared value against ${sources.length} source files, ` +
+    `and ${templateCount} templates for a tracking call`
 );
 
 if (failures.length > 0) {
@@ -713,10 +925,13 @@ if (failures.length > 0) {
       console.error(`      ${site}`);
     }
   }
-  console.error(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
+  if (failures.some(failure => !failure.template)) {
+    console.error(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
+  }
   process.exit(1);
 }
 
 console.log(
-  `Every analytics call site and parameter is registered in ${DOC}, and every declared value is written in ${SOURCE_DIR}.`
+  `Every analytics call site and parameter is registered in ${DOC}, no template makes a tracking call, ` +
+    `and every declared value is written in ${SOURCE_DIR}.`
 );
