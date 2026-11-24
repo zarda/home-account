@@ -16,13 +16,14 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { RateSource } from '../../../models';
-import { provideNoMotion, styleRules } from '../../../core/services/testing';
+import { AccessibilityService } from '../../../core/services/accessibility.service';
+import { FONT_SCALES, RateSource } from '../../../models';
+import { provideNoMotion, settleAnimations, styleRules } from '../../../core/services/testing';
 
 /**
  * The theme toggle at the Extra large font scale on a phone.
  *
- * Reproduces the account font scale the same way AccessibilityService does
+ * Sets the account font scale through AccessibilityService itself
  * (`--app-font-scale` on the document root, read by the global `html` rule
  * in styles.scss — see accessibility.service.ts) rather than forcing a
  * font-size locally, so the probe is wrong in exactly the ways the app would
@@ -161,7 +162,6 @@ describe('overflow guard: the theme toggle', () => {
   }
 
   afterEach(() => {
-    document.documentElement.style.removeProperty('--app-font-scale');
     host?.remove();
   });
 
@@ -173,11 +173,15 @@ describe('overflow guard: the theme toggle', () => {
    * Selects through the button the user presses. `theme` is a plain field on
    * an OnPush component, so assigning it leaves the group rendering its
    * previous choice — and the selected option is the wide one, carrying the
-   * checkmark this probe exists to measure.
+   * checkmark this probe exists to measure. The transitions the choice starts
+   * are then finished: on a machine that asks for reduced motion, styles.scss
+   * gives every element a 0.01ms transition, and the selected label would
+   * otherwise be read at the weight it had before.
    */
   function setThemeAndDetect(value: 'light' | 'dark' | 'system'): void {
     (segmentFor(value).querySelector('.mat-button-toggle-button') as HTMLElement).click();
     fixture.detectChanges();
+    settleAnimations(document);
   }
 
   function segmentFor(value: 'light' | 'dark' | 'system'): HTMLElement {
@@ -204,15 +208,27 @@ describe('overflow guard: the theme toggle', () => {
   }
 
   describe('at the Extra large font scale', () => {
-    beforeEach(() => {
-      // Matches AccessibilityService.applyFontScale: 16 * 1.3 = 20.8px root
-      // font-size, via the same custom property the html rule reads.
-      document.documentElement.style.setProperty('--app-font-scale', '1.3');
-    });
+    /**
+     * Sets the Extra large scale through the AccessibilityService the page
+     * builds and reads the root font-size it gives, once the transitions
+     * the scale started are finished. A scale stamped on `<html>` by hand
+     * before the page is built does not hold: the service's first pass at the
+     * default scale takes it off, and the case measures at 16px. The service
+     * puts back the scale it found once its injector goes.
+     */
+    function atExtraLarge(): void {
+      TestBed.inject(AccessibilityService).setFontScale(FONT_SCALES[2]);
+      fixture.detectChanges();
+      settleAnimations(document);
+      expect(getComputedStyle(document.documentElement).fontSize)
+        .withContext('the root font-size at the Extra large scale, 16px × 1.3')
+        .toBe('20.8px');
+    }
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`keeps "System" whole in the ${locale} catalog at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
         await setUp(locale);
+        atExtraLarge();
         probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
         fixture.detectChanges();
         setThemeAndDetect('system');
@@ -222,6 +238,7 @@ describe('overflow guard: the theme toggle', () => {
 
       it(`keeps "System" whole in the ${locale} catalog at 402px (${GROUP_WIDTH_AT_402_VIEWPORT}px group)`, async () => {
         await setUp(locale);
+        atExtraLarge();
         probe.width = GROUP_WIDTH_AT_402_VIEWPORT;
         fixture.detectChanges();
         setThemeAndDetect('system');
@@ -233,6 +250,7 @@ describe('overflow guard: the theme toggle', () => {
     for (const value of ['light', 'dark', 'system'] as const) {
       it(`keeps "${value}" whole (en) at the narrowest, 320px, width whichever option is selected`, async () => {
         await setUp('en');
+        atExtraLarge();
         probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
         fixture.detectChanges();
         setThemeAndDetect(value);
@@ -243,6 +261,7 @@ describe('overflow guard: the theme toggle', () => {
 
     it('keeps every tap target at least 40px tall by its own box', async () => {
       await setUp('en');
+      atExtraLarge();
       probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
       fixture.detectChanges();
       setThemeAndDetect('system');
@@ -256,6 +275,7 @@ describe('overflow guard: the theme toggle', () => {
 
     it('still marks the selected option by more than colour alone', async () => {
       await setUp('en');
+      atExtraLarge();
       probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
       fixture.detectChanges();
       setThemeAndDetect('system');
@@ -270,6 +290,7 @@ describe('overflow guard: the theme toggle', () => {
     // zeroed that padding since #450 and this group had not.
     it('gives the checked segment the same inline padding as its siblings', async () => {
       await setUp('en');
+      atExtraLarge();
       probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
       fixture.detectChanges();
       setThemeAndDetect('system');
