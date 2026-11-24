@@ -1952,6 +1952,44 @@ describe('ReminderService', () => {
         .toHaveBeenCalledTimes(1);
     });
 
+    it('books no reminder with a moment of its own from the pending list, though its moment passed while the sweep waited', async () => {
+      setPreferences({ enableReminders: true, enableWeeklyRecap: true, language: 'en' });
+      occurrences = [];
+      const service = createService();
+      await sweep();
+      const [booked] = service.plugin.schedule.calls.mostRecent().args;
+      const nudge = booked.notifications[0];
+      expect([nudge.body, nudge.schedule?.at]).withContext('precondition: the Monday nudge is booked')
+        .toEqual(['en:reminders.recapReady', new Date(2026, 8, 7, 9, 0, 0)]);
+
+      jasmine.clock().mockDate(new Date(2026, 8, 7, 8, 59, 59));
+      const snapshot = new Subject<RecurringOccurrence[]>();
+      recurring.getNextOccurrences.and.returnValue(snapshot);
+      setPreferences({ enableReminders: true, enableWeeklyRecap: true, language: 'ja' });
+      load('ja');
+      await sweep();
+      jasmine.clock().tick(2_000);
+      service.plugin.getPending.and.resolveTo({
+        notifications: [{
+          id: nudge.id,
+          title: 'en:app.title',
+          body: 'en:reminders.recapReady',
+          schedule: { at: asIosWritesIt(new Date(2026, 8, 7, 22, 0, 0)) },
+        }],
+      });
+      const read = service.plugin.getPending.calls.count();
+      snapshot.next([]);
+      await settle();
+
+      expect(service.plugin.getPending.calls.count() - read)
+        .withContext('a re-booking sweep: the pending list read for it, and by the prune')
+        .toBe(2);
+      expect(bookedLanguage()).toBe('ja');
+      expect(service.plugin.schedule)
+        .withContext('the nudge, produced for 09:00 and delivered at 09:00:01, is not booked again at the 22:00 a zone change left pending')
+        .toHaveBeenCalledTimes(1);
+    });
+
     it('books no pending id again that the sweep did not produce; the prune retires it', async () => {
       const { service, id } = await bookTheDayBefore();
       service.plugin.getPending.and.resolveTo({
