@@ -24,8 +24,9 @@ import {
   sumByCurrency,
   wholeImportFailureKey,
   withoutFieldConfidence,
+  withoutFieldDoubt,
 } from './import-review.utils';
-import { CategorizedImportTransaction, ImagePositionMetadata, VERIFY_FIELD_THRESHOLD } from '../../models';
+import { CategorizedImportTransaction, FieldDoubt, ImagePositionMetadata, VERIFY_FIELD_THRESHOLD } from '../../models';
 import { catalogTranslator, echoTranslation } from '../services/testing';
 
 /**
@@ -86,6 +87,22 @@ describe('import-review.utils', () => {
       const grade = { amount: 0.5, date: 0.3 };
       withoutFieldConfidence(grade, 'date');
       expect(grade).toEqual({ amount: 0.5, date: 0.3 });
+    });
+  });
+
+  describe('withoutFieldDoubt', () => {
+    it('drops one reason, undefined when none is left', () => {
+      const doubt: FieldDoubt = { amount: 'itemSum', date: 'unread' };
+      expect(withoutFieldDoubt(doubt, 'amount')).withContext('the date\'s reason stays').toEqual({ date: 'unread' });
+      expect(withoutFieldDoubt(doubt, 'date')).withContext('the amount\'s reason stays').toEqual({ amount: 'itemSum' });
+      expect(withoutFieldDoubt({ amount: 'totalDisagrees' }, 'amount'))
+        .withContext('the last reason gone is no doubt, not an empty one')
+        .toBeUndefined();
+      expect(withoutFieldDoubt({ date: 'unread' }, 'amount'))
+        .withContext('a field with no reason leaves the other\'s standing')
+        .toEqual({ date: 'unread' });
+      expect(withoutFieldDoubt(undefined, 'date')).withContext('no doubt stays none').toBeUndefined();
+      expect(doubt).withContext('the row\'s own object is untouched').toEqual({ amount: 'itemSum', date: 'unread' });
     });
   });
 
@@ -865,6 +882,21 @@ describe('import-review.utils', () => {
       expect(part.fieldConfidence).toEqual({ date: 0.5 });
     });
 
+    it('drops the amount\'s reason on both halves, keeps the date\'s, and leaves no key once none is left', () => {
+      const [kept, part] = splitImportRow(
+        row({ fieldConfidence: { amount: 0.5, date: 0 }, fieldDoubt: { amount: 'itemSum', date: 'unread' } }), 1.2, 'split_1'
+      )!;
+      expect([kept.fieldDoubt, part.fieldDoubt]).toEqual([{ date: 'unread' }, { date: 'unread' }]);
+      expect(kept.fieldDoubt).withContext('each half its own object, as its grade is').not.toBe(part.fieldDoubt);
+
+      const [keptAlone, partAlone] = splitImportRow(
+        row({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'totalDisagrees' } }), 1.2, 'split_1'
+      )!;
+      expect(['fieldDoubt' in keptAlone, 'fieldDoubt' in partAlone])
+        .withContext('absent, not undefined, the way the part\'s notes leave')
+        .toEqual([false, false]);
+    });
+
     it('keeps the type grade on both halves, since a split does not touch the type', () => {
       // A pin: both halves stay on the side the reader doubted, so the
       // question its flag asks is still open on each of them.
@@ -1242,6 +1274,22 @@ describe('import-review.utils', () => {
         source()
       )!;
       expect(merged.fieldConfidence).toEqual({ date: 0.5 });
+    });
+
+    it('drops the target\'s amount reason, keeps its date\'s, and leaves no key once none is left', () => {
+      const merged = mergeImportRows(
+        target({ fieldConfidence: { amount: 0.5, date: 0 }, fieldDoubt: { amount: 'itemSum', date: 'unread' } }),
+        source()
+      )!;
+      expect(merged.fieldDoubt).toEqual({ date: 'unread' });
+
+      const alone = mergeImportRows(
+        target({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'totalDisagrees' } }),
+        source({ fieldDoubt: { date: 'unread' } })
+      )!;
+      expect('fieldDoubt' in alone)
+        .withContext('absent, not undefined, and the source\'s reason never rides')
+        .toBeFalse();
     });
 
     it('drops the type grade when the two rows sit on opposite sides, since the net decides the type', () => {

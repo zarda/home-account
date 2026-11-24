@@ -62,6 +62,7 @@ import {
   rowIsUnfilled,
   splitImportRow,
   withoutFieldConfidence,
+  withoutFieldDoubt,
 } from '../../../../core/utils/import-review.utils';
 import { nextImportRowId } from '../../../../core/utils/import-row-id.utils';
 import { isImeComposition } from '../../../../core/utils/keyboard.utils';
@@ -1109,11 +1110,13 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   /**
    * What every date answer settles, in one place so a picked day, Keep and
    * the bulk Keep cannot drift: the marks go, the date's grade goes (absent
-   * is the reading needsVerification already gives a row nobody doubts) and
-   * the row is marked answered. With the marks left standing,
-   * needsVerification and the assumed tooltip would keep a kept row amber
-   * after the reviewer had answered. An answer is the reviewer's own work,
-   * so it marks the row too.
+   * is the reading needsVerification already gives a row nobody doubts), the
+   * app's reason for doubting the date goes with it while the amount's stays
+   * (`withoutFieldDoubt`, written `undefined` when none is left so the
+   * spread clears it), and the row is marked answered. With the marks left
+   * standing, needsVerification and the assumed tooltip would keep a kept
+   * row amber after the reviewer had answered. An answer is the reviewer's
+   * own work, so it marks the row too.
    */
   private dateAnswered(row: CategorizedImportTransaction): Partial<CategorizedImportTransaction> {
     return {
@@ -1122,6 +1125,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       dateAssumed: undefined,
       dateImplausible: undefined,
       fieldConfidence: withoutFieldConfidence(row.fieldConfidence, 'date'),
+      fieldDoubt: withoutFieldDoubt(row.fieldDoubt, 'date'),
     };
   }
 
@@ -1383,9 +1387,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   }
 
   /**
-   * A hand-typed amount settles the figure: the grade goes with it, the same
-   * rule a date answer follows. The figure already shown closes the editor
-   * and changes nothing.
+   * A hand-typed amount settles the figure: the grade goes with it, and so
+   * does the app's reason for doubting the amount (`withoutFieldDoubt`), the
+   * same rule a date answer follows; the date's reason stays, since nobody
+   * answered it. The figure already shown closes the editor and changes
+   * nothing.
    *
    * The parsed figure is rounded to what the row's own currency stores
    * before it is compared against the old one or written — a JPY row
@@ -1430,6 +1436,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     this.replaceRow(row, {
       amount,
       fieldConfidence: withoutFieldConfidence(row.fieldConfidence, 'amount'),
+      fieldDoubt: withoutFieldDoubt(row.fieldDoubt, 'amount'),
       ...EDITED_ON_CARD,
     });
   }

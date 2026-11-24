@@ -842,6 +842,24 @@ describe('TransactionPreviewTableComponent', () => {
         .withContext('a row nobody asked about is not a row the answer changed')
         .toBe('import.rowFailedAmount');
     });
+
+    it('takes the date\'s reason off every row it answers, leaves the amount\'s, and touches no other row', () => {
+      component.transactions = rows().map(t => ({ ...t, fieldDoubt: { amount: 'itemSum' as const, date: 'unread' as const } }));
+
+      component.keepAllDates();
+
+      const byId = new Map(component.transactions.map(t => [t.id, t]));
+      expect(byId.get('asked')!.fieldDoubt).toEqual({ amount: 'itemSum' });
+      expect(byId.get('assumed')!.fieldDoubt).toEqual({ amount: 'itemSum' });
+      expect(byId.get('outside')!.fieldDoubt)
+        .withContext('a row nobody asked about keeps both')
+        .toEqual({ amount: 'itemSum', date: 'unread' });
+      for (const id of ['today', 'unselected', 'answered']) {
+        expect(byId.get(id)!.fieldDoubt)
+          .withContext(`${id} is under attention but owes no answer, so it keeps both`)
+          .toEqual({ amount: 'itemSum', date: 'unread' });
+      }
+    });
   });
 
   describe('row edits', () => {
@@ -1900,6 +1918,32 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(emitted[0][0].fieldConfidence).toBeUndefined();
     });
 
+    it('picking a day takes the reason for the date\'s doubt with its grade, and leaves the amount\'s', () => {
+      const row = makeRow({
+        dateAssumed: true,
+        fieldConfidence: { amount: 0.5, date: 0 },
+        fieldDoubt: { amount: 'itemSum', date: 'unread' },
+      });
+      render([row]);
+      const emitted = emissions();
+
+      component.updateDate(row, new Date(2026, 5, 3));
+
+      expect(emitted[0][0].fieldDoubt)
+        .withContext('the amount nobody touched keeps its reason')
+        .toEqual({ amount: 'itemSum' });
+    });
+
+    it('keeping the date takes its reason too, and leaves none once it was the only one', () => {
+      const row = makeRow({ dateAssumed: true, fieldConfidence: { date: 0 }, fieldDoubt: { date: 'unread' } });
+      render([row]);
+      const emitted = emissions();
+
+      component.keepDate(row);
+
+      expect(emitted[0][0].fieldDoubt).toBeUndefined();
+    });
+
     it('ignores a cleared picker', () => {
       // The input emits null when its text is cleared; a row cannot be dated nothing.
       const row = makeRow();
@@ -2379,6 +2423,38 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(fixture.nativeElement.querySelector('.amount-section .verify-flag'))
         .withContext('and the flag with it')
         .toBeNull();
+    });
+
+    it('takes the reason for the amount\'s doubt with its grade, and leaves the date\'s', () => {
+      const row = makeRow({
+        amount: 5.5,
+        fieldConfidence: { amount: 0.5, date: 0 },
+        fieldDoubt: { amount: 'itemSum', date: 'unread' },
+      });
+      render(row);
+      const emitted = emissions();
+
+      trigger('amount').click();
+      fixture.detectChanges();
+      type('amount', '6.80');
+      fixture.detectChanges();
+
+      expect(emitted[0][0].fieldDoubt)
+        .withContext('the date nobody touched keeps its reason')
+        .toEqual({ date: 'unread' });
+      expect(row.fieldDoubt).withContext('the input object is untouched').toEqual({ amount: 'itemSum', date: 'unread' });
+    });
+
+    it('leaves no reason at all once the amount\'s was the only one', () => {
+      render(makeRow({ amount: 5.5, fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'totalDisagrees' } }));
+      const emitted = emissions();
+
+      trigger('amount').click();
+      fixture.detectChanges();
+      type('amount', '6.80');
+      fixture.detectChanges();
+
+      expect(emitted[0][0].fieldDoubt).toBeUndefined();
     });
 
     it('keeps the amount and its grade when nothing usable was typed', () => {

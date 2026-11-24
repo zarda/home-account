@@ -297,8 +297,11 @@ export interface CategorizedImportTransaction {
   /**
    * A review-step mark, never written: why an amount or date grade is under
    * the bar where the app stamped it and no reader measured it. Travels like
-   * `readOnDevice`. A flag an edit has answered drops its grade and leaves
-   * this behind, where nothing reads it. See {@link FieldDoubt}.
+   * `readOnDevice`, except that an edit answering a field's flag takes that
+   * field's reason with its grade (`withoutFieldDoubt`): a typed amount, a
+   * split and a merge's target lose the amount's, a date answer the date's.
+   * A row doubted on both keeps the reason for the field nobody touched, and
+   * a row with none left reads `undefined`. See {@link FieldDoubt}.
    */
   fieldDoubt?: FieldDoubt;
   /**

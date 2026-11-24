@@ -40,6 +40,28 @@ export function withoutFieldConfidence(
   return Object.keys(rest).length ? rest : undefined;
 }
 
+/**
+ * The reasons for a doubt with one field's gone: the companion of
+ * `withoutFieldConfidence`, called beside it wherever an edit answers the
+ * amount's or the date's flag, so the reason leaves with the grade it
+ * explained. A row doubted on both fields keeps the reason for the one
+ * nobody touched. Absent once nothing is left, never `{}`, and a copy, never
+ * the row's own object, for the reasons the grade's helper gives.
+ *
+ * The type has no entry to drop: nothing stamps a reason for its grade, so
+ * a flip has no reason to clear.
+ */
+export function withoutFieldDoubt(
+  doubt: FieldDoubt | undefined,
+  field: keyof FieldDoubt
+): FieldDoubt | undefined {
+  if (!doubt) return undefined;
+  const rest = Object.fromEntries(
+    Object.entries(doubt).filter(([key]) => key !== field)
+  ) as FieldDoubt;
+  return Object.keys(rest).length ? rest : undefined;
+}
+
 /** What the type flag's helpers read of a row: its side, its grade and the verdict a flip filed. */
 export type TypeFlagRow = Pick<CategorizedImportTransaction, 'type' | 'fieldConfidence' | 'typeFlaggedAs'>;
 
@@ -531,24 +553,26 @@ export function sameSplit(
  *
  * The two halves are not even copies, because they do not carry even
  * evidence:
- *  - The amount's grade drops from both — a split is the reviewer overruling
- *    what was read, the same rule a hand-typed correction follows
- *    (`commitAmount`). The date's grade, and every other review-step mark
- *    (`dateAssumed`, `dateReviewed`, `currencyFellBack`, `currencySuggestion`,
- *    `receiptCountry`, `movedCategory`, `typeFlaggedAs`, `readOnDevice`) and
- *    reader-supplied field (`tags`, `location`, `merchant`,
- *    `suggestedCategoryId`, `categoryConfidence`, `period`), travel to both
- *    untouched: the receipt was read once, and splitting the amount does not
- *    reread the date. Nor does it move either half to the other side, so each
- *    can still be flipped back to the category a flip once moved off the row,
- *    and each still says which type the reader flagged: a split does not undo
- *    a flip's answer, and the count of flags overturned (`countTypeAnswers`)
- *    reads both halves for it. A part born of a row whose date question is
- *    still open carries `dateAssumed` and shows the chip too — but the part's
- *    id is new, so the wizard's `receiptRowIds` (stamped once, at extraction)
- *    never contains it, and the question does not gate Continue or Import the
- *    way a receipt row's does. It stands on the same footing as any other
- *    assumed date outside a receipt batch.
+ *  - The amount's grade drops from both, and the app's reason for doubting
+ *    the amount with it (`withoutFieldDoubt`) — a split is the reviewer
+ *    overruling what was read, the same rule a hand-typed correction follows
+ *    (`commitAmount`). The date's grade and its reason, and every other
+ *    review-step mark (`dateAssumed`, `dateReviewed`, `currencyFellBack`,
+ *    `currencySuggestion`, `receiptCountry`, `movedCategory`,
+ *    `typeFlaggedAs`, `readOnDevice`) and reader-supplied field (`tags`,
+ *    `location`, `merchant`, `suggestedCategoryId`, `categoryConfidence`,
+ *    `period`), travel to both untouched: the receipt was read once, and
+ *    splitting the amount does not reread the date. Nor does it move either
+ *    half to the other side, so each can still be flipped back to the
+ *    category a flip once moved off the row, and each still says which type
+ *    the reader flagged: a split does not undo a flip's answer, and the count
+ *    of flags overturned (`countTypeAnswers`) reads both halves for it. A
+ *    part born of a row whose date question is still open carries
+ *    `dateAssumed` and shows the chip too — but the part's id is new, so the
+ *    wizard's `receiptRowIds` (stamped once, at extraction) never contains
+ *    it, and the question does not gate Continue or Import the way a receipt
+ *    row's does. It stands on the same footing as any other assumed date
+ *    outside a receipt batch.
  *  - `notes`, `duplicateOf`, `recurringId`, `isRecurring` and
  *    `recurringMatch` are deleted off the part rather than carried or
  *    cleared to `undefined` (so `'notes' in part` is false, not true of
@@ -558,12 +582,14 @@ export function sameSplit(
  *    own. `isDuplicate` resets to `false` and `selected` to `true` for the
  *    same reason: the part is unchecked evidence, not yet a verdict.
  *  - `imageMetadata` is a shallow copy, `date` a new `Date` — the way
- *    `blankImportRow` copies a neighbour's date — and `fieldConfidence` its
- *    own call per half rather than one object handed to both, so an edit to
- *    one half can never reach through a shared object into the other. `tags`,
- *    `location`, `period`, `currencySuggestion` and `movedCategory` stay
- *    exactly as shared as they already were on `row`, which every editor on
- *    the card only ever replaces, never mutates.
+ *    `blankImportRow` copies a neighbour's date — and `fieldConfidence` and
+ *    `fieldDoubt` each their own call per half rather than one object handed
+ *    to both, so an edit to one half can never reach through a shared object
+ *    into the other. A `fieldDoubt` with no reason left is deleted off both
+ *    halves, the way the part's `notes` are, not cleared to `undefined`.
+ *    `tags`, `location`, `period`, `currencySuggestion` and `movedCategory`
+ *    stay exactly as shared as they already were on `row`, which every editor
+ *    on the card only ever replaces, never mutates.
  */
 export function splitImportRow(
   row: CategorizedImportTransaction,
@@ -611,6 +637,11 @@ export function splitImportRow(
   delete part.recurringId;
   delete part.isRecurring;
   delete part.recurringMatch;
+  for (const half of [kept, part]) {
+    const doubt = withoutFieldDoubt(row.fieldDoubt, 'amount');
+    if (doubt) half.fieldDoubt = doubt;
+    else delete half.fieldDoubt;
+  }
 
   return [kept, part];
 }
@@ -662,10 +693,13 @@ export function mergeableRow(row: CategorizedImportTransaction): boolean {
  * follows whichever direction the net actually points — expense on a net of
  * exactly zero, the same tie-break a brand-new row is born with. The
  * amount's grade drops from the result the way a hand correction clears it
- * (`commitAmount`): the figure is now arithmetic the reviewer asked for, not
- * a reading. The date's grade is not this function's business and rides the
- * target's `fieldConfidence` through untouched. The type's grade drops too,
- * but only when the two rows sat on opposite sides: then the net decides
+ * (`commitAmount`), and the target's reason for doubting the amount with it
+ * (`withoutFieldDoubt`): the figure is now arithmetic the reviewer asked for,
+ * not a reading. The date's grade is not this function's business and rides
+ * the target's `fieldConfidence` through untouched, its reason the target's
+ * `fieldDoubt`. A `fieldDoubt` with no reason left is deleted rather than
+ * written `undefined`, and the source's never rides. The type's grade drops
+ * too, but only when the two rows sat on opposite sides: then the net decides
  * the direction, and the reader's doubt about which way the target's own
  * figure went no longer bears on it. Two rows on one side net to that side
  * whatever their figures, so there the target's grade rides through as the
@@ -763,6 +797,9 @@ export function mergeImportRows(
     selected: true,
     fieldConfidence: target.type === source.type ? graded : withoutFieldConfidence(graded, 'type'),
   };
+  const doubt = withoutFieldDoubt(target.fieldDoubt, 'amount');
+  if (doubt) merged.fieldDoubt = doubt;
+  else delete merged.fieldDoubt;
   // Across sides the net decides the side afresh, so what a flip once moved
   // off the target is no longer what the row left, and the type its reader
   // flagged no longer describes the row the net produced. Absent, not
