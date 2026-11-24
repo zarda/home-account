@@ -66,7 +66,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../../../core/config/datepicker.config';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subject, switchMap, take } from 'rxjs';
+import { Subject, firstValueFrom, switchMap, take } from 'rxjs';
 import { openDB } from 'idb';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -135,6 +135,7 @@ import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import { countryDisplayName } from '../../../../core/utils/currency-suggestion.utils';
 import { MODEL_INCOME_GRADE } from '../../../../core/utils/receipt-extraction.utils';
 import {
+  applyCategorizations,
   fallbackCategoryFor,
   UNCATEGORIZED_CATEGORY_CONFIDENCE,
   UNRESOLVED_CATEGORY_CONFIDENCE
@@ -934,6 +935,114 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect('categorySource' in stored).withContext('the source of the grade is not written').toBeFalse();
       expect('fieldDoubt' in stored).withContext('nor is the reason for the flag').toBeFalse();
       expect('fieldConfidence' in stored).toBeFalse();
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
+    "names a categorizer's own number, and an answer with none, on the card",
+    async () => {
+      /**
+       * Two receipts on one photo, from merchants no memory holds, so the
+       * categorizer is asked about both. The adapters' own mapper,
+       * applyCategorizations, stands behind the stubbed provider: one answer
+       * carries a number of its own and the other carries none. It reads the
+       * catalogue the adapter reads, `categories()`, which stays empty until
+       * a listener answers, and an empty catalogue places neither answer, so
+       * the case loads it first through `loadCategories`, the read every page
+       * that shows categories makes.
+       */
+      const extractedRows: MultiImageExtractedTransaction[] = [
+        {
+          date: '2026-07-03',
+          description: 'Smoke Numbered Deli',
+          amount: 12,
+          type: 'expense',
+          currency: 'USD',
+          imageIndex: 0,
+          confidence: 0.9,
+          receiptId: 1
+        },
+        {
+          date: '2026-07-03',
+          description: 'Smoke Unnumbered Kiosk',
+          amount: 7,
+          type: 'expense',
+          currency: 'USD',
+          imageIndex: 0,
+          confidence: 0.9,
+          receiptId: 2
+        }
+      ];
+      stubReceiptSeams(undefined, extractedRows);
+      const categoryService = TestBed.inject(CategoryService);
+      await firstValueFrom(categoryService.loadCategories());
+      const cloudLLMProvider = TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>;
+      cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
+        applyCategorizations(
+          raws,
+          raws.map((raw, index) =>
+            raw.description === 'Smoke Numbered Deli'
+              ? { index, categoryId: 'food', confidence: 0.72 }
+              : { index, categoryId: 'transport' }
+          ),
+          categoryService.categories()
+        )
+      );
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const en = catalogTranslator('en');
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(en);
+
+      const importService = TestBed.inject(AIImportService);
+      const photo = new File([new Uint8Array([1])], 'categorized.jpg', { type: 'image/jpeg' });
+      const result = await importService.importFromMultipleImages([photo]);
+
+      const answered = Object.fromEntries(
+        result.transactions.map(row => [
+          row.description,
+          [row.suggestedCategoryId, row.categoryConfidence, row.categorySource]
+        ])
+      );
+      expect(answered)
+        .withContext("the answer with a number is graded at it and reported; the other is the model's, at the default")
+        .toEqual({
+          'Smoke Numbered Deli': ['food', 0.72, 'reported'],
+          'Smoke Unnumbered Kiosk': ['transport', 0.8, 'model']
+        });
+      expect(cloudLLMProvider.categorizeTransactions)
+        .withContext('no memory answered either merchant, so the categorizer was asked once, about both')
+        .toHaveBeenCalledTimes(1);
+
+      history.replaceState({ importResult: result, fromCamera: true, door: 'camera', multiImage: true }, '');
+      const fixture = TestBed.createComponent(ImportWizardComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const cards = () => Array.from(host.querySelectorAll<HTMLElement>('.transaction-card'));
+      await until(fixture, () => cards().length === 2);
+
+      const dots = Object.fromEntries(
+        cards().map(card => {
+          const dot = card.querySelector('.confidence-dot');
+          return [
+            card.querySelector('.description-text')?.textContent?.trim(),
+            [dot?.getAttribute('aria-label'), dot?.classList.contains('high-confidence')]
+          ];
+        })
+      );
+      expect(dots)
+        .withContext("each dot names where its grade came from, and its band stays the grade's")
+        .toEqual({
+          'Smoke Numbered Deli': [en('import.confidenceMedium', { percent: 72 }), false],
+          'Smoke Unnumbered Kiosk': [en('import.categoryFromModel'), true]
+        });
+      expect(dots['Smoke Numbered Deli']?.[0])
+        .withContext('the number the categorizer reported is the one quoted')
+        .toContain('72%');
+      expect(dots['Smoke Unnumbered Kiosk']?.[0])
+        .withContext('an answer with no number quotes none')
+        .not.toMatch(/[0-9%]/);
 
       await leaveReview(fixture);
     },
@@ -2067,6 +2176,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           .withContext(`card ${index + 1}'s toggle is named by the flag first`)
           .toBeTrue();
       }
+      expect(cards()[1].querySelector('.confidence-dot')?.getAttribute('aria-label'))
+        .withContext("the category the device named is the scan's, by the device's own sentence")
+        .toBe(TestBed.inject(TranslationService).t('import.categoryFromDevice'));
 
       // The purchase's category menu, over the merged catalogue the account
       // actually holds: the defaults beside the Groceries this suite seeded.
@@ -2663,7 +2775,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         date: new Date(NaN),
         suggestedCategory: 'other_expense',
         confidence: 0.9,
-        fieldConfidence: { amount: 0.5, date: 0 }
+        fieldConfidence: { amount: 0.5, date: 0 },
+        fieldDoubt: { date: 'unread' }
       });
 
       const importService = TestBed.inject(AIImportService);
@@ -2697,9 +2810,15 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       expect(host.querySelector('.amount-section .verify-flag'))
         .withContext('the figure was graded under the bar').not.toBeNull();
+      expect(row().fieldDoubt)
+        .withContext('the reader says why it graded the date: it could not read one')
+        .toEqual({ date: 'unread' });
 
       card.updateDate(row(), new Date(2026, 7, 14));
       fixture.detectChanges();
+      expect(row().fieldDoubt)
+        .withContext("a picked day takes the reason for the date's doubt with its grade")
+        .toBeUndefined();
 
       card.startEdit(row(), 'description');
       fixture.detectChanges();
