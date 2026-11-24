@@ -103,10 +103,37 @@
  * component that imports it, and one that does not fails in silence: the
  * calendar works and only its hidden close button is in the wrong language.
  * Angular's NG8113 sees the opposite mistake, the directive imported by a
- * template with no calendar.
+ * template with no calendar. A calendar projected into another component's
+ * content, such as a `<mat-form-field>`'s, is matched in the template that
+ * writes it, by this rule and by the directive alike.
  *
- * What the third rule cannot see: a calendar created in code, or declared in
- * a template another component projects. There is none today.
+ * A calendar created in code is held to the same rule. In a non-spec .ts
+ * file under src/app, comments masked, a `createComponent(` (the
+ * ViewContainerRef method or the standalone function) or a
+ * `new ComponentPortal(` whose first argument is `MatDatepicker` fails
+ * unless the call names `RelabelOpenCalendarDirective`, which all three take
+ * in their `directives`: no template selector reaches such a calendar.
+ *
+ * A range picker fails whatever its component imports: a
+ * `<mat-date-range-picker>` in a template, template comments masked, or a
+ * `MatDateRangePicker` created in code. Its calendar copies its close label
+ * and `MatCalendarBody.comparisonDateAccessibleName` the same way, and the
+ * start and end dates' descriptions
+ * (`MatDatepickerContent.startDateAccessibleName` / `endDateAccessibleName`),
+ * which `MatDateRangePicker` forwards once from its inputs when it opens. The
+ * directive, which matches `mat-datepicker` and writes the close label only,
+ * relabels none of them; importing it changes nothing, and naming it in a
+ * call's `directives` throws, since it injects `MatDatepicker`, which a range
+ * picker does not provide. The directive, and this rule, are widened first.
+ *
+ * What the third rule cannot see: a calendar created in code under another
+ * name, through an alias, a variable holding the class or a helper that
+ * wraps the call; by a call whose type argument holds a parenthesis, as a
+ * function type does; or by a call that follows an unescaped quote outside
+ * a real string, a regex literal such as `/'/` say, which the scan reads as
+ * opening one and which leaves no call it finds open. There is none today.
+ * A call the scan finds and cannot close is reported and fails the run,
+ * whatever it creates.
  *
  * The fourth rule: a card part (`mat-card-title`, `mat-card-subtitle`,
  * `mat-card-header` or `mat-card-content`, as an element or by its
@@ -279,8 +306,10 @@ const MODULE_SELECTORS = {
  * opener, `balanced` never finds its close, and the component it belongs to
  * silently drops out of the gate with no finding and no count; a module named
  * only inside a comment would likewise be read as a real `imports` entry.
+ * With `strings`, the text inside each string or template literal is blanked
+ * as well, its quotes and newlines kept, for a scan that reads code alone.
  */
-function maskComments(text) {
+function maskComments(text, { strings = false } = {}) {
   const out = [];
   let quote = null;
   let i = 0;
@@ -288,11 +317,11 @@ function maskComments(text) {
     const ch = text[i];
     if (quote !== null) {
       if (ch === '\\' && i + 1 < text.length) {
-        out.push(ch, text[i + 1]);
+        out.push(strings ? ' ' : ch, strings && text[i + 1] !== '\n' ? ' ' : text[i + 1]);
         i += 2;
         continue;
       }
-      out.push(ch);
+      out.push(strings && ch !== quote && ch !== '\n' ? ' ' : ch);
       if (ch === quote) quote = null;
       i++;
       continue;
@@ -461,13 +490,80 @@ function selectorUsed(selector, template) {
 }
 
 /**
- * Whether a component declares a calendar its imports do not relabel: its
- * template holds a `<mat-datepicker` element (the toggle and the input's
- * attribute are other selectors) and `RelabelOpenCalendarDirective` is not
- * in its `imports`.
+ * The calendars a component declares that its imports do not relabel, by
+ * element: `mat-datepicker` when its template holds a `<mat-datepicker`
+ * element (the toggle and the input's attribute are other selectors) and
+ * `RelabelOpenCalendarDirective` is not in its `imports`, and
+ * `mat-date-range-picker` when it holds a `<mat-date-range-picker` element,
+ * which the directive does not relabel whatever the imports say. `run()`
+ * names the component under each, so a range picker does not hide the
+ * missing import of a calendar beside it.
  */
-function declaresUnrelabelledCalendar(block, template) {
-  return selectorUsed('mat-datepicker', maskHtmlComments(template)) && !block.relabelsCalendar;
+function unrelabelledCalendars(block, template) {
+  const found = [];
+  if (selectorUsed('mat-datepicker', maskHtmlComments(template)) && !block.relabelsCalendar) found.push('mat-datepicker');
+  if (declaresRangePicker(template)) found.push('mat-date-range-picker');
+  return found;
+}
+
+/**
+ * Whether a template holds a `<mat-date-range-picker` element, template
+ * comments masked. The directive's selector is `mat-datepicker`, and it
+ * writes the close label only, so a range picker's calendar would keep its
+ * close label, `MatCalendarBody.comparisonDateAccessibleName` and the start
+ * and end dates' descriptions (`MatDatepickerContent.startDateAccessibleName`
+ * / `endDateAccessibleName`, which `MatDateRangePicker` forwards once from its
+ * inputs when it opens) in the language it opened in.
+ */
+function declaresRangePicker(template) {
+  return selectorUsed('mat-date-range-picker', maskHtmlComments(template));
+}
+
+/**
+ * A call that creates a component in code: `createComponent(`, the
+ * ViewContainerRef method or the standalone function, or
+ * `new ComponentPortal(`, each up to its `(`, with no type argument or one
+ * nested to any depth, `<MatDatepicker<DateTime<true>>>` say, that holds no
+ * parenthesis.
+ */
+const CREATED_IN_CODE = /(?<![\w$])(?:createComponent|new\s+ComponentPortal)\s*(?:<[^();]*?>)?\s*\(/g;
+
+/**
+ * Every calendar `source` creates in code: a call `CREATED_IN_CODE` matches
+ * whose first argument is `MatDatepicker` or `MatDateRangePicker`, with the
+ * call's offset, the class, and whether the directive relabels it. A
+ * `MatDatepicker` is relabelled when the balanced call names
+ * `RelabelOpenCalendarDirective`, which all three calls take in their
+ * `directives`; a `MatDateRangePicker` never is, for the reason
+ * `declaresRangePicker` gives. Comments and the text inside strings are
+ * masked first, so neither a call nor the directive written only in one
+ * counts. A call the scan finds and cannot close is returned as `unread`,
+ * whatever its first argument: the unescaped quote or bracket that keeps it
+ * open, a regex literal such as `/'/` say, hides whether it names the
+ * directive, and can hide a calendar created after it in the same file.
+ */
+function calendarsCreatedInCode(source) {
+  if (!source.includes('createComponent') && !source.includes('ComponentPortal')) return [];
+  const masked = maskComments(source, { strings: true });
+  const found = [];
+  CREATED_IN_CODE.lastIndex = 0;
+  let match;
+  while ((match = CREATED_IN_CODE.exec(masked)) !== null) {
+    const call = balanced(masked, match.index + match[0].length - 1);
+    if (call === null) {
+      found.push({ index: match.index, picker: null, relabelled: false, unread: true });
+      continue;
+    }
+    const first = /^\(\s*(MatDatepicker|MatDateRangePicker)(?![\w$])/.exec(call);
+    if (first === null) continue;
+    found.push({
+      index: match.index,
+      picker: first[1],
+      relabelled: first[1] === 'MatDatepicker' && /\bRelabelOpenCalendarDirective\b/.test(call),
+      unread: false
+    });
+  }
+  return found;
 }
 
 function moduleUsed(module, template) {
@@ -893,10 +989,14 @@ async function run() {
   const unparsed = [];
   const nullSelects = [];
   const unrelabelled = [];
+  const rangePickers = [];
+  const createdBare = [];
+  const unreadCalls = [];
   const overridden = [];
   let cardPartCount = 0;
   let classedParts = 0;
   let calendarHosts = 0;
+  let createdCalendars = 0;
   let components = 0;
   let entries = 0;
   let templateless = 0;
@@ -906,6 +1006,16 @@ async function run() {
 
   for (const file of walk(SOURCE_DIR)) {
     const source = readFileSync(file, 'utf8');
+    for (const created of calendarsCreatedInCode(source)) {
+      const site = `${relative('.', file)}:${lineOf(source, created.index)}`;
+      if (created.unread) {
+        unreadCalls.push(site);
+        continue;
+      }
+      createdCalendars++;
+      if (created.relabelled) continue;
+      (created.picker === 'MatDateRangePicker' ? rangePickers : createdBare).push(site);
+    }
     if (!source.includes('@Component')) continue;
     const blocks = readComponents(source);
     if (componentDecoratorCount(source) > blocks.length) unparsed.push(relative('.', file));
@@ -920,8 +1030,10 @@ async function run() {
         templateless++;
         continue;
       }
-      if (selectorUsed('mat-datepicker', maskHtmlComments(template))) calendarHosts++;
-      if (declaresUnrelabelledCalendar(block, template)) unrelabelled.push(relative('.', file));
+      if (selectorUsed('mat-datepicker', maskHtmlComments(template)) || declaresRangePicker(template)) calendarHosts++;
+      const calendars = unrelabelledCalendars(block, template);
+      if (calendars.includes('mat-datepicker')) unrelabelled.push(relative('.', file));
+      if (calendars.includes('mat-date-range-picker')) rangePickers.push(relative('.', file));
       const parts = readCardParts(template);
       cardPartCount += parts.length;
       classedParts += parts.filter(part => part.classes.length > 0).length;
@@ -1034,6 +1146,48 @@ async function run() {
     );
   }
 
+  console.log(`Checked ${createdCalendars} calendars created in code.`);
+
+  if (unreadCalls.length > 0) {
+    console.error(`\n${unreadCalls.length} call(s) creating a component in code that the scan cannot close:\n`);
+    for (const site of unreadCalls.sort()) console.error(`  ${site}`);
+    console.error(
+      "\nAn unescaped quote or bracket outside a real string (a regex literal such as /'/) keeps the call\n" +
+        'open to the scan, so it cannot tell whether the call names RelabelOpenCalendarDirective, and a\n' +
+        'calendar created after it in the same file can be hidden as well. Fix the file so the call\n' +
+        'closes (a quote in a regex literal spelled \\x27, say); a gate that skips a call without saying\n' +
+        'so is worse than no gate.\n'
+    );
+  }
+
+  if (createdBare.length > 0) {
+    console.error(`\n${createdBare.length} calendar(s) created in code without RelabelOpenCalendarDirective:\n`);
+    for (const site of createdBare.sort()) console.error(`  ${site}`);
+    console.error(
+      '\nName the directive in the call: createComponent(MatDatepicker, { directives:\n' +
+        "[RelabelOpenCalendarDirective] }), or new ComponentPortal's sixth argument. A calendar created in\n" +
+        'code matches no template selector, so only the call can give it the directive, and without it the\n' +
+        'calendar keeps its close button in the language it opened in.\n'
+    );
+  }
+
+  if (rangePickers.length > 0) {
+    console.error(`\n${rangePickers.length} range picker(s) the relabelling does not reach:\n`);
+    for (const site of rangePickers.sort()) console.error(`  ${site}`);
+    console.error(
+      "\nRelabelOpenCalendarDirective matches <mat-datepicker> only and writes the close label only. A range\n" +
+        "picker's calendar copies its close label, and MatCalendarBody.comparisonDateAccessibleName, when\n" +
+        "it is built, and MatDateRangePicker forwards the start and end dates' descriptions\n" +
+        '(MatDatepickerContent.startDateAccessibleName / endDateAccessibleName) once from its inputs when\n' +
+        'it opens. None listens afterwards, so one open across a change of language keeps all three in the\n' +
+        "old one. First widen the directive to the range picker's close label, to\n" +
+        "MatCalendarBody.comparisonDateAccessibleName and to the start and end dates' descriptions, and this\n" +
+        'rule of scripts/check-material-imports.mjs with it. Importing the directive as it stands changes\n' +
+        "nothing, and naming it in a call's directives throws: its inject(MatDatepicker, { self: true })\n" +
+        'finds no MatDatepicker on a range picker.\n'
+    );
+  }
+
   console.log(`Checked ${cardPartCount} card parts (${classedParts} with a class) against Material's card sheet.`);
 
   if (overridden.length > 0) {
@@ -1051,13 +1205,17 @@ async function run() {
     );
   }
 
-  if (unparsed.length > 0 || findings.length > 0 || nullSelects.length > 0 || unrelabelled.length > 0 || overridden.length > 0) {
+  if (
+    unparsed.length > 0 || findings.length > 0 || nullSelects.length > 0 || unrelabelled.length > 0
+    || unreadCalls.length > 0 || createdBare.length > 0 || rangePickers.length > 0 || overridden.length > 0
+  ) {
     process.exit(1);
   }
 
   console.log('Every Material module a component declares is used by its template.');
   console.log('Every mat-select that offers a null or undefined option can select it.');
   console.log('Every component that declares a calendar relabels it.');
+  console.log('Every calendar created in code is given the directive, and no range picker is declared.');
   console.log("No card part carries a utility Material's card sheet overrides.");
 }
 
@@ -1380,7 +1538,7 @@ class A {}
   // component that relabels it.
   const host = (imports, template) =>
     readComponents(`@Component({ selector: 'x', imports: [${imports}], template: \`${template}\` }) class X {}`)
-      .map(block => declaresUnrelabelledCalendar(block, block.template));
+      .map(block => unrelabelledCalendars(block, block.template).length > 0);
   const picker = '<input [matDatepicker]="p"><mat-datepicker-toggle [for]="p"></mat-datepicker-toggle><mat-datepicker #p></mat-datepicker>';
   check(
     'a host that declares a calendar and imports the directive passes',
@@ -1411,6 +1569,115 @@ class A {}
     'a component with no calendar needs no directive',
     host('MatButtonModule', '<button mat-button>Go</button>'),
     [false]
+  );
+  check(
+    "a calendar projected into another component's content still counts",
+    host(
+      'MatFormFieldModule, MatInputModule, MatDatepicker, MatDatepickerInput',
+      '<mat-form-field><input matInput [matDatepicker]="p"><mat-datepicker #p></mat-datepicker></mat-form-field>'
+    ),
+    [true]
+  );
+  const rangePicker =
+    '<mat-date-range-input [rangePicker]="r"><input matStartDate><input matEndDate></mat-date-range-input>' +
+    '<mat-datepicker-toggle [for]="r"></mat-datepicker-toggle><mat-date-range-picker #r></mat-date-range-picker>';
+  check(
+    'a range picker fails even with the directive imported',
+    host('MatDateRangePicker, MatDateRangeInput, MatStartDate, MatEndDate, MatDatepickerToggle, RelabelOpenCalendarDirective', rangePicker),
+    [true]
+  );
+  check(
+    'a range picker only inside a template comment is none',
+    host('MatButtonModule', '<!-- <mat-date-range-picker #r></mat-date-range-picker> --><button mat-button>Go</button>'),
+    [false]
+  );
+  const unrelabelledIn = (imports, template) =>
+    readComponents(`@Component({ selector: 'x', imports: [${imports}], template: \`${template}\` }) class X {}`)
+      .map(block => unrelabelledCalendars(block, block.template));
+  check(
+    'a range picker beside a calendar without the directive is named under each',
+    [
+      unrelabelledIn('MatDatepicker, MatDateRangePicker', `${picker}${rangePicker}`),
+      unrelabelledIn('MatDatepicker, MatDateRangePicker, RelabelOpenCalendarDirective', `${picker}${rangePicker}`)
+    ],
+    [[['mat-datepicker', 'mat-date-range-picker']], [['mat-date-range-picker']]]
+  );
+
+  const createdInCode = source =>
+    calendarsCreatedInCode(source).map(created =>
+      created.unread
+        ? `${lineOf(source, created.index)} unread`
+        : `${lineOf(source, created.index)} ${created.picker} ${created.relabelled ? 'passes' : 'fails'}`
+    );
+  check(
+    'a calendar created in code without the directive fails',
+    createdInCode(
+      'const opened = this.container.createComponent(MatDatepicker, { injector: this.injector });\n' +
+        'const made = createComponent<MatDatepicker<Date>>(MatDatepicker, { environmentInjector: this.environment });\n' +
+        'const portal = new ComponentPortal(MatDatepicker, null, this.injector);\n' +
+        'const named = createComponent(MatDatepicker, { environmentInjector: this.environment /* directives: [RelabelOpenCalendarDirective] */ });\n' +
+        '// this.container.createComponent(MatDatepicker);\n' +
+        'const dialog = this.container.createComponent(ConfirmDialogComponent, { directives: [] });\n' +
+        'const deep = createComponent<MatDatepicker<Wrap<Date>>>(MatDatepicker, {});\n' +
+        'const deeper = new ComponentPortal<MatDatepicker<Wrap<Date>>>(MatDatepicker);'
+    ),
+    [
+      '1 MatDatepicker fails', '2 MatDatepicker fails', '3 MatDatepicker fails', '4 MatDatepicker fails',
+      '7 MatDatepicker fails', '8 MatDatepicker fails'
+    ]
+  );
+  check(
+    'a calendar created only through a portal fails',
+    createdInCode('const portal = new ComponentPortal(MatDatepicker, null, this.injector);'),
+    ['1 MatDatepicker fails']
+  );
+  check(
+    'a calendar class named after the first argument is no calendar created',
+    createdInCode('this.container.createComponent(CalendarHost, { providers: [MatDatepicker] });'),
+    []
+  );
+  check(
+    'a calendar created in code with the directive passes',
+    createdInCode(
+      'const opened = this.container.createComponent(MatDatepicker, { directives: [RelabelOpenCalendarDirective] });\n' +
+        'const made = createComponent(\n' +
+        '  MatDatepicker,\n' +
+        '  { environmentInjector: this.environment, directives: [RelabelOpenCalendarDirective] }\n' +
+        ');\n' +
+        'const portal = new ComponentPortal(MatDatepicker, null, this.injector, null, [], [RelabelOpenCalendarDirective]);'
+    ),
+    ['1 MatDatepicker passes', '2 MatDatepicker passes', '6 MatDatepicker passes']
+  );
+  check(
+    'a call written inside a string or a template literal is none',
+    createdInCode(
+      "const quoted = 'it\\'s createComponent(MatDatepicker)';\n" +
+        'const doubled = "new ComponentPortal(MatDatepicker)";\n' +
+        'const shown = `\n  this.container.createComponent(MatDatepicker)\n`;\n' +
+        'this.container.createComponent(MatDatepicker);'
+    ),
+    ['6 MatDatepicker fails']
+  );
+  check(
+    'the directive named only in a string inside the call does not count',
+    createdInCode("createComponent(MatDatepicker, { injector: get('RelabelOpenCalendarDirective') });"),
+    ['1 MatDatepicker fails']
+  );
+  check(
+    'a call the scan cannot close is reported, not skipped',
+    [
+      createdInCode('this.vc.createComponent(MatDatepicker, { injector, id: s.replace(/\'/g, "") });'),
+      createdInCode(
+        "this.vc.createComponent(ConfirmDialogComponent, { id: s.replace(/'/g, '') });\n" +
+          'this.vc.createComponent(MatDatepicker);'
+      )
+    ],
+    [['1 unread'], ['1 unread']]
+  );
+  check(
+    'a range picker created in code fails even with the directive',
+    createdInCode('this.container.createComponent(MatDateRangePicker, { directives: [RelabelOpenCalendarDirective] });'),
+    ['1 MatDateRangePicker fails']
   );
 
   const overridden = async template =>
