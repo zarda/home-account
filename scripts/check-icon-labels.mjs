@@ -5374,6 +5374,15 @@ function selfTest() {
     lines('// <mat-icon role="img" [attr.aria-label]="x">a</mat-icon>\n<mat-icon aria-label="b">y</mat-icon>'),
     [2]
   );
+  check(
+    'a new URL(`…${x()}`) stays code',
+    lines(
+      "const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI), a = '<mat-icon aria-label=\"a\">x</mat-icon>'; " +
+        '// <mat-icon aria-label="c">z</mat-icon>\n' +
+        "const b = '<mat-icon aria-label=\"b\">y</mat-icon>';"
+    ),
+    [1, 2]
+  );
 
   // --- reporting ---
   check(

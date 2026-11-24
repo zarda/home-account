@@ -375,6 +375,21 @@ function selfTest() {
 
   // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanAuditGreps('\n\n// x\nconst end = new Date(y, m, d, 23, 59, 59, 999);', 'src/app/x.ts')[0].line, 4);
+  check(
+    'a new URL(`…${x()}`) stays code',
+    scanAuditGreps(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI), t = d.getTime() + 24 * 60 * 60 * 1000; ' +
+        '// was setHours(23, 59, 59, 999)\n' +
+        'const end = new Date(y, m, d, 23, 59, 59, 999);',
+      'src/app/x.ts'
+    )
+      .map((hit) => `${hit.line} ${hit.text}`)
+      .sort(),
+    [
+      '1 const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI), t = d.getTime() + 24 * 60 * 60 * 1000;',
+      '2 const end = new Date(y, m, d, 23, 59, 59, 999);',
+    ]
+  );
   check('a hit names what to write instead', scanAuditGreps("d.toISOString().split('T')[0];", 'src/app/x.ts')[0].advice.startsWith('toDayKey()'), true);
   check('the clone table is sorted and reasoned', Object.entries(ALLOWED_CLONES).every(([path, row]) => path.startsWith('src/app/') && row.hits > 0 && row.reason.length > 10), true);
 

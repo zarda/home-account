@@ -1336,6 +1336,15 @@ function selfTest() {
   check('a write to another collection', calls(service('async a() { await this.fs.updateDocument(`${this.userGoalsPath}/${id}`, { linkedAmount: 0 }); }')), []);
   check('a router path', calls("this.router.navigate(['/transactions']); await this.fs.addDocument(`users/${uid}/goals`, g);"), []);
   check('a path in a comment', calls('// writes users/x/transactions\nawait this.fs.deleteDocument(`users/${uid}/goals/${id}`);'), []);
+  check(
+    'a new URL(`…${x()}`) stays code',
+    transactionsWrites(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI); ' +
+        "await this.fs.addDocument('users/u/transactions', row); // setDoc(doc(db, 'users/u/transactions/a'), v);\n" +
+        "await this.fs.deleteDocument('users/u/transactions/b');"
+    ).map(write => `${write.line} ${write.call}`),
+    ['1 addDocument', '2 deleteDocument']
+  );
   check('a component import path', calls("const load = () => import('../transactions/row.component');\nawait this.fs.addDocument(`users/${uid}/goals`, g);"), []);
   check('a collection whose name only starts the same', calls('await this.fs.addDocument(`users/${uid}/transactionsArchive`, row);'), []);
   check('a signal named for transactions', calls('this.transactions.set([]); this.transactions.update(rows => rows);'), []);

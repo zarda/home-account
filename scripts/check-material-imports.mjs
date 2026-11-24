@@ -1210,6 +1210,21 @@ async function selfTest() {
     readComponents('@Component({\n  imports: [\n    MatIconModule,\n    // MatCardModule,\n    MatChipsModule\n  ],\n  template: \'\'\n})')[0].modules.map(m => m.name),
     ['MatIconModule', 'MatChipsModule']
   );
+  check(
+    'a new URL(`…${x()}`) stays code',
+    (() => {
+      const source =
+        '@Component({ providers: [{ provide: PROBE, useFactory: () => ' +
+        'new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI) }], ' +
+        "imports: [MatIconModule], template: '' }) // @Component({ imports: [MatCardModule] })\n" +
+        "@Component({ imports: [MatChipsModule], template: '' })";
+      return {
+        modules: readComponents(source).flatMap(block => block.modules.map(m => `${lineOf(source, m.index)} ${m.name}`)),
+        decorators: componentDecoratorCount(source),
+      };
+    })(),
+    { modules: ['1 MatIconModule', '2 MatChipsModule'], decorators: 2 }
+  );
 
   // The parser-desync backstop. readComponents dropping a component and
   // saying nothing about it is worse than no gate at all: a decorator count
