@@ -24,6 +24,7 @@ const SOURCE_SENTENCE_KEYS: Record<Exclude<CategorySource, 'reported'>, string> 
   file: 'import.categoryFromFile',
   reader: 'import.categoryFromReader',
   device: 'import.categoryFromDevice',
+  model: 'import.categoryFromModel',
 };
 
 @Component({

@@ -1327,6 +1327,7 @@
     "categoryFromFile": "This category is the one the file names",
     "categoryFromReader": "Suggested when the receipt or statement was read — check that it fits",
     "categoryFromDevice": "Suggested by the scan on this device — check that it fits",
+    "categoryFromModel": "Suggested by the AI — check that it fits",
     "categorySuggested": "Suggested category — check that it fits",
     "categoryUnresolved": "No category could be suggested — please pick one",
     "notesPlaceholder": "Items, details, or notes...",

@@ -1236,6 +1236,7 @@
     "categoryFromFile": "此類別是檔案中所列的類別",
     "categoryFromReader": "讀取收據或對帳單時建議的類別 — 請確認是否合適",
     "categoryFromDevice": "由此裝置上的掃描建議的類別 — 請確認是否合適",
+    "categoryFromModel": "AI 建議的類別 — 請確認是否合適",
     "categorySuggested": "建議的類別 — 請確認是否合適",
     "categoryUnresolved": "無法建議類別 — 請自行選擇",
     "notesPlaceholder": "品項、細節或備註...",

@@ -146,10 +146,12 @@ interface CategorizationEntry {
  * - valid ID with a numeric confidence -> that value clamped to [0, 1]
  * - valid ID without a usable confidence -> 0.8
  *
- * Only the fourth is a figure the model reported about the category, and
- * only it is marked `categorySource: 'reported'`: the 0.8 default and the
- * 0.3 fallbacks are this function's, and 0.8 is a number a model could have
- * said, so the mark is the one thing that tells them apart afterwards.
+ * The last two place the model's own answer, and each is marked: the fourth
+ * `categorySource: 'reported'`, the only figure the model reported about the
+ * category, and the fifth `'model'`, whose 0.8 is this function's default.
+ * 0.8 is a number a model could have said, so the mark is the one thing that
+ * tells them apart afterwards. The 0.3 fallbacks are this function's and
+ * name no source.
  */
 export function applyCategorizations(
   transactions: RawTransaction[],
@@ -183,7 +185,7 @@ export function applyCategorizations(
       confidence: placed
         ? normalizeConfidence(match.confidence, 0.8)
         : UNRESOLVED_CATEGORY_CONFIDENCE,
-      ...(reported ? { categorySource: 'reported' as const } : {}),
+      ...(placed ? { categorySource: reported ? 'reported' as const : 'model' as const } : {}),
     };
   });
 }

@@ -79,9 +79,9 @@ export interface CategorizedTransaction extends RawTransaction {
   confidence: number;
   /**
    * Where `confidence` came from, when something named the category:
-   * `reported` for a categorizer answer that carried its own number,
-   * `memory` and `reader` from the ladder's callers. Absent on a floor, a
-   * fallback, and an answer graded at the default because it carried none.
+   * `reported` for a categorizer answer that carried its own number, `model`
+   * for one graded at the default because it carried none, and `memory` and
+   * `reader` from the ladder's callers. Absent on a floor and a fallback.
    */
   categorySource?: CategorySource;
 }

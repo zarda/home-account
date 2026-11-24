@@ -225,9 +225,24 @@ describe('categorization.utils', () => {
           categories
         );
         expect(result.map(r => r.categorySource)).toEqual(['reported', 'reported']);
+
+        const edges = applyCategorizations(
+          txns,
+          [
+            { index: 0, categoryId: 'food', confidence: 0 },
+            { index: 1, categoryId: 'transport', confidence: 1.7 },
+          ],
+          categories
+        );
+        expect([edges[0].confidence, edges[0].categorySource])
+          .withContext('a zero is a number the categorizer gave')
+          .toEqual([0, 'reported']);
+        expect([edges[1].confidence, edges[1].categorySource])
+          .withContext('a figure off the 0 to 1 scale is clamped, and still counts as the answer\'s own')
+          .toEqual([1, 'reported']);
       });
 
-      it('leaves the default grade unmarked, though it equals a grade a model could report', () => {
+      it('marks a placed answer with no number of its own as the model\'s', () => {
         const result = applyCategorizations(
           txns,
           [
@@ -236,8 +251,8 @@ describe('categorization.utils', () => {
           ],
           categories
         );
-        expect(result.map(r => r.confidence)).toEqual([0.8, 0.8]);
-        expect(result.every(r => !('categorySource' in r))).toBeTrue();
+        expect(result.map(r => r.confidence)).withContext('the default grade, the same 0.8 a model could report').toEqual([0.8, 0.8]);
+        expect(result.map(r => r.categorySource)).toEqual(['model', 'model']);
       });
 
       it('leaves an answer the catalogue could not place unmarked, whatever number came with it', () => {

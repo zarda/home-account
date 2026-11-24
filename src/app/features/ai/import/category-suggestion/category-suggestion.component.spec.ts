@@ -498,6 +498,7 @@ describe('CategorySuggestionComponent', () => {
       expect(tooltip(1, 'file')).toBe('import.categoryFromFile');
       expect(tooltip(0.8, 'reader')).toBe('import.categoryFromReader');
       expect(tooltip(0.92, 'device')).toBe('import.categoryFromDevice');
+      expect(tooltip(0.8, 'model')).toBe('import.categoryFromModel');
       // The band moves the dot's colour and not the sentence.
       expect(tooltip(0.4, 'device')).toBe('import.categoryFromDevice');
     });
@@ -509,8 +510,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('says a category was suggested, or that none could be, where nothing names the source', () => {
-      // The 0.8 a categorizer answer earns with no number of its own, and
-      // the floors: none is a confidence anything reported.
       expect(tooltip(0.8)).toBe('import.categorySuggested');
       expect(tooltip(0.5)).toBe('import.categorySuggested');
       expect(tooltip(0.3)).toBe('import.categoryUnresolved');
@@ -534,13 +533,13 @@ describe('CategorySuggestionComponent', () => {
         const sourced = [
           'import.categoryFromMemory', 'import.categoryByYou', 'import.categoryFromBackup',
           'import.categoryFromFile', 'import.categoryFromReader', 'import.categoryFromDevice',
-          'import.categorySuggested', 'import.categoryUnresolved',
+          'import.categoryFromModel', 'import.categorySuggested', 'import.categoryUnresolved',
         ].map(key => t(key, { percent: 95 }));
         for (const sentence of sourced) {
           expect(sentence).not.toMatch(/[0-9０-９%％]/);
           expect(sentence).not.toContain('{{');
         }
-        expect(new Set(sourced).size).withContext('eight sources, eight sentences').toBe(8);
+        expect(new Set(sourced).size).withContext('nine sentences, no two alike').toBe(9);
         for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
           expect(t(key, { percent: 95 })).toContain('95');
         }
@@ -549,7 +548,8 @@ describe('CategorySuggestionComponent', () => {
       it(`names the AI in every sentence of a categorizer's answer, and claims no confidence of it, in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
         const { source, claim } = CATEGORIZER_WORDS[locale];
-        for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
+        const keys = ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow', 'import.categoryFromModel'];
+        for (const key of keys) {
           const sentence = t(key, { percent: 72 });
           expect(sentence).withContext(`${key} names the AI`).toMatch(source);
           expect(unquoted(locale, sentence)).withContext(`${key} claims no confidence`).not.toMatch(claim);

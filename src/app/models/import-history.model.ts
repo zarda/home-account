@@ -205,10 +205,12 @@ export function gradeNeedsVerification(grade: number | undefined): boolean {
  * - `reader`: named by a cloud reader while it read the receipt or statement.
  * - `device`: named on the device; its grade measures the text, not the category.
  * - `reported`: a categorizer's answer that carried its own number.
+ * - `model`: a categorizer's answer that carried none; its grade is the
+ *   default `applyCategorizations` gives it, not a figure the categorizer said.
  *
  * Absent on a floor or a fallback: nothing named the category the row shows.
  */
-export type CategorySource = 'memory' | 'reviewer' | 'backup' | 'file' | 'reader' | 'device' | 'reported';
+export type CategorySource = 'memory' | 'reviewer' | 'backup' | 'file' | 'reader' | 'device' | 'reported' | 'model';
 
 /**
  * Why a field's grade is under the bar where no reader measured it. The

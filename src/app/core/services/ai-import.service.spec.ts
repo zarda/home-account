@@ -2325,16 +2325,25 @@ describe('AIImportService', () => {
       expect(coffee?.categorySource).toBe('memory');
     });
 
-    it('keeps a categorizer\'s reported mark on the row, and none on the floor it could not answer', async () => {
+    it('keeps a categorizer\'s reported or model mark on the row, and none on the floor it could not answer', async () => {
       cloudLLMProvider.categorizeTransactions.and.callFake(async raws => raws.map((r, i) => i === 0
         ? { ...r, suggestedCategoryId: 'food', confidence: 0.72, categorySource: 'reported' as const }
-        : { ...r, suggestedCategoryId: 'food', confidence: 0.8 }));
-      exportService.importFromCSV.and.returnValue(csvRows());
+        : i === 1
+          ? { ...r, suggestedCategoryId: 'food', confidence: 0.8, categorySource: 'model' as const }
+          : { ...r, suggestedCategoryId: 'other_income', confidence: UNRESOLVED_CATEGORY_CONFIDENCE }));
+      exportService.importFromCSV.and.resolveTo([
+        { description: 'Coffee', amount: 5, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD' },
+        { description: 'Lunch', amount: 12, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD' },
+        { description: 'Refund', amount: 20, date: new Date(2024, 5, 2), type: 'income', currency: 'USD' },
+      ] as never);
 
       const result = await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
       expect(result.transactions.map(t => [t.categoryConfidence, t.categorySource]))
-        .toEqual([[0.72, 'reported'], [0.8, undefined]]);
+        .toEqual([[0.72, 'reported'], [0.8, 'model'], [UNRESOLVED_CATEGORY_CONFIDENCE, undefined]]);
+      expect('categorySource' in result.transactions[2])
+        .withContext('the unanswered row\'s floor names no source: absent, not undefined')
+        .toBeFalse();
     });
 
     it('does not file a refund under the expense category its merchant is remembered by', async () => {

@@ -1236,6 +1236,7 @@
     "categoryFromFile": "このカテゴリはファイルに記載されているものです",
     "categoryFromReader": "レシートまたは明細の読み取り時に提案されたカテゴリです — 合っているか確認してください",
     "categoryFromDevice": "この端末でのスキャンが提案したカテゴリです — 合っているか確認してください",
+    "categoryFromModel": "AIが提案したカテゴリです — 合っているか確認してください",
     "categorySuggested": "提案されたカテゴリです — 合っているか確認してください",
     "categoryUnresolved": "カテゴリを提案できませんでした — 選択してください",
     "notesPlaceholder": "品目、詳細、メモなど...",
