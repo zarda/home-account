@@ -4,8 +4,12 @@
  *
  * Three sets have to agree:
  *   1. the taxonomy in src/app/core/config/analytics-events.json,
- *   2. the AnalyticsService call sites under src/app,
+ *   2. the AnalyticsService call sites in the app's own code under src/app,
  *   3. the registry table in docs/analytics.md.
+ * The app's own code is every non-spec `.ts` under src/app but a testing
+ * helper: a file in a `testing/` directory or named `*.testing.ts`, which only
+ * specs import (`isAppSource`). A helper is neither a call site nor a place a
+ * value is written.
  * Two further pairs are checked the same way. The routed paths in
  * app.routes.ts against the automatic screen_view table, because the iOS
  * transport builds screen names by hand and the table is the only place the
@@ -18,8 +22,8 @@
  * are read between markers (`analytics-params`, `analytics-dimensions`), the
  * way the registry and screen tables are.
  *
- * And every value the taxonomy declares has to be written somewhere under
- * src/app as a quoted literal, or the taxonomy (and with it the GA4
+ * And every value the taxonomy declares has to be written somewhere in the
+ * app's own code as a quoted literal, or the taxonomy (and with it the GA4
  * dimension) advertises a value no sender can produce (`valueProblems`).
  *
  * Without this, "where does this event come from" and "is this screen tagged"
@@ -132,6 +136,46 @@ function sliceBetween(text, marker) {
     return null;
   }
   return { body: text.slice(start, end), offset: start };
+}
+
+/**
+ * Whether a file is the app's own code rather than a testing helper: a helper sits in a
+ * `testing/` directory or is named `*.testing.ts`, and only specs import it. A literal a helper
+ * writes is no value the app can send, and a wrapper a helper called would be no call site.
+ */
+function isAppSource(path) {
+  return !path.split(/[\\/]/).slice(0, -1).includes('testing') && !/\.testing\.ts$/.test(path);
+}
+
+/**
+ * Pure: what the app's own files hold for the checks. `files` is `{ path, text }` for each file
+ * the walk found, `path` relative to the repository, and `events` the taxonomy's event names.
+ * Returns each event's call sites (`event -> Set of file:line`), the number of `track*()` calls
+ * that name no event, and every file a declared value could be written in. A `track*()` call
+ * naming no event is some other method on some other object; it is counted so that the summary
+ * cannot quietly hide a renamed wrapper. A testing helper (isAppSource) and the files
+ * SKIP_PREFIXES names are neither call sites nor sources.
+ */
+function appCode(files, events) {
+  const callSites = new Map();
+  const sources = [];
+  let unknownMethods = 0;
+  for (const { path, text: raw } of files) {
+    if (!isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
+    sources.push({ path, text: raw });
+    const text = blankComments(raw);
+    for (const match of text.matchAll(CALL_SITE)) {
+      const event = eventNameOf(match[1]);
+      if (!events.includes(event)) {
+        unknownMethods++;
+        continue;
+      }
+      const seen = callSites.get(event) ?? new Set();
+      seen.add(`${path}:${lineOf(text, match.index)}`);
+      callSites.set(event, seen);
+    }
+  }
+  return { callSites, unknownMethods, sources };
 }
 
 // -------------------------------------------- parameter table and dimensions
@@ -431,6 +475,29 @@ function selfTest() {
     ['only.kind declares `list`, which no code under src/app writes']
   );
 
+  const helperCall = "analytics.trackReportView({ report_type: 'list' }); fake.trackOther();";
+  const read = appCode(
+    [
+      source('src/app/core/services/testing/report-fake.ts', helperCall),
+      source('src/app/features/reports/reports.testing.ts', helperCall),
+      source('src/app/features/reports/reports.component.ts', `\n${helperCall}`),
+    ],
+    ['report_view']
+  );
+  check(
+    'a testing helper is neither a source nor a call site',
+    {
+      sources: read.sources.map(file => file.path),
+      calls: [...(read.callSites.get('report_view') ?? [])],
+      unrelated: read.unknownMethods,
+    },
+    {
+      sources: ['src/app/features/reports/reports.component.ts'],
+      calls: ['src/app/features/reports/reports.component.ts:2'],
+      unrelated: 1,
+    }
+  );
+
   let failed = 0;
   for (const result of results) {
     if (result.ok) {
@@ -478,37 +545,10 @@ for (const prefix of SKIP_PREFIXES) {
 
 // -------------------------------------------------------------- call sites
 
-/** event -> Set of `file:line` */
-const callSites = new Map();
-let unknownMethods = 0;
-/** Every file a declared value could be written in, for the value check. */
-const sources = [];
-
-for (const file of walk(SOURCE_DIR)) {
-  const normalized = relative('.', file);
-  if (SKIP_PREFIXES.some(prefix => normalized === prefix)) {
-    continue;
-  }
-
-  const raw = readFileSync(file, 'utf8');
-  sources.push({ path: normalized, text: raw });
-  const text = blankComments(raw);
-  CALL_SITE.lastIndex = 0;
-  let match;
-  while ((match = CALL_SITE.exec(text)) !== null) {
-    const event = eventNameOf(match[1]);
-    if (!taxonomyEvents.includes(event)) {
-      // Some other track*() method on some other object. Counted so the
-      // summary cannot quietly hide a renamed wrapper.
-      unknownMethods++;
-      continue;
-    }
-    const where = `${normalized}:${lineOf(text, match.index)}`;
-    const seen = callSites.get(event) ?? new Set();
-    seen.add(where);
-    callSites.set(event, seen);
-  }
-}
+const { callSites, unknownMethods, sources } = appCode(
+  walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') })),
+  taxonomyEvents
+);
 
 // ------------------------------------------------------------------ tables
 
