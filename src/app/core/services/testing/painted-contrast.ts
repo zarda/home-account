@@ -1,6 +1,7 @@
 /// <reference types="jasmine" />
 import type { Rgb } from '../../utils/color-contrast.utils';
 import { settleAnimations } from './axe';
+import { PageSnapshot, pageSnapshot, putPageBack } from './page-state';
 import { styleRules } from './style-rules';
 
 /**
@@ -174,26 +175,26 @@ export function withTheme<T>(theme: 'light' | 'dark', fn: () => T): T {
 }
 
 /**
- * Puts `<html>`'s `.light-theme` and `.dark-theme` back as each case of the
+ * Puts `<html>`'s app classes (page-state.ts's `APP_CLASSES`: the two theme
+ * classes, high contrast and reduced motion) and its font scale back as each case of the
  * calling describe found them, as `keepThePageWhereFound` does for the
- * scroll. Called first in the describe's body: its `beforeEach` then records
- * both classes before any other hook of the describe runs, and its
- * `afterEach` puts them back after every other one.
+ * scroll, which this leaves where it is. Called first in the describe's body:
+ * its `beforeEach` then records them before any other hook of the describe
+ * runs, and its `afterEach` puts them back after every other one.
  *
  * For a describe whose module outlives its cases (`teardown: {
- * destroyAfterEach: false }`) and builds ThemeService. The service stamps the
- * scheme it resolves to, and puts back the classes it found only once its
- * injector goes; the injector of a module kept alive never goes.
+ * destroyAfterEach: false }`) and builds ThemeService or AccessibilityService.
+ * Each stamps on `<html>` what it resolves to, and a module kept alive never
+ * lets its injector go, so neither service puts back there what it found.
  */
 export function keepTheThemeWhereFound(): void {
-  const root = document.documentElement;
-  let found = { light: false, dark: false };
+  let found: PageSnapshot;
   beforeEach(() => {
-    found = { light: root.classList.contains('light-theme'), dark: root.classList.contains('dark-theme') };
+    found = pageSnapshot();
   });
   afterEach(() => {
-    root.classList.toggle('light-theme', found.light);
-    root.classList.toggle('dark-theme', found.dark);
+    const { top, left } = pageSnapshot();
+    putPageBack({ ...found, top, left });
   });
 }
 

@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NgModuleRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Rgb, contrastRatio } from '../../utils/color-contrast.utils';
 import { ThemeService } from '../theme.service';
+import { AccessibilityService } from '../accessibility.service';
+import { PageSnapshot, pageSnapshot, putPageBack } from './page-state';
 import {
   PALETTES,
   channels,
@@ -256,20 +258,62 @@ describe('painted-contrast', () => {
     const root = document.documentElement;
     const THEME_CLASSES = ['light-theme', 'dark-theme'];
     const themeClasses = () => THEME_CLASSES.filter(name => root.classList.contains(name));
-    /** The theme classes this describe found, put back by hand: the helper is what is under test. */
-    let outside: string[];
+    /**
+     * What `<html>` carries as each case starts: light, high contrast on, reduced motion off and a scale of
+     * 1.15, so a case can move each of them either way.
+     */
+    const START: Pick<PageSnapshot, 'classes' | 'fontScale'> = { classes: ['light-theme', 'high-contrast'], fontScale: '1.15' };
+    const appState = (): Pick<PageSnapshot, 'classes' | 'fontScale'> => {
+      const { classes, fontScale } = pageSnapshot();
+      return { classes, fontScale };
+    };
+    /** The page this describe found, put back by hand: the helper is what is under test. */
+    let outside: PageSnapshot;
+    /**
+     * The module a case kept, which TestBed never takes down: destroyed once the page is read after the case, so
+     * the effects of the services it built stop, and AccessibilityService takes its listener off, instead of
+     * living on for the rest of the run.
+     */
+    let kept: NgModuleRef<unknown> | undefined;
+    /**
+     * A case that scrolled: the tall filler it added so the page could, and the scroll it left, which the helper
+     * leaves where it is. The filler goes, and the scroll is put back, once the page is read after the case.
+     */
+    let scrolled: { filler: HTMLElement; top: number } | undefined;
+    /**
+     * Stands in for the machine's system preference while a kept module builds a service, so the case reads no
+     * setting of the machine and the service listens on nothing the machine can fire.
+     */
+    const quietSystem = (media: string): void => {
+      spyOn(window, 'matchMedia').and.returnValue(
+        Object.assign(new EventTarget(), { matches: false, media }) as unknown as MediaQueryList
+      );
+    };
 
     beforeEach(() => {
-      outside = themeClasses();
-      root.classList.add('light-theme');
-      root.classList.remove('dark-theme');
+      outside = pageSnapshot();
+      putPageBack({ ...outside, classes: [...START.classes], fontScale: START.fontScale });
     });
 
     afterEach(() => {
-      expect(themeClasses())
-        .withContext("the theme classes the case found, read after the helper's own afterEach, which an inner describe's comes before")
-        .toEqual(['light-theme']);
-      for (const name of THEME_CLASSES) root.classList.toggle(name, outside.includes(name));
+      expect(appState())
+        .withContext(
+          "the app classes and the font scale the case found, read after the helper's own afterEach, which an inner describe's comes before"
+        )
+        .toEqual(START);
+      if (scrolled) {
+        expect((document.scrollingElement ?? root).scrollTop)
+          .withContext("the scroll the case left, read after the helper's own afterEach")
+          .toBe(scrolled.top);
+      }
+      try {
+        kept?.destroy();
+      } finally {
+        kept = undefined;
+        scrolled?.filler.remove();
+        scrolled = undefined;
+        putPageBack(outside);
+      }
     });
 
     describe('called in a describe', () => {
@@ -286,10 +330,44 @@ describe('painted-contrast', () => {
       });
 
       it('puts back the theme a ThemeService stamped on a module the case kept, whose injector never goes', () => {
+        quietSystem('(prefers-color-scheme: dark)');
         TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+        kept = TestBed.inject(NgModuleRef);
         TestBed.inject(ThemeService).setTheme('dark');
         TestBed.tick();
         expect(themeClasses()).withContext("the kept module's ThemeService, forced dark").toEqual(['dark-theme']);
+      });
+
+      it('puts back high contrast, reduced motion and the font scale a case changed by hand', () => {
+        root.classList.remove('high-contrast');
+        root.classList.add('reduced-motion');
+        root.style.setProperty('--app-font-scale', '1.3');
+        expect(appState())
+          .withContext('the case changed each of them by hand')
+          .toEqual({ classes: ['light-theme', 'reduced-motion'], fontScale: '1.3' });
+      });
+
+      it('puts back what an AccessibilityService stamped on a module the case kept, whose injector never goes', () => {
+        quietSystem('(prefers-reduced-motion: reduce)');
+        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+        kept = TestBed.inject(NgModuleRef);
+        const accessibility = TestBed.inject(AccessibilityService);
+        accessibility.setHighContrast(false);
+        accessibility.setReducedMotion(true);
+        accessibility.setFontScale(1.3);
+        TestBed.tick();
+        expect(appState())
+          .withContext("the kept module's AccessibilityService, high contrast off, reduced motion on, at 1.3")
+          .toEqual({ classes: ['light-theme', 'reduced-motion'], fontScale: '1.3' });
+      });
+
+      it('leaves the scroll where the case left it', () => {
+        const page = document.scrollingElement ?? root;
+        const filler = document.body.appendChild(document.createElement('div'));
+        filler.style.height = '4000px';
+        scrolled = { filler, top: page.scrollTop + 120 };
+        page.scrollTo({ top: scrolled.top, behavior: 'instant' });
+        expect(page.scrollTop).withContext('the case scrolled the page 120px down').toBe(scrolled.top);
       });
     });
   });
