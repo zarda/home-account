@@ -167,8 +167,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
  * past that end is never reached for, so a declaration between the two is
  * read. One pass decides both, so neither can blank the other's end. (Copied
  * from check-motion.mjs, which copied it from check-direction.mjs — each gate
- * script stays runnable on its own. The `url(` rule is this copy's alone; the
- * other copies have none.)
+ * script stays runnable on its own.)
  */
 export function maskComments(source) {
   const out = source.split('');

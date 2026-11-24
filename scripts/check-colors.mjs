@@ -106,7 +106,10 @@
  *     colour is not a colour. Markers are read from the raw text for that
  *     reason, and only where it was a comment: a string or an attribute
  *     value that spells one exempts nothing. An inline template is a string
- *     to the lexer, so it is marked by a `//` block around its property.
+ *     to the lexer, so it is marked by a `//` block around its property. In
+ *     a stylesheet and an inline `styles:` an unquoted `url(…)` is stepped
+ *     over whole, so its address's `//` opens no comment; TypeScript is
+ *     masked without that step, so `new URL(` stays code.
  *
  * What it deliberately cannot see:
  *   - A colour assembled at runtime from parts (`'#' + hex`, a computed
@@ -469,12 +472,30 @@ const ALIAS_ALPHA = new RegExp(
 );
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. In a stylesheet its `//` (`url(http://…)`, `url(//cdn…)`) would open
+ * a line comment that blanks the rest of the line, the `)` and the closing
+ * brace with it, so statements() would read the rule after it as part of the
+ * declaration.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks comments while preserving every byte offset, so a line number taken
  * from the masked text still points at the real line. (Copied from
  * check-direction.mjs, which copied it from check-truncation.mjs — each gate
- * script stays runnable on its own.)
+ * script stays runnable on its own.) With `css`, given for a stylesheet or a
+ * component's inline `styles:`, it also steps past an unquoted `url(…)` in
+ * code to its `)` and blanks the address, check-opacity.mjs's step: the
+ * address's `//` opens no comment, an escaped paren in it leaves statements()
+ * waiting on no paren, and a `url(` inside a comment stays comment. Without
+ * it, as for TypeScript, a `//` after `url(` is a comment, and `new URL(`
+ * stays code instead of swallowing the template literal it is given.
+ * `blankAddress: false` steps past the address the same way but keeps its
+ * bytes: review() reads a stylesheet's markers from that mask, where a blanked
+ * byte means a comment, so a marker spelled in an address exempts nothing.
  */
-export function maskComments(source) {
+export function maskComments(source, { css = false, blankAddress = css } = {}) {
   const out = source.split('');
   let i = 0;
   let state = 'code'; // code | line | block | single | double | template
@@ -484,6 +505,16 @@ export function maskComments(source) {
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (css && (c === 'u' || c === 'U')) {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -799,13 +830,22 @@ function isDeclared(name, declared) {
 
 let treeDeclaredCache = null;
 
+/**
+ * The custom properties one stylesheet declares, read with its comments
+ * masked and its unquoted `url(…)` addresses stepped over, so a declaration
+ * after a `url(//…)` on its line is still read.
+ */
+export function declaredIn(source) {
+  const masked = maskComments(source, { css: true });
+  return [...masked.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map((match) => match[1]);
+}
+
 /** Every custom property declared in a stylesheet under src. */
 function treeDeclared() {
   if (treeDeclaredCache) return treeDeclaredCache;
   const declared = new Set();
   for (const file of walk(STYLESHEET_ROOT, ['.scss'])) {
-    const masked = maskComments(readFileSync(file, 'utf8'));
-    for (const match of masked.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) declared.add(match[1]);
+    for (const name of declaredIn(readFileSync(file, 'utf8'))) declared.add(name);
   }
   treeDeclaredCache = declared;
   return declared;
@@ -909,7 +949,7 @@ function statements(masked) {
  * exempt.
  */
 function stylesheetHits(source, { global, declared }) {
-  const masked = maskComments(source);
+  const masked = maskComments(source, { css: true });
   const forcedBlocks = new Set();
   const byBlock = new Map();
   const hits = [];
@@ -1231,8 +1271,9 @@ const MARKER = /colors:allow(?:-(start|end))?(?:\(([^)]*)\))?(.*)$/;
 
 /**
  * The column of the first marker on a line that sits in a comment, or -1.
- * The masker keeps every byte outside a comment, so a marker it blanked is a
- * comment and one it kept is a string or an attribute value.
+ * The mask it is given keeps every byte outside a comment, a stylesheet's
+ * unquoted `url(…)` addresses included, so a marker it blanked is a comment
+ * and one it kept is a string, an attribute value or an address.
  */
 function markerColumn(rawLine, maskedLine) {
   for (let at = rawLine.indexOf('colors:allow'); at !== -1; at = rawLine.indexOf('colors:allow', at + 1)) {
@@ -1320,7 +1361,7 @@ export function review(
   let masked;
   if (flavour === 'scss') {
     hits = scanScss(source, { global, declared: declared ?? treeDeclared() });
-    masked = maskComments(source);
+    masked = maskComments(source, { css: true, blankAddress: false });
   } else if (flavour === 'html') {
     hits = scanHtml(source, { file, surfaces });
     masked = maskHtmlComments(source);
@@ -2133,6 +2174,84 @@ function selfTest() {
   // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanScss('/* one\n   two */\n.a { color: #abc; }', { declared })[0]?.line, 3);
   check('line numbers survive masking in a template', scanHtml('<!--\n-->\n<p style="color: red">x</p>')[0]?.line, 3);
+  const placed = (source) => kept('scss', source).map((hit) => [hit.line, hit.token, hit.rule]);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    placed(
+      '.a { background: url(https://x.test/a.png); color: #123456; }\n' +
+        '.b { background: var(--color-primary); color: white; }'
+    ),
+    [
+      [1, '#123456', 'literal'],
+      [2, 'white', 'white-on-token-fill'],
+    ]
+  );
+  check(
+    'nor does an upper-case URL( in a stylesheet',
+    placed('.a { background: URL(//cdn.x.test/a.png); color: #123456; }'),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    'nor does an escaped paren in its address hold the statements after it open',
+    placed('.a { background: url(a\\(b.png); }\n@media (forced-colors: active) {\n  .b { color: CanvasText; }\n}'),
+    []
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    placed(
+      '.a { background: url("//x.test/a(1).png"); color: #123456; }\n' +
+        '.b { color: var(--text-primary); } // was #654321'
+    ),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    placed('/* url(//x.test/a.png */ .a { color: #123456; } /* ) */'),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    'an unquoted url() in inline styles hides nothing after it on its line',
+    ts('@Component({\n  styles: `.a { background: url(https://x.test/a.png); color: #123456; }`,\n})\nclass A {}'),
+    ['#123456']
+  );
+  check(
+    'a custom property after an unquoted url() on its line is declared',
+    declaredIn('.a { background: url(//x.test/a.png); --brand-fill: #fff; }\n.b { --brand-ink: #000; }'),
+    ['--brand-fill', '--brand-ink']
+  );
+  check(
+    'a marker spelled in a string after an unquoted url() exempts nothing',
+    scss(".a { background: url(https://x.test/a.png); content: 'colors:allow(brand) the mark'; color: #abc; }"),
+    ['#abc']
+  );
+  check(
+    "a marker spelled in an unquoted url()'s address exempts nothing",
+    scss('.a { background: url(/img/colors:allow(brand).png); color: #abc; }'),
+    ['#abc']
+  );
+  check(
+    'nor does a colors:allow-start spelled in one open a block',
+    (({ kept: hits, errors }) => ({ kept: hits.map((hit) => hit.token), errors }))(
+      review(
+        'scss',
+        '.a { background: url(/img/colors:allow-start(brand) x.png); }\n.b { color: #abc; }\n/* colors:allow-end */',
+        { declared }
+      )
+    ),
+    { kept: ['#abc'], errors: ['line 3: colors:allow-end with no colors:allow-start before it'] }
+  );
+  check(
+    'a new URL( in TypeScript stays code',
+    categorySurfaceKeys(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI); ' +
+        '// was export const CATEGORY_SURFACES = { ghost: {} };\n' +
+        'export const CATEGORY_SURFACES = {\n' +
+        "  panel: { light: ['#f0f1f9'] }, // hover: not a key\n" +
+        "  iconGrid: { light: ['#fbf8ff'] },\n" +
+        '};'
+    ),
+    ['panel', 'iconGrid']
+  );
   check('a valid allowed row', allowedRowValid({ kind: 'brand', count: 2, reason: 'the provider mark' }), true);
   check('an allowed row with an empty reason', allowedRowValid({ kind: 'brand', count: 2, reason: '' }), false);
   check('an allowed row with an unknown kind', allowedRowValid({ kind: 'pretty', count: 2, reason: 'x' }), false);
