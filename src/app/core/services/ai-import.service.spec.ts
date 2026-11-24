@@ -17,6 +17,7 @@ import {
   ReceiptProcessingError,
 } from '../utils/ai-error.utils';
 import {
+  applyCategorizations,
   UNCATEGORIZED_CATEGORY_CONFIDENCE,
   UNRESOLVED_CATEGORY_CONFIDENCE,
 } from '../utils/categorization.utils';
@@ -3297,6 +3298,147 @@ describe('AIImportService', () => {
       expect(result[0].amount).toBe(179);
       expect(result[1].amount).toBe(4.13);
     });
+  });
+
+  it("files each door's rows only under its own lane's sources", async () => {
+    const warn = spyOn(console, 'warn');
+    categoryMemory.lookup.and.callFake((description: string) => (description === 'Remembered' ? 'housing' : null));
+    cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
+      applyCategorizations(
+        raws,
+        raws.flatMap((raw, index) =>
+          raw.description === 'Numbered'
+            ? [{ index, categoryId: 'food', confidence: 0.72 }]
+            : raw.description === 'Unnumbered'
+              ? [{ index, categoryId: 'food' }]
+              : []
+        ),
+        categories()
+      )
+    );
+
+    /**
+     * One row for each answer a door could hold: a category the reader or the
+     * file named, a merchant memory knows, a categorizer's answer with its own
+     * number, one with none, and a row nobody answered.
+     */
+    const descriptions = ['Named', 'Remembered', 'Numbered', 'Unnumbered', 'Unanswered'];
+    const read = descriptions.map(description => ({
+      date: '2024-06-01', description, amount: 5, type: 'expense' as const, currency: 'USD',
+      ...(description === 'Named' ? { category: 'food' } : {}),
+    }));
+    const photographed = read.map((row, index) => ({ ...row, imageIndex: 0, confidence: 0.9, receiptId: index + 1 }));
+    const parsed = descriptions.map(description => ({
+      description, amount: 5, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD',
+      ...(description === 'Named' ? { category: 'Food', categoryId: 'food' } : {}),
+    }));
+    const backup = JSON.stringify({
+      transactions: [
+        { description: 'Named', amount: 5, currency: 'USD', type: 'expense', categoryId: 'food', date: { seconds: 1700000000 } },
+        { description: 'Unanswered', amount: 5, currency: 'USD', type: 'expense', date: { seconds: 1700000000 } },
+      ],
+    });
+    const strategy = (source: 'native' | 'cloud'): ProcessedTransaction[] =>
+      descriptions.map(description => ({
+        date: new Date(2024, 5, 1), description, amount: 5, type: 'expense', currency: 'USD', confidence: 0.9, source,
+        ...(description === 'Named' ? { suggestedCategoryId: 'food' } : {}),
+      }));
+    const strategyResult = (transactions: ProcessedTransaction[]): ProcessingResult => ({
+      source: transactions[0].source, confidence: 0.9, processingTimeMs: 1, transactions,
+    });
+
+    /**
+     * Every door the service files review rows through, each with the sources
+     * its lane may file a row under, sorted, `none` for a row filed under no
+     * source. The rows above reach every source a lane holds, so a source
+     * outside it is one the door's own builder stamped. The offline drain is
+     * not here: it is OfflineQueueProcessorService's, and files no review row.
+     */
+    const doors: { door: string; lane: string[]; rows: () => Promise<CategorizedImportTransaction[]> }[] = [
+      {
+        door: 'a CSV file',
+        lane: ['file', 'memory', 'model', 'none', 'reported'],
+        rows: async () => {
+          exportService.importFromCSV.and.resolveTo(parsed as never);
+          return (await service.importFromCSV(makeFile('data.csv', 'text/csv'))).transactions;
+        },
+      },
+      {
+        door: 'a backup',
+        lane: ['backup', 'none'],
+        rows: async () =>
+          (await service.importFromJSON(makeFile('backup.json', 'application/json', backup))).transactions,
+      },
+      {
+        door: 'statement screenshots',
+        lane: ['none', 'reader'],
+        rows: async () => {
+          cloudLLMProvider.extractStatementTransactions.and.resolveTo(read);
+          return (await service.importFromStatementImages([makeFile('statement.png', 'image/png')])).transactions;
+        },
+      },
+      {
+        door: 'a PDF statement',
+        lane: ['none', 'reader'],
+        rows: async () => {
+          rasterize.and.resolveTo({ pages: ['page1'], totalPages: 1, truncated: false });
+          cloudLLMProvider.extractStatementTransactions.and.resolveTo(read);
+          return (await service.importFromPDF(makeFile('statement.pdf', 'application/pdf'))).transactions;
+        },
+      },
+      {
+        door: 'receipt photos read in the cloud',
+        lane: ['memory', 'model', 'none', 'reader', 'reported'],
+        rows: async () => {
+          cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(photographed);
+          return (await service.importFromMultipleImages([makeFile('receipts.png', 'image/png')])).transactions;
+        },
+      },
+      {
+        door: 'a receipt photo read on the device',
+        lane: ['device', 'none'],
+        rows: async () => {
+          strategyService.processReceipt.and.resolveTo(strategyResult(strategy('native')));
+          return (await service.importFromImage(makeFile('receipt.png', 'image/png'))).transactions;
+        },
+      },
+      {
+        door: 'a receipt photo the strategy read in the cloud',
+        lane: ['none', 'reader'],
+        rows: async () => {
+          strategyService.processReceipt.and.resolveTo(strategyResult(strategy('cloud')));
+          return (await service.importFromImage(makeFile('receipt.png', 'image/png'))).transactions;
+        },
+      },
+      {
+        door: 'the single-image fallback',
+        lane: ['none', 'reader'],
+        rows: async () => {
+          strategyService.processReceipt.and.rejectWith(new Error('503 service unavailable'));
+          cloudLLMProvider.extractTransactionsFromImage.and.resolveTo(read);
+          return (await service.importFromImage(makeFile('receipt.png', 'image/png'))).transactions;
+        },
+      },
+      {
+        door: "the camera's conversion of either lane",
+        lane: ['device', 'none', 'reader'],
+        rows: async () =>
+          service.convertStrategyResultToCategories(strategyResult([...strategy('native'), ...strategy('cloud')])),
+      },
+    ];
+
+    for (const { door, lane, rows } of doors) {
+      const sources = (await rows()).map(row => ('categorySource' in row ? String(row.categorySource) : 'none'));
+      expect(sources.filter(source => !lane.includes(source)))
+        .withContext(`${door}: rows filed outside its lane`)
+        .toEqual([]);
+      expect([...new Set(sources)].sort())
+        .withContext(`${door}: the stubs reach every source its lane holds`)
+        .toEqual(lane);
+    }
+    expect(warn)
+      .withContext('the fallback says why it fell back, and no door warns of anything else')
+      .toHaveBeenCalledOnceWith('[AIImport] Strategy processing failed:', 'server', jasmine.any(Error));
   });
 
   describe('confirmImport', () => {
