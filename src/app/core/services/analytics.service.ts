@@ -200,11 +200,13 @@ export class AnalyticsService {
    *
    * Typed wrappers rather than a public generic log() so the compiler rejects
    * an unknown event or an undeclared parameter at the call site, and so the
-   * registry check can read an event name it can trust. It does not reject an
-   * off-taxonomy value: the taxonomy is JSON, whose arrays the compiler reads
-   * as string[], so a value's type is string. The runtime validation below is
-   * the only thing that holds a value, and the registry check holds the
-   * reverse, that every declared value is written somewhere.
+   * registry check can read an event name it can trust. A wrapper typed from
+   * the taxonomy also refuses an off-taxonomy value, since each parameter's
+   * type is the union of its declared values. A cast, or a boolean or a
+   * number a wrapper takes in place of the listed strings, gets past the
+   * type, so the runtime validation below is what holds every value on its
+   * way out, and the registry check holds the reverse, that every declared
+   * value is written by something its event's senders import.
    */
   protected send(name: AnalyticsEventName, params: Record<string, unknown>): void {
     if (!this.collectionEnabled()) {

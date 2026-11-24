@@ -737,7 +737,8 @@ hand, twice in the first and once in the second, and each gained something
 besides, the type counts the import's record carries in the first and the type
 the receipt mapper passes on in the second, which it had filed as an expense.
 The report took 592 bytes between three inputs: `analytics-events.json` 289
-(1,991 to 2,280), the `receipt_confirm` entry and its four parameters;
+(1,991 to 2,280; the taxonomy is a typed object in `analytics-events.ts` since
+#554), the `receipt_confirm` entry and its four parameters;
 `receipt-attempt.service.ts` 227, `buildReceiptConfirmPayload`, the payload the
 camera, the wizard and the form all build; and `analytics.service.ts` 76,
 `trackReceiptConfirm`. `receipt-consolidation.ts` took 155, the type grade a

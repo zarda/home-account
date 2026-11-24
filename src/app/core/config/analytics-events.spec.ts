@@ -1,6 +1,8 @@
 import {
   ANALYTICS_EVENTS,
   ANALYTICS_EVENT_NAMES,
+  AnalyticsEventName,
+  AnalyticsEventParams,
   validateAnalyticsParams,
 } from './analytics-events';
 
@@ -49,6 +51,40 @@ describe('the analytics taxonomy', () => {
       expect(definition.since).withContext(name).toMatch(/^\d+\.\d+\.\d+$/);
     }
   });
+
+  it('types each parameter as the union of its declared values', () => {
+    type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+    type Declared<E extends AnalyticsEventName> = (typeof ANALYTICS_EVENTS)[E]['params'];
+    type Unequal = {
+      [E in AnalyticsEventName]: {
+        [K in keyof Declared<E>]: Same<
+          AnalyticsEventParams<E>[K],
+          Extract<Declared<E>[K], readonly string[]>[number]
+        > extends true
+          ? never
+          : `${E}.${K & string}`;
+      }[keyof Declared<E>];
+    }[AnalyticsEventName];
+    type Widened = {
+      [E in AnalyticsEventName]: {
+        [K in keyof AnalyticsEventParams<E>]: string extends AnalyticsEventParams<E>[K]
+          ? `${E}.${K & string}`
+          : never;
+      }[keyof AnalyticsEventParams<E>];
+    }[AnalyticsEventName];
+    const noneWidened: [Widened] extends [never] ? true : Widened = true;
+    const noneUnequal: [Unequal] extends [never] ? true : Unequal = true;
+    const exact: Same<
+      AnalyticsEventParams<'report_view'>['report_type'],
+      'spending_analysis' | 'category_breakdown' | 'monthly_comparison' | 'insights' | 'forecast'
+    > = true;
+
+    expect(noneWidened).withContext('no parameter of any event is typed as any string').toBeTrue();
+    expect(noneUnequal)
+      .withContext('each parameter of each event is typed as exactly the values its event declares')
+      .toBeTrue();
+    expect(exact).withContext('report_view.report_type accepts exactly its five declared values').toBeTrue();
+  });
 });
 
 describe('validateAnalyticsParams', () => {
@@ -94,21 +130,23 @@ describe('validateAnalyticsParams', () => {
   });
 
   it('should reject a value outside the enumeration', () => {
-    expect(validateAnalyticsParams('receipt_import', { outcome: 'partially_ok' })).toBeNull();
+    const full = {
+      outcome: 'ok', path: 'camera', engine: 'cloud', provider: 'gemini', failure: 'none', duration: 'under_5s',
+    };
+    expect(validateAnalyticsParams('receipt_import', full)).withContext('the payload is complete').not.toBeNull();
+    expect(validateAnalyticsParams('receipt_import', { ...full, outcome: 'partially_ok' })).toBeNull();
   });
 
   it('refuses the two transaction_add values no sender ever produced', () => {
-    // `ai_import` and `mixed` were declared for a wizard send that was never
-    // written; the wizard's confirm reports through receipt_confirm. Held
-    // here because nothing else holds a value: the wrapper's type is string.
     const sent = {
       method: 'manual', type: 'expense', has_tags: 'false', has_location: 'false', receipt_image_count: '0',
     };
+    const why = 'declared for a wizard send that was never written; the wizard confirms through receipt_confirm';
     expect(validateAnalyticsParams('transaction_add', sent)).not.toBeNull();
     expect(validateAnalyticsParams('transaction_add', { ...sent, method: 'receipt_scan', type: 'income' }))
       .not.toBeNull();
-    expect(validateAnalyticsParams('transaction_add', { ...sent, method: 'ai_import' })).toBeNull();
-    expect(validateAnalyticsParams('transaction_add', { ...sent, type: 'mixed' })).toBeNull();
+    expect(validateAnalyticsParams('transaction_add', { ...sent, method: 'ai_import' })).withContext(why).toBeNull();
+    expect(validateAnalyticsParams('transaction_add', { ...sent, type: 'mixed' })).withContext(why).toBeNull();
   });
 
   it('accepts a full receipt_import payload and rejects one missing a dimension', () => {

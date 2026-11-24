@@ -3,7 +3,8 @@
  * Keeps docs/analytics.md honest about what the app actually reports to GA4.
  *
  * Three sets have to agree:
- *   1. the taxonomy in src/app/core/config/analytics-events.json,
+ *   1. the taxonomy, the typed object src/app/core/config/analytics-events.ts
+ *      exports, which the script transpiles and loads alone (`loadTaxonomy`),
  *   2. the AnalyticsService call sites in the app's own code under src/app,
  *   3. the registry table in docs/analytics.md.
  * The app's own code is every non-spec `.ts` under src/app but a testing
@@ -39,9 +40,10 @@
  * are answerable only by grepping, and a renamed route or a deleted call site
  * leaves a row that documents something the app no longer does.
  *
- * `--self-test` runs the parameter comparison over synthetic documents — each
- * way the two lists can drift, and the pair that must stay quiet — and exits
- * before anything reads the repository. It holds the pure checks only. The
+ * `--self-test` runs each comparison above over synthetic files and documents
+ * (the parameter lists, the value cells, the senders' graph, the testing
+ * helpers, the template rule and the loader) and exits before anything reads
+ * the repository. It holds the pure checks only. The
  * main section that turns what each returns into failures, and the event and
  * screen checks written inline there, are held by a live run alone: a loop
  * deleted from it, such as the one over valueCellProblems, still passes the
@@ -63,9 +65,11 @@
  *   - Which parameters a call site actually passes. The payload is an object
  *     literal spanning lines, carrying conditionals and values computed from
  *     signals; a regex over it would fail more often than it would catch. The
- *     compiler holds the names (AnalyticsEventParams is derived from the
- *     taxonomy), not the values, which are plain strings to it; and
+ *     compiler holds the names, and each value a wrapper types from the
+ *     taxonomy (AnalyticsEventParams is derived from its typed object); and
  *     AnalyticsService drops anything outside the allowlist at runtime.
+ *   - A value a call site builds at run time and casts past its type: only
+ *     AnalyticsService's runtime drop holds it.
  *   - A tracking call whose method name is computed rather than written out.
  *     There are none today; the typed API makes them awkward to write.
  *   - A template that no `template:` of a decorator written as `Component`
@@ -84,7 +88,7 @@ import { join, posix, relative } from 'node:path';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
-const TAXONOMY = 'src/app/core/config/analytics-events.json';
+const TAXONOMY = 'src/app/core/config/analytics-events.ts';
 const ROUTES = 'src/app/app.routes.ts';
 const DOC = 'docs/analytics.md';
 const SOURCE_DIR = 'src/app';
@@ -119,6 +123,46 @@ const failures = [];
  */
 function fail(message, sites = [], { template = false } = {}) {
   failures.push({ message, sites, template });
+}
+
+/**
+ * The `ANALYTICS_EVENTS` object the taxonomy file exports, from its source. The file is
+ * transpiled alone and imported from a `data:` URL, as measure-receipt-parser.mjs loads the
+ * parser: importing the `.ts` itself makes Node warn that package.json names no module type. A
+ * module loaded from a `data:` URL resolves no relative specifier, so the file must import
+ * nothing, and one that imports anything, a type included, is refused by name. A file that does
+ * not parse is refused at its first syntax error, because transpileModule repairs what it can
+ * and would hand the check an object the compiler rejects. A file that throws as it loads, or
+ * that exports no `ANALYTICS_EVENTS` object, is refused by name too.
+ */
+async function loadTaxonomy(source) {
+  const imported = ts.preProcessFile(source, true, false).importedFiles.map(({ fileName }) => fileName);
+  if (imported.length > 0) {
+    throw new Error(`${TAXONOMY} imports ${imported.join(', ')}; it is loaded alone, so it must import nothing`);
+  }
+  const { outputText, diagnostics = [] } = ts.transpileModule(source, {
+    fileName: TAXONOMY,
+    reportDiagnostics: true,
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  const syntax = diagnostics.find(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error);
+  if (syntax) {
+    const line =
+      syntax.file && syntax.start !== undefined
+        ? `:${syntax.file.getLineAndCharacterOfPosition(syntax.start).line + 1}`
+        : '';
+    throw new Error(`${TAXONOMY}${line} does not parse: ${ts.flattenDiagnosticMessageText(syntax.messageText, ' ')}`);
+  }
+  const module = await import(
+    `data:text/javascript;base64,${Buffer.from(outputText, 'utf8').toString('base64')}`
+  ).catch(error => {
+    throw new Error(`${TAXONOMY} does not load: ${error.message}`);
+  });
+  const events = module.ANALYTICS_EVENTS;
+  if (typeof events !== 'object' || events === null || Array.isArray(events)) {
+    throw new Error(`${TAXONOMY} exports no ANALYTICS_EVENTS object`);
+  }
+  return events;
 }
 
 function walk(dir) {
@@ -589,7 +633,7 @@ function valueProblems(taxonomy, sources, graphs = senderGraphs(sources)) {
 
 // ---------------------------------------------------------------- self-test
 
-function selfTest() {
+async function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
     results.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
@@ -1030,6 +1074,58 @@ function selfTest() {
     }
   );
 
+  const taxonomyFile = [
+    '/** The events, their parameters and the values each may take. */',
+    'export const ANALYTICS_EVENTS = {',
+    "  add: { since: '1.0.0', params: { method: ['manual', 'scan'] } },",
+    "  create: { since: '1.0.0', params: {} },",
+    '} as const satisfies Record<string, { since: string; params: Record<string, readonly string[]> }>;',
+    '',
+    'export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS;',
+    '',
+    'export const ANALYTICS_EVENT_NAMES = Object.keys(ANALYTICS_EVENTS) as AnalyticsEventName[];',
+    '',
+    'export function validateAnalyticsParams(event: string, params: Record<string, unknown>): Record<string, string> | null {',
+    '  return event in ANALYTICS_EVENTS ? (params as Record<string, string>) : null;',
+    '}',
+  ].join('\n');
+  check('the loader reads the events the taxonomy file exports', await loadTaxonomy(taxonomyFile), {
+    add: { since: '1.0.0', params: { method: ['manual', 'scan'] } },
+    create: { since: '1.0.0', params: {} },
+  });
+  check(
+    'a taxonomy file that imports anything is refused',
+    await loadTaxonomy(`import type { Method } from './method';\n${taxonomyFile}`).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} imports ./method; it is loaded alone, so it must import nothing`
+  );
+  check(
+    'a taxonomy file that does not parse is refused',
+    await loadTaxonomy(taxonomyFile.replace("'manual', 'scan'", "'manual' 'scan'")).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY}:3 does not parse: ',' expected.`
+  );
+  check(
+    'a taxonomy file that exports no ANALYTICS_EVENTS is refused',
+    await loadTaxonomy(taxonomyFile.replaceAll('ANALYTICS_EVENTS', 'EVENTS')).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} exports no ANALYTICS_EVENTS object`
+  );
+  check(
+    'a taxonomy file that throws as it loads is refused by name',
+    await loadTaxonomy(`${taxonomyFile}\nexport const ORDER = ANALYTICS_EVENTS.add.params.missing.length;`).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} does not load: Cannot read properties of undefined (reading 'length')`
+  );
+
   let failed = 0;
   for (const result of results) {
     if (result.ok) {
@@ -1051,13 +1147,16 @@ function selfTest() {
 
 // Before anything reads the repository: the fixtures above are all it needs.
 if (process.argv.includes('--self-test')) {
-  selfTest();
+  await selfTest();
   process.exit(0);
 }
 
 // ---------------------------------------------------------------- taxonomy
 
-const taxonomy = JSON.parse(readFileSync(TAXONOMY, 'utf8'));
+const taxonomy = await loadTaxonomy(readFileSync(TAXONOMY, 'utf8')).catch(error => {
+  console.error(error.message);
+  process.exit(1);
+});
 const taxonomyEvents = Object.keys(taxonomy);
 
 if (taxonomyEvents.length === 0) {

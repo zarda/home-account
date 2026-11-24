@@ -56,7 +56,7 @@ On the free tier collection begins as soon as the user document resolves.
 
 What is sent: the event name, the parameter names in the registry below, and
 for each of those parameters one value from the fixed list declared beside it
-in [`analytics-events.json`](../src/app/core/config/analytics-events.json).
+in [`analytics-events.ts`](../src/app/core/config/analytics-events.ts).
 `AnalyticsService` drops any event carrying a parameter it does not recognise
 or a value outside the list, rather than trimming and sending the rest, so a
 call site cannot widen the payload by accident. Screen views additionally carry
@@ -326,11 +326,13 @@ CI has no iOS job. Every native change here is verified only by a local
 
 ## Adding a new event
 
-1. Add it to
-   [`analytics-events.json`](../src/app/core/config/analytics-events.json) with
+1. Add it to the `ANALYTICS_EVENTS` object in
+   [`analytics-events.ts`](../src/app/core/config/analytics-events.ts) with
    every parameter and the complete list of values each may take. If a value
-   cannot be enumerated in advance, it does not belong in analytics.
-2. Add a typed `track…()` wrapper to `AnalyticsService`.
+   cannot be enumerated in advance, it does not belong in analytics. The file
+   imports nothing, and must not: the check loads it alone.
+2. Add a typed `track…()` wrapper to `AnalyticsService`, its parameters typed
+   from `AnalyticsEventParams<'your_event'>`, so the compiler holds each value.
 3. Call it from the feature's class, never from its template, past whatever
    guard could have avoided the underlying work, so the event counts what
    happened rather than what was intended.
@@ -347,6 +349,9 @@ CI has no iOS job. Every native change here is verified only by a local
 the translation check) verifies that the taxonomy, the call sites and the table
 above all agree — in both directions, so a deleted call site fails as loudly as
 an undocumented one. It also re-derives the screen table from `app.routes.ts`.
+It reads the taxonomy by transpiling `analytics-events.ts` alone and loading
+the `ANALYTICS_EVENTS` it exports, so that file imports nothing, a type
+included; one that imports anything fails the check, naming what it imports.
 
 The call sites are read from the app's own code: every non-spec `.ts` file
 under `src/app` but the service's own files, the taxonomy, and a testing
@@ -377,20 +382,24 @@ would, and so does a declared value the cell leaves out, as
 `` `type` omits declared `expense` `` would, each at its row's line. The cell
 is compared with every value any event declares for its parameter, not event
 by event, so a word the `action` cell files under the wrong event passes. The
-script's `--self-test`, which `npm run analytics:check` runs first, feeds those
-comparisons synthetic documents: each way the table and the list can drift,
-and the pair that must stay quiet.
+script's `--self-test`, which `npm run analytics:check` runs first, feeds
+synthetic files and documents to those comparisons, the senders' graph, the
+testing helpers, the template rule and the loader: each way they can drift,
+and the cases that must stay quiet.
 
 It deliberately does **not** verify which parameters a call site passes. The
 payload is an object literal spanning lines with values computed from signals;
 a regex over it would produce false failures more often than true ones. The
 compiler covers the names (an unknown event, or a parameter the event does not
-declare, does not compile), and `AnalyticsService` drops anything outside the
-allowlist at runtime. The compiler does not cover a value: the taxonomy is
-JSON, whose arrays TypeScript reads as `string[]`, so a wrapper's `method` or
-`type` accepts any string and the runtime check is the only thing that holds
-it. Earlier versions of this page and of the code's comments said the compiler
-rejected an off-taxonomy value; a probe that assigned one compiled.
+declare, does not compile) and the values: the taxonomy is a typed object,
+read `as const`, so each parameter of `AnalyticsEventParams` is the union of
+the values declared for it, and a wrapper typed from it does not compile with
+any other; `analytics-events.spec.ts` holds that no parameter is typed as any
+string. Until #554 the taxonomy was JSON, whose arrays TypeScript reads as
+`string[]`, so a wrapper's `method` or `type` accepted any string. A cast, and
+a wrapper that takes a boolean or a number in place of the listed strings
+(`has_tags`, `receipt_image_count`), still get past the type, so
+`AnalyticsService` drops anything outside the allowlist at runtime.
 
 It does verify that every value the taxonomy declares is written by something
 its event's senders import. An event's senders are the files that call its

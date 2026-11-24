@@ -72,7 +72,7 @@ Which way the money moved is what the paper says, so every receipt prompt asks f
 
 ### Registered in TypeScript, not JSON
 
-`analytics-events.json` is JSON on purpose, and this went the other way on purpose. That check has to read the taxonomy's *values* — parameter names, allowed values — and diff them against a markdown table, which needs `JSON.parse` from Node. This check needs prompt *ids* and call sites, which a regex finds in `.ts` just as well. Meanwhile a prompt in JSON is a `\n`-escaped single line whose diff is unreadable, and prompt wording is exactly the thing a reviewer most needs to see change.
+The check needs prompt *ids* and call sites, which a regex finds in `.ts` just as well. Meanwhile a prompt in JSON is a `\n`-escaped single line whose diff is unreadable, and prompt wording is exactly the thing a reviewer most needs to see change. The analytics taxonomy, once JSON so that its check could read the values with `JSON.parse`, is a typed object in `analytics-events.ts` now too (#554): its check transpiles the file and loads the object, and the compiler holds each value.
 
 ## The registry
 
