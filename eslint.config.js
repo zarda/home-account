@@ -59,17 +59,17 @@ const FIRST_VALUE_FROM_LISTENER_MESSAGE =
   "cache can answer from a stale subset (docs/one-shot-reads.md). Use the " +
   "…Once/…FromServer sibling instead.";
 
-// The dynamic half of the analytics ban. no-restricted-imports reads static
-// import DECLARATIONS only, so `await import('@capacitor-firebase/analytics')`
-// walks straight past it — and check-analytics-registry.mjs cannot see one
-// either, because it reads the registry table and its call sites, not module
-// specifiers. The two bans are the same decision (ADR 0003: AnalyticsService
-// owns the consent gate, the no-op paths and the parameter allowlist), so
-// they cover the same specifiers; this one is written as a syntax selector
-// because that is the only rule that sees an ImportExpression at all.
-//
-// The prefix match, not an exact one, so `firebase/analytics/lite` is covered
-// the way the static ban's `firebase/analytics/*` pattern covers it.
+/**
+ * The dynamic half of the analytics ban. no-restricted-imports reads import
+ * declarations only, so `await import('@capacitor-firebase/analytics')`
+ * passes it, and check-analytics-registry.mjs follows only relative
+ * specifiers, never a package. The two bans are the same decision (ADR 0003:
+ * AnalyticsService owns the consent gate, the no-op paths and the parameter
+ * allowlist), so they cover the same specifiers. This one is a syntax
+ * selector because that is the only rule that sees an ImportExpression, and
+ * it matches by prefix, so `firebase/analytics/lite` is covered the way the
+ * static ban's `firebase/analytics/*` pattern covers it.
+ */
 const DYNAMIC_ANALYTICS_IMPORT_SELECTOR =
   "ImportExpression[source.value=/^(@angular\\/fire\\/analytics|" +
   "@capacitor-firebase\\/analytics|@?firebase\\/analytics)/]";
