@@ -181,9 +181,6 @@ describe('reports Categories tab (emulator smoke test)', () => {
           preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
         }));
 
-        // The tab is read from ?tab= once, at construction, and the tab group
-        // renders only once the window has loaded. Material attaches only the
-        // active tab's body, so these queries see the Categories tab alone.
         await harness.navigateByUrl('/reports?tab=categories');
         const page = harness.routeNativeElement!.ownerDocument;
         const tied = (names: string[]): string[] => names.filter(name => name.startsWith('Tie '));

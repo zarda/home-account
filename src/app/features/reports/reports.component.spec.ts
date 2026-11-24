@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, NO_ERRORS_SCHEMA, WritableSignal } from '@angular/core';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, Subject, EMPTY } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { of, BehaviorSubject, Subject, EMPTY } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 
 import { REPORT_TABS, ReportsComponent } from './reports.component';
@@ -9,6 +9,7 @@ import { TransactionService } from '../../core/services/transaction.service';
 import { CategoryService } from '../../core/services/category.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { Transaction } from '../../models';
 import { addMonths, clampToEndOfToday } from '../../core/utils/transaction-date.utils';
@@ -30,6 +31,9 @@ import { createTranslationStub, provideNoMotion } from '../../core/services/test
 
 /** Query params the sibling rendering describe re-points between cases. */
 const queryParamsFor: { value: Record<string, string> } = { value: {} };
+
+/** The rendering describe's query parameters as the open page hears them, one emission per navigation. */
+let reportParamStream: BehaviorSubject<ParamMap>;
 
 function selection(option: PeriodSelection['option'], start: Date, end: Date): PeriodSelection {
   return { option, start, end, label: '' };
@@ -69,6 +73,9 @@ describe('ReportsComponent', () => {
   const activatedRouteStub = {
     get snapshot() {
       return { queryParamMap: convertToParamMap(queryParams) };
+    },
+    get queryParamMap() {
+      return of(convertToParamMap(queryParams));
     }
   };
 
@@ -451,6 +458,7 @@ describe('ReportsComponent, through its own template', () => {
 
   beforeEach(async () => {
     queryParamsFor.value = {};
+    reportParamStream = new BehaviorSubject<ParamMap>(convertToParamMap({}));
 
     await TestBed.configureTestingModule({
       imports: [ReportsComponent],
@@ -491,7 +499,13 @@ describe('ReportsComponent, through its own template', () => {
           provide: Router,
           useValue: jasmine.createSpyObj('Router', { navigate: Promise.resolve(true) }, { events: EMPTY }),
         },
-        { provide: ActivatedRoute, useValue: { get snapshot() { return { queryParamMap: convertToParamMap(queryParamsFor.value) }; } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            get snapshot() { return { queryParamMap: convertToParamMap(queryParamsFor.value) }; },
+            get queryParamMap() { return reportParamStream; },
+          },
+        },
         { provide: TranslationService, useValue: createTranslationStub() },
         provideNoMotion(),
       ],
@@ -608,6 +622,92 @@ describe('ReportsComponent, through its own template', () => {
       .toBe(component.tabAnimationDuration());
     expect(group.style.getPropertyValue('--mat-tab-body-animation-duration').trim())
       .toBe(component.tabAnimationDuration());
+  });
+
+  describe('a ?tab= link followed while the page is open', () => {
+    const activeTab = () => tabHeaders().findIndex(header => header.classList.contains('mdc-tab--active'));
+    const forecast = REPORT_TABS.indexOf('forecast');
+    const insights = REPORT_TABS.indexOf('insights');
+    let navigate: jasmine.Spy;
+    let reported: jasmine.Spy;
+
+    function render(): void {
+      fixture.detectChanges();
+      component.isLoading.set(false);
+      fixture.detectChanges();
+    }
+
+    async function follow(tab: string): Promise<void> {
+      reportParamStream.next(convertToParamMap({ tab }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** The strip reports the tab it moved to a turn after the click. */
+    async function choose(index: number): Promise<void> {
+      tabHeaders()[index].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      navigate = TestBed.inject(Router).navigate as jasmine.Spy;
+      reported = spyOn(TestBed.inject(AnalyticsService), 'trackReportView');
+    });
+
+    it('switches from a tab the reader chose', async () => {
+      render();
+      await choose(forecast);
+      expect(activeTab()).withContext('precondition: on Forecast').toBe(forecast);
+
+      await follow('insights');
+
+      expect(activeTab()).toBe(insights);
+    });
+
+    it("switches before the strip reports the reader's choice", () => {
+      render();
+      tabHeaders()[forecast].click();
+      fixture.detectChanges();
+      expect(activeTab()).withContext('precondition: the strip is on Forecast').toBe(forecast);
+      expect(component.selectedTabIndex).withContext('precondition: the page has not heard yet').toBe(0);
+
+      reportParamStream.next(convertToParamMap({ tab: 'analysis' }));
+      fixture.detectChanges();
+
+      expect(activeTab()).withContext('the tab the link names, which the page still held').toBe(0);
+    });
+
+    it('switches again for the same link', async () => {
+      render();
+      await follow('insights');
+      expect(activeTab()).withContext('the first time').toBe(insights);
+      expect(navigate).withContext('the parameter taken off the URL once read').toHaveBeenCalledOnceWith([], jasmine.objectContaining({
+        queryParams: { tab: null }, queryParamsHandling: 'merge', replaceUrl: true,
+      }));
+
+      await choose(forecast);
+      reportParamStream.next(convertToParamMap({}));
+      await follow('insights');
+
+      expect(activeTab()).withContext('the second time').toBe(insights);
+      expect(reported.calls.allArgs().filter(([params]) => params.report_type === 'insights').length)
+        .withContext('the tab a link opens is reported once, however often the link is followed')
+        .toBe(1);
+    });
+
+    it('leaves the reader when no tab is named', async () => {
+      render();
+      await choose(forecast);
+
+      reportParamStream.next(convertToParamMap({ other: 'x' }));
+      fixture.detectChanges();
+
+      expect(activeTab()).toBe(forecast);
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('opens on the tab the query parameter names', () => {

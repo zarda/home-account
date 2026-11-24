@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatTabGroup, MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -76,19 +77,24 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private analytics = inject(AnalyticsService);
   private pendingFilters = inject(PendingFiltersService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private cdr = inject(ChangeDetectorRef);
   private accessibility = inject(AccessibilityService);
 
   isLoading = signal(true);
 
   /**
-   * Which tab a ?tab= link opens on. Read once at construction rather than
-   * bound to the param stream: after that the tab strip owns the selection,
-   * and re-reading would drag the user back on every param change.
+   * The tab shown. A ?tab= link sets it, as the page is built and while it
+   * is open (the data hub links at /reports?tab=insights, and a link may
+   * arrive while the page is open on another tab); after that the tab strip
+   * owns it, through the two-way `selectedIndex` binding. The link is taken
+   * off the URL once read, so a change of any other parameter does not drag
+   * the reader back to it.
    */
-  selectedTabIndex = tabIndexFromParam(
-    inject(ActivatedRoute).snapshot.queryParamMap.get('tab'),
-    REPORT_TABS
-  );
+  selectedTabIndex = tabIndexFromParam(this.route.snapshot.queryParamMap.get('tab'), REPORT_TABS);
+
+  /** The strip, once the page is past its loading gate. */
+  private tabStrip = viewChild(MatTabGroup);
 
   // 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch).
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
@@ -131,6 +137,36 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private rangeSub?: Subscription;
   /** The categories read, open while its listener lives: released on destroy. */
   private categoriesSub?: Subscription;
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => this.followTabLink(params));
+  }
+
+  /**
+   * Opens the tab a link names, then takes the name off the URL, as the
+   * budgets page does. It names something to do once: left there, a second
+   * tap on the same link would be a navigation to the URL the page is
+   * already on, which the router ignores. The strip is moved as well as the
+   * field: it reports a tab the reader chose a turn after it moves, and a
+   * link that arrives inside that turn finds the field still on the tab the
+   * last link named, so the binding alone would write nothing. A moved strip
+   * emits `selectedTabChange`, so the tab is reported as a chosen one is,
+   * once. The stripped URL comes back through here and does nothing.
+   */
+  private followTabLink(params: ParamMap): void {
+    if (!params.has('tab')) return;
+    const index = tabIndexFromParam(params.get('tab'), REPORT_TABS);
+    this.selectedTabIndex = index;
+    const strip = this.tabStrip();
+    if (strip) strip.selectedIndex = index;
+    this.cdr.markForCheck();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
 
   // Base-currency value: write-time snapshot first (deterministic), live
   // conversion only as a legacy fallback.

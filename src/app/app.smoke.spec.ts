@@ -956,6 +956,23 @@ describe('App routes (emulator smoke test)', () => {
           reportTabShownAlone(REPORT_TABS.indexOf('forecast'))
         );
         await expectPageHeadingsInOrder(harness.routeNativeElement!, '/reports forecast, its chart drawn');
+        const forecastTab = REPORT_TABS.indexOf('forecast');
+        const insightsTab = REPORT_TABS.indexOf('insights');
+        for (const visit of ['first', 'second']) {
+          reportTabs()[forecastTab].click();
+          harness.detectChanges();
+          await waitForDom(`/reports forecast chosen by the reader, ${visit} visit`, () =>
+            reportTabShownAlone(forecastTab)
+          );
+          await harness.navigateByUrl('/reports?tab=insights');
+          await waitForDom(`/reports insights, the tab its link names, ${visit} visit`, () =>
+            reportTabShownAlone(insightsTab)
+          );
+          await waitForDom(
+            `/reports: the tab parameter off the URL, ${visit} visit, so the same link is followed again`,
+            () => !TestBed.inject(Router).url.includes('tab=')
+          );
+        }
 
         // A paused rule beside the active one, in the same orange category:
         // the Recurring tab draws each rule's glyph on a tile of that colour,
