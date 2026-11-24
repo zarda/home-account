@@ -262,6 +262,19 @@ jobs:
       - name: Check colours come from the theme
         run: npm run colors:check
 
+      # Tailwind writes a rule for every utility it finds named in a file its
+      # content reads, and it reads every word there: a template's class, but
+      # also a comment, JSDoc, a string, or a `!` before a variable's name,
+      # which it takes for that utility made important. Such a rule matches
+      # nothing, so no spec, lint or screenshot sees it; `.ring` and six
+      # `.\!container` rules shipped that way. This rebuilds Tailwind's layer
+      # in node and compares its class selectors with the list the script
+      # records: a new one fails, naming the files that spell its word, and so
+      # does a recorded one the layer lost. Its self-test runs first and pins
+      # each of the config's content exclusions with a fixture tree.
+      - name: Check Tailwind's layer against its record
+        run: npm run stylesheet:check
+
       # A mat-icon that carries role="img" or an aria-label and no *literal*
       # aria-hidden. MatIcon hides itself at construction unless the template
       # carries the static attribute, so a bound [attr.aria-hidden] does not
