@@ -24,7 +24,9 @@
  * report, and GA4 does not backfill, so the days before it is registered stay
  * unreported. A name in either place that no event declares fails too. Both
  * are read between markers (`analytics-params`, `analytics-dimensions`), the
- * way the registry and screen tables are.
+ * way the registry and screen tables are. Each row of the Parameter values
+ * table also lists exactly the values the taxonomy declares for its
+ * parameter, across every event that declares it (`valueCellProblems`).
  *
  * And every value the taxonomy declares has to be written as a quoted literal
  * by something its event's senders import: a file that calls the event's
@@ -39,12 +41,16 @@
  *
  * `--self-test` runs the parameter comparison over synthetic documents — each
  * way the two lists can drift, and the pair that must stay quiet — and exits
- * before anything reads the repository.
+ * before anything reads the repository. It holds the pure checks only. The
+ * main section that turns what each returns into failures, and the event and
+ * screen checks written inline there, are held by a live run alone: a loop
+ * deleted from it, such as the one over valueCellProblems, still passes the
+ * self-test.
  *
  * What it deliberately cannot see:
- *   - Which values the doc's table lists. Its second column is prose around
- *     the backticked values (`0`–`5` is a range, the `action` row is per
- *     event), so only the names are held there.
+ *   - Which event a value cell's word belongs to. A cell is held to its
+ *     parameter's values across every event, so a word the `action` cell
+ *     files under the wrong event passes.
  *   - Whether the event's own sender can produce a declared value. Its
  *     senders' import graph is a floor: it runs to any depth and through
  *     type-only imports, so a common word (`none`) that some file in it
@@ -399,6 +405,66 @@ function parameterProblems(taxonomy, docText) {
   return problems;
 }
 
+/** A value cell's digit range, `0`–`5`: it stands for each whole number from one end to the other. */
+const DIGIT_RANGE = /`(\d+)`–`(\d+)`/g;
+
+/** A value cell with each digit range written out as its backticked numbers. */
+function expandDigitRanges(cell) {
+  return cell.replace(DIGIT_RANGE, (_, from, to) => {
+    const numbers = [];
+    for (let number = Number(from); number <= Number(to); number++) numbers.push(`\`${number}\``);
+    return numbers.join(', ');
+  });
+}
+
+/**
+ * Pure: the problems between the Parameter values table's value cells and the values the taxonomy
+ * declares, as `{ message, sites }`, each sited at its row's line. A row's second cell is prose
+ * around its values, so its values are its backticked words, less any word that names an event
+ * (the `action` cell is split by event, and an aside says which event it is about) and is not
+ * itself one of that parameter's values, with each digit range written out. They are compared both ways with the union of every value any event
+ * declares for that parameter, not event by event: a word no event declares fails, and so does a
+ * declared value the cell leaves out. The table's markers and its names are parameterProblems'.
+ */
+function valueCellProblems(taxonomy, docText) {
+  const region = sliceBetween(docText, 'analytics-params');
+  if (!region) return [];
+  const declared = new Map();
+  for (const { params } of Object.values(taxonomy)) {
+    for (const [parameter, values] of Object.entries(params ?? {})) {
+      declared.set(parameter, new Set([...(declared.get(parameter) ?? []), ...values]));
+    }
+  }
+  const problems = [];
+  let offset = 0;
+  for (const line of region.body.split('\n')) {
+    const start = offset;
+    offset += line.length + 1;
+    const row = PARAM_ROW.exec(line);
+    if (!row) continue;
+    const parameter = row[1];
+    const cell = expandDigitRanges(line.split('|')[2] ?? '');
+    const values = declared.get(parameter) ?? new Set();
+    const listed = new Set(
+      [...cell.matchAll(BACKTICKED)]
+        .map(match => match[1])
+        .filter(word => !Object.hasOwn(taxonomy, word) || values.has(word))
+    );
+    const sites = [`${DOC}:${lineOf(docText, region.offset + start)}`];
+    for (const word of listed) {
+      if (!values.has(word)) {
+        problems.push({ message: `\`${parameter}\` lists \`${word}\`, which no event declares`, sites });
+      }
+    }
+    for (const value of values) {
+      if (!listed.has(value)) {
+        problems.push({ message: `\`${parameter}\` omits declared \`${value}\``, sites });
+      }
+    }
+  }
+  return problems;
+}
+
 /**
  * Whether a parameter's values are filled in by the wrapper from a boolean or
  * a number (`has_tags`, `receipt_image_count`), so that no code writes them
@@ -617,6 +683,70 @@ function selfTest() {
     'the Parameter values table has its markers but names no parameter',
     'the custom-dimension list under Console setup has its markers but names no parameter',
   ]);
+
+  const celled = {
+    add: { since: '1.0.0', params: { method: ['manual', 'scan'], count: ['0', '1', '2', '3'] } },
+    confirm: { since: '1.0.0', params: { method: ['manual'], action: ['keep'] } },
+    household: { since: '1.0.0', params: { action: ['share', 'unshare'] } },
+  };
+  const cellPage = rows =>
+    [
+      '### Parameter values',
+      '',
+      '<!-- analytics-params:start -->',
+      '| Parameter | Values |',
+      '|---|---|',
+      ...rows.map(([name, cell]) => `| \`${name}\` | ${cell} |`),
+      '<!-- analytics-params:end -->',
+    ].join('\n');
+  const cellMessages = rows => valueCellProblems(celled, cellPage(rows)).map(problem => problem.message);
+
+  check(
+    'a value the doc lists and the taxonomy does not is reported',
+    valueCellProblems(
+      celled,
+      cellPage([
+        ['method', '`manual`, `scan`, `import` — the form was filled by hand, by a scan, or by an import'],
+        ['count', '`0`, `1`, `2`, `3`'],
+      ])
+    ).map(({ message, sites }) => [message, ...sites]),
+    [['`method` lists `import`, which no event declares', 'docs/analytics.md:6']]
+  );
+  check(
+    'a declared value missing from its cell is reported',
+    cellMessages([
+      ['method', '`manual` — the form was filled by hand'],
+      ['count', '`0`, `1`, `2`, `3`'],
+    ]),
+    ['`method` omits declared `scan`']
+  );
+  check(
+    'an event name in a cell is not a value',
+    cellMessages([
+      ['method', '`manual`, `scan` — a confirmed import sends `confirm`, not this'],
+      ['action', 'Per event. `confirm`: `keep`. `household`: `share`, `unshare`'],
+    ]),
+    []
+  );
+  check(
+    'a declared value that is also an event name can be listed',
+    valueCellProblems(
+      { ...celled, scan: { since: '1.0.0', params: {} } },
+      cellPage([
+        ['method', '`manual`, `scan`'],
+        ['action', '`keep`, `share`, `unshare`; a scan also sends `scan`'],
+      ])
+    ).map(problem => problem.message),
+    []
+  );
+  check(
+    'a digit range stands for each digit',
+    cellMessages([
+      ['method', '`manual`, `scan`'],
+      ['count', '`0`–`3` — how many were attached'],
+    ]),
+    []
+  );
 
   // ---- declared values against the code that could send them
 
@@ -1093,6 +1223,10 @@ for (const { message, sites } of parameterProblems(taxonomy, doc)) {
   fail(message, sites);
 }
 
+for (const { message, sites } of valueCellProblems(taxonomy, doc)) {
+  fail(message, sites);
+}
+
 // ------------------------------------------- declared values in the code
 
 const eventGraphs = senderGraphs(sources);
@@ -1110,6 +1244,7 @@ const graphRange =
   graphSizes.length > 0
     ? ` (${Math.min(...graphSizes)} to ${Math.max(...graphSizes)} of ${sources.length} source files)`
     : '';
+const valueCells = tableNames(sliceBetween(doc, 'analytics-params')?.body ?? '').length;
 
 console.log(
   `Checked ${taxonomyEvents.length} events ` +
@@ -1118,6 +1253,7 @@ console.log(
     `and ${routedPaths.size} routed paths against ${documentedScreens.size} documented screens, ` +
     `and ${declaredParameters(taxonomy).size} parameters against the Parameter values table ` +
     `and the custom-dimension list, ` +
+    `and ${valueCells} value cells against the values their parameters declare, ` +
     `and every declared value against its senders' import graph${graphRange}, ` +
     `and ${templateCount} templates for a tracking call`
 );
@@ -1137,6 +1273,7 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Every analytics call site and parameter is registered in ${DOC}, no template makes a tracking call, ` +
+  `Every analytics call site and parameter is registered in ${DOC}, each value cell lists what its ` +
+    `parameter declares, no template makes a tracking call, ` +
     `and every declared value is written by something its event's senders import.`
 );

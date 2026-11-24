@@ -116,6 +116,13 @@ and `duration` arrived in 1.27.140. `household_action`'s `share`, `unshare`,
 
 ### Parameter values
 
+Each row's value cell lists exactly the values the taxonomy declares for its
+parameter, across every event that declares it, and `npm run analytics:check`
+holds the cell to them both ways. The values are the cell's backticked words.
+A word naming an event (`receipt_confirm`) only says which event an aside is
+about, unless it is also one of the parameter's values; `0`–`5` stands for
+each whole number from 0 to 5, and the rest of the cell is prose.
+
 <!-- analytics-params:start -->
 | Parameter | Values |
 |---|---|
@@ -324,12 +331,12 @@ CI has no iOS job. Every native change here is verified only by a local
    every parameter and the complete list of values each may take. If a value
    cannot be enumerated in advance, it does not belong in analytics.
 2. Add a typed `track…()` wrapper to `AnalyticsService`.
-3. Call it from the feature code, past whatever guard could have avoided the
-   underlying work, so the event counts what happened rather than what was
-   intended.
-4. Add a row to the registry table above, its values to the parameter
-   table, and each new parameter to the custom-dimension list under *Console
-   setup*, step 4, between its markers.
+3. Call it from the feature's class, never from its template, past whatever
+   guard could have avoided the underlying work, so the event counts what
+   happened rather than what was intended.
+4. Add a row to the registry table above, its values, each backticked, to the
+   parameter table, and each new parameter to the custom-dimension list under
+   *Console setup*, step 4, between its markers.
 5. Run `npm run analytics:check`.
 6. Register the new parameters as event-scoped custom dimensions in the GA4
    console, or they will not appear in any report.
@@ -341,16 +348,38 @@ the translation check) verifies that the taxonomy, the call sites and the table
 above all agree — in both directions, so a deleted call site fails as loudly as
 an undocumented one. It also re-derives the screen table from `app.routes.ts`.
 
+The call sites are read from the app's own code: every non-spec `.ts` file
+under `src/app` but the service's own files, the taxonomy, and a testing
+helper, a file in a `testing/` directory or named `*.testing.ts`, which only
+specs import. A helper is neither a call site nor a place a value is written.
+A tracking call belongs in a class. One made from a template, an `.html` file
+or a component's inline `template:`, fails, naming the file, the line and the
+wrapper, with *call it from the class*; and a template is read neither for
+call sites nor for written values: an attribute value such as `mode="none"`
+would pass a common word. A template kept in a constant or under a decorator
+not written as `Component` (`Component as C`, `core.Component`), and a
+component's `host` bindings, are not read, so a call made there reads as a call
+from the class. A template call is fixed in the class, so a run that fails on
+template calls alone ends without the line asking for the doc and the taxonomy
+to change.
+
 It holds the parameter names the same way. Every parameter the taxonomy
 declares needs a row in the Parameter values table and a place in the list of
 custom dimensions under Console setup, step 4; a name in either that no event
 declares fails too. A parameter missing from the list is collected but appears
 in no report, and GA4 does not backfill. The two are read between the
 `analytics-params` and `analytics-dimensions` markers, as the registry and the
-screen table are between theirs. The script's `--self-test`, which
-`npm run analytics:check` runs first, feeds those comparisons synthetic
-documents: each way the table and the list can drift, and the pair that must
-stay quiet.
+screen table are between theirs. Each row's value cell is held to the
+taxonomy as well, as *Parameter values* says. A word no event declares for the
+parameter fails, as
+`` `setting` lists `date_format`, which no event declares ``
+would, and so does a declared value the cell leaves out, as
+`` `type` omits declared `expense` `` would, each at its row's line. The cell
+is compared with every value any event declares for its parameter, not event
+by event, so a word the `action` cell files under the wrong event passes. The
+script's `--self-test`, which `npm run analytics:check` runs first, feeds those
+comparisons synthetic documents: each way the table and the list can drift,
+and the pair that must stay quiet.
 
 It deliberately does **not** verify which parameters a call site passes. The
 payload is an object literal spanning lines with values computed from signals;
@@ -363,23 +392,37 @@ JSON, whose arrays TypeScript reads as `string[]`, so a wrapper's `method` or
 it. Earlier versions of this page and of the code's comments said the compiler
 rejected an off-taxonomy value; a probe that assigned one compiled.
 
-It does verify that every value the taxonomy declares is written somewhere:
-each one must appear as a quoted literal in a non-spec `.ts` file under
-`src/app` (comments blanked, the service's own files and the taxonomy
-skipped), or the check fails naming the event, the parameter and the value.
-`transaction_add` declared `ai_import` and `mixed` for a sender that was never
-written, and GA4 advertised both as values that could arrive (#517). A
+It does verify that every value the taxonomy declares is written by something
+its event's senders import. An event's senders are the files that call its
+wrapper, and its graph is those files and every file they reach by relative
+imports, re-exports and `import()`, to any depth: `./x` lands on `x.ts`, else
+on `x/index.ts`, and the app names its own files only relatively (tsconfig
+declares no `paths`). The graph never enters a testing helper, the service's
+own files or the taxonomy, which quotes every value. Each value must appear as
+a quoted literal in a file of that graph (comments blanked), or the check
+fails naming the event, the parameter and the value, sited at the taxonomy and
+at each sender, as
+``receipt_import.path declares `camera`, which nothing its senders import writes; write it in a sender below or a file one imports, or drop it from the taxonomy``
+would. `transaction_add` declared `ai_import` and `mixed` for a sender that was
+never written, and GA4 advertised both as values that could arrive (#517). A
 parameter the wrapper fills from a boolean or a number (`has_tags`,
 `receipt_image_count`) is exempt, since no code writes `true` or `3` as text.
-The check looks anywhere under `src/app`, not only in the files that call the
-event's wrapper, because `receipt_import`, `receipt_confirm` and
-`budget_exceeded_viewed` are handed values a helper or a model file wrote. That
-makes it thin for a common word, which some file always writes; it is a floor,
-not a proof that the sender can produce the value. Nor does it compare the
-Parameter values table's cells with the taxonomy's values, whose cells are prose
-around the backticked words (`0`–`5` is a range, the `action` row is per event), or see
-the console itself: the list is what the setup tells whoever does it to
-register.
+An event no file sends is left to the check that every listed event is sent.
+
+The graph is still a floor, not a proof that the sender can produce the value.
+A quoted literal counts wherever it stands in the graph, a type included.
+`receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or a
+model file wrote, so the graph follows imports to any depth, type-only ones
+included, and a common word has several writers inside one graph: `none` has
+four writers in `receipt_import`'s graph alone. The graph runs down from the
+file that calls the wrapper, never up to its callers, so a value a sender's
+callers hand in passes only because a type in the graph spells it out.
+`receipt_import`'s `path` (`camera`, `wizard` and `form`, which the camera, the
+wizard and the form write) and its `failure` values `nothing_extracted` and
+`queue_write` pass on `ReceiptDoor`, `ReceiptFailureReason` and
+`ReceiptFailureClass`; typing those from `AnalyticsEventParams` would fail all
+five while the callers still write them. Nor does the check see the console
+itself: the list is what the setup tells whoever does it to register.
 
 ## The lint-guard check
 
