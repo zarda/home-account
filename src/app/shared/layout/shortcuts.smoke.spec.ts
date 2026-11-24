@@ -37,6 +37,7 @@ import { CurrencyService } from '../../core/services/currency.service';
 import { ThemeService } from '../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  FakeMediaMatcher,
   MockAuthService,
   createMockUser,
   expectEachContrastScored,
@@ -48,50 +49,6 @@ import {
 } from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
-
-/**
- * A viewport width standing in for the device (add-entrypoints.smoke.spec.ts
- * has the original). Width features are answered from that width, which is
- * the app's breakpoint scale, and any query with no width feature in it
- * (reduced motion, forced colours) is handed to the real matcher rather than
- * silently answered "no match".
- */
-class FakeMediaMatcher {
-  constructor(private readonly width$: BehaviorSubject<number>) {}
-
-  private evaluate(query: string, width: number): boolean {
-    const mins = [...query.matchAll(/\(min-width:\s*([\d.]+)px\)/g)];
-    const maxes = [...query.matchAll(/\(max-width:\s*([\d.]+)px\)/g)];
-    if (mins.length === 0 && maxes.length === 0) {
-      return window.matchMedia(query).matches;
-    }
-    return (
-      mins.every(m => width >= parseFloat(m[1])) && maxes.every(m => width <= parseFloat(m[1]))
-    );
-  }
-
-  matchMedia(query: string): MediaQueryList {
-    const listeners = new Set<(e: MediaQueryListEvent) => void>();
-    const evaluate = (width: number) => this.evaluate(query, width);
-    const width$ = this.width$;
-
-    width$.subscribe(width => {
-      const event = { media: query, matches: evaluate(width) } as MediaQueryListEvent;
-      listeners.forEach(fn => fn(event));
-    });
-
-    return {
-      media: query,
-      get matches() {
-        return evaluate(width$.value);
-      },
-      addListener: (fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeListener: (fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn),
-      addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn)
-    } as unknown as MediaQueryList;
-  }
-}
 
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
