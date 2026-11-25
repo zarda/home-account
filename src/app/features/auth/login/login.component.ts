@@ -53,10 +53,17 @@ export class LoginComponent {
     }
   }
 
+  /**
+   * Puts the failure into words the reader can act on. A sign-in the pop-up blocker stops fails the
+   * same way on every try, so it names the blocker and asks for pop-ups to be allowed rather than
+   * saying only to try again.
+   */
   private handleAuthError(err: unknown): void {
     const error = err as { code?: string; message?: string };
     if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
       this.error.set(this.translationService.t('auth.signInCancelled'));
+    } else if (error.code === 'auth/popup-blocked') {
+      this.error.set(this.translationService.t('auth.popupBlocked'));
     } else if (error.code === 'auth/network-request-failed') {
       this.error.set(this.translationService.t('auth.networkError'));
     } else if (error.code === 'auth/user-cancelled') {

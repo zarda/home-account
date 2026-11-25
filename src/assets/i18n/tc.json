@@ -924,7 +924,8 @@
     "signInRequired": "請登入以繼續",
     "signInCancelled": "登入已取消。請重試。",
     "networkError": "網路錯誤。請檢查您的連線。",
-    "signInFailed": "登入失敗。請重試。"
+    "signInFailed": "登入失敗。請重試。",
+    "popupBlocked": "瀏覽器已封鎖登入視窗。請允許此網站的彈出式視窗，然後重試。"
   },
   "currencies": {
     "usd": "美元",

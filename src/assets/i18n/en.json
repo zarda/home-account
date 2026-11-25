@@ -1014,7 +1014,8 @@
     "signInRequired": "Please sign in to continue",
     "signInCancelled": "Sign-in was cancelled. Please try again.",
     "networkError": "Network error. Please check your connection.",
-    "signInFailed": "Failed to sign in. Please try again."
+    "signInFailed": "Failed to sign in. Please try again.",
+    "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again."
   },
   "currencies": {
     "usd": "US Dollar",
