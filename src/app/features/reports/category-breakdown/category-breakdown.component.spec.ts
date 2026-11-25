@@ -526,6 +526,73 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
+  describe("a row's header at a phone's width (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+      realFixture = await renderRealTemplate();
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = FACE;
+      for (const token of [
+        '--mat-sys-body-large-font',
+        '--mat-sys-body-small-font',
+        '--mat-sys-label-large-font',
+        '--mat-sys-title-medium-font',
+      ]) {
+        host.style.setProperty(token, FACE);
+      }
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      host.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    for (const [width, scale] of [[240, '1'], [295, '1'], [240, '1.3']] as const) {
+      it(`keeps a long name and its count clear of the share chip, and the chip whole, in a ${width}px tab at text size ${scale}`, () => {
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        host.style.width = `${width}px`;
+        realFixture.componentInstance.categories = [
+          ...mockCategories,
+          { ...mockCategories[0], id: 'games', name: 'Board games & tabletop', isDefault: false },
+          { ...mockCategories[0], id: 'subs', name: 'サブスクリプション', isDefault: false },
+        ];
+        realFixture.componentInstance.transactions = [
+          { ...mockTransactions[0], id: 'g1', categoryId: 'games', amount: 40, amountInBaseCurrency: 40 },
+          { ...mockTransactions[0], id: 'g2', categoryId: 'games', amount: 20, amountInBaseCurrency: 20 },
+          { ...mockTransactions[0], id: 's1', categoryId: 'subs', amount: 15, amountInBaseCurrency: 15 },
+          { ...mockTransactions[0], id: 's2', categoryId: 'subs', amount: 9, amountInBaseCurrency: 9 },
+          { ...mockTransactions[0], id: 'f1', categoryId: 'cat1', amount: 300, amountInBaseCurrency: 300 },
+        ];
+        realFixture.detectChanges();
+
+        const headers = Array.from(host.querySelectorAll('mat-expansion-panel-header')) as HTMLElement[];
+        expect(headers.length).withContext('one header a category').toBe(3);
+        for (const header of headers) {
+          const name = header.querySelector('.category-name') as HTMLElement;
+          const label = name.textContent?.trim();
+          const content = header.querySelector('.mat-content') as HTMLElement;
+          const chip = header.querySelector('.category-percentage') as HTMLElement;
+          const nameBox = name.getBoundingClientRect();
+          const countBox = (header.querySelector('.category-count') as HTMLElement).getBoundingClientRect();
+          const chipBox = chip.getBoundingClientRect();
+
+          expect(Math.max(nameBox.right, countBox.right))
+            .withContext(`${label}: the name and its count end before the chip`)
+            .toBeLessThanOrEqual(chipBox.left + 0.5);
+          expect(chip.scrollWidth).withContext(`${label}: the chip holds its figure`).toBeLessThanOrEqual(chip.clientWidth);
+          expect(content.scrollWidth)
+            .withContext(`${label}: nothing in the header runs past its edge`)
+            .toBeLessThanOrEqual(content.clientWidth);
+        }
+      });
+    }
+  });
+
   // The Reports page's h1 heads the tab with no heading between. The reused
   // donut's title is an h2 under it, and each panel's recent transactions an
   // h3 under that; with nothing to chart, the empty state stands where the
