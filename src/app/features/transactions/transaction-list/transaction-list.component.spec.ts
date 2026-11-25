@@ -2420,6 +2420,111 @@ describe('TransactionListComponent desktop table width floor', () => {
   });
 });
 
+describe("TransactionListComponent desktop tag chips, three and a +N after the description cell's words, each a typed word kept whole", () => {
+  /** The face the cases measure in, since Karma serves none of the app's fonts; the Linux runner's DejaVu Sans matches Verdana. */
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+
+  const tagged = createTransaction({
+    id: 'tagged',
+    amount: 123,
+    description: 'Weekly grocery run',
+    tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable'],
+  });
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+    currency.formatCurrency.and.callFake((a: number, c: string) => `${c} ${a}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    dateFormat.formatRelativeDate.and.returnValue('Today');
+    const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
+      'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
+    ]);
+    categoryHelper.getCategoryName.and.returnValue('Groceries');
+    categoryHelper.getCategoryIcon.and.returnValue('icon');
+    categoryHelper.getCategoryColor.and.returnValue('#000');
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: createMockWindowSource() },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: CategoryHelperService, useValue: categoryHelper },
+        { provide: TranslationService, useValue: createTranslationStub({ t: catalogTranslator('en') }) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = FACE;
+    for (const token of ['--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, FACE);
+    }
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('transactions', [tagged]);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  /** Sets the table's width and reads each chip there: its word on one line, inside its box and inside the cell's content; returns the chips. */
+  function chipsAt(width: number): HTMLElement[] {
+    host.style.width = `${width}px`;
+    const cell = host.querySelector<HTMLElement>('td.col-description');
+    const chips = Array.from(host.querySelectorAll<HTMLElement>('.cell-tags .tag-chip'));
+    expect(chips.map(chip => chip.textContent?.trim()))
+      .withContext('the chips shown')
+      .toEqual(['weekly-grocery-run', 'organic-produce', 'household-supplies', '+2']);
+    expect(cell).withContext('the description cell').not.toBeNull();
+    if (!cell) return chips;
+    const end = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingInlineEnd);
+    for (const chip of chips) {
+      const word = chip.textContent?.trim();
+      expect(textLines(chip)).withContext(`${word}: its lines`).toBe(1);
+      expect(chip.scrollWidth).withContext(`${word}: its words, px, against its box`).toBeLessThanOrEqual(chip.clientWidth);
+      expect(chip.getBoundingClientRect().right).withContext(`${word}: its end, px, against the cell's content end`).toBeLessThanOrEqual(end + 0.5);
+    }
+    return chips;
+  }
+
+  /**
+   * How many lines the chips stand on, in their order: a chip that starts
+   * below the bottom of every chip before it opens a new line. Tops alone
+   * cannot tell, since the row centres chips of unequal height on one line.
+   */
+  function linesOf(chips: readonly HTMLElement[]): number {
+    let lines = 0;
+    let bottom = -Infinity;
+    for (const box of chips.map(chip => chip.getBoundingClientRect())) {
+      if (box.top >= bottom - 0.5) lines++;
+      bottom = Math.max(bottom, box.bottom);
+    }
+    return lines;
+  }
+
+  it("wraps a tag chip with no room left onto the next line whole, each chip's word on one line, in a 704 px table", () => {
+    const chips = chipsAt(704);
+    expect(linesOf(chips)).withContext('the lines the chips stand on').toBeGreaterThan(1);
+  });
+
+  it('keeps the tag chips side by side on one line, each word whole, in a 1024 px table', () => {
+    const chips = chipsAt(1024);
+    expect(linesOf(chips)).withContext('the lines the chips stand on').toBe(1);
+  });
+});
+
 /** How long a case waits for the sharing code before it fails on that rather than on its own timeout. */
 const SHARING_LOAD_BOUND_MS = 2_000;
 
