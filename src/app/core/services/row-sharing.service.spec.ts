@@ -88,6 +88,65 @@ describe('RowSharingService', () => {
       expect(console.warn).toHaveBeenCalled();
     });
 
+    describe('an index read that stops', () => {
+      const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+      const LISTED: ShareTarget[] = [
+        { householdId: 'h2', name: 'Office' },
+        { householdId: 'h1', name: 'Home' },
+      ];
+      let warn: jasmine.Spy;
+
+      /** Follows the targets over an index listener the case answers and stops itself, until `done`. */
+      function follow(): { index: Subject<Record<string, unknown>[]>; lists: ShareTarget[][]; done: () => void } {
+        const index = new Subject<Record<string, unknown>[]>();
+        firestore.subscribeToCollection.and.returnValue(index);
+        const lists: ShareTarget[][] = [];
+        const subscription = service.targets().subscribe(targets => lists.push(targets));
+        return { index, lists, done: () => subscription.unsubscribe() };
+      }
+
+      beforeEach(() => {
+        warn = spyOn(console, 'warn');
+      });
+
+      it('keeps the households it read when the read stops on a shutdown or a refusal, so Select and the share marks stay', () => {
+        for (const code of ['aborted', 'permission-denied']) {
+          const { index, lists, done } = follow();
+          index.next([HOME, OFFICE, ENDED]);
+
+          index.error(failure(code));
+
+          expect(lists.at(-1)).withContext(`the households read before the read stopped with ${code}`).toEqual(LISTED);
+          expect(warn).withContext(`a read that stopped with ${code} after it answered`).not.toHaveBeenCalled();
+          done();
+        }
+      });
+
+      it('lists nothing, and says why in the console, when the read stops on a shutdown or a refusal before it answered', () => {
+        for (const code of ['aborted', 'permission-denied']) {
+          warn.calls.reset();
+          const { index, lists, done } = follow();
+
+          index.error(failure(code));
+
+          expect(lists).withContext(`a read that stopped with ${code} before it answered`).toEqual([[]]);
+          expect(warn).withContext(`a read that stopped with ${code} before it answered`).toHaveBeenCalledTimes(1);
+          done();
+        }
+      });
+
+      it('lists nothing, and says why in the console, once a read that answered fails in a way other than a shutdown or a refusal', () => {
+        const { index, lists, done } = follow();
+        index.next([HOME, OFFICE]);
+
+        index.error(failure('unavailable'));
+
+        expect(lists).toEqual([LISTED, []]);
+        expect(warn).toHaveBeenCalledTimes(1);
+        done();
+      });
+    });
+
     describe('across a change of account', () => {
       /** One listener per index path, each answering only when told to. */
       let indexes: Map<string, Subject<Record<string, unknown>[]>>;
@@ -143,13 +202,17 @@ describe('RowSharingService', () => {
         expect(lists.at(-1)).toEqual([{ householdId: 'h2', name: 'Office' }]);
       });
 
-      it('goes on following the account after an index could not be read', () => {
+      it("keeps the last account's households when its index is refused after it answered, and goes on following the account", () => {
         spyOn(console, 'warn');
-        index('users/u1/households').error(new Error('permission-denied'));
-        expect(lists.at(-1)).toEqual([]);
+        index('users/u1/households').error(Object.assign(new Error('permission-denied'), { code: 'permission-denied' }));
+        expect(lists.at(-1))
+          .withContext("the last account's households, kept until the account change reaches the list")
+          .toEqual([{ householdId: 'h1', name: 'Home' }]);
+        expect(console.warn).not.toHaveBeenCalled();
 
         currentUser.set(createUser({ id: 'u2' }));
         TestBed.tick();
+        expect(lists.at(-1)).withContext("the account change clears the last account's households").toEqual([]);
         index('users/u2/households').next([OFFICE]);
 
         expect(lists.at(-1)).toEqual([{ householdId: 'h2', name: 'Office' }]);
