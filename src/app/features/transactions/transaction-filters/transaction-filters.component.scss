@@ -311,6 +311,7 @@
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(56px + 10ch)), 1fr));
+  align-items: start;
   gap: 8px;
   font-family: var(--mat-form-field-container-text-font, var(--mat-sys-body-large-font));
   font-size: var(--mat-form-field-container-text-size, var(--mat-sys-body-large-size));
