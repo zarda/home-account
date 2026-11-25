@@ -85,7 +85,7 @@
       icon="category"
       size="sm"
       [headingLevel]="2"
-      [title]="'settings.noCategoriesFound' | translate"
+      [title]="(selectedType === 'income' ? 'settings.noIncomeCategoriesFound' : 'settings.noExpenseCategoriesFound') | translate"
       [description]="'settings.noCategoriesDescription' | translate"
       [actionLabel]="'settings.addCategory' | translate"
       actionIcon="add"
