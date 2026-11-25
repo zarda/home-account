@@ -138,6 +138,9 @@ const PAGES = [
   ['/import/file', 'import-wizard'],
   ['/import/history', 'import-history'],
   ['/about', 'about'],
+  ['/data', 'data'],
+  ['/household', 'household'],
+  ['/search-history', 'search-history'],
 ];
 
 // ---- Desktop light ----
