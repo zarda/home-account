@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -16,6 +29,7 @@ import { BiometricAuthService } from '../../../core/services/biometric-auth.serv
 import { TranslationService } from '../../../core/services/translation.service';
 import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 @Component({
   selector: 'app-app-lock',
@@ -41,6 +55,11 @@ export class AppLockComponent implements OnInit, OnDestroy {
   private translation = inject(TranslationService);
   private router = inject(Router);
   private announcer = inject(AnnouncerService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   readonly pinLength = PIN_LENGTH;
 
@@ -96,6 +115,7 @@ export class AppLockComponent implements OnInit, OnDestroy {
     if (seconds > 0 && !this.isBlocked()) {
       this.announcer.announce(this.saidWait(seconds), 'polite');
     }
+    if (seconds === 0 && this.isBlocked()) this.refocusAfterWait();
     this.blockedSeconds.set(seconds);
   }
 
@@ -107,6 +127,24 @@ export class AppLockComponent implements OnInit, OnDestroy {
     return seconds === 1
       ? this.t('appLock.tryAgainInOneSecondAnnounced')
       : this.t('appLock.tryAgainInAnnounced', { seconds });
+  }
+
+  /**
+   * Hands focus back to the PIN field as a wait ends, unless the reader has put it somewhere since:
+   * the wait disabled the field under focus, and the browser left focus on the page. NgModel enables
+   * the field in a microtask the render that ends the wait queues, and marks the view for the render
+   * after, so the hand-off is armed from a microtask queued after NgModel's and lands in that render.
+   */
+  private refocusAfterWait(): void {
+    if (this.focus.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        void Promise.resolve().then(() =>
+          focusWhenRendered(this.focus, 'input[name="pin"]', { onlyIfDropped: true })
+        );
+      },
+      { injector: this.focus.injector }
+    );
   }
 
   ngOnDestroy(): void {
