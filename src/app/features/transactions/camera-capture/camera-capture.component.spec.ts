@@ -25,6 +25,8 @@ import {
   accessibleName,
   catalogTranslator,
   channels,
+  expectTapsWithin,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   ratio,
@@ -902,5 +904,55 @@ describe('CameraCaptureComponent processing overlay', () => {
           .toBeLessThanOrEqual(host.clientWidth + 1);
       }
     });
+  });
+
+  describe("each photo's up, down and remove, which Material wraps in a 48px touch span each, at the widths the dialog gives a photo (real template)", () => {
+    keepThePageWhereFound();
+
+    const widths = [
+      { name: "a 500px dialog's 452px content box, three photos to a row under a 768px window", contentBox: 452, photo: 142.67 },
+      { name: "a 375px phone's 308px content box, two to a row", contentBox: 308, photo: 148 },
+      { name: 'a 292px content box, where each photo is 140px, the narrowest the grid makes one', contentBox: 292, photo: 140 },
+      { name: "a 320px phone's 256px content box, one to a row", contentBox: 256, photo: 256 },
+    ] as const;
+
+    for (const { name, contentBox, photo } of widths) {
+      it(`keeps each 40px or more inside its photo, its touch span clear of the next one's, an enabled one taking a tap across its own 40px, in ${name}`, () => {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${contentBox}px`;
+        host.style.margin = '24px';
+        component.capturedImages.set(['i0', 'i1'].map(id => ({
+          id, file: new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }), previewUrl: onePixelGif,
+        })));
+        fixture.detectChanges();
+        (host.querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const items = Array.from(host.querySelectorAll<HTMLElement>('.image-item'));
+        expect(items.length).withContext('two photos').toBe(2);
+        for (const item of items) {
+          expect(box(item).width).withContext('the photo the grid makes, px').toBeCloseTo(photo, 0);
+          const buttons = Array.from(item.querySelectorAll<HTMLButtonElement>('.image-actions button'));
+          expect(buttons.length).withContext('up, down and remove').toBe(3);
+          for (const button of buttons) {
+            const label = button.getAttribute('aria-label');
+            expect(box(button).width).withContext(`${label}: width vs the 40px floor`).toBeGreaterThanOrEqual(40);
+            expect(box(button).height).withContext(`${label}: height vs the 40px floor`).toBeGreaterThanOrEqual(40);
+            expect(box(button).left).withContext(`${label}: inside its photo's left edge`).toBeGreaterThanOrEqual(box(item).left - 0.5);
+            expect(box(button).right).withContext(`${label}: inside its photo's right edge`).toBeLessThanOrEqual(box(item).right + 0.5);
+          }
+          const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+          for (const [before, after] of [[buttons[0], buttons[1]], [buttons[1], buttons[2]]]) {
+            expect(span(before).right)
+              .withContext(`${before.getAttribute('aria-label')}: its touch span ends where ${after.getAttribute('aria-label')}'s begins, or before`)
+              .toBeLessThanOrEqual(span(after).left + 0.5);
+          }
+          for (const button of buttons.filter(each => !each.disabled)) {
+            expectTapsWithin(button, 40);
+          }
+        }
+      });
+    }
   });
 });
