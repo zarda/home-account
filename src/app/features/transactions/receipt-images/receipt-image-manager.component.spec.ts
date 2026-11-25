@@ -20,6 +20,7 @@ import {
   catalogTranslationStub,
   catalogTranslator,
   channels,
+  createTimestamp,
   createTransaction,
   createTranslationStub,
   createLocaleFormatStub,
@@ -364,16 +365,17 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     expect(groups()[1].querySelector('.item-description')?.textContent?.trim()).toBe('Market');
   });
 
-  it('numbers each thumbnail and names its transaction for a screen reader', async () => {
+  it('numbers each thumbnail and names its transaction and day for a screen reader', async () => {
     await render();
 
     const alts = (group: HTMLElement) => tiles(group).map(t => (t.querySelector('img') as HTMLImageElement).alt);
+    const [cafe, market] = managedTransactions.map(row => createLocaleFormatStub().formatDate(row.date));
     expect(alts(groups()[0])).toEqual([
-      'receiptImages.imageNumberOf:{"index":1,"total":2,"description":"Cafe"}',
-      'receiptImages.imageNumberOf:{"index":2,"total":2,"description":"Cafe"}',
+      `receiptImages.imageNumberOf:{"index":1,"total":2,"description":"Cafe","date":"${cafe}"}`,
+      `receiptImages.imageNumberOf:{"index":2,"total":2,"description":"Cafe","date":"${cafe}"}`,
     ]);
     expect(alts(groups()[1])).toEqual([
-      'receiptImages.imageNumberOf:{"index":1,"total":1,"description":"Market"}',
+      `receiptImages.imageNumberOf:{"index":1,"total":1,"description":"Market","date":"${market}"}`,
     ]);
     expect(tiles(groups()[0])[0].querySelector('img')?.getAttribute('loading')).toBe('lazy');
   });
@@ -389,9 +391,10 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     await render();
 
     const actions = Array.from(tiles(groups()[0])[0].querySelectorAll('.tile-actions button')) as HTMLButtonElement[];
+    const cafe = createLocaleFormatStub().formatDate(managedTransactions[0].date);
     expect(actions.map(b => b.getAttribute('aria-label'))).toEqual([
-      'receiptImages.convertImageOf:{"index":1,"description":"Cafe"}',
-      'receiptImages.removeImageOf:{"index":1,"description":"Cafe"}',
+      `receiptImages.convertImageOf:{"index":1,"description":"Cafe","date":"${cafe}"}`,
+      `receiptImages.removeImageOf:{"index":1,"description":"Cafe","date":"${cafe}"}`,
     ]);
   });
 
@@ -445,11 +448,12 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           accessibleName(thumbnail(tile)),
           ...Array.from(tile.querySelectorAll('.tile-actions button')).map(button => accessibleName(button)),
         ]);
+        const date = createLocaleFormatStub().formatDate(managedTransactions[0].date);
         const perTile = (description: string, images: number) =>
           Array.from({ length: images }, (_, i) => i + 1).map(index => [
-            t('receiptImages.imageNumberOf', { index, total: images, description }),
-            t('receiptImages.convertImageOf', { index, description }),
-            t('receiptImages.removeImageOf', { index, description }),
+            t('receiptImages.imageNumberOf', { index, total: images, description, date }),
+            t('receiptImages.convertImageOf', { index, description, date }),
+            t('receiptImages.removeImageOf', { index, description, date }),
           ]);
         const nameless = t('transactions.untitledRow');
         const quoted = (name: string) => t('common.quotedName', { name });
@@ -459,12 +463,12 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           .withContext('Bakery\'s images sit at slots 2 and 5')
           .toEqual([2, 5]);
         expect(removeAll(groups()[0])).withContext('Cafe\'s remove-all')
-          .toBe(t('receiptImages.removeAllImagesOf', { description: quoted('Cafe') }));
+          .toBe(t('receiptImages.removeAllImagesOf', { description: quoted('Cafe'), date }));
         expect(tileNames(groups()[0])).withContext('Cafe, two images').toEqual(perTile(quoted('Cafe'), 2));
         expect(removeAll(groups()[1])).withContext('Market has one image and no remove-all').toBeNull();
         expect(tileNames(groups()[1])).withContext('Market, one image').toEqual(perTile(quoted('Market'), 1));
         expect(removeAll(groups()[2])).withContext('the untitled row\'s remove-all')
-          .toBe(t('receiptImages.removeAllImagesOf', { description: nameless }));
+          .toBe(t('receiptImages.removeAllImagesOf', { description: nameless, date }));
         expect(tileNames(groups()[2])).withContext('the untitled row').toEqual(perTile(nameless, 2));
         expect(tileNames(groups()[3])).withContext('Bakery, at slots 2 and 5').toEqual(perTile(quoted('Bakery'), 2));
 
@@ -522,14 +526,15 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
             ...Array.from(group.querySelectorAll('.thumbnail-link, .tile-actions button')),
           ].map(button => accessibleName(button as Element));
         const nameless = t('transactions.untitledRow');
+        const date = createLocaleFormatStub().formatDate(managedTransactions[0].date);
         expect(names(groups()[0])).withContext('Cafe keeps its quotes (pin)').toEqual([
-          '刪除「Cafe」的所有圖片',
-          '「Cafe」的第 1 張收據圖片（共 2 張）',
-          '將「Cafe」的第 1 張圖片轉換為備註',
-          '刪除「Cafe」的第 1 張圖片',
-          '「Cafe」的第 2 張收據圖片（共 2 張）',
-          '將「Cafe」的第 2 張圖片轉換為備註',
-          '刪除「Cafe」的第 2 張圖片',
+          `刪除「Cafe」（${date}）的所有圖片`,
+          `「Cafe」（${date}）的第 1 張收據圖片（共 2 張）`,
+          `將「Cafe」（${date}）的第 1 張圖片轉換為備註`,
+          `刪除「Cafe」（${date}）的第 1 張圖片`,
+          `「Cafe」（${date}）的第 2 張收據圖片（共 2 張）`,
+          `將「Cafe」（${date}）的第 2 張圖片轉換為備註`,
+          `刪除「Cafe」（${date}）的第 2 張圖片`,
         ]);
         const untitled = names(groups()[2]);
         expect(untitled.length).withContext('remove-all and two images\' thumbnail, convert and remove').toBe(7);
@@ -537,6 +542,47 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           .toEqual([]);
         expect(untitled.filter(name => name.includes(`「${nameless}」`))).withContext("the catalog's words in quotes")
           .toEqual([]);
+      });
+    }
+  });
+
+  describe("two receipts from one shop, a month apart, each control naming its row's day", () => {
+    const monthly = (id: string, day: Date) => createTransaction({
+      id,
+      description: 'Ace Hardware',
+      date: createTimestamp(day),
+      receiptUrl: `https://x/${id}a.jpg`,
+      receiptUrls: [`https://x/${id}a.jpg`, `https://x/${id}b.jpg`],
+      receiptCount: 2,
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`gives no two of the dialog's controls one name, each holding the day its row shows, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+          monthly('t-oct', new Date(2025, 9, 23, 12)),
+          monthly('t-nov', new Date(2025, 10, 23, 12)),
+        ]);
+        await render();
+
+        const controls = (group: HTMLElement) =>
+          Array.from(group.querySelectorAll('.remove-all-btn, .thumbnail-link, .tile-actions button'));
+        const names = groups().flatMap(group => controls(group).map(control => accessibleName(control)));
+        expect(groups().length).withContext('two rows').toBe(2);
+        expect(names.length).withContext('remove-all and two images\' thumbnail, convert and remove, per row').toBe(14);
+        expect(names.filter((name, n) => names.indexOf(name) !== n))
+          .withContext('names read twice in the dialog')
+          .toEqual([]);
+
+        for (const group of groups()) {
+          const day = (group.querySelector('.item-meta')?.textContent ?? '').split('·')[0].trim();
+          expect(day).withContext('the row shows its day').toMatch(/\d/);
+          for (const control of controls(group)) {
+            const name = accessibleName(control);
+            expect(name).withContext(`"${name}" names the shop`).toContain('Ace Hardware');
+            expect(name).withContext(`"${name}" holds the day its row shows`).toContain(day);
+          }
+        }
       });
     }
   });
