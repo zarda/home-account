@@ -16,6 +16,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import {
   accessibleName,
   catalogTranslationStub,
+  catalogTranslator,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -577,6 +578,61 @@ describe('CategoryBreakdownComponent', () => {
     for (const [locale, type, words] of cases) {
       it(`reads "${words}" for an empty ${type} side in ${locale}`, async () => {
         expect(await emptyFor(locale, type)).toBe(words);
+      });
+    }
+  });
+
+  describe("an open row's four figures at a phone's width (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    async function renderIn(locale: SupportedLocale): Promise<void> {
+      realFixture = await renderRealTemplate(catalogTranslator(locale));
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const textBox = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+
+    for (const [locale, intl, scale] of [['en', 'en-US', '1'], ['en', 'en-US', '1.3'], ['tc', 'zh-TW', '1.3']] as const) {
+      it(`keeps each figure inside its own tile in a 240px tab, in ${locale} at text size ${scale}`, async () => {
+        await renderIn(locale);
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        host.style.width = '240px';
+        const currency = TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string };
+        currency.formatCurrency = (a, c) => new Intl.NumberFormat(intl, { style: 'currency', currency: c }).format(a);
+        realFixture.componentInstance.transactions = [
+          { ...mockTransactions[0], id: 'big1', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+          { ...mockTransactions[0], id: 'big2', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+        ];
+        realFixture.detectChanges();
+        realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
+        realFixture.detectChanges();
+
+        const items = Array.from(host.querySelectorAll('.stat-item')) as HTMLElement[];
+        expect(items.length).withContext('the four figures').toBe(4);
+        for (const item of items) {
+          const value = item.querySelector('.stat-value') as HTMLElement;
+          const label = value.textContent?.trim();
+          const tile = item.getBoundingClientRect();
+          const text = textBox(value);
+          expect(text.left).withContext(`${label}: starts inside its tile`).toBeGreaterThanOrEqual(tile.left - 0.5);
+          expect(text.right).withContext(`${label}: ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+        }
+        const panel = host.querySelector('mat-expansion-panel') as HTMLElement;
+        expect(panel.scrollWidth).withContext('nothing in the open panel runs past its edge').toBeLessThanOrEqual(panel.clientWidth);
       });
     }
   });
