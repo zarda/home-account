@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -29,6 +42,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { NlAnswerCardComponent } from '../../../shared/components/nl-answer-card/nl-answer-card.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 /**
  * Every stored smart-search answer, newest first — the "see all" behind the
@@ -63,7 +77,19 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dateFormatService = inject(DateFormatService);
   private notifications = inject(NotificationService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
   history = inject(SearchAnswerHistoryService);
+
+  /**
+   * The saved answer a confirmed delete takes off the list, and its row's
+   * place among the rows, from the confirm until the list comes back
+   * without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   isRefreshing = signal(false);
 
@@ -88,6 +114,14 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
     return record && isAnswerRecord(record) ? recordToAnswer(record) : null;
   });
   expandedComputedAt = computed(() => this.expandedRecord()?.computedAt.toDate() ?? null);
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.history.answers().some(record => record.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
 
   ngOnInit(): void {
     this.subscription = this.history.loadAnswers()
@@ -185,8 +219,26 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
     });
     confirmRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
+        const index = this.history.answers().findIndex(listed => listed.id === record.id);
+        this.leaving.set({ id: record.id, index });
         void this.history.deleteAnswer(record.id);
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted answer's row has left the list: to the
+   * delete of the row now in its place, else of the row before it, else to
+   * the empty state, which holds no control and says the list is empty. The
+   * confirm gives focus back to the row's own delete, which leaves with the
+   * row and drops focus to the document; only then does it move, and focus
+   * the reader has put anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.history-list > li:nth-child(${place}) .history-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), 'app-empty-state'], {
+      onlyIfDropped: true,
     });
   }
 

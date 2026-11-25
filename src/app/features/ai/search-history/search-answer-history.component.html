@@ -5,6 +5,9 @@
     <app-loading-spinner [message]="'common.loading' | translate" />
   } @else if (history.answers().length === 0) {
     <app-empty-state
+      tabindex="-1"
+      role="region"
+      [attr.aria-label]="emptyTitle()"
       icon="travel_explore"
       [headingLevel]="2"
       [title]="emptyTitle()"
