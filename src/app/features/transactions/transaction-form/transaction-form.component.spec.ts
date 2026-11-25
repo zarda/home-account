@@ -4379,6 +4379,86 @@ describe('TransactionFormComponent, through its own template', () => {
     });
   });
 
+  describe("the queued strip's remove and its add tile, in the 500px dialog, as the text size grows (real template)", () => {
+    keepThePageWhereFound();
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+    /**
+     * One queued receipt beside the add tile, in the 500px dialog's column.
+     * Karma never loads the dialog container's stylesheet, so the content's
+     * block display and 24px padding are set here, and the face is pinned as
+     * docs/testing.md *Karma serves no fonts* says.
+     */
+    function renderStrip(scale: string, locale: 'en' | 'ja' | 'tc' = 'en'): void {
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      render();
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = '500px';
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      const content = host.querySelector('.dialog-content') as HTMLElement;
+      content.style.display = 'block';
+      content.style.padding = '24px';
+      component.pendingReceipts.set([{ file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), preview: ONE_PIXEL }]);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const tileLabel = () => el().querySelector<HTMLElement>('.receipt-strip .add-receipt-tile .mdc-button__label > span');
+
+    for (const scale of ['1', '1.3'] as const) {
+      it(`keeps a queued receipt's remove a whole 40px button that takes a tap across its 40px, at text size ${scale}`, () => {
+        renderStrip(scale);
+        const remove = el().querySelector<HTMLElement>('.receipt-strip .clear-receipt-btn');
+        expect(remove).withContext('the queued receipt\'s remove').not.toBeNull();
+        if (!remove) return;
+        const box = remove.getBoundingClientRect();
+        expect(box.width).withContext('its width vs the 40px floor').toBeGreaterThanOrEqual(40);
+        expect(box.height).withContext('its height vs the 40px floor').toBeGreaterThanOrEqual(40);
+        expectTapsWithin(remove, 40);
+      });
+    }
+
+    it("sets the add tile's words in the text size, 1.3 times as large at 1.3 as at 1, as the form's other words grow", () => {
+      renderStrip('1');
+      const label = tileLabel();
+      expect(label).withContext("the add tile's words").not.toBeNull();
+      if (!label) return;
+      const sizes = ['1', '1.3'].map(scale => {
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        return parseFloat(getComputedStyle(label).fontSize);
+      });
+      expect(sizes[1] / sizes[0]).withContext(`the words at 1 and at 1.3, px: ${sizes.join(' and ')}`).toBeCloseTo(1.3, 2);
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps the add tile's words whole inside its 132px tile at text size 1.3, in ${locale}`, () => {
+        renderStrip('1.3', locale);
+        const tile = el().querySelector<HTMLElement>('.receipt-strip .add-receipt-tile');
+        const label = tileLabel();
+        expect(tile).withContext('the add tile').not.toBeNull();
+        expect(label).withContext("the add tile's words").not.toBeNull();
+        if (!tile || !label) return;
+        const room = tile.getBoundingClientRect();
+        const words = label.getBoundingClientRect();
+        expect(room.width).withContext("the tile's width, px").toBeCloseTo(132, 0);
+        expect(room.height).withContext("the tile's height, px").toBeCloseTo(132, 0);
+        expect(words.left).withContext('the words start inside the tile').toBeGreaterThanOrEqual(room.left);
+        expect(words.right).withContext('the words end inside the tile').toBeLessThanOrEqual(room.right);
+        expect(words.top).withContext('the words begin inside the tile').toBeGreaterThanOrEqual(room.top);
+        expect(words.bottom).withContext('the words end above its foot').toBeLessThanOrEqual(room.bottom);
+        expect(label.scrollWidth).withContext('no word runs past the line it sits on').toBeLessThanOrEqual(label.clientWidth);
+      });
+    }
+  });
+
   describe('colours', () => {
     const THEMES = ['light', 'dark'] as const;
 
