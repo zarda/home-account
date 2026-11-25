@@ -8,16 +8,19 @@
       <button
         class="quick-btn"
         [class.active]="isQuickFilterActive('today')"
+        [attr.aria-pressed]="isQuickFilterActive('today')"
         (click)="setQuickFilter('today')"
       >{{ 'transactions.today' | translate }}</button>
       <button
         class="quick-btn"
         [class.active]="isQuickFilterActive('thisWeek')"
+        [attr.aria-pressed]="isQuickFilterActive('thisWeek')"
         (click)="setQuickFilter('thisWeek')"
       >{{ 'transactions.week' | translate }}</button>
       <button
         class="quick-btn"
         [class.active]="isQuickFilterActive('thisMonth')"
+        [attr.aria-pressed]="isQuickFilterActive('thisMonth')"
         (click)="setQuickFilter('thisMonth')"
       >{{ 'transactions.month' | translate }}</button>
       <!-- One labeled custom-range control replaces the two ambiguous
