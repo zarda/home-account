@@ -66,6 +66,7 @@
                 mat-stroked-button
                 class="history-refresh"
                 [disabled]="isRefreshing()"
+                disabledInteractive
                 [attr.aria-label]="
                   'aiSearch.historyRefreshLabel' | translate: { query: record.query, date: recordDateLabel(record) }
                 "

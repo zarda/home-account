@@ -142,6 +142,11 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
    * unchanged is indistinguishable from a button that did nothing, and a
    * rejected replay or write used to become an unhandled rejection while the
    * spinner cleared — the same silence either way.
+   *
+   * Refresh is held while this runs (disabledInteractive) rather than
+   * disabled: a disabled button gives up focus to the page, so a keyboard
+   * press left focus nowhere once the answer was updated. A press while it
+   * is held returns here at once.
    */
   async refreshExpanded(): Promise<void> {
     const record = this.expandedRecord();
