@@ -2143,6 +2143,32 @@ describe('FileDropzoneComponent, through its own template', () => {
     const box = (row: HTMLElement, selector: string) =>
       (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
 
+    /** The boxes of the lines `text` is laid out on, read from a Range over it. */
+    const linesOf = (text: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return Array.from(range.getClientRects()).filter(line => line.width > 0);
+    };
+
+    /**
+     * Where each line of `text` starts, top line first. A sentence of the
+     * other direction lays a fragment apart from its line, as the full stop
+     * that ends an English or a Chinese sentence under a right-to-left page,
+     * so the fragments are grouped by the line they sit on and a line starts
+     * at the start-most edge among them.
+     */
+    const lineStarts = (text: HTMLElement, direction: 'ltr' | 'rtl') => {
+      const lines: { top: number; bottom: number; start: number }[] = [];
+      for (const fragment of linesOf(text)) {
+        const edge = direction === 'ltr' ? fragment.left : fragment.right;
+        const middle = (fragment.top + fragment.bottom) / 2;
+        const line = lines.find(known => middle > known.top && middle < known.bottom);
+        if (!line) lines.push({ top: fragment.top, bottom: fragment.bottom, start: edge });
+        else line.start = direction === 'ltr' ? Math.min(line.start, edge) : Math.max(line.start, edge);
+      }
+      return lines.sort((a, b) => a.top - b.top).map(line => line.start);
+    };
+
     it('gives a multi-image row\'s name a column it reads in, and keeps the size and type inside it', () => {
       narrow(303);
       fixture.detectChanges();
@@ -2230,6 +2256,64 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(getComputedStyle(row).display).withContext('the row').toBe('flex');
       expect(box(row, '.file-info').width).withContext('the name\'s column').toBeGreaterThanOrEqual(100);
     });
+
+    it('starts a wrapped file name at the start of its column, as its size and type are, in either direction', () => {
+      narrow(303);
+      fixture.detectChanges();
+      const photo = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
+      const sheet = 'statement-from-the-bank-on-the-high-street-for-the-whole-year.csv';
+      dropFiles([imageFile(photo), imageFile('b.png'), csvFile(sheet)]);
+
+      for (const direction of ['ltr', 'rtl'] as const) {
+        el().setAttribute('dir', direction);
+        const start = (edges: DOMRect) => (direction === 'ltr' ? edges.left : edges.right);
+        for (const file of [photo, sheet]) {
+          const row = rowOf(file) as HTMLElement;
+          const column = start(box(row, '.file-info'));
+          const lines = linesOf(row.querySelector('.file-name') as HTMLElement);
+          expect(lines.length)
+            .withContext(`${direction}, ${file}: the lines its name is laid out on, two or more, or the reading below holds however a line is aligned`)
+            .toBeGreaterThanOrEqual(2);
+          expect(start(box(row, '.file-meta')))
+            .withContext(`${direction}, ${file}: where its size and type start, against the start of the name's column`)
+            .toBeCloseTo(column, 0);
+          lines.forEach((line, i) => {
+            expect(start(line))
+              .withContext(`${direction}, ${file}: where line ${i + 1} of ${lines.length} of its name starts, against the start of its column`)
+              .toBeCloseTo(column, 0);
+          });
+        }
+      }
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`starts each line of the photo hint above the list at the start of its text, in either direction, in ${locale}`, () => {
+        const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        const words = catalogTranslationStub(locale);
+        stub.t = words.t;
+        stub.currentLocale.set(words.currentLocale());
+        narrow(303);
+        fixture.detectChanges();
+        dropFiles([imageFile('a.png'), imageFile('b.png')]);
+        const hint = el().querySelector('.multi-image-hint span') as HTMLElement;
+        expect(hint.textContent?.trim()).withContext('the hint, in the catalog\'s words').toBe(catalogTranslator(locale, { strict: true })('import.multiImageHint'));
+
+        for (const direction of ['ltr', 'rtl'] as const) {
+          el().setAttribute('dir', direction);
+          const start = (edges: DOMRect) => (direction === 'ltr' ? edges.left : edges.right);
+          const edge = start(hint.getBoundingClientRect());
+          const starts = lineStarts(hint, direction);
+          expect(starts.length)
+            .withContext(`${direction}: the lines the hint is laid out on, two or more, or the reading below holds however a line is aligned`)
+            .toBeGreaterThanOrEqual(2);
+          starts.forEach((lineStart, i) => {
+            expect(lineStart)
+              .withContext(`${direction}: where line ${i + 1} of ${starts.length} of the hint starts, against the start of its text`)
+              .toBeCloseTo(edge, 0);
+          });
+        }
+      });
+    }
 
     // The lifted row is drawn inside the list, where the list's query
     // reaches it, so a phone's two-line row is lifted as it lay rather than
