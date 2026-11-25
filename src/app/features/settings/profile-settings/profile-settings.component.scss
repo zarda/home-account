@@ -74,9 +74,15 @@
     }
 
     ::ng-deep .mat-button-toggle-label-content {
-      padding: 0 6px;
+      padding: 6px;
+      line-height: 1.2;
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    ::ng-deep .mat-button-toggle-button {
+      min-height: var(--mat-button-toggle-height, 40px);
+      height: 100%;
     }
 
     // Hiding the checkmark's wrapper does not release the inline space
