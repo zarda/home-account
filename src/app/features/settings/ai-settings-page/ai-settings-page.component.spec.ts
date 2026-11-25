@@ -24,6 +24,7 @@ import {
   provideNoMotion,
   runAxe,
   settleAnimations,
+  shownRuns,
   summarizeViolations,
   withTheme,
 } from '../../../core/services/testing';
@@ -1243,21 +1244,14 @@ describe('AiSettingsPageComponent', () => {
     });
   });
 
-  /**
-   * The remembered-categories card and the remembered-tags card each end in a
-   * clear, and the two show together. Their words are the same in en and tc
-   * ("Forget all") and differ in ja only by chance, so each is named for what
-   * it forgets: its card's title, with the words it shows whole inside the
-   * name (WCAG 2.5.3), whether there is anything to forget or not.
-   */
-  describe('the two memory clears (real template)', () => {
+  describe("the two memory clears, which show together in the same words, so each is named by its card's title for what it forgets (real template)", () => {
     const CLEARS = [
       { title: 'aiPage.categoryMemoryTitle', shows: 'aiPage.categoryMemoryClear', label: 'aiPage.categoryMemoryClearLabel' },
       { title: 'aiPage.tagMemoryTitle', shows: 'aiPage.tagMemoryClear', label: 'aiPage.tagMemoryClearLabel' },
     ] as const;
     const pinned = {
       en: ['Forget all remembered categories', 'Forget all remembered tags'],
-      ja: ['記憶したカテゴリをすべて削除', '記憶されたタグをすべて忘れる'],
+      ja: ['記憶したカテゴリをすべて忘れる', '記憶されたタグをすべて忘れる'],
       tc: ['將已記住的分類全部忘記', '將已記住的標籤全部忘記'],
     } as const;
 
@@ -1313,6 +1307,52 @@ describe('AiSettingsPageComponent', () => {
         rememberedTags.set(2);
         fixture.detectChanges();
         read('something to forget', false);
+      });
+    }
+  });
+
+  describe('the remembered categories and remembered tags cards, side by side (real template)', () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`count their merchants and clear them in the same words, and neither the clear nor the notice it raises reads as a delete, in ${locale}`, async () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const translation = TestBed.inject(TranslationService);
+        spyOn(translation, 't').and.callFake(catalogTranslator(locale));
+        translation.currentLocale.set(locale);
+        translation.translationsVersion.update(version => version + 1);
+        rememberedCategories.set(3);
+        rememberedTags.set(2);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const cardTitled = (key: string) => Array.from(page.querySelectorAll('mat-card'))
+          .find(card => card.querySelector('h2')?.textContent?.trim() === t(key)) as HTMLElement;
+        const read = (card: HTMLElement) => {
+          const clear = card.querySelector('mat-card-actions button') as HTMLButtonElement;
+          const shown = shownRuns(clear).join(' ');
+          return { count: card.querySelector('.info-label')?.textContent?.trim(), shown, clear };
+        };
+        const categories = read(cardTitled('aiPage.categoryMemoryTitle'));
+        const tags = read(cardTitled('aiPage.tagMemoryTitle'));
+
+        expect(categories.count).withContext('the category card counts its merchants').toBeTruthy();
+        expect(tags.count).withContext('in the words the category card counts them').toBe(categories.count);
+        expect(categories.shown).withContext('the category card clears').toBeTruthy();
+        expect(tags.shown).withContext('in the words the category card clears').toBe(categories.shown);
+        for (const elsewhere of ['settings.deleteAll', 'import.clearHistory']) {
+          expect(categories.shown).withContext(`not in the words of ${elsewhere}, a delete`).not.toBe(t(elsewhere));
+        }
+
+        categories.clear.click();
+        tags.clear.click();
+        await fixture.whenStable();
+        const notices = notifications.success.calls.allArgs().map(([notice]) => notice);
+        expect(notices.length).withContext('a notice from each clear').toBe(2);
+        const deleted = t('common.delete').toLowerCase();
+        for (const notice of notices) {
+          expect(notice.toLowerCase())
+            .withContext(`"${notice}" says what was forgotten, not that it was deleted (${deleted})`)
+            .not.toContain(deleted);
+        }
       });
     }
   });
