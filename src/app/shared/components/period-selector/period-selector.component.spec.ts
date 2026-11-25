@@ -383,6 +383,42 @@ describe('PeriodSelectorComponent', () => {
     }
   });
 
+  describe("the quick ranges' phone labels, which name ranges and no month (real template)", () => {
+    const pinned = {
+      en: ['Month', 'Last', '3M', 'Year'],
+      ja: ['今月', '先月', '3ヶ月', '年'],
+      tc: ['本月', '上月', '3個月', '年'],
+    } as const;
+
+    /** Every month's name in `locale`, as Intl writes it short and long. */
+    const monthNames = (locale: (typeof INTL_LOCALES)[keyof typeof INTL_LOCALES]) =>
+      Array.from({ length: 12 }, (_, month) =>
+        (['short', 'long'] as const).map(width =>
+          new Intl.DateTimeFormat(locale, { month: width }).format(new Date(2026, month, 1))
+        )
+      ).flat();
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads each range's phone label as the range, none of them a month's name, in ${locale}`, () => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        translation.getIntlLocale.and.returnValue(INTL_LOCALES[locale]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(PeriodSelectorComponent);
+        fixture.detectChanges();
+
+        const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.period-toggle .mobile-label'), label =>
+          label.textContent?.trim() ?? ''
+        );
+        const months = monthNames(INTL_LOCALES[locale]);
+        expect(labels.filter(label => months.includes(label)))
+          .withContext(`the phone labels that read as a month's name in ${locale}, beside ${months.slice(0, 4).join(', ')}…`)
+          .toEqual([]);
+        expect(labels).withContext(`the phone labels in ${locale}, pinned`).toEqual([...pinned[locale]]);
+      });
+    }
+  });
+
   describe('where each picker opens, against the calendar button its menu hangs from (real template)', () => {
     afterEach(() => {
       (document.activeElement as HTMLElement | null)?.blur();
