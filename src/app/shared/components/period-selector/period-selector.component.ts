@@ -49,6 +49,10 @@ export function defaultPeriodSelection(): PeriodSelection {
  * template lines and two subtly divergent date implementations): quick
  * ranges as a toggle group, plus a custom month/year picker behind a
  * calendar menu, surfaced as a dismissible chip.
+ *
+ * A picker opens against its input's box, so the two inputs lie unseen in
+ * the calendar button's own box rather than out of the layout: an input with
+ * no box opened its picker over the window's top corner, far from the button.
  */
 @Component({
   selector: 'app-period-selector',

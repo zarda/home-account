@@ -28,15 +28,19 @@
 
   <!-- Custom Period Picker -->
   <div class="custom-period-picker">
-    <button
-      mat-icon-button
-      [matMenuTriggerFor]="periodMenu"
-      [class.active]="isCustomPeriod()"
-      class="picker-btn"
-      [attr.aria-label]="'dashboard.selectMonth' | translate"
-    >
-      <mat-icon>calendar_month</mat-icon>
-    </button>
+    <span class="picker-anchor">
+      <button
+        mat-icon-button
+        [matMenuTriggerFor]="periodMenu"
+        [class.active]="isCustomPeriod()"
+        class="picker-btn"
+        [attr.aria-label]="'dashboard.selectMonth' | translate"
+      >
+        <mat-icon>calendar_month</mat-icon>
+      </button>
+      <input class="picker-origin" [matDatepicker]="monthPicker" [min]="bounds().min" [max]="bounds().max">
+      <input class="picker-origin" [matDatepicker]="yearPicker" [min]="bounds().min" [max]="bounds().max">
+    </span>
 
     <mat-menu #periodMenu="matMenu">
       <button mat-menu-item (click)="openMonthPicker()">
@@ -50,12 +54,6 @@
     </mat-menu>
 
     <!-- Hidden Month Picker -->
-    <input
-      [matDatepicker]="monthPicker"
-      [min]="bounds().min"
-      [max]="bounds().max"
-      style="display: none"
-    >
     <mat-datepicker
       #monthPicker
       startView="year"
@@ -63,12 +61,6 @@
     ></mat-datepicker>
 
     <!-- Hidden Year Picker -->
-    <input
-      [matDatepicker]="yearPicker"
-      [min]="bounds().min"
-      [max]="bounds().max"
-      style="display: none"
-    >
     <mat-datepicker
       #yearPicker
       startView="multi-year"
