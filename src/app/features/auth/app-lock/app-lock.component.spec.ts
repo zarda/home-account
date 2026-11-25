@@ -335,6 +335,68 @@ describe('AppLockComponent', () => {
     }));
   });
 
+  describe('focus as the wait after a wrong PIN ends, on the real clock, where the browser takes focus from a disabled field in a task of its own (real template)', () => {
+    /** When the service's wait ends, by `Date.now()`. */
+    let until: number;
+    const host = () => fixture.nativeElement as HTMLElement;
+    const pinField = () => host().querySelector('input[name="pin"]') as HTMLInputElement;
+
+    beforeEach(() => {
+      until = 0;
+      appLock.blockedForMs.and.callFake(() => Math.max(0, until - Date.now()));
+    });
+
+    /** Lets `ms` pass in real tasks, rendering after each as the app does after its countdown's. */
+    async function letPass(ms: number): Promise<void> {
+      const end = Date.now() + ms;
+      do {
+        await new Promise(resolve => setTimeout(resolve, 25));
+        fixture.detectChanges();
+        TestBed.tick();
+      } while (Date.now() < end);
+    }
+
+    /** Types a wrong PIN into the field, which takes focus, and submits it as Enter there does; the service answers with a wait of `ms`. */
+    async function enterWrongPin(ms: number): Promise<void> {
+      appLock.unlockWithPin.and.callFake(async () => {
+        until = Date.now() + ms;
+        return false;
+      });
+      const field = pinField();
+      field.focus();
+      field.value = '000000';
+      field.dispatchEvent(new Event('input'));
+      (field.form as HTMLFormElement).requestSubmit();
+      await letPass(0);
+    }
+
+    it('hands focus back to the PIN field as the wait ends, the wait having taken it from the disabled field', async () => {
+      await letPass(0);
+      await enterWrongPin(1_000);
+      await letPass(500);
+      expect(pinField().disabled).withContext('the field, while the wait runs').toBeTrue();
+      expect(document.activeElement).withContext('focus, while the wait runs').toBe(document.body);
+
+      await letPass(1_000);
+
+      expect(pinField().disabled).withContext('the field, once the wait is over').toBeFalse();
+      expect(document.activeElement).withContext('focus, once the wait is over, so the next PIN is typed at once').toBe(pinField());
+    });
+
+    it('leaves focus on Sign out instead, where the reader put it during the wait', async () => {
+      await letPass(0);
+      await enterWrongPin(1_000);
+      await letPass(500);
+      const signOut = host().querySelector('button.signout-button') as HTMLButtonElement;
+      signOut.focus();
+
+      await letPass(1_000);
+
+      expect(pinField().disabled).withContext('the field, once the wait is over').toBeFalse();
+      expect(document.activeElement).withContext('focus, once the wait is over').toBe(signOut);
+    });
+  });
+
   describe('biometric unlock', () => {
     it('offers no biometric button and prompts nothing when the method is pin', () => {
       expect(fixture.nativeElement.querySelector('button.biometric-button')).toBeNull();
