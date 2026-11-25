@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { Router } from '@angular/router';
-import { of, EMPTY } from 'rxjs';
+import { of, EMPTY, Subject, firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { provideAppDialogs } from '../../../../core/config/dialog.config';
 
 import { FAILURE_SENTENCE_KEYS, ImportHistoryComponent, OWN_SENTENCE_KEYS } from './import-history.component';
 import { ROW_FAILURE_KEYS, WHOLE_IMPORT_FAILURE_KEYS } from '../../../../core/utils/import-review.utils';
@@ -24,6 +25,7 @@ import {
   catalogTranslationStub,
   catalogTranslator,
   channels,
+  closeEveryDialog,
   createLocaleFormatStub,
   createTranslationStub,
   expectPainted,
@@ -1775,6 +1777,160 @@ describe("ImportHistoryComponent, the count tile's label over its figure in each
         .toBe(unstoredLabels[locale]);
     });
   }
+});
+
+describe("ImportHistoryComponent, focus after a record's Delete, confirmed in the app's own confirm, takes its card and the Delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+  let records: Subject<ImportHistory[]>;
+  let deleteRecord: jasmine.Spy;
+
+  /** A completed import of the file `fileName`. */
+  function imported(id: string, fileName: string): ImportHistory {
+    return {
+      id,
+      userId: 'user1',
+      importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+      source: 'csv',
+      fileType: 'generic_csv',
+      fileName,
+      fileSize: 2048,
+      transactionCount: 2,
+      successCount: 2,
+      skippedCount: 0,
+      errorCount: 0,
+      totalIncome: 0,
+      totalExpenses: 10,
+      duplicatesSkipped: 0,
+      status: 'completed',
+    };
+  }
+
+  const march = imported('import1', 'march.csv');
+  const receipt = imported('import2', 'receipt-one.png');
+  const april = imported('import3', 'april.csv');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these records listed. */
+  function render(list: ImportHistory[]): void {
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The records' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: ImportHistory[]): void {
+    records.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The Delete of the card of the file `fileName`, by the words it shows. */
+  function deleteOf(fileName: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('.history-item'))
+      .find(each => each.querySelector('[mat-card-title]')?.textContent?.trim() === fileName);
+    expect(card).withContext(`the card of ${fileName}`).toBeDefined();
+    const button = Array.from(card!.querySelectorAll<HTMLElement>('mat-card-actions button'))
+      .find(each => each.textContent?.includes('common.delete'));
+    expect(button).withContext(`the Delete of ${fileName}`).toBeDefined();
+    return button!;
+  }
+
+  /**
+   * Presses the Delete of the card of the file `fileName` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the Delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its card is still listed.
+   */
+  async function confirmDeleteOf(fileName: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(fileName);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteRecord).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's Delete while its card is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    records = new Subject<ImportHistory[]>();
+    deleteRecord = jasmine.createSpy('deleteImportHistory').and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        {
+          provide: ImportHistoryService,
+          useValue: { getImportHistory: () => records.asObservable(), deleteImportHistory: deleteRecord },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideAppDialogs(),
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the Delete of the card now in its place', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    answer([march, april]);
+
+    expect(document.activeElement).withContext("the Delete of april.csv's card").toBe(deleteOf('april.csv'));
+  });
+
+  it('hands focus to the Delete of the card before it when the last card goes', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('april.csv', 'import3');
+    answer([march, receipt]);
+
+    expect(document.activeElement).withContext("the Delete of receipt-one.png's card").toBe(deleteOf('receipt-one.png'));
+  });
+
+  it("hands focus to the empty state's Start import when the only card goes", async () => {
+    render([receipt]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    answer([]);
+
+    const start = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(start?.textContent).withContext("the empty state's button").toContain('import.startImport');
+    expect(document.activeElement).withContext("the empty state's Start import").toBe(start);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    const back = el().querySelector<HTMLElement>('[header-leading]')!;
+    back.focus();
+    answer([march, april]);
+
+    expect(document.activeElement).withContext('Back, where the reader put focus').toBe(back);
+  });
 });
 
 /** A dotted catalog key's value in one catalog tree, or undefined. */
