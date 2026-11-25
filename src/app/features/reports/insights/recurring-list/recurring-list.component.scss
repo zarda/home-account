@@ -47,6 +47,7 @@ mat-card-content {
   padding: 10px 12px;
   background: var(--surface-subtle);
   border-radius: var(--radius-sm);
+  container: recurring-row / inline-size;
 }
 
 .row-main {
@@ -110,4 +111,16 @@ mat-card-content {
 
 .row-toggle {
   flex-shrink: 0;
+}
+
+@container recurring-row (max-width: 399.98px) {
+  .row-main {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+
+  .row-text {
+    flex-basis: calc(100% - 32px - 12px);
+  }
 }
