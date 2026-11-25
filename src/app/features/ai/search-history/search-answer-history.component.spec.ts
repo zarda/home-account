@@ -168,6 +168,36 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(fixture.nativeElement.querySelector('app-nl-answer-card')).toBeTruthy();
   });
 
+  it("says whether an answer's row is open and names what it opens, shut, open and shut again; a filter record's row, which leaves the page, says neither", () => {
+    storedAnswers.set([
+      rec('a-1', 2_000),
+      { ...rec('f-1', 1_000), kind: 'filter', query: 'coffee last month' } as never,
+    ]);
+    fixture.detectChanges();
+    const rows = () => Array.from(fixture.nativeElement.querySelectorAll('.history-row')) as HTMLElement[];
+    const opener = (r: number) => rows()[r].querySelector('.history-open') as HTMLButtonElement;
+    const state = (r: number) => [opener(r).getAttribute('aria-expanded'), opener(r).getAttribute('aria-controls')];
+
+    expect(state(0)).withContext('the answer, shut: not expanded, and nothing to point at').toEqual(['false', null]);
+    expect(state(1)).withContext('the filter record, which navigates').toEqual([null, null]);
+
+    opener(0).click();
+    fixture.detectChanges();
+    const detail = rows()[0].querySelector('.history-detail') as HTMLElement;
+    expect(detail).withContext('the open row holds its answer').not.toBeNull();
+    expect(opener(0).getAttribute('aria-expanded')).withContext('the answer, open').toBe('true');
+    const controls = opener(0).getAttribute('aria-controls');
+    expect(controls).withContext('the open row names the region it opened').toBeTruthy();
+    expect(document.getElementById(controls ?? ''))
+      .withContext('by the id of its answer, card, View and Refresh')
+      .toBe(detail);
+    expect(state(1)).withContext('the filter record, while the answer is open').toEqual([null, null]);
+
+    opener(0).click();
+    fixture.detectChanges();
+    expect(state(0)).withContext('the answer, shut again').toEqual(['false', null]);
+  });
+
   it('refresh replays the stored intent locally and persists the fresh figures', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
