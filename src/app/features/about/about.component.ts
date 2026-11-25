@@ -1,11 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
   OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Capacitor } from '@capacitor/core';
@@ -29,6 +34,7 @@ import { FeedbackService } from '../../core/services/feedback.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PwaService } from '../../core/services/pwa.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { FeedbackCategory, FeedbackEntry } from '../../models';
 import { environment } from '../../../environments/environment';
 import packageJson from '../../../../package.json';
@@ -61,6 +67,18 @@ export class AboutComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private onboarding = inject(OnboardingService);
   private pwa = inject(PwaService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The sent entry a confirmed delete takes off the list, and its row's
+   * place among the rows, from the confirm until the list comes back
+   * without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   currentYear = new Date().getFullYear();
   appVersion = packageJson.version;
@@ -95,6 +113,14 @@ export class AboutComponent implements OnInit, OnDestroy {
   feedbackError = signal<boolean>(false);
 
   private feedbackSubscription?: Subscription;
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.feedbackEntries().some(entry => entry.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
 
   ngOnInit(): void {
     this.feedbackSubscription = this.feedbackService
@@ -157,8 +183,27 @@ export class AboutComponent implements OnInit, OnDestroy {
       .open(ConfirmDialogComponent, { data })
       .afterClosed()
       .subscribe(confirmed => {
-        if (confirmed) void this.feedbackService.delete(entry.id);
+        if (!confirmed) return;
+        const index = this.feedbackEntries().findIndex(listed => listed.id === entry.id);
+        this.leaving.set({ id: entry.id, index });
+        void this.feedbackService.delete(entry.id);
       });
+  }
+
+  /**
+   * Hands focus on once a deleted entry's row has left the list: to the
+   * delete of the row now in its place, else of the row before it, else to
+   * the card's Send feedback, the list's note having no control of its own.
+   * The confirm gives focus back to the row's own delete, which leaves with
+   * the row and drops focus to the document; only then does it move, and
+   * focus the reader has put anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.feedback-list > li:nth-child(${place}) .feedback-item-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), '.feedback-button'], {
+      onlyIfDropped: true,
+    });
   }
 
   feedbackCategoryKey(category: FeedbackCategory): string {
