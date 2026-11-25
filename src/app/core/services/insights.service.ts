@@ -41,6 +41,7 @@ import {
 } from '../utils/transaction-date.utils';
 import { recurringCoverageFingerprint } from '../utils/recurring-conversion.utils';
 import { fnv1a32 } from '../utils/transaction-aggregation.utils';
+import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 /**
  * Drives the spending-pattern Insights tab.
@@ -191,6 +192,12 @@ export class InsightsService {
    * touch the shared `transactions` signal that the other three report tabs
    * render from, unlike getByDateRange.
    * Both transaction types are needed, because the payday detector reads income.
+   *
+   * A read that answered and then stops on a shutdown (`aborted`, as when the
+   * site's storage is cleared under the open page) or a refusal (the sign-in
+   * it was opened under has ended) keeps the patterns it showed and says
+   * nothing, as the dashboard's period reads do. Only a read that never
+   * answered, or one that fails another way, fails the tab.
    */
   load(selection: PeriodSelection, now: Date = new Date()): void {
     const window = insightWindow(selection, now);
@@ -199,15 +206,18 @@ export class InsightsService {
     this.failed.set(false);
 
     this.loadSub?.unsubscribe();
+    let answered = false;
     this.loadSub = this.transactionService.getTransactionsInRange(window.start, window.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: transactions => {
+          answered = true;
           this.windowTransactions.set(transactions);
           this.state.set(this.computeOrRestore(transactions, window));
           this.loading.set(false);
         },
-        error: () => {
+        error: error => {
+          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
           // An onSnapshot listener serves the local cache while offline and
           // emits empty on a cold cache rather than rejecting, so reaching here
           // means a genuine failure, not merely being offline.
