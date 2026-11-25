@@ -345,12 +345,17 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    * are nearly all of them. Either way the figure is formatted rather than
    * handed to the bare `currency` pipe, which defaulted every record to
    * dollars.
+   *
+   * Each line carries its side's sign, + for income and - for expenses, and
+   * a side with nothing on it reads as a bare zero: a failed record with no
+   * rows read +$0.00 and -$0.00.
    */
   totalLines(item: ImportHistory, kind: 'income' | 'expenses'): string[] {
     const base = baseCurrencyOf(this.authService.currentUser());
+    const sign = kind === 'income' ? '+' : '-';
     const perCurrency = (item.totalsByCurrency ?? [])
       .filter(total => total[kind] > 0)
-      .map(total => this.currencyService.formatCurrency(total[kind], total.currency));
+      .map(total => sign + this.currencyService.formatCurrency(total[kind], total.currency));
     if (perCurrency.length) return perCurrency;
     // Required by the type, but not by `firestore.rules` — its create and
     // update validators require only userId, importedAt, source, fileType,
@@ -359,7 +364,8 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     // every in-app writer seeds both, so this guards what the rules let
     // through, not a shape this app produces.
     const legacy = (kind === 'income' ? item.totalIncome : item.totalExpenses) ?? 0;
-    return [this.currencyService.formatCurrency(item.totalsByCurrency ? 0 : legacy, base)];
+    const amount = item.totalsByCurrency ? 0 : legacy;
+    return [(amount > 0 ? sign : '') + this.currencyService.formatCurrency(amount, base)];
   }
 
   // A record's size in the reader's language, through the formatter the
