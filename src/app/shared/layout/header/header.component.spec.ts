@@ -279,6 +279,23 @@ describe('HeaderComponent, through its own template', () => {
     expect(text('.menu-button mat-icon')).toBe('menu_open');
   });
 
+  it('says whether the sidebar it toggles is open, not only by its glyph', () => {
+    const toggle = () => el().querySelector('.menu-button');
+
+    fixture.componentRef.setInput('isSidebarOpen', false);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar shut').toBe('false');
+
+    fixture.componentRef.setInput('isSidebarOpen', true);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar open').toBe('true');
+
+    fixture.componentRef.setInput('isSidebarOpen', false);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar shut again').toBe('false');
+    expect(toggle()?.getAttribute('aria-label')).withContext("the toggle's name, which stays one name either way").toBe('common.toggleSidebar');
+  });
+
   it('emits the sidebar toggle from its own button', () => {
     let toggled = 0;
     component.toggleSidebar.subscribe(() => (toggled += 1));
