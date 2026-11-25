@@ -19,6 +19,7 @@ import {
   Category,
   DEFAULT_EXPENSE_GROUPS,
   DEFAULT_INCOME_GROUPS,
+  FONT_SCALES,
   RecurringTransaction,
 } from '../../../models';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -609,6 +610,26 @@ describe('RecurringTransactionsComponent', () => {
         'More actions for Monthly Rent',
         'More actions for Gym Membership',
       ]);
+    });
+
+    describe("each card's menu button, as large as a budget card's w-10 one on the tab beside it, growing with the text", () => {
+      afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+      for (const scale of FONT_SCALES) {
+        it(`draws it 2.5rem square, ${2.5 * 16 * scale} px, at text size ${scale}`, () => {
+          document.documentElement.style.setProperty('--app-font-scale', String(scale));
+          const host = renderRules(mockRecurring);
+          const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          expect(root).withContext("the root font, px, at the account's text size").toBeCloseTo(16 * scale, 1);
+          const trigger = host.querySelector<HTMLElement>('.recurring-card .action-btn');
+          expect(trigger).withContext("the card's menu button").toBeTruthy();
+          if (!trigger) return;
+
+          const box = trigger.getBoundingClientRect();
+          expect(box.width).withContext('width, px, where 32 px at every size left its 48 px touch target holding the area').toBeCloseTo(2.5 * root, 1);
+          expect(box.height).withContext('height, px').toBeCloseTo(2.5 * root, 1);
+        });
+      }
     });
 
     it('should offer an Edit action in the card menu', fakeAsync(() => {
