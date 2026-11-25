@@ -3,7 +3,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { BehaviorSubject, of, EMPTY, tap } from 'rxjs';
+import { BehaviorSubject, Subject, of, EMPTY, tap } from 'rxjs';
 import { SearchAnswerHistoryComponent } from './search-answer-history.component';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -153,6 +153,66 @@ describe('SearchAnswerHistoryComponent', () => {
   it("heads the empty state one level under the page's own heading", () => {
     const outline = headingOutline(fixture.nativeElement);
     expect(outline).toEqual(['h1 aiSearch.historyPageTitle', 'h2 aiSearch.historyEmpty']);
+  });
+
+  describe('before the first read of the saved answers lands', () => {
+    let read: Subject<SearchAnswerRecord[]>;
+
+    const page = () => fixture.nativeElement as HTMLElement;
+    const shown = () => ({
+      spinner: !!page().querySelector('app-loading-spinner [role="progressbar"]'),
+      empty: !!page().querySelector('app-empty-state'),
+      rows: page().querySelectorAll('.history-row').length,
+    });
+
+    function openWithTheReadPending(): void {
+      read = new Subject<SearchAnswerRecord[]>();
+      answerHistory.loadAnswers.and.returnValue(read);
+      fixture.destroy();
+      fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+      fixture.detectChanges();
+    }
+
+    it('shows a spinner named as loading, not the empty state, then the empty state once the read finds nothing', () => {
+      openWithTheReadPending();
+
+      expect(shown()).withContext('the read still out').toEqual({ spinner: true, empty: false, rows: 0 });
+      expect(accessibleName(page().querySelector('app-loading-spinner [role="progressbar"]')!))
+        .withContext('the spinner says what it waits for')
+        .toBe('common.loading');
+
+      read.next([]);
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read landed, empty').toEqual({ spinner: false, empty: true, rows: 0 });
+    });
+
+    it('shows a spinner, not the empty state, then the rows the read brings', () => {
+      openWithTheReadPending();
+      expect(shown()).withContext('the read still out').toEqual({ spinner: true, empty: false, rows: 0 });
+
+      storedAnswers.set([rec('a-1', 2_000), rec('a-2', 1_000)]);
+      read.next(storedAnswers());
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read landed with two answers').toEqual({ spinner: false, empty: false, rows: 2 });
+    });
+
+    it('stops the spinner when the read ends with nothing, as a listener the service stops does', () => {
+      openWithTheReadPending();
+
+      read.complete();
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read ended without a list').toEqual({ spinner: false, empty: true, rows: 0 });
+    });
+
+    it('shows the answers the service already holds at once, with no spinner, on a visit after the first', () => {
+      storedAnswers.set([rec('a-1', 2_000)]);
+      openWithTheReadPending();
+
+      expect(shown()).withContext('the read out again, the rows kept').toEqual({ spinner: false, empty: false, rows: 1 });
+    });
   });
 
   it('expanding a row shows the stored snapshot with its computed-at label and touches recency', () => {
