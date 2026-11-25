@@ -17,10 +17,14 @@ import {
   accessibleName,
   catalogTranslationStub,
   catalogTranslator,
+  expectOneRule,
   expectPainted,
   headingOutline,
   provideNoMotion,
+  rulesUnder,
+  textLines,
   tokenValue,
+  underRule,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -813,6 +817,190 @@ describe('CategoryBreakdownComponent', () => {
         }
       });
     }
+  });
+
+  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const WIDE = 'min-width: 768px';
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    /**
+     * The names of the second reading's month that wrapped at 320 and text
+     * size 1.3, by their catalog keys so each locale reads its own words; a
+     * custom name longer than that reading's Board games & tabletop, which in
+     * a 326px tab at text size 1 ran only 3px past its line in Verdana and
+     * could keep one line in another face, so that every case has a name that
+     * wraps; and a custom Tea, short enough to keep one line at every width
+     * and size here. Listed largest total first, so Tea's panel is the last.
+     */
+    const NAMES = [
+      'categoryNames.bills',
+      'categoryNames.subscriptions',
+      'categoryNames.taxiAndRideShare',
+      'categoryNames.homeAndGarden',
+      'categoryNames.health',
+      'categoryNames.moviesAndShows',
+      'categoryNames.booksAndSupplies',
+      'categoryNames.groceries',
+      'Board games, puzzles & tabletop',
+      'Tea',
+    ];
+
+    /**
+     * Renders a category of one transaction for each of NAMES in `locale`'s
+     * words at text size `scale`, in a tab `tabWidth` wide: 232 at a 320px
+     * window and 326 at 414, as the second reading measured them. The chip is
+     * the real one, its 40px tile setting a one-line row's height; the face is
+     * pinned as docs/testing.md *Karma serves no fonts* says. Fails unless
+     * each panel, in NAMES order, shows its name in `locale`'s words: the stub
+     * answers a key its catalog lacks with the key, which would be measured in
+     * their place. Answers the panels, every one closed.
+     */
+    async function layOut(tabWidth: number, locale: SupportedLocale, scale: string): Promise<HTMLElement[]> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CategoryBreakdownComponent],
+        providers: [
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`
+            }
+          },
+          {
+            provide: TranslationService,
+            useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] }
+          },
+          provideNoMotion()
+        ]
+      })
+        .overrideComponent(CategoryBreakdownComponent, {
+          remove: { imports: [SpendingChartComponent] },
+          add: { imports: [SpendingChartStubComponent] }
+        })
+        .compileComponents();
+
+      realFixture = TestBed.createComponent(CategoryBreakdownComponent);
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${tabWidth}px`;
+      host.style.fontFamily = FACE;
+      for (const token of [
+        '--mat-sys-body-large-font',
+        '--mat-sys-body-small-font',
+        '--mat-sys-label-large-font',
+        '--mat-sys-title-medium-font',
+      ]) {
+        host.style.setProperty(token, FACE);
+      }
+      document.body.appendChild(host);
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      realFixture.componentInstance.categories = NAMES.map((name, i) => ({ ...mockCategories[0], id: `c${i}`, name, isDefault: false }));
+      realFixture.componentInstance.transactions = NAMES.map((_, i) => ({
+        ...mockTransactions[0],
+        id: `t${i}`,
+        categoryId: `c${i}`,
+        amount: 200 - i,
+        amountInBaseCurrency: 200 - i,
+      }));
+      realFixture.detectChanges();
+      const panels = Array.from(host.querySelectorAll('mat-expansion-panel')) as HTMLElement[];
+      expect(panels.length).withContext('one panel a category').toBe(NAMES.length);
+      const words = catalogTranslator(locale, { strict: true });
+      NAMES.forEach((key, i) => {
+        const shown = key.startsWith('categoryNames.') ? words(key) : key;
+        expect(nameOf(panels[i]).textContent?.trim()).withContext(`${locale}: ${key} in its words`).toBe(`${shown} (1)`);
+      });
+      return panels;
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const headerOf = (panel: HTMLElement) => panel.querySelector('mat-expansion-panel-header') as HTMLElement;
+    const nameOf = (panel: HTMLElement) => panel.querySelector('.category-name') as HTMLElement;
+
+    /**
+     * Fails unless some row's name wraps and some row's keeps one line, and
+     * each closed panel holds its name and its count whole inside its header
+     * and inside the panel, the share bar 4 to 7px above the panel's foot
+     * under both, the two ending before the % chip, and its header is the
+     * name's lines with `room` px above and below them, or `floor` px where
+     * those are less: a name on one line keeps the row its 40px tile sets.
+     */
+    function expectEachClosedRowHoldsItsName(panels: HTMLElement[], floor: number, room: number): void {
+      expect(panels.some(panel => textLines(nameOf(panel)) > 1)).withContext('a row whose name wraps').toBeTrue();
+      expect(panels.some(panel => textLines(nameOf(panel)) === 1)).withContext('a row whose name keeps one line').toBeTrue();
+      for (const panel of panels) {
+        const header = headerOf(panel);
+        const name = nameOf(panel);
+        const label = `${name.textContent?.trim()} on ${textLines(name)} lines`;
+        const box = panel.getBoundingClientRect();
+        const headerBox = header.getBoundingClientRect();
+        const nameBox = name.getBoundingClientRect();
+        const countBox = (name.querySelector('.category-count') as HTMLElement).getBoundingClientRect();
+        const bar = (header.querySelector('.row-bar') as HTMLElement).getBoundingClientRect();
+        const chip = (header.querySelector('.category-percentage') as HTMLElement).getBoundingClientRect();
+
+        expect(header.getAttribute('aria-expanded')).withContext(`${label}: closed`).toBe('false');
+        expect(box.bottom - bar.bottom).withContext(`${label}: the share bar's foot 4px above the panel's`).toBeCloseTo(4, 0);
+        expect(box.bottom - bar.top).withContext(`${label}: the share bar's top 7px above the panel's foot`).toBeCloseTo(7, 0);
+        for (const [part, rect] of [['name', nameBox], ['count', countBox]] as const) {
+          for (const [frame, frameBox] of [['header', headerBox], ['panel', box]] as const) {
+            expect(rect.top).withContext(`${label}: its ${part} starts inside the ${frame}`).toBeGreaterThanOrEqual(frameBox.top - 0.5);
+            expect(rect.bottom).withContext(`${label}: its ${part} ends inside the ${frame}`).toBeLessThanOrEqual(frameBox.bottom + 0.5);
+          }
+          expect(rect.bottom).withContext(`${label}: its ${part} above the share bar`).toBeLessThanOrEqual(bar.top + 0.5);
+          expect(rect.right).withContext(`${label}: its ${part} ends before the % chip`).toBeLessThanOrEqual(chip.left + 0.5);
+        }
+        expect(headerBox.height)
+          .withContext(`${label}: the header its name's lines and ${room}px above and below them, or ${floor}px`)
+          .toBeCloseTo(Math.max(floor, nameBox.height + 2 * room), 0);
+      }
+    }
+
+    for (const [tabWidth, viewport] of [[232, 320], [326, 414]] as const) {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const scale of ['1', '1.3']) {
+          it(`holds each closed row's name and count inside its header and above the share bar 4px from its foot, a wrapped name's header its lines and 8px above and below them, a one-line row 48px, in a ${tabWidth}px tab (a ${viewport}px window), in ${locale} at text size ${scale}`, async () => {
+            expectEachClosedRowHoldsItsName(await layOut(tabWidth, locale, scale), 48, 8);
+          });
+        }
+      }
+    }
+
+    for (const [tabWidth, scale] of [[232, '1.3'], [326, '1']] as const) {
+      it(`keeps an open row's header at Material's 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
+        const panels = await layOut(tabWidth, 'en', scale);
+        const tea = panels[panels.length - 1];
+        expect(nameOf(tea).textContent?.trim()).withContext('the last panel').toBe('Tea (1)');
+        realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.length - 1].componentInstance.open();
+        realFixture.detectChanges();
+
+        expect(headerOf(tea).getAttribute('aria-expanded')).withContext('open').toBe('true');
+        expect(headerOf(tea).getBoundingClientRect().height).withContext("the open header's height").toBeCloseTo(64, 0);
+      });
+    }
+
+    it("holds each closed name above the bar, a wrapped name's header its lines and 12px above and below them and a one-line row at 56px under the rules from 768px, laid on the nodes, in a 326px tab in en at text size 1.3", async () => {
+      const panels = await layOut(326, 'en', '1.3');
+      const scope = Array.from(nameOf(panels[0]).attributes).find(attribute => attribute.name.startsWith('_ngcontent'))?.name;
+      const headerRules = rulesUnder(WIDE, text => text.includes(`.categories-accordion[${scope}] .mat-expansion-panel-header`));
+      const nameRules = rulesUnder(WIDE, text => text === `.category-name[${scope}]`);
+      expectOneRule(headerRules);
+      expectOneRule(nameRules);
+
+      await underRule(headerRules[0], panels.map(headerOf), 'the header rule from 768px', () =>
+        underRule(nameRules[0], panels.map(nameOf), 'the name rule from 768px', () => expectEachClosedRowHoldsItsName(panels, 56, 12))
+      );
+    });
   });
 
   // The Reports page's h1 heads the tab with no heading between. The reused
