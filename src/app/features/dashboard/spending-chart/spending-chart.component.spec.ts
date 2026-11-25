@@ -540,6 +540,53 @@ describe('SpendingChartComponent', () => {
       });
     }
 
+    for (const [where, width] of [["Reports' Categories tab at 320px", 200], ['the dashboard at 320px', 280]] as const) {
+      it(`keeps every name in whole words beside a six-figure amount in ${where}, a ${width}px row, the amount inside it`, () => {
+        mockCurrencyService.formatCurrency.and.callFake((amount: number) =>
+          new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
+        );
+        const names = ['Groceries', 'Subscriptions', 'Bills & Utilities', 'Taxi & Ride Share', 'Board games & tabletop'];
+        realFixture.destroy();
+        realFixture = TestBed.createComponent(SpendingChartComponent);
+        const host = realFixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${width + 32}px`;
+        host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+        document.body.appendChild(host);
+        try {
+          realFixture.componentRef.setInput(
+            'categoryTotals',
+            names.map((_, i) => ({ categoryId: `c${i}`, total: 846360.7 / (i + 1), count: 1 }))
+          );
+          realFixture.componentRef.setInput(
+            'categories',
+            names.map((name, i) => ({ ...mockCategories[0], id: `c${i}`, name }))
+          );
+          realFixture.detectChanges();
+
+          const rows = Array.from(host.querySelectorAll('button.legend-item')) as HTMLElement[];
+          expect(rows.length).withContext('a row a category').toBe(names.length);
+          expect(Math.round(rows[0].getBoundingClientRect().width)).withContext('row width, px').toBe(width);
+          for (const row of rows) {
+            const nameNode = (row.querySelector('.legend-name') as HTMLElement).firstChild as Text;
+            const name = nameNode.data.trim();
+            for (const word of nameNode.data.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(nameNode, word.index);
+              range.setEnd(nameNode, word.index + word[0].length);
+              expect(range.getClientRects().length).withContext(`${name}: "${word[0]}" on one line`).toBe(1);
+            }
+            const amount = row.querySelector('.legend-amount') as HTMLElement;
+            expect(amount.getBoundingClientRect().right)
+              .withContext(`${name}: the amount ends inside its row`)
+              .toBeLessThanOrEqual(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight) + 0.5);
+          }
+        } finally {
+          host.remove();
+        }
+      });
+    }
+
     it('should route a slice click on the canvas through to the output', () => {
       const activated: string[] = [];
       realFixture.componentInstance.categoryActivated.subscribe(id => activated.push(id));
