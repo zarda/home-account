@@ -190,6 +190,45 @@ describe('OnboardingDialogComponent', () => {
     expect(reading).withContext("the status region's text").toEqual(['onboarding.stepOf {"current":1,"total":3}']);
   });
 
+  describe('focus as a step changes, the footer button it was on giving way (real template)', () => {
+    const footerButton = (words: string): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')).find(
+        button => button.textContent?.trim() === words
+      );
+
+    /** Focuses the footer button showing `words`, presses it, and lets the step's render settle. */
+    function press(words: string): void {
+      const button = footerButton(words);
+      expect(button).withContext(`the footer's ${words}`).toBeDefined();
+      button?.focus();
+      button?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('keeps focus on Next to the middle step, then hands it to Done as Next gives way to it on the last', () => {
+      press('common.next');
+      expect(document.activeElement).withContext('focus on the middle step, Next still standing').toBe(footerButton('common.next') ?? null);
+
+      press('common.next');
+      expect(footerButton('common.next')).withContext('Next, on the last step').toBeUndefined();
+      expect(document.activeElement).withContext('focus on the last step').toBe(footerButton('common.done') ?? null);
+    });
+
+    it('keeps focus on Back to the middle step, then hands it to Next as Back gives way on the first', () => {
+      component.next();
+      component.next();
+      fixture.detectChanges();
+
+      press('common.back');
+      expect(document.activeElement).withContext('focus on the middle step, Back still standing').toBe(footerButton('common.back') ?? null);
+
+      press('common.back');
+      expect(footerButton('common.back')).withContext('Back, on the first step').toBeUndefined();
+      expect(document.activeElement).withContext('focus on the first step').toBe(footerButton('common.next') ?? null);
+    });
+  });
+
   it('exposes both starting actions only on the last step', () => {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('.start-add')).toBeNull();
