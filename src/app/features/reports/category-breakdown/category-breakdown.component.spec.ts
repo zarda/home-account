@@ -6,7 +6,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { CategoryBreakdownComponent } from './category-breakdown.component';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { provideAppCharts } from '../../../core/config/chart.config';
 import { SpendingChartComponent } from '../../dashboard/spending-chart/spending-chart.component';
@@ -15,6 +15,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import {
   accessibleName,
+  catalogTranslationStub,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -524,6 +525,60 @@ describe('CategoryBreakdownComponent', () => {
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
       expect(names).toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
+  });
+
+  describe("the empty state's sentence, in each catalog's words (real template)", () => {
+    async function emptyFor(locale: SupportedLocale, type: 'expense' | 'income'): Promise<string> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CategoryBreakdownComponent],
+        providers: [
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`
+            }
+          },
+          {
+            provide: TranslationService,
+            useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] }
+          },
+          provideNoMotion()
+        ]
+      })
+        .overrideComponent(CategoryBreakdownComponent, {
+          remove: { imports: [SpendingChartComponent] },
+          add: { imports: [SpendingChartStubComponent] }
+        })
+        .compileComponents();
+
+      const rendered = TestBed.createComponent(CategoryBreakdownComponent);
+      rendered.componentInstance.categories = mockCategories;
+      rendered.componentInstance.transactions = [];
+      rendered.componentInstance.selectedType.set(type);
+      rendered.detectChanges();
+      const sentence = (rendered.nativeElement as HTMLElement).querySelector('app-empty-state p');
+      return sentence?.textContent?.trim() ?? '';
+    }
+
+    const cases: readonly [SupportedLocale, 'expense' | 'income', string][] = [
+      ['en', 'expense', 'No expense transactions found for this period.'],
+      ['en', 'income', 'No income transactions found for this period.'],
+      ['ja', 'expense', 'この期間の支出取引はありません。'],
+      ['ja', 'income', 'この期間の収入取引はありません。'],
+      ['tc', 'expense', '此期間沒有支出交易。'],
+      ['tc', 'income', '此期間沒有收入交易。'],
+    ];
+
+    for (const [locale, type, words] of cases) {
+      it(`reads "${words}" for an empty ${type} side in ${locale}`, async () => {
+        expect(await emptyFor(locale, type)).toBe(words);
+      });
+    }
   });
 
   describe("a row's header at a phone's width (real template)", () => {
