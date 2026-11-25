@@ -486,6 +486,7 @@ app-transaction-row.row-selected::before,
 // Tag chips in the description cell, capped at three plus "+N"
 .cell-tags {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-left: 6px;
