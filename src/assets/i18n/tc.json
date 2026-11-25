@@ -1554,7 +1554,7 @@
     "categoryMemoryCleared": "已清除記住的分類",
     "tagMemoryTitle": "已記住的標籤",
     "tagMemoryHint": "匯入時保留或移除建議的標籤後，下次同一商家會沿用該選擇。",
-    "tagMemoryCount": "已記住的商家",
+    "tagMemoryCount": "已記住的商家數量",
     "tagMemoryClear": "全部忘記",
     "tagMemoryClearLabel": "將已記住的標籤全部忘記",
     "tagMemoryCleared": "已清除記住的標籤"
