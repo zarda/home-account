@@ -126,6 +126,21 @@ type EditField = keyof typeof EDITORS;
  */
 const EDITED_ON_CARD = { editedOnCard: true, importFailure: undefined } as const;
 
+/**
+ * Cancels the Enter a field on the card commits on, so no keypress follows
+ * it. The commit hands focus back to the trigger the field replaced
+ * (closeEdit), and a button presses itself on the keypress that follows
+ * Enter's keydown to whatever holds focus by then: an Enter left as it was
+ * opened the field it had just closed, or a second tag field after a tag.
+ * The transaction filters' save box cancels the Enter that saves for the
+ * same reason (onSaveLabelEnter). Each commit calls it past its composition
+ * guard, so an Enter that ends an IME composition is the IME's and stays as
+ * it is; the blur that also reaches a commit has nothing to cancel.
+ */
+function cancelCommittingEnter(event: Event): void {
+  if (event.type === 'keydown') event.preventDefault();
+}
+
 /** One datalist per card instance: two on a page must not answer to one id. */
 let vocabularyListSeq = 0;
 
@@ -1305,6 +1320,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     // carries. The amount takes it too: an IME left in Japanese mode composes
     // digits as well, and that Enter would end the edit mid-figure.
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const description = (event.target as HTMLInputElement).value.trim();
     this.closeEdit(row, event.type === 'keydown');
     // An emptied field is a reviewer starting over, not one asking for a row
@@ -1337,6 +1353,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitPlaceName(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const name = (event.target as HTMLInputElement).value.trim();
     this.closeEdit(row, event.type === 'keydown');
     if (name === (row.location?.name ?? '')) return;
@@ -1365,6 +1382,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitTag(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const tag = normalizeTag((event.target as HTMLInputElement).value);
     const tags = row.tags ?? [];
     this.closeEdit(row, event.type === 'keydown');
@@ -1424,6 +1442,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitAmount(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const parsed = parseAmountInput((event.target as HTMLInputElement).value);
     const amount = parsed === null ? null : roundToMinorUnit(parsed, row.currency);
     if (amount === null || amount === 0) {
@@ -1471,6 +1490,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitSplit(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     if (!(event.target as HTMLInputElement).value.trim()) {
       this.closeEdit(row, event.type === 'keydown');
       return;
