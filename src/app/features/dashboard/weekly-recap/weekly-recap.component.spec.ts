@@ -280,9 +280,9 @@ describe('WeeklyRecapComponent', () => {
     // number on the card could produce.
     expect(component.billsDueNet()).toBe(-120);
     expect(text('.recap-bills')).toContain('USD 120');
-    // The magnitude alone would still pass with the sign dropped — the '-'
-    // lives in a sibling span from [showSign].
-    expect(text('.recap-bills')).toContain('-');
+    expect(text('.recap-bills'))
+      .withContext("the sign [showSign] writes, which the magnitude alone would pass without")
+      .toContain('-');
   });
 
   it('marks a bills week that nets to income with a plus sign', () => {
