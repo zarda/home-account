@@ -251,6 +251,57 @@ describe('AuthService', () => {
     });
   });
 
+  describe('the preferences sync, when a language is chosen in the page before the profile holds it', () => {
+    const profile = (language: SupportedLocale): User => ({
+      id: 'user-1',
+      email: 'someone@example.com',
+      displayName: 'Someone',
+      createdAt: Timestamp.now(),
+      lastLoginAt: Timestamp.now(),
+      preferences: { ...DEFAULT_USER_PREFERENCES, language, theme: 'dark' },
+    });
+
+    /** Reads the locale before it decides, as TranslationService.syncFromDatabase does. */
+    function syncReadsTheLocale(): void {
+      translation.syncFromDatabase.and.callFake((locale: SupportedLocale) => {
+        if (locale !== translation.currentLocale()) translation.currentLocale.set(locale);
+      });
+    }
+
+    it('leaves the chosen language on screen until the profile is written', () => {
+      syncReadsTheLocale();
+      service.currentUser.set(profile('en'));
+      TestBed.tick();
+      expect(translation.syncFromDatabase).toHaveBeenCalledOnceWith('en');
+
+      translation.currentLocale.set('ja');
+      TestBed.tick();
+
+      expect(translation.currentLocale()).withContext('the language on screen').toBe('ja');
+      expect(translation.syncFromDatabase).withContext('the sync').toHaveBeenCalledTimes(1);
+    });
+
+    it('runs the theme and accessibility sync again only when the profile changes', () => {
+      syncReadsTheLocale();
+      const theme = TestBed.inject(ThemeService) as unknown as { init: jasmine.Spy };
+      const accessibility = TestBed.inject(AccessibilityService) as unknown as { init: jasmine.Spy };
+      service.currentUser.set(profile('en'));
+      TestBed.tick();
+
+      translation.currentLocale.set('ja');
+      TestBed.tick();
+      expect(theme.init).withContext('theme, after the language changed on screen').toHaveBeenCalledTimes(1);
+      expect(accessibility.init).withContext('accessibility, after the language changed on screen').toHaveBeenCalledTimes(1);
+
+      service.currentUser.set(profile('ja'));
+      TestBed.tick();
+      expect(translation.syncFromDatabase).withContext('the sync, after the profile was written').toHaveBeenCalledTimes(2);
+      expect(translation.currentLocale()).toBe('ja');
+      expect(theme.init).withContext('theme, after the profile was written').toHaveBeenCalledTimes(2);
+      expect(accessibility.init).withContext('accessibility, after the profile was written').toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('updateUserPreferences', () => {
     it('should throw when no authenticated user', async () => {
       await expectAsync(
