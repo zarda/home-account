@@ -31,6 +31,7 @@ import {
   paintedBackground,
   provideNoMotion,
   settleAnimations,
+  textLines,
   tokenValue,
   withTheme,
 } from '../../../../core/services/testing';
@@ -281,6 +282,13 @@ describe('ImportHistoryComponent', () => {
       expect(component.formatDate(mockTimestamp)).toBe('DAY-FROM-FORMATTER TIME-FROM-FORMATTER');
       expect(mockLocaleFormat.formatDate).toHaveBeenCalledOnceWith(mockTimestamp.toDate(), 'short');
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
+    });
+
+    it("builds the buttons' date from the header's own day and time, so a button names the record by the date its header shows", () => {
+      spyOn(component, 'formatDay').and.returnValue('HEADER-DAY');
+      spyOn(component, 'formatTimeOfDay').and.returnValue('HEADER-TIME');
+
+      expect(component.formatDate(mockTimestamp)).toBe('HEADER-DAY HEADER-TIME');
     });
   });
 
@@ -1564,6 +1572,122 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         expect(figureOf(tile)).withContext(`the figure of ${count}`).toBe(String(figures[count]));
       }
     });
+  });
+});
+
+describe("ImportHistoryComponent, a record's time of day in its header at a phone's width (real template)", () => {
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
+  let host: HTMLElement | undefined;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  const importedAt = new Date(2026, 10, 19, 11, 23);
+
+  /**
+   * The card's width on the narrowest phone and on a wide one: 320 and 430
+   * less the shell's 16px gutters and the page's own 16px under 640px. Karma's
+   * window is wider than 640, where the page pads 24px a side, so the host is
+   * the card and 48.
+   */
+  const CARD_ON_A_320_PHONE = 256;
+  const CARD_ON_A_430_PHONE = 398;
+  const PAGE_PADDING_IN_KARMA = 2 * 24;
+
+  const record: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => importedAt } as Timestamp,
+    source: 'image',
+    fileType: 'receipt_image',
+    fileName: 'IMG_2041.jpg',
+    fileSize: 2048,
+    transactionCount: 1,
+    successCount: 1,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+  };
+
+  /** The lines the words `words` of `element`'s text are laid out on, wherever its text nodes split. */
+  function linesOf(element: Element, words: string): number {
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+    const whole = nodes.map(node => node.data).join('');
+    const start = whole.indexOf(words);
+    expect(start).withContext(`"${whole}" holds "${words}"`).toBeGreaterThanOrEqual(0);
+    const at = (offset: number): [Text, number] => {
+      let passed = 0;
+      for (const node of nodes) {
+        if (offset <= passed + node.data.length) return [node, offset - passed];
+        passed += node.data.length;
+      }
+      return [nodes[nodes.length - 1], nodes[nodes.length - 1].data.length];
+    };
+    const range = document.createRange();
+    range.setStart(...at(start));
+    range.setEnd(...at(start + words.length));
+    const tops = new Set<number>();
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width > 0) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  }
+
+  beforeEach(async () => {
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  it('keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en', () => {
+    const fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    expect(time).withContext('en writes its period after the time').toMatch(/^11:23\sAM$/);
+    const subtitle = host.querySelector('mat-card-subtitle') as HTMLElement;
+    const card = host.querySelector('.history-item') as HTMLElement;
+    const wrapped: number[] = [];
+    const broken: number[] = [];
+    const overflowing: number[] = [];
+    for (let cardWidth = CARD_ON_A_320_PHONE; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
+      host.style.width = `${cardWidth + PAGE_PADDING_IN_KARMA}px`;
+      expect(card.getBoundingClientRect().width).withContext('the card takes the width set').toBeCloseTo(cardWidth, 0);
+      if (textLines(subtitle) > 1) wrapped.push(cardWidth);
+      if (linesOf(subtitle, time) > 1) broken.push(cardWidth);
+      if (subtitle.getBoundingClientRect().right > card.getBoundingClientRect().right + 1) overflowing.push(cardWidth);
+    }
+
+    expect(wrapped.length).withContext('the header wraps somewhere in the sweep, so the case reads a break').toBeGreaterThan(0);
+    expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
+    expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
   });
 });
 
