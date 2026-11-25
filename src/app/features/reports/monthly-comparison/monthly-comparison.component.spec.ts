@@ -16,11 +16,15 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  accessibleName,
+  axeOptions,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
   headingOutline,
+  runRefusingSkips,
   settleAnimations,
+  summarizeViolations,
   tokenValue,
   withScheme,
   withTheme,
@@ -777,6 +781,31 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     const balance = bodyRows()[0].querySelectorAll('td[mat-cell]')[3] as HTMLElement;
     expect(balance.textContent?.trim().startsWith('+')).toBeTrue();
     expect(balance.classList).toContain('positive');
+  });
+
+  it("lets the keys reach the table a phone scrolls sideways, as a region named by its card's title", async () => {
+    const host = el();
+    host.style.width = '287px';
+    document.body.appendChild(host);
+    try {
+      render(mockTransactionSet);
+      const scroller = host.querySelector('.table-container') as HTMLElement;
+
+      expect(scroller.scrollWidth)
+        .withContext('the 500px table runs past its container, so the container scrolls')
+        .toBeGreaterThan(scroller.clientWidth);
+      expect(scroller.tabIndex).withContext('a tab stop of its own, since nothing in the table takes focus').toBe(0);
+      expect(scroller.getAttribute('role')).withContext('role').toBe('region');
+      expect(accessibleName(scroller)).withContext("named by the table card's title").toBe('reports.monthlyDetails');
+
+      const results = await runRefusingSkips(scroller, {
+        ...axeOptions(),
+        runOnly: { type: 'rule', values: ['scrollable-region-focusable'] },
+      });
+      expect(summarizeViolations(results)).withContext('axe on the scroller').toEqual([]);
+    } finally {
+      host.remove();
+    }
   });
 
   it('draws the bars in the palette of the theme on screen, and redraws them when it flips', () => {
