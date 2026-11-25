@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -30,6 +42,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 
 /**
  * A failed receipt attempt's error line, a sentence per failure class.
@@ -178,6 +191,17 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The record a confirmed delete takes off the list, and its card's place
+   * among the cards, from the confirm until the list comes back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal(true);
@@ -189,6 +213,14 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
   private t(key: string, params?: Record<string, string | number>): string {
     return this.translationService.t(key, params);
+  }
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.importHistory().some(item => item.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
   }
 
   ngOnInit(): void {
@@ -415,6 +447,7 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(async (confirmed) => {
       if (confirmed) {
+        this.leaving.set({ id: item.id, index: this.importHistory().findIndex(listed => listed.id === item.id) });
         try {
           await this.importHistoryService.deleteImportHistory(item.id);
           const message = this.t('import.historyDeleted');
@@ -424,6 +457,22 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           this.notifications.error(message);
         }
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted record's card has left the list: to the
+   * Delete of the card now in its place, else of the card before it, else to
+   * the empty state's Start import. The confirm gives focus back to the
+   * card's own Delete, which leaves with the card and drops focus to the
+   * document; only then does it move, and focus the reader has put anywhere
+   * else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.history-list > :nth-child(${place}) .record-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 

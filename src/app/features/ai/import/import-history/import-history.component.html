@@ -180,6 +180,7 @@
             <button
               mat-button
               color="warn"
+              class="record-delete"
               (click)="deleteHistory(item)"
               [attr.aria-label]="'import.deleteFromHistory' | translate: { name: item.fileName, date: formatDate(item.importedAt) }"
             >
