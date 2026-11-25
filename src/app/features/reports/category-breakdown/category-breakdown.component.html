@@ -34,7 +34,7 @@
       icon="pie_chart"
       [headingLevel]="2"
       [title]="selectedType() === 'expense' ? ('reports.noExpenses' | translate) : ('reports.noIncome' | translate)"
-      [description]="translationService.t('reports.noTransactionsForPeriod', { type: selectedType() })"
+      [description]="(selectedType() === 'expense' ? 'reports.noExpenseTransactionsForPeriod' : 'reports.noIncomeTransactionsForPeriod') | translate"
     />
   } @else {
     <!-- Donut: the tab promised a pie chart but rendered none -->
