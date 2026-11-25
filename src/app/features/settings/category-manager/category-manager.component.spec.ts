@@ -632,6 +632,118 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(el().querySelector('.categories-list')).not.toBeNull();
   });
 
+  describe("moving a category by its row's menu, since the drag handle takes no focus and CDK's drag reads no key", () => {
+    const trigger = (index: number): HTMLButtonElement =>
+      rows()[index].querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement;
+
+    it("offers Move up and Move down in the first row's menu, Move up off at the top", () => {
+      setUp(mockCategoryList);
+
+      const panel = openMenu(0);
+      expect(menuItem(panel, 'common.moveUp')?.disabled).withContext('Move up').toBeTrue();
+      expect(menuItem(panel, 'common.moveDown')?.disabled).withContext('Move down').toBeFalse();
+    });
+
+    it("offers Move up and Move down in the last row's menu, Move down off at the bottom", () => {
+      setUp(mockCategoryList);
+
+      const panel = openMenu(1);
+      expect(menuItem(panel, 'common.moveUp')?.disabled).withContext('Move up').toBeFalse();
+      expect(menuItem(panel, 'common.moveDown')?.disabled).withContext('Move down').toBeTrue();
+    });
+
+    it('saves the order a drop of the first row one place down would save, by Move down', () => {
+      setUp(mockCategoryList);
+
+      menuItem(openMenu(0), 'common.moveDown')?.click();
+
+      expect(categories.reorderCategories).toHaveBeenCalledOnceWith(['cat2', 'cat1']);
+    });
+
+    it('saves the order a drop of the second row one place up would save, by Move up', () => {
+      setUp(mockCategoryList);
+
+      menuItem(openMenu(1), 'common.moveUp')?.click();
+
+      expect(categories.reorderCategories).toHaveBeenCalledOnceWith(['cat2', 'cat1']);
+    });
+
+    describe("the place a move is announced at, which neither the menu button's name nor the save's later notice says", () => {
+      const moved = {
+        en: 'Transportation moved to position 1 of 2',
+        ja: '「Transportation」を1番目に移動しました（全2件）',
+        tc: '已將Transportation移至第1位（共2項）',
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`says where Move up put the category among those shown as it is pressed, the save still open, in ${locale}`, () => {
+          const catalog = catalogTranslationStub(locale);
+          Object.assign(translation, catalog);
+          categories.reorderCategories.and.returnValue(new Promise<void>(() => undefined));
+          setUp(mockCategoryList);
+
+          menuItem(openMenu(1), catalog.t('common.moveUp'))?.click();
+
+          expect(TestBed.inject(AnnouncerService).announce).toHaveBeenCalledOnceWith(moved[locale], 'polite', 'replace');
+        });
+      }
+    });
+
+    /**
+     * Presses a row's Move item with the save held open, then has the store
+     * answer the swapped order, as a snapshot can before the write settles.
+     * The list re-renders the swap by moving the second row's element ahead of
+     * the first, and an element moved takes the focus in it to the page.
+     * Returns what settles the save.
+     */
+    function moveThenAnswer(label: string, from: number): () => void {
+      const list = new Subject<Category[]>();
+      let settle!: () => void;
+      categories.loadCategories.and.returnValue(list.asObservable());
+      categories.reorderCategories.and.returnValue(new Promise<void>(resolve => (settle = resolve)));
+      fixture = TestBed.createComponent(CategoryManagerComponent);
+      fixture.detectChanges();
+      list.next(mockCategoryList);
+      fixture.detectChanges();
+
+      trigger(from).focus();
+      const panel = openMenu(from);
+      tick();
+      menuItem(panel, label)?.click();
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).withContext('the closed menu hands focus to its button').toBe(trigger(from));
+
+      const [food, transport, ...rest] = mockCategoryList;
+      list.next([{ ...food, order: 2 }, { ...transport, order: 1 }, ...rest]);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(names()).toEqual(['Transportation', 'Food & Drinks']);
+      return settle;
+    }
+
+    it("hands focus to the moved category's menu button after Move up, whose row the list moves and so drops its focus, when the store answers the new order before the save settles", fakeAsync(() => {
+      const settle = moveThenAnswer('common.moveUp', 1);
+
+      expect(trigger(0).getAttribute('aria-label')).toContain('Transportation');
+      expect(document.activeElement).withContext("the moved row's menu button").toBe(trigger(0));
+
+      settle();
+      tick();
+    }));
+
+    it("keeps focus on the moved category's menu button after Move down, whose row the list leaves in place, when the store answers the new order before the save settles", fakeAsync(() => {
+      const settle = moveThenAnswer('common.moveDown', 0);
+
+      expect(trigger(1).getAttribute('aria-label')).toContain('Food & Drinks');
+      expect(document.activeElement).withContext("the moved row's menu button").toBe(trigger(1));
+
+      settle();
+      tick();
+    }));
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
