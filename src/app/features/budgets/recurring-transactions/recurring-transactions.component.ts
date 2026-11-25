@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 
@@ -23,6 +34,7 @@ import { AmountDisplayComponent } from '../../../shared/components/amount-displa
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 @Component({
   selector: 'app-recurring-transactions',
@@ -51,6 +63,17 @@ export class RecurringTransactionsComponent implements OnInit {
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: this.destroyRef,
+  };
+
+  /**
+   * The rule a confirmed delete takes off the grid, and its card's place
+   * among the cards, from the confirm until the rules come back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   private t(key: string, params?: Record<string, string | number>): string {
     return this.translationService.t(key, params);
@@ -59,6 +82,14 @@ export class RecurringTransactionsComponent implements OnInit {
   recurringTransactions = signal<RecurringTransaction[]>([]);
   categories = signal<Category[]>([]);
   isLoading = signal(true);
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.recurringTransactions().some(rule => rule.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
 
   ngOnInit(): void {
     this.loadData();
@@ -154,6 +185,8 @@ export class RecurringTransactionsComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
+        const index = this.recurringTransactions().findIndex(rule => rule.id === recurring.id);
+        this.leaving.set({ id: recurring.id, index });
         this.recurringService.deleteRecurring(recurring.id).then(() => {
           const message = this.t('settings.recurringDeleted');
           this.notifications.success(message);
@@ -161,6 +194,22 @@ export class RecurringTransactionsComponent implements OnInit {
           this.notifications.error(this.t('settings.recurringDeleteFailed'));
         });
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted rule's card has left the grid: to the menu
+   * button of the card now in its place, else of the card before it, else to
+   * the empty state's Add recurring. The confirm gives focus back to the
+   * card's own menu button, which leaves with the card and drops focus to the
+   * document; only then does it move, and focus the reader has put anywhere
+   * else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const menuOf = (place: number) => `.recurring-grid > :nth-child(${place}) .action-btn`;
+    focusWhenRendered(this.focus, [menuOf(index + 1), menuOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 
