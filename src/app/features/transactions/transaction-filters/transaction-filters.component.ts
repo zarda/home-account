@@ -324,11 +324,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   /**
    * Whether the search was run against anything narrower than the default view.
    *
-   * Deliberately not activeFilterCount(): that counts startDate and endDate as
-   * two separate filters, and every quick filter — including the "this month"
-   * one ngOnInit applies before the user touches anything — sets both. Reading
-   * it here would report has_filters for a plain visit and miss the
-   * distinction the event exists to draw.
+   * Deliberately not activeFilterCount(): that counts the date range, and every
+   * quick filter — including the "this month" one ngOnInit applies before the
+   * user touches anything — sets one. Reading it here would report has_filters
+   * for a plain visit and miss the distinction the event exists to draw.
    *
    * Reported only from recordSearch(), which runs on a committed, non-empty,
    * changed query — so this is one event per search the user meant, not one
@@ -534,12 +533,16 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     return '';
   };
 
+  /**
+   * How many filters are set, as the toggle's name and badge say it. A date
+   * range is one filter, its start and its end together, as the panel shows
+   * it and as every quick filter sets it.
+   */
   activeFilterCount(): number {
     let count = 0;
     if (this.filters.type) count++;
     if (this.filters.categoryId) count++;
-    if (this.filters.startDate) count++;
-    if (this.filters.endDate) count++;
+    if (this.filters.startDate || this.filters.endDate) count++;
     if (this.filters.searchQuery) count++;
     // typeof: a cleared number input holds null, which is not an active bound.
     if (typeof this.filters.minAmount === 'number') count++;
