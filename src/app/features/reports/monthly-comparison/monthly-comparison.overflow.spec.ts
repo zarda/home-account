@@ -76,13 +76,7 @@ describe('overflow guard: monthly-comparison grid tracks (#450)', () => {
     host?.remove();
   });
 
-  it('keeps the summary stats single-column at the Karma window', () => {
-    // #450's fix here sits entirely inside >=768px and >=1024px rules,
-    // neither of which this window reaches (see check-grid-tracks.mjs, the
-    // viewport-independent gate that actually proves those rules parse).
-    // Karma staying under 768px is what makes the unconditional base rule
-    // — one column — the rule this pins, not the >=768px override, which
-    // the CSSOM read below pins instead.
+  it('keeps the summary stats single-column at the Karma window, which reaches neither the >=768px rule nor the four-column width', () => {
     expect(window.innerWidth)
       .withContext('Karma window stays under 768px, so the base single-column rule is what renders here')
       .toBeLessThan(768);
@@ -90,13 +84,13 @@ describe('overflow guard: monthly-comparison grid tracks (#450)', () => {
     const grid = fixture.nativeElement.querySelector('.summary-stats') as HTMLElement;
     expect(grid).withContext('summary-stats rendered').not.toBeNull();
     expect(getComputedStyle(grid).gridTemplateColumns.split(' ').length)
-      .withContext('.summary-stats computed column count; pins the unconditional base rule (the >=768px/>=1024px rules are unreachable here)')
+      .withContext('.summary-stats computed column count; pins the unconditional base rule (the >=768px rule is unreachable here, the four-column one needs 1000px of the comparison)')
       .toBe(1);
   });
 
   /**
-   * `.summary-stats`'s two-column rule (the >=768px one — a separate
-   * four-column rule at >=1024px is out of scope here) lives entirely
+   * `.summary-stats`'s two-column rule (the >=768px one; the four-column
+   * rule follows the comparison's own width and is read as layout below) lives entirely
    * inside a media query Karma's window never reaches as rendered layout
    * (see above), so `getComputedStyle` cannot distinguish the fixed
    * declaration from the broken one it replaced. The declaration is still
@@ -117,5 +111,25 @@ describe('overflow guard: monthly-comparison grid tracks (#450)', () => {
     expect(summaryStatsRuleUnderMinWidth768())
       .withContext('.summary-stats >=768px grid-template-columns, read via CSSOM since Karma never renders this rule')
       .toBe('repeat(2, minmax(0px, 1fr))');
+  });
+
+  it("sets the four cards side by side by the tab's own width, which a 1024px window leaves too narrow for them", () => {
+    const grid = host.querySelector('.summary-stats') as HTMLElement;
+    const columnsAt = (width: number) => {
+      host.style.display = 'block';
+      host.style.width = `${width}px`;
+      return getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    };
+
+    expect(columnsAt(648))
+      .withContext("the grid's width beside the sidebar in a 1024px window, where four cards left each value 64px")
+      .toBeLessThan(4);
+    expect(columnsAt(1064)).withContext("the grid's width in a 1440px window").toBe(4);
+
+    const fourUnderAWindowQuery = styleRules()
+      .filter(({ media, rule }) => media !== null && rule.selectorText.includes('.summary-stats'))
+      .filter(({ rule }) => rule.style.gridTemplateColumns.startsWith('repeat(4'))
+      .map(({ media }) => media);
+    expect(fourUnderAWindowQuery).withContext('a four-column rule keyed on the window').toEqual([]);
   });
 });
