@@ -565,6 +565,22 @@ describe('RecurringTransactionsComponent', () => {
       expect(headingOutline(host)).withContext('the empty state').toEqual(['h2 settings.noRecurring']);
     });
 
+    it("heads each card by its rule's name, one level under the page's own heading, as a budget's and a goal's card are", () => {
+      const host = renderRules([mockRecurring[0], { ...mockRecurring[0], id: 'rec2', name: 'Gym Membership' }]);
+
+      expect(headingOutline(host)).toEqual(['h2 Monthly Rent', 'h2 Gym Membership']);
+    });
+
+    it("keeps the name's look as a heading: the base size at weight 500, with no margin of its own", () => {
+      const name = renderRules(mockRecurring).querySelector('.recurring-name') as HTMLElement;
+      expect(name).withContext("the rule's name").toBeTruthy();
+      const style = getComputedStyle(name);
+
+      expect(style.fontSize).withContext('size').toBe(tokenValue('--text-base', 'font-size'));
+      expect(style.fontWeight).withContext('weight').toBe('500');
+      expect([style.marginTop, style.marginBottom]).withContext('margins').toEqual(['0px', '0px']);
+    });
+
     it('shows the next date of a rule whose pointer reads', () => {
       expect(renderRules(mockRecurring).querySelector('.recurring-next')).toBeTruthy();
     });
