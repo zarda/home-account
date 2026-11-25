@@ -27,7 +27,7 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TranslationService } from '../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../core/services/testing';
+import { createTranslationStub, pressKey, provideNoMotion } from '../../core/services/testing';
 
 /** Query params the sibling rendering describe re-points between cases. */
 const queryParamsFor: { value: Record<string, string> } = { value: {} };
@@ -707,6 +707,51 @@ describe('ReportsComponent, through its own template', () => {
 
       expect(activeTab()).toBe(forecast);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('a tab link that arrives while focus is on a tab moves focus to the tab it opens, so Enter and the arrows start from there', async () => {
+      render();
+      await choose(forecast);
+      tabHeaders()[forecast].focus();
+      expect(document.activeElement).withContext('precondition: focus on the Forecast tab').toBe(tabHeaders()[forecast]);
+
+      await follow('insights');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(insights);
+      expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[insights]);
+      expect(tabHeaders()[insights].getAttribute('tabindex')).withContext("the strip's tab stop").toBe('0');
+
+      const focused = tabHeaders().indexOf(document.activeElement as HTMLElement);
+      expect(focused).withContext('focus on one of the tabs after the link').toBeGreaterThan(0);
+      async function press(key: () => void): Promise<void> {
+        key();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('Enter on the focused tab leaves it chosen').toBe(focused);
+
+      await press(() => document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: 37, bubbles: true, cancelable: true })));
+      expect(document.activeElement).withContext('focus after ArrowLeft from the focused tab').toBe(tabHeaders()[focused - 1]);
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('the tab Enter chose, the one before the focused tab').toBe(focused - 1);
+    });
+
+    it('a tab link moves no focus that was outside the strip', async () => {
+      render();
+      await choose(forecast);
+      const exportButton = el().querySelector('.export-btn') as HTMLButtonElement;
+      exportButton.focus();
+      expect(document.activeElement).withContext('precondition: focus on Export, outside the strip').toBe(exportButton);
+
+      await follow('insights');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(insights);
+      expect(document.activeElement).withContext('focus after the link').toBe(exportButton);
     });
   });
 
