@@ -12,16 +12,21 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of, throwError } from 'rxjs';
 import { BUDGET_TABS, BudgetsComponent } from './budgets.component';
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { CurrencyService } from '../../core/services/currency.service';
+import { AuthService } from '../../core/services/auth.service';
+import { provideAppDialogs } from '../../core/config/dialog.config';
 import { BudgetFormComponent } from './budget-form/budget-form.component';
+import { BudgetOverviewComponent } from './budget-overview/budget-overview.component';
 import { Budget } from '../../models';
 import {
   channels,
+  closeEveryDialog,
   computedAs,
   createBudget,
   createCategory,
@@ -29,6 +34,7 @@ import {
   headingOutline,
   paintedBackground,
   paintedColor,
+  pressMenuEntry,
   provideNoMotion,
   ratio,
   settleAnimations,
@@ -507,5 +513,157 @@ describe('BudgetsComponent, through its own template', () => {
     const group = el().querySelector('mat-tab-group') as HTMLElement;
     expect(group.style.getPropertyValue('--mat-tab-header-animation-duration').trim())
       .toBe(component.tabAnimationDuration());
+  });
+});
+
+describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app's own confirm, takes its card and the menu button focus went back to off the page (real template)", () => {
+  let fixture: ComponentFixture<BudgetsComponent>;
+  let budgets: ReturnType<typeof signal<Budget[]>>;
+  let deleteBudget: jasmine.Spy;
+
+  const books = createBudget({ id: 'books', name: 'Books' });
+  const coffee = createBudget({ id: 'coffee', name: 'Coffee' });
+  const travel = createBudget({ id: 'travel', name: 'Travel' });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these budgets listed, its overview and cards drawn. */
+  function render(list: Budget[]): void {
+    budgets.set(list);
+    fixture = TestBed.createComponent(BudgetsComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The menu button of the card that names `name`. */
+  function menuButtonOf(name: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('app-budget-progress-card'))
+      .find(each => each.querySelector('.budget-name')?.textContent?.trim() === name);
+    expect(card).withContext(`the card of ${name}`).toBeDefined();
+    return card!.querySelector<HTMLElement>('.menu-btn')!;
+  }
+
+  /**
+   * Chooses Delete from the menu of the card that names `name` and presses
+   * the confirm's Delete. The confirm gives focus back to that card's menu
+   * button, past the closed menu, while the card is still listed.
+   */
+  async function confirmDeleteOf(name: string, id: string): Promise<void> {
+    const trigger = menuButtonOf(name);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteBudget).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's menu button while its card is listed")
+      .toBe(trigger);
+  }
+
+  /** The budgets' listener answers with those left, as Firestore's does at once for a delete made here. */
+  function answer(left: Budget[]): void {
+    budgets.set(left);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  beforeEach(async () => {
+    budgets = signal<Budget[]>([]);
+    deleteBudget = jasmine.createSpy('deleteBudget').and.resolveTo(undefined);
+
+    await TestBed.configureTestingModule({
+      imports: [BudgetsComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({}) },
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+        {
+          provide: BudgetService,
+          useValue: { budgets, getBudgets: jasmine.createSpy('getBudgets').and.returnValue(of([])), deleteBudget },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            categories: signal([createCategory({ id: 'food' })]),
+            loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
+          },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CurrencyService, useValue: { formatCurrency: (amount: number, code: string) => `${code} ${amount}` } },
+        { provide: AuthService, useValue: { currentUser: () => ({ preferences: { baseCurrency: 'USD' } }) } },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(BudgetsComponent, {
+        set: {
+          imports: [
+            PageHeaderComponent,
+            CommonModule,
+            MatButtonModule,
+            MatIconModule,
+            MatTabsModule,
+            TabStripScrollDirective,
+            BudgetOverviewComponent,
+            LoadingSpinnerComponent,
+            EmptyStateComponent,
+            TranslatePipe,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the card now in its place', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    answer([books, travel]);
+
+    expect(document.activeElement).withContext("the menu button of Travel's card").toBe(menuButtonOf('Travel'));
+  });
+
+  it('hands focus to the menu button of the card before it when the last card goes', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Travel', 'travel');
+    answer([books, coffee]);
+
+    expect(document.activeElement).withContext("the menu button of Coffee's card").toBe(menuButtonOf('Coffee'));
+  });
+
+  it("hands focus to the empty state's Create Budget when the only card goes", async () => {
+    render([coffee]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    answer([]);
+
+    const create = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(create?.textContent).withContext("the empty state's button").toContain('budget.createBudget');
+    expect(document.activeElement).withContext("the empty state's Create Budget").toBe(create);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    const add = el().querySelector<HTMLElement>('.tab-header button')!;
+    add.focus();
+    answer([books, travel]);
+
+    expect(document.activeElement).withContext('Add Budget, where the reader put focus').toBe(add);
   });
 });
