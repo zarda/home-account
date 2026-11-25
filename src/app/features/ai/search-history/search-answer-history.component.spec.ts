@@ -19,12 +19,14 @@ import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { createCategory } from '../../../core/services/testing/test-data';
 import {
   accessibleName,
+  afterTwoFrames,
   catalogTranslator,
   expectIndicatorInEveryPalette,
   headingOutline,
   holdsShownWords,
   paintedBackground,
   paintedColor,
+  pressKey,
   ratio,
   tokenValue,
   withTheme,
@@ -334,6 +336,42 @@ describe('SearchAnswerHistoryComponent', () => {
 
     expect(notifications.error).toHaveBeenCalledWith('aiSearch.historyRefreshFailed');
     expect(notifications.success).not.toHaveBeenCalled();
+  });
+
+  it('keeps focus on Refresh pressed by Enter while the answer refreshes and once it is updated, the button held and saying so', async () => {
+    storedAnswers.set([rec('a-1', 2_000)]);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.history-open') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const fresh = { operation: 'sum' as const, value: 500, currency: 'USD', transactionCount: 21, scope: {} };
+    let finish!: (answer: typeof fresh) => void;
+    nlSearch.replayAggregate.and.returnValue(new Promise(resolve => { finish = resolve; }));
+    const refresh = () => fixture.nativeElement.querySelector('.history-refresh') as HTMLButtonElement;
+    const pressed = refresh();
+    pressed.focus();
+    expect(document.activeElement).withContext('Refresh has focus before the press').toBe(pressed);
+
+    pressKey(pressed, 'Enter');
+    fixture.detectChanges();
+    await afterTwoFrames();
+
+    expect(fixture.componentInstance.isRefreshing()).withContext('the answer is refreshing').toBeTrue();
+    expect(document.activeElement).withContext('focus while the answer refreshes').toBe(pressed);
+    expect(pressed.getAttribute('aria-disabled')).withContext('Refresh says it is held').toBe('true');
+
+    pressKey(pressed, 'Enter');
+    expect(nlSearch.replayAggregate).withContext('a second Enter while held starts nothing').toHaveBeenCalledTimes(1);
+
+    finish(fresh);
+    await fixture.whenStable();
+    storedAnswers.set([rec('a-1', 3_000, { value: 500, transactionCount: 21 })]);
+    fixture.detectChanges();
+    await afterTwoFrames();
+
+    expect(notifications.success).withContext('Answer updated').toHaveBeenCalledWith('aiSearch.historyRefreshed');
+    expect(refresh()).withContext('the same Refresh stands under the updated answer').toBe(pressed);
+    expect(document.activeElement).withContext('focus once the answer is updated').toBe(pressed);
+    expect(pressed.getAttribute('aria-disabled')).withContext('Refresh is free again').toBeNull();
   });
 
   it('deleting a record asks for confirmation first', async () => {
