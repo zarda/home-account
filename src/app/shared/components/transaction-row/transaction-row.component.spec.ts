@@ -8,6 +8,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { Transaction, Category, User } from '../../../models';
 import {
   accessibleName,
+  afterTwoFrames,
   catalogTranslationStub,
   catalogTranslator,
   createTransaction,
@@ -20,6 +21,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  runAxe,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -1135,4 +1137,145 @@ describe("TransactionRowComponent's swipe drawer, in three languages", () => {
       });
     });
   }
+});
+
+describe("TransactionRowComponent's category strip, which the keys reach where it scrolls (real template)", () => {
+  let fixture: ComponentFixture<TransactionRowComponent>;
+  let host: HTMLElement;
+  let translation: ReturnType<typeof createTranslationStub>;
+
+  /** The face the cases measure in, since Karma serves none of the app's fonts; the Linux runner's DejaVu Sans matches Verdana. */
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+  /** A phone's row on the transactions list: a 375px window, its card and the row's padding taken off. */
+  const PHONE_ROW_PX = 343;
+
+  const categories = new Map<string, Category>([
+    ['food', createCategory({ id: 'food', name: 'Groceries', icon: 'shopping_cart', color: '#ff5722' })],
+  ]);
+
+  const strip = () => host.querySelector<HTMLElement>('.row-category')!;
+
+  /** Renders `overrides`' transaction in a `width` px host and lets the row's render hooks run. */
+  function render(width: number, overrides: Partial<Transaction>): void {
+    host.style.width = `${width}px`;
+    fixture.componentRef.setInput(
+      'transaction',
+      createTransaction({ id: 'tx-1', categoryId: 'food', description: 'Weekly grocery run', ...overrides })
+    );
+    fixture.componentRef.setInput('categories', categories);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  const withPlaceAndTags: Partial<Transaction> = {
+    location: { name: 'Ferry Building Marketplace, One Ferry Building, San Francisco' },
+    tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable'],
+  };
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+    translation = createTranslationStub();
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionRowComponent],
+      providers: [
+        { provide: CurrencyService, useValue: currency },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal(createUser({ preferences: { baseCurrency: 'USD' } as User['preferences'] })) },
+        },
+        { provide: TranslationService, useValue: translation },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionRowComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = FACE;
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => host?.remove());
+
+  it(`makes a strip that runs past a phone's ${PHONE_ROW_PX}px row a Tab stop, a group named for its transaction`, async () => {
+    render(PHONE_ROW_PX, withPlaceAndTags);
+    expect(strip().scrollWidth).withContext("the strip's content, px, past its width").toBeGreaterThan(strip().clientWidth);
+
+    expect(strip().getAttribute('tabindex')).withContext("the strip's tabindex").toBe('0');
+    expect(strip().getAttribute('role')).withContext("the strip's role").toBe('group');
+    expect(accessibleName(strip()))
+      .withContext("the strip's name")
+      .toBe('transactions.rowDetailsFor:{"description":"Weekly grocery run"}');
+    const results = await runAxe(host);
+    expect(results.violations.filter(rule => rule.id === 'scrollable-region-focusable').map(rule => rule.nodes.length))
+      .withContext("axe's scrollable-region-focusable over the row")
+      .toEqual([]);
+  });
+
+  it("makes a read-only row's strip that scrolls a Tab stop too, a scroller being no control the row would answer", () => {
+    fixture.componentRef.setInput('interactive', false);
+    render(PHONE_ROW_PX, withPlaceAndTags);
+
+    expect(strip().getAttribute('tabindex')).withContext("the read-only row's strip").toBe('0');
+    expect(host.querySelector('button, a')).withContext('a button or a link in the read-only row').toBeNull();
+  });
+
+  it('leaves a strip that shows all it holds out of the Tab order, and unnamed', () => {
+    render(PHONE_ROW_PX, {});
+    expect(strip().scrollWidth).withContext("the strip's content, px, inside its width").toBeLessThanOrEqual(strip().clientWidth);
+
+    expect(strip().hasAttribute('tabindex')).withContext('a tabindex on the strip').toBeFalse();
+    expect(strip().hasAttribute('aria-label')).withContext('a name on the strip').toBeFalse();
+  });
+
+  it('takes the strip into the Tab order once its row narrows past its chips, and out again once it widens', async () => {
+    render(1200, withPlaceAndTags);
+    expect(strip().hasAttribute('tabindex')).withContext('in a 1200px row, where every chip shows').toBeFalse();
+
+    host.style.width = `${PHONE_ROW_PX}px`;
+    await afterTwoFrames();
+    fixture.detectChanges();
+    expect(strip().getAttribute('tabindex')).withContext(`once the row is ${PHONE_ROW_PX}px`).toBe('0');
+
+    host.style.width = '1200px';
+    await afterTwoFrames();
+    fixture.detectChanges();
+    expect(strip().hasAttribute('tabindex')).withContext('once the row is 1200px again').toBeFalse();
+  });
+
+  it('takes the strip into the Tab order once its transaction gains chips past its width', () => {
+    render(PHONE_ROW_PX, {});
+    expect(strip().hasAttribute('tabindex')).withContext('the category alone').toBeFalse();
+
+    render(PHONE_ROW_PX, withPlaceAndTags);
+    expect(strip().getAttribute('tabindex')).withContext('with a place and five tags').toBe('0');
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`names a strip that scrolls in the catalog's words, in ${locale}`, () => {
+      Object.assign(translation, catalogTranslationStub(locale));
+      render(PHONE_ROW_PX, withPlaceAndTags);
+      expect(accessibleName(strip()))
+        .withContext("the strip's name")
+        .toBe(catalogTranslator(locale, { strict: true })('transactions.rowDetailsFor', { description: 'Weekly grocery run' }));
+    });
+  }
+
+  it("draws the app's focus indicator round a focused strip, inside the row's clipped box", () => {
+    render(PHONE_ROW_PX, withPlaceAndTags);
+    strip().focus();
+    expect(document.activeElement).withContext('focus, on the strip').toBe(strip());
+
+    const style = getComputedStyle(strip());
+    expect(style.outlineStyle).withContext("the focused strip's outline").toBe('solid');
+    const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = strip().getBoundingClientRect();
+    const row = host.querySelector('.transaction-row')!.getBoundingClientRect();
+    expect([box.left - reach >= row.left, box.right + reach <= row.right, box.top - reach >= row.top, box.bottom + reach <= row.bottom])
+      .withContext("the outline's four edges inside the row, which clips")
+      .toEqual([true, true, true, true]);
+  });
 });
