@@ -56,6 +56,7 @@ import {
   ratio,
   runAxe,
   settleAnimations,
+  styleRules,
   summarizeViolations,
   textLines,
   tokenValue,
@@ -2417,6 +2418,104 @@ describe('TransactionListComponent desktop table width floor', () => {
     it('keeps three- and four-digit dates on one line at the Extra large font scale', () => {
       expectOneLineEach(renderDates(['10月1日', '10月11日'], 1.3), 1.3);
     });
+  });
+});
+
+describe('TransactionListComponent the row a save lands on, marked still where motion is reduced', () => {
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+
+  const txns: Transaction[] = [
+    createTransaction({ id: 'a', amount: 30, description: 'Banana' }),
+    createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
+  ];
+
+  async function render(desktop: boolean): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: createMockWindowSource() },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: desktop, breakpoints: {} }) } },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}`, amountInBase: (t: { amount: number }) => t.amount },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: { formatDate: () => 'date', formatRelativeDate: () => 'rel' } },
+        {
+          provide: CategoryHelperService,
+          useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
+        },
+        { provide: TranslationService, useValue: { t: (k: string) => k } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('transactions', txns);
+    fixture.detectChanges();
+  }
+
+  /** Marks row `id` as the one a save landed on, as the list does once it has scrolled to it, and lets its flash run out. */
+  function landOn(id: string | null): HTMLElement | null {
+    fixture.componentInstance.highlightedId.set(id);
+    fixture.detectChanges();
+    settleAnimations(document);
+    return host.querySelector<HTMLElement>('[data-tx-id="a"]');
+  }
+
+  /** The background of row b, which no save lands on in these cases. */
+  const unmarked = (): string => getComputedStyle(host.querySelector('[data-tx-id="b"]')!).backgroundColor;
+
+  afterEach(() => {
+    document.documentElement.classList.remove('reduced-motion');
+    host?.remove();
+  });
+
+  for (const [view, desktop] of [['phone', false], ['desktop', true]] as const) {
+    it(`keeps the ${view} row a save lands on in --surface-muted while it is marked, under the in-app reduced motion, and lets it go with the mark`, async () => {
+      await render(desktop);
+      document.documentElement.classList.add('reduced-motion');
+
+      const row = landOn('a');
+      expect(row?.classList.contains('row-highlight')).withContext('the row the save landed on, marked').toBeTrue();
+      expectToken(row, '--surface-muted', `the ${view} row, its flash collapsed to a frame`, 'background-color');
+
+      landOn(null);
+      expect(row ? getComputedStyle(row).backgroundColor : null)
+        .withContext(`the ${view} row once the mark is let go, against a row never marked`)
+        .toBe(unmarked());
+    });
+
+    it(`flashes the ${view} row for two seconds where motion is not reduced, and holds no mark past the flash`, async () => {
+      await render(desktop);
+      fixture.componentInstance.highlightedId.set('a');
+      fixture.detectChanges();
+      const row = host.querySelector<HTMLElement>('[data-tx-id="a"]');
+      const flash = row?.getAnimations().find(animation => /(^|_)row-flash$/.test((animation as CSSAnimation).animationName));
+      expect(flash?.effect?.getComputedTiming().duration).withContext('the flash, ms').toBe(2000);
+
+      settleAnimations(document);
+      expect(row ? getComputedStyle(row).backgroundColor : null)
+        .withContext(`the ${view} row once its flash has run, against a row never marked`)
+        .toBe(unmarked());
+    });
+  }
+
+  it("keeps the mark still under the system's reduced motion too, as the stylesheet's own query says", async () => {
+    await render(false);
+    const still = styleRules().filter(
+      ({ media, rule }) =>
+        media?.includes('prefers-reduced-motion: reduce') &&
+        /\.row-highlight\[_ngcontent-[^\]]+\]/.test(rule.selectorText) &&
+        rule.style.backgroundColor === 'var(--surface-muted)'
+    );
+    expect(still.length).withContext("the list's still mark under prefers-reduced-motion").toBe(1);
   });
 });
 
