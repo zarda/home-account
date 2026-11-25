@@ -1673,6 +1673,8 @@
     "wrongPin": "PIN 碼不正確",
     "tooManyAttempts": "嘗試次數過多。登出即可清除此裝置的 PIN 碼。",
     "tryAgainIn": "{{seconds}} 秒後可再試",
+    "tryAgainInAnnounced": "{{seconds}} 秒後可再試。",
+    "tryAgainInOneSecondAnnounced": "1 秒後可再試。",
     "signOut": "改為登出",
     "settingsTitle": "應用程式鎖定",
     "settingsDescription": "在此裝置開啟應用程式時要求輸入 PIN 碼。",

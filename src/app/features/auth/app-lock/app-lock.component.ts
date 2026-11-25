@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
+import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AppLockService } from '../../../core/services/app-lock.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
@@ -39,6 +40,7 @@ export class AppLockComponent implements OnInit, OnDestroy {
   private biometric = inject(BiometricAuthService);
   private translation = inject(TranslationService);
   private router = inject(Router);
+  private announcer = inject(AnnouncerService);
 
   readonly pinLength = PIN_LENGTH;
 
@@ -81,9 +83,30 @@ export class AppLockComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     // Drives the "try again in Ns" copy while the backoff runs.
-    this.countdown = setInterval(() => {
-      this.blockedSeconds.set(Math.ceil(this.appLock.blockedForMs() / 1000));
-    }, 250);
+    this.countdown = setInterval(() => this.followBackoff(), 250);
+  }
+
+  /**
+   * Reads what is left of the backoff into the line that counts it down. The wait is said once, as
+   * it begins, through the announcer: the line is no live region, since one rewritten each second
+   * would be read out each second of the wait.
+   */
+  private followBackoff(): void {
+    const seconds = Math.ceil(this.appLock.blockedForMs() / 1000);
+    if (seconds > 0 && !this.isBlocked()) {
+      this.announcer.announce(this.saidWait(seconds), 'polite');
+    }
+    this.blockedSeconds.set(seconds);
+  }
+
+  /**
+   * The wait as it is said: its unit in words, since a speech engine reads en's shown "10s" as a
+   * plural number, and in the singular for the one second a screen opened late in a wait can meet.
+   */
+  private saidWait(seconds: number): string {
+    return seconds === 1
+      ? this.t('appLock.tryAgainInOneSecondAnnounced')
+      : this.t('appLock.tryAgainInAnnounced', { seconds });
   }
 
   ngOnDestroy(): void {

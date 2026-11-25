@@ -1811,6 +1811,8 @@
     "wrongPin": "Incorrect PIN",
     "tooManyAttempts": "Too many incorrect attempts. Sign out to clear the PIN on this device.",
     "tryAgainIn": "Try again in {{seconds}}s",
+    "tryAgainInAnnounced": "You can try again in {{seconds}} seconds.",
+    "tryAgainInOneSecondAnnounced": "You can try again in 1 second.",
     "signOut": "Sign out instead",
     "settingsTitle": "App Lock",
     "settingsDescription": "Require a PIN to open the app on this device.",
