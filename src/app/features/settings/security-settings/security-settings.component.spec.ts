@@ -233,6 +233,91 @@ describe('SecuritySettingsComponent', () => {
     });
   });
 
+  describe('focus as the PIN form opens and shuts, the button that did it leaving with its branch', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const button = (label: string): HTMLButtonElement =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        (b.textContent ?? '').trim() === label
+      ) as HTMLButtonElement;
+    const field = (name: 'newPin' | 'confirmPin'): HTMLInputElement =>
+      root().querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+    async function press(label: string): Promise<void> {
+      const target = button(label);
+      expect(target).withContext(label).toBeTruthy();
+      target.focus();
+      target.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    function type(name: 'newPin' | 'confirmPin', value: string): void {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('lands in New PIN when Change PIN opens the form', async () => {
+      await press('appLock.changePin');
+
+      expect(document.activeElement).toBe(field('newPin'));
+    });
+
+    it('lands in New PIN when Set a PIN opens the form on a device with no PIN', async () => {
+      method.set('none');
+      fixture.detectChanges();
+
+      await press('appLock.setPin');
+
+      expect(document.activeElement).toBe(field('newPin'));
+    });
+
+    it('goes back to Change PIN when Cancel shuts the form', async () => {
+      await press('appLock.changePin');
+      await press('common.cancel');
+
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    it('goes back to Change PIN when Save PIN has saved and shut the form', async () => {
+      await press('appLock.changePin');
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      await press('appLock.savePin');
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    it('goes to Set a PIN when Remove PIN has taken itself away with the PIN', async () => {
+      await press('appLock.removePin');
+
+      expect(button('appLock.removePin')).withContext('Remove PIN').toBeUndefined();
+      expect(document.activeElement).toBe(button('appLock.setPin'));
+    });
+
+    it('leaves focus on the switch when turning the lock on opens the form, as a change of setting moves nothing', async () => {
+      isEnabled.set(false);
+      method.set('none');
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      fixture = TestBed.createComponent(SecuritySettingsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const toggle = root().querySelector('mat-slide-toggle:not(.biometric-toggle) button[role="switch"]') as HTMLButtonElement;
+
+      toggle.focus();
+      toggle.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(field('newPin')).withContext('the form the switch opened').toBeTruthy();
+      expect(document.activeElement).toBe(toggle);
+    });
+  });
+
   /**
    * Material hands a toggle's aria-labelledby to its role="switch" button in
    * place of its own label, which holds the words shown beside the switch.
