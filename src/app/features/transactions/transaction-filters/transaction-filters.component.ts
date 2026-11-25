@@ -373,6 +373,21 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.flushSearch();
   }
 
+  /**
+   * A press on the search pill's padding or on its glyph focuses the search
+   * box: the pill is what a reader sees as the box, and only the box takes
+   * focus of itself. The press's own focus move, to the page, is held back,
+   * so a box that has focus keeps it and its suggestions stay open. A press
+   * on the box itself, a button or the suggestions is theirs.
+   */
+  onSearchPillPress(event: MouseEvent): void {
+    const pill = event.currentTarget as HTMLElement;
+    const target = event.target as Element | null;
+    if (event.button !== 0 || (target !== pill && !target?.closest('.search-icon'))) return;
+    event.preventDefault();
+    pill.querySelector<HTMLInputElement>('.search-input')?.focus();
+  }
+
   onSearchEscape(): void {
     this.searchFocused.set(false);
   }

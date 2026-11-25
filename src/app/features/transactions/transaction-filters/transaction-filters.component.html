@@ -111,7 +111,7 @@
   @if (expanded()) {
     <div class="filter-panel">
       <!-- Search -->
-      <div class="search-wrapper" (focusout)="onSearchAreaFocusout($event)">
+      <div class="search-wrapper" (focusout)="onSearchAreaFocusout($event)" (mousedown)="onSearchPillPress($event)">
         <mat-icon class="search-icon">search</mat-icon>
         <!-- Named in the hint's own words: a placeholder is no name, and it
              goes as soon as the box holds a query. -->
