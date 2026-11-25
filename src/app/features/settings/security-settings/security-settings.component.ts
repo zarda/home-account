@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -18,6 +18,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { APP_LOCK_TIMEOUT_MINUTES, effectiveAppLockTimeoutMinutes } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 @Component({
   selector: 'app-security-settings',
@@ -43,6 +44,11 @@ export class SecuritySettingsComponent {
   private biometric = inject(BiometricAuthService);
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   readonly pinLength = PIN_LENGTH;
   readonly timeoutOptions = APP_LOCK_TIMEOUT_MINUTES;
@@ -89,16 +95,34 @@ export class SecuritySettingsComponent {
     return isValidPin(this.newPin) && this.newPin === this.confirmPin;
   }
 
+  /**
+   * Set a PIN or Change PIN: the form takes the button's place, so focus goes
+   * to New PIN, its first field.
+   */
   startPinSetup(): void {
-    this.newPin = '';
-    this.confirmPin = '';
-    this.isSettingPin.set(true);
+    this.openPinForm();
+    focusWhenRendered(this.focus, 'input[name="newPin"]');
   }
 
+  /**
+   * Cancel, or a saved PIN: the form goes, and focus goes back to the button
+   * that opens it again.
+   */
   cancelPinSetup(): void {
     this.newPin = '';
     this.confirmPin = '';
     this.isSettingPin.set(false);
+    focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
+  }
+
+  /**
+   * Turning the lock on with no PIN opens the form too, and leaves focus on
+   * the switch: a changed setting moves no focus.
+   */
+  private openPinForm(): void {
+    this.newPin = '';
+    this.confirmPin = '';
+    this.isSettingPin.set(true);
   }
 
   async savePin(): Promise<void> {
@@ -112,8 +136,10 @@ export class SecuritySettingsComponent {
     }
   }
 
+  /** Remove PIN goes with the PIN it removes, so focus goes to Set a PIN beside it. */
   async removePin(): Promise<void> {
     this.appLock.clearCredential();
+    focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
       // A lock with no credential protects nothing; turn the setting off with it.
       this.enabled.set(false);
@@ -126,7 +152,7 @@ export class SecuritySettingsComponent {
     this.enabled.set(enabled);
     await this.persist({ enableAppLock: enabled });
     if (enabled && !this.hasCredential()) {
-      this.startPinSetup();
+      this.openPinForm();
     }
   }
 
