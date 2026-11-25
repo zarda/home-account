@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -96,6 +96,11 @@ export class ReportsComponent implements OnInit, OnDestroy {
   /** The strip, once the page is past its loading gate. */
   private tabStrip = viewChild(MatTabGroup);
 
+  /** The strip's own element, to tell whether focus is on one of its tabs. */
+  private tabStripElement = viewChild(MatTabGroup, { read: ElementRef<HTMLElement> });
+
+  private document = inject(DOCUMENT);
+
   // 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch).
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
@@ -152,13 +157,28 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * last link named, so the binding alone would write nothing. A moved strip
    * emits `selectedTabChange`, so the tab is reported as a chosen one is,
    * once. The stripped URL comes back through here and does nothing.
+   *
+   * Focus on one of the strip's tabs goes to the tab the link opens, so the
+   * focus indicator, Enter and the arrow keys start where the strip now is.
+   * Left where it was, focus would stay on the old tab while the strip's
+   * keys moved on: the strip's render moves its key manager to the opened
+   * tab without moving focus, so Enter on the old tab chooses nothing and
+   * the arrow keys move from the opened tab, not from the one that shows
+   * focus. Focus moves before that render, because once the key manager is
+   * on the opened tab `focusTab` finds it there and moves nothing. Focus
+   * outside the strip is not moved; focus inside the panel the link leaves
+   * goes with that panel's content, which the strip takes out of the page
+   * when the move ends.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
     const index = tabIndexFromParam(params.get('tab'), REPORT_TABS);
     this.selectedTabIndex = index;
     const strip = this.tabStrip();
-    if (strip) strip.selectedIndex = index;
+    if (strip) {
+      strip.selectedIndex = index;
+      if (this.focusIsOnATab()) strip.focusTab(index);
+    }
     this.cdr.markForCheck();
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -166,6 +186,12 @@ export class ReportsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
+  private focusIsOnATab(): boolean {
+    const tab = this.document.activeElement?.closest('[role="tab"]');
+    return !!tab && tab.closest('mat-tab-group') === this.tabStripElement()?.nativeElement;
   }
 
   // Base-currency value: write-time snapshot first (deterministic), live
