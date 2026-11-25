@@ -12,6 +12,13 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { SecurityEvent } from '../../../models';
 import { accessibleName, headingOutline, tokenValue } from '../../../core/services/testing';
 
+/** The clock the cases read: the day after the fixture's sign-in, so that sign-in is the Yesterday the date service is stubbed to say. */
+const NOW = new Date('2026-07-21T12:00:00Z');
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const WEEK = 7 * DAY;
+
 describe('SecurityActivityComponent', () => {
   let component: SecurityActivityComponent;
   let fixture: ComponentFixture<SecurityActivityComponent>;
@@ -47,7 +54,12 @@ describe('SecurityActivityComponent', () => {
     component = fixture.componentInstance;
   }
 
+  const back = (ms: number): SecurityEvent => event({ occurredAt: Timestamp.fromDate(new Date(NOW.getTime() - ms)) });
+
   beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(NOW);
+
     mockSecurityLog = jasmine.createSpyObj('SecurityLogService', ['watchRecent']);
     mockSecurityLog.watchRecent.and.returnValue(of([]));
 
@@ -68,6 +80,8 @@ describe('SecurityActivityComponent', () => {
         params ? `${key}:${params['date']}:${params['time']}` : key
     );
   });
+
+  afterEach(() => jasmine.clock().uninstall());
 
   it('creates', async () => {
     await setup();
@@ -133,8 +147,17 @@ describe('SecurityActivityComponent', () => {
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(occurred.occurredAt);
     });
 
-    it('exposes the absolute date for the tooltip', () => {
+    it('gives the absolute date the row shows', () => {
       expect(component.absoluteWhen(event())).toBe('07/20/2026');
+    });
+
+    it('gives the date only where formatRelativeDate names a day, today or less than a week back, and none where its day is a date', () => {
+      expect(component.absoluteWhen(back(-MINUTE))).withContext('a minute ahead, today still').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(MINUTE))).withContext('a minute back').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(WEEK - MINUTE))).withContext('a minute short of a week back').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(WEEK))).withContext('a week back').toBeNull();
+      expect(component.absoluteWhen(back(10 * DAY))).withContext('ten days back').toBeNull();
+      expect(component.absoluteWhen(back(-2 * DAY))).withContext('two days ahead').toBeNull();
     });
 
     it('maps known platforms to their labels', () => {
@@ -156,6 +179,29 @@ describe('SecurityActivityComponent', () => {
 
       const meta = (fixture.nativeElement as HTMLElement).querySelector('.activity-meta');
       expect(meta?.textContent).toContain('settings.activityAt:Yesterday:TIME-FROM-FORMATTER');
+    });
+
+    it("shows each sign-in's date in its words, which a title on a span kept from touch and keys", async () => {
+      mockSecurityLog.watchRecent.and.returnValue(of([event()]));
+      await setup();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.activity-meta')?.textContent).toContain('07/20/2026');
+      expect(root.querySelector('.activity-item [title]')).withContext('a date held in a title').toBeNull();
+    });
+
+    it('shows a sign-in ten days back by its date once, the day it names being that date', async () => {
+      mockDateFormat.formatRelativeDate.and.returnValue('Jul 11');
+      mockDateFormat.formatDate.and.returnValue('07/11/2026');
+      mockSecurityLog.watchRecent.and.returnValue(of([back(10 * DAY)]));
+      await setup();
+      fixture.detectChanges();
+      const meta = (fixture.nativeElement as HTMLElement).querySelector('.activity-meta')?.textContent ?? '';
+
+      expect(meta).withContext('the day, a date').toContain('settings.activityAt:Jul 11:TIME-FROM-FORMATTER');
+      expect(meta).withContext('the same date again, in figures').not.toContain('07/11/2026');
+      expect(meta.match(/·/g)?.length).withContext('the separators: the day, then the platform').toBe(1);
     });
 
     it('heads its section as an h2', async () => {
