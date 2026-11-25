@@ -771,6 +771,41 @@ describe('CategoryManagerComponent, through its own template', () => {
     }));
   });
 
+  describe("a row's name beside its Default badge, the row 240px wide as at a 320px window", () => {
+    const longDefault: Category = {
+      ...mockCategoryList[0], id: 'fees', name: 'Government Fees & Permits', isDefault: true,
+    };
+    const box = (row: HTMLElement, selector: string): DOMRect =>
+      (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
+
+    function layOut(width: number): HTMLElement {
+      setUp([longDefault]);
+      (el().querySelector('.category-manager') as HTMLElement).style.width = `${width}px`;
+      const row = rows()[0];
+      expect(row.getBoundingClientRect().width).withContext('the row').toBeCloseTo(width, 0);
+      return row;
+    }
+
+    it('gives the name the whole width beside the handle, the tile and the menu, with the badge under it', () => {
+      const row = layOut(240);
+      const info = box(row, '.category-info');
+      const name = box(row, '.category-name');
+      const badge = box(row, '.default-badge');
+
+      expect(name.width).withContext('the name, against the column it stands in').toBeGreaterThanOrEqual(info.width - 1);
+      expect(badge.top).withContext('the badge, against the name').toBeGreaterThanOrEqual(name.bottom - 1);
+    });
+
+    it('keeps the badge on the name\'s line where the row has the room', () => {
+      const row = layOut(600);
+      const name = box(row, '.category-name');
+      const badge = box(row, '.default-badge');
+
+      expect(badge.top).withContext('the badge, against the name').toBeLessThan(name.bottom);
+      expect(badge.left).withContext('the badge after the name').toBeGreaterThan(name.right);
+    });
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
