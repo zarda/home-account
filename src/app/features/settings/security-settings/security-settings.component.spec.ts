@@ -165,6 +165,74 @@ describe('SecuritySettingsComponent', () => {
     expect(biometricToggleEl()).toBeNull();
   });
 
+  describe('the PIN form, saying what Save PIN waits for', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const field = (name: 'newPin' | 'confirmPin'): HTMLInputElement =>
+      root().querySelector(`input[name="${name}"]`) as HTMLInputElement;
+    const formField = (name: 'newPin' | 'confirmPin'): HTMLElement =>
+      field(name).closest('mat-form-field') as HTMLElement;
+    const describedBy = (input: HTMLInputElement): string[] =>
+      (input.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map(id => root().querySelector(`#${id}`)?.textContent?.trim() ?? '');
+    const savePin = (): HTMLButtonElement =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('.pin-setup button')).find(b =>
+        (b.textContent ?? '').includes('appLock.savePin')
+      ) as HTMLButtonElement;
+
+    function type(name: 'newPin' | 'confirmPin', value: string): void {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      component.startPinSetup();
+      fixture.detectChanges();
+    });
+
+    it('states the length a PIN takes under New PIN, and describes the field by it', () => {
+      expect(formField('newPin').querySelector('mat-hint')?.textContent?.trim()).toBe('appLock.pinHint|{"length":6}');
+      expect(describedBy(field('newPin'))).toEqual(['appLock.pinHint|{"length":6}']);
+    });
+
+    it('says the two PINs differ under Confirm PIN once it holds as many digits as the new one', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123457');
+
+      expect(formField('confirmPin').querySelector('mat-error')?.textContent?.trim()).toBe('appLock.pinMismatch');
+      expect(field('confirmPin').getAttribute('aria-invalid')).toBe('true');
+      expect(describedBy(field('confirmPin'))).toEqual(['appLock.pinMismatch']);
+      expect(savePin().disabled).withContext('Save PIN').toBeTrue();
+    });
+
+    it('says the two PINs differ when Confirm PIN is left holding fewer digits than the new one', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123');
+      field('confirmPin').dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(formField('confirmPin').querySelector('mat-error')?.textContent?.trim()).toBe('appLock.pinMismatch');
+    });
+
+    it('says nothing of a difference while Confirm PIN is still being typed', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123');
+
+      expect(formField('confirmPin').querySelector('mat-error')).toBeNull();
+      expect(field('confirmPin').getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('says nothing once the two PINs match, and Save PIN is on', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      expect(formField('confirmPin').querySelector('mat-error')).toBeNull();
+      expect(savePin().disabled).withContext('Save PIN').toBeFalse();
+    });
+  });
+
   /**
    * Material hands a toggle's aria-labelledby to its role="switch" button in
    * place of its own label, which holds the words shown beside the switch.
