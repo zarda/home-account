@@ -32,6 +32,7 @@ import {
   PALETTES,
   paintedBackground,
   paintedColor,
+  pressKey,
   ratio,
   styleRules,
   textLines,
@@ -981,6 +982,148 @@ describe('CameraCaptureComponent processing overlay', () => {
           }
         });
       }
+    });
+  });
+
+  describe('focus after a photo moves or goes, the pressed button disabled by the move or taken out of the page with its photo (real template)', () => {
+    const t = catalogTranslator('en', { strict: true });
+    const host = () => fixture.nativeElement as HTMLElement;
+    const order = () => component.capturedImages().map(image => image.id);
+    const controlsOf = (photo: number) =>
+      Array.from(host().querySelectorAll('.image-item')[photo]?.querySelectorAll<HTMLButtonElement>('.image-actions button') ?? []);
+    const focusedName = () =>
+      document.activeElement instanceof HTMLButtonElement ? accessibleName(document.activeElement) : null;
+
+    beforeEach(() => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator('en'));
+    });
+
+    function photos(ids: readonly string[]): void {
+      component.capturedImages.set(ids.map(id => ({
+        id, file: new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }), previewUrl: onePixelGif,
+      })));
+      fixture.detectChanges();
+    }
+
+    /**
+     * Enter on a focused button, or with `key` absent a pointer click, which
+     * focuses a button before it presses too; then the render the press asks
+     * for and its render hooks, where a focus request lands.
+     */
+    function pressFocused(button: HTMLButtonElement | undefined, key?: 'Enter'): void {
+      expect(button).withContext('the button pressed').toBeTruthy();
+      if (!button) return;
+      button.focus();
+      expect(document.activeElement).withContext('the button, focused before the press').toBe(button);
+      if (key) pressKey(button, key);
+      else button.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it("hands focus to the moved photo's Move down when Enter moves the second of two up to the first place", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0], 'Enter');
+
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+      const [up, down] = controlsOf(0);
+      expect(up?.disabled).withContext("the moved photo's Move up").toBeTrue();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+    });
+
+    it("hands focus to the moved photo's Move up when Enter moves the first of two down to the last place", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(0)[1], 'Enter');
+
+      expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a']);
+      const [up, down] = controlsOf(1);
+      expect(down?.disabled).withContext("the moved photo's Move down").toBeTrue();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+    });
+
+    it('keeps focus on Move up while the photo can still go up, @for taking its photo out of the page and putting it back', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(2)[0], 'Enter');
+
+      expect(order()).withContext('the photos, c moved up').toEqual(['a', 'c', 'b']);
+      const [up] = controlsOf(1);
+      expect(up?.disabled).withContext("the moved photo's Move up").toBeFalse();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+    });
+
+    it('keeps focus on Move down while the photo can still go down', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(0)[1], 'Enter');
+
+      expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a', 'c']);
+      const [, down] = controlsOf(1);
+      expect(down?.disabled).withContext("the moved photo's Move down").toBeFalse();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 2 }));
+    });
+
+    it('follows a photo a click moves to the first place', () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0]);
+
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(controlsOf(0)[1] ?? null);
+    });
+
+    it('moves a photo one place for an Enter held down on its arrow', () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0], 'Enter');
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+
+      for (const n of [1, 2, 3]) {
+        const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true });
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
+        expect(order()).withContext(`the photos, after repeat ${n}`).toEqual(['b', 'a']);
+      }
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+    });
+
+    it("hands focus to the remove of the photo that takes the removed one's place when Enter removes the first of two", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(0)[2], 'Enter');
+
+      expect(order()).withContext('the photos, a removed').toEqual(['b']);
+      expect(document.activeElement).withContext("focus, on b's remove, in a's place").toBe(controlsOf(0)[2] ?? null);
+      expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 1 }));
+    });
+
+    it('hands focus to the remove of the photo before when a click removes the last photo', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(2)[2]);
+
+      expect(order()).withContext('the photos, c removed').toEqual(['a', 'b']);
+      expect(document.activeElement).withContext("focus, on b's remove, the photo before").toBe(controlsOf(1)[2] ?? null);
+      expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 2 }));
+    });
+
+    it('hands focus to Take Photo, back with the empty capture area, when Enter removes the only photo', () => {
+      photos(['a']);
+
+      pressFocused(controlsOf(0)[2], 'Enter');
+
+      expect(order()).withContext('the photos left').toEqual([]);
+      const takePhoto = host().querySelector<HTMLButtonElement>('.capture-button');
+      expect(takePhoto).withContext('Take Photo, back with the capture area').not.toBeNull();
+      expect(document.activeElement).withContext('focus, on Take Photo').toBe(takePhoto);
+      expect(focusedName()).toBe(t('import.takePhoto'));
     });
   });
 });
