@@ -11,7 +11,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { Category, CurrencyInfo, Goal, SavedSearch, TransactionFilters } from '../../../models';
 import { TransactionService } from '../../../core/services/transaction.service';
@@ -57,7 +56,6 @@ let nextSaveNameId = 0;
     MatChipsModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

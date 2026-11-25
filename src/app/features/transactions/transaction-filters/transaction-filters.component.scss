@@ -325,7 +325,7 @@
   --mat-form-field-container-vertical-padding: 8px;
 }
 
-::ng-deep .compact-field .mat-mdc-form-field-subscript-wrapper {
+::ng-deep .compact-field:not(.tags-field) .mat-mdc-form-field-subscript-wrapper {
   display: none;
 }
 
