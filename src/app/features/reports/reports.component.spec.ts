@@ -351,6 +351,52 @@ describe('ReportsComponent', () => {
       expect(component.priorYearTransactions()).toEqual([]);
       expect(pending.observed).toBeFalse();
     });
+
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+
+    it("keeps last year's figures when the prior-year read stops on a shutdown or a refusal", () => {
+      for (const code of ['aborted', 'permission-denied']) {
+        const read = new Subject<Transaction[]>();
+        mockTransactionService.getTransactionsInRange.and.returnValue(read);
+        component.onPeriodSelection(selection('custom', new Date(2024, 5, 1), new Date(2024, 5, 30)));
+        const rows = [txn(`prior-${code}`, new Date(2023, 5, 10))];
+        read.next(rows);
+
+        read.error(failure(code));
+
+        expect(component.priorYearTransactions())
+          .withContext(`the rows read before the read stopped with ${code}`)
+          .toEqual(rows);
+      }
+    });
+
+    it("ends with no prior-year figures when the next window's read stops on a shutdown or a refusal before it answered", () => {
+      for (const code of ['aborted', 'permission-denied']) {
+        const left = new Subject<Transaction[]>();
+        const next = new Subject<Transaction[]>();
+        mockTransactionService.getTransactionsInRange.and.returnValues(left, next);
+        component.onPeriodSelection(selection('custom', new Date(2024, 5, 1), new Date(2024, 5, 30)));
+        left.next([txn('prior-june', new Date(2023, 5, 10))]);
+
+        component.onPeriodSelection(selection('custom', new Date(2024, 6, 1), new Date(2024, 6, 31)));
+        next.error(failure(code));
+
+        expect(component.priorYearTransactions())
+          .withContext(`the window left, once the next read stopped with ${code}`)
+          .toEqual([]);
+      }
+    });
+
+    it('ends with no prior-year figures when a read that answered fails in another way', () => {
+      const read = new Subject<Transaction[]>();
+      mockTransactionService.getTransactionsInRange.and.returnValue(read);
+      component.onPeriodSelection(selection('custom', new Date(2024, 5, 1), new Date(2024, 5, 30)));
+      read.next([txn('prior-june', new Date(2023, 5, 10))]);
+
+      read.error(failure('unavailable'));
+
+      expect(component.priorYearTransactions()).toEqual([]);
+    });
   });
 
   describe('category drill-down', () => {
