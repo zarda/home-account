@@ -190,6 +190,33 @@ describe('AppLockComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
+  describe("the PIN field as the screen opens, the screen's one field (real template)", () => {
+    /** Opens the screen afresh and lets its first render settle. */
+    function openAfresh(): HTMLInputElement {
+      fixture.destroy();
+      fixture = TestBed.createComponent(AppLockComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      TestBed.tick();
+      return (fixture.nativeElement as HTMLElement).querySelector('input[name="pin"]') as HTMLInputElement;
+    }
+
+    it('has focus, so the digits typed on arrival go into it', () => {
+      const field = openAfresh();
+
+      expect(document.activeElement).withContext('focus once the screen has rendered').toBe(field);
+    });
+
+    it('has focus with Face ID offered beside it too, the prompt not taking it', async () => {
+      method.set('biometric');
+      const field = openAfresh();
+      await flushBiometricPrompt();
+
+      expect(appLock.unlockWithBiometrics).withContext('the prompt, offered on its own').toHaveBeenCalledTimes(1);
+      expect(document.activeElement).withContext('focus once the screen has rendered').toBe(field);
+    });
+  });
+
   it('blocks submission while throttled', () => {
     appLock.blockedForMs.and.returnValue(8_000);
     component.pin.set('123456');
