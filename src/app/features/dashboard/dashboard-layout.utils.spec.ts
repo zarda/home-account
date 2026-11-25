@@ -144,6 +144,10 @@ describe('CARD_TITLE_KEYS and CARD_ICONS', () => {
     expect(Object.keys(CARD_TITLE_KEYS).sort()).toEqual([...DASHBOARD_CARD_IDS].sort());
     expect(Object.keys(CARD_ICONS).sort()).toEqual([...DASHBOARD_CARD_IDS].sort());
   });
+
+  it('draws Upcoming Bills with the icon name event', () => {
+    expect(CARD_ICONS.upcoming).toBe('event');
+  });
 });
 
 describe('moveVisible', () => {
