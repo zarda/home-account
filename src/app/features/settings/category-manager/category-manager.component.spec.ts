@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, firstValueFrom, of, Subject } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
@@ -10,13 +10,16 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { Category } from '../../../models';
 import { NotificationService } from '../../../core/services/notification.service';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
   catalogTranslationStub,
+  closeEveryDialog,
   createTranslationStub,
   expectPainted,
   headingOutline,
   hoverValue,
+  pressMenuEntry,
   provideNoMotion,
   runAxe,
   settleAnimations,
@@ -862,5 +865,120 @@ describe('CategoryManagerComponent, through its own template', () => {
         });
       }
     });
+  });
+});
+
+describe("CategoryManagerComponent, focus after a category's Delete, confirmed in the app's own confirm, takes its row and the menu button focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<CategoryManagerComponent>;
+  let stored: Subject<Category[]>;
+  let deleteCategory: jasmine.Spy;
+
+  const [food, transport] = mockCategoryList;
+  const rent: Category = { ...food, id: 'rent', name: 'Rent', order: 3 };
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The list with these categories stored. */
+  function render(list: Category[]): void {
+    fixture = TestBed.createComponent(CategoryManagerComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The categories' listener answers with `list`, as Firestore's does at once for a write made here. */
+  function answer(list: Category[]): void {
+    stored.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** As the store holds a category once its delete is written: kept, and inactive. */
+  const deleted = (category: Category): Category => ({ ...category, isActive: false });
+
+  /** The menu button of the category with this id. */
+  function menuButtonOf(id: string): HTMLElement {
+    const button = el().querySelector<HTMLElement>(`[data-category="${id}"] button[aria-haspopup="menu"]`);
+    expect(button).withContext(`the menu button of ${id}`).not.toBeNull();
+    return button!;
+  }
+
+  /**
+   * Chooses Delete from the category's row menu and presses the confirm's
+   * Delete. The confirm gives focus back to that row's menu button, past the
+   * closed menu, while the row is still listed.
+   */
+  async function confirmDeleteOf(id: string): Promise<void> {
+    const trigger = menuButtonOf(id);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteCategory).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the row's menu button while its row is listed")
+      .toBe(trigger);
+  }
+
+  beforeEach(async () => {
+    stored = new Subject<Category[]>();
+    deleteCategory = jasmine.createSpy('deleteCategory').and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: { loadCategories: () => stored.asObservable(), deleteCategory } },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the row now in its place', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('cat2');
+    answer([food, deleted(transport), rent]);
+
+    expect(document.activeElement).withContext("Rent's menu button").toBe(menuButtonOf('rent'));
+  });
+
+  it('hands focus to the menu button of the row before it when the last row goes', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('rent');
+    answer([food, transport, deleted(rent)]);
+
+    expect(document.activeElement).withContext("Transportation's menu button").toBe(menuButtonOf('cat2'));
+  });
+
+  it("hands focus to the empty state's Add category when the type's only row goes", async () => {
+    render([food]);
+
+    await confirmDeleteOf('cat1');
+    answer([deleted(food)]);
+
+    const add = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addCategory');
+    expect(document.activeElement).withContext("the empty state's Add category").toBe(add);
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('cat2');
+    const add = el().querySelector<HTMLElement>('.manager-header > button')!;
+    add.focus();
+    answer([food, deleted(transport), rent]);
+
+    expect(document.activeElement).withContext('Add category, where the reader put focus').toBe(add);
   });
 });
