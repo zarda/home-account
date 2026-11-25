@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { InsightChipsService, periodCategoryTotals } from './insight-chips.service';
 import { AuthService } from './auth.service';
 import { CategoryService } from './category.service';
@@ -354,6 +354,52 @@ describe('InsightChipsService', () => {
     service.load();
     expect(service.chips()).toEqual([]);
     expect(service.isLoading()).toBeFalse();
+  });
+
+  describe('a read that stops', () => {
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+
+    /** Opens the chips' one read on a listener the case answers and stops itself. */
+    function open(): Subject<Transaction[]> {
+      const read = new Subject<Transaction[]>();
+      transactionService.getExpensesInRange.and.returnValue(read);
+      service.load();
+      return read;
+    }
+
+    it('keeps the chips it found when its read stops on a shutdown or a refusal', () => {
+      for (const code of ['aborted', 'permission-denied']) {
+        const read = open();
+        read.next([...baselineFor('food'), expense(100, 'food', currentDate), expense(30, 'pets', currentDate)]);
+        const found = service.chips();
+        expect(found.map(chip => chip.id)).withContext('the chips the read found').toEqual(['anomaly:food', 'new:pets']);
+
+        read.error(failure(code));
+
+        expect(service.chips()).withContext(`the chips found before the read stopped with ${code}`).toEqual(found);
+        expect(service.isLoading()).toBeFalse();
+      }
+    });
+
+    it('finds no chips, and stops loading, when its read stops on a shutdown or a refusal before it answered', () => {
+      for (const code of ['aborted', 'permission-denied']) {
+        open().error(failure(code));
+
+        expect(service.chips()).withContext(`a read that stopped with ${code} before it answered`).toEqual([]);
+        expect(service.isLoading()).withContext(`a read that stopped with ${code} before it answered`).toBeFalse();
+      }
+    });
+
+    it('finds no chips once a read that found some fails in a way other than a shutdown or a refusal', () => {
+      const read = open();
+      read.next([...baselineFor('food'), expense(100, 'food', currentDate)]);
+      expect(service.chips().length).toBe(1);
+
+      read.error(failure('unavailable'));
+
+      expect(service.chips()).toEqual([]);
+      expect(service.isLoading()).toBeFalse();
+    });
   });
 });
 
