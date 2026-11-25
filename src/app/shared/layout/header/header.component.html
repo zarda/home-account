@@ -4,6 +4,7 @@
     (click)="toggleSidebar.emit()"
     [matTooltip]="'common.toggleSidebar' | translate"
     [attr.aria-label]="'common.toggleSidebar' | translate"
+    [attr.aria-expanded]="isSidebarOpen"
     class="menu-button"
   >
     <mat-icon>{{ isSidebarOpen ? 'menu_open' : 'menu' }}</mat-icon>
