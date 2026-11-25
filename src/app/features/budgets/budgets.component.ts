@@ -1,4 +1,19 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 
@@ -26,6 +41,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { AccessibilityService } from '../../core/services/accessibility.service';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const BUDGET_TABS = ['budgets', 'recurring', 'goals'] as const;
@@ -61,6 +77,17 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The budget a confirmed delete takes off the page, and its card's place
+   * among the cards, from the confirm until the budgets come back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   budgets = this.budgetService.budgets;
   isLoading = signal(true);
@@ -98,6 +125,12 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => this.followTabLink(params));
+
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.budgets().some(budget => budget.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
   }
 
   /**
@@ -194,6 +227,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(async (confirmed) => {
       if (confirmed) {
+        this.leaving.set({ id: budget.id, index: this.budgets().findIndex(each => each.id === budget.id) });
         try {
           await this.budgetService.deleteBudget(budget.id);
         } catch (error) {
@@ -203,6 +237,22 @@ export class BudgetsComponent implements OnInit, OnDestroy {
           this.notifications.error(this.translationService.t('common.error'));
         }
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted budget's card has left the page: to the
+   * menu button of the card now in its place, else of the card before it,
+   * else to the empty state's Create Budget. The confirm gives focus back to
+   * the card's own menu button, which leaves with the card and drops focus
+   * to the document; only then does it move, and focus the reader has put
+   * anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const menuOf = (place: number) => `app-budget-progress-card:nth-of-type(${place}) .menu-btn`;
+    focusWhenRendered(this.focus, [menuOf(index + 1), menuOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 }
