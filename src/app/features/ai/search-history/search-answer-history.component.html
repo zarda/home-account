@@ -1,7 +1,9 @@
 <div class="page-container">
   <app-page-header titleKey="aiSearch.historyPageTitle" />
 
-  @if (history.answers().length === 0) {
+  @if (isLoading() && history.answers().length === 0) {
+    <app-loading-spinner [message]="'common.loading' | translate" />
+  } @else if (history.answers().length === 0) {
     <app-empty-state
       icon="travel_explore"
       [headingLevel]="2"

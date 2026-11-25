@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -25,6 +25,7 @@ import {
 } from '../../../models';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NlAnswerCardComponent } from '../../../shared/components/nl-answer-card/nl-answer-card.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -40,6 +41,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
   standalone: true,
   imports: [
     EmptyStateComponent,
+    LoadingSpinnerComponent,
     MatButtonModule,
     MatIconModule,
     NlAnswerCardComponent,
@@ -64,6 +66,15 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   history = inject(SearchAnswerHistoryService);
 
   isRefreshing = signal(false);
+
+  /**
+   * Whether the page's read of the saved answers is still out. The service's
+   * list starts empty, so until the read lands or ends an empty list says
+   * nothing about the account, and the page shows a spinner rather than
+   * the empty state. Answers the service already holds from an earlier
+   * visit show at once.
+   */
+  readonly isLoading = signal(true);
   private expandedId = signal<string | null>(null);
   private subscription?: Subscription;
   private categoriesSub?: Subscription;
@@ -79,7 +90,9 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   expandedComputedAt = computed(() => this.expandedRecord()?.computedAt.toDate() ?? null);
 
   ngOnInit(): void {
-    this.subscription = this.history.loadAnswers().subscribe();
+    this.subscription = this.history.loadAnswers()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe(() => this.isLoading.set(false));
     // The card names each group from the catalog, and a refresh rolls child
     // categories up to their parents from it; on a direct load no other page
     // has loaded it.
