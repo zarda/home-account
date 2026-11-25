@@ -5,7 +5,7 @@ import { BudgetAlertBannerComponent } from './budget-alert-banner.component';
 import { BudgetService } from '../../../core/services/budget.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
-import { BudgetAlert } from '../../../models';
+import { BudgetAlert, FONT_SCALES } from '../../../models';
 import { accessibleName, catalogTranslator } from '../../../core/services/testing';
 
 describe('BudgetAlertBannerComponent', () => {
@@ -100,6 +100,71 @@ describe('BudgetAlertBannerComponent', () => {
     budgetAlerts.set([exceededAlert]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.alert-banner')).toBeNull();
+  });
+
+  describe("the message and the actions at a row's width, in the words a reader sees (real template)", () => {
+    /** The banner on a 320 px phone, the window less its 20 px gutters, as the browser run read it. */
+    const PHONE_BANNER_PX = 280;
+    /** A desktop's dashboard column, where the message and its actions share one line. */
+    const DESKTOP_BANNER_PX = 720;
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const alerts: BudgetAlert[] = [
+      { budgetId: 'b1', budgetName: 'Subscriptions', percentUsed: 2527, remaining: 0, severity: 'exceeded' },
+      warningAlert,
+    ];
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    /**
+     * The banner in a host `widthPx` wide, `locale`'s words in it, the face
+     * pinned (Karma serves no fonts) and the account's text size on the root.
+     */
+    function renderAt(widthPx: number, locale: 'en' | 'ja' | 'tc', scale: number): Record<'banner' | 'icon' | 'message' | 'actions', HTMLElement> {
+      document.documentElement.style.setProperty('--app-font-scale', String(scale));
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${widthPx}px`;
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-label-large-font', '--mat-sys-body-medium-font']) host.style.setProperty(token, FACE);
+      budgetAlerts.set(alerts);
+      fixture.detectChanges();
+      const part = (selector: string) => host.querySelector(selector) as HTMLElement;
+      return { banner: part('.alert-banner'), icon: part('.banner-icon'), message: part('.banner-message'), actions: part('.banner-actions') };
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of FONT_SCALES) {
+        it(`gives the message the room beside its icon and the actions a line below it in a phone's ${PHONE_BANNER_PX} px banner, at text size ${scale}, in ${locale}`, () => {
+          const { banner, icon, message, actions } = renderAt(PHONE_BANNER_PX, locale, scale);
+          expect(message.textContent?.trim())
+            .withContext("the message's words")
+            .toContain(catalogTranslator(locale)('budget.alertSnackbarMore', { count: 1 }));
+          const style = getComputedStyle(banner);
+          const contentRight = banner.getBoundingClientRect().right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+          const words = message.getBoundingClientRect();
+          const buttons = actions.getBoundingClientRect();
+
+          expect(words.left).withContext("the message's left, px, against its icon's right").toBeGreaterThanOrEqual(icon.getBoundingClientRect().right);
+          expect(words.right).withContext("the message's right, px, against the banner's content edge").toBeCloseTo(contentRight, 0);
+          expect(buttons.top).withContext("the actions' top, px, against the message's bottom").toBeGreaterThanOrEqual(words.bottom - 0.5);
+          expect(buttons.right).withContext("the actions' right, px, against the banner's content edge").toBeCloseTo(contentRight, 0);
+          expect(buttons.bottom)
+            .withContext("the actions' bottom, px, inside the banner")
+            .toBeLessThanOrEqual(banner.getBoundingClientRect().bottom);
+        });
+      }
+
+      it(`keeps the message and its actions on one line in a desktop's ${DESKTOP_BANNER_PX} px banner, in ${locale} (pin)`, () => {
+        const { message, actions } = renderAt(DESKTOP_BANNER_PX, locale, 1);
+        const words = message.getBoundingClientRect();
+        const buttons = actions.getBoundingClientRect();
+
+        expect(buttons.left).withContext("the actions' left, px, against the message's right").toBeGreaterThanOrEqual(words.right);
+        expect(buttons.top).withContext("the actions' top, px, against the message's bottom").toBeLessThan(words.bottom);
+        expect(buttons.bottom).withContext("the actions' bottom, px, against the message's top").toBeGreaterThan(words.top);
+      });
+    }
   });
 
   describe('the dismissal, in the words a reader sees', () => {
