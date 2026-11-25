@@ -25,8 +25,11 @@ import {
   accessibleName,
   catalogTranslator,
   channels,
+  expectPainted,
   expectTapsWithin,
+  inPalette,
   keepThePageWhereFound,
+  PALETTES,
   paintedBackground,
   paintedColor,
   ratio,
@@ -954,5 +957,30 @@ describe('CameraCaptureComponent processing overlay', () => {
         }
       });
     }
+  });
+
+  describe("the capture area's two hints and the on-device reader's limit, text once painted in Material's outline, a colour made for edges (real template)", () => {
+    it("paints each in --text-muted at 4.5:1 or better on the dialog's surface, in every palette", () => {
+      const strategyService = TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>;
+      strategyService.canUseNative.and.returnValue(true);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.background = 'var(--mat-sys-surface)';
+      component.capturedImages.set([]);
+      fixture.detectChanges();
+
+      const hints = [
+        ['the framing hint', host.querySelector<HTMLElement>('.capture-hint:not(.multi-snap-hint)')],
+        ['the long receipt hint', host.querySelector<HTMLElement>('.capture-hint.multi-snap-hint')],
+        ["the on-device reader's limit", host.querySelector<HTMLElement>('.mode-limitation-hint')],
+      ] as const;
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          for (const [label, node] of hints) {
+            expectPainted(node, '--text-muted', `${name}: ${label}`);
+          }
+        });
+      }
+    });
   });
 });
