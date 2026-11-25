@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { RecurringListComponent } from './recurring-list.component';
 import { CategoryService } from '../../../../core/services/category.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
-import { TranslationService } from '../../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../../core/services/translation.service';
 import { RecurringService } from '../../../../core/services/recurring.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
@@ -23,6 +23,7 @@ import {
   createCategory,
   createTranslationStub,
   provideNoMotion,
+  textLines,
   tokenValue,
 } from '../../../../core/services/testing';
 
@@ -433,5 +434,131 @@ describe('RecurringListComponent, through its own template', () => {
     const note = Array.from(el().querySelectorAll('mat-card-content > .section-note'));
     expect(note.length).toBe(1);
     expect(note[0].textContent?.trim()).toBe('insights.recurringMore:{"count":8}');
+  });
+
+  describe("a row's label, amount and controls at a row's width, in the words and figures a reader sees", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+    /** The list's width less a row's content: the card's border, its content padding and the row's padding, on both sides. */
+    const ROW_INSET_PX = 58;
+
+    /**
+     * Renders a declared rent and two detected payments, each with its
+     * drill-down, so the declared row carries one control and the detected
+     * rows two, in `locale`'s words and figures at text size `scale`, each
+     * row `rowWidth` wide: 176 at a 320px window and 231 at 375, as the
+     * second reading measured them; 600 stands for a tablet. The face is
+     * pinned as docs/testing.md *Karma serves no fonts* says.
+     */
+    function layOut(rowWidth: number, locale: SupportedLocale, scale: string): HTMLElement[] {
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = `${rowWidth + ROW_INSET_PX}px`;
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+      translation.t = catalogTranslator(locale);
+      translation.currentLocale.set(locale);
+      const currency = TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string };
+      currency.formatCurrency = (a, c) => new Intl.NumberFormat(INTL_LOCALES[locale], { style: 'currency', currency: c }).format(a);
+      render(
+        [
+          groupFor({ key: 'rent', source: 'declared', label: 'Monthly rent', monthlyEquivalent: 2200 }),
+          groupFor({ key: 'gym', label: 'Gym membership', monthlyEquivalent: 49.99 }),
+          groupFor({ key: 'netflix', label: 'Netflix subscription', monthlyEquivalent: 15.99 }),
+        ],
+        {
+          drillDownIds: {
+            'recurring:rent': ['t1'],
+            'recurring:gym': ['t2'],
+            'recurring:netflix': ['t3'],
+          },
+        },
+      );
+      return rows();
+    }
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    /** Each word of `element`'s text with the number of lines it is laid on; a word broken by a line counts two or more. */
+    function linesPerWord(element: Element): { word: string; lines: number }[] {
+      const text = Array.from(element.childNodes).find(node => node.nodeType === Node.TEXT_NODE) as Text;
+      return Array.from(text.data.matchAll(/\S+/g)).map(match => {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        const tops = new Set(
+          Array.from(range.getClientRects()).filter(rect => rect.width > 0).map(rect => Math.round(rect.top)),
+        );
+        return { word: match[0], lines: tops.size };
+      });
+    }
+
+    const partName = (part: Element) =>
+      part.classList.contains('row-convert') ? 'Convert'
+        : part.classList.contains('row-toggle') ? 'the drill-down toggle'
+          : part.classList[0] ?? part.localName;
+
+    for (const [rowWidth, viewport, locale, scale] of [
+      [176, 320, 'en', '1'],
+      [176, 320, 'ja', '1.3'],
+      [176, 320, 'tc', '1.3'],
+      [231, 375, 'en', '1'],
+    ] as const) {
+      it(`keeps each label in whole words on two lines at most, its amount on one line and each control 40px, all inside a ${rowWidth}px row (a ${viewport}px window), in ${locale} at text size ${scale}`, () => {
+        for (const row of layOut(rowWidth, locale, scale)) {
+          const main = row.querySelector('.row-main') as HTMLElement;
+          const label = row.querySelector('.row-label') as HTMLElement;
+          const name = label.textContent?.trim();
+          const box = main.getBoundingClientRect();
+          const chip = (row.querySelector('app-category-chip') as HTMLElement).getBoundingClientRect();
+
+          expect(Math.round(box.width)).withContext(`${name}: the row as wide as the reading`).toBe(rowWidth);
+          expect(chip.left).withContext(`${name}: the chip at the row's start`).toBeCloseTo(box.left, 0);
+          expect(label.getBoundingClientRect().top)
+            .withContext(`${name}: the label on the chip's line`)
+            .toBeLessThan(chip.bottom);
+          for (const { word, lines } of linesPerWord(label)) {
+            expect(lines).withContext(`${name}: "${word}" whole on one line`).toBe(1);
+          }
+          expect(textLines(label)).withContext(`${name}: the label on two lines at most`).toBeLessThanOrEqual(2);
+          expect(textLines(row.querySelector('.row-monthly') as HTMLElement))
+            .withContext(`${name}: the amount on one line`)
+            .toBe(1);
+          for (const part of Array.from(main.children)) {
+            const rect = part.getBoundingClientRect();
+            expect(rect.left).withContext(`${name}: ${partName(part)} starts inside the row`).toBeGreaterThanOrEqual(box.left - 0.5);
+            expect(rect.right).withContext(`${name}: ${partName(part)} ends inside the row`).toBeLessThanOrEqual(box.right + 0.5);
+          }
+          expect(row.scrollWidth)
+            .withContext(`${name}: nothing runs past the tinted row's edge, a control's 48px touch target held in its padding`)
+            .toBeLessThanOrEqual(row.clientWidth);
+          for (const button of Array.from(main.querySelectorAll('button'))) {
+            const rect = button.getBoundingClientRect();
+            expect(rect.width).withContext(`${name}: ${partName(button)}'s width`).toBeGreaterThanOrEqual(40);
+            expect(rect.height).withContext(`${name}: ${partName(button)}'s height`).toBeGreaterThanOrEqual(40);
+          }
+        }
+      });
+    }
+
+    for (const [locale, scale] of [['en', '1'], ['ja', '1.3']] as const) {
+      it(`keeps the label, the amount and the controls on one line in a 600px row, in ${locale} at text size ${scale}`, () => {
+        for (const row of layOut(600, locale, scale)) {
+          const main = row.querySelector('.row-main') as HTMLElement;
+          const name = row.querySelector('.row-label')?.textContent?.trim();
+          const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+          const line = middle(main.getBoundingClientRect());
+          for (const part of Array.from(main.children)) {
+            expect(Math.abs(middle(part.getBoundingClientRect()) - line))
+              .withContext(`${name}: ${partName(part)} on the row's one line`)
+              .toBeLessThanOrEqual(1);
+          }
+        }
+      });
+    }
   });
 });
