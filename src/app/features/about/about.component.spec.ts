@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Capacitor } from '@capacitor/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { of } from 'rxjs';
+import { Subject, firstValueFrom, of } from 'rxjs';
 import { AboutComponent } from './about.component';
 import { FeedbackDialogComponent } from './feedback-dialog/feedback-dialog.component';
 import { AuthService } from '../../core/services/auth.service';
@@ -13,12 +13,15 @@ import { OnboardingService } from '../../core/services/onboarding.service';
 import { PwaService } from '../../core/services/pwa.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { provideAppDialogs } from '../../core/config/dialog.config';
 import { FeedbackEntry } from '../../models';
 import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  closeEveryDialog,
   computedAs,
+  createTranslationStub,
   echoTranslation,
   expectEachContrastScored,
   expectPainted,
@@ -586,5 +589,156 @@ describe('AboutComponent', () => {
         });
       }
     });
+  });
+});
+
+describe("AboutComponent, focus after a sent entry's delete, confirmed in the app's own confirm, takes its row and the delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<AboutComponent>;
+  let sent: Subject<FeedbackEntry[]>;
+  let deleteEntry: jasmine.Spy;
+
+  /** A sent entry whose message is `message`. */
+  function entry(id: string, message: string): FeedbackEntry {
+    return {
+      id,
+      userId: 'user-1',
+      category: 'bug',
+      message,
+      appVersion: packageJson.version,
+      platform: 'web',
+      locale: 'en',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  }
+
+  const chart = entry('f1', 'the chart is upside down');
+  const widget = entry('f2', 'a widget would be nice');
+  const dates = entry('f3', 'the dates read oddly');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these entries sent. */
+  function render(list: FeedbackEntry[]): void {
+    fixture = TestBed.createComponent(AboutComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The entries' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: FeedbackEntry[]): void {
+    sent.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The delete of the entry whose message is `message`. */
+  function deleteOf(message: string): HTMLElement {
+    const row = Array.from(el().querySelectorAll<HTMLElement>('.feedback-item'))
+      .find(each => each.querySelector('.feedback-item-message')?.textContent?.trim() === message);
+    expect(row).withContext(`the row of "${message}"`).toBeDefined();
+    return row!.querySelector<HTMLElement>('.feedback-item-delete')!;
+  }
+
+  /**
+   * Presses the delete of the entry whose message is `message` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its row is still listed.
+   */
+  async function confirmDeleteOf(message: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(message);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteEntry).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the entry's delete while its row is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    sent = new Subject<FeedbackEntry[]>();
+    deleteEntry = jasmine.createSpy('delete').and.resolveTo();
+    const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
+    dateFormat.formatDate.and.returnValue('2026-08-15');
+
+    await TestBed.configureTestingModule({
+      imports: [AboutComponent],
+      providers: [
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: FeedbackService, useValue: { watchOwn: () => sent.asObservable(), delete: deleteEntry } },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: OnboardingService, useValue: jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']) },
+        { provide: AuthService, useValue: { userId: () => 'user-1' } },
+        {
+          provide: PwaService,
+          useValue: {
+            canPromptInstall: signal(false),
+            isIOS: signal(false),
+            isStandalone: signal(false),
+            promptInstall: jasmine.createSpy('promptInstall'),
+          },
+        },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the delete of the entry now in its place', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('a widget would be nice', 'f2');
+    answer([chart, dates]);
+
+    expect(document.activeElement).withContext('the delete of the dates entry').toBe(deleteOf('the dates read oddly'));
+  });
+
+  it('hands focus to the delete of the entry before it when the last entry goes', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('the dates read oddly', 'f3');
+    answer([chart, widget]);
+
+    expect(document.activeElement).withContext('the delete of the widget entry').toBe(deleteOf('a widget would be nice'));
+  });
+
+  it("hands focus to the card's Send feedback when the only entry goes", async () => {
+    render([chart]);
+
+    await confirmDeleteOf('the chart is upside down', 'f1');
+    answer([]);
+
+    expect(el().querySelector('.feedback-note')?.textContent).withContext('the empty note').toContain('about.feedback.historyEmpty');
+    expect(document.activeElement).withContext('Send feedback').toBe(el().querySelector('.feedback-button'));
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('a widget would be nice', 'f2');
+    const send = el().querySelector<HTMLElement>('.feedback-button')!;
+    send.focus();
+    answer([chart, dates]);
+
+    expect(document.activeElement).withContext('Send feedback, where the reader put focus').toBe(send);
   });
 });
