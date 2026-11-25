@@ -107,7 +107,6 @@
     .clear-receipt-btn {
       top: 4px;
       right: 4px;
-      transform: scale(0.8);
     }
   }
 }
@@ -138,7 +137,7 @@
 
   span {
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 }
 
