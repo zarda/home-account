@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -65,9 +76,24 @@ export class CategoryManagerComponent implements OnInit {
    */
   private movedId: string | null = null;
 
+  /**
+   * The category a confirmed delete takes off the list, and its row's place
+   * among the rows shown, from the confirm until the list comes back without
+   * it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
+
   selectedType: 'expense' | 'income' = 'expense';
   categories = signal<Category[]>([]);
   isLoading = signal(true);
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.filteredCategories.some(category => category.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
 
   ngOnInit(): void {
     // One live subscription for the component's lifetime. The stream is an
@@ -209,6 +235,8 @@ export class CategoryManagerComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
+        const index = this.filteredCategories.findIndex(shown => shown.id === category.id);
+        this.leaving.set({ id: category.id, index });
         this.categoryService.deleteCategory(category.id).then(() => {
           const message = this.translationService.t('settings.categoryDeleted');
           this.notifications.success(message);
@@ -216,6 +244,22 @@ export class CategoryManagerComponent implements OnInit {
           this.notifications.error(this.translationService.t('settings.categoryDeleteFailed'));
         });
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted category's row has left the list: to the
+   * menu button of the row now in its place, else of the row before it, else
+   * to the empty state's Add category. The confirm gives focus back to the
+   * row's own menu button, which leaves with the row and drops focus to the
+   * document; only then does it move, and focus the reader has put anywhere
+   * else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const menuOf = (place: number) => `.categories-list > :nth-child(${place}) button[aria-haspopup="menu"]`;
+    focusWhenRendered(this.focus, [menuOf(index + 1), menuOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 }
