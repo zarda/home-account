@@ -56,7 +56,7 @@
     </mat-expansion-panel>
 
     <!-- AI Settings Link Card -->
-    <div class="settings-link-card" routerLink="/ai">
+    <a class="settings-link-card" routerLink="/ai">
       <div class="link-card-icon ai-icon">
         <mat-icon>psychology</mat-icon>
       </div>
@@ -65,7 +65,7 @@
         <span class="link-card-description">{{ 'settings.aiSettingsDescription' | translate }}</span>
       </div>
       <mat-icon class="link-card-arrow">chevron_right</mat-icon>
-    </div>
+    </a>
 
     <!-- Category Manager -->
     <mat-expansion-panel [expanded]="categoriesExpanded">
@@ -82,7 +82,7 @@
     </mat-expansion-panel>
 
     <!-- Your Data Link Card -->
-    <div class="settings-link-card" routerLink="/data">
+    <a class="settings-link-card" routerLink="/data">
       <div class="link-card-icon data-icon">
         <mat-icon>storage</mat-icon>
       </div>
@@ -91,7 +91,7 @@
         <span class="link-card-description">{{ 'data.subtitle' | translate }}</span>
       </div>
       <mat-icon class="link-card-arrow">chevron_right</mat-icon>
-    </div>
+    </a>
 
     <!-- Household Link Card -->
     <a class="settings-link-card" routerLink="/household">
