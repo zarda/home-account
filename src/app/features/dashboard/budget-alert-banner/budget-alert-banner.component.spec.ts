@@ -1,12 +1,53 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { BudgetAlertBannerComponent } from './budget-alert-banner.component';
 import { BudgetService } from '../../../core/services/budget.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { BudgetAlert, FONT_SCALES } from '../../../models';
-import { accessibleName, catalogTranslator } from '../../../core/services/testing';
+import { accessibleName, catalogTranslator, pressKey } from '../../../core/services/testing';
+
+/**
+ * A page with the banner between a control before it and a section after
+ * it, as the dashboard holds it under its header and above the recap. The
+ * section opens with what a Tab passes over: a heading focusable from script
+ * alone and a disabled button.
+ */
+@Component({
+  standalone: true,
+  imports: [BudgetAlertBannerComponent],
+  template: `
+    <button type="button" class="before">Before</button>
+    <app-budget-alert-banner />
+    <section>
+      <h2 tabindex="-1">Last week</h2>
+      <button type="button" disabled>Unavailable</button>
+      <a class="next" href="/next">Next</a>
+      <button type="button" class="later">Later</button>
+    </section>
+  `,
+})
+class BannerOnAPageComponent {}
+
+/**
+ * The banner followed by controls a tabindex of -1 takes out of the Tab
+ * order, a button beside it and a link inside the section after it, ahead
+ * of the link a Tab from the close reaches.
+ */
+@Component({
+  standalone: true,
+  imports: [BudgetAlertBannerComponent],
+  template: `
+    <app-budget-alert-banner />
+    <button type="button" class="script-only" tabindex="-1">Script only</button>
+    <section>
+      <a class="script-only" href="/script-only" tabindex="-1">Script only</a>
+      <a class="next" href="/next">Next</a>
+    </section>
+  `,
+})
+class BannerBeforeScriptOnlyControlsComponent {}
 
 describe('BudgetAlertBannerComponent', () => {
   let fixture: ComponentFixture<BudgetAlertBannerComponent>;
@@ -100,6 +141,78 @@ describe('BudgetAlertBannerComponent', () => {
     budgetAlerts.set([exceededAlert]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.alert-banner')).toBeNull();
+  });
+
+  describe('focus after the close puts the banner away, on a page', () => {
+    let page: ComponentFixture<unknown>;
+    const el = () => page.nativeElement as HTMLElement;
+
+    beforeEach(() => {
+      budgetAlerts.set([warningAlert]);
+      page = TestBed.createComponent(BannerOnAPageComponent);
+      page.detectChanges();
+    });
+
+    afterEach(() => page.destroy());
+
+    function close(): HTMLButtonElement {
+      const button = el().querySelector<HTMLButtonElement>('button.dismiss-button');
+      expect(button).withContext("the banner's close").not.toBeNull();
+      return button!;
+    }
+
+    it('lands on the first control after the banner, the one a Tab from the close would have reached', () => {
+      const button = close();
+      button.focus();
+
+      pressKey(button, 'Enter');
+      TestBed.tick();
+
+      expect(el().querySelector('.alert-banner')).withContext('the banner, put away').toBeNull();
+      expect(document.activeElement)
+        .withContext('focus, past the heading a Tab skips and the disabled button')
+        .toBe(el().querySelector('a.next'));
+    });
+
+    it('passes over a button and a link that a tabindex of -1 takes out of the Tab order', () => {
+      page.destroy();
+      page = TestBed.createComponent(BannerBeforeScriptOnlyControlsComponent);
+      page.detectChanges();
+      const button = close();
+      button.focus();
+
+      pressKey(button, 'Enter');
+      TestBed.tick();
+
+      expect(el().querySelector('.alert-banner')).withContext('the banner, put away').toBeNull();
+      expect(document.activeElement)
+        .withContext('focus, past the button and the link a Tab skips')
+        .toBe(el().querySelector('a.next'));
+    });
+
+    it("cancels a held Enter's repeats where focus lands", () => {
+      const button = close();
+      button.focus();
+
+      pressKey(button, 'Enter');
+      TestBed.tick();
+
+      expect(document.activeElement).withContext('focus, on the next control').toBe(el().querySelector('a.next'));
+      expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+        .withContext("a held Enter's repeat, which would press a close standing next, such as the recap's")
+        .toBeTrue();
+    });
+
+    it('leaves focus where the reader has put it when the close was pressed without taking it (pin)', () => {
+      const before = el().querySelector<HTMLButtonElement>('button.before')!;
+      before.focus();
+
+      close().click();
+      TestBed.tick();
+
+      expect(el().querySelector('.alert-banner')).withContext('the banner, put away').toBeNull();
+      expect(document.activeElement).withContext('focus, on the control the reader holds').toBe(before);
+    });
   });
 
   describe("the message and the actions at a row's width, in the words a reader sees (real template)", () => {
