@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed, DestroyRef, EnvironmentInjector, runInInjectionContext, effect } from '@angular/core';
+import { Injectable, inject, signal, computed, DestroyRef, EnvironmentInjector, runInInjectionContext, effect, untracked } from '@angular/core';
 import {
   Auth,
   GoogleAuthProvider,
@@ -189,6 +189,11 @@ export class AuthService {
    * Sync language, theme, and accessibility preferences from database when
    * user data changes. Database is the source of truth for authenticated
    * users.
+   *
+   * The profile alone re-runs it. The language sync reads the locale on
+   * screen; read here, it would re-run the sync when a language is chosen
+   * in the page, against a profile that still holds the old one, and flip
+   * the page to the old language and back once the write lands.
    */
   private setupPreferencesSyncEffect(): void {
     effect(() => {
@@ -197,7 +202,7 @@ export class AuthService {
         // Sync language
         if (user.preferences.language) {
           const locale = user.preferences.language as SupportedLocale;
-          this.translationService.syncFromDatabase(locale);
+          untracked(() => this.translationService.syncFromDatabase(locale));
         }
         // Sync theme
         if (user.preferences.theme) {
