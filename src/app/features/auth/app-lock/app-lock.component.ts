@@ -100,9 +100,15 @@ export class AppLockComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Starts the countdown, and puts focus in the PIN field once the screen has rendered: it is the
+   * screen's one field, so the digits typed on arrival go into it, and Face ID's prompt beside it
+   * takes no focus of the page's.
+   */
   ngOnInit(): void {
     // Drives the "try again in Ns" copy while the backoff runs.
     this.countdown = setInterval(() => this.followBackoff(), 250);
+    focusWhenRendered(this.focus, 'input[name="pin"]', { onlyIfDropped: true });
   }
 
   /**
