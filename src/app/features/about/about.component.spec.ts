@@ -474,6 +474,26 @@ describe('AboutComponent', () => {
     }
   });
 
+  describe("the page's name, which the sidebar, the command palette and the data hub repeat (real template)", () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names what the page is about, not a particle with nothing before it, and the other places name it alike, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale));
+        fixture = TestBed.createComponent(AboutComponent);
+        fixture.detectChanges();
+
+        const title = (fixture.nativeElement.querySelector('h1') as HTMLElement).textContent?.trim() ?? '';
+        expect(title).withContext('the h1 reads the page title').toBe(t('about.title'));
+        expect(title).withContext(`"${title}" opens on について, a particle that needs a noun before it`).not.toMatch(/^について/);
+        expect(t('nav.about')).withContext('the sidebar and the palette name the page as its h1 does').toBe(title);
+        expect(t('data.kinds.feedback.description'))
+          .withContext("the data hub's feedback row names the page as its h1 does")
+          .toContain(title);
+      });
+    }
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
