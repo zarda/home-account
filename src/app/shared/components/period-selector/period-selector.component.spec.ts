@@ -383,6 +383,46 @@ describe('PeriodSelectorComponent', () => {
     }
   });
 
+  describe('where each picker opens, against the calendar button its menu hangs from (real template)', () => {
+    afterEach(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+    });
+
+    for (const [picker, entry] of [['month', 'dashboard.selectMonth'], ['year', 'dashboard.selectYear']] as const) {
+      it(`opens the ${picker} picker under the button, from its left edge, not over the window's top corner`, async () => {
+        const host = fixture.nativeElement as HTMLElement;
+        Object.assign(host.style, { position: 'fixed', top: '0px', left: '16px', width: '320px' });
+        const button = host.querySelector<HTMLButtonElement>('.picker-btn');
+        expect(button).withContext('the calendar button').not.toBeNull();
+        if (!button) return;
+
+        button.click();
+        fixture.detectChanges();
+        TestBed.tick();
+        const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
+          .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
+        expect(item).withContext(`the menu's ${entry}`).toBeDefined();
+        item?.click();
+        fixture.detectChanges();
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve));
+
+        const pane = document.querySelector('.mat-datepicker-content')?.closest('.cdk-overlay-pane');
+        expect(pane).withContext(`the ${picker} picker's pane`).not.toBeNull();
+        if (!pane) return;
+        const at = pane.getBoundingClientRect();
+        const by = button.getBoundingClientRect();
+        const reading = `pane ${at.left},${at.top} ${at.width}x${at.height}; button ${by.left},${by.top} ${by.width}x${by.height}; window ${innerWidth}x${innerHeight}`;
+        expect(innerHeight - 8 - by.bottom)
+          .withContext(`the room under the button inside the overlay's 8px margin, which this case needs for the pane (${reading})`)
+          .toBeGreaterThanOrEqual(at.height);
+        expect(at.top).withContext(`the pane's top, on the button's foot (${reading})`).toBeCloseTo(by.bottom, 0);
+        expect(at.left).withContext(`the pane's left edge, on the button's (${reading})`).toBeCloseTo(by.left, 0);
+      });
+    }
+  });
+
   describe('picker bounds', () => {
     const year = new Date().getFullYear();
     const endOfNextYear = new Date(year + 1, 11, 31, 23, 59, 59, 999);
