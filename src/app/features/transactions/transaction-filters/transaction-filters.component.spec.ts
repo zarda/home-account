@@ -1276,6 +1276,36 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
+  describe("the quick filters' chosen range (real template)", () => {
+    it("says which quick filter is chosen by its pressed state, not by its fill alone: Month on a plain visit, the one pressed after it, none for a day picked", fakeAsync(() => {
+      const visit = TestBed.createComponent(TransactionFiltersComponent);
+      visit.componentInstance.categories = mockCategories;
+      visit.componentInstance.incomeCategories = mockIncomeCategories;
+      visit.detectChanges();
+      tick();
+      visit.detectChanges();
+      const root = visit.nativeElement as HTMLElement;
+      const pressed = () =>
+        Array.from(root.querySelectorAll<HTMLButtonElement>('.quick-btn:not(.custom-btn)')).map(
+          button => `${button.textContent?.trim()} ${button.getAttribute('aria-pressed')}`
+        );
+
+      expect(pressed()).withContext('a plain visit').toEqual(['Today false', 'Week false', 'Month true']);
+
+      root.querySelectorAll<HTMLButtonElement>('.quick-btn')[1].click();
+      visit.detectChanges();
+      expect(pressed()).withContext('after Week').toEqual(['Today false', 'Week true', 'Month false']);
+
+      visit.componentInstance.setDateFilter(new Date(2026, 10, 3));
+      visit.detectChanges();
+      expect(pressed()).withContext('a day picked through Custom').toEqual(['Today false', 'Week false', 'Month false']);
+      expect(root.querySelector('.custom-btn')?.hasAttribute('aria-pressed'))
+        .withContext('Custom, which opens a menu and is no toggle')
+        .toBeFalse();
+      visit.destroy();
+    }));
+  });
+
   /**
    * Clear all is a plain button whose box was its words and a 6px padding:
    * 33px tall, under the 40px floor every target in the app keeps. It ends
