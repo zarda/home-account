@@ -19,6 +19,7 @@ import {
   provideNoMotion,
   runAxe,
   settleAnimations,
+  shownRuns,
   summarizeViolations,
 } from '../../../core/services/testing';
 
@@ -209,6 +210,65 @@ describe('LoginComponent', () => {
       const errorDiv = fixture.nativeElement.querySelector('.error-message');
       expect(errorDiv).toBeTruthy();
       expect(errorDiv.textContent).toContain('Sign-in was cancelled');
+    });
+  });
+
+  describe("a failed sign-in's words, which a screen reader hears as they come (real template)", () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+
+    /** Presses Sign in with Google, lets the sign-in reject with `code`, and renders what follows. */
+    async function pressAndFail(code: string): Promise<void> {
+      mockAuthService.signInWithGoogle.and.returnValue(Promise.reject({ code }));
+      (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('says a network failure in an alert, its glyph left out of the words', async () => {
+      await pressAndFail('auth/network-request-failed');
+
+      const error = host().querySelector('.error-message');
+      expect(error).withContext('the error shown').not.toBeNull();
+      if (!error) return;
+      expect(error.getAttribute('role')).withContext("the error's role, which a screen reader says at once").toBe('alert');
+      expect(error.querySelector('mat-icon')?.getAttribute('aria-hidden')).withContext("the error's glyph").toBe('true');
+      expect(shownRuns(error)).withContext('the words the alert holds').toEqual(['Network error. Please check your connection.']);
+    });
+
+    it('says each failure again, the alert leaving while the next sign-in runs', async () => {
+      await pressAndFail('auth/network-request-failed');
+      const first = host().querySelector('.error-message');
+      expect(first?.getAttribute('role')).withContext('the first failure').toBe('alert');
+
+      await pressAndFail('auth/unknown-error');
+      const second = host().querySelector('.error-message');
+      expect(second?.getAttribute('role')).withContext('the second failure').toBe('alert');
+      expect(second).withContext('a new alert, which a screen reader says as it comes, not the first one rewritten').not.toBe(first);
+      expect(second ? shownRuns(second) : []).withContext('the words the second alert holds').toEqual(['Failed to sign in. Please try again.']);
+    });
+
+    it('says the same failure again in a new alert when the next press fails before the card is drawn again, as a pop-up block does', async () => {
+      mockAuthService.signInWithGoogle.and.callFake(() => Promise.reject({ code: 'auth/popup-blocked' }));
+      const pressAndFailUndrawn = async () => {
+        (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      await pressAndFailUndrawn();
+      const first = host().querySelector('.error-message');
+      const words = first ? shownRuns(first) : [];
+      expect(first?.getAttribute('role')).withContext('the first block').toBe('alert');
+      expect(words.length).withContext('the words the first alert holds').toBe(1);
+
+      await pressAndFailUndrawn();
+      const second = host().querySelector('.error-message');
+      expect(second?.getAttribute('role')).withContext('the second block').toBe('alert');
+      expect(second)
+        .withContext('a new alert for the same words, which a screen reader says as it comes; the first one kept, its words unchanged, says nothing')
+        .not.toBe(first);
+      expect(second ? shownRuns(second) : []).withContext('the words the second alert holds, the same as the first').toEqual(words);
     });
   });
 
