@@ -5,11 +5,12 @@ import { Timestamp } from '@angular/fire/firestore';
 
 import { ExportDialogComponent } from './export-dialog.component';
 import { ExportService } from '../../../core/services/export.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
+  catalogTranslationStub,
   expectPainted,
   hoverValue,
   provideNoMotion,
@@ -460,4 +461,53 @@ describe('ExportDialogComponent', () => {
       ]);
     });
   });
+});
+
+describe('ExportDialogComponent, its count line in the words of each catalog', () => {
+  async function countLine(locale: SupportedLocale, rows: number): Promise<string> {
+    const transactions = Array.from({ length: rows }, (_, i) => ({ id: `t${i}` }) as Transaction);
+    await TestBed.configureTestingModule({
+      imports: [ExportDialogComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            transactions,
+            categories: [],
+            dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+            currency: 'USD',
+          },
+        },
+        { provide: ExportService, useValue: {} },
+        { provide: CurrencyService, useValue: {} },
+        {
+          provide: TranslationService,
+          useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },
+        },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDialogComponent);
+    fixture.detectChanges();
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.info-item span');
+    return line?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  const cases: readonly [SupportedLocale, number, string][] = [
+    ['en', 1, '1 transaction'],
+    ['en', 16, '16 transactions'],
+    ['ja', 1, '1 件の取引'],
+    ['ja', 16, '16 件の取引'],
+    ['tc', 1, '1 筆交易'],
+    ['tc', 16, '16 筆交易'],
+  ];
+
+  for (const [locale, rows, words] of cases) {
+    it(`reads "${words}" over ${rows === 1 ? 'one row' : `${rows} rows`} in ${locale}`, async () => {
+      expect(await countLine(locale, rows)).toBe(words);
+    });
+  }
 });
