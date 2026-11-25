@@ -67,7 +67,7 @@
     <span class="actions-spacer"></span>
 
     @if (!isFirstStep()) {
-      <button mat-button (click)="back()">{{ 'common.back' | translate }}</button>
+      <button mat-button class="back-action" (click)="back()">{{ 'common.back' | translate }}</button>
     }
     @if (canSkip()) {
       <button mat-button class="skip-action" (click)="skip()">
@@ -75,11 +75,11 @@
       </button>
     }
     @if (isLastStep()) {
-      <button mat-flat-button color="primary" (click)="done()">
+      <button mat-flat-button color="primary" class="done-action" (click)="done()">
         {{ 'common.done' | translate }}
       </button>
     } @else {
-      <button mat-flat-button color="primary" (click)="next()">
+      <button mat-flat-button color="primary" class="next-action" (click)="next()">
         {{ 'common.next' | translate }}
       </button>
     }

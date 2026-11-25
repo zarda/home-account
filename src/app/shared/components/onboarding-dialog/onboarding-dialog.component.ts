@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import { DialogHeaderComponent } from '../dialog-header/dialog-header.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /**
  * What a closed welcome asks the app to do next. Anything else — Done, Skip,
@@ -36,6 +37,11 @@ const TOTAL_STEPS = 3;
 })
 export class OnboardingDialogComponent {
   private dialogRef = inject(MatDialogRef<OnboardingDialogComponent, OnboardingResult | undefined>);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   private stepIndex = signal(0);
 
@@ -50,12 +56,22 @@ export class OnboardingDialogComponent {
   /** Skipping is only on offer while there is something left to read. */
   canSkip = computed(() => !this.isLastStep());
 
+  /**
+   * On to the next pane. Next gives way to Done on the last pane and takes focus with it, so focus
+   * goes to Done, which stands in its place; elsewhere Next stays and keeps it.
+   */
   next(): void {
     this.stepIndex.update(step => Math.min(step + 1, TOTAL_STEPS - 1));
+    focusWhenRendered(this.focus, ['.done-action', '.next-action'], { onlyIfDropped: true });
   }
 
+  /**
+   * Back to the pane before. The first pane offers no Back, so going back to it takes focus with
+   * Back, and focus goes on to Next; elsewhere Back stays and keeps it.
+   */
   back(): void {
     this.stepIndex.update(step => Math.max(step - 1, 0));
+    focusWhenRendered(this.focus, ['.back-action', '.next-action'], { onlyIfDropped: true });
   }
 
   skip(): void {
