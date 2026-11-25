@@ -22,7 +22,7 @@ import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.compo
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
-import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 import { Transaction, receiptImageSlots } from '../../../models';
@@ -59,7 +59,7 @@ interface ReceiptGroup {
     DialogHeaderComponent,
     LoadingSpinnerComponent,
     LocaleDatePipe,
-    LocaleNumberPipe,
+    LocaleCurrencyPipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
