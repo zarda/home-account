@@ -576,7 +576,34 @@ describe('CategoryManagerComponent, through its own template', () => {
     setUp([]);
 
     const outline = headingOutline(el());
-    expect(outline).toEqual(['h2 settings.noCategoriesFound']);
+    expect(outline).toEqual(['h2 settings.noExpenseCategoriesFound']);
+  });
+
+  describe("the empty state's title, whose {{type}} was left unfilled", () => {
+    const titles = {
+      expense: { en: 'No expense categories found', ja: '支出カテゴリが見つかりません', tc: '找不到支出類別' },
+      income: { en: 'No income categories found', ja: '収入カテゴリが見つかりません', tc: '找不到收入類別' },
+    } as const;
+    const title = (): string => el().querySelector('app-empty-state h2')?.textContent?.trim() ?? '';
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the expense type it shows, in ${locale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp([]);
+
+        expect(title()).toBe(titles.expense[locale]);
+      });
+
+      it(`names the income type once the toggle chooses it, in ${locale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp([]);
+
+        toggle('income').click();
+        fixture.detectChanges();
+
+        expect(title()).toBe(titles.income[locale]);
+      });
+    }
   });
 
   it('badges a default category and refuses to offer its delete', () => {
