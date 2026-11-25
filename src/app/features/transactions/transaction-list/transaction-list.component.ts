@@ -168,6 +168,16 @@ export class TransactionListComponent {
    */
   private readonly deletedRow = signal<({ readonly id: string } & RowPlace) | null>(null);
 
+  /**
+   * The window's resetSeq as the list's own Retry, shown in place of every
+   * row, was pressed, until the load it started has landed or failed; null
+   * otherwise. That Retry leaves as the load starts and takes focus with it.
+   * A load that lands with no row, no empty state and no failure is still
+   * filling past a search, tag or amount, and it stays set through that
+   * fill, until a row, the empty state or a failed page shows.
+   */
+  private readonly retriedAt = signal<number | null>(null);
+
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });
 
@@ -357,6 +367,18 @@ export class TransactionListComponent {
     });
 
     effect(() => {
+      const pressedAt = this.retriedAt();
+      if (pressedAt === null) return;
+      const failed = this.windowSource.loadError();
+      if (this.windowSource.resetSeq() === pressedAt && failed === null) return;
+      if (failed === null && this.sortedTransactions().length === 0 && !this.showEmptyState()) return;
+      untracked(() => {
+        this.retriedAt.set(null);
+        this.focusAfterRetry();
+      });
+    });
+
+    effect(() => {
       const deleted = this.deletedRow();
       if (!deleted) return;
       const rows = this.sortedTransactions();
@@ -387,8 +409,37 @@ export class TransactionListComponent {
     this.clientSortDirection.set(sort.direction as 'asc' | 'desc');
   }
 
+  /**
+   * Retry, above the rows, below them or in place of them. The list's own,
+   * in place of every row, is followed until its load lands or fails
+   * (retriedAt), unless a delete is being followed, whose hand-off already
+   * waits through that load.
+   */
   onRetry(): void {
+    if (this.windowSource.loadError() === 'initial' && this.deletedRow() === null) {
+      this.retriedAt.set(this.windowSource.resetSeq());
+    }
     void this.windowSource.retry();
+  }
+
+  /**
+   * Once the load the list's own Retry started has landed, focus, dropped as
+   * that Retry left, goes to the first row's menu button, or its checkbox
+   * while rows are being chosen; with no row, to the empty state's button;
+   * and to the Retry again if the load failed again. A load still filling
+   * past a search, tag or amount is waited for (retriedAt) until its first
+   * row or its empty state shows; a page that fails during that fill hands
+   * focus to that page's Retry. Focus the reader has put anywhere else stays
+   * there.
+   */
+  private focusAfterRetry(): void {
+    const first = this.sortedTransactions()[0]?.id;
+    const checkbox = first === undefined ? [] : [`[data-tx-id="${CSS.escape(first)}"] .row-select input`];
+    focusWhenRendered(
+      this.focus,
+      [...this.menuButtonsOf(first), ...checkbox, 'app-empty-state button', '.initial-error button', '.edge-row button'],
+      { onlyIfDropped: true }
+    );
   }
 
   // The empty-state CTA (shown both for a genuinely empty list and for
