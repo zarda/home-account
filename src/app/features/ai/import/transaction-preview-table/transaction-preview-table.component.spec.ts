@@ -2832,6 +2832,145 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
+  describe('an Enter that commits a field on the card', () => {
+    /**
+     * A field that commits on Enter: its name, what its committing Enter
+     * files, what opens it, the field itself, what is typed before that
+     * Enter, what an IME would be composing there, and the control focus is
+     * handed back to once it closes. The split's Enter closes onto its
+     * trigger only when the field is left empty: a split that goes through
+     * hands focus to the new part's own field.
+     */
+    interface CommittingField {
+      name: string;
+      commits: string;
+      opener: string;
+      field: string;
+      text: string;
+      composing: string;
+      landing: string;
+    }
+
+    const fields: readonly CommittingField[] = [
+      {
+        name: 'the description',
+        commits: 'a new description',
+        opener: '.description-section .inline-edit',
+        field: '.description-input',
+        text: 'Kissaten',
+        composing: '喫茶',
+        landing: '.description-section .inline-edit',
+      },
+      {
+        name: 'the amount',
+        commits: 'a new amount',
+        opener: '.amount-section .inline-edit',
+        field: '.amount-input',
+        text: '6.80',
+        composing: '7',
+        landing: '.amount-section .inline-edit',
+      },
+      {
+        name: 'the split',
+        commits: 'a split left empty',
+        opener: '.split-trigger',
+        field: '.split-input',
+        text: '',
+        composing: '4',
+        landing: '.split-trigger',
+      },
+      {
+        name: 'the place name',
+        commits: 'a place name',
+        opener: '.location-add',
+        field: '.place-input',
+        text: 'Tram stop',
+        composing: '駅前',
+        landing: '.place-name',
+      },
+      { name: 'the tag', commits: 'a tag', opener: '.tag-add', field: '.tag-input', text: 'lunch', composing: '弁当', landing: '.tag-add' },
+    ];
+
+    const inCard = (selector: string) =>
+      fixture.nativeElement.querySelector(`[data-row-id="txn1"] ${selector}`) as HTMLElement | null;
+
+    /** One fresh row, its field opened by a press on what opens it, and that field, focused. */
+    function open({ opener, field }: CommittingField): HTMLInputElement {
+      component.transactions = [makeRow()];
+      component.categories = [];
+      fixture.detectChanges();
+      inCard(opener)!.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      return inCard(field) as HTMLInputElement;
+    }
+
+    /**
+     * The Enter that ends the edit, as Chrome delivers it when the render
+     * lands between its keydown and its keypress: pressKey's keydown goes to
+     * the field, TestBed.tick() lands the hand-off, and the keypress then
+     * goes to whatever holds focus, where a button presses itself unless the
+     * keydown was cancelled, by pressKey's own rule.
+     */
+    function commitByEnter(box: HTMLInputElement, text: string): KeyboardEvent {
+      box.value = text;
+      const keydown = pressKey(box, 'Enter');
+      fixture.detectChanges();
+      TestBed.tick();
+      const landed = document.activeElement;
+      if (!keydown.defaultPrevented && landed instanceof HTMLButtonElement) landed.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      return keydown;
+    }
+
+    for (const editor of fields) {
+      it(`cancels the Enter that commits ${editor.commits}, so its keypress does not press the trigger focus returns to and open the field again`, () => {
+        const emitted = emissions();
+        const box = open(editor);
+        expect(document.activeElement).withContext('focus, in the field the press opened').toBe(box);
+
+        const enter = commitByEnter(box, editor.text);
+
+        expect(enter.defaultPrevented).withContext('the Enter that commits, cancelled').toBeTrue();
+        expect(inCard(editor.field)).withContext('the field, once its Enter has been delivered whole').toBeNull();
+        expect(document.activeElement)
+          .withContext('focus, on the control the field handed it back to')
+          .toBe(inCard(editor.landing));
+        expect(emitted.length).withContext('rows emitted').toBe(editor.text ? 1 : 0);
+      });
+    }
+
+    it('leaves an Enter that ends a composition to the IME in every field: not cancelled, and nothing committed', () => {
+      const forms: readonly (readonly [string, KeyboardEventInit, number | null])[] = [
+        ['marked isComposing', { isComposing: true }, null],
+        ['sent as keyCode 229', {}, 229],
+      ];
+      for (const editor of fields) {
+        for (const [form, init, keyCode] of forms) {
+          const where = `${editor.name}, an Enter ${form}`;
+          const emitted = emissions();
+          const box = open(editor);
+          box.value = editor.composing;
+          const keydown = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+          if (keyCode !== null) Object.defineProperty(keydown, 'keyCode', { value: keyCode });
+          box.dispatchEvent(keydown);
+          fixture.detectChanges();
+          TestBed.tick();
+
+          expect(keydown.defaultPrevented).withContext(`${where}: cancelled`).toBeFalse();
+          expect(inCard(editor.field)).withContext(`${where}: the field, still open`).toBe(box);
+          expect(document.activeElement).withContext(`${where}: focus, still in the field`).toBe(box);
+          expect(emitted.length).withContext(`${where}: rows emitted`).toBe(0);
+
+          box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+          fixture.detectChanges();
+          TestBed.tick();
+        }
+      }
+    });
+  });
+
   /**
    * #430: a native `disabled` Continue eats the click, so the wizard keeps
    * the button clickable (disabledInteractive) and routes a held press here.
