@@ -21,6 +21,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
   accessibleName,
+  catalogTranslationStub,
   catalogTranslator,
   channels,
   createLocaleFormatStub,
@@ -1689,6 +1690,91 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
     expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
     expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
   });
+});
+
+describe("ImportHistoryComponent, the count tile's label over its figure in each catalog's words (real template)", () => {
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
+
+  const counted = (id: string, successCount: number): ImportHistory => ({
+    id,
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: `${id}.csv`,
+    fileSize: 2048,
+    transactionCount: successCount,
+    successCount,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+  });
+
+  const labelsOverFigures = {
+    en: [['Transaction', '1'], ['Transactions', '24']],
+    ja: [['取引件数', '1'], ['取引件数', '24']],
+    tc: [['交易筆數', '1'], ['交易筆數', '24']],
+  } as const;
+
+  beforeEach(async () => {
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([counted('one', 1), counted('many', 24)]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`labels each record's count with words that read alone above its figure, no counter left waiting for a number, in ${locale}`, () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      fixture.detectChanges();
+
+      const tiles = Array.from(fixture.nativeElement.querySelectorAll('.stats-grid > .stat:first-child')) as HTMLElement[];
+      const read = tiles.map(tile => [
+        tile.querySelector('.label')?.textContent?.trim() ?? '',
+        tile.querySelector('.value')?.textContent?.trim() ?? '',
+      ]);
+
+      expect(read.length).withContext('one count tile per record').toBe(2);
+      for (const [label] of read) {
+        expect(label).withContext(`"${label}" opens on a counter, which reads only after a number`).not.toMatch(/^[件筆]/);
+      }
+      expect(read).withContext('pinned').toEqual(labelsOverFigures[locale].map(pair => [...pair]));
+    });
+  }
+
+  const unstoredLabels = { en: 'Transactions', ja: '取引件数', tc: '交易筆數' } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`labels the count of a record that stored no count in words, never its catalog key, in ${locale}`, () => {
+      const unstored: Partial<ImportHistory> = counted('unstored', 3);
+      delete unstored.successCount;
+      historyService.getImportHistory.and.returnValue(of([unstored as ImportHistory]));
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      fixture.detectChanges();
+
+      const tile = fixture.nativeElement.querySelector('.stats-grid > .stat:first-child') as HTMLElement | null;
+      expect(tile).withContext('the record still shows its figures').not.toBeNull();
+      expect(tile?.querySelector('.label')?.textContent?.trim())
+        .withContext('a record the rules let through without successCount, as a restore or an outside write can leave it')
+        .toBe(unstoredLabels[locale]);
+    });
+  }
 });
 
 /** A dotted catalog key's value in one catalog tree, or undefined. */
