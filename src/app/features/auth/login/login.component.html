@@ -21,10 +21,12 @@
 
     <mat-card-content>
       @if (error()) {
-        <div class="error-message">
-          <mat-icon class="error-icon">error_outline</mat-icon>
-          {{ error() }}
-        </div>
+        @for (failure of [failures()]; track failure) {
+          <div class="error-message" role="alert">
+            <mat-icon class="error-icon">error_outline</mat-icon>
+            {{ error() }}
+          </div>
+        }
       }
 
       <p class="text-fg-secondary text-center mb-6">

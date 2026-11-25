@@ -30,6 +30,13 @@ export class LoginComponent {
   isLoading = signal(false);
   error = signal<string | null>(null);
 
+  /**
+   * How many sign-ins have failed. The error's alert is drawn anew for each one, so a screen reader
+   * says it again: a try that fails before the card is drawn again, as one the pop-up blocker stops
+   * does, sets the same words back, and an alert kept with its words unchanged says nothing.
+   */
+  protected readonly failures = signal(0);
+
   async signInWithGoogle(): Promise<void> {
     this.isLoading.set(true);
     this.error.set(null);
@@ -41,6 +48,7 @@ export class LoginComponent {
       this.router.navigate(['/dashboard']);
     } catch (err: unknown) {
       this.handleAuthError(err);
+      this.failures.update(count => count + 1);
       this.isLoading.set(false);
     }
   }
