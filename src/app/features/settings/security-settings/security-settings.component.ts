@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { MatButtonModule } from '@angular/material/button';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -71,6 +72,18 @@ export class SecuritySettingsComponent {
   readonly biometryKey = computed(() =>
     this.biometric.biometry() === 'faceId' ? 'appLock.faceId' : 'appLock.touchId'
   );
+
+  /**
+   * Puts Confirm PIN in error, with its message, when it differs from the new
+   * PIN: once it holds as many digits, or once it is left holding fewer. A
+   * PIN still being typed is not yet called wrong.
+   */
+  readonly pinsDiffer: ErrorStateMatcher = {
+    isErrorState: control =>
+      this.confirmPin !== '' &&
+      this.confirmPin !== this.newPin &&
+      (this.confirmPin.length >= this.newPin.length || !!control?.touched),
+  };
 
   get canSavePin(): boolean {
     return isValidPin(this.newPin) && this.newPin === this.confirmPin;

@@ -1682,6 +1682,8 @@
     "removePin": "PINを削除",
     "newPin": "新しいPIN",
     "confirmPin": "PINの確認",
+    "pinHint": "{{length}}桁の数字",
+    "pinMismatch": "PINが一致しません",
     "savePin": "PINを保存",
     "pinSaved": "PINを保存しました",
     "pinRemoved": "PINを削除しました",

@@ -1682,6 +1682,8 @@
     "removePin": "移除 PIN 碼",
     "newPin": "新的 PIN 碼",
     "confirmPin": "確認 PIN 碼",
+    "pinHint": "{{length}} 位數字",
+    "pinMismatch": "兩次輸入的 PIN 碼不一致",
     "savePin": "儲存 PIN 碼",
     "pinSaved": "已儲存 PIN 碼",
     "pinRemoved": "已移除 PIN 碼",

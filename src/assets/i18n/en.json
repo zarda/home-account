@@ -1817,6 +1817,8 @@
     "removePin": "Remove PIN",
     "newPin": "New PIN",
     "confirmPin": "Confirm PIN",
+    "pinHint": "{{length}} digits",
+    "pinMismatch": "The PINs don't match",
     "savePin": "Save PIN",
     "pinSaved": "PIN saved",
     "pinRemoved": "PIN removed",
