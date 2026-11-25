@@ -2005,6 +2005,216 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
   }
 });
 
+describe("TransactionListComponent a first load that failed: its words said at once, and focus after its Retry (real template)", () => {
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+  let windowSource: ReturnType<typeof createMockWindowSource>;
+
+  const banana = createTransaction({ id: 'a', amount: 30, description: 'Banana' });
+  const apple = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
+  const cherry = createTransaction({ id: 'c', amount: 20, description: 'Cherry' });
+
+  async function render(desktop: boolean, rows: readonly Transaction[] = []): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: windowSource },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: desktop, breakpoints: {} }) } },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}`, amountInBase: (t: { amount: number }) => t.amount },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: { formatDate: () => 'date', formatRelativeDate: () => 'rel' } },
+        {
+          provide: CategoryHelperService,
+          useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    show(rows);
+  }
+
+  /** Hands the list its rows and lets every render hook run, as the page does once the window publishes. */
+  function show(rows: readonly Transaction[]): void {
+    fixture.componentRef.setInput('transactions', rows);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** Focuses the list's Retry and presses it; the window clears its failure as the load starts, as the real one does. */
+  function pressRetry(): void {
+    const retry = host.querySelector<HTMLElement>('.initial-error button');
+    expect(retry).withContext("the list's Retry").not.toBeNull();
+    retry!.focus();
+    retry!.click();
+    expect(windowSource.retry).withContext('the window, asked to load again').toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(host.querySelector('.initial-error')).withContext("the list's Retry, gone as the load starts").toBeNull();
+    expect(document.activeElement).withContext('focus, on the document while the load runs').toBe(document.body);
+  }
+
+  /** The load Retry started has landed: the window counts one more reset and publishes its rows. */
+  function landWith(rows: readonly Transaction[]): void {
+    windowSource.reachedEnd.set(true);
+    windowSource.resetSeq.update(seq => seq + 1);
+    show(rows);
+  }
+
+  /**
+   * The load Retry started has landed a full first page that a search, tag
+   * or amount leaves with no row: the window counts one more reset, lists
+   * nothing and fills on, its next page loading under a spinner.
+   */
+  function landStillFilling(): void {
+    windowSource.reachedEnd.set(false);
+    windowSource.fetchingEdge.set('next');
+    windowSource.resetSeq.update(seq => seq + 1);
+    show([]);
+    expect(host.querySelector('app-empty-state')).withContext('the empty state, while the list fills').toBeNull();
+    expect(host.querySelector('.edge-row button')).withContext('a button in an edge row while the list fills').toBeNull();
+    expect(document.activeElement).withContext('focus, on the document while the list fills').toBe(document.body);
+  }
+
+  beforeEach(() => {
+    windowSource = createMockWindowSource();
+    windowSource.reachedEnd.set(false);
+    windowSource.loadError.set('initial');
+    windowSource.retry.and.callFake(async () => windowSource.loadError.set(null));
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  for (const [view, desktop, menu] of [['phone', false, '.row-menu-btn'], ['desktop', true, '.action-btn']] as const) {
+    it(`says the load failed in an alert, its Retry outside it, on the ${view} view`, async () => {
+      await render(desktop);
+      const alert = host.querySelector('.initial-error [role="alert"]');
+      expect(alert?.textContent?.trim()).withContext('the words in the alert').toBe('transactions.loadMoreError');
+      expect(alert?.querySelector('button')).withContext('Retry, inside the alert').toBeNull();
+      expect(host.querySelector('.initial-error button')).withContext("the list's Retry").not.toBeNull();
+    });
+
+    it(`hands focus to the first row's menu button once the load its Retry started lands, on the ${view} view`, async () => {
+      await render(desktop);
+      pressRetry();
+
+      landWith([cherry, apple]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the load listed')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+
+    it(`waits past the rows a failed reset left in the window for the load its Retry started, on the ${view} view`, async () => {
+      await render(desktop, [banana, apple]);
+      pressRetry();
+      expect(host.querySelector('[data-tx-id="a"]')).withContext('a row the window still held, shown while the load runs').not.toBeNull();
+
+      landWith([cherry]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the load listed, not one it replaced')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+
+    it(`waits while the load its Retry started fills past a search, tag or amount, then hands focus to the first row it lists, on the ${view} view`, async () => {
+      await render(desktop);
+      pressRetry();
+      landStillFilling();
+
+      windowSource.fetchingEdge.set(null);
+      windowSource.reachedEnd.set(true);
+      show([cherry]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the fill listed')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+  }
+
+  it("hands focus to the empty state's button when the load its Retry started fills to the end with no row", async () => {
+    await render(false);
+    pressRetry();
+    landStillFilling();
+
+    windowSource.fetchingEdge.set(null);
+    windowSource.reachedEnd.set(true);
+    show([]);
+
+    const add = host.querySelector<HTMLElement>('app-empty-state button');
+    expect(add).withContext("the empty state's button").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the empty state's button once the fill ended").toBe(add);
+  });
+
+  it("hands focus to the next page's Retry when a page fails while the load its Retry started fills", async () => {
+    await render(false);
+    pressRetry();
+    landStillFilling();
+
+    windowSource.fetchingEdge.set(null);
+    windowSource.loadError.set('next');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const retry = host.querySelector<HTMLElement>('.edge-row button');
+    expect(retry).withContext("the next page's Retry").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the next page's Retry once that page failed").toBe(retry);
+  });
+
+  it("hands focus to the empty state's button when the load its Retry started lands with no row", async () => {
+    await render(false);
+    pressRetry();
+
+    landWith([]);
+
+    const add = host.querySelector<HTMLElement>('app-empty-state button');
+    expect(add).withContext("the empty state's button").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the empty state's button").toBe(add);
+  });
+
+  it('hands focus to the Retry that shows again when the load its Retry started fails again', async () => {
+    await render(false);
+    pressRetry();
+
+    windowSource.loadError.set('initial');
+    show([]);
+
+    const again = host.querySelector<HTMLElement>('.initial-error button');
+    expect(again).withContext("the list's Retry, back").not.toBeNull();
+    expect(document.activeElement).withContext('focus, on the Retry of the load that failed again').toBe(again);
+  });
+
+  it('leaves focus the reader put elsewhere while the load ran where it is', async () => {
+    await render(false);
+    pressRetry();
+    const elsewhere = document.createElement('button');
+    elsewhere.type = 'button';
+    elsewhere.textContent = 'Search';
+    document.body.append(elsewhere);
+    try {
+      elsewhere.focus();
+
+      landWith([cherry]);
+
+      expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+});
+
 /**
  * The category cell — the desktop table's stand-in for the mobile row's
  * description badge — since no query backs the group, the badge is driven
