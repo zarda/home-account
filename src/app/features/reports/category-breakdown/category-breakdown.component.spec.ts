@@ -606,11 +606,17 @@ describe('CategoryBreakdownComponent', () => {
       return range.getBoundingClientRect();
     };
 
-    for (const [locale, intl, scale] of [['en', 'en-US', '1'], ['en', 'en-US', '1.3'], ['tc', 'zh-TW', '1.3']] as const) {
-      it(`keeps each figure inside its own tile in a 240px tab, in ${locale} at text size ${scale}`, async () => {
+    for (const [tabWidth, locale, intl, scale] of [
+      [240, 'en', 'en-US', '1'],
+      [240, 'en', 'en-US', '1.3'],
+      [240, 'tc', 'zh-TW', '1.3'],
+      [326, 'en', 'en-US', '1.3'],
+      [326, 'tc', 'zh-TW', '1.3'],
+    ] as const) {
+      it(`keeps each figure inside its own tile in a ${tabWidth}px tab, in ${locale} at text size ${scale}`, async () => {
         await renderIn(locale);
         document.documentElement.style.setProperty('--app-font-scale', scale);
-        host.style.width = '240px';
+        host.style.width = `${tabWidth}px`;
         const currency = TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string };
         currency.formatCurrency = (a, c) => new Intl.NumberFormat(intl, { style: 'currency', currency: c }).format(a);
         realFixture.componentInstance.transactions = [
@@ -621,6 +627,10 @@ describe('CategoryBreakdownComponent', () => {
         realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
         realFixture.detectChanges();
 
+        const details = host.querySelector('.category-details') as HTMLElement;
+        expect(Math.round(details.getBoundingClientRect().width))
+          .withContext("the open panel's details, inside its body's padding")
+          .toBe(tabWidth - 24);
         const items = Array.from(host.querySelectorAll('.stat-item')) as HTMLElement[];
         expect(items.length).withContext('the four figures').toBe(4);
         for (const item of items) {
@@ -635,6 +645,107 @@ describe('CategoryBreakdownComponent', () => {
         expect(panel.scrollWidth).withContext('nothing in the open panel runs past its edge').toBeLessThanOrEqual(panel.clientWidth);
       });
     }
+  });
+
+  describe("an open row's four labels at a phone's width, in each catalog's words (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    /**
+     * Renders a category of two transactions in `locale`'s words at text size
+     * `scale` in a tab `tabWidth` wide, and opens its panel: 232 at a 320px
+     * window and 287 at 375, as the second reading measured them, and 326 at
+     * 414. The open panel's details are 24px narrower, inside its body's
+     * padding. The face is pinned as docs/testing.md *Karma serves no fonts*
+     * says. Answers the four tiles.
+     */
+    async function openIn(tabWidth: number, locale: SupportedLocale, scale: string): Promise<HTMLElement[]> {
+      realFixture = await renderRealTemplate(catalogTranslator(locale));
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${tabWidth}px`;
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      realFixture.componentInstance.transactions = [
+        { ...mockTransactions[0], id: 'g1', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+        { ...mockTransactions[0], id: 'g2', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+      ];
+      realFixture.detectChanges();
+      realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
+      realFixture.detectChanges();
+      const details = host.querySelector('.category-details') as HTMLElement;
+      expect(Math.round(details.getBoundingClientRect().width)).withContext("the open panel's details").toBe(tabWidth - 24);
+      return Array.from(host.querySelectorAll('.stat-item')) as HTMLElement[];
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    /** The text box of each word of `element`'s text, a word broken by a line giving more than one line. */
+    function wordsOf(element: Element): { word: string; lines: number; right: number }[] {
+      const text = Array.from(element.childNodes).find(node => node.nodeType === Node.TEXT_NODE) as Text;
+      return Array.from(text.data.matchAll(/\S+/g)).map(match => {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0);
+        return {
+          word: match[0],
+          lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+          right: Math.max(...rects.map(rect => rect.right)),
+        };
+      });
+    }
+
+    /** Fails unless each tile's label keeps its words whole and inside the tile, and the grid has nothing to scroll. */
+    function expectLabelsInside(items: HTMLElement[]): void {
+      expect(items.length).withContext('the four figures').toBe(4);
+      for (const item of items) {
+        const label = item.querySelector('.stat-label') as HTMLElement;
+        const name = label.textContent?.trim();
+        const tile = item.getBoundingClientRect();
+        for (const { word, lines, right } of wordsOf(label)) {
+          expect(lines).withContext(`${name}: "${word}" whole on one line`).toBe(1);
+          expect(right).withContext(`${name}: "${word}" ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+        }
+      }
+      const grid = items[0].parentElement as HTMLElement;
+      expect(grid.scrollWidth).withContext('the grid has nothing to scroll sideways').toBeLessThanOrEqual(grid.clientWidth);
+    }
+
+    for (const [tabWidth, viewport, locale, scale] of [
+      [232, 320, 'en', '1'],
+      [232, 320, 'en', '1.3'],
+      [232, 320, 'ja', '1.3'],
+      [232, 320, 'tc', '1.3'],
+      [287, 375, 'en', '1.3'],
+    ] as const) {
+      it(`keeps each label's words whole inside its tile in a ${tabWidth}px tab (a ${viewport}px window), in ${locale} at text size ${scale}`, async () => {
+        expectLabelsInside(await openIn(tabWidth, locale, scale));
+      });
+    }
+
+    it("sets the share and the count one under the other, each the grid's width, in a 287px tab (a 375px window) in en at text size 1, where two would fit", async () => {
+      const items = await openIn(287, 'en', '1');
+      expectLabelsInside(items);
+      const grid = (items[0].parentElement as HTMLElement).getBoundingClientRect();
+      const [share, count] = items.filter(item => !item.classList.contains('amount-stat')).map(item => item.getBoundingClientRect());
+      expect(count.top).withContext('the count under the share').toBeGreaterThanOrEqual(share.bottom);
+      expect(Math.round(share.width)).withContext("the share the grid's width").toBe(Math.round(grid.width));
+      expect(Math.round(count.width)).withContext("the count the grid's width").toBe(Math.round(grid.width));
+    });
+
+    it('keeps the share and the count side by side, each label inside its tile, in a 326px tab (a 414px window) in en at text size 1.3', async () => {
+      const items = await openIn(326, 'en', '1.3');
+      expectLabelsInside(items);
+      const [share, count] = items.filter(item => !item.classList.contains('amount-stat')).map(item => item.getBoundingClientRect());
+      expect(Math.round(count.top)).withContext("the count on the share's row").toBe(Math.round(share.top));
+      expect(count.left).withContext('the count after the share').toBeGreaterThanOrEqual(share.right);
+    });
   });
 
   describe("a row's header at a phone's width (real template)", () => {
