@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { By } from '@angular/platform-browser';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
+import { MatTooltip } from '@angular/material/tooltip';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -19,6 +20,7 @@ import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
   type Translator,
+  accessibleDescription,
   accessibleName,
   catalogTranslator,
   chooseOption,
@@ -670,6 +672,24 @@ describe('BudgetFormComponent', () => {
         expect(component.form.value.startDate).toBeNull();
         expect(errors()).toEqual([]);
       });
+
+      it('says when the period begins under the field and describes its input by those words, with nothing left to hover for', () => {
+        const host = fixture.nativeElement as HTMLElement;
+        const input = host.querySelector<HTMLInputElement>('input[formControlName="startDate"]');
+        const field = input?.closest('mat-form-field') ?? null;
+        expect(field).withContext("the start date's field").not.toBeNull();
+        if (!input || !field) return;
+
+        expect(field.querySelector('mat-hint')?.textContent?.trim())
+          .withContext('the words shown under the field')
+          .toBe('budget.startDateTooltip');
+        expect(accessibleDescription(input))
+          .withContext('what a screen reader hears after the name, on focus alone')
+          .toBe('budget.startDateTooltip');
+        expect(fixture.debugElement.queryAll(By.directive(MatTooltip)).length)
+          .withContext('a tooltip, which neither a Tab into the input nor a touch shows')
+          .toBe(0);
+      });
     });
 
     describe('the category options', () => {
@@ -1059,6 +1079,55 @@ describe('BudgetFormComponent', () => {
         expectPlaceholderWhole(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
       });
     }
+
+    /**
+     * The words that say when a budget's period begins, shown under the start
+     * date and describing its input: each of their lines inside the field,
+     * however many the half or the row gives them, so none runs into the
+     * alert threshold below it.
+     */
+    function expectHintInsideItsField(locale: SupportedLocale, context: string): void {
+      const field = fieldOf('startDate');
+      const input = field?.querySelector<HTMLInputElement>('input') ?? null;
+      const hint = field?.querySelector<HTMLElement>('mat-hint') ?? null;
+      const threshold = el().querySelector<HTMLElement>('.threshold-section');
+      expect(hint).withContext(`${context}: the hint under the start date`).not.toBeNull();
+      if (!field || !input || !hint || !threshold) return;
+      const words = catalogTranslator(locale, { strict: true })('budget.startDateTooltip');
+      expect(hint.textContent?.trim()).withContext(`${context}: the hint's words`).toBe(words);
+      expect(accessibleDescription(input)).withContext(`${context}: what the input is described by`).toBe(words);
+      expect(hint.scrollWidth).withContext(`${context}: the hint's words, px, against its box`).toBeLessThanOrEqual(hint.clientWidth);
+      const lines = hint.getBoundingClientRect();
+      expect(lines.bottom)
+        .withContext(`${context}: the hint's last line, px, against its field's bottom`)
+        .toBeLessThanOrEqual(field.getBoundingClientRect().bottom + 0.5);
+      expect(lines.bottom)
+        .withContext(`${context}: the hint's last line, px, against the alert threshold's top`)
+        .toBeLessThanOrEqual(threshold.getBoundingClientRect().top + 0.5);
+    }
+
+    const HINT_LAYOUTS: readonly { widthPx: number; scale?: number; where: string }[] = [
+      { widthPx: PHONE_DIALOG_PX, where: `a phone's ${PHONE_DIALOG_PX} px dialog` },
+      { widthPx: PHONE_DIALOG_PX, scale: EXTRA_LARGE, where: `a phone's ${PHONE_DIALOG_PX} px dialog at text size ${EXTRA_LARGE}` },
+      { widthPx: DESKTOP_DIALOG_PX, where: `a desktop's ${DESKTOP_DIALOG_PX} px dialog, beside the period` },
+    ];
+
+    for (const locale of LOCALES) {
+      for (const { widthPx, scale, where } of HINT_LAYOUTS) {
+        it(`shows when the period begins under the start date, inside its field and above the alert threshold, in ${where}, in ${locale}`, async () => {
+          await renderAt(widthPx, locale, scale);
+          expectHintInsideItsField(locale, `${locale} in ${where}`);
+        });
+      }
+    }
+
+    it("words en's hint as a phrase that names the budget period with its article, being on screen and read with the input", async () => {
+      await renderAt(DESKTOP_DIALOG_PX, 'en');
+      const hint = fieldOf('startDate')?.querySelector<HTMLElement>('mat-hint') ?? null;
+      expect(hint?.textContent?.trim())
+        .withContext("en's words under the start date, which its input is described by")
+        .toBe('Defines when the budget period begins');
+    });
 
     it(`stacks the two in a ${WIDE_HOST_PX} px host at text size ${EXTRA_LARGE}, the basis growing with the text, in en`, async () => {
       await renderAt(WIDE_HOST_PX, 'en', EXTRA_LARGE);
