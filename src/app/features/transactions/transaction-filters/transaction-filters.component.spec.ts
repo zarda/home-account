@@ -5,6 +5,7 @@ import { DateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { MatSelect } from '@angular/material/select';
+import { MatTooltip } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { of } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
@@ -17,6 +18,7 @@ import { SearchHistoryService } from '../../../core/services/search-history.serv
 import { GoalService } from '../../../core/services/goal.service';
 import { Category, Goal, SavedSearch, TransactionFilters } from '../../../models';
 import {
+  accessibleDescription,
   accessibleName,
   catalogTranslator,
   channels,
@@ -3230,6 +3232,69 @@ describe('TransactionFiltersComponent', () => {
           expect(hint)
             .withContext(`in a ${width} px grid: "${input.placeholder}", px, against its room`)
             .toBeLessThanOrEqual(room);
+        }
+      }));
+    }
+  });
+
+  describe("the Tags field's words under it, which say what the tag filter keeps (real template)", () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+
+    /** Opens the panel in a language, with the face pinned, and returns the Tags field. */
+    function render(l: SupportedLocale): HTMLElement {
+      mockTranslationService.t.and.callFake(catalogTranslator(l));
+      locale.set(l);
+      TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
+      host().style.display = 'block';
+      pinFieldFace();
+      component.expanded.set(true);
+      fixture.detectChanges();
+      flush();
+      fixture.detectChanges();
+      settleAnimations(document);
+      const field = host().querySelector<HTMLElement>('mat-form-field.tags-field');
+      expect(field).withContext('the Tags field').not.toBeNull();
+      return field!;
+    }
+
+    it('shows them under the field and describes its input by them, with nothing left to hover for', fakeAsync(() => {
+      const field = render('en');
+      const input = field.querySelector<HTMLInputElement>('input.mat-mdc-chip-input');
+      const words = catalogTranslator('en', { strict: true })('transactions.tagFilterHint');
+      expect(field.querySelector('mat-hint')?.textContent?.trim())
+        .withContext('the words shown under the field')
+        .toBe(words);
+      expect(input ? accessibleDescription(input) : null)
+        .withContext('what a screen reader hears after the name, on a Tab into the input alone')
+        .toBe(words);
+      expect(fixture.debugElement.queryAll(By.directive(MatTooltip)).length)
+        .withContext('a tooltip on the field, which neither a Tab into the input nor a touch shows')
+        .toBe(0);
+    }));
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`keeps every line of them inside the field on a 375 px phone, in a 1280 px pane and in the narrowest two-column grid, in ${l}`, fakeAsync(() => {
+        const field = render(l);
+        const hint = field.querySelector<HTMLElement>('mat-hint');
+        expect(hint).withContext('the words under the Tags field').not.toBeNull();
+        if (!hint) return;
+        expect(hint.textContent?.trim())
+          .withContext("the catalog's words")
+          .toBe(catalogTranslator(l, { strict: true })('transactions.tagFilterHint'));
+
+        for (const width of [312, 944, layOutNarrowestTwoColumnGrid()]) {
+          layOutGrid(width);
+          const box = hint.getBoundingClientRect();
+          expect(box.height).withContext(`in a ${width} px grid: the words' height, px`).toBeGreaterThan(0);
+          expect(hint.scrollWidth)
+            .withContext(`in a ${width} px grid: the words, px, against their box`)
+            .toBeLessThanOrEqual(hint.clientWidth);
+          expect(box.bottom)
+            .withContext(`in a ${width} px grid: the words' last line, px, against the field's bottom`)
+            .toBeLessThanOrEqual(field.getBoundingClientRect().bottom + 0.5);
+          expect(box.right)
+            .withContext(`in a ${width} px grid: the words' end, px, against the field's end`)
+            .toBeLessThanOrEqual(field.getBoundingClientRect().right + 0.5);
         }
       }));
     }
