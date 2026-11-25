@@ -248,42 +248,42 @@ describe('SettingsComponent', () => {
         (el as HTMLElement).textContent?.trim() ?? ''
       );
 
-    // The AI and data cards are divs, not anchors, so routerLink leaves no
-    // href; the template writes it as a static attribute, which DebugElement
-    // keeps. The household card is an anchor and is found through
-    // RouterLink.href below.
     const linkCard = (route: string): HTMLElement | undefined =>
       fixture.debugElement
-        .queryAll(By.css('.settings-link-card'))
-        .find(el => el.attributes['routerLink'] === route)?.nativeElement;
+        .queryAll(By.directive(RouterLink))
+        .find(el => el.injector.get(RouterLink).href === route)?.nativeElement;
 
     it('no longer hosts data management itself', () => {
       expect(fixture.nativeElement.querySelector('app-data-management')).toBeNull();
       expect(panelTitles().some(title => title.includes('data.title'))).toBe(false);
     });
 
-    it('points at the data hub instead', () => {
-      const dataCard = linkCard('/data');
+    const cards = [
+      { route: '/ai', title: 'settings.aiSettings', description: 'settings.aiSettingsDescription' },
+      { route: '/data', title: 'data.title', description: 'data.subtitle' },
+      { route: '/household', title: 'household.title', description: 'household.cardDescription' },
+    ] as const;
 
-      expect(dataCard).withContext('a link card routing to /data').toBeTruthy();
-      expect(dataCard?.textContent).toContain('data.title');
-    });
+    for (const { route, title, description } of cards) {
+      it(`links to ${route} with an anchor, which Enter follows and a reader hears as a link`, () => {
+        const card = linkCard(route);
 
-    // Unlike the two cards above, a real link: it takes focus, Enter follows
-    // it, and it is announced as one.
-    it('links to the household page with an anchor', () => {
-      const card = fixture.debugElement
-        .queryAll(By.directive(RouterLink))
-        .find(el => el.injector.get(RouterLink).href === '/household')?.nativeElement as
-        | HTMLElement
-        | undefined;
+        expect(card).withContext(`a link card routing to ${route}`).toBeTruthy();
+        expect(card?.tagName).withContext('the element Enter follows').toBe('A');
+        expect(card?.getAttribute('href')).toBe(route);
+        expect(card?.classList).toContain('settings-link-card');
+        expect(card?.textContent).toContain(title);
+        expect(card?.textContent).toContain(description);
+      });
+    }
 
-      expect(card).withContext('a link card routing to /household').toBeTruthy();
-      expect(card?.tagName).toBe('A');
-      expect(card?.getAttribute('href')).toBe('/household');
-      expect(card?.classList).toContain('settings-link-card');
-      expect(card?.textContent).toContain('household.title');
-      expect(card?.textContent).toContain('household.cardDescription');
+    it('leaves no card a focus stop with no role, as a div with routerLink was', () => {
+      const cardsOnPage = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.settings-link-card')
+      );
+
+      expect(cardsOnPage.length).withContext('the three link cards').toBe(3);
+      expect(cardsOnPage.map(card => card.tagName)).toEqual(['A', 'A', 'A']);
     });
 
     it('keeps preferences, the dashboard and categories in the accordion', () => {
