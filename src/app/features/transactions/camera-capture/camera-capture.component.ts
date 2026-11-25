@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
@@ -21,6 +32,7 @@ import { compressImage as compressImageUtil } from '../../../shared/utils/image-
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 interface CapturedImage {
   id: string;
@@ -58,6 +70,11 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   private duplicateService = inject(DuplicateDetectionService);
   private router = inject(Router);
   private receiptAttempts = inject(ReceiptAttemptService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   // Support for multiple captured images
   capturedImages = signal<CapturedImage[]>([]);
@@ -216,7 +233,19 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * The remove pressed goes with its photo, and a focused button taken out of
+   * the page drops focus to the page itself; the last photo's remove takes
+   * every photo's controls with it. So focus goes on to the remove of the
+   * photo that takes this one's place, else of the photo before it, and to
+   * Take Photo, back with the empty capture area, once no photo is left: the
+   * upload area's remove hands focus on the same way, and a click hands it on
+   * as Enter does.
+   */
   removeImage(imageId: string): void {
+    const listed = this.capturedImages();
+    const at = listed.findIndex(img => img.id === imageId);
+    const neighbour = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1]);
     this.capturedImages.update(images => {
       const imageToRemove = images.find(img => img.id === imageId);
       if (imageToRemove) {
@@ -224,6 +253,13 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }
       return images.filter(img => img.id !== imageId);
     });
+    if (at < 0) return;
+
+    const landing = neighbour ? this.capturedImages().indexOf(neighbour) : -1;
+    focusWhenRendered(this.focus, [
+      ...(landing >= 0 ? [`[data-photo="${landing}"] .remove-btn`] : []),
+      '.capture-button',
+    ]);
   }
 
   moveImageUp(index: number): void {
@@ -233,6 +269,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index - 1], newImages[index]] = [newImages[index], newImages[index - 1]];
       return newImages;
     });
+    this.followMovedPhoto(index - 1, 'up');
   }
 
   moveImageDown(index: number): void {
@@ -243,6 +280,24 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index], newImages[index + 1]] = [newImages[index + 1], newImages[index]];
       return newImages;
     });
+    this.followMovedPhoto(index + 1, 'down');
+  }
+
+  /**
+   * The pressed arrow is disabled once its photo reaches that end, and a
+   * disabled button drops focus; a photo that @for takes out of the page and
+   * puts back drops it too. So focus goes back to the moved photo, now at
+   * `at`: to the arrow pressed while the photo can still go that way, to its
+   * other arrow once it cannot, as the upload area's arrows hand it on.
+   */
+  private followMovedPhoto(at: number, pressed: 'up' | 'down'): void {
+    const other = pressed === 'up' ? 'down' : 'up';
+    const photo = `[data-photo="${at}"]`;
+    focusWhenRendered(this.focus, [
+      `${photo} [data-move="${pressed}"]:enabled`,
+      `${photo} [data-move="${other}"]:enabled`,
+      `${photo} .remove-btn`,
+    ]);
   }
 
   onImageDrop(event: CdkDragDrop<CapturedImage[]>): void {

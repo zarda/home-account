@@ -101,7 +101,7 @@
         <!-- Image thumbnails with reordering -->
         <div class="image-grid" cdkDropList (cdkDropListDropped)="onImageDrop($event)">
           @for (image of capturedImages(); track image.id; let i = $index) {
-            <div class="image-item" cdkDrag>
+            <div class="image-item" cdkDrag [attr.data-photo]="i">
               <div class="image-number">{{ i + 1 }}</div>
               <img
                 [src]="image.previewUrl"
@@ -112,6 +112,7 @@
                 <button
                   mat-icon-button
                   type="button"
+                  data-move="up"
                   (click)="moveImageUp(i)"
                   [disabled]="i === 0 || isProcessing()"
                   [attr.aria-label]="'receiptImages.moveImageUp' | translate: { index: i + 1 }"
@@ -122,6 +123,7 @@
                 <button
                   mat-icon-button
                   type="button"
+                  data-move="down"
                   (click)="moveImageDown(i)"
                   [disabled]="i === imageCount() - 1 || isProcessing()"
                   [attr.aria-label]="'receiptImages.moveImageDown' | translate: { index: i + 1 }"
@@ -133,6 +135,7 @@
                   mat-icon-button
                   color="warn"
                   type="button"
+                  class="remove-btn"
                   (click)="removeImage(image.id)"
                   [disabled]="isProcessing()"
                   [attr.aria-label]="'receiptImages.removeImageNumber' | translate: { index: i + 1 }"
