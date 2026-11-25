@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, firstValueFrom, of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 
 import { RecurringTransactionsComponent } from './recurring-transactions.component';
 import { RecurringFormDialogComponent } from './recurring-form-dialog/recurring-form-dialog.component';
@@ -27,11 +28,14 @@ import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import {
   AUDIT_SCHEMES,
   channels,
+  closeEveryDialog,
+  createTranslationStub,
   expectPainted,
   headingOutline,
   hoverValue,
   paintedBackground,
   paintedColor,
+  pressMenuEntry,
   provideNoMotion,
   ratio,
   settleAnimations,
@@ -881,5 +885,145 @@ describe('settings.recurringResumeInvalidFrequency, the copy of a refused resume
     expect(tc.settings[KEY]).toContain('儲存');
     expect(tc.settings[KEY]).toContain('請先');
     expect(tc.settings[KEY]).not.toContain('至少 1');
+  });
+});
+
+describe("RecurringTransactionsComponent, focus after a rule's Delete, confirmed in the app's own confirm, takes its card and the menu button focus went back to off the grid (real template)", () => {
+  let fixture: ComponentFixture<RecurringTransactionsComponent>;
+  let rules: Subject<RecurringTransaction[]>;
+  let deleteRecurring: jasmine.Spy;
+
+  /** A monthly expense rule that names `name`. */
+  function ruleNamed(id: string, name: string): RecurringTransaction {
+    return {
+      id,
+      userId: 'user1',
+      name,
+      type: 'expense',
+      amount: 20,
+      currency: 'USD',
+      categoryId: 'cat1',
+      description: '',
+      frequency: { type: 'monthly', interval: 1, dayOfMonth: 1 },
+      startDate: Timestamp.fromDate(new Date(2024, 0, 1)),
+      nextOccurrence: Timestamp.fromDate(new Date(2024, 6, 1)),
+      isActive: true,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  }
+
+  const rent = ruleNamed('rent', 'Rent');
+  const gym = ruleNamed('gym', 'Gym');
+  const phone = ruleNamed('phone', 'Phone');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The grid with these rules listed. */
+  function render(list: RecurringTransaction[]): void {
+    fixture = TestBed.createComponent(RecurringTransactionsComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The rules' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: RecurringTransaction[]): void {
+    rules.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The menu button of the card that names `name`. */
+  function menuButtonOf(name: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('.recurring-card'))
+      .find(each => each.querySelector('.recurring-name')?.textContent?.trim() === name);
+    expect(card).withContext(`the card of ${name}`).toBeDefined();
+    return card!.querySelector<HTMLElement>('.action-btn')!;
+  }
+
+  /**
+   * Chooses Delete from the menu of the card that names `name` and presses
+   * the confirm's Delete. The confirm gives focus back to that card's menu
+   * button, past the closed menu, while the card is still listed.
+   */
+  async function confirmDeleteOf(name: string, id: string): Promise<void> {
+    const trigger = menuButtonOf(name);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteRecurring).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's menu button while its card is listed")
+      .toBe(trigger);
+  }
+
+  beforeEach(async () => {
+    rules = new Subject<RecurringTransaction[]>();
+    deleteRecurring = jasmine.createSpy('deleteRecurring').and.resolveTo();
+    const recurring = {
+      getRecurring: () => rules.asObservable(),
+      deleteRecurring,
+      getFrequencyText: () => 'Every month on the 1st',
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [RecurringTransactionsComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: RecurringService, useValue: recurring },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: CurrencyService, useValue: { formatCurrency: (amount: number, code: string) => `${code} ${amount}` } },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the card now in its place', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Gym', 'gym');
+    answer([rent, phone]);
+
+    expect(document.activeElement).withContext("the menu button of Phone's card").toBe(menuButtonOf('Phone'));
+  });
+
+  it('hands focus to the menu button of the card before it when the last card goes', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Phone', 'phone');
+    answer([rent, gym]);
+
+    expect(document.activeElement).withContext("the menu button of Gym's card").toBe(menuButtonOf('Gym'));
+  });
+
+  it("hands focus to the empty state's Add recurring when the only card goes", async () => {
+    render([rent]);
+
+    await confirmDeleteOf('Rent', 'rent');
+    answer([]);
+
+    const add = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurring');
+    expect(document.activeElement).withContext("the empty state's Add recurring").toBe(add);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Gym', 'gym');
+    const add = el().querySelector<HTMLElement>('.add-btn')!;
+    add.focus();
+    answer([rent, phone]);
+
+    expect(document.activeElement).withContext('Add, where the reader put focus').toBe(add);
   });
 });
