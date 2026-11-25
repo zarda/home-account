@@ -1425,6 +1425,10 @@
     "statusPartial": "Partial",
     "statusFailed": "Failed",
     "statusProcessing": "Processing",
+    "statTransactions": {
+      "one": "Transaction",
+      "other": "Transactions"
+    },
     "statPhotosSkipped": "Photos not attached",
     "statPhotosFailed": "Photos not uploaded",
     "statTypeFlagged": "Type flagged",

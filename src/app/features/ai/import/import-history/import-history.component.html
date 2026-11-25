@@ -51,7 +51,7 @@
             @if (!figuresUncounted(item)) {
               <div class="stats-grid">
                 <div class="stat">
-                  <span class="label">{{ 'common.transactions' | translate }}</span>
+                  <span class="label">{{ 'import.statTransactions' | translate: { count: labelCount(item) } }}</span>
                   <span class="value">{{ item.successCount }}</span>
                 </div>
                 <div class="stat income">

@@ -1293,6 +1293,7 @@
     "statusPartial": "部分完成",
     "statusFailed": "失敗",
     "statusProcessing": "處理中",
+    "statTransactions": "交易筆數",
     "statPhotosSkipped": "未附加的照片",
     "statPhotosFailed": "無法上傳的照片",
     "statTypeFlagged": "需確認類型",

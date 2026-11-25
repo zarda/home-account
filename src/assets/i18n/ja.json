@@ -1293,6 +1293,7 @@
     "statusPartial": "一部完了",
     "statusFailed": "失敗",
     "statusProcessing": "処理中",
+    "statTransactions": "取引件数",
     "statPhotosSkipped": "添付されなかった写真",
     "statPhotosFailed": "アップロードできなかった写真",
     "statTypeFlagged": "要確認の種類",

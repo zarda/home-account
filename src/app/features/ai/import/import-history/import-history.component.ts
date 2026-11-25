@@ -330,6 +330,17 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * The count the count tile's label is chosen by. Required by the type, but
+   * not by `firestore.rules`, so a restore or a write from outside the app
+   * can leave a record without one. en's label is a plural, which resolves
+   * to nothing without a number and would read its catalog key, so such a
+   * record reads the plural's other form, as the label before it did.
+   */
+  labelCount(item: ImportHistory): number {
+    return item.successCount ?? 0;
+  }
+
+  /**
    * A record's day and time as one string, for the names of its buttons:
    * built from the header's own day and time, so a button names the record
    * by the date its header shows. Both read the active language, not the
