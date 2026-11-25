@@ -739,6 +739,11 @@ textarea::placeholder {
    iOS 15's WebView before 15.4, which does not parse it. */
 body.bottom-nav-shown .mat-mdc-snack-bar-container {
   margin-bottom: calc(64px + var(--safe-bottom) + 8px);
+  pointer-events: auto;
+}
+
+body.bottom-nav-shown .mat-mdc-snack-bar-handset {
+  pointer-events: none;
 }
 
 body.action-notice-shown .main-container.with-bottom-nav {
