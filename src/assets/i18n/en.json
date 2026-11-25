@@ -400,7 +400,7 @@
     "amountMustBePositive": "Amount must be greater than 0",
     "budgetPeriod": "Budget Period",
     "startDateOptional": "Start Date (Optional)",
-    "startDateTooltip": "Defines when budget period begins",
+    "startDateTooltip": "Defines when the budget period begins",
     "useDefault": "Use default",
     "alertWhenReaches": "Alert when spending reaches",
     "alertSnackbarExceeded": "{{name}}: budget exceeded ({{percent}}% used)",

@@ -75,13 +75,12 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="flex-1 min-w-0"
-                        [matTooltip]="'budget.startDateTooltip' | translate"
-                        matTooltipPosition="above">
+        <mat-form-field appearance="outline" class="flex-1 min-w-0" subscriptSizing="dynamic">
           <mat-label>{{ 'budget.startDateOptional' | translate }}</mat-label>
           <input matInput [matDatepicker]="picker" formControlName="startDate" [placeholder]="'budget.useDefault' | translate">
           <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
           <mat-datepicker #picker></mat-datepicker>
+          <mat-hint>{{ 'budget.startDateTooltip' | translate }}</mat-hint>
           @if (form.controls['startDate'].hasError('matDatepickerParse')) {
             <mat-error>{{ 'datepicker.dateInvalid' | translate }}</mat-error>
           }
