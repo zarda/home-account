@@ -3,8 +3,9 @@ import { WritableSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { BehaviorSubject, Subject, of, EMPTY, tap } from 'rxjs';
+import { BehaviorSubject, Subject, of, EMPTY, firstValueFrom, tap } from 'rxjs';
 import { SearchAnswerHistoryComponent } from './search-answer-history.component';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
@@ -21,12 +22,15 @@ import {
   accessibleName,
   afterTwoFrames,
   catalogTranslator,
+  closeEveryDialog,
+  createTranslationStub,
   expectIndicatorInEveryPalette,
   headingOutline,
   holdsShownWords,
   paintedBackground,
   paintedColor,
   pressKey,
+  provideNoMotion,
   ratio,
   tokenValue,
   withTheme,
@@ -641,5 +645,172 @@ describe('SearchAnswerHistoryComponent', () => {
     const pin = row?.querySelector<HTMLElement>('.history-pin') ?? null;
     expect(pin?.classList).withContext('the pin is pinned').toContain('is-pinned');
     expectIndicatorInEveryPalette(pin, 'the pinned pin of an open history row');
+  });
+});
+
+describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, confirmed in the app's own confirm, takes its row and the delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<SearchAnswerHistoryComponent>;
+  let stored: WritableSignal<SearchAnswerRecord[]>;
+  let feed: Subject<SearchAnswerRecord[]>;
+  let deleteAnswer: jasmine.Spy;
+
+  /** A saved sum whose question is `query`. */
+  function saved(id: string, query: string): SearchAnswerRecord {
+    return {
+      id,
+      userId: 'user123',
+      schemaVersion: SEARCH_ANSWER_SCHEMA_VERSION,
+      kind: 'aggregate',
+      query,
+      operation: 'sum',
+      limit: 3,
+      scope: { startDate: '2026-08-01', endDate: '2026-08-31' },
+      baseCurrency: 'USD',
+      value: 42,
+      currency: 'USD',
+      transactionCount: 3,
+      computedAt: Timestamp.fromMillis(1_000),
+      lastUsedAt: Timestamp.fromMillis(1_000),
+    };
+  }
+
+  const taxi = saved('a-1', 'taxi rides this month');
+  const coffee = saved('a-2', 'coffee in August');
+  const rent = saved('a-3', 'rent this year');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these answers saved. */
+  function render(list: SearchAnswerRecord[]): void {
+    fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The saved answers' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: SearchAnswerRecord[]): void {
+    feed.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The delete of the row whose question is `query`. */
+  function deleteOf(query: string): HTMLElement {
+    const row = Array.from(el().querySelectorAll<HTMLElement>('.history-row'))
+      .find(each => each.querySelector('.history-query')?.textContent?.trim() === query);
+    expect(row).withContext(`the row of "${query}"`).toBeDefined();
+    return row!.querySelector<HTMLElement>('.history-delete')!;
+  }
+
+  /**
+   * Presses the delete of the row whose question is `query` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its row is still listed.
+   */
+  async function confirmDeleteOf(query: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(query);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteAnswer).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the row's delete while its row is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    stored = signal<SearchAnswerRecord[]>([]);
+    feed = new Subject<SearchAnswerRecord[]>();
+    deleteAnswer = jasmine.createSpy('deleteAnswer').and.resolveTo();
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
+    currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    dateFormat.formatDate.and.callFake((d: Date) => dayKey(d));
+
+    await TestBed.configureTestingModule({
+      imports: [SearchAnswerHistoryComponent],
+      providers: [
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackSearchHistoryUsed']) },
+        {
+          provide: SearchAnswerHistoryService,
+          useValue: { answers: stored, loadAnswers: () => feed.pipe(tap(list => stored.set(list))), deleteAnswer },
+        },
+        { provide: NlSearchService, useValue: jasmine.createSpyObj('NlSearchService', ['replayAggregate']) },
+        { provide: PendingFiltersService, useValue: jasmine.createSpyObj('PendingFiltersService', ['apply']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CategoryService, useValue: { categories: signal([]), loadCategories: () => of([]) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'info', 'error']) },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the delete of the row now in its place', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('coffee in August', 'a-2');
+    answer([taxi, rent]);
+
+    expect(document.activeElement).withContext('the delete of the rent row').toBe(deleteOf('rent this year'));
+  });
+
+  it('hands focus to the delete of the row before it when the last row goes', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('rent this year', 'a-3');
+    answer([taxi, coffee]);
+
+    expect(document.activeElement).withContext('the delete of the coffee row').toBe(deleteOf('coffee in August'));
+  });
+
+  it('hands focus to the empty state, which names the list empty and holds no control, when the only row goes', async () => {
+    render([taxi]);
+
+    await confirmDeleteOf('taxi rides this month', 'a-1');
+    answer([]);
+
+    const empty = el().querySelector<HTMLElement>('app-empty-state');
+    expect(empty?.textContent).withContext('the empty state').toContain('aiSearch.historyEmpty');
+    expect(empty?.querySelector('button')).withContext('a control in the empty state').toBeNull();
+    expect(document.activeElement).withContext('the empty state').toBe(empty);
+    expect(empty?.getAttribute('role')).withContext('a region, as the landing a screen reader meets').toBe('region');
+    expect(accessibleName(empty!)).withContext('named by the title it shows').toBe('aiSearch.historyEmpty');
+    expect(empty?.getAttribute('tabindex')).withContext('focusable, and out of the Tab order').toBe('-1');
+    expect(getComputedStyle(empty!).display)
+      .withContext('a box round all it says, for the focus indicator to be drawn round')
+      .toBe('block');
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('coffee in August', 'a-2');
+    const open = el().querySelector<HTMLElement>('.history-open')!;
+    open.focus();
+    answer([taxi, rent]);
+
+    expect(document.activeElement).withContext("the first row's question, where the reader put focus").toBe(open);
   });
 });
