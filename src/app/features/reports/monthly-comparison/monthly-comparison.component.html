@@ -64,10 +64,10 @@
     <!-- Monthly Table -->
     <mat-card class="table-card">
       <mat-card-header>
-        <h2 mat-card-title>{{ 'reports.monthlyDetails' | translate }}</h2>
+        <h2 mat-card-title id="monthly-details-title">{{ 'reports.monthlyDetails' | translate }}</h2>
       </mat-card-header>
       <mat-card-content>
-        <div class="table-container">
+        <div class="table-container" tabindex="0" role="region" aria-labelledby="monthly-details-title">
           <table mat-table [dataSource]="monthlyData()" class="monthly-table">
             <!-- Month Column -->
             <ng-container matColumnDef="month">
