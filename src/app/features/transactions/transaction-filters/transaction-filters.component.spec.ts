@@ -3421,6 +3421,88 @@ describe('TransactionFiltersComponent', () => {
     }
   });
 
+  describe("the fields that share a row with the Tags field's words, each outline its own height (real template)", () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+
+    /**
+     * The grid a 1024 px pane leaves (1024 less the docked 256 px sidebar, an
+     * 8 px scrollbar, the page's two 24 px gutters and the panel's two 12 px),
+     * where Goal and Tags are the last row's only two fields of four tracks,
+     * and a 1280 px pane's, where they end a row of five.
+     */
+    const GRID_WIDTHS_PX = [688, 944] as const;
+
+    /** Opens the panel in a language with a goal to offer, so the Goal field shows beside Tags, the face pinned. */
+    function render(l: SupportedLocale): void {
+      mockGoalService.activeGoals.set([goal('g1')]);
+      mockTranslationService.t.and.callFake(catalogTranslator(l));
+      locale.set(l);
+      TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
+      host().style.display = 'block';
+      pinFieldFace();
+      component.expanded.set(true);
+      fixture.detectChanges();
+      flush();
+      fixture.detectChanges();
+      settleAnimations(document);
+    }
+
+    const centre = (rect: DOMRect) => rect.top + rect.height / 2;
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`keeps every field's outline 40 px tall and the Goal field's value at its centre beside the Tags field's words, in a 688 px grid, a 944 px grid and the narrowest two-column grid, in ${l}`, fakeAsync(() => {
+        render(l);
+        const words = catalogTranslator(l, { strict: true });
+        const fields = Array.from(host().querySelectorAll<HTMLElement>('.filter-grid mat-form-field'));
+        const tags = host().querySelector<HTMLElement>('mat-form-field.tags-field');
+        const goalField = fields.find(each => each.querySelector('mat-label')?.textContent?.trim() === words('transactions.goalFilter'));
+        expect(tags).withContext('the Tags field').not.toBeNull();
+        expect(goalField).withContext('the Goal field, shown for an account with a goal').toBeTruthy();
+        if (!tags || !goalField) return;
+        const hint = tags.querySelector<HTMLElement>('mat-hint');
+        const input = tags.querySelector<HTMLInputElement>('input.mat-mdc-chip-input');
+
+        for (const width of [...GRID_WIDTHS_PX, layOutNarrowestTwoColumnGrid()]) {
+          layOutGrid(width);
+          const tagsBox = tags.getBoundingClientRect();
+          expect(goalField.getBoundingClientRect().top)
+            .withContext(`in a ${width} px grid: the Goal field's top, px, against the Tags field's, on its row`)
+            .toBeCloseTo(tagsBox.top, 0);
+          expect(tagsBox.height)
+            .withContext(`in a ${width} px grid: the Tags field with its words under it, px, taller than a 40 px field`)
+            .toBeGreaterThan(41);
+          expect(hint?.textContent?.trim())
+            .withContext(`in a ${width} px grid: the words still shown under the Tags field`)
+            .toBe(words('transactions.tagFilterHint'));
+          expect(hint!.getBoundingClientRect().bottom)
+            .withContext(`in a ${width} px grid: the words' last line, px, against the Tags field's bottom`)
+            .toBeLessThanOrEqual(tagsBox.bottom + 0.5);
+          expect(input ? accessibleDescription(input) : null)
+            .withContext(`in a ${width} px grid: what the Tags input is described by`)
+            .toBe(words('transactions.tagFilterHint'));
+
+          for (const field of fields) {
+            const name = field.querySelector('mat-label')?.textContent?.trim();
+            const wrapper = field.querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.getBoundingClientRect();
+            const outline = field.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect();
+            expect(wrapper.height)
+              .withContext(`in a ${width} px grid: ${name}'s box, px, whatever its row's tallest field holds`)
+              .toBeCloseTo(40, 0);
+            expect(outline.height)
+              .withContext(`in a ${width} px grid: ${name}'s outline, px`)
+              .toBeCloseTo(40, 0);
+          }
+
+          const box = goalField.querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.getBoundingClientRect();
+          const value = goalField.querySelector<HTMLElement>('.mat-mdc-select-value')!.getBoundingClientRect();
+          expect(Math.abs(centre(value) - centre(box)))
+            .withContext(`in a ${width} px grid: the Goal field's value centre off its box's centre, px`)
+            .toBeLessThanOrEqual(2);
+        }
+      }));
+    }
+  });
+
   describe('grid tracks (#450)', () => {
     it('lays the filter grid out in more than one column once expanded', () => {
       // How many follows the grid's width and the input's font, which the
