@@ -4,7 +4,7 @@ import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular
 import { LoginComponent } from './login.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../../core/services/auth.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
   expectToken,
   paintedBackground,
@@ -14,6 +14,7 @@ import {
 } from '../../../core/services/testing/painted-contrast';
 import {
   AUDIT_SCHEMES,
+  catalogTranslator,
   expectContrastScored,
   expectPageHeadingsInOrder,
   provideNoMotion,
@@ -270,6 +271,30 @@ describe('LoginComponent', () => {
         .not.toBe(first);
       expect(second ? shownRuns(second) : []).withContext('the words the second alert holds, the same as the first').toEqual(words);
     });
+
+    /**
+     * A sign-in the browser's pop-up blocker stops fails the same way on every try, so the generic
+     * "try again" sends the reader round the same block; the words name the blocker and the way past it.
+     */
+    const POPUP_BLOCKED: readonly (readonly [locale: SupportedLocale, words: string])[] = [
+      ['en', 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.'],
+      ['ja', 'ブラウザがログイン用のウィンドウをブロックしました。このサイトのポップアップを許可してから、もう一度お試しください。'],
+      ['tc', '瀏覽器已封鎖登入視窗。請允許此網站的彈出式視窗，然後重試。'],
+    ];
+
+    for (const [locale, words] of POPUP_BLOCKED) {
+      it(`says the pop-up blocker stopped the sign-in, and to allow pop-ups, in ${locale}`, async () => {
+        const translate = catalogTranslator(locale, { strict: true });
+        mockTranslationService.t.and.callFake(translate);
+
+        await pressAndFail('auth/popup-blocked');
+
+        const error = host().querySelector('.error-message');
+        expect(error?.getAttribute('role')).withContext('the error, an alert').toBe('alert');
+        expect(error ? shownRuns(error) : []).withContext(`${locale}: the words the alert holds`).toEqual([words]);
+        expect(words).withContext(`${locale}: not the failure that names no reason`).not.toBe(translate('auth.signInFailed'));
+      });
+    }
   });
 
   /**
