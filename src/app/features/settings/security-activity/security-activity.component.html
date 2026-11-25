@@ -21,8 +21,12 @@
           <mat-icon class="activity-icon">login</mat-icon>
           <div class="activity-text">
             <span class="activity-title">{{ 'settings.securityEventSignIn' | translate }}</span>
-            <span class="activity-meta" [title]="absoluteWhen(event)">
-              {{ formatWhen(event) }} · {{ platformLabelKey(event.platform) | translate }}
+            <span class="activity-meta">
+              {{ formatWhen(event) }}
+              @if (absoluteWhen(event); as date) {
+                · {{ date }}
+              }
+              · {{ platformLabelKey(event.platform) | translate }}
             </span>
           </div>
         </li>
