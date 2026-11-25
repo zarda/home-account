@@ -807,6 +807,32 @@ describe('CategoryManagerComponent, through its own template', () => {
       expect(badge.top).withContext('the badge, against the name').toBeLessThan(name.bottom);
       expect(badge.left).withContext('the badge after the name').toBeGreaterThan(name.right);
     });
+
+    describe('the Default badge in the words of each catalog, as the text size grows', () => {
+      afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const scale of [1, 1.3]) {
+          it(`keeps the badge and its words inside the name's column at text size ${scale}, in ${locale}`, () => {
+            document.documentElement.style.setProperty('--app-font-scale', String(scale));
+            Object.assign(translation, catalogTranslationStub(locale));
+            const row = layOut(240);
+            const info = box(row, '.category-info');
+            const badge = row.querySelector('.default-badge') as HTMLElement;
+            const drawn = badge.getBoundingClientRect();
+
+            expect(parseFloat(getComputedStyle(badge).fontSize))
+              .withContext("the badge's words, at the text size")
+              .toBeCloseTo(12 * scale, 1);
+            expect(drawn.left).withContext(`the badge's start, against its ${info.width.toFixed(1)}px column`).toBeGreaterThanOrEqual(info.left - 0.5);
+            expect(drawn.right)
+              .withContext(`the badge, ${drawn.width.toFixed(1)}px wide, against its ${info.width.toFixed(1)}px column`)
+              .toBeLessThanOrEqual(info.right + 0.5);
+            expect(badge.scrollWidth).withContext("the badge's words, against the badge").toBeLessThanOrEqual(badge.clientWidth + 1);
+          });
+        }
+      }
+    });
   });
 
   describe('colours, as painted', () => {
