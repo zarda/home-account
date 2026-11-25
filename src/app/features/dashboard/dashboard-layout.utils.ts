@@ -23,7 +23,7 @@ export const CARD_TITLE_KEYS: Readonly<Record<DashboardCardId, string>> = {
 
 export const CARD_ICONS: Readonly<Record<DashboardCardId, string>> = {
   recent: 'receipt_long',
-  upcoming: 'event_upcoming',
+  upcoming: 'event',
   chart: 'donut_large',
   insights: 'psychology',
   budgets: 'savings',
