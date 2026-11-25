@@ -456,6 +456,7 @@
     "avgPerTransaction": "每筆平均",
     "percentOfTotal": "佔總額 %",
     "transactionsCount": "交易筆數",
+    "exportTransactionCount": "{{count}} 筆交易",
     "recentTransactions": "最近交易",
     "avgMonthlyIncome": "平均月收入",
     "avgMonthlyExpenses": "平均月支出",

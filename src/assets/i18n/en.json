@@ -501,6 +501,10 @@
     "avgPerTransaction": "Avg. per Transaction",
     "percentOfTotal": "% of Total",
     "transactionsCount": "Transactions",
+    "exportTransactionCount": {
+      "one": "{{count}} transaction",
+      "other": "{{count}} transactions"
+    },
     "recentTransactions": "Recent Transactions",
     "avgMonthlyIncome": "Avg. Monthly Income",
     "avgMonthlyExpenses": "Avg. Monthly Expenses",

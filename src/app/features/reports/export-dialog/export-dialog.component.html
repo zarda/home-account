@@ -6,7 +6,7 @@
     <div class="export-info">
       <div class="info-item">
         <mat-icon>receipt_long</mat-icon>
-        <span>{{ transactionCount }} {{ 'reports.transactionsCount' | translate }}</span>
+        <span>{{ 'reports.exportTransactionCount' | translate: { count: transactionCount } }}</span>
       </div>
       <div class="info-item">
         <mat-icon>date_range</mat-icon>

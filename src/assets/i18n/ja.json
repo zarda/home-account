@@ -456,6 +456,7 @@
     "avgPerTransaction": "取引あたり平均",
     "percentOfTotal": "合計の %",
     "transactionsCount": "取引件数",
+    "exportTransactionCount": "{{count}} 件の取引",
     "recentTransactions": "最近の取引",
     "avgMonthlyIncome": "平均月収",
     "avgMonthlyExpenses": "平均月支出",
