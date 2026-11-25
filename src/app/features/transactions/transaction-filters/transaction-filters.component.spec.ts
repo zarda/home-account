@@ -1833,6 +1833,71 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
+  describe('a press on the search pill, which a reader sees as the box (real template)', () => {
+    /**
+     * Opens the panel in the 336 px host a 375 px phone gives, the face pinned, and returns the pill and its
+     * box. The host is pinned to the window's top left, over anything an earlier spec left in the document,
+     * so a point read off the pill's box is in the window and lands on the pill.
+     */
+    function openOnAPhone(): { pill: HTMLElement; input: HTMLInputElement } {
+      const root = fixture.nativeElement as HTMLElement;
+      Object.assign(root.style, { display: 'block', width: '336px', position: 'fixed', top: '0', left: '0', zIndex: '1000' });
+      pinFieldFace();
+      component.expanded.set(true);
+      fixture.detectChanges();
+      const pill = root.querySelector<HTMLElement>('.filter-panel > .search-wrapper');
+      const input = pill?.querySelector<HTMLInputElement>('.search-input') ?? null;
+      expect(pill).withContext('the search pill').not.toBeNull();
+      expect(input).withContext('the search box').not.toBeNull();
+      return { pill: pill!, input: input! };
+    }
+
+    /** A primary press at a point, on whatever the page has there, as a pointer's mousedown arrives. */
+    function pressAt(x: number, y: number): { target: Element | null; prevented: boolean } {
+      const target = document.elementFromPoint(x, y);
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
+      target?.dispatchEvent(press);
+      fixture.detectChanges();
+      return { target, prevented: press.defaultPrevented };
+    }
+
+    const named = (el: Element | null) => (el ? `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}` : 'nothing');
+
+    it("focuses the search box from the pill's padding and from its glyph, the press's own move to the page held back", () => {
+      const { pill, input } = openOnAPhone();
+      const box = pill.getBoundingClientRect();
+      const glyph = pill.querySelector('.search-icon')!.getBoundingClientRect();
+      const points: readonly [string, number, number][] = [
+        ['4px inside its top edge', box.left + box.width / 2, box.top + 4],
+        ['its search glyph', glyph.left + glyph.width / 2, glyph.top + glyph.height / 2],
+      ];
+      for (const [where, x, y] of points) {
+        input.blur();
+        const { target, prevented } = pressAt(x, y);
+        expect(target !== null && target !== input && pill.contains(target))
+          .withContext(`${where}: ${named(target)}, inside the pill and not the box`)
+          .toBeTrue();
+        expect(named(document.activeElement)).withContext(`${where}: what holds focus after the press`).toBe(named(input));
+        expect(prevented)
+          .withContext(`${where}: the press's own focus move, which takes focus to the page before a click lands`)
+          .toBeTrue();
+      }
+    });
+
+    it('leaves a press on the box itself to the browser, which puts the caret where it lands', () => {
+      const { input } = openOnAPhone();
+      const box = input.getBoundingClientRect();
+      const { target, prevented } = pressAt(box.left + box.width / 2, box.top + box.height / 2);
+      expect(named(target)).withContext('the element under the press').toBe(named(input));
+      expect(prevented).withContext("the browser's own handling of the press").toBeFalse();
+    });
+
+    it('is a target at least 40px tall, as every other control in the toolbar and the panel', () => {
+      const { pill } = openOnAPhone();
+      expect(pill.getBoundingClientRect().height).withContext('the search pill, px').toBeGreaterThanOrEqual(40);
+    });
+  });
+
   /**
    * Each text box is a borderless input inside a pill, and its own
    * outline: none outranked styles.scss's ring, so a focused box showed its
