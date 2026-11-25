@@ -563,6 +563,7 @@
     "categoryUpdated": "カテゴリを更新しました",
     "categoryDeleted": "カテゴリを削除しました",
     "categoriesReordered": "カテゴリを並べ替えました",
+    "categoryMoved": "「{{name}}」を{{position}}番目に移動しました（全{{total}}件）",
     "categoryCreateFailed": "カテゴリを作成できませんでした",
     "categoryUpdateFailed": "カテゴリを更新できませんでした",
     "categoryDeleteFailed": "カテゴリを削除できませんでした",

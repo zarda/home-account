@@ -563,6 +563,7 @@
     "categoryUpdated": "已更新類別",
     "categoryDeleted": "已刪除類別",
     "categoriesReordered": "已重新排序類別",
+    "categoryMoved": "已將{{name}}移至第{{position}}位（共{{total}}項）",
     "categoryCreateFailed": "無法建立類別",
     "categoryUpdateFailed": "無法更新類別",
     "categoryDeleteFailed": "無法刪除類別",

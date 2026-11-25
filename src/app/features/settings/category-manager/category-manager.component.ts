@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +10,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 
+import { AnnouncerService } from '../../../core/services/announcer.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Category } from '../../../models';
@@ -20,6 +21,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 @Component({
   selector: 'app-category-manager',
@@ -43,10 +45,25 @@ import { NotificationService } from '../../../core/services/notification.service
 })
 export class CategoryManagerComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private announcer = inject(AnnouncerService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: this.destroyRef,
+  };
+
+  /**
+   * The category a Move up or Move down was pressed for, until its save
+   * settles. The list comes back from the store in its new order before the
+   * save settles, and a row the list moves takes the focus in it away, so
+   * each list that arrives meanwhile hands focus left on the page to that
+   * row's menu button.
+   */
+  private movedId: string | null = null;
 
   selectedType: 'expense' | 'income' = 'expense';
   categories = signal<Category[]>([]);
@@ -64,6 +81,7 @@ export class CategoryManagerComponent implements OnInit {
         next: (categories) => {
           this.categories.set(categories);
           this.isLoading.set(false);
+          this.keepFocusOnMoved();
         },
         complete: () => this.isLoading.set(false)
       });
@@ -76,19 +94,55 @@ export class CategoryManagerComponent implements OnInit {
       .sort((a, b) => a.order - b.order);
   }
 
-  onDrop(event: CdkDragDrop<Category[]>): void {
+  onDrop(event: Pick<CdkDragDrop<Category[]>, 'previousIndex' | 'currentIndex'>): Promise<void> {
     const categories = [...this.filteredCategories];
     moveItemInArray(categories, event.previousIndex, event.currentIndex);
 
     // Update order for all categories
     const ids = categories.map(c => c.id);
-    this.categoryService.reorderCategories(ids).then(() => {
+    return this.categoryService.reorderCategories(ids).then(() => {
       const message = this.translationService.t('settings.categoriesReordered');
       this.notifications.success(message);
     }).catch(() => {
       // The held live subscription resyncs the list: a rejected write emits
       // the rollback snapshot, so the optimistic order snaps back on its own.
       this.notifications.error(this.translationService.t('settings.categoriesReorderFailed'));
+    });
+  }
+
+  /**
+   * Moves a category one place up or down the list shown, saved as a drop of
+   * its row there would be: the keys' way to reorder, which the drag handle
+   * does not offer.
+   *
+   * Its new place among the categories shown is announced as it is pressed,
+   * as the dashboard layout's rows announce theirs: the menu button that
+   * focus goes back to names no position, and the notice a drop raises waits
+   * for every category's write. A position is current state, so a later
+   * press replaces one still waiting.
+   */
+  move(category: Category, delta: -1 | 1): void {
+    const shown = this.filteredCategories;
+    const from = shown.findIndex(c => c.id === category.id);
+    this.movedId = category.id;
+    void this.onDrop({ previousIndex: from, currentIndex: from + delta }).finally(() => {
+      if (this.movedId === category.id) this.movedId = null;
+    });
+    this.announcer.announce(
+      this.translationService.t('settings.categoryMoved', {
+        name: this.translationService.t(category.name),
+        position: from + delta + 1,
+        total: shown.length,
+      }),
+      'polite',
+      'replace'
+    );
+  }
+
+  private keepFocusOnMoved(): void {
+    if (!this.movedId) return;
+    focusWhenRendered(this.focus, `[data-category="${CSS.escape(this.movedId)}"] button[aria-haspopup="menu"]`, {
+      onlyIfDropped: true,
     });
   }
 

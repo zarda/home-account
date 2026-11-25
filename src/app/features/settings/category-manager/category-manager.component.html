@@ -33,8 +33,8 @@
     (cdkDropListDropped)="onDrop($event)"
     class="categories-list"
   >
-    @for (category of filteredCategories; track category.id) {
-      <div class="category-item" cdkDrag>
+    @for (category of filteredCategories; track category.id; let first = $first, last = $last) {
+      <div class="category-item" cdkDrag [attr.data-category]="category.id">
         <div class="drag-handle" cdkDragHandle>
           <mat-icon>drag_indicator</mat-icon>
         </div>
@@ -60,6 +60,14 @@
           <button mat-menu-item (click)="openEditDialog(category)">
             <mat-icon>edit</mat-icon>
             <span>{{ 'common.edit' | translate }}</span>
+          </button>
+          <button mat-menu-item [disabled]="first" (click)="move(category, -1)">
+            <mat-icon>arrow_upward</mat-icon>
+            <span>{{ 'common.moveUp' | translate }}</span>
+          </button>
+          <button mat-menu-item [disabled]="last" (click)="move(category, 1)">
+            <mat-icon>arrow_downward</mat-icon>
+            <span>{{ 'common.moveDown' | translate }}</span>
           </button>
           @if (!category.isDefault) {
             <button mat-menu-item (click)="deleteCategory(category)" class="menu-item-destructive">

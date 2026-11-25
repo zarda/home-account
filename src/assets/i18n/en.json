@@ -617,6 +617,7 @@
     "categoryUpdated": "Category updated",
     "categoryDeleted": "Category deleted",
     "categoriesReordered": "Categories reordered",
+    "categoryMoved": "{{name}} moved to position {{position}} of {{total}}",
     "categoryCreateFailed": "Failed to create category",
     "categoryUpdateFailed": "Failed to update category",
     "categoryDeleteFailed": "Failed to delete category",
