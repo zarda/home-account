@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
-import { BehaviorSubject } from 'rxjs';
-import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { BehaviorSubject, of } from 'rxjs';
+import { BreakpointObserver, BreakpointState, Breakpoints } from '@angular/cdk/layout';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
@@ -12,6 +13,8 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
 import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
 import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
+import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 
 const MOBILE = APP_BREAKPOINTS.mobile;
 const TABLET = APP_BREAKPOINTS.tablet;
@@ -619,5 +622,127 @@ describe('MainLayoutComponent, through its own template', () => {
 
     expect(el().querySelector('.sidebar-drawer')).toBeNull();
     expect(el().querySelector('.sidebar-docked')).not.toBeNull();
+  });
+});
+
+describe('MainLayoutComponent, its real bottom nav under a notice on a phone', () => {
+  let fixture: ComponentFixture<MainLayoutComponent>;
+  let breakpoint$: BehaviorSubject<BreakpointState>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /**
+   * The answer to each media query the shell and Material's snack bar ask for. The window is a portrait
+   * phone's, so Material's Breakpoints.HandsetPortrait matches and Material marks the notice's pane as a
+   * handset's, the mark the bar's pass-through keys on. A window under 600px held sideways shows the bar
+   * too, but does not match HandsetPortrait, so its pane carries no such mark; it is not read here.
+   */
+  const observe = (query: string | readonly string[]) =>
+    [query].flat().includes(Breakpoints.HandsetPortrait)
+      ? of<BreakpointState>({ matches: true, breakpoints: { [Breakpoints.HandsetPortrait]: true } })
+      : breakpoint$.asObservable();
+
+  beforeEach(async () => {
+    localStorage.removeItem('homeaccount.sidebar-collapsed');
+    breakpoint$ = new BehaviorSubject<BreakpointState>(state([DESKTOP]));
+
+    await TestBed.configureTestingModule({
+      imports: [MainLayoutComponent],
+      providers: [
+        provideRouter([]),
+        { provide: BreakpointObserver, useValue: { observe } },
+        {
+          provide: OnboardingService,
+          useValue: { shouldShow: signal(false), show: jasmine.createSpy('show') },
+        },
+        {
+          provide: KeyboardShortcutService,
+          useValue: jasmine.createSpyObj('KeyboardShortcutService', [
+            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey', 'handleUndoHotkey',
+          ]),
+        },
+        {
+          provide: QuickAddService,
+          useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction', 'openScanReceipt', 'openImportPhotos']),
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(MainLayoutComponent, {
+        set: { imports: [A11yModule, TranslatePipe, BottomNavComponent], schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(MainLayoutComponent);
+  });
+
+  afterEach(() => localStorage.removeItem('homeaccount.sidebar-collapsed'));
+
+  /** Lets the shell render and a notice on Material's real snack bar settle. */
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** What a tap at the centre of `target` lands on, and whether that is `target` or inside it. */
+  function tapAtCentre(target: Element): { landsOn: Element | null; reaches: boolean } {
+    const box = target.getBoundingClientRect();
+    const landsOn = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return { landsOn, reaches: !!landsOn && target.contains(landsOn) };
+  }
+
+  /** An element as a failure names it: its tag and its classes. */
+  const nameOf = (node: Element | null) =>
+    node ? `${node.tagName.toLowerCase()}${[...node.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+  it("lets a tap on each of the bar's tabs and on Add reach it while a notice with an action stands above the bar on a portrait phone, where Material marks the notice's pane as a handset's, the notice's own Undo still taking one", async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    try {
+      fixture.detectChanges();
+      breakpoint$.next(state([MOBILE]));
+      fixture.detectChanges();
+      notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
+      let undone = 0;
+      notice.onAction(() => (undone += 1));
+      await settled();
+
+      const bar = el().querySelector<HTMLElement>('.bottom-nav-container');
+      const container = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container');
+      const parts = Array.from(el().querySelectorAll<HTMLElement>('.bottom-nav .nav-item, .bottom-nav .action-button'));
+      expect(bar).withContext("the shell's bottom nav").not.toBeNull();
+      expect(container).withContext('the notice').not.toBeNull();
+      expect(parts.length).withContext("the bar's four tabs and its Add").toBe(5);
+      if (!bar || !container) return;
+
+      expect(container.closest('.cdk-overlay-pane')?.classList.contains('mat-mdc-snack-bar-handset'))
+        .withContext("the notice's pane, which Material marks as a handset's on a portrait phone")
+        .toBeTrue();
+      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
+        .withContext("the bar's top edge below the notice's bottom edge, the lift a home indicator's 34px inset gives, as before")
+        .toBeCloseTo(8, 0);
+      for (const part of parts) {
+        const { landsOn, reaches } = tapAtCentre(part);
+        expect(reaches)
+          .withContext(`a tap at the centre of ${part.getAttribute('aria-label')}, past the notice's pane, which holds the lift's margin over the bar; it lands on ${nameOf(landsOn)}`)
+          .toBeTrue();
+      }
+
+      const undo = container.querySelector<HTMLElement>('button');
+      expect(undo).withContext("the notice's Undo").not.toBeNull();
+      if (!undo) return;
+      const { landsOn, reaches } = tapAtCentre(undo);
+      expect(reaches).withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`).toBeTrue();
+      (landsOn as HTMLElement | null)?.click();
+      await settled();
+      expect(undone).withContext('Undo, pressed where the tap landed').toBe(1);
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
   });
 });
