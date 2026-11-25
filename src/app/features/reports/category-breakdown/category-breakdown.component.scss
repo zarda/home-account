@@ -207,6 +207,12 @@
   }
 }
 
+@container category-details (max-width: 279.98px) {
+  .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 // Recent Transactions
 .recent-transactions {
   margin-top: 8px;
