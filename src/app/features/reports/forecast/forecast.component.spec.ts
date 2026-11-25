@@ -18,6 +18,7 @@ import {
   inPalette,
   PALETTES,
   provideNoMotion,
+  tokenValue,
   withScheme,
 } from '../../../core/services/testing';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
@@ -405,6 +406,31 @@ describe('ForecastComponent, through its own template', () => {
           expectPainted(node, '--text-muted', label);
         }
       });
+    }
+  });
+
+  it('sets its note, its bucket note and its rate caption in the type scale, so each grows with the text size as the summary does', () => {
+    render();
+    foldTheAxis();
+    expect(component.bucketDays()).withContext('the axis is folded').toBeGreaterThan(1);
+
+    const root = document.documentElement;
+    const before = root.style.getPropertyValue('--app-font-scale');
+    const px = (selector: string) => parseFloat(getComputedStyle(el().querySelector(selector) as HTMLElement).fontSize);
+    try {
+      const summaryAt: Record<string, number> = {};
+      for (const scale of ['1', '1.3']) {
+        root.style.setProperty('--app-font-scale', scale);
+        summaryAt[scale] = px('.forecast-summary-text');
+        const xs = parseFloat(tokenValue('--text-xs', 'font-size'));
+        for (const selector of ['.forecast-note', '.forecast-bucket-note', '.rate-caption']) {
+          expect(px(selector)).withContext(`${selector} at ${scale}, px`).toBe(xs);
+        }
+      }
+      expect(summaryAt['1.3'] / summaryAt['1']).withContext('the summary beside them grows by the scale').toBeCloseTo(1.3, 2);
+    } finally {
+      if (before) root.style.setProperty('--app-font-scale', before);
+      else root.style.removeProperty('--app-font-scale');
     }
   });
 });
