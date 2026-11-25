@@ -18,6 +18,7 @@ import {
   monthWindow,
 } from '../utils/transaction-date.utils';
 import { matchesTransactionWhere } from '../utils/transaction-query.utils';
+import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 export type InsightChipKind = 'anomaly' | 'newCategory' | 'topCategory';
 
@@ -91,7 +92,12 @@ export class InsightChipsService {
   /** A top-category chip needs at least this many transactions to matter. */
   private static readonly TOP_CATEGORY_MIN_COUNT = 3;
 
-  /** What the one read answered, with the months it is cut into; null until it answers, and once it fails. */
+  /**
+   * What the one read answered, with the months it is cut into; null until it answers, and once it
+   * fails. A read that answered and then stops on a shutdown (`aborted`, as when the site's storage is
+   * cleared under the open page) or a refusal (the sign-in it was opened under has ended) has not
+   * failed: it keeps what it answered, as the dashboard's period reads do, so the chips stay.
+   */
   private readonly read = signal<ChipRead | null>(null);
 
   /** The ids every chip leaves out: the rows the page hides while their delete waits. Handed in by `load`. */
@@ -145,14 +151,17 @@ export class InsightChipsService {
     const previous = monthWindow({ year: now.getFullYear(), month: now.getMonth() - 1 });
 
     this.isLoading.set(true);
+    let answered = false;
     this.transactionService.getExpensesInRange(baselineStart, monthEnd)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rows => {
+          answered = true;
           this.isLoading.set(false);
           this.read.set({ rows, previous, monthStart, monthEnd });
         },
-        error: () => {
+        error: error => {
+          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
           this.isLoading.set(false);
           this.read.set(null);
         },
