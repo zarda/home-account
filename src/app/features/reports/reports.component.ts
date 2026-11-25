@@ -39,6 +39,7 @@ import {
 } from '../../core/utils/transaction-aggregation.utils';
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
+import { errorCode, isRefused } from '../../core/utils/firebase-error.utils';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
@@ -132,6 +133,16 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * year-over-year figures. Kept apart from `transactions` on purpose: that
    * signal is what all four tabs render, so the prior-year rows must never
    * reach it.
+   *
+   * A read that answered and then stops on a shutdown (`aborted`, as when
+   * the site's storage is cleared under the open page) or a refusal (the
+   * sign-in it was opened under has ended) keeps what it read, as the
+   * dashboard's period reads do. Any other failure, or a stop before the
+   * read answered, is not a page failure either: the comparison has nothing
+   * to compare against, and is empty. The clear before each read is what
+   * keeps a read that never answered empty: a stop on a shutdown or a
+   * refusal touches nothing, so before the first answer it leaves the
+   * cleared list as it is, never the window left.
    */
   priorYearTransactions = signal<Transaction[]>([]);
   private priorYearSub?: Subscription;
@@ -335,9 +346,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
       .getTransactionsInRange(addMonths(range.start, -12), addMonths(clampedEnd, -12))
       .subscribe({
         next: rows => this.priorYearTransactions.set(rows),
-        // A prior-year window that fails to load is not a page failure: the
-        // comparison just has nothing to compare against.
-        error: () => this.priorYearTransactions.set([]),
+        error: error => {
+          if (isRefused(error) || errorCode(error) === 'aborted') return;
+          this.priorYearTransactions.set([]);
+        },
       });
 
     this.rangeSub?.unsubscribe();
