@@ -158,6 +158,16 @@ app-transaction-row.row-selected::before,
   }
 }
 
+:host-context(.reduced-motion) .row-highlight {
+  background-color: var(--surface-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-highlight {
+    background-color: var(--surface-muted);
+  }
+}
+
 /* Mobile List Styles */
 .mobile-list {
   background: var(--surface-card);
