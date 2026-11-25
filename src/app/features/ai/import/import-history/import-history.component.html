@@ -43,7 +43,7 @@
             </mat-icon>
             <h2 mat-card-title>{{ item.fileName }}</h2>
             <mat-card-subtitle>
-              {{ formatDate(item.importedAt) }}
+              {{ formatDay(item.importedAt) }} <span class="imported-time">{{ formatTimeOfDay(item.importedAt) }}</span>
             </mat-card-subtitle>
           </mat-card-header>
 

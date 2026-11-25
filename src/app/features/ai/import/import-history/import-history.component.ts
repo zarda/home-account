@@ -329,11 +329,29 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     return key ? this.t(key) : (error.message ?? '');
   }
 
+  /**
+   * A record's day and time as one string, for the names of its buttons:
+   * built from the header's own day and time, so a button names the record
+   * by the date its header shows. Both read the active language, not the
+   * browser's: the two used to disagree on the same page whenever the UI
+   * language was not the device's.
+   */
   formatDate(timestamp: Timestamp): string {
-    const date = timestamp.toDate();
-    // The active language, not the browser's: these two used to disagree on
-    // the same screen whenever the UI language was not the device's.
-    return `${this.localeFormat.formatDate(date, 'short')} ${this.localeFormat.formatTime(date)}`;
+    return `${this.formatDay(timestamp)} ${this.formatTimeOfDay(timestamp)}`;
+  }
+
+  /** A record's day, as its header shows it before the time. */
+  formatDay(timestamp: Timestamp): string {
+    return this.localeFormat.formatDate(timestamp.toDate(), 'short');
+  }
+
+  /**
+   * A record's time of day, which its header keeps on one line: en writes
+   * its period after a space, and a narrow header broke there, leaving AM
+   * on a line of its own.
+   */
+  formatTimeOfDay(timestamp: Timestamp): string {
+    return this.localeFormat.formatTime(timestamp.toDate());
   }
 
   /**
