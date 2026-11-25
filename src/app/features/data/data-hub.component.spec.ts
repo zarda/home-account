@@ -396,6 +396,22 @@ describe('DataHubComponent, in the words a reader sees', () => {
     expect(host.querySelector('.count-note')).withContext('the note, once one is unavailable').not.toBeNull();
   });
 
+  it('sets the count note apart from the page\'s subtitle, as far below it as the list is below the note', async () => {
+    const host = await render('en', WIDE_PAGE_PX, { [countable[0].id]: null } as StoredDataCounts);
+    const edges = (selector: string) => host.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+    const subtitle = edges('app-page-header .page-subtitle');
+    const note = edges('.count-note');
+    const list = edges('.kind-list');
+    expect([subtitle, note, list].every(Boolean)).withContext('the subtitle, the note and the list, each shown').toBeTrue();
+    if (!subtitle || !note || !list) return;
+
+    const underNote = list.top - note.bottom;
+    expect(underNote).withContext('the room between the note and the list under it').toBeCloseTo(12, 0);
+    expect(note.top - subtitle.bottom)
+      .withContext(`the room between the subtitle and the note, against the ${underNote}px between the note and the list`)
+      .toBeCloseTo(underNote, 0);
+  });
+
   it('paints the note in --text-secondary, at AA on the page, in the four palettes', async () => {
     const host = await render('en', PHONE_PAGE_PX, { [countable[0].id]: null } as StoredDataCounts);
     standOnThePage(host);
