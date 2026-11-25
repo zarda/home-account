@@ -1,8 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AppLockComponent } from './app-lock.component';
+import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AppLockMethod, AppLockService } from '../../../core/services/app-lock.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
@@ -25,8 +26,10 @@ describe('AppLockComponent', () => {
   let method: ReturnType<typeof signal<AppLockMethod>>;
   let lastBiometricOutcome: ReturnType<typeof signal<BiometricOutcome | null>>;
   let biometry: ReturnType<typeof signal<'faceId' | 'touchId' | 'none'>>;
+  let announcer: jasmine.SpyObj<AnnouncerService>;
 
   beforeEach(async () => {
+    announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
     attemptsExhausted = signal(false);
     method = signal<AppLockMethod>('pin');
     lastBiometricOutcome = signal<BiometricOutcome | null>(null);
@@ -68,6 +71,7 @@ describe('AppLockComponent', () => {
         { provide: BiometricAuthService, useValue: biometricAuth },
         { provide: TranslationService, useValue: translation },
         { provide: Router, useValue: router },
+        { provide: AnnouncerService, useValue: announcer },
         provideNoMotion(),
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -193,6 +197,142 @@ describe('AppLockComponent', () => {
 
     expect(component.isBlocked()).toBe(true);
     expect(component.canSubmit).toBe(false);
+  });
+
+  describe('the wait after a wrong PIN, on the fake clock, each case opening the screen afresh so its countdown runs there (real template)', () => {
+    /** What the service says is left of the wait, in milliseconds. */
+    let remaining: number;
+    const host = () => fixture.nativeElement as HTMLElement;
+    const pinField = () => host().querySelector('input[name="pin"]') as HTMLInputElement;
+    const waitWords = (seconds: number) => `appLock.tryAgainIn|{"seconds":${seconds}}`;
+    /** The wait as it is said: its unit in words, where en's shown "10s" is read aloud as a plural number. */
+    const saidWords = (seconds: number) => `appLock.tryAgainInAnnounced|{"seconds":${seconds}}`;
+
+    beforeEach(() => {
+      remaining = 0;
+      appLock.blockedForMs.and.callFake(() => remaining);
+    });
+
+    /**
+     * Opens the screen inside the fake clock, so its countdown's interval runs on it. The form takes
+     * its field's control in a microtask, and the field answers no typing before that.
+     */
+    function openOnTheFakeClock(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(AppLockComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      flushMicrotasks();
+      TestBed.tick();
+    }
+
+    /** Closes the screen inside the fake clock, which clears its countdown's interval there. */
+    function closeOnTheFakeClock(): void {
+      fixture.destroy();
+      discardPeriodicTasks();
+    }
+
+    /** Types a wrong PIN into the field, which takes focus, and submits it as Enter there does; the service answers with a wait of `ms`. */
+    function enterWrongPin(ms: number): void {
+      appLock.unlockWithPin.and.callFake(async () => {
+        remaining = ms;
+        return false;
+      });
+      const field = pinField();
+      field.focus();
+      field.value = '000000';
+      field.dispatchEvent(new Event('input'));
+      (field.form as HTMLFormElement).requestSubmit();
+      flushMicrotasks();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    /** Lets `ms` of the wait pass a countdown step at a time, rendering after each and then calling `onStep`. */
+    function waitFor(ms: number, onStep: () => void = () => undefined): void {
+      for (let passed = 0; passed < ms; passed += 250) {
+        remaining = Math.max(0, remaining - 250);
+        tick(250);
+        fixture.detectChanges();
+        TestBed.tick();
+        onStep();
+      }
+    }
+
+    /**
+     * What a screen reader is given while `listen` is called: each new text a live region in the
+     * screen takes, and each message handed to the announcer, in the order they came.
+     */
+    function hearing(): { listen: () => void; heard: string[] } {
+      const last = new Map<Element, string>();
+      const heard: string[] = [];
+      let announced = 0;
+      const listen = () => {
+        const regions = host().querySelectorAll('[role="status"], [role="alert"], [role="log"], [aria-live]:not([aria-live="off"]), output');
+        for (const region of Array.from(regions)) {
+          const text = (region.textContent ?? '').trim();
+          if (text && text !== last.get(region)) heard.push(text);
+          last.set(region, text);
+        }
+        const calls = announcer.announce.calls.all().slice(announced);
+        announced += calls.length;
+        heard.push(...calls.map(call => call.args[0]));
+      };
+      return { listen, heard };
+    }
+
+    it('says the wait once, as a wrong PIN starts it, and not each second its line counts down', fakeAsync(() => {
+      openOnTheFakeClock();
+      const { listen, heard } = hearing();
+      const shown: string[] = [];
+      listen();
+
+      enterWrongPin(10_000);
+      listen();
+      waitFor(10_000, () => {
+        listen();
+        const line = host().querySelector('.lock-blocked')?.textContent?.trim();
+        if (line && line !== shown[shown.length - 1]) shown.push(line);
+      });
+
+      expect(heard.filter(words => words.startsWith('appLock.tryAgainIn')))
+        .withContext('the wait, as a screen reader is given it over its ten seconds')
+        .toEqual([saidWords(10)]);
+      expect(heard.filter(words => words.startsWith('appLock.wrongPin')).length)
+        .withContext('the wrong PIN, said once as before')
+        .toBe(1);
+      expect(shown)
+        .withContext("the wait's line on screen, which still counts down a second at a time")
+        .toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(waitWords));
+      expect(host().querySelector('.lock-blocked')).withContext('the line, once the wait is over').toBeNull();
+      closeOnTheFakeClock();
+    }));
+
+    it('says a second wait once too, as the next wrong PIN starts it', fakeAsync(() => {
+      openOnTheFakeClock();
+      const { listen, heard } = hearing();
+      enterWrongPin(5_000);
+      waitFor(5_000, listen);
+      enterWrongPin(10_000);
+      waitFor(10_000, listen);
+
+      expect(heard.filter(words => words.startsWith('appLock.tryAgainIn')))
+        .withContext('each wait, as a screen reader is given it')
+        .toEqual([saidWords(5), saidWords(10)]);
+      closeOnTheFakeClock();
+    }));
+
+    it('says a wait the screen opens on with a second left in the singular, its unit in words', fakeAsync(() => {
+      remaining = 800;
+      openOnTheFakeClock();
+      const { listen, heard } = hearing();
+      waitFor(1_000, listen);
+
+      expect(heard.filter(words => words.startsWith('appLock.tryAgainIn')))
+        .withContext('the last second of a wait, as a screen reader is given it')
+        .toEqual(['appLock.tryAgainInOneSecondAnnounced']);
+      closeOnTheFakeClock();
+    }));
   });
 
   describe('biometric unlock', () => {
