@@ -16,12 +16,12 @@ import { CurrencyService } from '../../../core/services/currency.service';
       [class.text-lg]="size() === 'lg'"
       [class.text-xl]="size() === 'xl'"
       [class.text-2xl]="size() === '2xl'"
-    >
-      @if (showSign() && amount() !== 0) {
-        <span>{{ amount() > 0 ? '+' : '-' }}</span>
-      }
-      {{ formattedAmount() }}
-    </span>
+    >{{ shownAmount() }}</span>
+  `,
+  styles: `
+    span {
+      white-space: nowrap;
+    }
   `,
 })
 export class AmountDisplayComponent {
@@ -39,6 +39,20 @@ export class AmountDisplayComponent {
 
   formattedAmount = computed(() => {
     return this.currencyService.formatCurrency(Math.abs(this.amount()), this.currency());
+  });
+
+  /**
+   * The amount as shown. With `showSign`, a non-zero amount's sign is
+   * written against its figure, as Intl writes a signed amount and as the
+   * rows, the totals and Monthly show one: `-$15.99`, never `- $15.99`. The
+   * span holds the two on one line (`white-space: nowrap`): with no space
+   * between them a line could still break after the sign before a
+   * full-width yen, as in ja's `-￥3,000`.
+   */
+  shownAmount = computed(() => {
+    const amount = this.amount();
+    if (!this.showSign() || amount === 0) return this.formattedAmount();
+    return `${amount > 0 ? '+' : '-'}${this.formattedAmount()}`;
   });
 
   // Token-backed utilities (tailwind.config.js maps these to the CSS
