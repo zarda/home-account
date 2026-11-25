@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -120,6 +123,39 @@ export class TransactionRowComponent {
   protected swipeDrawer = viewChild<ElementRef<HTMLElement>>('swipeDrawer');
   private swipeReveal = viewChild(SwipeRevealDirective);
   private host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /** Line 2, the category strip, which scrolls sideways once its chips outrun the row. */
+  private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+
+  /**
+   * Whether the strip holds more than its width shows. Such a strip is a Tab
+   * stop, a group named for its transaction, so the arrow keys can bring
+   * what lies past its edge into view: Chrome makes a scroller a Tab stop of
+   * itself, WebKit does not. A strip that shows all it holds stays out of the
+   * Tab order. Read after a render that changes what the strip holds, and
+   * whenever the strip's box changes size.
+   */
+  protected readonly stripScrolls = signal(false);
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.transaction();
+      this.categoryName();
+      this.measureStrip();
+    });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (typeof ResizeObserver !== 'function') return;
+      const observer = new ResizeObserver(() => this.measureStrip());
+      observer.observe(this.strip().nativeElement);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  private measureStrip(): void {
+    const strip = this.strip().nativeElement;
+    this.stripScrolls.set(strip.scrollWidth > strip.clientWidth + 1);
+  }
 
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);

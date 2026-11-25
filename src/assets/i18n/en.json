@@ -274,6 +274,7 @@
     "splitOfflineHint": "Splitting needs a connection — reconnect, or save this purchase to one category.",
     "splitPart": "Part of a split purchase",
     "rowLabel": "{{description}}, {{amount}}, {{date}}",
+    "rowDetailsFor": "Category, location and tags of {{description}}",
     "untitledRow": "an untitled transaction",
     "deleted": "Deleted {{description}}",
     "deletedWithUndoFor": "Deleted {{description}}. {{action}} is available for {{length}}.",

@@ -126,7 +126,13 @@
       </ng-template>
 
       <!-- Line 2: where it belongs — category, place, tags. -->
-      <span class="row-category">
+      <span
+        #strip
+        class="row-category"
+        role="group"
+        [attr.tabindex]="stripScrolls() ? 0 : null"
+        [attr.aria-label]="stripScrolls() ? ('transactions.rowDetailsFor' | translate: { description: transactionName() }) : null"
+      >
         {{ categoryName() }}
         @if (transaction().location | locationLabel; as locationName) {
           @if (mapsUrl(); as url) {

@@ -265,6 +265,7 @@
     "splitOfflineHint": "分割には接続が必要です。再接続するか、1つのカテゴリで保存してください。",
     "splitPart": "分割した支出の一部",
     "rowLabel": "{{description}}、{{amount}}、{{date}}",
+    "rowDetailsFor": "{{description}}のカテゴリ・場所・タグ",
     "untitledRow": "名前のない取引",
     "deleted": "{{description}}を削除しました。",
     "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。",

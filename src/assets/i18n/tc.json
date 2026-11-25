@@ -265,6 +265,7 @@
     "splitOfflineHint": "分拆需要網路連線，請重新連線，或先以單一類別儲存。",
     "splitPart": "分拆消費的一部分",
     "rowLabel": "{{description}}，{{amount}}，{{date}}",
+    "rowDetailsFor": "{{description}}的類別、地點與標籤",
     "untitledRow": "未命名的交易",
     "deleted": "已刪除{{description}}。",
     "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除。",
