@@ -444,9 +444,20 @@ describe('TransactionFiltersComponent', () => {
   });
 
   describe('activeFilterCount', () => {
-    it('should return 0 when only date filters are set (from quick filters)', () => {
-      // Quick filters set startDate and endDate, which count as 2
+    it('counts the range a quick filter sets as one filter, its start and its end together', () => {
       component.setQuickFilter('today');
+      expect(component.activeFilterCount()).toBe(1);
+    });
+
+    it('counts a range with a start alone, or an end alone, as one filter', () => {
+      component.filters = { startDate: new Date(2026, 10, 1) };
+      expect(component.activeFilterCount()).withContext('From alone').toBe(1);
+      component.filters = { endDate: new Date(2026, 10, 30) };
+      expect(component.activeFilterCount()).withContext('To alone').toBe(1);
+    });
+
+    it('counts a range and a type as two filters', () => {
+      component.filters = { startDate: new Date(2026, 10, 1), endDate: new Date(2026, 10, 30), type: 'expense' };
       expect(component.activeFilterCount()).toBe(2);
     });
 
@@ -1218,20 +1229,35 @@ describe('TransactionFiltersComponent', () => {
 
         expect(accessibleName(toggle)).withContext('no filter set').toBe(t('transactions.filtersToggle'));
 
-        // Today sets a start and an end date: two filters.
         root.querySelector<HTMLButtonElement>('.quick-btn')!.click();
         fixture.detectChanges();
-        expect(component.activeFilterCount()).withContext('the filters Today sets').toBe(2);
+        expect(component.activeFilterCount()).withContext('the one range Today sets, its start and its end').toBe(1);
         expect(accessibleName(toggle))
-          .withContext('two filters set')
-          .toBe(t('transactions.filtersToggleActive', { active: 2 }));
+          .withContext('one filter set')
+          .toBe(t('transactions.filtersToggleActive', { active: 1 }));
         const badge = toggle.querySelector('.filter-badge');
-        expect(badge?.textContent?.trim()).withContext('the badge still shows the number').toBe('2');
+        expect(badge?.textContent?.trim()).withContext('the badge still shows the number').toBe('1');
         expect(badge?.getAttribute('aria-hidden'))
           .withContext('the badge, whose number the name already reads')
           .toBe('true');
       });
     }
+
+    it("reads a plain visit's month, the one range the panel shows, as one filter set, in the name and on the badge", fakeAsync(() => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+      const visit = TestBed.createComponent(TransactionFiltersComponent);
+      visit.componentInstance.categories = mockCategories;
+      visit.componentInstance.incomeCategories = mockIncomeCategories;
+      visit.detectChanges();
+      tick();
+      visit.detectChanges();
+      expect(visit.componentInstance.isQuickFilterActive('thisMonth')).withContext('the default Month').toBeTrue();
+
+      const toggle = toggleIn(visit.nativeElement as HTMLElement);
+      expect(accessibleName(toggle)).withContext("the toggle's name").toBe('Filters, 1 active');
+      expect(toggle.querySelector('.filter-badge')?.textContent?.trim()).withContext('the badge').toBe('1');
+      visit.destroy();
+    }));
 
     it('says whether the panel is open, before and after a click', () => {
       const root = fixture.nativeElement as HTMLElement;
