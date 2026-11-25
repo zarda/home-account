@@ -18,7 +18,7 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { FONT_SCALES, RateSource } from '../../../models';
-import { provideNoMotion, settleAnimations, styleRules } from '../../../core/services/testing';
+import { provideNoMotion, settleAnimations, styleRules, textLines } from '../../../core/services/testing';
 
 /**
  * The theme toggle at the Extra large font scale on a phone.
@@ -303,6 +303,122 @@ describe('overflow guard: the theme toggle', () => {
       expect(new Set(paddings).size)
         .withContext(`checked segment padded differently: ${paddings.join(', ')}`)
         .toBe(1);
+    });
+
+    /**
+     * Lays the group out at the 320px window's width in `locale`'s words,
+     * Light chosen, in the runner's face, pinned on the host and on the
+     * tokens the toggles take theirs from, as docs/testing.md *Karma serves
+     * no fonts* says. ja's words take the machine's Japanese face either way.
+     */
+    async function layOutWithLightChosen(locale: SupportedLocale): Promise<void> {
+      await setUp(locale);
+      const face = "Verdana, 'DejaVu Sans', sans-serif";
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      atExtraLarge();
+      probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
+      fixture.detectChanges();
+      setThemeAndDetect('light');
+    }
+
+    const wordsOf = (value: 'light' | 'dark' | 'system') =>
+      segmentFor(value).querySelector('.mat-button-toggle-label-content') as HTMLElement;
+
+    /** Reads each option's button against its segment, its words in it, and what a press at 80% of the segment's height lands on. */
+    function expectEachButtonToFillItsSegment(): void {
+      for (const value of ['light', 'dark', 'system'] as const) {
+        const segment = segmentFor(value);
+        segment.scrollIntoView({ block: 'center' });
+        const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
+        const target = button.getBoundingClientRect();
+        const box = segment.getBoundingClientRect();
+        expect(target.height).withContext(`${value}: the button's height`).toBeGreaterThanOrEqual(40);
+        expect(target.height)
+          .withContext(`${value}: the button against its segment, ${box.height.toFixed(1)}px tall`)
+          .toBeGreaterThanOrEqual(box.height - 1);
+        const words = wordsOf(value).getBoundingClientRect();
+        expect(Math.abs(words.top + words.height / 2 - (target.top + target.height / 2)))
+          .withContext(`${value}: the words, centred in the button`)
+          .toBeLessThanOrEqual(1);
+        const pressed = document.elementFromPoint(box.left + box.width / 2, box.top + box.height * 0.8);
+        expect(pressed?.closest('.mat-button-toggle-button'))
+          .withContext(`${value}: what a press at 80% of the segment's height lands on, ${pressed?.tagName.toLowerCase()}`)
+          .toBe(button);
+      }
+    }
+
+    /** The distance from each of `element`'s lines to the next, read from the tops of the boxes its words are set in. */
+    function linePitches(element: Element): number[] {
+      const tops = new Map<number, number>();
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.width > 0) tops.set(Math.round(rect.top), rect.top);
+        }
+      }
+      const sorted = Array.from(tops.values()).sort((a, b) => a - b);
+      return sorted.slice(1).map((top, index) => top - sorted[index]);
+    }
+
+    describe("each option's press target beside a label that wraps, as the Text size group's below it", () => {
+      for (const locale of ['ja', 'en'] as const) {
+        const { system } = THEME_LABELS[locale];
+        it(`fills its segment, at least 40px tall with its words centred, and takes a press in its lower part, beside ${system} on two lines, in ${locale} at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
+          await layOutWithLightChosen(locale);
+
+          expect(textLines(wordsOf('system'))).withContext(`${system}, wrapped beside its neighbours`).toBeGreaterThan(1);
+          for (const value of ['light', 'dark'] as const) {
+            expect(textLines(wordsOf(value))).withContext(`${THEME_LABELS[locale][value]}, on one line`).toBe(1);
+            expect(segmentFor(value).getBoundingClientRect().height)
+              .withContext(`${THEME_LABELS[locale][value]}: its segment, as tall as its wrapped neighbour's, so a press at 80% of it falls below a 40px button`)
+              .toBeGreaterThan(40 / 0.8);
+          }
+          expectEachButtonToFillItsSegment();
+        });
+      }
+    });
+
+    describe("a wrapped label's lines, as the Text size group below sets its own", () => {
+      for (const locale of ['ja', 'en'] as const) {
+        const { system } = THEME_LABELS[locale];
+        it(`sets ${system}'s lines a 1.2 line apart with 6px above and below them, in ${locale} at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
+          await layOutWithLightChosen(locale);
+
+          const words = wordsOf('system');
+          const lines = textLines(words);
+          expect(lines).withContext(`${system}, wrapped beside its neighbours`).toBeGreaterThan(1);
+          const size = parseFloat(getComputedStyle(words).fontSize);
+          const pitches = linePitches(words);
+          expect(pitches.length).withContext(`${system}: the steps from one line to the next`).toBe(lines - 1);
+          for (const pitch of pitches) {
+            expect(pitch)
+              .withContext(`${system}: one line's top to the next's, its words ${size.toFixed(1)}px, the span Material sets at vertical-align: middle adding about a pixel`)
+              .toBeLessThanOrEqual(size * 1.2 + 2);
+          }
+          const lineBox = pitches.reduce((sum, pitch) => sum + pitch, 0) / pitches.length;
+          const room = segmentFor('system').getBoundingClientRect().height - lines * lineBox;
+          expect(Math.abs(room - 12))
+            .withContext(`${system}: the room above and below its lines in its segment, ${room.toFixed(1)}px for 6px each`)
+            .toBeLessThanOrEqual(1);
+        });
+      }
+    });
+
+    describe("each option's press target where every label fits one line", () => {
+      it(`fills its segment, at least 40px tall with its words centred, and takes a press in its lower part, in tc at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
+        await layOutWithLightChosen('tc');
+
+        for (const value of ['light', 'dark', 'system'] as const) {
+          expect(textLines(wordsOf(value))).withContext(`${THEME_LABELS.tc[value]}, on one line`).toBe(1);
+        }
+        expectEachButtonToFillItsSegment();
+      });
     });
   });
 

@@ -30,9 +30,9 @@ const GROUP_WIDTH_AT_320_VIEWPORT = 238;
 const GROUP_WIDTH_AT_375_VIEWPORT = 291;
 
 /**
- * Material's `--mat-button-toggle-height` default: the line the Theme group
- * just above keeps under its own narrow-container rule, so its one-line
- * segments are a 40px target.
+ * Material's `--mat-button-toggle-height` default: the floor the Theme group
+ * just above keeps for each option under its own narrow-container rule, so
+ * its one-line segments are a 40px target.
  */
 const TOGGLE_HEIGHT_PX = 40;
 
