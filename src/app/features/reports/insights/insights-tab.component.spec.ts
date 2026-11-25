@@ -9,7 +9,7 @@ import { PwaService } from '../../../core/services/pwa.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { InsightsService } from '../../../core/services/insights.service';
 import { TransactionService } from '../../../core/services/transaction.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,7 +24,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { createTranslationStub, headingOutline, provideNoMotion } from '../../../core/services/testing';
+import {
+  type TranslationStub,
+  catalogTranslator,
+  createTranslationStub,
+  headingOutline,
+  provideNoMotion,
+  textLines,
+} from '../../../core/services/testing';
 
 function expenseRow(date: Date, amount: number, overrides: Partial<Transaction> = {}): Transaction {
   return createTransaction({
@@ -653,5 +660,140 @@ describe('InsightsTabComponent, through its own template', () => {
     expect(text('mat-panel-description')).toBe('insights.historyCount:{"count":2}');
     expect(el().querySelector('app-snapshot-timeline')).not.toBeNull();
     expect(el().querySelector('app-snapshot-compare')).not.toBeNull();
+  });
+
+  describe("the history panel's header at a panel's width, in each catalog's words", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const SEVEN_MONTHS = ['2026-05', '2026-04', '2026-03', '2026-02', '2026-01', '2025-12', '2025-11'];
+
+    /**
+     * Renders the tab with seven stored months in `locale`'s words at text
+     * size `scale`, its history panel `panelWidth` wide: 232 at a 320px
+     * window and 287 at 375, as the second reading measured them; 700 stands
+     * for a tablet. The face is pinned as docs/testing.md *Karma serves no
+     * fonts* says. Answers the panel's header.
+     */
+    function layOut(panelWidth: number, locale: SupportedLocale, scale: string): HTMLElement {
+      const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+      translation.t = catalogTranslator(locale);
+      translation.currentLocale.set(locale);
+      stored.set(SEVEN_MONTHS.map(storedSnapshotFixture));
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      render([]);
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = `${panelWidth}px`;
+      host.style.fontFamily = FACE;
+      for (const token of [
+        '--mat-sys-body-large-font',
+        '--mat-sys-body-small-font',
+        '--mat-sys-label-large-font',
+        '--mat-sys-title-medium-font',
+      ]) {
+        host.style.setProperty(token, FACE);
+      }
+      return host.querySelector('mat-expansion-panel-header') as HTMLElement;
+    }
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    /** Opens the panel by a click on its header, as a reader does, and answers the header. */
+    function open(header: HTMLElement): HTMLElement {
+      header.click();
+      fixture.detectChanges();
+      expect(header.getAttribute('aria-expanded')).withContext('the panel opened').toBe('true');
+      return header;
+    }
+
+    /** Material's margin between a header's words and its toggle, which the words keep in either layout. */
+    const TOGGLE_MARGIN_PX = 16;
+
+    /** How many lines each word of `element`'s text is laid out on: one for a word kept whole. */
+    function linesPerWord(element: Element): { word: string; lines: number }[] {
+      const text = Array.from(element.childNodes).find(
+        node => node.nodeType === Node.TEXT_NODE && !!node.textContent?.trim(),
+      ) as Text;
+      return Array.from(text.data.matchAll(/\S+/g)).map(match => {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        const tops = new Set(
+          Array.from(range.getClientRects()).filter(rect => rect.width > 0).map(rect => Math.round(rect.top)),
+        );
+        return { word: match[0], lines: tops.size };
+      });
+    }
+
+    /** Reads `header` in `state`: the description under the title, each the header's width less the toggle's margin, the description's words each whole, all inside it. */
+    function expectStacked(state: string, header: HTMLElement): void {
+      const content = header.querySelector('.mat-content') as HTMLElement;
+      const title = (header.querySelector('mat-panel-title') as HTMLElement).getBoundingClientRect();
+      const description = header.querySelector('mat-panel-description') as HTMLElement;
+      const under = description.getBoundingClientRect();
+      const box = header.getBoundingClientRect();
+      const measure = content.getBoundingClientRect().width - TOGGLE_MARGIN_PX;
+
+      expect(under.top).withContext(`${state}: the description under the title`).toBeGreaterThanOrEqual(title.bottom - 0.5);
+      expect(title.width).withContext(`${state}: the title the header's width`).toBeGreaterThanOrEqual(measure - 0.5);
+      expect(under.width).withContext(`${state}: the description the header's width`).toBeGreaterThanOrEqual(measure - 0.5);
+      for (const { word, lines } of linesPerWord(description)) {
+        expect(lines).withContext(`${state}: the description's "${word}" whole on one line`).toBe(1);
+      }
+      expect(title.top).withContext(`${state}: the title starts inside the header`).toBeGreaterThanOrEqual(box.top - 0.5);
+      expect(under.bottom).withContext(`${state}: the description ends inside the header`).toBeLessThanOrEqual(box.bottom + 0.5);
+      expect(content.scrollWidth).withContext(`${state}: nothing clipped at the side`).toBeLessThanOrEqual(content.clientWidth);
+      expect(content.scrollHeight).withContext(`${state}: nothing clipped below`).toBeLessThanOrEqual(content.clientHeight);
+      expect(box.height).withContext(`${state}: the header a 48px target or more`).toBeGreaterThanOrEqual(48);
+    }
+
+    /** Reads `header` in `state`: the title on one line, the description after it on the same line, both inside the header. */
+    function expectBeside(state: string, header: HTMLElement): void {
+      const title = header.querySelector('mat-panel-title') as HTMLElement;
+      const titleBox = title.getBoundingClientRect();
+      const beside = (header.querySelector('mat-panel-description') as HTMLElement).getBoundingClientRect();
+      const box = header.getBoundingClientRect();
+      const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+
+      expect(textLines(title)).withContext(`${state}: the title on one line`).toBe(1);
+      expect(beside.left).withContext(`${state}: the description after the title`).toBeGreaterThanOrEqual(titleBox.right);
+      expect(Math.abs(middle(beside) - middle(titleBox))).withContext(`${state}: on the title's line`).toBeLessThanOrEqual(1);
+      expect(titleBox.top).withContext(`${state}: the title starts inside the header`).toBeGreaterThanOrEqual(box.top - 0.5);
+      expect(titleBox.bottom).withContext(`${state}: the title ends inside the header`).toBeLessThanOrEqual(box.bottom + 0.5);
+    }
+
+    for (const [panelWidth, viewport, locale, scale] of [
+      [232, 320, 'en', '1'],
+      [232, 320, 'en', '1.3'],
+      [232, 320, 'ja', '1.3'],
+      [232, 320, 'tc', '1.3'],
+      [287, 375, 'en', '1'],
+    ] as const) {
+      it(`sets the description under the title, each the header's width and inside it, the description's words whole, closed and open, in a ${panelWidth}px panel (a ${viewport}px window) in ${locale} at text size ${scale}`, () => {
+        const header = layOut(panelWidth, locale, scale);
+        expectStacked('closed', header);
+        expectStacked('open', open(header));
+      });
+    }
+
+    /**
+     * The panels that keep one line: the tablet's 700; 648, a 1024px
+     * window's, less the docked 256px menu, an 8px scrollbar, the page's two
+     * 24px gutters and the tab's two 32px; and 640, the narrowest that sets
+     * the title and the description side by side.
+     */
+    const BESIDE: readonly (readonly [number, SupportedLocale, string])[] = [
+      [700, 'en', '1'],
+      [700, 'ja', '1.3'],
+      [648, 'en', '1.3'],
+      [640, 'en', '1.3'],
+    ];
+
+    for (const [panelWidth, locale, scale] of BESIDE) {
+      it(`keeps the title on one line with the description beside it in a ${panelWidth}px panel, closed and open, in ${locale} at text size ${scale}`, () => {
+        const header = layOut(panelWidth, locale, scale);
+        expectBeside('closed', header);
+        expectBeside('open', open(header));
+      });
+    }
   });
 });
