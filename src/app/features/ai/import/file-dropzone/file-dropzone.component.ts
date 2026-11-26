@@ -426,18 +426,31 @@ export class FileDropzoneComponent implements OnDestroy {
     return this.take(fresh, refused.map(r => ({ name: r.file.name, reason: r.reason })), true);
   }
 
+  /**
+   * Takes the file off the list and emits the rest. The remove pressed goes
+   * with its row, and a focused button taken out of the page drops focus to
+   * the page itself; the last file's remove takes the whole list with it. So
+   * when focus was inside the zone as the remove was pressed, which a key
+   * press or a click in Chrome leaves on the remove itself, focus goes on to
+   * the remove of the row that takes this one's place, else of the row
+   * before it, and to Browse, back with the empty zone, once nothing is
+   * left: the places the review card hands a removed row's focus to.
+   * Whether it was is read before the list changes, as a pick reads it, and
+   * the landing is made, as a pick's is, only when the render finds focus
+   * dropped to the page: focus on a control the zone still shows, such as
+   * another row's arrow, was not dropped and stays there. A tap on WebKit,
+   * or a click in Safari, presses the remove without focusing it, so
+   * nothing was dropped and nothing moves: a landing there drew the focus
+   * indicator on the next remove, and its row as focused, after a tap that
+   * asked for neither.
+   * Nothing is announced: the remove that takes focus reads the file now in
+   * that place. The neighbour is found while it is still beside the file,
+   * and its row by its new place.
+   */
   removeFile(file: File, event: Event): void {
     event.stopPropagation();
 
-    // The remove pressed goes with its row, and a focused button taken out
-    // of the page drops focus to the page itself; the last file's remove
-    // takes the whole list with it. So focus goes on to the remove of the
-    // row that takes this one's place, else of the row before it, and to
-    // Browse, back with the empty zone, once nothing is left: the review
-    // card hands a removed row's focus on the same way, and a click hands it
-    // on too, as a click on an arrow does. Nothing is announced: the remove
-    // that takes focus reads the file now in that place. The neighbour is
-    // found while it is still beside the file, and its row by its new place.
+    const held = this.host.nativeElement.contains(document.activeElement);
     const listed = this.selectedFiles();
     const at = listed.indexOf(file);
     const neighbour = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1]);
@@ -447,10 +460,11 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.update(files => files.filter(f => f !== file));
     this.filesSelected.emit(this.selectedFiles());
 
+    if (!held) return;
     focusWhenRendered(this.focus, [
       ...(neighbour ? [`[data-row="${this.selectedFiles().indexOf(neighbour)}"] .remove-btn`] : []),
       '.browse-btn',
-    ]);
+    ], { onlyIfDropped: true });
   }
 
   moveFileUp(file: File, event: Event): void {
