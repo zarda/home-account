@@ -619,9 +619,10 @@ describe('FileDropzoneComponent, through its own template', () => {
     document.activeElement instanceof HTMLButtonElement ? accessibleName(document.activeElement) : null;
 
   /**
-   * Enter on a focused button, or with `key` absent a pointer click, which
+   * Enter on a focused button, or with `key` absent a click in Chrome, which
    * focuses a button before it presses too; then the render the press asks
-   * for and its render hooks, where a focus request lands.
+   * for and its render hooks, where a focus request lands. A tap on WebKit,
+   * or a click in Safari, presses a button it does not focus.
    */
   function pressFocused(button: HTMLButtonElement | null | undefined, key?: 'Enter'): void {
     expect(button).withContext('the button pressed').toBeTruthy();
@@ -1479,15 +1480,73 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
-  // The remove pressed goes with its row, and a focused button taken out of
-  // the page drops focus to the page itself; the last file's remove takes the
-  // whole list with it. Focus goes on to the remove of the row that takes the
-  // removed one's place, else of the row before it, and to Browse, back with
-  // the empty zone, once nothing is left.
   describe('focus after a row is removed', () => {
     /** The remove button of the row at `row`, or null once there is no such row. */
     const removeOf = (row: number) =>
       all('.file-item')[row]?.querySelector<HTMLButtonElement>('.remove-btn') ?? null;
+
+    /**
+     * A tap on WebKit: a click on a remove that does not hold focus, with
+     * focus outside the zone as it lands; then the render the press asks for
+     * and its render hooks, where a focus request lands.
+     */
+    function tap(button: HTMLButtonElement | null): void {
+      expect(button).withContext('the remove tapped').toBeTruthy();
+      if (!button) return;
+      expect(el().contains(document.activeElement))
+        .withContext('focus inside the zone as the tap lands, which a WebKit tap never puts there')
+        .toBeFalse();
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('moves no focus when an unfocused remove is pressed, as a WebKit tap leaves it', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+      expect(document.activeElement)
+        .withContext('focus before the tap, on the page: nothing held it')
+        .toBe(document.body);
+
+      tap(removeOf(0));
+
+      expect(rowNames()).withContext('the rows, a removed').toEqual(['b.png', 'c.png']);
+      expect(document.activeElement)
+        .withContext('focus after a tap removed a row above another, where it was and on no remove')
+        .toBe(document.body);
+
+      tap(removeOf(1));
+      tap(removeOf(0));
+
+      expect(all('.file-item').length).withContext('the rows left').toBe(0);
+      expect(el().querySelector('.browse-btn')).withContext('Browse, back with the empty zone').not.toBeNull();
+      expect(document.activeElement)
+        .withContext('focus after a tap removed the only file, where it was and not on Browse')
+        .toBe(document.body);
+    });
+
+    it('moves no focus from an arrow the zone still shows when an unfocused remove is pressed', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+      const down = arrows(0)[1] ?? null;
+      down?.focus();
+      expect(document.activeElement).withContext('focus before the press, on a\'s down arrow').toBe(down);
+
+      const remove = removeOf(2);
+      expect(remove).withContext('c\'s remove').toBeTruthy();
+      remove?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(rowNames()).withContext('the rows, c removed').toEqual(['a.png', 'b.png']);
+      expect(down?.isConnected).withContext('a\'s down arrow, still shown').toBeTrue();
+      expect(down?.disabled).withContext('a\'s down arrow, still enabled').toBeFalse();
+      expect(document.activeElement)
+        .withContext('focus, still on a\'s down arrow: the press dropped nothing, so nothing lands on b\'s remove')
+        .toBe(down);
+    });
 
     it('hands focus to the next row\'s remove when Enter removes a row between two', () => {
       fixture.detectChanges();
@@ -1501,10 +1560,7 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe('import.removePhotoLabel:{"position":2,"name":"c.png"}');
     });
 
-    // A click moves focus as Enter does, as a click on an arrow does. With
-    // two photos down to one the arrows go, so the row before is reached by
-    // its remove, the one control every row keeps.
-    it('hands focus to the row before when a click removes the last row', () => {
+    it('hands focus to the row before when a click on a focused remove, as a click in Chrome leaves it, removes the last row', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
@@ -1519,12 +1575,14 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png']);
       expect(el().querySelector('.reorder-controls')).withContext('one photo left, no arrows').toBeNull();
-      expect(document.activeElement).withContext('focus, on a\'s remove, the row before').toBe(removeOf(0));
+      expect(document.activeElement)
+        .withContext('focus, on a\'s remove, the row before: the one control a row keeps once the arrows go')
+        .toBe(removeOf(0));
       expect(focusedName()).withContext('the focused control\'s name, b removed')
         .toBe('import.removePhotoLabel:{"position":1,"name":"a.png"}');
     });
 
-    it('hands focus on from a removed photo\'s remove to the remove of the CSV that takes its place', () => {
+    it('hands focus on from a removed photo\'s focused remove, clicked, to the remove of the CSV that takes its place', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile()]);
 
@@ -1549,6 +1607,18 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(browse).withContext('Browse, back with the empty zone').not.toBeNull();
       expect(document.activeElement).withContext('focus, on Browse').toBe(browse);
       expect(focusedName()).withContext('the focused control\'s name').toBe('import.browseFiles');
+    });
+
+    it('hands focus to Browse when a click on the only file\'s focused remove, as a click in Chrome leaves it, removes it', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('only.png')]);
+
+      pressFocused(removeOf(0));
+
+      expect(all('.file-item').length).withContext('the rows left').toBe(0);
+      const browse = el().querySelector<HTMLButtonElement>('.browse-btn');
+      expect(browse).withContext('Browse, back with the empty zone').not.toBeNull();
+      expect(document.activeElement).withContext('focus, on Browse, as the remove that held it went').toBe(browse);
     });
 
     // A held Enter's repeats reach the remove focus landed on: each removed
