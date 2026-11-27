@@ -276,6 +276,13 @@ Notes:
   `@angular/fire` 20 is the newest release and still declares it.
 - Nothing in analytics ever throws. Usage statistics are never a precondition
   for anything the user asked for.
+- The opt-in's trip through Firestore is held by
+  `analytics.service.smoke.spec.ts`, against the emulators. The unit specs
+  drive `AnalyticsService` over a fake `AuthService`, so they show the service
+  follows the signal, not that the profile write keeps the preferences
+  already stored or that `firestore.rules` accepts the field: a field dropped
+  or refused there would leave the toggle looking as if it had worked while
+  collection, after a reload, stayed off or came on.
 
 ### iOS specifics
 

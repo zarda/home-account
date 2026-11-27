@@ -24,6 +24,11 @@ Formatters are memoized per locale **and** option set. They are reached from
 impure pipes that run on every change-detection cycle, and constructing an
 `Intl.DateTimeFormat` is expensive relative to formatting with one.
 
+The service's spec reads most of what it expects off the runtime's own CLDR
+data, through `Intl`, rather than hardcoding the strings, since the exact
+glyphs move between ICU versions: what it pins is that the service agrees with
+`Intl` for the active locale, and that two locales really differ.
+
 ### Text is ordered by the account's collator
 
 `compare(a, b)` orders two pieces of text as the account's language orders
@@ -132,7 +137,11 @@ duplicate warning
 ([ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md)).
 A component that formats an amount pulls `CurrencyService` into its spec,
 whose real constructor fetches the live rates, so a spec that renders one
-provides a double carrying `formatCurrency`.
+provides a double carrying `formatCurrency`. A spec that wants the real
+service, as `locale-currency.pipe.spec.ts` does, clears
+`home-account.exchangeRates` and stubs `window.fetch` to reject before its
+first `inject`: the constructor starts the rates ladder at once, and a live
+fetch that succeeded would write a cache the next spec file's ladder reads.
 
 All three pipes are **impure with a per-instance memo**, exactly like
 [`TranslatePipe`](../src/app/shared/pipes/translate.pipe.ts). The locale is

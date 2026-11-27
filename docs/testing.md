@@ -23,6 +23,29 @@ excluded from `test:ci`, so **a line covered only by a smoke spec reads as
 uncovered in the coverage report**. That is a reporting fact, not a gap — but
 it means a coverage target can never be met by writing smoke specs.
 
+A smoke spec imports the Firebase SDK through `@angular/fire`
+(`@angular/fire/app`, `/auth`, `/firestore`, `/firestore/lite`, `/storage`),
+never through the root `firebase/*` packages. `@angular/fire` carries its own
+pinned Firebase major under its `node_modules`, and that copy is the one the
+app runs (*Which SDK to read*, in
+[emulator-blind-spots.md](emulator-blind-spots.md#a-loaded-smoke-run-can-stop-one-firestore-client)):
+an app, Auth, Firestore or Storage instance built from the other copy does not
+interoperate with the ones the services are handed, and cannot take the writes
+they issue.
+
+A smoke spec that seeds rows once, in `beforeAll`, writes them with the raw
+SDK rather than through the app's services: the harness resets the TestBed
+after every case, not once per suite, so `beforeAll` is no place to configure
+one.
+
+`firestore-rules.smoke.spec.ts` asserts, for every collection, both a refused
+malformed write and an accepted well-formed one, the partial updates the
+services send included: a validator too strict breaks the app, and one too
+loose protects nothing. Rules are additive, so the catch-all under
+`/users/{userId}` has cases of its own (*catch-all carve-out*), one per
+validated collection, which fail if it ever grants a write that collection's
+own block refuses.
+
 ## A spec that expects nothing fails
 
 `src/test-main.ts` calls
@@ -969,7 +992,8 @@ Each helper there answers a way the computed value lies:
 - **The walk follows the DOM parent chain.** That is the painting order for
   in-flow content and for an overlay pane under `.cdk-overlay-container`,
   but not for a pseudo-element, a sibling, or an element positioned over an
-  unrelated one. A stroked button's hover and focus layers are its
+  unrelated one. Nor do the helpers see a background image or gradient, a
+  `filter` or a blend mode. A stroked button's hover and focus layers are its
   `::before`, so the review card's spec measures the card's fills, and the
   glyph pipe's spec renders the button and composites its layers itself.
 - **Read the element that is painted.** A colour set on a host and read

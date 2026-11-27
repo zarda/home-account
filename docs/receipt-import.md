@@ -1257,7 +1257,11 @@ batch's size, and the same diagnostics as optional slots (`door`, `engine`,
 `fellBackFrom`, `provider`, `errorType`, `durationMs`); a confirmed import
 writes the same slots on its record at confirm time. Import History renders
 them as chips, with the error class on a failed record, and subscribes to
-the newest 200 records.
+the newest 200 records. `errorType` is one of a closed list,
+`ReceiptFailureClass`, that `firestore.rules` repeats: a class the app writes
+but the rules do not list fails the record's write, and the record never
+appears, so a new class joins both lists in one change, with a rules smoke
+case, as `incomplete` did (#331).
 
 **A completed record counts what the review answered.** Beside its
 transaction count and totals, a confirmed import's record carries
