@@ -1515,6 +1515,17 @@ function proseLine(comment) {
   return out;
 }
 
+/**
+ * A `//` line with the rule of dashes or equals signs that opens it and the one that closes it
+ * taken off the title they set apart, as in `// ---- Summary ----`. Any other line is returned as
+ * it is, one that a rule opens and none closes included, since `// === compares by identity` is
+ * prose.
+ */
+function withoutRule(comment) {
+  const match = /^\/\/\s*[-=]{3,}\s+(.*?\S)\s+[-=]{3,}\s*$/.exec(comment);
+  return match ? `// ${match[1]}` : comment;
+}
+
 /** A JSDoc block of `lines` at `indent`, on one line when it is one line that fits in 100 columns. */
 function buildJsDoc(lines, indent) {
   if (lines.length === 1 && indent.length + lines[0].length + 7 <= 100) return `${indent}/** ${lines[0]} */\n`;
@@ -1535,8 +1546,9 @@ function mergedLines(existing, prose) {
 /**
  * The script with each `//` run standing directly above a module- or class-level declaration made
  * that declaration's JSDoc: alone above it, under the JSDoc it has, or above that JSDoc. Directive
- * lines keep their text and stand under the JSDoc built; lines of only dashes or equals signs are
- * dropped; a run with no prose left is left alone. `converted` holds each changed declaration's index
+ * lines keep their text and stand under the JSDoc built; a rule of dashes or equals signs is
+ * dropped, a line of one alone and one around a title, whose words stay as a paragraph of their
+ * own; a run with no prose left is left alone. `converted` holds each changed declaration's index
  * in topDeclarations() order, so the result can be checked for an attached JSDoc.
  */
 export function convertRuns(path, text) {
@@ -1579,11 +1591,17 @@ export function convertRuns(path, text) {
     if (!layout) return;
     const prose = [];
     const directives = [];
+    let titled = false;
     for (const comment of run.comments) {
       if (scriptDirective(comment.text, { js, top: comment.end <= sourceFile.statements[0]?.getStart(sourceFile) })) {
         directives.push(`${text.slice(lineStart(comment.from), comment.end)}\n`);
       } else if (!/^\/\/\s*[-=]{3,}\s*$/.test(comment.text)) {
-        prose.push(proseLine(comment.text));
+        const kept = withoutRule(comment.text);
+        const title = kept !== comment.text;
+        const line = proseLine(kept);
+        if ((title || titled) && line !== '' && prose.length > 0 && prose[prose.length - 1] !== '') prose.push('');
+        prose.push(line);
+        titled = title;
       }
     }
     while (prose.length > 0 && prose[0].trim() === '') prose.shift();
@@ -2805,6 +2823,32 @@ function selfTest() {
     "--to-jsdoc: a rule of dashes and the empty lines at a run's ends are dropped, and `*/` is escaped",
     toJsDoc(src('// ----------', '//', '// The count, a */ b.', '//', 'export const count = 1;')),
     src('/** The count, a *\\/ b. */', 'export const count = 1;'),
+  );
+  check(
+    "--to-jsdoc: a rule of dashes or equals signs around a title is dropped, as a rule's own line is, and the title kept as a paragraph of its own",
+    [
+      toJsDoc(src('// ---- What is watched ------------------', '// Every entry is something to see.', 'export const watch = [];')),
+      toJsDoc(src('// === Summary ===', 'export const failed = 0;')),
+      toJsDoc(src('// The count.', '// --- Limits ---', '// Never negative.', 'export const count = 1;')),
+      toJsDoc(src('// ---- Watched ----', '//', '// Every entry.', 'export const watch = [];')),
+    ],
+    [
+      src('/**', ' * What is watched', ' *', ' * Every entry is something to see.', ' */', 'export const watch = [];'),
+      src('/** Summary */', 'export const failed = 0;'),
+      src('/**', ' * The count.', ' *', ' * Limits', ' *', ' * Never negative.', ' */', 'export const count = 1;'),
+      src('/**', ' * Watched', ' *', ' * Every entry.', ' */', 'export const watch = [];'),
+    ],
+  );
+  check(
+    '--to-jsdoc: a line that a rule opens and none closes is prose, and keeps its dashes or equals signs',
+    [
+      toJsDoc(src('// --- a dash --- inside is prose', 'export const a = 1;')),
+      toJsDoc(src('// === compares by identity', 'export const b = 1;')),
+    ],
+    [
+      src('/** --- a dash --- inside is prose */', 'export const a = 1;'),
+      src('/** === compares by identity */', 'export const b = 1;'),
+    ],
   );
   check(
     '--to-jsdoc: a run under a JSDoc is merged into it',
