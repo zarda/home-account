@@ -76,7 +76,11 @@ describe('WeeklyRecapService week bounds (emulator smoke test)', () => {
   let service: WeeklyRecapService;
   let generateNarrative: jasmine.Spy;
 
-  /** The recapped week and the one before it, from a single clock reading. */
+  /**
+   * The recapped week and the one before it, from a single clock reading.
+   * Read from the clock rather than fixed: last week moves every Monday, so a
+   * hard-coded week would fall out of the recap at the next one.
+   */
   let week: DateWindow;
   let previous: DateWindow;
   /** Ids written for the current case, so afterEach can take them all back. */

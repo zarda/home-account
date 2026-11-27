@@ -124,8 +124,12 @@ describe('SearchHistoryService (emulator smoke test)', () => {
     }
 
     expect(service.recentSearches().length).toBe(MAX_RECENT_SEARCHES);
-    expect(service.recentSearches().some(s => s.query === 'starbucks')).toBeFalse();
-    expect(service.savedSearches().map(s => s.query)).toEqual(['utilities']);
+    expect(service.recentSearches().some(s => s.query === 'starbucks'))
+      .withContext('the oldest unpinned entry is pruned past the cap')
+      .toBeFalse();
+    expect(service.savedSearches().map(s => s.query))
+      .withContext('the pinned entry is never pruned')
+      .toEqual(['utilities']);
 
     const snapshot = await getDocs(collection(firestore, `users/${uid}/savedSearches`));
     expect(snapshot.size).toBe(MAX_RECENT_SEARCHES + 1);

@@ -96,6 +96,10 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
     queue = TestBed.inject(OfflineQueueService);
     // The service opens IndexedDB asynchronously after construction and
     // queueImage throws until it's ready — wait for the handle.
+    /**
+     * How long a case waits for the queue's IndexedDB handle: the service
+     * opens it after construction, and queueImage throws until it is open.
+     */
     const deadline = Date.now() + 10000;
     while (!(queue as unknown as { db?: unknown }).db) {
       if (Date.now() > deadline) throw new Error('offline queue DB never initialized');

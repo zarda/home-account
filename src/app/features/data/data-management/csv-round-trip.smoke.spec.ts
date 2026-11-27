@@ -11,6 +11,15 @@
 // Runs only under the emulators:
 //   npx firebase emulators:exec --only auth,storage,firestore --project demo-home-account \
 //     "npx ng test --watch=false --browsers=ChromeHeadless --include='**/csv-round-trip.smoke.spec.ts'"
+/**
+ * The unit specs mock ExportService.importFromCSV and parseImportedData, so
+ * only a real parse against an emulator-backed catalog, in the shape
+ * CategoryService loads it, can show that a CSV round trip through the
+ * data-management door keeps a row's real category and a tag holding the join
+ * separator. Firebase comes through @angular/fire for the reason
+ * app.smoke.spec.ts's overview gives, and the file runs only under the
+ * emulators (`npm run smoke`).
+ */
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
@@ -150,6 +159,11 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
     // reaches — but that call chains `.catch` straight off the return value
     // with no `await`, so an unresolved spy throws synchronously before the
     // component even finishes constructing.
+    /**
+     * No template renders here, so only the constructor's best-effort refresh
+     * reaches it. That call chains `.catch` straight off `refreshCount`'s
+     * return, so an unresolved spy throws before the component is constructed.
+     */
     const receiptQuota = jasmine.createSpyObj('ReceiptQuotaService', [
       'refreshCount', 'hasUnlimitedImages', 'imageLimit',
       'canAddImages', 'noteImagesAdded', 'noteImagesRemoved', 'invalidateCount',

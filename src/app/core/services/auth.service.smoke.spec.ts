@@ -182,7 +182,9 @@ describe('AuthService (emulator smoke test)', () => {
 
       const written = (await getDoc(userRef())).data()!;
       const writtenPreferences = written['preferences'] as Record<string, unknown>;
-      expect(writtenPreferences['language']).toBe('ja');
+      expect(writtenPreferences['language'])
+        .withContext("a non-default seed, so a create path that fell back to DEFAULT_USER_PREFERENCES's 'en' fails here")
+        .toBe('ja');
       expect(service.currentUser()!.preferences.language).toBe('ja');
     });
 
@@ -274,7 +276,9 @@ describe('AuthService (emulator smoke test)', () => {
       // the other device's theme — only the field this call itself deleted.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _removed only names the key the rest leaves out
       const { dashboardLayout: _removed, ...rest } = before as unknown as Record<string, unknown>;
-      expect(service.currentUser()!.preferences).toEqual(rest as unknown as typeof before);
+      expect(service.currentUser()!.preferences)
+        .withContext("the session's view less the cleared key: the service holds no document listener, so the other device's theme never reaches the signal")
+        .toEqual(rest as unknown as typeof before);
     });
 
     function storedLayout(snapshot: Record<string, unknown>): unknown {
@@ -379,7 +383,9 @@ describe('AuthService (emulator smoke test)', () => {
       const service = await authedService();
       // Anti-vacuity: the session loaded the keys it is about to clear, so the
       // local assertion below cannot pass on a profile that never held them.
-      expect('geminiApiKey' in service.currentUser()!.preferences).toBeTrue();
+      expect('geminiApiKey' in service.currentUser()!.preferences)
+        .withContext('the session loaded the keys it is about to clear, so the local check below cannot pass on a profile that never held them')
+        .toBeTrue();
 
       await service.clearStoredProviderApiKeys();
 
@@ -692,7 +698,9 @@ describe('AuthService (emulator smoke test)', () => {
 
       await waitFor(() => !service.profileDegraded(), 'the retry to swap in the real profile');
       // The stored document, not the in-memory fallback it replaced.
-      expect(service.currentUser()!.displayName).toBe('Recovered');
+      expect(service.currentUser()!.displayName)
+        .withContext('the stored document, read for real once the flag was armed by hand: this client read the profile online, so a disabled network would be answered from its cache')
+        .toBe('Recovered');
       expect(service.currentUser()!.id).toBe(uid);
       expect(service.isAuthenticated()).toBeTrue();
     });
@@ -790,7 +798,9 @@ describe('AuthService (emulator smoke test)', () => {
       await disableNetwork(firestore);
       // Offline, this document is answered from the local cache — which is
       // what makes the retry below resolve instead of rejecting.
-      expect((await getDoc(doc(firestore, 'users', uid))).exists()).toBeTrue();
+      expect((await getDoc(doc(firestore, 'users', uid))).exists())
+        .withContext('offline, the cached document answers, so the retry resolves rather than being denied into .catch')
+        .toBeTrue();
 
       await service.signOut();
       await waitFor(() => service.firebaseUser() === null, 'the listener to observe the sign-out');
@@ -807,7 +817,9 @@ describe('AuthService (emulator smoke test)', () => {
       await new Promise(resolve => setTimeout(resolve, 200));
 
       expect(auth.currentUser).toBeNull();
-      expect(service.currentUser()).toBeNull();
+      expect(service.currentUser())
+        .withContext('held by the two retry guards together: the start gate alone satisfies it, so the guard inside .then is pinned in the unit spec')
+        .toBeNull();
       expect(service.isAuthenticated()).toBeFalse();
       expect(service.profileDegraded()).toBeTrue();
     });

@@ -11,6 +11,18 @@
 // Runs only under the emulators:
 //   npm run smoke
 // (CI wraps `npm run test:smoke` with `firebase emulators:exec --only auth,storage,firestore`.)
+/**
+ * The Reports page's Categories tab through the real router configuration and
+ * the Firestore emulator (#488): two categories with equal totals are listed in
+ * category id order, in both panels and the donut's legend, on each side of the
+ * toggle. Unlike the stubbed doubles of category-breakdown.component.spec.ts,
+ * the emulator hands the window back date-descending, so an order by first-seen
+ * row would show here.
+ *
+ * No module is torn down after a case, since a Firestore timer firing into a
+ * torn-down injector fails with NG0205; each case destroys its routed page by
+ * hand instead.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';

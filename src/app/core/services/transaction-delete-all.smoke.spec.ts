@@ -49,6 +49,10 @@ describe('TransactionService.deleteAllTransactions (emulator smoke test)', () =>
   let app: FirebaseApp;
   let auth: Auth;
   let firestore: Firestore;
+  /**
+   * The suite's own anonymous account: every case wipes its transactions, so
+   * no other suite's rows may live there.
+   */
   let uid: string;
   let service: TransactionService;
   let firestoreService: FirestoreService;

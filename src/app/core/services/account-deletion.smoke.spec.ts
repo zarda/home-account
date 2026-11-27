@@ -106,6 +106,10 @@ describe('AccountDeletionService (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let storage: Storage;
+  /**
+   * The account each case signs in afresh, since every case ends with it
+   * erased or holding a household.
+   */
   let uid: string;
 
   /** The account on the other side of each household case. */
@@ -430,6 +434,13 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     });
   }
 
+  /**
+   * The stubbed deleteFirebaseUser counts its calls in place of deleting,
+   * since every kind is readable by its owner alone and the emptied
+   * collections can be read only while the session still exists. The stub's
+   * reauthentication is a no-op: the anonymous account signed in just now and
+   * has no Google flow to re-run.
+   */
   let deleteFirebaseUserCalls = 0;
 
   beforeEach(() => {
@@ -538,7 +549,11 @@ describe('AccountDeletionService (emulator smoke test)', () => {
 
     // Erasure is device-scoped: no rows survive, owned or ownerless.
     const stashAfter = await openDB(SHARE_STASH_DB);
-    expect(await stashAfter.count(SHARE_STASH_STORE)).toBe(0);
+    expect(await stashAfter.count(SHARE_STASH_STORE))
+      .withContext(
+        "stash rows left, of an owned and an ownerless one written raw as the worker writes them, the owner stamped by hand since nothing ticks the store's session effect"
+      )
+      .toBe(0);
     stashAfter.close();
 
     for (const key of mine) {
@@ -585,7 +600,9 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     expect(report.failed).toEqual([]);
     expect(report.ok).toBeTrue();
     expect(deleteFirebaseUserCalls).toBe(1);
-    expect(afterHousehold?.index).toEqual([]);
+    expect(afterHousehold?.index)
+      .withContext('the index, read with the profile and the row still there: the household step ended every membership first')
+      .toEqual([]);
     expect(afterHousehold?.profile).not.toBeNull();
     expect(afterHousehold?.row).not.toBeNull();
     expect(await getDocumentAsOwner(`households/${theirs}/members/${uid}`)).toBeNull();

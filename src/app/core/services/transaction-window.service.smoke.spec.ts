@@ -211,7 +211,9 @@ describe('TransactionWindowService search (emulator smoke test)', () => {
     // "toffee" hits txn-toffee exactly; the one-edit-away category name
     // "Coffee & Tea" must not pull txn-espresso in via the fuzzy fallback.
     await service.reset({ searchQuery: 'toffee' });
-    expect(service.visibleWindow().map(t => t.id)).toEqual(['txn-toffee']);
+    expect(service.visibleWindow().map(t => t.id))
+      .withContext('"Coffee & Tea" is one edit from "toffee", and the fuzzy pass runs only when nothing matches exactly')
+      .toEqual(['txn-toffee']);
   });
 
   it('matches transactions by their category display name', async () => {
@@ -223,7 +225,9 @@ describe('TransactionWindowService search (emulator smoke test)', () => {
     // The seeded location also carries lat/lng — the name match must not
     // depend on the map holding only a name.
     await service.reset({ searchQuery: 'aoyama' });
-    expect(service.visibleWindow().map(t => t.id)).toEqual(['txn-market']);
+    expect(service.visibleWindow().map(t => t.id))
+      .withContext('a location that carries lat and lng too, matched by its name alone')
+      .toEqual(['txn-market']);
   });
 
   it('narrows the window to transactions carrying a tag', async () => {

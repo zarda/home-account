@@ -164,6 +164,10 @@ describe('firestore.rules (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let uid: string;
+  /**
+   * A second anonymous account's uid, signed in and out in beforeAll before
+   * the account every case runs as; the cross-tenant cases write under it.
+   */
   let otherUid: string;
 
   const now = () => Timestamp.now();
@@ -694,7 +698,7 @@ describe('firestore.rules (emulator smoke test)', () => {
     // The update clause sits inside the touched() guard on purpose: a row that
     // somehow already carries '' stays editable for every other field rather
     // than becoming permanently unwritable.
-    it('rejects an empty categoryId', async () => {
+    it('rejects an empty categoryId, which would file the row under a category no one can name, edit or filter on', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({ categoryId: '' })),
         'empty categoryId on create'
@@ -1050,6 +1054,11 @@ describe('firestore.rules (emulator smoke test)', () => {
       // its day is broken afterwards with an owner patch, because the create
       // clause would refuse it.
       describe('on a rule stored outside them', () => {
+        /**
+         * Stores a rule whose day is -60: written whole through the client,
+         * then broken with an owner patch, since the create clause would
+         * refuse it.
+         */
         const seedStalled = async (p: string): Promise<void> => {
           await setDoc(doc(firestore, p), validRecurring());
           await patchFieldsAsOwner(p, {
@@ -2665,7 +2674,7 @@ describe('firestore.rules (emulator smoke test)', () => {
     // Deliberately a name that will never become a real feature: this case has
     // to keep testing the catch-all itself, and it previously used
     // insightSnapshots, which then became a validated collection.
-    it('still allows owner writes to collections with no validator', async () => {
+    it('still allows owner writes to collections with no validator, probed at a name no feature will take', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('unvalidatedProbe')), { anything: true }),
         'write to an unvalidated subcollection'
@@ -2749,6 +2758,12 @@ describe('firestore.rules households (emulator smoke test)', () => {
   // refuses because a field must be the request time. A client `now()` is no
   // such stamp: the runner's browser and emulator share one clock, and a now()
   // read in the millisecond the emulator stamps the request equals it.
+  /**
+   * A stamp the client picks, a minute in the past, for the cases a rule
+   * refuses because a field must be the request time. A client `now()` is no
+   * such stamp: the browser and the emulator share one clock, and a now() read
+   * in the millisecond the emulator stamps the request equals it.
+   */
   const chosenStamp = () => lite.Timestamp.fromMillis(Date.now() - 60_000);
 
   /** One row of each of the four kinds, written by its own account. */
@@ -2820,7 +2835,12 @@ describe('firestore.rules households (emulator smoke test)', () => {
     extra?: (batch: lite.WriteBatch) => void;
   }
 
-  /** The create commit: household, the owner's member document, the owner's index document. */
+  /**
+   * The create commit: household, the owner's member document, the owner's
+   * index document. Sent through the client SDK as one commit of the shape the
+   * rules require, as every membership write here is, so an allowed case
+   * proves that exact commit admissible.
+   */
   function createCommit(account: Account, householdId: string, parts: CreateParts = {}): Promise<void> {
     const batch = lite.writeBatch(account.db);
     batch.set(householdRef(account, householdId), householdBody(account, parts.household));

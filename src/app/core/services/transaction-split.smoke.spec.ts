@@ -64,6 +64,12 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
   // recalculation windows the current period off `new Date()`, and the
   // category-totals reader below is asked for the current month — both need
   // the rows this suite writes to actually fall inside "now".
+  /**
+   * The real clock, never `jasmine.clock()`: the budget recalculation windows
+   * the current period off `new Date()`, and the category totals are asked for
+   * the current month, so the rows this suite writes have to fall inside the
+   * real now.
+   */
   const now = new Date();
   const MONTH_START = new Date(now.getFullYear(), now.getMonth(), 1);
   const MONTH_END = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -319,6 +325,13 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
       // this Observable would simply repaint on the later snapshot; the
       // filter waits for that same settled snapshot instead of asserting on
       // whichever one happens to arrive first.
+      /**
+       * The first snapshot that holds all three categories: a listener started
+       * right after a three-document commit can settle in more than one
+       * snapshot, the emulator delivering the last of the transaction's writes a
+       * beat behind the rest, so the case waits for the settled one, as a
+       * dashboard bound to it would repaint on it.
+       */
       const totals = await firstValueFrom(
         service.getPeriodCategoryTotals(MONTH_START, MONTH_END).pipe(
           filter(t => expectedCategories.every(id => t.byCategory.some(c => c.categoryId === id)))

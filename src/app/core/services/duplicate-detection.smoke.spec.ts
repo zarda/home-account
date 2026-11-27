@@ -89,6 +89,11 @@ describe('DuplicateDetectionService source of truth (emulator smoke test)', () =
   // Anchored to the real clock, never jasmine.clock(): the check windows its
   // query around the import row's own date, so the seeded day only has to be
   // old enough not to collide with anything a neighbouring suite writes.
+  /**
+   * Three months back on the real clock, not jasmine.clock(): the check windows
+   * its query around the import row's own date, so the seeded day need only be
+   * old enough to miss whatever a neighbouring suite writes.
+   */
   const anchor = addMonths(new Date(), -3);
   const DAY = new Date(anchor.getFullYear(), anchor.getMonth(), 12, 12, 0, 0);
 

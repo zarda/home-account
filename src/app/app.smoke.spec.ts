@@ -23,6 +23,26 @@
 //   time, so the SDK must be terminated (deleteApp) while that spec's
 //   injector is still alive — otherwise pending stream timers fire into a
 //   destroyed injector and crash the run with NG0205 after the specs pass.
+/**
+ * Firebase is imported through @angular/fire, not the root `firebase/*`
+ * packages, whose separate copy builds instances the app's services cannot
+ * take. app.config.ts is not imported either: its environment file is
+ * gitignored and its persistent-cache Firestore factory stalls Karma's
+ * teardown, so the emulator-connected instances are provided by their DI
+ * tokens.
+ *
+ * Every signed-in page is visited in one case, the last, with no module torn
+ * down after a case and the cases run in declaration order. @angular/fire runs
+ * Firestore's callbacks through the injector active at the call, so that case
+ * deletes the app while its injector lives, or a timer firing into a destroyed
+ * injector fails the run with NG0205 after the cases pass; the afterAll
+ * deletes it again for a run that failed first.
+ *
+ * Before that delete the case waits out the exchange-rate load and the
+ * emulator writes still in flight, and destroys the routed pages so their
+ * Firestore listeners are closed: a stream still open when the app is deleted
+ * rejects later and surfaces as an unhandled error.
+ */
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -134,6 +154,10 @@ describe('App routes (emulator smoke test)', () => {
    * later spec. The flush itself, run from the afterAll, would come after
    * keepTheThemeWhereFound's afterEach and could stamp a class on <html>
    * after both were put back.
+   *
+   * The walkthrough sets its theme to the first audit scheme before its first
+   * page, not 'system', which follows the host (dark on a dark Mac, light on
+   * CI), so between its passes it renders the same scheme on every host.
    */
   let themeService: ThemeService | undefined;
 
@@ -156,6 +180,13 @@ describe('App routes (emulator smoke test)', () => {
     return (harness.routeNativeElement?.ownerDocument.body.textContent ?? '');
   }
 
+  /**
+   * Opens `url` and waits for its landmark, its data and every loading spinner
+   * to go before the checks each route gets. A pass audits whatever has
+   * rendered, and a landmark can render above a section still loading:
+   * /settings' categories and sign-in activity after its profile, /reports'
+   * tabs after its title.
+   */
   async function expectPage(
     url: string,
     landmark: string,
@@ -404,6 +435,11 @@ describe('App routes (emulator smoke test)', () => {
    * are a published contract in three places at once (docs/analytics.md, the
    * web transport, and the hand-written iOS one), and this is what keeps all
    * three describing the same screen.
+   *
+   * The screen class is read from the activated snapshot's component, which
+   * the router fills in only once a lazy route resolves, so a real navigation
+   * is what shows a page still reporting its own selector rather than
+   * 'unknown'.
    */
   function expectScreenName(
     url: string,
@@ -585,6 +621,11 @@ describe('App routes (emulator smoke test)', () => {
       // The mock user's id must match the emulator uid so the services'
       // users/{uid}/… reads pass the isOwner Firestore rules. It stored the
       // ISO date format, which a picker shows only through the app's adapter.
+      /**
+       * The emulator's own uid, so the services' `users/{uid}/…` reads pass
+       * the isOwner rules, with the ISO date format stored, which a picker
+       * shows only through the app's adapter.
+       */
       const user = createMockUser(uid);
       mockAuth.setMockUser({ ...user, preferences: { ...user.preferences, dateFormat: 'YYYY-MM-DD' } });
 
@@ -606,6 +647,13 @@ describe('App routes (emulator smoke test)', () => {
         // A stale view here is the failure mode OnPush introduces, and no
         // TestBed spec catches it — fixture.detectChanges() checks the view
         // whether or not anything marked it.
+        /**
+         * The dashboard's figures, the OnPush probe (ADR 0024): both seeded rows
+         * are dated today, so the totals fall to zero on last month and come
+         * back on this month only if the view is marked dirty, which no TestBed
+         * spec shows since detectChanges checks a view either way. The recent
+         * list is not the probe, as it shows the last five whatever the period.
+         */
         const statValues = () =>
           Array.from(
             harness.routeNativeElement?.ownerDocument.querySelectorAll('.stat-value') ?? []
@@ -650,6 +698,11 @@ describe('App routes (emulator smoke test)', () => {
         const legendNames = (): string[] =>
           Array.from(harness.routeNativeElement?.querySelectorAll('app-spending-chart .legend-name') ?? [])
             .map(el => el.textContent?.trim() ?? '');
+        /**
+         * An expense in a category the catalog lacks, above every seeded total
+         * so its row ranks in the legend's top six, and deleted before any
+         * other page can read it.
+         */
         const goneRef = await addDoc(collection(firestore, `users/${uid}/transactions`), {
           userId: uid,
           type: 'expense',
@@ -668,7 +721,9 @@ describe('App routes (emulator smoke test)', () => {
           await waitForDom('the legend row of a category the catalog lacks', () =>
             legendNames().includes('common.unknownCategory')
           );
-          expect(legendNames()).withContext('legend names').not.toContain('Unknown');
+          expect(legendNames())
+            .withContext('legend names: a category the catalog lacks reads the catalog\'s word for one, the key here, not the English "Unknown" it replaced (#497)')
+            .not.toContain('Unknown');
         } finally {
           await deleteDoc(goneRef);
         }
@@ -682,6 +737,10 @@ describe('App routes (emulator smoke test)', () => {
         // showed nothing and the field its resting label. With no filter set,
         // every select reads All, the key here, as no catalog is served. No
         // goal is seeded, so the goal select is absent and four render.
+        /**
+         * What each filter select's trigger shows, read a turn after the first
+         * pass, since ngModel hands each select its value a microtask after it.
+         */
         const filterTriggers = (): string[] =>
           Array.from(harness.routeNativeElement?.querySelectorAll('.filter-grid mat-select') ?? [])
             .map(select => select.querySelector('.mat-mdc-select-value')?.textContent?.trim() ?? '');
@@ -693,14 +752,17 @@ describe('App routes (emulator smoke test)', () => {
         await new Promise(resolve => setTimeout(resolve));
         harness.detectChanges();
         expect(filterTriggers())
-          .withContext('the filter selects, Type, Category, Currency and Country')
+          .withContext(
+            'the filter selects, Type, Category, Currency and Country (no goal is seeded, so no goal select), each showing its All, the key here: ' +
+              'an All bound to undefined is a reset Material shows as nothing unless the select can select it (#497)'
+          )
           .toEqual(Array<string>(4).fill('transactions.all'));
         // #500: a routed page's picker reads the root's adapter, not one its
         // own imports brought.
         const fromInput = harness.fixture.debugElement.query(By.css('.filter-grid input.mat-datepicker-input'));
         expect(fromInput).withContext('the From input').not.toBeNull();
         expect(fromInput.injector.get(DateAdapter) === TestBed.inject(DateAdapter))
-          .withContext("the From input's adapter is the root's")
+          .withContext("the From input's adapter is the root's, not one the routed page's own imports brought (#500)")
           .toBeTrue();
         // The root's adapter shows the account's own format, here the ISO
         // date the mock user stored.
@@ -749,6 +811,11 @@ describe('App routes (emulator smoke test)', () => {
         // The reason is the field's description, off the screen, once the
         // reader leaves the field. No catalog is served, so it is the key.
         const from = fromInput.nativeElement as HTMLInputElement;
+        /**
+         * The words of what describes `input`. The grid takes Material's
+         * subscript away, so text in From that is no date is explained by the
+         * field's description, off the screen, once the reader leaves it (#505).
+         */
         const describedBy = (input: HTMLInputElement): string =>
           (input.getAttribute('aria-describedby') ?? '')
             .split(/\s+/)
@@ -790,6 +857,13 @@ describe('App routes (emulator smoke test)', () => {
         // #446: a link to a tab is followed while the page is open, from a
         // tab the reader chose, and the parameter leaves the URL once read,
         // so the same link taps through a second time.
+        /**
+         * The budgets page's tabs, walked twice (#446): a link to a tab is
+         * followed while the page is open, from a tab the reader chose, and its
+         * parameter leaves the URL once read, so the same link taps through a
+         * second time. The link is opened at once, with no turn between, so it
+         * cannot lean on the strip having reported the reader's choice back.
+         */
         const budgetTabs = (): HTMLElement[] =>
           Array.from(harness.routeNativeElement?.querySelectorAll<HTMLElement>('.mdc-tab') ?? []);
         const activeBudgetTab = (): number =>
@@ -828,7 +902,7 @@ describe('App routes (emulator smoke test)', () => {
         // resolves.
         expect(
           harness.routeNativeElement?.ownerDocument.querySelectorAll('.mdc-tab').length
-        ).withContext('report tabs').toBe(REPORT_TABS.length);
+        ).withContext("report tabs, counted once the chart's canvas is drawn, since the strip sits behind the page's loading gate").toBe(REPORT_TABS.length);
         expect(headingOutline(harness.routeNativeElement!))
           .withContext("/reports' first tab: the page's h1, then each card's title an h2 under it, the key here as no catalog is served")
           .toEqual(['h1 reports.title', 'h2 reports.incomeVsExpensesTrend', 'h2 reports.topSpendingCategories']);
@@ -904,6 +978,11 @@ describe('App routes (emulator smoke test)', () => {
         // Drive the lazily created Forecast tab: its recurring listener only
         // opens on selection, and with no seeded rules it must land on the
         // empty state rather than a broken chart.
+        /**
+         * The reports tabs, whose last, Forecast, is built on selection: its
+         * recurring listener opens only then, and with no rule seeded it has to
+         * land on its empty state rather than a broken chart.
+         */
         const tabHeaders =
           harness.routeNativeElement?.ownerDocument.querySelectorAll<HTMLElement>('.mdc-tab');
         tabHeaders?.[tabHeaders.length - 1]?.click();
@@ -921,6 +1000,11 @@ describe('App routes (emulator smoke test)', () => {
         // it without a reload. This is the only place the forecast chart is
         // actually built — the empty state above never constructs a series, so
         // nothing else here exercises the bucketing (issue #268).
+        /**
+         * When the rules seeded live fall due. The first is seeded once the
+         * empty state is proven, so it has to reach the tab's open listener with
+         * no reload, and it is the only place the forecast chart is built (#268).
+         */
         const inThreeDays = Timestamp.fromDate(addDays(new Date(), 3));
         await addDoc(collection(firestore, `users/${uid}/recurring`), {
           userId: uid,
@@ -1017,6 +1101,12 @@ describe('App routes (emulator smoke test)', () => {
         // budgets page reads its ?tab= once, as it is built, so a second visit
         // that reuses it stays on the tab it was on. Deleted once swept, so the
         // pages after this one read what they read before it.
+        /**
+         * A goal with every part its card draws, written through the client so
+         * the rules check its shape; its linked money puts View transactions
+         * beside Contribute. Deleted once swept, so the pages after it read what
+         * they read before it.
+         */
         const goalRef = await addDoc(collection(firestore, `users/${uid}/goals`), {
           userId: uid,
           kind: 'project',
@@ -1211,6 +1301,11 @@ describe('App routes (emulator smoke test)', () => {
           'the switcher panel over two memberships and the setup choice',
           () => page?.querySelectorAll('.mat-mdc-select-panel .switcher-choice').length === 3
         );
+        /**
+         * The switcher's open panel, which renders in the overlay container,
+         * outside the routed element the page pass audits, so it is swept on
+         * its own and closed before that pass.
+         */
         const switcherPanel = page?.querySelector('.mat-mdc-select-panel');
         if (!switcherPanel) throw new Error('No switcher panel to audit on /household');
         for (const scheme of AUDIT_SCHEMES) {

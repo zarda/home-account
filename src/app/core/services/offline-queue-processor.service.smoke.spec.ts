@@ -79,6 +79,11 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
   let queue: OfflineQueueService;
   let processor: OfflineQueueProcessorService;
   let firestoreService: FirestoreService;
+  /**
+   * The strategy's stub: reading a photo reaches a cloud or native provider
+   * with no local emulator, while the ledger, storage and Import History
+   * writes after it run for real, under the real rules.
+   */
   let ai: jasmine.SpyObj<AIStrategyService>;
 
   function receiptFile(name = 'receipt.jpg'): File {
@@ -311,7 +316,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     // tick, and the processor re-checks ownership after an await — so the poll
     // itself would hand it a window in which the write looks allowed.
     await waitFor(async () => (await queue.peekQueuedImage(id))?.status === 'pending');
-    expect(ai.processReceipt).not.toHaveBeenCalled();
+    expect(ai.processReceipt)
+      .withContext('polled through the owner-blind peek: an owner-scoped poll would flip the account each tick and open a window past the re-check after the wait')
+      .not.toHaveBeenCalled();
 
     signedInAs.set(uid);
     // Nothing landed in the capturing account either — it is still queued.
@@ -319,7 +326,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       `users/${uid}/transactions`,
     );
     expect(own.find((t) => t.amount === 777.77)).toBeUndefined();
-    expect((await queue.getPendingImages()).map((i) => i.id)).toContain(id);
+    expect((await queue.getPendingImages()).map((i) => i.id))
+      .withContext('pending again, out of the processing status syncQueue leaves it in; the rules keep the other ledger unreadable, so this is what shows no write ran')
+      .toContain(id);
   }, 30000);
 
   // #169, end to end. The unit suite proves the sweep flips the status; this
@@ -411,6 +420,12 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     // is stubbed, so its readiness makes that read in the bring-up's place,
     // and the drain fails online with its provider's absence known, not
     // guessed.
+    /**
+     * The real key service; the venue holds no secrets document, so the keys
+     * read as none set. The bring-up the drain waits for is what reads them
+     * (#487, #490), and with the strategy stubbed its readiness makes that read,
+     * so the drain fails online knowing no provider is set, not guessing it.
+     */
     const providerKeys = TestBed.inject(ProviderKeyService);
     expect(providerKeys.keys()).toBeNull();
     ai.cloudProvidersReady.and.callFake(() => providerKeys.resolve().then(() => true));
@@ -447,7 +462,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     TestBed.tick();
     // The expectation below says what the count read if it never got there.
     await waitFor(() => queue.pendingCount() === 1, 3000).catch(() => undefined);
-    expect(queue.pendingCount()).toBe(1);
+    expect(queue.pendingCount())
+      .withContext('the count once signed in again, read even when the wait for it ran out')
+      .toBe(1);
   }, 30000);
 
   // #490. A drain that runs before the account's providers can come up,
@@ -466,7 +483,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
 
     await waitFor(async () => (await queue.peekQueuedImage(id))?.status === 'pending');
     const entry = await queue.peekQueuedImage(id);
-    expect(entry?.retryCount).toBe(0);
+    expect(entry?.retryCount)
+      .withContext('handed back out of the processing status syncQueue leaves it in, so the poll saw a real change, with no retry spent')
+      .toBe(0);
     expect(entry?.lastError).toBeUndefined();
     expect(ai.cloudProvidersReady).toHaveBeenCalled();
     expect(ai.processReceipt).not.toHaveBeenCalled();
@@ -548,7 +567,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     }>(`users/${uid}/transactions`);
     const row = stored.find((t) => t.description === 'Smoke on-device refund');
     expect(row).toBeDefined();
-    expect(row && [row.type, row.categoryId, row.amount]).toEqual(['income', 'other_income', 14.03]);
+    expect(row && [row.type, row.categoryId, row.amount])
+      .withContext('the regex lane\'s refund, no category tried and its type doubted, graded against the shipped catalogue as a launch\'s drain is')
+      .toEqual(['income', 'other_income', 14.03]);
     expect(row && 'fieldConfidence' in row).toBeFalse();
   }, 20000);
 
@@ -585,7 +606,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     }>(`users/${uid}/transactions`);
     const row = stored.find((t) => t.description === 'Smoke cloud refund');
     expect(row).toBeDefined();
-    expect(row && [row.type, row.categoryId, row.amount]).toEqual(['income', 'other_income', 14.03]);
+    expect(row && [row.type, row.categoryId, row.amount])
+      .withContext('the single-photo reader\'s refund: income, its type graded for review, named for the expense side as a refund of groceries is')
+      .toEqual(['income', 'other_income', 14.03]);
     expect(row && 'fieldConfidence' in row).toBeFalse();
   }, 20000);
 
@@ -615,7 +638,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       `users/${uid}/transactions`,
     );
     const row = stored.find((t) => t.amount === 64.19);
-    expect(row?.date.toMillis()).toBeGreaterThanOrEqual(testStart);
+    expect(row?.date.toMillis())
+      .withContext('no clock is mocked beside the Firebase SDK\'s timers, so the stored date is held to the drain\'s start, never the doubted reading')
+      .toBeGreaterThanOrEqual(testStart);
   }, 20000);
 
   // The companion case: resolveImportDate leaves a reading the engine

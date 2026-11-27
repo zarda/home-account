@@ -209,7 +209,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
     expect(TestBed.inject(NoteTranslationService).available()).toBeFalse();
   });
 
-  it('keeps the model switches reachable through the façade', () => {
+  it('keeps the model switches reachable through the façade, which the adapter interface does not name', () => {
     // setModel is not on the adapter interface — only these two façade
     // methods call it, so nothing else would fail to compile if it went.
     expect(() => facade.setOpenAIModel('gpt-smoke-test')).not.toThrow();
@@ -225,6 +225,12 @@ describe('cloud LLM providers (emulator smoke test)', () => {
       client: unknown;
       available: { set(value: boolean): void };
     }
+    /**
+     * A provider's client and availability signal, reached through a cast so
+     * each is armed by hand with a fake. Not through updateProviderApiKey,
+     * which would build the vendor's real SDK client around the fake key, one
+     * request away from a vendor host.
+     */
     const internals = (provider: OpenAIService | ClaudeService): Armable =>
       provider as unknown as Armable;
 
@@ -502,9 +508,18 @@ describe('cloud LLM providers across an account switch', () => {
   const AUTH_URL = 'http://127.0.0.1:9099';
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
 
+  /**
+   * Its own app and its own rates-cache seed, not the suite above's: this
+   * describe signs accounts in and out, and jasmine runs describes in a random
+   * order.
+   */
   let app: FirebaseApp;
   let auth: Auth;
   let firestore: Firestore;
+  /**
+   * The account the AuthService double reports: a signal, so the strategy's
+   * effect sees each switch the way it sees one in the app.
+   */
   const signedInAs = signal<string | null>(null);
 
   beforeAll(() => {
@@ -548,6 +563,11 @@ describe('cloud LLM providers across an account switch', () => {
 
   // A new anonymous account; signInAnonymously reuses a signed-in anonymous
   // user, hence the sign-out first.
+  /**
+   * A new anonymous account, signed out first because signInAnonymously
+   * reuses a signed-in anonymous user. A real one rather than a stub id,
+   * because the key document is readable by its owner only.
+   */
   async function freshUser(): Promise<string> {
     await auth.signOut().catch(() => undefined);
     const credential = await signInAnonymously(auth);
@@ -579,6 +599,7 @@ describe('cloud LLM providers across an account switch', () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     const loadSdk = spyOn(svc, 'loadSdk').and.callFake(() => gate.then(real));
     // Before the strategy exists: its constructor starts the first bring-up.
+    /** Spied before the strategy is built, since its constructor starts the first bring-up. */
     const bringUps = spyOn(facade, 'initializeProviders').and.callThrough();
 
     try {
@@ -645,6 +666,7 @@ describe('cloud LLM providers across an account switch', () => {
       'loadSdk'
     ).and.callThrough();
     // Before the strategy exists: its constructor starts the first bring-up.
+    /** Spied before the strategy is built, since its constructor starts the first bring-up. */
     const bringUps = spyOn(facade, 'initializeProviders').and.callThrough();
 
     try {

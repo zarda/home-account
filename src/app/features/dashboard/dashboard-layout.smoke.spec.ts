@@ -1,3 +1,9 @@
+/**
+ * The cases share one Firebase app, so TestBed keeps each case's module rather than tearing it
+ * down: a Firestore timer firing into a torn-down injector fails with NG0205. Each case destroys its
+ * own fixture instead, closing the routed pages' listeners before the next case starts a harness on
+ * that app.
+ */
 // Route-level smoke test for #87: the account's own arrangement of the
 // dashboard's five grid cards, proven against the real router configuration,
 // the Firestore emulator and the Settings editor — not just the pure layout
@@ -512,7 +518,9 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
             .filter(name => name.startsWith('Tie '));
         await waitForDom('both tied categories in the legend', () => tiedLegend().length === 2);
 
-        expect(tiedLegend()).toEqual(['Tie Alpha', 'Tie Beta']);
+        expect(tiedLegend())
+          .withContext('by category id: the window arrives date-descending, so first-seen order would put Tie Beta, dated later today, first')
+          .toEqual(['Tie Alpha', 'Tie Beta']);
       } finally {
         harness.fixture.destroy();
         for (const id of transactionIds) {
@@ -607,7 +615,9 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
           const tabs = Array.from(document.querySelectorAll('app-budgets .mdc-tab'));
           return tabs.length > 0 && tabs.findIndex(tab => tab.classList.contains('mdc-tab--active')) === BUDGET_TABS.indexOf('recurring');
         });
-        expect(router.url).toBe('/budgets');
+        expect(router.url)
+          .withContext('the rules page, which takes the tab off the URL; the hidden card is not looked for, since the dashboard is left before its first load puts any card on the page')
+          .toBe('/budgets');
       },
       CASE_TIMEOUT
     );

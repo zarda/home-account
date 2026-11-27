@@ -387,7 +387,9 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     const enTime = new Intl.DateTimeFormat('en-US', timeOptions).format(importedAt);
     // A 24-hour clock against a 12-hour one with its marker: the two never
     // agree, so the assertion below cannot pass by the locale being ignored.
-    expect(jaTime).not.toBe(enTime);
+    expect(jaTime)
+      .withContext('ja-JP\'s 24-hour time against en-US\'s 12-hour one with its marker, which never agree, so the row\'s time below cannot match with the locale ignored')
+      .not.toBe(enTime);
 
     // The subtitle is the short day, a space, then the time; a Japanese day
     // and time hold no space of their own.

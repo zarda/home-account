@@ -176,7 +176,9 @@ describe('TransactionService date ranges (emulator smoke test)', () => {
 
     // The whole year-over-year feature rests on this: the reports page holds
     // the current window in this signal while fetching the year-earlier one.
-    expect(service.transactions().map(t => t.id)).toEqual(onScreen);
+    expect(service.transactions().map(t => t.id))
+      .withContext('the reports page holds the current window here while it fetches the year-earlier one')
+      .toEqual(onScreen);
   }, 20000);
 
   it('a bare getTransactions query cannot repaint the published window', async () => {
@@ -200,7 +202,9 @@ describe('TransactionService date ranges (emulator smoke test)', () => {
 
     // getExpensesByCategory-style type filtering must not leak into this path:
     // a year-over-year income comparison needs both halves.
-    expect(rows.map(t => t.type).sort()).toEqual(['expense', 'income']);
+    expect(rows.map(t => t.type).sort())
+      .withContext('a year-over-year income comparison needs both types, so no type filter belongs on this path')
+      .toEqual(['expense', 'income']);
   }, 20000);
 
   /**
@@ -229,7 +233,9 @@ describe('TransactionService date ranges (emulator smoke test)', () => {
   it('getEarliestTransactionDateFromServer resolves to the oldest row\'s date', async () => {
     const earliest = await service.getEarliestTransactionDateFromServer();
 
-    expect(earliest).toEqual(new Date(2024, 11, 5, 12));
+    expect(earliest)
+      .withContext('the seeded December 2024 row stays the oldest in any case order: every row the describes below write is dated 2026')
+      .toEqual(new Date(2024, 11, 5, 12));
   }, 20000);
 
   /**
@@ -372,7 +378,9 @@ describe('TransactionService date ranges (emulator smoke test)', () => {
       written.push(id);
 
       const stored = (await getDoc(doc(firestore, `users/${uid}/transactions/${id}`))).data() ?? {};
-      expect(stored['location']).toEqual({ name: 'Shibuya' });
+      expect(stored['location'])
+        .withContext('a name with no coordinates or country, the narrow map a receipt import writes, takes the other branch of the country rule')
+        .toEqual({ name: 'Shibuya' });
     }, 20000);
 
     it('stores a location carrying only a country', async () => {

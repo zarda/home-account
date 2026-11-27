@@ -167,6 +167,13 @@ describe('ReminderService sweep (emulator smoke test)', () => {
 
   // Yearly, so exactly one occurrence of each rule can fall inside the sweep's
   // 31-day horizon and the reminder each produces is the only thing under test.
+  /**
+   * A stored yearly rule, so exactly one occurrence falls inside the sweep's
+   * 31-day horizon. Read back through the real rule walk, which the unit
+   * suite's hand-built occurrences cannot stand for: `remindDaysBefore` has to
+   * arrive on the occurrence from the stored document, and a lead that never
+   * arrives looks exactly like a rule with no reminder.
+   */
   const seedRule = (id: string, dueInDays: number, remindDaysBefore: number): Promise<void> => {
     const due = addDays(startOfDay(new Date()), dueInDays);
     return setDoc(doc(firestore, `users/${uid}/recurring/${id}`), {
@@ -191,7 +198,9 @@ describe('ReminderService sweep (emulator smoke test)', () => {
    * The first millisecond of the week the next nudge announces. Should the
    * nudge hour pass before the case reads it, the announced week moves on and
    * this lands in the week before it, which the card compares against and
-   * which is news as well.
+   * which is news as well. The recap gate finds it through the server-only
+   * range read, which the unit suite answers from rows keyed by the day each
+   * window opens on.
    */
   const seedExpense = (): Promise<void> => {
     const date = recapWindow(nextRecapMoment(new Date())).start;

@@ -89,6 +89,12 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
   // `row`. Two cases write through it: the tie case in September, and the
   // cold category catalog's roll-up in October. Neither month is the August
   // window the goal and budget cases pin, so those never see these rows.
+  /**
+   * A row in a category and on a day of its own, in `row`'s stored shape, for
+   * the September tie case and the October cold-catalog roll-up. Neither month
+   * is the August window the goal and budget cases pin, so those never see
+   * these rows.
+   */
   const tieRow = (id: string, categoryId: string, amount: number, date: Date) => ({
     ...row(id, amount),
     categoryId,
@@ -290,10 +296,12 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
         2
       );
 
-      expect(answer.groups).toEqual([
-        { categoryId: 'tie-top', total: 80 },
-        { categoryId: 'tie-a', total: 40 }
-      ]);
+      expect(answer.groups)
+        .withContext('rows arrive date-descending, so tie-b enters the fold first through its later child; a sort on the total alone would keep tie-b, the higher id')
+        .toEqual([
+          { categoryId: 'tie-top', total: 80 },
+          { categoryId: 'tie-a', total: 40 }
+        ]);
     } finally {
       await Promise.all(rows.map(t =>
         deleteDoc(doc(firestore, `users/${uid}/transactions/${t.id}`)).catch(() => undefined)

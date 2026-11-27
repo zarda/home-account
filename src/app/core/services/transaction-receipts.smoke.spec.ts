@@ -96,6 +96,13 @@ describe('TransactionService receipts (emulator smoke test)', () => {
   // RECEIPT_IMAGE_UNREADABLE before any of its bytes move. That is enough to
   // fail one upload of a batch; the server-side limit on suffixed names is
   // asserted separately in storage.service.smoke.spec.ts.
+  /**
+   * Over the 2 MB ceiling and no image at all, so the decoder that would shrink
+   * it cannot read it and its upload rejects with RECEIPT_IMAGE_UNREADABLE
+   * before any of its bytes move, which is enough to fail one upload of a
+   * batch. The server-side limit on suffixed names is asserted in
+   * storage.service.smoke.spec.ts.
+   */
   const oversizedFile = () =>
     ({ size: 3 * 1024 * 1024, type: 'image/jpeg', name: 'huge.jpg' }) as File;
 
@@ -431,7 +438,9 @@ describe('TransactionService receipts (emulator smoke test)', () => {
 
     await service.deleteTransaction(id);
 
-    expect(swept.calls.allArgs()).withContext('the slots the sweep asked for').toEqual([
+    expect(swept.calls.allArgs())
+      .withContext('the slots the sweep asked for: those still holding an image, never slot 1, whose object went with its removal')
+      .toEqual([
       [uid, id, 0],
       [uid, id, 2]
     ]);
@@ -467,7 +476,9 @@ describe('TransactionService receipts (emulator smoke test)', () => {
         where('description', '==', 'rollback add')
       )
     );
-    expect(snapshot.size).toBe(0);
+    expect(snapshot.size)
+      .withContext('documents the failed add left: its id never leaves the service, so a query by description is the one way to see one')
+      .toBe(0);
 
     // Update path: the stored row and its object must come through untouched.
     const id = await service.addTransaction(dto('rollback update', [markedFile(0xd0)]));

@@ -219,7 +219,9 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     );
     await reload();
 
-    expect(service.answers().length).toBe(1);
+    expect(service.answers().length)
+      .withContext('answerScopeValid is a closed allowlist of scope keys: one it does not list is refused outright')
+      .toBe(1);
     expect(service.answers()[0].scope).toEqual({
       startDate: '2026-08-01',
       endDate: '2026-08-31',
@@ -360,6 +362,8 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
 
     expect(service.answers().length).toBe(1);
     expect(service.answers()[0].id).toBe(record.id);
-    expect(service.answers()[0].lastUsedAt.toMillis()).toBeGreaterThan(before);
+    expect(service.answers()[0].lastUsedAt.toMillis())
+      .withContext('re-asking touches the same record, and the touch passes the live rules too')
+      .toBeGreaterThan(before);
   });
 });

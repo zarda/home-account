@@ -170,6 +170,12 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     return { app, auth, firestore, storage };
   }
 
+  /**
+   * Configures the TestBed over the case's device, with the widget plugin,
+   * connectivity and the reload faked. No module is torn down after a case,
+   * since a Firestore timer firing into a torn-down injector fails with NG0205;
+   * the afterEach destroys the routed page by hand instead.
+   */
   function configure(device: Device): void {
     // Each configuration's fake writes into its own array: the earlier ones'
     // services outlive their cases (teardown is disabled below).

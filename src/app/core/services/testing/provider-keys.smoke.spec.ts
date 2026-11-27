@@ -60,8 +60,14 @@ describe('provider keys (emulator smoke test)', () => {
     // no-console now keeps it out, so the filter would pass whatever
     // happened: assert on the whole spy instead, and let isAvailable() carry
     // the load.
-    expect(logSpy).withContext('the provider narrates nothing at all').not.toHaveBeenCalled();
-    expect(gemini.isAvailable()).toBeFalse();
+    expect(logSpy)
+      .withContext('the provider narrates nothing at all, read once its unawaited initializeGemini() has had a turn')
+      .not.toHaveBeenCalled();
+    expect(gemini.isAvailable())
+      .withContext(
+        'no client built from any key: the proof that counts, since no-console keeps console.log out of the provider whether its path ran or not'
+      )
+      .toBeFalse();
     expect(gemini.isAvailableSignal()).toBeFalse();
   });
 });

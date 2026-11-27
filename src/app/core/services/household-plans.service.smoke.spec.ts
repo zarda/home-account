@@ -510,6 +510,7 @@ describe('HouseholdPlansService (emulator smoke test)', () => {
     const goalId = await peerStack.plans.createGoal({ name: 'Car', targetAmount: 5000, currency: 'USD' });
     const contributions = `households/${householdId}/goals/${goalId}/contributions`;
     // The goal's commit, a full chunk after it, and one more.
+    /** Three commits' worth: the goal's own with the first chunk, a full chunk after it, and one more. */
     const count = 2 * HOUSEHOLD_CONTRIBUTION_DELETE_CHUNK + 1;
     for (let i = 0; i < count; i++) await ownerStack.plans.addContribution(goalId, 1, now);
     expect((await listDocumentIdsAsOwner(contributions)).length).toBe(count);
@@ -617,7 +618,7 @@ describe('HouseholdPlansService (emulator smoke test)', () => {
       paths,
       refused: first === 'permission-denied' || second === 'permission-denied',
       secondLanded: second === 'landed'
-    }))).toEqual([
+    }))).withContext("each create met a refusal and no second delivery landed: the resend's, or the first's when Chrome sent it again itself (#492)").toEqual([
       { paths: [`households/${householdId}/budgets/${budgetId}`], refused: true, secondLanded: false },
       { paths: [`households/${householdId}/goals/${goalId}`], refused: true, secondLanded: false },
       { paths: [`households/${householdId}/goals/${goalId}/contributions/${contributionId}`], refused: true, secondLanded: false }

@@ -17,6 +17,13 @@
 //   only opened and inspected, never asked to process.
 // - The final spec deletes the Firebase app while its injector is alive
 //   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * The capture dialog reached from the desktop page's header add menu and the
+ * phone's bottom nav, with the real router, Material overlays and the
+ * emulators behind the page's reads. The last case deletes the Firebase app
+ * while its injector is alive, teardown being off, for app.smoke.spec.ts's
+ * reason, so the cases run in declaration order and none may follow it.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -71,6 +78,7 @@ describe('Add entry points (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let storage: ReturnType<typeof getStorage>;
+  /** The emulator's anonymous uid, which the mock user takes so the page's `users/{uid}/…` reads pass the isOwner rules. */
   let uid: string;
   let mockAuth: MockAuthService;
   let width$: BehaviorSubject<number>;
@@ -228,7 +236,7 @@ describe('Add entry points (emulator smoke test)', () => {
   // real MainLayoutComponent with its own .visible gate and stylesheet, real
   // Material overlays, and the emulator behind the page's Firestore reads.
   it(
-    'keeps an add affordance when a phone rotates into landscape',
+    'keeps an add affordance when a phone rotates into landscape, with a phone user agent at every width',
     async () => {
       mockAuth.setMockUser(createMockUser(uid));
       const harness = await RouterTestingHarness.create();
@@ -313,7 +321,9 @@ describe('Add entry points (emulator smoke test)', () => {
         .querySelector<HTMLElement>('app-header .palette-button')!
         .getBoundingClientRect();
       expect(box.top).withContext('hint top vs the header band').toBeGreaterThanOrEqual(band.top - 1);
-      expect(box.bottom).withContext('hint bottom vs the header band').toBeLessThanOrEqual(band.bottom + 1);
+      expect(box.bottom)
+        .withContext('hint bottom vs the header band, so the Add button under it is never covered')
+        .toBeLessThanOrEqual(band.bottom + 1);
       expect(box.right).withContext('hint end vs the palette button').toBeLessThanOrEqual(paletteButton.left + 1);
       const header = document.querySelector('app-header')!;
       for (const scheme of AUDIT_SCHEMES) {

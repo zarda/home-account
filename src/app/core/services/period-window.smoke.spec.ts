@@ -204,7 +204,9 @@ describe('period windows (emulator smoke test)', () => {
     const dashboard = clampWindowToNow(selector, now);
 
     for (const window of [selector, snapshot, dashboard]) {
-      expect(await idsIn(window.start, window.end)).toEqual(INSIDE_THE_MONTH);
+      expect(await idsIn(window.start, window.end))
+        .withContext('now is fixed: the to-date clamp reads the clock, so a wall-clock now would change what this asserts on either side of the seeded month')
+        .toEqual(INSIDE_THE_MONTH);
     }
 
     // The insights window reaches months further back, but has to stop on the

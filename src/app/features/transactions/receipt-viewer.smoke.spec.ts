@@ -26,6 +26,15 @@
 //   state the other case already proves.
 // - The final spec deletes the Firebase app while its injector is alive
 //   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * The doors onto a transaction's stored receipt, the desktop list icon and the phone's trailing
+ * menu, on the real route with the real overlays and providers and the emulators behind the page's
+ * reads: the unit specs mount the dialog on stubs, so only here does a door open it on the image
+ * really stored, and the lens beside it leave the transaction untouched. The last case deletes the
+ * Firebase app while its injector lives, after the exchange-rate load, which would otherwise outlive
+ * the app and stall the browser, has settled and the page's listeners are closed; so no case may
+ * follow it, and the cases run in declaration order.
+ */
 import { Injector, Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -116,7 +125,10 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     }
   }
 
-  /** The transactions page, loaded and showing the seeded row. */
+  /**
+   * The transactions page, loaded and showing the seeded row, for a mock user whose id is the
+   * emulator uid, so users/{uid}/… reads pass the isOwner rules.
+   */
   async function openTransactions(): Promise<RouterTestingHarness> {
     // The mock user's id must match the emulator uid so users/{uid}/… reads
     // pass the isOwner Firestore rules.
@@ -132,7 +144,11 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     return harness;
   }
 
-  /** Base providers every case needs; a case with its own lens state adds to them. */
+  /**
+   * Base providers every case needs; a case with its own lens state adds to them. The testing
+   * module is reset first rather than left to the reset scheduled for the next case: in a whole-suite
+   * run this file can follow one that left its module instantiated, and configuring over that throws.
+   */
   function configureTestBed(extraProviders: Provider[] = []): void {
     mockAuth = new MockAuthService();
     width$ = new BehaviorSubject<number>(1440);
@@ -208,6 +224,12 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     // describe's own beforeEach gets a turn to (re)configure the testing
     // module, so an earlier spec file's still-instantiated module would make
     // TestBed.configureTestingModule here throw.
+    /**
+     * A plain injector, not TestBed: beforeAll runs before any beforeEach resets the testing module,
+     * and an earlier file's module still standing would make configuring it here throw. Through it
+     * the receipt takes the real StorageService path, prepareReceiptImage included, which a raw SDK
+     * put would skip.
+     */
     const uploaderInjector = Injector.create({
       providers: [StorageService, { provide: Storage, useValue: storage }]
     });
@@ -314,7 +336,9 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
         // never overflows the actual window at the phone layout, not that it
         // fits a 430px phone; that fit is journey 22's, driven in a real browser.
         const rect = image.getBoundingClientRect();
-        expect(rect.right).withContext('right edge inside the viewport').toBeLessThanOrEqual(window.innerWidth);
+        expect(rect.right)
+          .withContext("right edge inside Karma's real window, which width$ does not narrow: the fit in a phone's own window is journey 22's, at 375px")
+          .toBeLessThanOrEqual(window.innerWidth);
         expect(rect.left).withContext('left edge inside the viewport').toBeGreaterThanOrEqual(0);
 
         document.querySelector<HTMLElement>('.close-button')!.click();
@@ -334,6 +358,11 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     // false with no key, which is the disabled state the sibling describe
     // already proves. Doubling the service itself is what lets this side
     // reach the panel without a real vision call.
+    /**
+     * The translate of a ReceiptTranslationService double. The service itself is doubled, since a
+     * stubbed cloud façade leaves available() false with no key, the held state the describe above
+     * already proves.
+     */
     let translateSpy: jasmine.Spy;
     let failureKeySpy: jasmine.Spy;
 

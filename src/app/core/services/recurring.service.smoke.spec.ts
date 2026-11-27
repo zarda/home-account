@@ -109,6 +109,11 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
   // A rule due on the 31st of every month, first occurrence 31 January of the
   // year before last, so a single catch-up has to walk it through two Februarys
   // and every other short month on the way to today.
+  /**
+   * The first occurrence of the rule on the 31st, 31 January of the year
+   * before last, so one catch-up walks it through at least two Februarys and
+   * every other short month on the way to today.
+   */
   const FIRST = new Date(new Date().getFullYear() - 2, 0, 31, 9);
 
   beforeEach(async () => {
@@ -208,6 +213,10 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     // One full claim plus a remainder, so the drain loop must commit at
     // least two real transactions — the case the unbounded claim could
     // never commit at all.
+    /**
+     * One full claim and a remainder, so the drain has to commit at least two
+     * real transactions.
+     */
     const daysBack = MAX_OCCURRENCES_PER_CLAIM + 50;
     const first = new Date();
     first.setHours(9, 0, 0, 0);
@@ -274,6 +283,13 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     const EDGE_ID = 'smoke-horizon-edge';
     const HORIZON = 30;
     const lastDay = addDays(startOfDay(new Date()), HORIZON);
+    /**
+     * 23:59 on the last day the chart draws: later in the day than now in
+     * every run but one inside the day's final minute, the band a
+     * raw-millisecond window dropped. The clock stays real, since
+     * `jasmine.clock()` replaces setTimeout and the Firestore SDK needs real
+     * timers.
+     */
     const lateOnLastDay = new Date(
       lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(), 23, 59, 0);
     const pastHorizon = addDays(lateOnLastDay, 1);
@@ -436,7 +452,7 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
   // A rule born from a detected group must round-trip the full validation
   // stack — the DTO shape, the service's frequency guards (ADR 0014), and
   // firestore.rules — none of which the pure mapping spec exercises.
-  it('creates a valid rule from a detected-group prefill', async () => {
+  it('creates a rule from a detected-group prefill that the frequency guards and firestore.rules accept, which the mapping spec cannot show', async () => {
     const detected: StorableRecurringGroup = {
       key: 'rec:detected:entertainment:netflix',
       source: 'detected',
@@ -537,7 +553,9 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       expect('startDate' in stored).toBeFalse();
       // The anchor is never invented (ADR 0014): the document is untouched,
       // which the seeded updatedAt still standing is the proof of.
-      expect((stored['updatedAt'] as Timestamp).toDate()).toEqual(SEEDED_AT);
+      expect((stored['updatedAt'] as Timestamp).toDate())
+        .withContext('the seeded updatedAt still stands: nothing wrote the rule, whose start is never invented')
+        .toEqual(SEEDED_AT);
       expect(await badRuleOccurrences()).toEqual([]);
 
       // Skipped by name: without this the rule is silently inert forever.
@@ -578,6 +596,11 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     /** Far enough in the past that it was stamped by nothing in this run. */
     const SEEDED_AT = new Date(2026, 0, 2, 3, 4, 5);
 
+    /**
+     * The private claim, spied on so a case reads what each claim resolved
+     * to: one that threw, swallowed as offline, leaves the same rows behind as
+     * one that found its occurrence already posted.
+     */
     interface Claimer {
       claimDueOccurrences: (
         recurringId: string,
@@ -710,6 +733,7 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       const second = claim.calls.all().filter(call => call.args[0] === STUCK_FRESH_ID);
       expect(second.length).toBe(2);
       await expectAsync(second[1].returnValue)
+        .withContext('the second claim finds the row only under the salted id the first one stored')
         .toBeResolvedTo(jasmine.objectContaining({ postedIds: [] }));
       expect(await rowsOf(STUCK_FRESH_ID)).toEqual([postedId]);
       expect(await updatedAtOf(STUCK_FRESH_ID)).toEqual(stamped);

@@ -1,6 +1,15 @@
 // Import the Firebase SDK through @angular/fire (not the root `firebase/*`
 // packages). @angular/fire bundles its own pinned Firebase major, and mixing
 // the two produces instances that do not interoperate.
+/**
+ * The transaction form's tags and location, and its one scan that reaches Firestore, against the
+ * emulators with firestore.rules live: the unit spec mocks TransactionService, so only here is the
+ * form → DTO → Firestore → rules chain shown to accept tags and location, and a scanned on-device
+ * refund stored as income on the category the user picks, the reader's grades left out. The last
+ * case deletes the Firebase app while its injector lives, and no case's module is torn down, since
+ * the library @angular/fire routes Firestore's late callbacks through the injector of the call, and a
+ * destroyed one fails afterAll with NG0205; so the cases run in declaration order.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../core/config/datepicker.config';
@@ -314,7 +323,9 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     expect(row['type']).toBe('income');
     expect(row['categoryId']).toBe('other_income');
     // The reader's grades were the form's to show, never the ledger's to keep.
-    expect('fieldConfidence' in row).toBeFalse();
+    expect('fieldConfidence' in row)
+      .withContext("the reader's grades, the form's to show and not the ledger's to keep")
+      .toBeFalse();
 
     fixture.destroy();
   }, 30000);

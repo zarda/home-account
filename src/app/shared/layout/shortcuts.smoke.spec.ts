@@ -19,6 +19,13 @@
 //   renders raw keys — assertions match keys, never copy.
 // - The spec deletes the Firebase app while its injector is alive (teardown
 //   is disabled) — no spec may run after it, hence random: false.
+/**
+ * '?' and Ctrl+K on a desktop-width shell, through the real host binding, service and dialog: the unit
+ * specs prove each link alone, against a spy, a fake MatDialog or a palette outside any dialog, so only
+ * here is the Shortcuts section scored inside Material's dialog chrome. The last case deletes the
+ * Firebase app while its injector is alive, teardown being off, so the cases run in declaration order
+ * and none may follow it.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -64,6 +71,10 @@ describe('Shortcuts (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let storage: ReturnType<typeof getStorage>;
+  /**
+   * The emulator's anonymous uid, which the mock user takes so the shell's `users/{uid}/…` reads pass
+   * the isOwner rules.
+   */
   let uid: string;
   let mockAuth: MockAuthService;
 

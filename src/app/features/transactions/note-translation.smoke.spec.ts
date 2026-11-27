@@ -21,6 +21,14 @@
 //   ever asked whether it could translate; nothing here reaches a model.
 // - The final spec deletes the Firebase app while its injector is alive
 //   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * Every door onto a transaction's note, opened on the real route with the real overlays and
+ * providers and the emulators behind the page: the unit specs mount each door against a MatDialog
+ * spy, so only here does the dialog a door names open, and its lens find that nothing can answer.
+ * The last case deletes the Firebase app while its injector lives, after the exchange-rate load,
+ * which would otherwise outlive the app and stall the browser, has settled and the page's listeners
+ * are closed; so no case may follow it, and the cases run in declaration order.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -100,7 +108,10 @@ describe('Note translation doors (emulator smoke test)', () => {
     }
   }
 
-  /** The transactions page, loaded and showing the seeded row. */
+  /**
+   * The transactions page, loaded and showing the seeded row, for a mock user whose id is the
+   * emulator uid, so users/{uid}/… reads pass the isOwner rules.
+   */
   async function openTransactions(): Promise<RouterTestingHarness> {
     // The mock user's id must match the emulator uid so users/{uid}/… reads
     // pass the isOwner Firestore rules.

@@ -165,7 +165,9 @@ describe('appAuthFactory (emulator smoke test)', () => {
     expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(jasmine.objectContaining({ uid }));
     // Left behind, an IndexedDB copy would sign the account back in on a
     // later load after a sign-out had removed the local-storage one.
-    expect(await indexedDbSession(key)).toBeUndefined();
+    expect(await indexedDbSession(key))
+      .withContext('the IndexedDB copy, which left behind would sign the account back in on a load after a sign-out removed the local-storage one')
+      .toBeUndefined();
   });
 
   it('hears another tab sign the session out in the turn the change is written', async () => {

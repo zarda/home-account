@@ -310,6 +310,11 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
 
   let app: FirebaseApp;
   let storage: FirebaseStorage;
+  /**
+   * This suite's own anonymous account, on its own app: these cases put it at
+   * its limit while the suite above uploads freely, and in a random order a
+   * shared uid would let one suite's quota decide the other's outcomes.
+   */
   let uid: string;
 
   const uploaded: string[] = [];
@@ -317,7 +322,13 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
 
   const quotaPath = () => `users/${uid}/quota/receiptImages`;
 
-  /** The document shape the triggers write. `limit: 0` means unlimited. */
+  /**
+   * The document shape the triggers write. `limit: 0` means unlimited.
+   *
+   * Written out of band with the emulator's owner credential, the only way to
+   * write it: the rules deny every client write, and the triggers do not run
+   * in the smoke run.
+   */
   const seedQuota = (count: number, limit: number) =>
     setDocumentAsOwner(quotaPath(), {
       count: integerField(count),
@@ -442,6 +453,8 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
     await expectDeniedByRules(upload('quota-rewritten'));
 
     await seedQuota(1, 200);
-    await expectAsync(upload('quota-rewritten')).toBeResolved();
+    await expectAsync(upload('quota-rewritten'))
+      .withContext('the count is read per request: an account that deleted receipts is let through at once, not once some cache expires')
+      .toBeResolved();
   });
 });

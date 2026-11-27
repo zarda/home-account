@@ -392,7 +392,9 @@ describe('Backup restore (emulator smoke test)', () => {
     // An owner read, past the service: a refusal after the write would still
     // show in skipped, and only the read shows nothing was left behind.
     for (const id of [day, month, weekday]) {
-      expect((await getDoc(doc(firestore, `users/${uid}/recurring/${id}`))).exists()).toBeFalse();
+      expect((await getDoc(doc(firestore, `users/${uid}/recurring/${id}`))).exists())
+        .withContext('an owner read past the service: a refusal after the write would still be listed as skipped')
+        .toBeFalse();
     }
   }, 30000);
 

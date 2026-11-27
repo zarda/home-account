@@ -123,6 +123,10 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
 
   let caseApp: FirebaseApp | undefined;
   let harness: RouterTestingHarness | undefined;
+  /**
+   * The case's deferred deletes. afterEach makes any still waiting real while the case's client is
+   * online, so no window's timer outlives the client, and caps that wait as a sign-out does.
+   */
   let pendingDelete: PendingDeleteService | undefined;
   /** The account bringOnline signed the case in as, whose kept deletes afterEach clears from the device. */
   let caseAccount: string | undefined;
@@ -518,6 +522,11 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
           description
         })).id;
       const newerId = await addRow('Blue Bottle Coffee', 1);
+      /**
+       * The case's own row, seeded a minute apart between two others in the shape
+       * TransactionService.addTransaction writes, so the row that takes its place is the one after
+       * it, not the one before.
+       */
       const ownId = await addRow('Corner Bakery', 2);
       const olderId = await addRow('Tokyo Dinner', 3);
 

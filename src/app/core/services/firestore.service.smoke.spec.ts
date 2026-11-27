@@ -66,6 +66,12 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
   // The full collection in query order, used as ground truth for every
   // paging assertion.
   let reference: PageResult<PageDoc> | undefined;
+  /**
+   * The seeded ids, scrambled so Firestore's document-id tiebreak, not the
+   * seeding order, orders the rows that share a date. beforeAll writes them
+   * through the raw SDK, since a suite that disabled teardown can leave its
+   * test module live and the TestBed resets only per case.
+   */
   let seededIds: string[] = [];
 
   const baseOptions = (): Pick<PageQueryOptions, 'orderBy'> => ({
@@ -233,9 +239,9 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
       startAtValues: [anchor.date]
     });
 
-    expect(page.items.map(d => d.id)).toEqual(
-      ref().items.slice(20, 20 + PAGE).map(d => d.id)
-    );
+    expect(page.items.map(d => d.id))
+      .withContext('startAt by value takes the whole tie group from index 20, not only the row a snapshot names')
+      .toEqual(ref().items.slice(20, 20 + PAGE).map(d => d.id));
   });
 });
 
@@ -271,6 +277,11 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
     description: string;
   }
 
+  /**
+   * A transaction the rules accept, so a write that fails here fails in the
+   * wrapper: the rules run on every write, and an illegal fixture would test
+   * them instead.
+   */
   function legalRow(index: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
       date: Timestamp.fromMillis(BASE - index * 86_400_000),
@@ -464,7 +475,9 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       lateSub.unsubscribe();
 
       // ...while the torn-down one never heard about it.
-      expect(emissions.length).toBe(countWhenUnsubscribed);
+      expect(emissions.length)
+        .withContext('a fresh listener saw the second write; the torn-down one heard nothing of it')
+        .toBe(countWhenUnsubscribed);
 
       await deleteDoc(doc(firestore, `${path}/rw-live-1`));
       await deleteDoc(doc(firestore, `${path}/rw-live-2`));

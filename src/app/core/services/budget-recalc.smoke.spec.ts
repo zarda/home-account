@@ -172,7 +172,9 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
     // Both active cat-food budgets carry this period's 40 + 25.
     const food1 = await storedBudget('smoke-recalc-food-1');
     const food2 = await storedBudget('smoke-recalc-food-2');
-    expect(food1.spent).toBe(65);
+    expect(food1.spent)
+      .withContext("this period's 40 + 25, last month's 500 outside the window: the seeds sit in the current month because the period is windowed off the real clock")
+      .toBe(65);
     expect(food2.spent).toBe(65);
     // The stamp records which period the figure belongs to.
     expect(food1.spentPeriod).toBeDefined();

@@ -214,7 +214,9 @@ describe('PeriodTotalsService sweep (emulator smoke test)', () => {
     // would contribute 150 total, the compiled-in fallback about 163; the
     // seeded 0.5 table makes 300.
     const euroContribution = service.totals()!.expense - 1400;
-    expect(euroContribution).toBe(300);
+    expect(euroContribution)
+      .withContext('the seeded 0.5 rate differs from the compiled-in 0.92 and any live rate, so a fold that bypasses the loaded table, or runs before it, gives another figure')
+      .toBe(300);
   });
 
   it('does not move while the window scrolls and trims', async () => {

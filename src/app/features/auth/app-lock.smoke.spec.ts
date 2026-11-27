@@ -21,6 +21,18 @@
 //   renders raw keys — assertions match keys, never copy.
 // - The final spec deletes the Firebase app while its injector is alive
 //   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * The real BiometricAuthService, AppLockService, route guards and lock screen
+ * against the emulators, with only the native bridge faked: the unit specs spy
+ * both services, so only here does the real graph decide when the biometric
+ * button appears, and show that the device-only opt-in never reaches the
+ * account's document.
+ *
+ * No module is torn down after a case, since a Firestore timer firing into a
+ * destroyed injector fails the run with NG0205. The last case deletes the
+ * Firebase app while its injector lives, so the cases run in declaration
+ * order, and the afterAll deletes it again for a run that failed first.
+ */
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -74,6 +86,13 @@ describe('App lock biometric door (emulator smoke test)', () => {
   let uid: string;
   let mockAuth: MockAuthService;
   let authenticateSpy: jasmine.Spy;
+  /**
+   * Capacitor.isNativePlatform, true as each case starts so the real
+   * BiometricAuthService probes the fake plugin. A case sets it false before it
+   * routes, once no probe or tap listener is left to arm, since other root
+   * services the app builds past /lock, AnalyticsService among them, branch on
+   * it and reach a Capacitor plugin with no web implementation.
+   */
   let isNativeSpy: jasmine.Spy;
 
   async function waitFor(
@@ -138,7 +157,9 @@ describe('App lock biometric door (emulator smoke test)', () => {
    * Opens `path` on a device that is already unlocked: the mock account
    * opts in to the lock, the PIN marks the device unlocked, and the harness
    * navigates there. The caller decides how the platform reads (native only
-   * while a probe or the tap listener is being armed).
+   * while a probe or the tap listener is being armed). The account effect,
+   * which clears the unlocked state, is flushed before the PIN marks the
+   * device unlocked, or the first navigation would meet the lock.
    */
   async function openUnlockedOn(
     path: string
@@ -413,7 +434,9 @@ describe('App lock biometric door (emulator smoke test)', () => {
       appLock.lockNow();
       TestBed.tick();
       await waitFor('the relock to open /lock', () => router.url === '/lock', () => harness.detectChanges());
-      expect(await tap).withContext('the relock cancelled the tap').toBe(false);
+      expect(await tap)
+        .withContext("the relock, landing in the same task as the tap and before the tap's guards ran, cancelled it")
+        .toBe(false);
 
       await unlockWithPinFromLockScreen(harness);
       expect(router.url)
@@ -446,7 +469,9 @@ describe('App lock biometric door (emulator smoke test)', () => {
       appLock.setBiometricOptIn(true);
 
       const after = (await getDoc(userRef)).data();
-      expect(JSON.stringify(after)).toBe(JSON.stringify(before));
+      expect(JSON.stringify(after))
+        .withContext('the user document beforeAll seeded, which the device-only opt-in never reaches')
+        .toBe(JSON.stringify(before));
 
       // Stop remaining Firestore streams/timers while this spec's injector
       // is still alive (see app.smoke.spec.ts's header).

@@ -104,6 +104,10 @@ describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
 
   // Integers, so the expected total is exact and a rounding difference can
   // never be mistaken for a short read.
+  /**
+   * Whole amounts, here and in coldRows, so the expected total is exact and a
+   * rounding difference cannot pass for a short read.
+   */
   const warmRows = [
     { id: 'smoke-snapshot-source-warm-1', amount: 11 },
     { id: 'smoke-snapshot-source-warm-2', amount: 22 },

@@ -17,6 +17,12 @@
 //   renders raw keys — assertions match keys, never copy.
 // - The final spec deletes the Firebase app while its injector is alive
 //   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * A transaction whose every field is too long, on the real transactions page, with the real router,
+ * the real stylesheets and the Firebase emulators behind the page's reads. The unit specs measure a
+ * row alone; these cases measure the page it lives on: the card that clips it, the scroll container
+ * that pages it, and the chrome around both.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -65,6 +71,7 @@ describe('Transaction overflow (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let storage: ReturnType<typeof getStorage>;
+  /** The emulator's anonymous uid, which the mock user takes so the page's `users/{uid}/…` reads pass the isOwner rules. */
   let uid: string;
   let mockAuth: MockAuthService;
 

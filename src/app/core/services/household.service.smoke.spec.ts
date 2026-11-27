@@ -585,6 +585,11 @@ describe('HouseholdService (emulator smoke test)', () => {
     // Written past the rules, as an ending cut off after its mark leaves
     // one, and as a removal made while no page listened leaves the other.
     const stamp = timestampField(new Date(Date.now() - 60 * 1000));
+    /**
+     * An index entry written past the rules: with `endedAt`, as an ending cut
+     * off after its mark leaves one; without, as a removal made while no page
+     * listened leaves it.
+     */
     const seedEntry = (householdId: string, extra: Record<string, EmulatorField> = {}) =>
       setDocumentAsOwner(`users/${owner.uid}/households/${householdId}`, {
         since: stamp,
@@ -638,7 +643,9 @@ describe('HouseholdService (emulator smoke test)', () => {
     await peerService.deleteAll();
 
     expect(await getDocumentAsOwner(`households/${householdId}/members/${peer.uid}`)).toBeNull();
-    expect(await getDocumentAsOwner(`householdInvites/${elsewhere}_${peer.uid}`)).toBeNull();
+    expect(await getDocumentAsOwner(`householdInvites/${elsewhere}_${peer.uid}`))
+      .withContext('the invite to the peer from a household it never joined')
+      .toBeNull();
     expect(await indexOf(peer, householdId)).toBeNull();
     expect(await getDocumentAsOwner(`households/${peerOwn}`)).toBeNull();
     expect(await getDocumentAsOwner(`households/${peerOwn}/members/${peer.uid}`)).toBeNull();
@@ -797,7 +804,9 @@ describe('HouseholdService (emulator smoke test)', () => {
       await seedRow(owner, 'erase3');
       await ownerSharing.share(['erase3'], householdId);
       expect(await copyOf(peer, householdId, 'erase1')).not.toBeNull();
-      expect(await copyOf(peer, peerOwn, 'erase2')).not.toBeNull();
+      expect(await copyOf(peer, peerOwn, 'erase2'))
+        .withContext("the peer's own household, formed before anything was shared, so its sharing code listed both memberships at its first read of the index")
+        .not.toBeNull();
 
       await peerService.deleteAll();
 
@@ -824,7 +833,9 @@ describe('HouseholdService (emulator smoke test)', () => {
       await peerSharing.share(['old1'], householdId);
       // A removal whose purge never ran, and which the peer never tidied.
       await deleteDocumentAsOwner(`households/${householdId}/members/${peer.uid}`);
-      expect(await copyOf(peer, householdId, 'old1')).not.toBeNull();
+      expect(await copyOf(peer, householdId, 'old1'))
+        .withContext('a removal whose purge never ran, and which the peer never tidied, leaves the copy')
+        .not.toBeNull();
       expect(await sharedWithOf(peer, 'old1')).toEqual([shareKey(householdId)]);
 
       await seedInvite(householdId, owner.uid, peer.uid);

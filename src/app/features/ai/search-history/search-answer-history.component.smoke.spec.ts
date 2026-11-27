@@ -186,7 +186,9 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
       'the seeded record to arrive');
     let text = fixture.nativeElement.textContent as string;
     expect(text).toContain('how much on food in august');
-    expect(text).toContain('USD 999.00');
+    expect(text)
+      .withContext('the stored figure, stale on purpose: the two seeded August transactions total 100, so Refresh has something to correct')
+      .toContain('USD 999.00');
 
     // Reopening shows the stored snapshot with its computed-at label.
     (fixture.nativeElement.querySelector('.history-open') as HTMLButtonElement).click();

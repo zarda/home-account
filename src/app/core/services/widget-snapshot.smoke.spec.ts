@@ -17,6 +17,24 @@
 // i18n JSON is not served by the Karma asset config, so every label in a
 // snapshot is its raw key — until the language case, which answers the
 // catalog request itself with a fixture.
+/**
+ * The home-screen widget's snapshot (#85), composed by the routed dashboard
+ * from real Firestore rows, and the lock and sign-out writes that replace it,
+ * through the real AppLockService and WidgetSnapshotService. The unit specs
+ * hand the service its figures or stub it on the page, so neither shows that
+ * what reaches the widget is what the page painted.
+ *
+ * Karma serves no catalog, so every label is its raw key, except in the
+ * language case, which answers the catalog request with a fixture through the
+ * testing backend provided after the real client.
+ *
+ * Each case injects WidgetSnapshotService itself, since app.config's
+ * initializer, which arms it in the app, is not loaded here. No module is torn
+ * down after a case: the cases share one Firebase app, and a Firestore timer
+ * firing into a torn-down injector fails with NG0205. Each case destroys its
+ * fixture by hand instead, closing the routed pages' listeners before the next
+ * case's harness opens its own.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
