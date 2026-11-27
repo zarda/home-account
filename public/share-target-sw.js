@@ -35,6 +35,15 @@
 // import. Change them together — a worker pinned at an older version than
 // the database cannot open it, and that share is lost with error=1.
 
+/**
+ * Catches the share target's POST and routes a tap on the reminders its
+ * registration raises; every other request passes through untouched, and
+ * docs/share-import.md gives the reason for each. The database name, store
+ * names, version and row shape are duplicated in
+ * src/app/core/services/share-stash.store.ts, which a worker cannot import:
+ * change them together, since a worker pinned at an older version than the
+ * database cannot open it and that share is lost with error=1.
+ */
 const SHARE_STASH_DB = 'homeaccount-share-intake';
 const SHARE_STASH_STORE = 'pending';
 const SHARE_STASH_SESSION_STORE = 'session';

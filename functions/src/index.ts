@@ -1,3 +1,12 @@
+/**
+ * Every function, wired to its deps, runs in asia-east1 beside Firestore
+ * (firebase.json) but the storage triggers, which run in their bucket's region.
+ * The global `maxInstances: 1` bounds cost and serializes nothing, since the one
+ * instance serves requests concurrently and an invite a user waits on must not
+ * queue behind another's mail send: the storage triggers add `concurrency: 1`,
+ * the invite takes its seat in a transaction, and a household cleanup deletes
+ * only what it lists, which two at once can both do.
+ */
 import { setGlobalOptions } from 'firebase-functions';
 import { onDocumentCreated, onDocumentDeleted, onDocumentUpdated } from 'firebase-functions/firestore';
 import { onCall } from 'firebase-functions/https';

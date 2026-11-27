@@ -241,6 +241,8 @@ const REGEX_KEYWORDS = new Set([
  * contents. Unlike maskComments it knows a regex literal — `/['"]/` would
  * otherwise open a string, and the comment after it would read as code — and
  * a template literal's `${…}`, whose own strings belong to the template.
+ * A slash whose pattern would run past the end of its line is read as a
+ * division, since a regex literal never spans a line.
  * (Copied from check-colors.mjs.)
  */
 export function lexTs(source) {
@@ -553,7 +555,9 @@ function ownStates(selector) {
  * Whitespace beside `>`, `+` or `~` belongs to it, and whitespace alone is a
  * descendant. Brackets and parentheses do not cut, so `:nth-child(2n + 1)`
  * and `[class~="a"]` are one compound each. A leading combinator, a nested
- * `+ .hint` read on its own, has no compound before it and adds none.
+ * `+ .hint` read on its own, has no compound before it and adds none. A
+ * subject cut down to nothing, as `.a + :not(.b)` is once its `:not()` is
+ * out, leaves its combinator on the compound before it instead of null.
  */
 export function compoundsOf(selector) {
   const out = [];

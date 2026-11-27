@@ -470,7 +470,9 @@ function allowancesNote(copyPath) {
  * Pure evaluator over the two sources and what the project says, so selfTest() needs no disk I/O.
  *
  * `polyfills` is the test target's polyfills list from angular.json; `hasLocalize` is whether
- * `@angular/localize` resolves from the project's source root, as the builder asks it.
+ * `@angular/localize` resolves from the project's source root, as the builder asks it. The zone arm
+ * takes `zone.js/testing` out of that list and then looks for `zone.js` by its exact name, as the
+ * builder's normalised polyfills do.
  */
 function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasLocalize, builderVersion }) {
   if (!Array.isArray(polyfills) || polyfills.some(polyfill => typeof polyfill !== 'string')) {

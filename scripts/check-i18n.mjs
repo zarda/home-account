@@ -675,6 +675,10 @@ export function lexTs(source) {
     if (source[i] === quote) i += 1;
   };
 
+  /**
+   * A line break before the closing slash means the slash was a division after
+   * all, so reading resumes just past it.
+   */
   const readRegex = () => {
     const start = i;
     let inClass = false;
@@ -1896,6 +1900,11 @@ function run() {
   );
 }
 
+/**
+ * Each scan's must-not-hit cases are the load-bearing half: every shape in them
+ * is correct code, most of it as this tree writes it, and a rule that fired on
+ * any of them would be turned off rather than obeyed.
+ */
 function selfTest() {
   const cases = [];
   function check(name, actual, expected) {

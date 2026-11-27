@@ -198,7 +198,11 @@ function round(value, decimals) {
   return Math.round(value * scale) / scale;
 }
 
-/** The tools one receipt is written with, and the figures it ends up printing. */
+/**
+ * The tools one receipt is written with, and the figures it ends up printing.
+ * The one way the receipt prints its currency is drawn at its first use, so a
+ * class that never asks for it draws nothing and prints what it always did.
+ */
 function writer(random, currency = CURRENCIES[Math.floor(random() * CURRENCIES.length)]) {
   const printed = new Set();
   const int = (low, high) => low + Math.floor(random() * (high - low + 1));
@@ -489,6 +493,11 @@ const CLASSES = {
   // A date printed after the total on the total's own line, under each way of
   // printing the currency: the shape where a price starts a run that only
   // looks like a date.
+  /**
+   * A date printed after the total on the total's own line, under each way of
+   * printing the currency: the shape where a price starts a run that only
+   * looks like a date.
+   */
   totalThenDate(w) {
     const refund = w.chance(0.25);
     const { lines, total } = styledItems(w, w.int(1, 2), refund);
@@ -904,7 +913,11 @@ function emptyTally() {
   };
 }
 
-/** Reads one receipt on both versions and adds what it shows to the tally. */
+/**
+ * Reads one receipt on both versions and adds what it shows to the tally. Of
+ * the receipts newly read silently, those read right before are counted apart:
+ * the rest were wrong and flagged, each a flag lost on a reading already wrong.
+ */
 function count(tally, made, text, before, after, baseCodeRule = true) {
   const was = before(text);
   const now = after(text);

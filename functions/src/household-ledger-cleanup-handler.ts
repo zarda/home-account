@@ -130,7 +130,11 @@ async function run(
 /**
  * Lists a page, deletes it and lists again, until a page comes back short.
  * The guard is read after each listing and before its delete, as the app's
- * own purge reads it before each commit.
+ * own purge reads it before each commit, and before a path seen again is
+ * judged, since a member back in the generation may have shared a swept row
+ * again under the same path. Each page is listed after the last one's delete
+ * answered, so with nobody back, a path seen again means the deletes are not
+ * landing, and the sweep fails rather than list forever.
  */
 async function sweepWhere(
   deps: HouseholdLedgerCleanupDeps,

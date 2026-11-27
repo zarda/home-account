@@ -64,6 +64,11 @@ export function receiptPrefixFor(userId: string): string {
  * storage.rules only admits single-segment names, so a client cannot create
  * one, but `getFiles({ prefix })` would count it if something else did:
  * accepting it here keeps the guard and the count over the same set.
+ *
+ * An owner of `.` or `..` is refused: a uid is opaque, never a relative path
+ * segment, and one would send the `users/{userId}/quota/...` write somewhere
+ * else entirely. storage.rules already pins the owner to request.auth.uid;
+ * this states that constraint rather than leaving it inferred.
  */
 export function receiptOwnerOf(objectName: string): string | null {
   const segments = objectName.split('/');

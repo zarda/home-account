@@ -597,6 +597,10 @@ export function lexTs(source) {
     if (source[i] === quote) i += 1;
   };
 
+  /**
+   * A line break before the closing slash means the slash was a division after
+   * all, so reading resumes just past it.
+   */
   const readRegex = () => {
     const start = i;
     let inClass = false;
@@ -1619,6 +1623,13 @@ function run() {
   );
 }
 
+/**
+ * The must-not-hit half is the load-bearing one: each shape in it is a token, a
+ * utility that follows the theme, or a value that is not a colour, and a gate
+ * that fired on them would be switched off. Its stylesheet-comment cases put the
+ * colour inside a block and after a colon, where an unmasked comment would read
+ * as a declaration's value; before a rule it would only be a selector.
+ */
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
@@ -1632,6 +1643,10 @@ function selfTest() {
 
   // A fixed declared set, so the fixtures do not depend on the tree's
   // stylesheets. `--mat-sys-*` and the runtime names are declared by rule.
+  /**
+   * A fixed set, so the fixtures do not depend on the tree's stylesheets;
+   * `--mat-sys-*` and the runtime names are declared by rule.
+   */
   const declared = new Set([
     '--text-primary',
     '--text-muted',

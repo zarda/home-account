@@ -61,6 +61,14 @@ export interface Equality {
   readonly value: unknown;
 }
 
+/**
+ * What one sweep deletes: `where`, every document of `collection` whose fields
+ * hold each of `where`; `nested`, the same in the `child` collection under
+ * every document id of `parent`, one whose own document is already gone
+ * included. A goal's delete never reaches its contributions, which a later
+ * commit clears, so a run cut off between the two leaves them under a goal no
+ * query finds.
+ */
 export type Sweep =
   /** Every document of `collection` whose fields hold each of `where`. */
   | { readonly kind: 'where'; readonly collection: string; readonly where: readonly Equality[] }

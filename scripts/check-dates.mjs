@@ -308,6 +308,11 @@ function run() {
   console.log('No hand-rolled date arithmetic outside the module that owns it.');
 }
 
+/**
+ * The must-not-hit half is the load-bearing one: every pattern in it is legal
+ * code the gate must wave through, and a gate that failed any of them would be
+ * deleted within a week rather than obeyed.
+ */
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {

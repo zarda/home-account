@@ -307,6 +307,8 @@ const TEMPLATE_CURRENCY_SELECTOR = 'BindingPipe[name="currency"]';
  * unless the template binds `sortActionDescription`, so a header without the
  * binding speaks English to every reader. Only a BINDING passes: a static
  * `sortActionDescription="…"` is written in one language for all of them.
+ * `*matHeaderCellDef` hoists a header's inputs onto the Template node that
+ * wraps its Element, and that node is not matched, so a header fails once.
  */
 const TEMPLATE_SORT_HEADER_SELECTOR =
   'Element:has(> TextAttribute[name="mat-sort-header"], > BoundAttribute[name="mat-sort-header"])' +

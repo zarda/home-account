@@ -336,7 +336,9 @@ async function readDetail(response) {
 /**
  * Reads the service-account key google-github-actions/auth wrote. Only the
  * three fields the token flow needs are touched, and none of them is ever
- * printed — a failure names the field, never its value.
+ * printed — a failure names the field, never its value. A parse error is
+ * swallowed unread, since V8's SyntaxError quotes a fragment of the input and
+ * this file can hold a private key.
  */
 function readCredentials() {
   const path = process.env.GOOGLE_APPLICATION_CREDENTIALS;

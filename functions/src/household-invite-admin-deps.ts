@@ -33,9 +33,11 @@ export interface HouseholdInviteAdminWiring {
  * ./household-invite; each dep here reads or writes, and holds only the
  * shape guards a stored value needs before a decision may trust it: a
  * household's createdAt must be a real Timestamp, and an index entry's id a
- * possible household id. It reads no further than the bounds set there
- * (MEMBERSHIP_READ_BOUND). The handles come in as arguments so a test can
- * record how each write is made, which the handler's own fakes never see.
+ * possible household id. The createdAt is written back into the invite and
+ * compared by the join rule, which a look-alike map never matches. It reads
+ * no further than the bounds set there (MEMBERSHIP_READ_BOUND). The handles
+ * come in as arguments so a test can record how each write is made, which the
+ * handler's own fakes never see.
  */
 export function householdInviteAdminDeps({
   firestore,

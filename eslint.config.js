@@ -256,6 +256,11 @@ module.exports = defineConfig([
     // names it, and core/services/testing/** is exempt because
     // silence-firebase-warnings.ts monkeypatches the console on purpose.
     files: ["src/app/**/*.ts"],
+    /**
+     * Specs are left out because a spec that spies on the console names it, and the
+     * core/services/testing helpers because they wrap the console and print through it on
+     * purpose (silence-firebase-warnings.ts, page-guard.ts).
+     */
     ignores: ["**/*.spec.ts", "src/app/core/services/testing/**"],
     rules: {
       "no-console": ["error", { allow: ["warn", "error"] }],
@@ -289,6 +294,10 @@ module.exports = defineConfig([
     // bans in full. The globs cover the matching *.spec.ts too: the service's
     // own specs and app.config.spec.ts legitimately import the SDK to assert
     // the wiring.
+    /**
+     * The analytics owners with their own specs: analytics-transport.spec.ts and app.config.spec.ts
+     * import an analytics SDK to assert the wiring.
+     */
     files: [
       "src/app/core/services/analytics*.ts",
       "src/app/core/config/analytics*.ts",
@@ -307,6 +316,10 @@ module.exports = defineConfig([
     // same reason.
     // The globs cover the matching *.spec.ts too: each provider's own spec
     // legitimately imports its SDK to type the fake client.
+    /**
+     * The three provider services with their own specs: the OpenAI and Claude specs import their
+     * SDK's types for the fake client's answers.
+     */
     files: [
       "src/app/core/services/gemini.service*.ts",
       "src/app/core/services/openai.service*.ts",
@@ -348,6 +361,13 @@ module.exports = defineConfig([
     // app.config.spec.ts already import the SDK on purpose to assert the
     // wiring, and a spec cannot send an event to anybody.
     files: ["src/app/**/*.ts"],
+    /**
+     * Specs are left out: a fixture double that calls a listener method by its name reads no
+     * cache, and a spec cannot send an event, so a dynamic analytics ban that misses specs errs on
+     * the safe side. Every selector for the app's .ts files is appended to this one array rather
+     * than given a block of its own, since a second block over the same files would replace these
+     * options wholesale (ADR 0038).
+     */
     ignores: ["**/*.spec.ts"],
     rules: {
       "no-restricted-syntax": [
@@ -507,6 +527,12 @@ module.exports = defineConfig([
       // reads the source text, so `f.nameKey`, `f.id`, `preview.url`, the
       // item itself and `$index` pass, and so do `f['name']` and a track
       // function, which it cannot see.
+      /**
+       * The track pattern allows the whitespace the template parser keeps after the expression in
+       * `trackBy.source`, and it reads source text, so `f['name']` and a track function pass unseen.
+       * A sort header that the structural `*matHeaderCellDef` sits on still matches, because the
+       * Template node wrapping it holds only hoisted copies of the attributes.
+       */
       "no-restricted-syntax": [
         "error",
         {

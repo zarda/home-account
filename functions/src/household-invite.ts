@@ -483,7 +483,8 @@ function isLive(membership: IndexedMembership): boolean {
  *  8. already a live member of this household, by its own member doc;
  *  9. members plus other pending invites fill every seat (asked again at the write);
  * 10. already a live member of MAX_HOUSEHOLDS_PER_ACCOUNT other households, or
- *     an index longer than MEMBERSHIP_READ_BOUND.
+ *     an index longer than MEMBERSHIP_READ_BOUND. This household's own entry
+ *     is never one more, since a join writes it again.
  */
 export function planInvite(facts: InviteFacts): InvitePlan {
   const { caller } = facts;

@@ -231,6 +231,14 @@ async function deliver(
   }
 }
 
+/**
+ * The invite callable's body, with every read, write, clock and timer injected
+ * through `deps` so a unit test drives each branch over fakes; the Admin SDK
+ * deps are ./household-invite-admin-deps, index.ts only wires them in, and the
+ * decisions live in ./household-invite. The invite is written, its mail
+ * `failed`, before the mail is sent, so the mail's link never leads to nothing
+ * and the record stays true if the call dies mid-send.
+ */
 export async function handleHouseholdInvite(
   deps: HouseholdInviteDeps,
   request: InviteRequest

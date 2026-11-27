@@ -143,7 +143,11 @@ const PAGES = [
   ['/search-history', 'search-history'],
 ];
 
-/** Desktop light */
+/**
+ * The 1440 by 900 context at 1.5x: every page, the add menu, the transaction
+ * form and the user menu in light, then five pages in dark and two of them in
+ * Japanese.
+ */
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
 await prepContext(desktop);
 const dp = await desktop.newPage();
@@ -217,7 +221,7 @@ await setPref('preferences.language', 'en');
 await setPref('preferences.theme', 'light');
 await desktop.close();
 
-/** Mobile light + dark */
+/** The 390 by 844 touch context at 2x: every page in light, then four of them in dark. */
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await prepContext(mobile);
 const mp = await mobile.newPage();

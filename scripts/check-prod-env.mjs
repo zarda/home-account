@@ -149,6 +149,9 @@ function write() {
  * functions) against fixture files under a tmpdir, isolated from the real
  * repo, so --write's file I/O and the CLI's argv dispatch, exit codes, and
  * printed failure text are proven — not just the pure functions above.
+ * Each child's stdio is piped, since execFileSync otherwise copies a child's
+ * stderr into this process's own, and the red-path call would print its
+ * failure into the self-test's output, in CI too.
  */
 function selfTestSpawnVectors(check) {
   const root = mkdtempSync(join(tmpdir(), 'check-prod-env-'));

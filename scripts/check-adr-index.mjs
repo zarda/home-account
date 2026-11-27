@@ -269,6 +269,11 @@ function run() {
   console.log('Every closure a record states is named on both of its rows.');
 }
 
+/**
+ * Its must-not-hit cases give each must-hit shape again with both rows naming
+ * the other: a gate that fired on a correct index would be turned off within a
+ * week.
+ */
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {

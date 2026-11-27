@@ -337,7 +337,7 @@ await sweep('ja', { lang: 'ja' });
 await sweep('safe-area', { lang: 'en', safeArea: true });
 await setPref('preferences.language', 'en');
 
-/** Summary */
+/** The cells whose sweep ran and found something; a cell that errored is counted apart. */
 const failed = results.filter((r) => !r.ok && !r.error);
 const errored = results.filter((r) => r.error);
 const byKind = {};
