@@ -421,17 +421,21 @@ own `imageMetadata`:
   the `sourceFiles` its capture result handed over via router state.
 
 **The order the photos are read in is the upload area's.** The upload area
-lists the files in the order they were picked and numbers the photos among
-themselves, and the image subset is the photos in that order. A photo moves
-only among the photos' rows: its arrows swap it with the photo before or
-after it, past any file between, and its handle drags it to another photo's
-place. A row that is no photo keeps its row. It is no drag item at all, so a
-photo dragged past a CSV leaves the CSV where it stands, and a drop's
+lists the photos together above every other file, each kind in the order it
+came, so a pick of `[a.png, rows.csv, b.png]` reads `[a.png, b.png,
+rows.csv]` and a later pick's photos join the photos above an earlier pick's
+CSV. It numbers the photos among themselves, and the image subset is the
+photos in that order. A photo moves only among the photos: its arrows swap
+it with the photo beside it, and at either end of the photos nothing moves;
+its handle drags it to another photo's place. A row that is no photo is no
+drag item at all, so it stays below the photos under any drag, and a drop's
 indices count the photos alone
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md),
 which amends how
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md)
-kept such a row in its place). While a photo is held, an empty outline dashed
+kept such a row in its place, and
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
+which lists the photos together). While a photo is held, an empty outline dashed
 in `--color-primary-text` stands where it will land; the handle is a 40px
 target, and each arrow's touch target is held to the arrow's own 28px, so
 neither reaches over the other. The names, the focus after a move and the
