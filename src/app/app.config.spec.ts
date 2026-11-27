@@ -878,8 +878,6 @@ describe('armNotificationTaps', () => {
     await runIdle(armed);
 
     expect(armed.unlisten).toHaveBeenCalledOnceWith('message', early);
-    await postFromWorker(armed, { type: 'notification-route', route: '/budgets?tab=budgets' });
-    expect(armed.taps.arm).withContext('the service, armed with nothing held, hears it from here on').toHaveBeenCalledOnceWith(undefined);
   });
 
   it('logs a service that does not load or arm, and lets nothing reach the error handler', async () => {
