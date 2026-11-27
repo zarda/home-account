@@ -352,8 +352,6 @@ function appCode(files, events) {
   return { callSites, unknownMethods, sources };
 }
 
-// -------------------------------------------- parameter table and dimensions
-
 /** A Parameter values row: | `name` | values | — only the first cell names one. */
 const PARAM_ROW = /^\|\s*`([^`]+)`\s*\|/;
 
@@ -631,16 +629,12 @@ function valueProblems(taxonomy, sources, graphs = senderGraphs(sources)) {
   return problems;
 }
 
-// ---------------------------------------------------------------- self-test
-
 async function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
     results.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   };
 
-  // `action` is shared by two events and `method` is declared once; an event
-  // with no parameters declares none.
   const taxonomy = {
     first: { since: '1.0.0', params: { method: ['a', 'b'], setting: ['x'] } },
     second: { since: '1.0.0', params: { action: ['x', 'y'] } },
@@ -649,8 +643,6 @@ async function selfTest() {
   };
   const names = ['method', 'setting', 'action'];
 
-  // Lines: the table's rows start on 6, its end marker follows them, and the
-  // dimension list's start marker sits two lines under the step.
   const page = (rows, dimensions, { table = true, list = true } = {}) =>
     [
       '### Parameter values',
@@ -791,8 +783,6 @@ async function selfTest() {
     ]),
     []
   );
-
-  // ---- declared values against the code that could send them
 
   const valued = {
     add: { since: '1.0.0', params: { method: ['manual', 'scan'], has_tags: ['true', 'false'], count: ['0', '1', '2'] } },
@@ -1145,13 +1135,10 @@ async function selfTest() {
   console.log(`check-analytics-registry self-test: ${results.length} passed`);
 }
 
-// Before anything reads the repository: the fixtures above are all it needs.
 if (process.argv.includes('--self-test')) {
   await selfTest();
   process.exit(0);
 }
-
-// ---------------------------------------------------------------- taxonomy
 
 const taxonomy = await loadTaxonomy(readFileSync(TAXONOMY, 'utf8')).catch(error => {
   console.error(error.message);
@@ -1174,8 +1161,6 @@ for (const prefix of SKIP_PREFIXES) {
   }
 }
 
-// -------------------------------------------------------------- call sites
-
 const appFiles = walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') }));
 const { callSites, unknownMethods, sources } = appCode(appFiles, taxonomyEvents);
 const templates = templatesOf(appFiles);
@@ -1184,8 +1169,6 @@ const templateCount = templates.length;
 for (const { message, sites } of templateCallProblems(templates, taxonomyEvents)) {
   fail(message, sites, { template: true });
 }
-
-// ------------------------------------------------------------------ tables
 
 const doc = readFileSync(DOC, 'utf8');
 
@@ -1221,8 +1204,6 @@ if (rows.size === 0) {
   process.exit(1);
 }
 
-// -------------------------------------------------------------- event checks
-
 for (const event of taxonomyEvents) {
   const sites = callSites.get(event);
   const row = rows.get(event);
@@ -1253,9 +1234,6 @@ for (const event of taxonomyEvents) {
     );
   }
 
-  // Both directions: every listed file must contain a call site, and every
-  // file containing one must be listed. One-directional checking lets a row
-  // keep pointing at a file the tagging moved out of.
   const actual = new Set([...sites].map(site => site.split(':')[0]));
   const listed = new Set(row.source);
   const missing = [...actual].filter(file => !listed.has(file));
@@ -1277,8 +1255,6 @@ for (const event of rows.keys()) {
   }
 }
 
-// ------------------------------------------------------------- screen table
-
 const screens = sliceBetween(doc, 'analytics-screens');
 if (!screens) {
   console.error(`${DOC} is missing the <!-- analytics-screens:start/end --> markers.`);
@@ -1292,8 +1268,6 @@ for (const line of routesText.split('\n')) {
   ROUTE_PATH.lastIndex = 0;
   let match;
   while ((match = ROUTE_PATH.exec(line)) !== null) {
-    // The layout route's empty path drops out of the screen name join, and the
-    // wildcard only ever redirects, so neither is a reportable screen.
     if (match[1] === '' || match[1] === '**') continue;
     routedPaths.add(match[1]);
   }
@@ -1316,8 +1290,6 @@ for (const path of documentedScreens) {
   }
 }
 
-// ------------------------------------------------ parameter names in the doc
-
 for (const { message, sites } of parameterProblems(taxonomy, doc)) {
   fail(message, sites);
 }
@@ -1326,15 +1298,11 @@ for (const { message, sites } of valueCellProblems(taxonomy, doc)) {
   fail(message, sites);
 }
 
-// ------------------------------------------- declared values in the code
-
 const eventGraphs = senderGraphs(sources);
 
 for (const { message, sites } of valueProblems(taxonomy, sources, eventGraphs)) {
   fail(message, sites);
 }
-
-// ------------------------------------------------------------------- report
 
 const graphSizes = [...eventGraphs]
   .filter(([event]) => taxonomyEvents.includes(event))

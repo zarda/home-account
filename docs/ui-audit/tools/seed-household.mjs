@@ -1,43 +1,3 @@
-// Seed three demo accounts and two households into the Auth and Firestore emulators.
-// Usage: node seed-household.mjs <sessions.json outside the repo>
-//
-// Alex Chen (base USD), Sam Lee (base JPY) and Kai Moreau (base EUR): each a
-// Google-linked, verified user, each given seed.mjs's data (every row of it
-// private, dated May–July 2026), then their own name, address and base
-// currency, and a few rows in the current month.
-//
-// Two households, written past the rules as the app's own commits leave them:
-// Chen home (owner Alex, member Sam) and Trip fund (owner Sam, member Kai), so
-// Sam holds two memberships and the household page shows its switcher. For
-// each membership the household, the member document and the account's index
-// entry agree: the member's `since` and the entry's `since` are the
-// household's `createdAt`, and the entry carries the member's role and the
-// household's name.
-//
-// Some of this month's rows are shared (`sharedWith` on the row), one of
-// Sam's into both households, and each shared row's copy is written into its
-// household's ledger with the fields the app's projection gives it
-// (projectRow in src/app/core/utils/ledger-projection.utils.ts), computed
-// here from BUILT_INS. Every account keeps at least one private row this
-// month in a category Chen home's food budget covers, which no household
-// figure may count. Chen home has a monthly food budget and a Holiday goal
-// (both USD) with one contribution by Sam; Trip fund has a Summer trip goal
-// (JPY) with one contribution by Kai.
-//
-// Any drift between a seeded copy and its row (a catalog entry or the
-// projection version changed since this was written) is repaired by the
-// app's sweep the first time the copy's author opens the app: the device
-// holds no record of a full pass, so the sweep diffs every copy against its
-// row and rewrites each one that differs.
-//
-// Writes the IndexedDB session records for the three to the path given, as
-// { alex, sam, kai }; each record is what the Auth SDK keeps in
-// firebaseLocalStorageDb/firebaseLocalStorage for the demo app, so putting
-// one there and loading the app signs that user in. The web app keeps its
-// session in local storage first (ADR 0163): that load carries the record
-// across, and the same record goes into local storage directly as its value,
-// stringified, under its fbase_key, which is how the e2e protocol swaps the
-// account on a page that is already open.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -102,9 +62,7 @@ const USERS = {
     rows: [
       { id: 'tx-hh-1', amount: 96.3, cat: 'bills_electricity', desc: 'Electric bill', share: ['chen-home'] },
       { id: 'tx-hh-2', amount: 28, cat: 'entertainment_moviesAndShows', desc: 'Cinema tickets', share: ['chen-home'] },
-      // Private, in the food budget's categories: no household figure counts it.
       { id: 'tx-hh-3', amount: 64.2, cat: 'food_groceries', desc: 'Farmers market' },
-      // Private, holding what a copy never reveals, for the journey that shares it.
       {
         id: 'tx-hh-4', amount: 42.75, cat: 'shopping_homeAndGarden', desc: 'Hardware store',
         note: 'Shelf brackets for the hallway', tags: ['home', 'diy'], location: 'Ace Hardware, Valencia St',
@@ -116,7 +74,6 @@ const USERS = {
   sam: {
     sub: 'demo-sam', email: 'sam.lee@example.com', name: 'Sam Lee', base: 'JPY',
     rows: [
-      // Shared, in the food budget's categories: the budget counts it, converted into dollars.
       { id: 'tx-hh-1', amount: 8640, cat: 'food_groceries', desc: 'Supermarket', share: ['chen-home'] },
       { id: 'tx-hh-2', amount: 6200, cat: 'transport_taxiAndRideShare', desc: 'Airport taxi', share: ['chen-home', 'trip-fund'] },
       { id: 'tx-hh-3', amount: 12800, cat: 'transport_publicTransit', desc: 'Train tickets', share: ['trip-fund'] },
@@ -132,8 +89,6 @@ const USERS = {
     ],
   },
 };
-
-// ---- The output path: checked before anything is written anywhere ----------
 
 /**
  * The real path of `p`, or of its nearest existing ancestor with the rest
@@ -159,7 +114,7 @@ function repoRoots() {
     const common = execFileSync('git', ['-C', own, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     roots.push(path.dirname(common));
-  } catch { /* not a git checkout: the script's own tree is still refused */ }
+  } catch { }
   return roots.map(realish);
 }
 
@@ -172,8 +127,6 @@ const outPath = realish(outArg);
  */
 const holder = repoRoots().find((root) => outPath === root || outPath.startsWith(root + path.sep));
 if (holder) { console.error(`refusing to write sessions inside the repository (${holder}): ${outPath}`); process.exit(1); }
-
-// ---- Dates: the current month, computed now --------------------------------
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -190,8 +143,6 @@ const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
  */
 const rowDate = (i, count) =>
   new Date(monthStart.getTime() + ((now.getTime() - monthStart.getTime()) * (i + 1)) / (count + 1));
-
-// ---- REST helpers -----------------------------------------------------------
 
 const ts = (d) => ({ timestampValue: d.toISOString() });
 const str = (s) => ({ stringValue: s });
@@ -218,8 +169,6 @@ async function signIn(user) {
   });
   const idp = await res.json();
   if (!idp.localId) { console.error('auth precreate failed', user.email, idp); process.exit(1); }
-  // A copy's id is `${uid}_${txId}`, and the rules read its author from the
-  // part before the first underscore (ledgerCopyId).
   if (/[_/]/.test(idp.localId)) { console.error('unusable account id', user.email, idp.localId); process.exit(1); }
   return idp;
 }
@@ -273,8 +222,6 @@ async function patchIdentity(uid, user) {
   if (!res.ok) { console.error('profile patch failed', user.email, res.status, await res.text()); process.exit(1); }
 }
 
-// ---- Memberships --------------------------------------------------------------
-
 /**
  * One membership as HouseholdService's create (the owner) or accept (a
  * joiner) commits it: the member document and the account's index entry,
@@ -302,8 +249,6 @@ async function seedHouseholds(uids) {
   }
 }
 
-// ---- Rows and their copies ------------------------------------------------------
-
 /** projectRow's copy of a row in a built-in category, as the app writes it (the stamp aside). */
 function copyFields(uid, row, household) {
   const category = BUILT_INS[row.cat];
@@ -321,7 +266,6 @@ function copyFields(uid, row, household) {
 async function seedRows(uid, user) {
   const rows = user.rows.map((r, i) => ({ ...r, currency: user.base, date: rowDate(i, user.rows.length) }));
   for (const r of rows) {
-    // Stamped with the base, as the app writes a row today.
     const fields = {
       userId: str(uid), type: str('expense'), amount: num(r.amount), currency: str(r.currency),
       amountInBaseCurrency: num(r.amount), exchangeRate: num(1), baseCurrency: str(user.base),
@@ -339,8 +283,6 @@ async function seedRows(uid, user) {
   }
 }
 
-// ---- The households' own budgets and goals ---------------------------------------
-
 async function seedPlans(uids) {
   const chen = HOUSEHOLDS['chen-home'];
   const trip = HOUSEHOLDS['trip-fund'];
@@ -356,7 +298,6 @@ async function seedPlans(uids) {
     targetDate: ts(new Date(now.getFullYear() + 1, 6, 1)),
     isActive: bool(true), createdBy: str(uids.alex), createdAt: ts(madeAt(chen)), updatedAt: ts(madeAt(chen)),
   });
-  // In the goal's currency, whatever the contributor's base.
   const samGave = new Date(now.getTime() - 2 * DAY_MS);
   await put('households/chen-home/goals/g-holiday/contributions/c-sam-1', {
     gen: ts(chen.createdAt), memberUid: str(uids.sam), amount: num(250), date: ts(samGave), createdAt: ts(samGave),
@@ -372,8 +313,6 @@ async function seedPlans(uids) {
     gen: ts(trip.createdAt), memberUid: str(uids.kai), amount: num(30000), date: ts(kaiGave), createdAt: ts(kaiGave),
   });
 }
-
-// ---- Run ----------------------------------------------------------------------
 
 const seedScript = fileURLToPath(new URL('./seed.mjs', import.meta.url));
 const sessions = {};
@@ -392,9 +331,6 @@ for (const [key, user] of Object.entries(USERS)) await seedRows(uids[key], user)
 await seedPlans(uids);
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
-// The mode applies only when the write creates the file, so an earlier run's
-// file goes first and the tokens only ever land in a fresh 0600 file; 'wx'
-// fails rather than reuse a file something recreated in between.
 fs.rmSync(outPath, { force: true });
 fs.writeFileSync(outPath, JSON.stringify(sessions, null, 2), { mode: 0o600, flag: 'wx' });
 for (const [hid, h] of Object.entries(HOUSEHOLDS)) {

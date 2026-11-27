@@ -235,7 +235,6 @@ const MODULE_SELECTORS = {
     '[matSuffix]', '[matIconSuffix]', '[matTextSuffix]'
   ],
   MatIconModule: ['mat-icon'],
-  // Re-exports MatFormFieldModule, so every form-field selector counts.
   MatInputModule: [
     'input[matInput]', 'textarea[matInput]',
     'input[matNativeControl]', 'textarea[matNativeControl]', 'select[matNativeControl]',
@@ -243,7 +242,6 @@ const MODULE_SELECTORS = {
     '[matPrefix]', '[matIconPrefix]', '[matTextPrefix]',
     '[matSuffix]', '[matIconSuffix]', '[matTextSuffix]'
   ],
-  // Re-exports MatDividerModule, so `mat-divider` counts.
   MatListModule: [
     'mat-list', 'mat-action-list', 'mat-nav-list', 'mat-selection-list', 'mat-list-option',
     'mat-list-item', 'a[mat-list-item]', 'button[mat-list-item]',
@@ -258,7 +256,6 @@ const MODULE_SELECTORS = {
   MatProgressBarModule: ['mat-progress-bar'],
   MatProgressSpinnerModule: ['mat-progress-spinner', 'mat-spinner'],
   MatRadioModule: ['mat-radio-group', 'mat-radio-button'],
-  // Re-exports MatOptionModule and MatFormFieldModule.
   MatSelectModule: [
     'mat-select', 'mat-select-trigger', 'mat-option', 'mat-optgroup',
     'mat-form-field', 'mat-label', 'mat-hint', 'mat-error', '[matError]',
@@ -635,8 +632,6 @@ function readSelects(template) {
     const openEnd = tagEnd(masked, match.index);
     if (openEnd === -1) continue;
     const openingTag = masked.slice(match.index, openEnd);
-    // Matched exactly: a bare `</mat-select` prefix would also end the body at
-    // `</mat-select-trigger>` and leave the options after a trigger unscanned.
     const close = /<\/\s*mat-select\s*>/g;
     close.lastIndex = openEnd;
     const closing = close.exec(masked);
@@ -1251,9 +1246,6 @@ async function selfTest() {
     cases.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   }
 
-  // The table against the package. A Material upgrade that renames or drops a
-  // selector fails here, where the fix is the table, rather than on the app,
-  // where the fix would look like deleting a live import.
   const declared = packageSelectors();
   const unknown = [];
   for (const [module, selectors] of Object.entries(MODULE_SELECTORS)) {
@@ -1264,7 +1256,6 @@ async function selfTest() {
   check('every table selector is declared by the installed @angular/material', unknown, []);
   check('the package was read at all', declared.size > 100, true);
 
-  // The re-export edges three table entries lean on.
   check('MatListModule exports MatDividerModule', reExports('list.mjs', 'MatDividerModule'), true);
   check('MatInputModule exports MatFormFieldModule', reExports('input.mjs', 'MatFormFieldModule'), true);
   check('MatSelectModule exports MatOptionModule', reExports('select.mjs', 'MatOptionModule'), true);
@@ -1272,7 +1263,6 @@ async function selfTest() {
   check('mat-form-field counts for MatInputModule', moduleUsed('MatInputModule', '<mat-form-field><mat-label>x</mat-label></mat-form-field>'), true);
   check('mat-option counts for MatSelectModule', moduleUsed('MatSelectModule', '<mat-option [value]="x">y</mat-option>'), true);
 
-  // The button spellings, none of which contains `mat-button`.
   check('mat-stroked-button counts for MatButtonModule', moduleUsed('MatButtonModule', '<button mat-stroked-button>Go</button>'), true);
   check('mat-icon-button counts for MatButtonModule', moduleUsed('MatButtonModule', '<button mat-icon-button><mat-icon>x</mat-icon></button>'), true);
   check('matIconButton counts for MatButtonModule', moduleUsed('MatButtonModule', '<a matIconButton href="#">x</a>'), true);
@@ -1280,7 +1270,6 @@ async function selfTest() {
   check('a template with no button does not count for MatButtonModule', moduleUsed('MatButtonModule', '<div class="mat-buttonish"></div>'), false);
   check('mat-icon-button does not count for MatIconModule', moduleUsed('MatIconModule', '<button mat-icon-button></button>'), false);
 
-  // Attribute selectors, bare and bound.
   check('a bare matTooltip counts', moduleUsed('MatTooltipModule', '<span matTooltip="hi">x</span>'), true);
   check('a bound [matTooltip] counts', moduleUsed('MatTooltipModule', '<span [matTooltip]="label()">x</span>'), true);
   check('matTooltipPosition alone does not count', moduleUsed('MatTooltipModule', '<span [matTooltipPosition]="p">x</span>'), false);
@@ -1288,7 +1277,6 @@ async function selfTest() {
   check('mat-menu-item counts for MatMenuModule', moduleUsed('MatMenuModule', '<button mat-menu-item>x</button>'), true);
   check('matBadge counts for MatBadgeModule', moduleUsed('MatBadgeModule', '<span [matBadge]="n()">x</span>'), true);
 
-  // Element selectors, and the prefix traps between them.
   check('mat-card-content counts for MatCardModule', moduleUsed('MatCardModule', '<mat-card-content>x</mat-card-content>'), true);
   check('app-category-chip does not count for MatChipsModule', moduleUsed('MatChipsModule', '<app-category-chip [category]="c" />'), false);
   check('mat-chip-set counts for MatChipsModule', moduleUsed('MatChipsModule', '<mat-chip-set><mat-chip>x</mat-chip></mat-chip-set>'), true);
@@ -1296,7 +1284,6 @@ async function selfTest() {
   check('mat-progress-bar counts for MatProgressBarModule', moduleUsed('MatProgressBarModule', '<mat-progress-bar mode="determinate" />'), true);
   check('a whitespace-separated tag counts', moduleUsed('MatIconModule', '< mat-icon>x</mat-icon>'), true);
 
-  // The decorator parser.
   const multiline = `@Component({
   selector: 'app-x',
   imports: [
@@ -1328,10 +1315,6 @@ async function selfTest() {
   check('ignores a Mat*Module named outside the imports array', readComponents("@Component({ providers: [MatDialogModule], imports: [MatIconModule], template: '' })")[0].modules.map(m => m.name), ['MatIconModule']);
   check('finds both components in one file', readComponents("@Component({ imports: [MatIconModule], template: '' })\nclass A {}\n@Component({ imports: [MatCardModule], template: '' })").length, 2);
 
-  // Comments inside the decorator. An apostrophe inside one must not be read
-  // as a quote opener (which would desync `balanced` and drop the whole
-  // component), and a Mat*Module spelled only inside a comment must not be
-  // read as a real `imports` entry.
   const parseOne = source => {
     const blocks = readComponents(source);
     return blocks.length === 1
@@ -1384,9 +1367,6 @@ async function selfTest() {
     { modules: ['1 MatIconModule', '2 MatChipsModule'], decorators: 2 }
   );
 
-  // The parser-desync backstop. readComponents dropping a component and
-  // saying nothing about it is worse than no gate at all: a decorator count
-  // higher than the block count must be loud, not silent.
   const quoteBearingRegexFixture = `@Component({
   selector: 'app-x',
   providers: [{ provide: TOKEN, useFactory: () => { const re = /'/; return re.test('x'); } }],
@@ -1406,12 +1386,8 @@ class A {}
     false
   );
 
-  // The skip bucket, which is what makes the table's coverage legible.
   check('a module outside the table has no selectors to match', moduleUsed('MatSidenavModule', '<mat-sidenav></mat-sidenav>'), false);
 
-  // The second rule. A select that offers a null or undefined option has to
-  // carry `canSelectNullableOptions`; `unselectable` is what the run reports:
-  // the line of each select that offers one and does not.
   const unselectable = template =>
     readSelects(template)
       .filter(select => select.offersNull && !select.carriesAttribute)
@@ -1505,7 +1481,6 @@ class A {}
     [false]
   );
 
-  // Undefined is read the same way as null: the transaction filters' "All".
   const allOption = '<mat-option [value]="undefined">All</mat-option>';
 
   check(
@@ -1534,8 +1509,6 @@ class A {}
     [2]
   );
 
-  // The third rule: a template that declares a calendar is hosted by a
-  // component that relabels it.
   const host = (imports, template) =>
     readComponents(`@Component({ selector: 'x', imports: [${imports}], template: \`${template}\` }) class X {}`)
       .map(block => unrelabelledCalendars(block, block.template).length > 0);

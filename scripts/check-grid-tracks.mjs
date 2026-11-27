@@ -101,7 +101,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
 function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -281,7 +281,6 @@ function selfTest() {
   const hits = (source) => scanScss(source).hits.map((hit) => hit.text);
   const rules = (source) => scanScss(source).hits.map((hit) => hit.rule);
 
-  // --- must hit -----------------------------------------------------------
   check(
     'the nested shape',
     hits('.a { grid-template-columns: repeat(3, minmax(0, minmax(0, 1fr))); }'),
@@ -301,9 +300,6 @@ function selfTest() {
   check('a bare track beside a fixed one', rules('.a { grid-template-columns: 200px 1fr; }'), ['bare-fr']);
   check('a weighted bare track', rules('.a { grid-template-columns: 2fr 1fr; }'), ['bare-fr']);
   check('a fractional bare track', rules('.a { grid-template-columns: 0.5fr auto; }'), ['bare-fr']);
-  // The shell grep the rule shipped with judges the whole line, so a repaired
-  // track beside an unrepaired one — exactly how a half-done sweep leaves a
-  // file — reads as clean to it. Stripping judges each track.
   check(
     'a bare track hiding beside a floored one',
     rules('.a { grid-template-columns: minmax(0, 2fr) 1fr; }'),
@@ -320,7 +316,6 @@ function selfTest() {
     ['bare-fr']
   );
 
-  // --- must not hit ---------------------------------------------------------
   check(
     'a plain repeat is fine',
     hits('.a { grid-template-columns: repeat(3, minmax(0, 1fr)); }'),
@@ -346,8 +341,6 @@ function selfTest() {
     hits('.a { grid-template-columns: auto 200px max-content; }'),
     []
   );
-  // `fr` is a unit, not a word fragment: a custom property or a class name
-  // that happens to contain the letters is not a track.
   check(
     'a custom property whose name contains fr is not a track',
     hits('.a { grid-template-columns: var(--frame-width) minmax(0, 1fr); }'),
@@ -374,7 +367,6 @@ function selfTest() {
     []
   );
 
-  // --- the skipped value ----------------------------------------------------
   check(
     'a value wrapped across lines is skipped, not guessed at',
     scanScss('.a {\n  grid-template-columns:\n    repeat(3, 1fr);\n}'),
@@ -386,13 +378,11 @@ function selfTest() {
     0
   );
 
-  // --- the stripper ---------------------------------------------------------
   check('strips a plain minmax', withoutMinmax('repeat(3, minmax(0, 1fr))'), 'repeat(3, )');
   check('strips a nested minmax whole', withoutMinmax('minmax(0, minmax(0, 1fr))'), '');
   check('leaves a bare track behind', withoutMinmax('minmax(0, 2fr) 1fr'), ' 1fr');
   check('refuses an unbalanced value', withoutMinmax('repeat(3, minmax(0, 1fr)'), null);
 
-  // --- reporting ------------------------------------------------------------
   check('line numbers survive masking', scanScss('\n\n.a { grid-template-columns: repeat(2, minmax(0, minmax(0, 1fr))); }').hits[0].line, 3);
   check('each rule names what is wrong with it', Object.keys(ADVICE).sort(), ['bare-fr', 'nested']);
   const lineRules = (source) => scanScss(source).hits.map((hit) => `${hit.line} ${hit.rule}`);

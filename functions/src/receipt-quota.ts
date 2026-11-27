@@ -76,12 +76,7 @@ export function receiptOwnerOf(objectName: string): string | null {
   if (segments[0] !== 'users' || segments[2] !== 'receipts') return null;
 
   const userId = segments[1];
-  // An empty owner or an empty name is a prefix, not an object.
   if (!userId || !segments.slice(3).join('/')) return null;
-  // A uid is an opaque identifier, never a relative path segment: '..' here
-  // would send the caller's `users/{userId}/quota/...` write somewhere else
-  // entirely. storage.rules already pins the owner to request.auth.uid, so
-  // this states that constraint rather than relying on it being inferred.
   if (userId === '.' || userId === '..') return null;
   return userId;
 }
@@ -94,14 +89,9 @@ export function receiptOwnerOf(objectName: string): string | null {
 function readLimit(parameter: unknown): number | null {
   if (!parameter || typeof parameter !== 'object') return null;
 
-  // Only defaultValue is readable here. conditionalValues are resolved
-  // against a client's context (app, platform, audience), which a trigger
-  // does not have and cannot fabricate.
   const defaultValue = (parameter as { defaultValue?: unknown }).defaultValue;
   if (!defaultValue || typeof defaultValue !== 'object') return null;
 
-  // Remote Config stores every parameter value as a string, NUMBER-typed
-  // parameters included.
   const raw = (defaultValue as { value?: unknown }).value;
   if (typeof raw !== 'string' || raw.trim() === '') return null;
 
@@ -119,8 +109,6 @@ export function limitsFromTemplate(parameters: TemplateParameters): TierLimits {
   const premium = readLimit(parameters[RC_PREMIUM_RECEIPT_IMAGE_LIMIT]);
 
   return {
-    // 0 is unusable for the free tier: it is the premium sentinel, and read
-    // literally it would lock every free account out of the feature.
     free: free !== null && free > 0 ? free : FALLBACK_FREE_LIMIT,
     premium: premium ?? FALLBACK_PREMIUM_LIMIT,
   };

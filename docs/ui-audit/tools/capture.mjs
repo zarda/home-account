@@ -1,5 +1,3 @@
-// Capture screenshots of the running home-account app (against Firebase emulators).
-// Auth: session injected into IndexedDB (headless-safe). Fonts: served locally via route interception.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +25,6 @@ if (!idp.localId) { console.error('auth precreate failed', idp); process.exit(1)
 const uid = idp.localId;
 console.log('uid:', uid);
 
-// 2. Seed Firestore
 execFileSync(process.execPath, [new URL('./seed.mjs', import.meta.url).pathname, uid], { stdio: 'inherit' });
 
 async function setPref(fieldPath, stringVal) {
@@ -96,13 +93,13 @@ async function prepContext(ctx) {
   await ctx.addInitScript((rec) => {
     const open = indexedDB.open('firebaseLocalStorageDb', 1);
     open.onupgradeneeded = () => {
-      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { /* exists */ }
+      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { }
     };
     open.onsuccess = () => {
       try {
         const tx = open.result.transaction('firebaseLocalStorage', 'readwrite');
         tx.objectStore('firebaseLocalStorage').put({ fbase_key: `firebase:authUser:demo-api-key:[DEFAULT]`, value: rec });
-      } catch { /* ignore */ }
+      } catch { }
     };
   }, authRecord);
 }
@@ -114,7 +111,6 @@ async function shoot(page, route, name, { fullPage = true, settle = 2500, closeS
     await page.goto(`${APP}${route}`, { waitUntil: 'load' });
     await page.waitForTimeout(settle);
     if (closeSidebar) {
-      // Click the overlay backdrop far from the drawer to close the auto-opened sidebar
       const backdrop = page.locator('.sidebar-backdrop');
       if (await backdrop.count() > 0) {
         await backdrop.click({ position: { x: 1300, y: 500 }, force: true }).catch(() => {});
@@ -152,7 +148,6 @@ const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 
 await prepContext(desktop);
 const dp = await desktop.newPage();
 
-// login page (unauthenticated look): capture from a separate clean context
 {
   const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
   await anon.route('**fonts.googleapis.com/icon*', (r) => r.fulfill({ contentType: 'text/css', body: FONT_CSS_ICONS }));
@@ -175,12 +170,10 @@ const dp = await desktop.newPage();
   await anon.close(); await am.close();
 }
 
-// Default state on desktop: sidebar auto-opens as modal overlay with scrim
 await shoot(dp, '/dashboard', 'dashboard-desktop-light-DEFAULT-sidebar-open', { settle: 5000 });
 await shoot(dp, '/dashboard', 'dashboard-desktop-light', { settle: 3500, closeSidebar: true });
 for (const [route, name] of PAGES.slice(1)) await shoot(dp, route, `${name}-desktop-light`, { closeSidebar: true });
 
-// Transaction form dialog via header FAB menu
 try {
   await dp.goto(`${APP}/transactions`, { waitUntil: 'load' });
   await dp.waitForTimeout(2500);
@@ -195,7 +188,6 @@ try {
   console.log('shot transaction dialog');
 } catch (e) { console.error('tx dialog shot failed', e.message.split('\n')[0]); }
 
-// User menu
 try {
   await dp.goto(`${APP}/dashboard`, { waitUntil: 'load' });
   await dp.waitForTimeout(2500);
@@ -207,13 +199,11 @@ try {
   console.log('shot usermenu-open');
 } catch (e) { console.error('usermenu shot failed', e.message.split('\n')[0]); }
 
-// ---- Desktop dark ----
 await setPref('preferences.theme', 'dark');
 for (const [route, name] of [['/dashboard', 'dashboard'], ['/transactions', 'transactions'], ['/budgets', 'budgets'], ['/reports', 'reports'], ['/settings', 'settings']]) {
   await shoot(dp, route, `${name}-desktop-dark`, { closeSidebar: true });
 }
 
-// ---- Japanese locale spot-check ----
 await setPref('preferences.language', 'ja');
 await shoot(dp, '/dashboard', 'dashboard-desktop-dark-ja', { closeSidebar: true });
 await shoot(dp, '/settings', 'settings-desktop-dark-ja', { closeSidebar: true });

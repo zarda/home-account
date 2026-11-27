@@ -1186,7 +1186,6 @@ export function maskComments(source) {
       if (two === '*/') { state = 'code'; out += '  '; i += 2; continue; }
       out += source[i] === '\n' ? '\n' : ' '; i += 1; continue;
     }
-    // html
     if (source.slice(i, i + 3) === '-->') { state = 'code'; out += '   '; i += 3; continue; }
     out += source[i] === '\n' ? '\n' : ' '; i += 1;
   }
@@ -1259,8 +1258,6 @@ const VOID_ELEMENTS = new Set([
 export function scanOptionIcons(source) {
   const masked = maskComments(source);
   const hits = [];
-  // The elements open inside the current option, innermost last; null while
-  // outside any option.
   let open = null;
   ANY_TAG.lastIndex = 0;
   let match;
@@ -1354,9 +1351,6 @@ function openBlock(keyword, header, frames, { casesApart, at, closed, group = []
     return { element: null, repeat: false, at, chainAt: at, ...(condition === undefined ? {} : { condition }) };
   }
   if (keyword === 'else') {
-    // `} @else {` and `} @else if (…) {` sit in the one run of text that
-    // closed the arm before them, since Angular allows nothing but blanks and
-    // comments between the two, so that arm's frame carries the chain on.
     return { element: null, repeat: false, at, chainAt: closed?.chainAt ?? at };
   }
   if (keyword === 'case' || keyword === 'default') {
@@ -1585,8 +1579,6 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  */
 export function walkTemplate(source, visit, { casesApart = false } = {}) {
   const masked = maskComments(source);
-  // Open elements and blocks, innermost last. An element frame carries its
-  // tag name; a block frame carries null.
   const frames = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let last = 0;
@@ -1998,7 +1990,6 @@ function ownTextKey(runs) {
       interpolations.push(body);
       return ` \u0000${interpolations.length - 1}\u0000 `;
     })
-    // The two heads that end at a `;` (readBlockHead), then the rest.
     .replace(/@(?:let\b|default[^\S\r\n]+never\b)[^;]*;/g, ' ')
     .replace(/@\w+[^{]*\{/g, ' ')
     .replace(/[{}]/g, ' ')
@@ -2306,11 +2297,6 @@ const perItemReads = (controls) => controls.filter((control) => control.via !== 
 export function heldApartAcross(templates) {
   const bySelector = selectorIndex(templates);
   const reads = new Map(templates.map(({ key, source }) => [key, readHeldApart(source, bySelector)]));
-  // What a template reaches: the selectors it and the components under it
-  // use, and each bare key their controls carry, with the templates holding
-  // it. Read to a fixed point, as repeatedTemplates reads repetition, so
-  // components that stamp each other, or one that stamps itself, reach the
-  // same whichever of them a switch's cases read first.
   const reachOf = new Map();
   for (const { key } of templates) {
     const found = { selectors: new Set(), keys: new Map() };
@@ -3107,7 +3093,6 @@ function openTreeBlock(keyword, header, open, group = []) {
     parent.branches.push(branch);
     if (keyword === 'default' || group.includes('default')) parent.complete = true;
   } else if (keyword === 'switch') {
-    // A switch's own body holds its cases and nothing that renders.
     const chain = { type: 'chain', kind: keyword, branches: [], complete: false, children: [] };
     parent.children.push(chain);
     open.push(chain);
@@ -3141,7 +3126,6 @@ function openTreeBlock(keyword, header, open, group = []) {
 function readTree(source) {
   const masked = maskComments(source);
   const root = { type: 'branch', children: [] };
-  // Open elements, branches and switches, innermost last.
   const open = [root];
   const readRun = (run) => {
     const plain = run.replace(/\{\{[\s\S]*?\}\}/g, (body) => 'x'.padEnd(body.length));
@@ -3410,8 +3394,6 @@ function readControls(source) {
           kind,
           named: state === null,
           ...(state?.size > 0 ? { labelAbsent: true } : {}),
-          // An icon that is itself the control is read as spokenBy reads one
-          // inside a control: MatIcon hides it, ligature and all.
           ...(name === 'mat-icon' ? spokenBy(node, given) : heldBy(node, given)),
           blocks: holdsBlock(node.children),
         });
@@ -4569,7 +4551,6 @@ function reachOnce(templates, { keys, apart, menuKeys }) {
 export function inlineTemplateOf(source) {
   const inline = /\btemplate:\s*`([\s\S]*?)`/.exec(source)?.[1];
   if (inline === undefined) return null;
-  // A hit's line counts from the template's first line, the backtick's.
   return { source: inline, offset: lineOf(source, source.indexOf(inline)) - 1 };
 }
 
@@ -4633,8 +4614,6 @@ function run() {
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
     const hasIcon = source.includes('<mat-icon');
-    // A file with a progress indicator and no mat-icon must still be read,
-    // for the progress rule below.
     const hasProgress = /<mat-(spinner|progress-bar|progress-spinner)\b/.test(source);
     if (!hasIcon && !hasProgress) continue;
     const masked = maskComments(source);
@@ -4670,8 +4649,6 @@ function run() {
     }
   }
 
-  // The menu rule needs every template at once: whether a component is
-  // repeated is decided by the templates that use it.
   const sources = templatesOf(files);
   const repeatedKeys = repeatedTemplates(sources);
   let triggers = 0;
@@ -4689,8 +4666,6 @@ function run() {
     }
   }
 
-  // The tooltip rule needs the same structure: an <ng-template> around an icon
-  // exempts it, and only a template's own tags say whether one is open.
   let tooltipFlags = 0;
   let reachableFlags = 0;
   for (const template of sources) {
@@ -4705,23 +4680,16 @@ function run() {
     }
   }
 
-  // The per-item rule reads each template's own repeats and the components
-  // other templates stamp per item, holding apart an @case on the @for's own
-  // item, and sets what it finds against the rows frozen when it landed.
   const { hits: itemless, keys: itemlessKeys, apart, unread: unreadPerItem } = scanItemlessAcross(sources);
   const { fresh, drift } = againstFrozen(itemless, ITEMLESS_FROZEN);
   for (const hit of fresh) findings.push({ rule: 'itemless', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via });
   for (const row of drift) findings.push({ rule: 'itemless-drift', site: row.file, ...row });
 
-  // The sibling rule reads the controls rendered once, with what the per-item
-  // rule decided, so no control is reported by both.
   const siblings = scanSiblingsAcross(sources, { keys: itemlessKeys, apart, menuKeys: repeatedKeys });
   for (const hit of siblings.hits) {
     findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via, beside: hit.beside, page: hit.page });
   }
 
-  // The id rule reads each template whole, since a reference may come before
-  // the element it names.
   let idReferences = 0;
   for (const template of sources) {
     idReferences += readIds(template.source).references.length;
@@ -4730,9 +4698,6 @@ function run() {
     }
   }
 
-  // The unnamed-control rule reads what each control holds across the
-  // branches of its blocks, and each slider's thumbs, and sets what it finds
-  // against the rows frozen when it landed.
   const controlKinds = { toggle: 0, chip: 0, plain: 0, slider: 0 };
   let byContent = 0;
   let holdingBlocks = 0;
@@ -5311,7 +5276,6 @@ function selfTest() {
   }
   const lines = (source) => scan(source).map((hit) => hit.line);
 
-  // --- must hit ---
   check(
     'role=img with a bound label and no literal aria-hidden',
     lines('<mat-icon role="img" [attr.aria-label]="tip()">error_outline</mat-icon>'),
@@ -5338,7 +5302,6 @@ function selfTest() {
     [1, 3]
   );
 
-  // --- must not hit: the load-bearing half ---
   check(
     'the correct spelling, already shipping',
     lines('<mat-icon class="split-indicator" role="img" aria-hidden="false" [attr.aria-label]="k | translate">call_split</mat-icon>'),
@@ -5363,7 +5326,6 @@ function selfTest() {
   );
   check('aria-labelledby is not an aria-label', lines('<mat-icon aria-labelledby="x" aria-hidden="true">a</mat-icon>'), []);
 
-  // --- comments ---
   check(
     'a commented-out icon is not an icon (html comment)',
     lines('<!-- <mat-icon role="img" [attr.aria-label]="x">a</mat-icon> -->'),
@@ -5384,14 +5346,12 @@ function selfTest() {
     [1, 2]
   );
 
-  // --- reporting ---
   check(
     'the reported attributes are collapsed to one line',
     scan('<mat-icon\n  role="img"\n  [attr.aria-label]="x"\n>a</mat-icon>').map((hit) => hit.attrs),
     ['role="img" [attr.aria-label]="x"']
   );
 
-  // --- the progress rule: must hit ---
   const progressLines = (source) => scanProgress(source).map((hit) => hit.line);
 
   check('a bare mat-progress-bar hits', progressLines('<mat-progress-bar mode="determinate"></mat-progress-bar>'), [1]);
@@ -5408,7 +5368,6 @@ function selfTest() {
     [1]
   );
 
-  // --- the progress rule: must not hit (the load-bearing half) ---
   check('a literal aria-label names it', progressLines('<mat-spinner aria-label="Loading"></mat-spinner>'), []);
   check(
     'a bound [attr.aria-label] names it',
@@ -5422,7 +5381,6 @@ function selfTest() {
     []
   );
 
-  // --- the progress rule: comments ---
   check(
     'a commented-out progress bar is not a progress bar (html comment)',
     progressLines('<!-- <mat-progress-bar></mat-progress-bar> -->'),
@@ -5434,7 +5392,6 @@ function selfTest() {
     [2]
   );
 
-  // --- the progress rule: reporting ---
   check(
     'the reported attributes are collapsed to one line',
     scanProgress('<mat-progress-bar\n  mode="determinate"\n  [value]="v"\n></mat-progress-bar>').map(
@@ -5443,7 +5400,6 @@ function selfTest() {
     ['mode="determinate" [value]="v"']
   );
 
-  // --- the option rule: must hit ---
   const optionLines = (source) => scanOptionIcons(source).map((hit) => hit.line);
 
   check(
@@ -5483,7 +5439,6 @@ function selfTest() {
     ['span']
   );
 
-  // --- the option rule: must not hit (the load-bearing half) ---
   check(
     'an icon that is the option\'s direct child',
     optionLines(
@@ -5524,7 +5479,6 @@ function selfTest() {
     []
   );
 
-  // --- the menu rule: must hit ---
   const menuLines = (source, componentRepeated = false) =>
     scanMenuTriggers(source, componentRepeated).map((hit) => hit.line);
   const BARE =
@@ -5573,7 +5527,6 @@ function selfTest() {
     [3]
   );
 
-  // --- the menu rule: must not hit (the load-bearing half) ---
   check(
     'a repeated trigger that names its item',
     menuLines(
@@ -5636,7 +5589,6 @@ function selfTest() {
     []
   );
 
-  // --- the menu rule: which components are repeated ---
   const repeatedKeys = (templates, options) =>
     [...repeatedTemplates(templates.map(([key, selector, source]) => ({ key, selector, source })), options)].sort();
 
@@ -5674,7 +5626,6 @@ function selfTest() {
     []
   );
 
-  // --- the tooltip rule: must hit ---
   const tooltipLines = (source) => scanTooltipIcons(source).map((hit) => hit.line);
   const FLAG =
     '<mat-icon class="verify-flag" [matTooltip]="tip()" matTooltipPosition="above" role="img" aria-hidden="false" [attr.aria-label]="tip()">error_outline</mat-icon>';
@@ -5727,7 +5678,6 @@ function selfTest() {
     ['[matTooltip]="t()" aria-label="x" aria-hidden="false"']
   );
 
-  // --- the tooltip rule: must not hit (the load-bearing half) ---
   check('a literal tabindex="0"', tooltipLines(FLAG.replace('<mat-icon ', '<mat-icon tabindex="0" ')), []);
   check(
     'the wizard\'s seal icon, stamped through an ng-template into a tab header',
@@ -5778,7 +5728,6 @@ function selfTest() {
   );
   check('a commented-out flag is not a flag', tooltipLines('<!-- ' + FLAG + ' -->'), []);
 
-  // --- the per-item rule: must hit ---
   const itemlessLines = (source, componentRepeated = false) =>
     scanItemlessLabels(source, componentRepeated).map((hit) => hit.line);
   const REMOVE = '<button mat-icon-button [attr.aria-label]="\'common.remove\' | translate">x</button>';
@@ -5909,7 +5858,6 @@ function selfTest() {
     ]
   );
 
-  // --- the per-item rule: must not hit (the load-bearing half) ---
   check(
     'a parameterised key names its item, the upload area\'s photo arrows',
     itemlessLines(`@for (file of files(); track file) {\n  <button [attr.aria-label]="${ITEMLESS_MODEL}">x</button>\n}`),
@@ -6015,7 +5963,6 @@ function selfTest() {
     []
   );
 
-  // --- the per-item rule: the fix hint ---
   const DROPZONE = join(SOURCE_DIR, 'features/ai/import/file-dropzone/file-dropzone.component.html');
   check(
     'the fix hint\'s model is a binding the upload area carries; if it left the upload area, update ITEMLESS_MODEL',
@@ -6024,7 +5971,6 @@ function selfTest() {
   );
   check('the fix hint quotes its model', itemlessHint().includes(ITEMLESS_MODEL), true);
 
-  // --- the per-item rule: the frozen list ---
   const row = { file: 'src/app/x.component.html', key: 'common.remove', count: 1, why: 'a fixture row' };
   const hitAt = (site, key = 'common.remove') => ({ site, tag: 'button', key });
   const driftOf = (sites, frozen = row) => ({ file: frozen.file, key: frozen.key, count: frozen.count, sites });
@@ -6084,7 +6030,6 @@ function selfTest() {
     []
   );
 
-  // --- the id rule: must hit ---
   const danglingIds = (source) => scanDanglingIds(source).map((hit) => `${hit.line} ${hit.attr} ${hit.id}`);
   const QUESTION = '<span class="image-kind-label">{{ \'import.imageKindQuestion\' | translate }}</span>';
 
@@ -6146,7 +6091,6 @@ function selfTest() {
     [7]
   );
 
-  // --- the id rule: must not hit (the load-bearing half) ---
   check(
     'the fixed wizard, the question carrying its id beside its class',
     danglingIds(
@@ -6203,7 +6147,6 @@ function selfTest() {
   );
   check('a component source with no inline template has none', inlineTemplateOf("@Component({ templateUrl: './x.html' })"), null);
 
-  // --- the toggle rule: must hit ---
   const unnamedTags = (source) => scanUnnamedControls(source).map((hit) => `${hit.line} ${hit.tag}`);
 
   check(
@@ -6352,7 +6295,6 @@ function selfTest() {
     [5]
   );
 
-  // --- the toggle rule: must not hit (the load-bearing half) ---
   check(
     'projected text, the review card\'s Select all',
     unnamedTags('<mat-checkbox\n  [checked]="allSelected()"\n>\n  {{ \'import.selectAll\' | translate }}\n</mat-checkbox>'),
@@ -6478,7 +6420,6 @@ function selfTest() {
   );
   check('a commented-out toggle is not a toggle', unnamedTags('<!-- <mat-checkbox></mat-checkbox> -->'), []);
 
-  // --- the toggle rule: the frozen list ---
   const switchRow = { file: 'src/app/x.component.html', key: 'mat-slide-toggle', count: 1, why: 'a fixture row' };
   const unnamedAt = (site, tag = 'mat-slide-toggle') => ({ site, tag, key: tag });
   const switchDrift = (sites) => ({ file: switchRow.file, key: switchRow.key, count: switchRow.count, sites });
@@ -6514,7 +6455,6 @@ function selfTest() {
     UNNAMED_FROZEN.filter(
       (r) =>
         !/^src\/app\/.+\.(html|ts)$/.test(r.file) ||
-        // A role makes any element a control, so the key is any lower-case tag.
         !/^[a-z][a-z0-9-]*$/.test(r.key ?? '') ||
         !(Number.isInteger(r.count) && r.count > 0) ||
         !r.why
@@ -6527,7 +6467,6 @@ function selfTest() {
     []
   );
 
-  // --- the branch rule: must hit ---
   check(
     'the filter toggle\'s old shape: its only words are its badge\'s, inside an @if with no @else',
     scanUnnamedControls(
@@ -6826,7 +6765,6 @@ function selfTest() {
     ['2 button', '5 button']
   );
 
-  // --- the branch rule: must not hit (the load-bearing half) ---
   check(
     'an @if…@else with words in both, the transaction list\'s select toggle',
     unnamedTags(
@@ -7098,11 +7036,8 @@ function selfTest() {
     [[true], [true], [false], [false]]
   );
 
-  // --- the per-item rule across templates: a component another stamps per item ---
   const EDIT = '<button mat-icon-button [attr.aria-label]="\'common.edit\' | translate">x</button>';
   const REFRESH = '<button mat-icon-button [attr.aria-label]="\'ai.refresh\' | translate">x</button>';
-  // The dashboard's shape: one @for over the arranged cards, an @switch on
-  // the card itself, and each @case stamping its own card component.
   const arranged = (insights, chart) =>
     `@for (card of arrangedCards(); track card) {\n  @switch (card) {\n` +
     `    @case ('insights') {\n      <app-summary>${insights}</app-summary>\n    }\n` +
@@ -7111,7 +7046,6 @@ function selfTest() {
     ['summary', 'app-summary', `<mat-card>\n  ${REFRESH}\n  <ng-content />\n</mat-card>`],
     ['chart', 'app-chart', '<mat-card><ng-content /></mat-card>'],
   ];
-  // The goal card's shape: its Edit sits in no repeat of its own template.
   const GOAL_CARD = `<mat-card>\n  <div class="goal-actions">\n    ${EDIT}\n  </div>\n</mat-card>`;
 
   check(
@@ -7120,8 +7054,6 @@ function selfTest() {
     [[], [3]]
   );
 
-  // The run's own path: the verdict across templates and each template's scan
-  // with it, both through scanItemlessAcross.
   const itemlessSites = (templates) =>
     scanItemlessAcross(templates.map(([key, selector, source]) => ({ key, selector, source, offset: 0 }))).hits.map(
       (hit) => hit.site
@@ -7262,7 +7194,6 @@ function selfTest() {
     [[], [], []]
   );
 
-  // --- the per-item rule across templates: what a held-apart case reaches through what it stamps ---
   const RETRY = '<button mat-icon-button [attr.aria-label]="\'common.retry\' | translate">x</button>';
   check(
     'a component every case reaches only through the card it stamps still repeats',
@@ -7315,8 +7246,6 @@ function selfTest() {
     ),
     ['tree']
   );
-  // A stamps B and B stamps A: each case reaches both, and through A the
-  // Retry that X holds, whichever case the switch reads first.
   const stampEachOther = [
     ['a', 'app-a', '<div><app-b /><app-x /></div>'],
     ['b', 'app-b', '@if (open) {<app-a />}'],
@@ -7387,7 +7316,6 @@ function selfTest() {
     [[], []]
   );
 
-  // --- the per-item rule, a control's own text: must hit ---
   check(
     'a repeated button named by one bare visible key is reported at its opening tag, the import history\'s View',
     scanItemlessLabels(
@@ -7602,8 +7530,6 @@ function selfTest() {
     ]),
     ['a:2', 'b:2']
   );
-  // A ternary holding the key a plain control in another case is named by:
-  // both cards read the key's words, one of them in one of two states.
   const RETRY_OR_LABEL = "<button [attr.aria-label]=\"(failed ? 'common.retry' : 'common.refresh') | translate\">x</button>";
   const RETRY_OR_TEXT = "<button mat-button>{{ (failed ? 'common.retry' : 'common.refresh') | translate }}</button>";
   check(
@@ -7632,7 +7558,6 @@ function selfTest() {
     ]
   );
 
-  // --- the per-item rule, a control's own text: must not hit (the load-bearing half) ---
   check(
     'a key whose slot is a count passes, in its text or its label, by design: what fills a slot is the component spec\'s to read',
     [
@@ -7765,7 +7690,6 @@ function selfTest() {
     []
   );
 
-  // --- the per-item rule, a control's own text: guards ---
   check(
     'an <img> with an empty alt, a hidden <img> or component, and an icon add nothing beside a bare key',
     [
@@ -7795,8 +7719,6 @@ function selfTest() {
     scanItemlessLabels(MENU_OF("<button mat-menu-item [attr.aria-label]=\"'common.edit' | translate\">x</button>")),
     [{ line: 4, tag: 'button', key: 'common.edit', via: 'label' }]
   );
-  // A menu rendered once whose items a repeat inside it stamps: every copy
-  // sits in the one panel the trigger opens.
   const MENU_REPEATING = (inside) =>
     "<button [matMenuTriggerFor]=\"m\" [attr.aria-label]=\"'account.switchAccount' | translate\">x</button>\n" +
     `<mat-menu #m="matMenu">\n  @for (a of accounts(); track a.id) {\n    ${inside}\n  }\n</mat-menu>`;
@@ -7849,7 +7771,6 @@ function selfTest() {
     [true, true]
   );
 
-  // --- the sibling rule: the arm ancestry walkTemplate hands its visit ---
   const armsBy = (source, options = {}) => {
     const seen = {};
     walkTemplate(source, ({ name, arms }) => (seen[name] = arms), options);
@@ -7928,7 +7849,6 @@ function selfTest() {
     [[STEPPED, '<mat-step>'], [TABBED, '<mat-tab>']].map(([source, tag]) => [[], [], [[0, source.indexOf(tag)]], [[0, source.lastIndexOf(tag)]]])
   );
 
-  // --- the sibling rule: must hit ---
   const siblingLines = (source, componentRepeated = false) =>
     scanSiblingLabels(source, componentRepeated).map((hit) => hit.line);
   const SIBLING = (key) => `<button mat-icon-button [attr.aria-label]="'${key}' | translate">x</button>`;
@@ -8023,7 +7943,6 @@ function selfTest() {
     siblingLines(`<button aria-label="{{ 'common.close' | translate }}">x</button>\n${SIBLING('common.close')}`),
     [1, 2]
   );
-  // The filters' From and To fields, each with its calendar's toggle.
   const CALENDAR = (field, label) =>
     `<mat-form-field>\n  <input matInput [matDatepicker]="${field}Picker">\n` +
     `  <mat-datepicker-toggle\n    matIconSuffix\n    [for]="${field}Picker"\n    [aria-label]="${label}"\n  />\n` +
@@ -8313,7 +8232,6 @@ function selfTest() {
     ]
   );
 
-  // --- the sibling rule: must not hit ---
   check(
     'the two arms of one @if…@else',
     siblingLines(`@if (open()) {\n  ${SIBLING('common.close')}\n} @else {\n  ${SIBLING('common.close')}\n}`),
@@ -8614,9 +8532,6 @@ function selfTest() {
     ]
   );
 
-  // --- the sibling rule: the run's path ---
-  // The run reads every template with the sixth rule's verdict first and hands
-  // each template its share of it (scanItemlessAcross, scanSiblingsAcross).
   const siblingsAcross = (templates) => {
     const { hits, keys, apart } = scanItemlessAcross(templates);
     return {
@@ -8624,7 +8539,6 @@ function selfTest() {
       itemless: hits.map((hit) => hit.site),
     };
   };
-  // Two controls under one key, each in an @if of its own: lines 2 and 5.
   const TWO_APART = `@if (a()) {\n  ${SIBLING('common.close')}\n}\n@if (b()) {\n  ${SIBLING('common.close')}\n}`;
   check(
     'a component another template stamps per item leaves its controls to the per-item rule, and one stamped once does not, through the run\'s path',
@@ -8898,7 +8812,6 @@ function selfTest() {
     []
   );
 
-  // --- the sibling rule: its hint ---
   const AI_PAGE_TEMPLATE = join(SOURCE_DIR, 'features/settings/ai-settings-page/ai-settings-page.component.html');
   check(
     'the sibling hint\'s model is a binding the AI page carries; if it left the AI page, update SIBLING_MODEL',
@@ -8921,7 +8834,6 @@ function selfTest() {
     [true, true]
   );
 
-  // --- the group rule: must hit ---
   const groupTags = (source) => scanUnnamedGroups(source).map((hit) => `${hit.line} ${hit.tag}`);
   check(
     'a single-choice toggle group with no name, its tag over several lines',
@@ -9002,7 +8914,6 @@ function selfTest() {
     [['3 role unnamed'], ['3 role unnamed']]
   );
 
-  // --- the group rule: must not hit ---
   check(
     'a group named in any spelling, each landing on the host the role is on',
     groupTags(
@@ -9073,7 +8984,6 @@ function selfTest() {
   );
   check('a commented-out group is no group', groupTags('<!-- <mat-button-toggle-group></mat-button-toggle-group> -->'), []);
 
-  // --- the group rule: its hint ---
   const CATEGORY_MANAGER_TEMPLATE = join(SOURCE_DIR, 'features/settings/category-manager/category-manager.component.html');
   check(
     'the group hint\'s model is a binding the category manager carries; if it left the category manager, update GROUP_MODEL',

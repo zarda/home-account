@@ -1,28 +1,3 @@
-// Sweep the app for content that is clipped, covered, or pushed out of reach,
-// and report PASS/FAIL per page per viewport.
-//
-// The failure this hunts is not "looks cramped" — it is "the user cannot get
-// to it". Three geometries say that, and each is checked separately:
-//
-//   1. An element sticks out of a clipping ancestor that does NOT scroll on
-//      that axis. Sticking out of a scroller is fine; the user scrolls. Being
-//      cut off by `overflow: hidden` is not — the pixels are simply gone.
-//   2. A clipper's scrollWidth exceeds its clientWidth while overflow-x is
-//      hidden. Same thing seen from the container's side, and it catches the
-//      case where the overflowing child is not one of the watched selectors.
-//   3. An element's own scrollHeight exceeds its clientHeight — text that
-//      wrapped onto a line the box then cut off.
-//
-// Two passes that a normal screenshot run cannot do:
-//   - `ja`, because a longer translation is what turns a comfortable row into
-//     a clipped one, and it is the case nobody looks at by hand.
-//   - Faked safe-area insets. The shell reads var(--safe-*) and never env(),
-//     so overriding those four variables reproduces iPhone-landscape geometry
-//     in headless Chromium. env() cannot be faked, which is why the tokens
-//     exist in that form at all.
-//
-// Needs the Firebase emulators running and `npx ng serve --configuration
-// emulators` on :4200 (see README.md). Usage: node capture-overflow.mjs <label>
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -169,8 +144,6 @@ async function measure(page, watch) {
     const scrolls = (v) => v === 'auto' || v === 'scroll';
     const clips = (v) => v === 'hidden' || v === 'clip';
 
-    // The nearest ancestor that does not let content paint outside it. This is
-    // what decides whether "outside the box" means "scroll to it" or "gone".
     function clipper(el) {
       for (let p = el.parentElement; p; p = p.parentElement) {
         const cs = getComputedStyle(p);
@@ -186,10 +159,6 @@ async function measure(page, watch) {
       const els = [...document.querySelectorAll(sel)];
       let visible = 0;
       for (const el of els.slice(0, 12)) {
-        // Not rendered at all is not the same as clipped. The bottom nav is
-        // display: none above the mobile breakpoint, so its labels are in the
-        // DOM with a 0x0 rect on every desktop width — reporting those as
-        // collapsed buries the real findings under a few hundred of them.
         const shown = typeof el.checkVisibility === 'function'
           ? el.checkVisibility()
           : !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
@@ -199,7 +168,6 @@ async function measure(page, watch) {
         const r = el.getBoundingClientRect();
         const label = `${what} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
 
-        // A box collapsed to nothing is hidden just as surely as a clipped one.
         if (r.width < 1 || r.height < 1) {
           findings.push({ what, label, kind: 'collapsed', detail: `${Math.round(r.width)}x${Math.round(r.height)}` });
           continue;
@@ -208,7 +176,6 @@ async function measure(page, watch) {
         const c = clipper(el);
         if (c) {
           const cr = c.el.getBoundingClientRect();
-          // Out of the box on an axis that cannot be scrolled = unreachable.
           if (clips(c.cs.overflowX) && (r.right > cr.right + 1 || r.left < cr.left - 1)) {
             findings.push({
               what, label, kind: 'clipped-x',
@@ -221,8 +188,6 @@ async function measure(page, watch) {
               detail: `${Math.round(r.top)}..${Math.round(r.bottom)} outside ${Math.round(cr.top)}..${Math.round(cr.bottom)} of ${c.el.className || c.el.tagName}`,
             });
           }
-          // The container's own view of the same problem — catches an
-          // overflowing child that is not itself on the watch list.
           if (clips(c.cs.overflowX) && c.el.scrollWidth > c.el.clientWidth + 1) {
             findings.push({
               what, label, kind: 'unscrollable-overflow',
@@ -234,12 +199,9 @@ async function measure(page, watch) {
           }
         }
 
-        // Text that wrapped onto a line its own box then cut off.
         if (el.scrollHeight > el.clientHeight + 1 && clips(getComputedStyle(el).overflowY)) {
           findings.push({ what, label, kind: 'clipped-wrap', detail: `scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}` });
         }
-        // Any element pushed past the right edge of the window is off-screen
-        // regardless of what its ancestors allow.
         if (r.right > window.innerWidth + 1 || r.left < -1) {
           findings.push({ what, label, kind: 'off-viewport', detail: `${Math.round(r.left)}..${Math.round(r.right)} vs 0..${window.innerWidth}` });
         }
@@ -247,7 +209,6 @@ async function measure(page, watch) {
       seen[what] = visible;
     }
 
-    // The page itself must never scroll sideways.
     const doc = document.documentElement;
     if (doc.scrollWidth > doc.clientWidth + 1) {
       findings.push({ what: 'document', label: 'page', kind: 'page-scrolls-x', detail: `${doc.scrollWidth} > ${doc.clientWidth}` });
@@ -285,13 +246,13 @@ async function sweep(passName, { lang = 'en', safeArea = false } = {}) {
   await ctx.addInitScript((rec) => {
     const open = indexedDB.open('firebaseLocalStorageDb', 1);
     open.onupgradeneeded = () => {
-      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { /* exists */ }
+      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { }
     };
     open.onsuccess = () => {
       try {
         const tx = open.result.transaction('firebaseLocalStorage', 'readwrite');
         tx.objectStore('firebaseLocalStorage').put({ fbase_key: 'firebase:authUser:demo-api-key:[DEFAULT]', value: rec });
-      } catch { /* ignore */ }
+      } catch { }
     };
   }, authRecord);
 
@@ -318,7 +279,6 @@ async function sweep(passName, { lang = 'en', safeArea = false } = {}) {
         }
         results.push({ cell, findings, ok: findings.length === 0 });
 
-        // Shoot the two ends of the range; those are the ones worth an eye.
         if (findings.length && (w === WIDTHS[0] || w === 768)) {
           await page.screenshot({ path: `${OUT}ovf-${passName}-${name}-w${w}-${LABEL}.png`, fullPage: false });
         }

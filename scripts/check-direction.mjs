@@ -198,8 +198,6 @@ const EQUIVALENTS = [
   [/^float\s*:\s*left/, 'float: inline-start'],
   [/^float\s*:\s*right/, 'float: inline-end'],
   [/^translateX\(/, 'an inset-inline offset, or a mirrored variant behind [dir="rtl"]'],
-  // `!?` so the important-prefixed forms the first utility pattern now
-  // matches still resolve to a suggestion rather than printing none.
   [/^!?-?ml-/, 'ms-*'],
   [/^!?-?mr-/, 'me-*'],
   [/^!?-?pl-/, 'ps-*'],
@@ -252,7 +250,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
 export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -350,7 +348,7 @@ export function markerRanges(raw, masked) {
         else if (c === '}') depth -= 1;
       }
       if (opened && depth <= 0) { end = j; break; }
-      if (!opened && depth < 0) break; // the enclosing block closed first
+      if (!opened && depth < 0) break;
     }
     ranges.push([i + 1, end + 1]);
   }
@@ -527,7 +525,6 @@ function selfTest() {
   const scssHits = (source) => scanScss(source).map((hit) => hit.match);
   const htmlHits = (source) => scanHtml(source).map((hit) => hit.match);
 
-  // --- must hit -----------------------------------------------------------
   check('a physical offset', scssHits('.a { left: 0; }'), ['left:']);
   check('the other physical offset', scssHits('.a { right: 4px; }'), ['right:']);
   check('a physical margin', scssHits('.a { margin-left: 8px; }'), ['margin-left:']);
@@ -543,8 +540,6 @@ function selfTest() {
   check('utilities inside @apply', scssHits('.a { @apply ml-2 text-right; }'), ['ml-2', 'text-right']);
   check('a physical margin utility', htmlHits('<div class="ml-2"></div>'), ['ml-2']);
   check('a negative physical margin utility', htmlHits('<div class="-mr-1"></div>'), ['-mr-1']);
-  // The important prefix is the house spelling for overriding Material, and
-  // `!-mr-2` is literally the form the conversion slice had to fix.
   check('an important-prefixed physical margin utility', htmlHits('<div class="!mr-2"></div>'), [
     '!mr-2',
   ]);
@@ -565,15 +560,12 @@ function selfTest() {
   ]);
   check('a physical border-side utility', htmlHits('<div class="border-r-2"></div>'), ['border-r-']);
 
-  // --- must not hit -------------------------------------------------------
   check('border-radius is not border-r', htmlHits('<div class="border-radius"></div>'), []);
   check('border-radius the declaration', scssHits('.a { border-radius: 8px; }'), []);
   check('rounded-lg is not rounded-l', htmlHits('<div class="rounded-lg rounded-full"></div>'), []);
   check('flex-start is not a side', scssHits('.a { align-items: flex-start; }'), []);
   check('flex-end is not a side', scssHits('.a { justify-content: flex-end; }'), []);
   check('the logical margin utilities', htmlHits('<div class="me-2 ms-2 ps-5 pe-3"></div>'), []);
-  // The converted spelling, important prefix and all: matching `!` must not
-  // drag `me`/`ms` into the alternation.
   check('the important-prefixed logical margin utility', htmlHits('<div class="!-me-2"></div>'), []);
   check('the important-prefixed logical utilities', htmlHits('<div class="!ms-2 !pe-3"></div>'), []);
   check('the logical margin utilities inside @apply', scssHits('.a { @apply ms-2 me-4; }'), []);
@@ -587,13 +579,10 @@ function selfTest() {
   check('prose in a block comment', scssHits('/* was margin-left: 8px before the sweep */\n.a { color: red; }'), []);
   check('prose in a line comment', scssHits('// text-align: right lived here\n.a { color: red; }'), []);
   check('prose in a template comment', htmlHits('<!-- the old markup used ml-2 -->\n<div></div>'), []);
-  // The `//` in an href is not a line comment: the template masker blanks
-  // `<!-- -->` and nothing else, so the rest of the line is still scanned.
   check('a url does not blank the rest of the line', htmlHits('<a href="https://x/y" class="ml-2">x</a>'), [
     'ml-2',
   ]);
 
-  // --- exemptions ---------------------------------------------------------
   check('a safe-area inset', scssHits('.a { padding-left: env(safe-area-inset-left); }'), []);
   check('a safe-area variable', scssHits('.a { left: var(--safe-left); }'), []);
   check(
@@ -632,7 +621,6 @@ function selfTest() {
     [[1, 5]]
   );
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanScss('\n\n.a { margin-left: 0; }')[0].line, 3);
   check('names the logical replacement', logicalEquivalent('margin-left:'), 'margin-inline-start');
   check('border-left resolves before border-l', logicalEquivalent('border-left:'), 'border-inline-start');

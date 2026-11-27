@@ -1,7 +1,4 @@
 #!/bin/bash
-# Patches @capacitor-firebase/authentication to remove Facebook SDK dependency
-# Only Google Sign-In is needed for this project
-# Uses portable sed (no -i) so it works on both macOS (BSD sed) and Linux (GNU sed).
 
 PACKAGE_SWIFT="node_modules/@capacitor-firebase/authentication/Package.swift"
 

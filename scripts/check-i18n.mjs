@@ -492,8 +492,6 @@ export function maskTemplateNoise(source) {
     }
   };
 
-  // `@if (…) {`, `@for (… ; track …) {`, `@else if (…) {`, `@empty {` — all
-  // of which stand in text position and read as two English words.
   blankEvery(/@[A-Za-z]+[^{}]*\{/g);
   blankEvery(/&[A-Za-z#0-9]+;/g);
 
@@ -685,7 +683,7 @@ export function lexTs(source) {
     i += 1;
     while (i < source.length) {
       const c = source[i];
-      if (c === '\n') { i = start + 1; return; } // a division after all
+      if (c === '\n') { i = start + 1; return; }
       if (c === '\\') { i += 2; continue; }
       if (c === '[') inClass = true;
       else if (c === ']') inClass = false;
@@ -698,7 +696,6 @@ export function lexTs(source) {
     }
   };
 
-  // Declarations, not arrows: a template's `${…}` is code, and code holds templates.
   function readTemplate(record) {
     const start = i + 1;
     const runs = [];
@@ -709,7 +706,6 @@ export function lexTs(source) {
       if (source[i] === '$' && source[i + 1] === '{') {
         runs.push([runStart, i]);
         i += 2;
-        // check-colors passes `false` here: see the doc comment for why this copy records.
         readCode(true, record);
         runStart = i;
         continue;
@@ -848,7 +844,7 @@ export const STORED_FALLBACKS = [
  * (offsets kept, so the line is real); a literal both paths see is one hit.
  */
 export function findEnglishFallbacks(source, kind) {
-  const words = new Map(); // the word's offset -> the word
+  const words = new Map();
   const markup = maskHtmlComments(kind === 'html' ? source : inlineTemplatesOnly(source));
   QUOTED_FALLBACK.lastIndex = 0;
   let match;
@@ -961,7 +957,6 @@ export function findRawDescriptionSlots(source, kind) {
   for (const pipe of markup.matchAll(PIPE_PARAMS)) raw(slotsAt(markup, pipe.index + pipe[0].length - 1));
   for (const text of kind === 'html' ? [markup] : [markup, lexTs(source).masked]) {
     for (const { index, comma } of tCalls(text)) {
-      // A call inside an inline template is read once, from the markup.
       if (text !== markup && inline[index] !== ' ') continue;
       const object = comma < 0 ? null : /^\s*\{/.exec(text.slice(comma + 1));
       if (object !== null) raw(slotsAt(text, comma + object[0].length));
@@ -1068,10 +1063,8 @@ export function findSentenceStopJoins(source) {
   const { masked, strings, templates } = lexTs(source);
   const isStop = ([start, end]) =>
     SENTENCE_STOP.test(STOP_ESCAPES.reduce((text, [escape, as]) => text.replace(escape, as), source.slice(start, end)));
-  // A window wide enough for a line break and a comment between a literal and its `+`.
   const before = index => masked.slice(Math.max(0, index - 200), index);
   const after = index => masked.slice(index, index + 200);
-  // A literal opens one character before its text and closes at its end.
   const runInto = ([start, end]) => ({
     lead: PLUS_BEFORE.test(before(start - 1)),
     next: PLUS_AFTER.test(after(end + 1)),
@@ -1409,7 +1402,7 @@ function lexSwift(source) {
   const blank = (from, to) => {
     for (let k = from; k < to; k += 1) if (masked[k] !== '\n') masked[k] = ' ';
   };
-  const literals = new Map(); // opening offset -> { from, to, hashes }, the content between the delimiters
+  const literals = new Map();
   const OPEN = /(#*)("""|")/y;
   const stack = [];
   let i = 0;
@@ -1599,7 +1592,6 @@ function run() {
         seen.add(`${relative('.', file)}:${lineIndex + 1}`);
         referenced.set(match[1], seen);
       }
-      // Count `| translate` occurrences that no literal-key match accounts for.
       const pipes = line.match(DYNAMIC_PIPE)?.length ?? 0;
       if (pipes > 0) {
         const literals = line.match(PIPE_KEY)?.length ?? 0;
@@ -1616,9 +1608,6 @@ function run() {
       }
     }
 
-    // A `.ts` file is read for its inline `template:` literals only —
-    // everything else is blanked, so the same scanners run over both kinds
-    // of template and report the file's real line either way.
     const markup = file.endsWith('.html') ? text : inlineTemplatesOnly(text);
     if (markup.trim() !== '') {
       templatesScanned += 1;
@@ -1952,10 +1941,8 @@ function selfTest() {
   PIPE_KEY.lastIndex = 0;
   check('reads a pipe key', PIPE_KEY.exec(`{{ 'common.save' | translate }}`)?.[1], 'common.save');
 
-  // --- the text-node scan -------------------------------------------------
   const english = source => findVisibleEnglish(source).map(node => node.text);
 
-  // must hit
   check('a bare sentence in an element', english('<p>Save your changes</p>'), ['Save your changes']);
   check('two words are enough', english('<span>Add more</span>'), ['Add more']);
   check(
@@ -1977,9 +1964,6 @@ function selfTest() {
     ['Save your changes']
   );
 
-  // must not hit — the load-bearing half. Every shape below is correct code
-  // that appears in this tree, and a rule that fired on any of them would be
-  // turned off rather than obeyed.
   check('a translated node', english(`<p>{{ 'common.save' | translate }}</p>`), []);
   check('a Material ligature', english('<mat-icon>arrow_drop_down</mat-icon>'), []);
   check('a ligature with attributes on the tag', english('<mat-icon class="x" [inline]="true">error_outline</mat-icon>'), []);
@@ -1991,9 +1975,6 @@ function selfTest() {
   check('two entities in a row', english('<p>&nbsp;&mdash;&nbsp;</p>'), []);
   check('a single word', english('<span>Beta</span>'), []);
   check('a unit beside a number', english('<span>10 MB</span>'), []);
-  // An attribute value routinely holds a `>`; stopping the tag at the first
-  // one spills the rest of the attribute into text position, which is how
-  // half a dozen templates read as English on the first draft of this rule.
   check(
     'a comparison inside an attribute value',
     english('<span [class.up]="row.change >= 0" [title]="label()">{{ row.name }}</span>'),
@@ -2009,7 +1990,6 @@ function selfTest() {
   check('code outside an inline template is not markup', english(inlineTemplatesOnly("const message = 'Save your changes';")), []);
   check('an href is not a line comment', english('<a href="https://x/y">{{ x() }}</a>'), []);
 
-  // reporting
   check('a text node reports its own line', findVisibleEnglish('<div>\n  <p>{{ x() }}</p>\n  <p>Save your changes</p>\n</div>')[0].line, 3);
   check(
     'every proper-noun row names a file, a text and a reason',
@@ -2017,10 +1997,8 @@ function selfTest() {
     true
   );
 
-  // --- the comma-join check -----------------------------------------------
   const joins = source => findCommaJoins(source).map(join => join.line);
 
-  // must hit
   check('a translated fragment, a comma and a value', joins(`{{ 'x' | translate }}, {{ y }}`), [1]);
   check('the same with the ideographic comma', joins(`{{ 'x' | translate }}、{{ y }}`), [1]);
   check('no space after the comma', joins(`{{ 'x' | translate }},{{ y }}`), [1]);
@@ -2044,8 +2022,6 @@ function selfTest() {
     [1]
   );
 
-  // must not hit — a colon is accepted by decision (ja and tc write `label: value`),
-  // and each of the others is a shape this tree writes legitimately.
   check('a colon before a value', joins(`{{ 'x' | translate }}: {{ y }}`), []);
   check(
     'a comma inside the parameters of a translated fragment',
@@ -2058,10 +2034,8 @@ function selfTest() {
   check('a comma that ends the element', joins(`<b>{{ 'x' | translate }},</b> {{ y }}`), []);
   check('a commented-out join', joins(`<!-- {{ 'x' | translate }}, {{ y }} -->`), []);
 
-  // --- the sentence-join check ----------------------------------------------
   const stops = source => findSentenceStopJoins(source).map(join => join.line);
 
-  // must hit
   check('a template joining two parts with a Latin stop and a space', stops('const s = `${lead}. ${next}`;'), [1]);
   check('a template joining two parts with the ideographic stop', stops('const s = `${lead}。${next}`;'), [1]);
   check('the ideographic stop with a space after it', stops('const s = `${lead}。 ${next}`;'), [1]);
@@ -2093,10 +2067,6 @@ function selfTest() {
     [1]
   );
 
-  // must not hit — joinSentences joins through the catalog, and each of the
-  // others is a shape this tree writes legitimately. A Latin stop with no space
-  // after it is a decimal point, a path, a version or an extension, never a
-  // sentence's end.
   check(
     "joinSentences' own body",
     stops(
@@ -2132,17 +2102,14 @@ function selfTest() {
     []
   );
 
-  // reporting
   check(
     'a join reports its line and the trimmed text of that line',
     findSentenceStopJoins("const a = 1;\n    return `${lead}. ${next}`;\n"),
     [{ line: 2, text: 'return `${lead}. ${next}`;' }]
   );
 
-  // --- the fallback scan --------------------------------------------------
   const fallbacks = (source, kind = 'ts') => findEnglishFallbacks(source, kind).map(hit => hit.word);
 
-  // must hit
   check('a ternary that falls back to the word', fallbacks("return name ? t(name) : 'Unknown';"), ['Unknown']);
   check('an || fallback on a property', fallbacks("name: c?.name || 'Unknown',"), ['Unknown']);
   check('a double-quoted ?? fallback', fallbacks('?? "Other"'), ['Other']);
@@ -2159,7 +2126,6 @@ function selfTest() {
   );
   check('a division beside a hit is not a regex', fallbacks("const r = total / count; const s = 'Unknown';"), ['Unknown']);
   check('a template that falls back to the word', fallbacks("{{ n || 'Unknown' }}", 'html'), ['Unknown']);
-  // `User` is the third word: the name a missing display name fell back to (#500).
   check('a ?? fallback on a sign-in name', fallbacks("displayName: firebaseUser.displayName ?? 'User',"), ['User']);
   check('an || fallback on a first name', fallbacks("return user?.displayName?.split(' ')[0] || 'User';"), ['User']);
   check(
@@ -2169,7 +2135,6 @@ function selfTest() {
   );
   check('a template that falls back to the name', fallbacks("{{ displayName() || 'User' }}", 'html'), ['User']);
 
-  // must not hit
   check('a sentence that starts with the word', fallbacks("message: 'Unknown error',"), []);
   check('a key that ends in the word', fallbacks("t('settings.platformUnknown')"), []);
   check('another key that ends in the word', fallbacks("t('import.matchUnknown')"), []);
@@ -2177,8 +2142,6 @@ function selfTest() {
   check('the word in a block comment', fallbacks('/** a deliberate "Other" */'), []);
   check('the word inside an identifier', fallbacks('if (isUnknownKind()) return;'), []);
   check('the catalog key itself', fallbacks("t('common.unknownCategory')"), []);
-  // The apostrophe matters: a lexer that missed the regex would open a string
-  // at its quote, close it there, and read the comment's "Other" as code.
   check('a quote-bearing regex before a commented word', fallbacks(`const quote = /['"]/; // the model's "Other"`), []);
   check(
     'prompt prose inside a template literal',
@@ -2191,7 +2154,6 @@ function selfTest() {
     []
   );
   check('the word in a template comment', fallbacks("<!-- {{ n || 'Unknown' }} -->", 'html'), []);
-  // The name word is case-sensitive: a chat message's role is not a name.
   check('a chat role, lowercase', fallbacks("messages: [{ role: 'user', content }],"), []);
   check('a sentence that starts with the name word', fallbacks("message: 'User cancelled the sign-in',"), []);
   check('a key that ends in the name word', fallbacks("t('settings.signedInUser')"), []);
@@ -2199,14 +2161,12 @@ function selfTest() {
   check('the name word in a doc comment', fallbacks('/** A stored "User" is a name, as any other. */'), []);
   check('a quoted lowercase word in a template', fallbacks(`<span [attr.data-role]="'user'"></span>`, 'html'), []);
 
-  // reporting
   check(
     'a hit reports its line and the trimmed text of that line',
     findEnglishFallbacks("const a = 1;\n    label = name || 'Other';\n", 'ts'),
     [{ line: 2, word: 'Other', text: "label = name || 'Other';" }]
   );
 
-  // the tables
   const LINE = "label = name || 'Unknown';";
   const fixtureRow = (text, count, file = 'src/app/x.ts') => ({
     file,
@@ -2254,7 +2214,6 @@ function selfTest() {
   const pairs = liveRows.map(row => `${row.file}\n${row.text.trim()}`);
   check('no two fallback rows share a file and a text', new Set(pairs).size, pairs.length);
 
-  // scan 6: the .strings parser
   const strings = source => {
     const { entries, error } = parseStrings(source);
     return error ? { error: error.line } : Object.fromEntries(entries);
@@ -2285,7 +2244,6 @@ function selfTest() {
   );
   check('an escape the parser does not read fails', strings(String.raw`"a.b" = "\q";`), { error: 1 });
 
-  // scan 6: the tables set against the catalogs
   const CATALOGS = {
     en: { app: { title: 'Home Account', loading: 'Loading...' }, n: { one: '{{n}} row', other: '{{n}} rows' } },
     ja: { app: { title: '家計簿', loading: '読み込み中...' }, n: '{{n}} 件' },
@@ -2349,7 +2307,6 @@ function selfTest() {
   );
   check('the live map mirrors every catalog once', Object.values(NATIVE_TABLES).sort(), [...LOCALES].sort());
 
-  // scan 6: the tables wired into the widget target
   const pbxproj = ({ regions = 'en, Base, ja, "zh-Hant",', phase = 'F1,', children = 'E1, E2, E3,' } = {}) => `// !$*UTF8*$!
 {
 	objects = {
@@ -2375,7 +2332,6 @@ function selfTest() {
   check('a language the variant group lacks', wiring(pbxproj({ children: 'E1, E3,' })), ['table ja']);
   check('a region the project does not know', wiring(pbxproj({ regions: 'en, Base, ja,' })), ['region zh-Hant']);
 
-  // scan 6: display literals in the widget's Swift
   const swift = (source, keys = ['app.title']) =>
     findSwiftDisplayLiterals(source, new Set(keys)).map(hit => `${hit.line} ${hit.reason}`);
   check('a gallery name written in English', swift('.configurationDisplayName("Home Account")'), ['1 not a key']);
@@ -2406,7 +2362,6 @@ function selfTest() {
   check('a head in a nested block comment', swift('/* outer /* Text("x") */ Text("y") */'), []);
   check('an image or symbol name', swift('Image("logo")\nImage(systemName: "lock.fill")'), []);
 
-  // --- a translated slot filled with a raw description ---
   const rawSlots = (source, kind = 'html') => findRawDescriptionSlots(source, kind).map(hit => hit.line);
   check(
     "a pipe's slot, the household overview's count-toward button",

@@ -47,7 +47,6 @@ export function composeFeedbackEmail(input: FeedbackMailInput): ComposedMail {
       ? `${message.slice(0, MAX_RENDERED_MESSAGE_LENGTH)}\n[truncated: ${message.length} characters stored]`
       : message;
 
-  // The id makes an at-least-once duplicate recognisable in the inbox.
   const subject = `[home-account] feedback: ${subjectSafe(input.category)} (${input.feedbackId})`;
 
   const text = [

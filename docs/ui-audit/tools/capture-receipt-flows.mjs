@@ -1,11 +1,3 @@
-// Focused capture: receipt multi-snap entry points and dialog states.
-// Desktop (1440×900), mobile (390×844 with an iPhone user agent — the
-// transactions header menu and form gates are UA-based, so a viewport
-// alone would render the desktop experience), and a ja-locale spot shot.
-// Never clicks "Process": no AI provider exists in this environment.
-//
-// Prereqs (see README.md): emulators running, `npx ng serve --configuration
-// emulators` on :4200, deps installed here.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -110,13 +102,13 @@ async function prepContext(ctx) {
   await ctx.addInitScript((rec) => {
     const open = indexedDB.open('firebaseLocalStorageDb', 1);
     open.onupgradeneeded = () => {
-      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { /* exists */ }
+      try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { }
     };
     open.onsuccess = () => {
       try {
         const tx = open.result.transaction('firebaseLocalStorage', 'readwrite');
         tx.objectStore('firebaseLocalStorage').put({ fbase_key: `firebase:authUser:demo-api-key:[DEFAULT]`, value: rec });
-      } catch { /* ignore */ }
+      } catch { }
     };
   }, authRecord);
 }
@@ -131,7 +123,6 @@ async function shot(page, name) {
   console.log('shot', name);
 }
 
-// ---- Desktop 1440×900 ----
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
   await prepContext(ctx);
@@ -153,7 +144,6 @@ async function shot(page, name) {
   await page.waitForTimeout(800);
   await shot(page, 'desktop-camera-dialog-empty');
 
-  // Two photos through the library input: thumbnails, reorder, process-all
   await page.locator('input[type="file"][multiple]').first().setInputFiles([
     { name: 'receipt-top.jpg', mimeType: 'image/jpeg', buffer: TINY_JPEG },
     { name: 'receipt-bottom.jpg', mimeType: 'image/jpeg', buffer: TINY_JPEG },
@@ -164,7 +154,6 @@ async function shot(page, name) {
   await ctx.close();
 }
 
-// ---- Mobile 390×844 (iPhone UA) ----
 {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -194,7 +183,6 @@ async function shot(page, name) {
   await ctx.close();
 }
 
-// ---- ja locale spot: FAB menu ----
 {
   await setPref('preferences.language', 'ja');
   const ctx = await browser.newContext({

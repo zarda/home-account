@@ -602,7 +602,6 @@ function selfTest() {
     });
   };
 
-  // --- the arithmetic, against WCAG's own worked values --------------------
   check('black on white is 21:1', contrastRatio('#000000', '#ffffff'), 21);
   check('white on white is 1:1', contrastRatio('#ffffff', '#ffffff'), 1);
   check('the ratio is symmetric', contrastRatio('#ffffff', '#767676'), contrastRatio('#767676', '#ffffff'));
@@ -612,11 +611,6 @@ function selfTest() {
   check('a value that is not a hex colour reads null', contrastRatio('rgba(0,0,0,0.5)', '#ffffff'), null);
   check('a missing value reads null', contrastRatio(null, '#ffffff'), null);
 
-  // --- the parser ----------------------------------------------------------
-  // The trap this exists for: styles.scss declares `.dark-theme { color-scheme:
-  // dark; }` near the top and the real token block two hundred lines later.
-  // Taking the first match scores the dark modes with the light palette and
-  // reports every dark pair as passing.
   const twoBlocks =
     '.dark-theme {\n  color-scheme: dark;\n}\n\n' +
     'body { color: red; }\n\n' +
@@ -639,7 +633,6 @@ function selfTest() {
   check('a selector that is a prefix of another is not matched', declarations('.ab {\n  --x: #111;\n}\n', '.a'), {});
   check('a missing selector reads empty', declarations('.b { --x: #111; }', '.a'), {});
 
-  // --- resolution ----------------------------------------------------------
   check('a later layer overrides an earlier one', resolve('--x', [{ '--x': '#111' }, { '--x': '#222' }]), '#222');
   check('a layer that does not declare it leaves the earlier value', resolve('--x', [{ '--x': '#111' }, { '--y': '#222' }]), '#111');
   check('var() indirection is followed', resolve('--a', [{ '--a': 'var(--b)', '--b': '#333' }]), '#333');
@@ -647,10 +640,6 @@ function selfTest() {
   check('an undeclared token reads null', resolve('--nope', [{ '--x': '#111' }]), null);
   check('a var() cycle gives up rather than hanging', resolve('--a', [{ '--a': 'var(--b)', '--b': 'var(--a)' }]), null);
 
-  // --- the table covers the palette ----------------------------------------
-  // A new --color-* token cannot be added without a row here or a reason in
-  // NOT_PAINTED. This is the half that keeps the audit from going stale
-  // quietly: an unaudited token is indistinguishable from an audited one.
   const source = readFileSync(STYLESHEET, 'utf8');
   const lightTokens = Object.keys(declarations(source, ':root')).filter(token =>
     token.startsWith('--color-')
@@ -688,8 +677,6 @@ function selfTest() {
     []
   );
 
-  // --- the ratchet, on a synthetic frozen row ------------------------------
-  // #777777 on white is 4.48:1, just under AA; the row is frozen there.
   const frozen = { fg: '--fg', bg: '--bg', floors: { light: 4.48 }, why: 'a fixture row for the ratchet' };
   const on = foreground => [{ '--fg': foreground, '--bg': '#ffffff' }];
   check('a frozen row at its floor passes', frozenRowFinding(frozen, 'light', on('#777777')), null);
@@ -709,12 +696,6 @@ function selfTest() {
     '--fg is not declared'
   );
 
-  // --- the run loop, on synthetic tables ------------------------------------
-  // run() hands findingsFor the production tables; these hand it their own,
-  // so the loop's comparisons are checked as run() makes them — including a
-  // frozen row's finding, which the empty KNOWN_FAILURES never reaches.
-  // #148484 on white measures 4.5:1 to two decimal places —
-  // AA's own line, which a required pair need only reach.
   const required = { fg: '--fg', bg: '--bg', why: 'a fixture row for the loop' };
   const texts = ({ findings }) => findings.map(finding => `${finding.mode}: ${finding.text}`);
   check('the boundary fixture measures exactly AA', contrastRatio('#148484', '#ffffff'), AA_NORMAL);

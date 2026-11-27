@@ -1,18 +1,3 @@
-// Render receipts.html into one PNG per receipt.
-//
-// The HTML is the source of truth and is committed; the PNGs are derived and
-// gitignored, the same split docs/ui-audit/tools uses for its shots. Rendering
-// through a real browser rather than shipping images keeps the fixtures
-// readable and diffable — a reviewer can see what a case tests without opening
-// a picture.
-//
-// Chromium comes from the ui-audit harness's install so this folder needs no
-// dependencies of its own, and is loaded only when a render launches it.
-// Usage: node render.mjs
-//
-// It draws every fixture. probe.mjs sends each of CASE_IDS; the two refund
-// slips are also pictures to push into the iOS simulator for the on-device
-// reader, which reads the marks on the figures where the model reads words.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,8 +42,6 @@ export async function render({ quiet = false, env, launcher } = {}) {
     ...(env ? { env } : {}),
   });
   try {
-    // deviceScaleFactor 2: a phone photograph of a receipt is not 1x, and the
-    // extra detail is what the model actually gets in production.
     const page = await browser.newPage({ deviceScaleFactor: 2 });
     await page.goto(`file://${path.join(HERE, 'receipts.html')}`);
     await page.waitForTimeout(600);

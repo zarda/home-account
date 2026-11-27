@@ -1,5 +1,3 @@
-// Capture below-the-fold content: the app scrolls inside .main-container (position: fixed),
-// so fullPage screenshots are clipped. Scroll the container and take stepped viewport shots.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
@@ -49,8 +47,8 @@ async function prep(ctx) {
   });
   await ctx.addInitScript((rec) => {
     const open = indexedDB.open('firebaseLocalStorageDb', 1);
-    open.onupgradeneeded = () => { try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { /**/ } };
-    open.onsuccess = () => { try { open.result.transaction('firebaseLocalStorage', 'readwrite').objectStore('firebaseLocalStorage').put({ fbase_key: 'firebase:authUser:demo-api-key:[DEFAULT]', value: rec }); } catch { /**/ } };
+    open.onupgradeneeded = () => { try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { } };
+    open.onsuccess = () => { try { open.result.transaction('firebaseLocalStorage', 'readwrite').objectStore('firebaseLocalStorage').put({ fbase_key: 'firebase:authUser:demo-api-key:[DEFAULT]', value: rec }); } catch { } };
   }, authRecord);
 }
 

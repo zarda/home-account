@@ -232,29 +232,11 @@ module.exports = defineConfig([
           style: "kebab-case",
         },
       ],
-      // Every component checks with OnPush (ADR 0024). Default change
-      // detection re-checks the whole tree on every event, timer and network
-      // response; the app is signal-driven throughout, so the strategy is
-      // free. This rule is here because the cost of the exception is invisible
-      // — a component left on default is not a bug anyone would notice, it is
-      // just work the browser repeats forever.
       "@angular-eslint/prefer-on-push-component-change-detection": "error",
       "no-empty": ["error", { allowEmptyCatch: true }],
     },
   },
   {
-    // ADR 0123's decision, expressed as a gate: a line that narrates a path
-    // the code took is removed; a line that reports a real failure stays. So
-    // console.warn and console.error remain legal — 109 of them are there on
-    // purpose — and log/debug/info/trace do not. Sixteen narrating log lines
-    // lived in core/services/ behind bracketed service tags, and they are
-    // exactly the kind of thing nothing notices: they type-check, they lint,
-    // they pass every spec, and they only show up as noise in a console
-    // somebody happens to be reading.
-    //
-    // Specs are exempt because a spec that spies on console legitimately
-    // names it, and core/services/testing/** is exempt because
-    // silence-firebase-warnings.ts monkeypatches the console on purpose.
     files: ["src/app/**/*.ts"],
     /**
      * Specs are left out because a spec that spies on the console names it, and the
@@ -267,14 +249,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // Every ban, for everything in the app. A direct logEvent() in a
-    // component would bypass the consent gate, the no-op paths and the
-    // parameter allowlist at once, and nothing else would notice; a fourth
-    // file issuing its own model call would be invisible to the prompt
-    // registry check and free to carry its own unregistered prompt; a page
-    // importing a Material date module would bring its own adapter and labels
-    // and show the calendar in the wrong language. The two narrower blocks
-    // below win over this one for the files that own an SDK.
     files: ["src/app/**/*.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
@@ -287,13 +261,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // The analytics owners may import the analytics SDKs and must still not
-    // import a model SDK or a date module. This block matches them instead of
-    // ignoring them, so it resolves last — and because a later block's options
-    // replace the earlier ones wholesale, it restates the model and date-module
-    // bans in full. The globs cover the matching *.spec.ts too: the service's
-    // own specs and app.config.spec.ts legitimately import the SDK to assert
-    // the wiring.
     /**
      * The analytics owners with their own specs: analytics-transport.spec.ts and app.config.spec.ts
      * import an analytics SDK to assert the wiring.
@@ -311,11 +278,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // The three provider services may import their model SDKs and must still
-    // not import an analytics SDK or a date module — restated in full for the
-    // same reason.
-    // The globs cover the matching *.spec.ts too: each provider's own spec
-    // legitimately imports its SDK to type the fake client.
     /**
      * The three provider services with their own specs: the OpenAI and Claude specs import their
      * SDK's types for the fake client's answers.
@@ -336,30 +298,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // Bans firstValueFrom over a TransactionService listener across app
-    // code (see the alternation's comment above), and a dynamic import of an
-    // analytics SDK. Specs are ignored here, not just left unmatched by
-    // `files`, because a fixture double calling a listener method by the same
-    // name is not a warm cache — the rule has nothing to say about a spec's
-    // own stand-in. Specs have their own no-restricted-syntax block, the one
-    // after the analytics transport's, which bans listening for an uncaught
-    // rejection on window; neither block's selectors reach the other's files.
-    //
-    // The analytics selector is APPENDED to this array rather than given a
-    // block of its own. A second block matching src/app/**/*.ts and setting
-    // no-restricted-syntax would replace these options wholesale and take the
-    // two firstValueFrom selectors down with it, silently — the flat-config
-    // hazard this file's header exists to warn about, and the way the
-    // analytics import ban died once already (#262, ADR 0038).
-    //
-    // The loose type default (readTransactionType, ADR 0162) is appended the
-    // same way and for the same reason; the next block restates it.
-    //
-    // Appending them here also means specs inherit the ignores above, so the
-    // dynamic ban is narrower than the static one, which does reach specs.
-    // That is the right side to err on: the analytics owners' specs and
-    // app.config.spec.ts already import the SDK on purpose to assert the
-    // wiring, and a spec cannot send an event to anybody.
     files: ["src/app/**/*.ts"],
     /**
      * Specs are left out: a fixture double that calls a listener method by its name reads no
@@ -401,21 +339,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // NativeAnalyticsTransport's constructor default is
-    // `() => import('@capacitor-firebase/analytics')` — the one legitimate
-    // dynamic analytics import in the tree, kept out of the initial bundle
-    // and injectable so a spec can substitute it. It sits inside the
-    // analytics-owners population, which already restates the model ban for
-    // the same reason, so it needs an exemption from the ban directly above.
-    //
-    // And because a later block replaces the earlier options wholesale, this
-    // one restates BOTH firstValueFrom selectors in full. Dropping them here
-    // would leave this file — a service, with a Firestore-backed consent
-    // signal — as the one place in the app where a warm-cache listener read
-    // is legal, with nothing saying so. It restates the loose type default
-    // too: the exemption is from the dynamic analytics import alone.
-    // scripts/check-lint-guards.mjs asserts exactly this file's resolved
-    // selector list.
     files: ["src/app/core/services/analytics-transport.ts"],
     rules: {
       "no-restricted-syntax": [
@@ -445,18 +368,6 @@ module.exports = defineConfig([
     },
   },
   {
-    // The spec-only ban: nothing in a spec may listen for a rejection nobody
-    // caught on window (the events, the `on…` handler properties). Under
-    // zone.js, Angular-compiled code runs on ZoneAwarePromise, which reports an
-    // unhandled rejection through the zone and never as a DOM event, so a
-    // window listener here never fires and the spec asserts nothing (#500).
-    //
-    // This is its own block because no other block matches a spec's syntax:
-    // the app block above ignores **/*.spec.ts, and the analytics-transport
-    // block names one non-spec file, so nothing replaces these options and
-    // these options replace nothing. scripts/check-lint-guards.mjs asserts the
-    // resolved selector list for specs in both directions — the two selectors
-    // here and none of the app's.
     files: ["src/app/**/*.spec.ts"],
     rules: {
       "no-restricted-syntax": [
@@ -479,54 +390,6 @@ module.exports = defineConfig([
       angular.configs.templateAccessibility,
     ],
     rules: {
-      // Angular's own `date`, `number` and `currency` pipes format against
-      // the LOCALE_ID the bundle was built with, not the language the account
-      // chose, so a reader who switched to 日本語 kept seeing American dates,
-      // Western digit grouping and en-US amounts. ADR 0058 swept every site
-      // onto LocaleDatePipe and LocaleNumberPipe, which read
-      // TranslationService.currentLocale and are impure so a language switch
-      // re-renders them. An amount goes through LocaleCurrencyPipe, which
-      // returns CurrencyService.formatCurrency — the currency's own minor-unit
-      // rules, in the account's language. All three built-ins are at zero
-      // sites today; this is the guard that keeps them there, because the
-      // sweep found stragglers twice and nothing but reading would have found
-      // the third.
-      //
-      // @angular-eslint/template-parser tags its nodes with `type` and
-      // publishes visitorKeys, so ESLint's core selector engine walks a
-      // template AST like an ESTree one: this fires on an interpolation, on a
-      // bound attribute, on a chained pipe, and — through
-      // angular.processInlineTemplates above — on a `template:` string in a
-      // .ts file, which is where ADR 0058's own sweep missed one. Nothing
-      // else sets no-restricted-syntax for .html, so there is no
-      // replacement hazard here; the inline-template virtual filename never
-      // matches src/app/**/*.ts, so this and the firstValueFrom block cannot
-      // collide either. scripts/check-lint-guards.mjs asserts both.
-      //
-      // The last selector is the same shape of guard for Material's sort
-      // header. It describes its action to a screen reader as the English
-      // word "Sort" unless the template binds `sortActionDescription`, so a
-      // header without the binding speaks English to a reader of any
-      // language. `mat-sort-header` is an attribute on the <th>, plain or
-      // bound; a header the structural `*matHeaderCellDef` sits on is still
-      // the Element the attributes belong to, since the Template node that
-      // wraps it holds only hoisted copies and is not matched. Only a BINDING
-      // satisfies it: a static `sortActionDescription="…"` is one language
-      // for every reader.
-      //
-      // The track-by-name selector bans a `@for` whose track expression ends
-      // in `.name` (ADR 0186). Two files can share a name, since two iOS
-      // captures are both image.jpg, and a list keyed by it hands one row,
-      // and with it the row's preview, to the other: the upload area tracked
-      // its files and the wizard its preview tiles that way. It bans `.preview`
-      // too (ADR 0187): the transaction form read each queued photo's preview
-      // from its bytes, so two picks of one picture shared one, and its strip
-      // keyed by it did the same. The template parser keeps the whitespace
-      // after the expression in `trackBy.source`, so the pattern allows it,
-      // and a `; let i = $index` after the expression is not part of it. It
-      // reads the source text, so `f.nameKey`, `f.id`, `preview.url`, the
-      // item itself and `$index` pass, and so do `f['name']` and a track
-      // function, which it cannot see.
       /**
        * The track pattern allows the whitespace the template parser keeps after the expression in
        * `trackBy.source`, and it reads source text, so `f['name']` and a track function pass unseen.

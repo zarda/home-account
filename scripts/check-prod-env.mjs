@@ -163,10 +163,6 @@ function selfTestSpawnVectors(check) {
     const marker = 'fixture-secret-9f3c';
     writeFileSync(envFile, `export const environment = { token: '${marker}' };\n`);
 
-    // stdio is piped explicitly (never the execFileSync default) so the
-    // deliberately-failing red-path call below cannot bleed its child's
-    // stderr live into this process's own — this self-test's own output
-    // must stay pristine, including when it runs inside CI.
     const spawnOptions = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
 
     execFileSync(process.execPath, [SCRIPT_PATH, '--write'], spawnOptions);

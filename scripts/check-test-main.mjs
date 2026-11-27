@@ -77,10 +77,6 @@ function shapeFailure(file, detail) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Reading the builder's init
-// ---------------------------------------------------------------------------
-
 function isNamed(node, name) {
   return Boolean(node.name) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && node.name.text === name;
 }
@@ -120,9 +116,6 @@ function assertArms(sourceFile) {
         `the zone arm this script works out from angular.json no longer mirrors it.`,
     );
   }
-  // `let hasLocalize = false`, and its one assignment `hasLocalize = true` placed after a
-  // `projectResolve('@angular/localize')` in the same try block, so that only a resolve that does
-  // not throw sets it.
   const hasLocalize = findNode(sourceFile, node => ts.isVariableDeclaration(node) && isNamed(node, 'hasLocalize'));
   const assignments = [];
   const collect = node => {
@@ -287,8 +280,6 @@ function builderInit(builderSource, arms) {
       "`loadContent` no longer hands back `contents: contents.join('\\n')` from its one return.",
     );
   }
-  // The array literal is the whole init only while nothing else touches `contents` on the way to
-  // the join: a push, an unshift, a splice or a reassignment each read as one more reference.
   const references = [];
   const collect = node => {
     if (ts.isIdentifier(node) && node.text === 'contents' && !isNameOnly(node)) references.push(node);
@@ -308,10 +299,6 @@ function builderInit(builderSource, arms) {
   }
   return lines.join('\n');
 }
-
-// ---------------------------------------------------------------------------
-// Comparing statements
-// ---------------------------------------------------------------------------
 
 const printer = ts.createPrinter({ removeComments: true });
 
@@ -478,7 +465,6 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
   if (!Array.isArray(polyfills) || polyfills.some(polyfill => typeof polyfill !== 'string')) {
     return shapeFailure(ANGULAR_JSON, "the test target's polyfills are not a list of module names.");
   }
-  // The builder takes zone.js/testing out of the list before it asks, and asks for the exact name.
   const usesZoneJS = polyfills.filter(polyfill => polyfill !== ZONE_TESTING).includes(ZONE_JS);
   const arms = { usesZoneJS, hasLocalize };
   const armsShown =
@@ -589,10 +575,6 @@ function evaluateTestMain({ builderSource, copySource, copyPath, polyfills, hasL
   };
 }
 
-// ---------------------------------------------------------------------------
-// The real run
-// ---------------------------------------------------------------------------
-
 /** Whether a package resolves from the project's source root, the way the builder asks. */
 function resolvesFrom(sourceRoot, packageName) {
   try {
@@ -661,10 +643,6 @@ function run() {
     process.exit(1);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Self-test
-// ---------------------------------------------------------------------------
 
 /** The init lines of @angular/build 22.1.6, as its source writes them. */
 const BUILDER_LINES = [
@@ -803,7 +781,6 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
     'match',
   );
 
-  // The printer keeps a list's own line breaks, so only the token comparison reads these as one.
   const relaidOut = evaluate({
     copy: COPY.replace(
       `getTestBed().initTestEnvironment([BrowserTestingModule, TestModule], platformBrowserTesting(), {
@@ -1032,8 +1009,6 @@ getTestBed().initTestEnvironment([BrowserTestingModule, TestModule,], platformBr
   const unparsable = evaluate({ copy: COPY.replace('export class TestModule {}', 'export class TestModule {') });
   check('fails a copy that does not parse', unparsable.kind, 'copy');
 
-  // A template literal with a substitution, and a regular expression: the text after a `${…}` is
-  // the template's own, `//` in it included, and a pattern is one token.
   const LITERALS = ['getTestBed().x(`a${y} // b`, 1);', 'const pattern = /a  b/;'];
   const literalsIn = (statements) => `${COPY}${statements.join('\n')}\n`;
   const literalLines = statements => [...BUILDER_LINES, ...statements.map(statement => JSON.stringify(statement))];

@@ -35,10 +35,6 @@ void test('each language is its own text', () => {
   assert.match(texts[2].text, /家庭記帳/);
 });
 
-// A member sees another's transaction only once its owner shares it, and then
-// only its basics (a shared row shows its category's name, icon and colour),
-// so the mail promises no more than that: nothing about each other's budgets
-// or goals, which stay private.
 void test('the mail says members see only the transactions each chooses to share', () => {
   const disclosures: Record<string, string> = {
     en: 'Household members see only the transactions each member chooses to share.',
@@ -52,8 +48,6 @@ void test('the mail says members see only the transactions each chooses to share
   }
 });
 
-// Owner-typed text never reaches a mailbox: the household name and every
-// display name stay in-app, even when a caller hands them over.
 void test('no household name and no display name, even when they are passed in', () => {
   const invite = {
     ...input,
@@ -93,7 +87,6 @@ void test('the subject stays on one line', () => {
   assert.ok(!/[\r\n]/.test(mail.subject));
 });
 
-// The expiry is the UTC calendar day of the stored instant.
 void test('the expiry is the UTC day of the instant', () => {
   const late = composeHouseholdInviteEmail({
     ...input,

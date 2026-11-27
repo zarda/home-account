@@ -82,8 +82,6 @@ function pendingFor(uid: string, overrides: Partial<PendingInvite> = {}): Pendin
   return { inviteeUid: uid, expiresAt: NOW + DAY_MS, householdCreatedAt: CREATED, ...overrides };
 }
 
-// --- normalizeInviteEmail ---------------------------------------------------
-
 void test('normalizeInviteEmail trims and lower-cases', () => {
   assert.equal(normalizeInviteEmail('  Sam@Example.COM '), 'sam@example.com');
 });
@@ -115,8 +113,6 @@ void test('normalizeInviteEmail admits 254 characters and rejects 255', () => {
   assert.equal(normalizeInviteEmail(`a${at254}`), null);
 });
 
-// The address reaches a mail header; a line break anywhere is refused rather
-// than trimmed away.
 void test('normalizeInviteEmail rejects a carriage return or line feed anywhere', () => {
   for (const value of [
     'sam@example.com\r\nBcc: someone@example.com',
@@ -128,8 +124,6 @@ void test('normalizeInviteEmail rejects a carriage return or line feed anywhere'
   }
 });
 
-// --- isHouseholdId -----------------------------------------------------------
-
 void test('isHouseholdId admits a document id and nothing that could name a path', () => {
   for (const id of ['abc123', 'AbC-_9', 'x'.repeat(128)]) {
     assert.equal(isHouseholdId(id), true, id);
@@ -138,8 +132,6 @@ void test('isHouseholdId admits a document id and nothing that could name a path
     assert.equal(isHouseholdId(id), false, String(id));
   }
 });
-
-// --- stamps and times --------------------------------------------------------
 
 void test('sameStamp compares a generation to the nanosecond', () => {
   assert.equal(sameStamp(CREATED, { ...CREATED }), true);
@@ -175,8 +167,6 @@ void test('millisOf reads a number, a Date and a stored Timestamp', () => {
   }
 });
 
-// --- callerOf ------------------------------------------------------------------
-
 void test('callerOf keeps the token email only when it is verified', () => {
   assert.equal(callerOf(undefined), null);
   assert.equal(callerOf(null), null);
@@ -194,9 +184,6 @@ void test('callerOf keeps the token email only when it is verified', () => {
 });
 
 void test('callerOf drops the invisible characters that could disguise a display name', () => {
-  // Bidi overrides and isolates, zero-width characters, a BOM, a soft hyphen
-  // and a C1 control: none is visible, and each can make one name read as
-  // another where the invitee decides whether to join.
   const disguised = 'Mo\u202Em\u2066\u200B\u200D\uFEFF\u00AD\u0085\u2028 Lin\u061C\u200E';
   const found = callerOf({ uid: OWNER, token: { name: disguised } });
   assert.ok(found);
@@ -210,8 +197,6 @@ void test('callerOf flattens and clamps the display name', () => {
   assert.ok(!/[\r\n]/.test(found.name));
   assert.equal(found.name.length, 100);
 });
-
-// --- nextInviteQuota -------------------------------------------------------------
 
 void test('nextInviteQuota opens a fresh window on the first lookup', () => {
   assert.deepEqual(nextInviteQuota(undefined, NOW), {
@@ -245,8 +230,6 @@ void test('nextInviteQuota reads a stored Timestamp', () => {
   assert.deepEqual(nextInviteQuota(doc, NOW + 1), { allowed: false });
 });
 
-// --- nextInboundQuota -------------------------------------------------------------
-
 void test('nextInboundQuota allows the third mail to one recipient and holds the fourth', () => {
   let doc: Record<string, unknown> | undefined;
   for (let mail = 1; mail <= 3; mail++) {
@@ -274,8 +257,6 @@ void test("one uid's inviter and inbound counters are independent", () => {
     next: { windowStart: new Date(NOW + 1), count: 1 },
   });
 });
-
-// --- nextMailBudget / nextMailCharge ---------------------------------------------
 
 void test('nextMailBudget allows 100 mails a day, then holds', () => {
   assert.deepEqual(nextMailBudget(undefined, NOW), {
@@ -310,8 +291,6 @@ void test('nextMailCharge charges both counters only when both allow', () => {
     send: false,
   });
 });
-
-// --- planInvite: the ten steps ------------------------------------------------------
 
 interface Step {
   label: string;
@@ -403,9 +382,6 @@ const steps: Step[] = [
   },
 ];
 
-// Step k is broken together with every later step it can coexist with. The
-// breakers are applied from the last to k, so step k's own break is applied
-// last and wins wherever two steps touch the same fact.
 void test('planInvite refuses at the first failing step, in order', () => {
   for (let k = 0; k < steps.length; k++) {
     const facts = passing();
@@ -453,7 +429,6 @@ void test('planInvite asks for each fact only once every earlier step has passed
   });
 });
 
-// The refusals that need no lookup never wait for one.
 void test('a non-owner and the own address are refused before the quota is asked for', () => {
   const base: InviteFacts = {
     caller,
@@ -474,8 +449,6 @@ void test('a non-owner and the own address are refused before the quota is asked
   );
 });
 
-// The id reaches a document path, so it is checked before the household is
-// asked for; the unknown-household refusal must not be what catches it.
 void test('a malformed household id is refused before the household is asked for', () => {
   for (const householdId of ['a/b', '..', '__x__', '', 42, null]) {
     assert.deepEqual(
@@ -496,8 +469,6 @@ void test('a request body that is not an object is a malformed email', () => {
   }
 });
 
-// Without a verified token email, step 4 cannot fire; the uid check at step 7
-// is what refuses an invite to oneself.
 void test('an unverified token email never refuses by address', () => {
   const unverified: InviteFacts = {
     caller: { ...caller, email: null },
@@ -527,7 +498,6 @@ void test("full counts live members and pending invites, but not the invitee's o
   facts.standing = { ...facts.standing, liveMembers: 1, invites: others };
   assert.deepEqual(planInvite(facts), refuse('failed-precondition', 'full'));
 
-  // A refresh of a pending invitee at eight takes no new seat.
   facts.standing = {
     ...facts.standing,
     liveMembers: 1,
@@ -551,8 +521,6 @@ void test('full ignores expired invites and invites from an older generation', (
   assert.equal(planInvite(facts).kind, 'invite');
 });
 
-// The rule step 9 applies, and the one the invite write applies again inside
-// its transaction.
 void test("hasSeat counts live members and live pending invites, but not the invitee's own", () => {
   const invite = { inviteeUid: INVITEE, generation: CREATED, now: NOW };
   const six = ['a', 'b', 'c', 'd', 'e', 'f'].map(uid => pendingFor(uid));
@@ -579,17 +547,13 @@ void test("hasSeat counts live members and live pending invites, but not the inv
   );
 });
 
-// Step 8 asks the member document of this household itself; the invitee's
-// index is not what says whether they are in it.
 void test('member is the invitee\'s member document here, of this generation', () => {
   const facts = passing();
   facts.standing = { ...facts.standing, memberSince: CREATED };
   assert.deepEqual(planInvite(facts), refuse('already-exists', 'member'));
 
   for (const memberSince of [
-    // No member document: never joined, left, or removed.
     null,
-    // A leftover from an earlier household under the same id.
     OLDER,
     { seconds: CREATED.seconds, nanoseconds: CREATED.nanoseconds + 1000 },
   ]) {
@@ -598,7 +562,6 @@ void test('member is the invitee\'s member document here, of this generation', (
     assert.equal(planInvite(again).kind, 'invite', JSON.stringify(memberSince));
   }
 
-  // An index entry naming this household is not a membership of it.
   const indexed = passing();
   indexed.standing = { ...indexed.standing, memberships: listed([entry(HID)]) };
   assert.equal(planInvite(indexed).kind, 'invite');
@@ -618,16 +581,12 @@ void test('too-many refuses at ten live memberships and admits nine', () => {
   }
 });
 
-// Only the invitee's own client writes its index, so an entry is counted only
-// once the server's member document and household agree it is live.
 void test('an index entry counts only while its membership is live', () => {
   const dead: Array<[string, IndexedMembership]> = [
     ['ended', entry('x', { ended: true })],
     ['member document gone', entry('x', { memberSince: null })],
     ['household gone', entry('x', { householdCreatedAt: null })],
-    // Dissolved and formed again under the same id: an older generation.
     ['dead generation', entry('x', { since: OLDER, memberSince: OLDER })],
-    // The entry outlived one membership and names a later one's document.
     ['entry and member document disagree', entry('x', { since: OLDER })],
     ['entry stamp unreadable', entry('x', { since: null })],
   ];
@@ -642,17 +601,12 @@ void test('an index entry counts only while its membership is live', () => {
   assert.deepEqual(planInvite(facts), refuse('failed-precondition', 'too-many'));
 });
 
-// Joining writes this household's entry again, so it is never one more; a
-// live membership of it is step 8's to refuse.
 void test('this household\'s own index entry is not counted toward too-many', () => {
   const facts = passing();
   facts.standing = { ...facts.standing, memberships: listed([...liveElsewhere(9), entry(HID)]) };
   assert.equal(planInvite(facts).kind, 'invite');
 });
 
-// The callable stops reading an index at the bound, so one longer than that
-// cannot be shown to hold fewer than the most; the steps before it still
-// answer first.
 void test('an index longer than the read bound is too-many, after member and full', () => {
   assert.ok(MEMBERSHIP_READ_BOUND > MAX_HOUSEHOLDS_PER_ACCOUNT);
   const unread = listed([], true);

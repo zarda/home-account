@@ -1,12 +1,3 @@
-// Sweep every dialog in the app on a deliberately short phone viewport and
-// report whether its actions row is inside the visible viewport.
-//
-// Why 390x500: iOS resolves `vh` against the *largest* viewport — the one
-// with Safari's toolbars collapsed — so a vh-sized dialog is taller than
-// what the user can see whenever the toolbars are showing, and the part
-// that falls off the bottom is the pinned actions row with the submit
-// button in it. A short window reproduces the same arithmetic in any
-// browser. Usage: node capture-dialogs.mjs <label>
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -92,13 +83,13 @@ await ctx.route('**fonts.gstatic.com/local/*', (r) => {
 await ctx.addInitScript((rec) => {
   const open = indexedDB.open('firebaseLocalStorageDb', 1);
   open.onupgradeneeded = () => {
-    try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { /* exists */ }
+    try { open.result.createObjectStore('firebaseLocalStorage', { keyPath: 'fbase_key' }); } catch { }
   };
   open.onsuccess = () => {
     try {
       const tx = open.result.transaction('firebaseLocalStorage', 'readwrite');
       tx.objectStore('firebaseLocalStorage').put({ fbase_key: `firebase:authUser:demo-api-key:[DEFAULT]`, value: rec });
-    } catch { /* ignore */ }
+    } catch { }
   };
 }, authRecord);
 
@@ -125,7 +116,6 @@ async function measureAt() {
       return { viewportH, surfaceBottom: Math.round(s.bottom), noActions: true, ok: s.bottom <= viewportH + 1 };
     }
     const a = actions.getBoundingClientRect();
-    // The lowest button in the row is what the user actually has to reach.
     const lowest = [...actions.querySelectorAll('button')]
       .reduce((acc, b) => Math.max(acc, b.getBoundingClientRect().bottom), 0);
     return {
@@ -140,7 +130,6 @@ async function measureAt() {
 async function closeAny() {
   await page.keyboard.press('Escape').catch(() => {});
   await page.waitForTimeout(400);
-  // disableClose dialogs ignore Escape; use their own close-X.
   const x = page.locator('.mat-mdc-dialog-surface .dialog-header-close');
   if (await x.count()) { await x.first().click({ force: true }).catch(() => {}); await page.waitForTimeout(500); }
   const cancel = page.locator('.mat-mdc-dialog-surface button:has-text("Cancel")');
@@ -164,7 +153,6 @@ async function check(name, route, open) {
       await page.waitForTimeout(600);
       const m = await measureAt();
       perHeight[h] = m;
-      // Tallest and shortest are the two worth looking at by eye.
       if (h === HEIGHTS[0] || h === HEIGHTS[HEIGHTS.length - 1]) {
         await page.screenshot({ path: `${OUT}dlg-${name}-h${h}-${LABEL}.png` });
       }
@@ -200,14 +188,12 @@ await check('budget-form', '/budgets', async () => {
   await page.locator('app-budgets button.mat-mdc-unelevated-button').first().click();
 });
 
-// Recurring lives in the second tab of the budgets page, not its own route.
 await check('recurring-form', '/budgets', async () => {
   await page.locator('.mat-mdc-tab').nth(1).click();
   await page.waitForTimeout(1200);
   await page.locator('app-recurring-transactions .add-btn').first().click();
 });
 
-// The category manager sits inside a collapsed expansion panel on settings.
 await check('category-form', '/settings', async () => {
   const header = page.locator('mat-expansion-panel-header', { hasText: 'Categories' }).first();
   await header.scrollIntoViewIfNeeded();

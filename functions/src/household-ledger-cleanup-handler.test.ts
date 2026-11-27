@@ -79,7 +79,6 @@ class World {
       },
       childIds: async (collection: string) => {
         this.call('childIds', collection);
-        // Every id with a document or anything under it, as listDocuments answers.
         const ids = this.under(collection).map(key => key.slice(collection.length + 1).split('/')[0]);
         return [...new Set(ids)];
       },
@@ -131,7 +130,6 @@ function householdWorld(): World {
     .seed(`${BASE}/budgets/b2`, { gen: LATER })
     .seed(`${BASE}/goals/g1`, { gen: GEN })
     .seed(`${BASE}/goals/g1/contributions/c1`, { gen: GEN, memberUid: SAM })
-    // A goal already deleted, its contributions left behind.
     .seed(`${BASE}/goals/gone/contributions/c2`, { gen: GEN, memberUid: ALEX })
     .seed(`${BASE}/goals/g2`, { gen: LATER })
     .seed(`${BASE}/goals/g2/contributions/c3`, { gen: LATER, memberUid: SAM })
@@ -144,8 +142,6 @@ function householdWorld(): World {
 function kept(world: World): string[] {
   return [...world.docs.keys()].sort();
 }
-
-// --- the member trigger ---------------------------------------------------------
 
 void test("a member's deletion lists its copies, checks the member is still gone, then deletes them", async () => {
   const world = memberWorld();
@@ -172,7 +168,6 @@ void test("a member's copies go a page at a time, each page one call to remove",
   const result = await handleHouseholdLedgerCleanup(world.deps(), memberDeleted());
   assert.deepEqual(result, { outcome: 'swept', deleted: 2 * CLEANUP_BATCH_SIZE + 1 });
   assert.deepEqual(world.removed.map(page => page.length), [CLEANUP_BATCH_SIZE, CLEANUP_BATCH_SIZE, 1]);
-  // A short page is the last: nothing is listed again after it.
   assert.equal(world.calls.filter(call => call.startsWith('find')).length, 3);
 });
 
@@ -215,9 +210,6 @@ void test('a member who comes back and shares a swept row again ends the sweep a
   const remove = deps.remove;
   deps.remove = async paths => {
     await remove(paths);
-    // Between the first page's delete and the next listing the member rejoins
-    // the generation and shares one of the same rows, so its copy's path is
-    // listed again.
     if (world.removed.length === 1) {
       world
         .seed(`${BASE}/members/${SAM}`, { since: GEN })
@@ -236,8 +228,6 @@ void test('a member document of another generation does not stop the sweep', asy
   const result = await handleHouseholdLedgerCleanup(world.deps(), memberDeleted());
   assert.deepEqual(result, { outcome: 'swept', deleted: 3 });
 });
-
-// --- the household trigger ---------------------------------------------------------
 
 void test("a household's deletion sweeps its generation in order, each goal's contributions before the goals", async () => {
   const world = householdWorld();
@@ -260,7 +250,6 @@ void test("a household's deletion sweeps its generation in order, each goal's co
     'remove 1',
   ]);
   assert.deepEqual(result, { outcome: 'swept', deleted: 7 });
-  // The re-formed household's documents, the members' rows and their index entries stay.
   assert.deepEqual(kept(world), [
     `${BASE}/budgets/b2`,
     `${BASE}/goals/g2`,
@@ -270,11 +259,8 @@ void test("a household's deletion sweeps its generation in order, each goal's co
     `users/${SAM}/households/${HID}`,
     `users/${SAM}/transactions/t1`,
   ]);
-  // A household's sweep reads no member document: nobody can be back in a generation that is gone.
   assert.ok(!world.calls.some(call => call.startsWith('memberSince')));
 });
-
-// --- re-delivery ----------------------------------------------------------------------
 
 void test('a second delivery of either event deletes nothing and succeeds', async () => {
   for (const [world, deleted] of [
@@ -292,8 +278,6 @@ void test('a second delivery of either event deletes nothing and succeeds', asyn
   }
 });
 
-// --- no generation -----------------------------------------------------------------------
-
 void test('a deleted document without a Timestamp generation is logged and nothing is read or deleted', async () => {
   for (const deleted of [
     memberDeleted({ role: 'member' }),
@@ -308,12 +292,9 @@ void test('a deleted document without a Timestamp generation is logged and nothi
   }
 });
 
-// --- errors ---------------------------------------------------------------------------------
-
 void test('a transient failure is rethrown, so the event is delivered again, and the next delivery finishes', async () => {
   const world = householdWorld();
   const unavailable = Object.assign(new Error('14 UNAVAILABLE'), { code: 14 });
-  // The budgets' delete fails after the copies are gone.
   const deps = world.deps();
   const remove = deps.remove;
   let removes = 0;
@@ -354,7 +335,6 @@ void test('a permanent failure is logged with its error and the event let go, an
   const [, cause, context] = world.errors[0];
   assert.equal(cause, denied);
   assert.deepEqual(context, { trigger: 'member', householdId: HID, uid: SAM, deleted: 0 });
-  // Nothing after the failed step runs.
   assert.equal(world.calls.at(-1), 'remove 3');
 });
 

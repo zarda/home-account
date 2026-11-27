@@ -1,8 +1,3 @@
-// The environment variables the model probe keeps from its SDK clients and
-// from the processes it starts. probe.mjs and render.mjs read this one list,
-// so the fixture render filters by the same names whether the probe starts it
-// or it runs on its own.
-
 /** The variables a live run reads its key from, and that nothing else may read. */
 export const KEY_VARIABLES = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'];
 

@@ -156,7 +156,7 @@ const ALLOWED_CLONES = {
 export function maskComments(source) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -328,7 +328,6 @@ function selfTest() {
     scanAuditGreps(source, file).map((hit) => hit.text);
   const clones = (source) => scanClones(source).map((hit) => hit.text);
 
-  // --- must hit -----------------------------------------------------------
   check('an end-of-day literal', audit('const end = new Date(y, m, d, 23, 59, 59, 999);'), [
     'const end = new Date(y, m, d, 23, 59, 59, 999);',
   ]);
@@ -358,10 +357,6 @@ function selfTest() {
     'const d = new Date(filters.startDate);',
   ]);
 
-  // --- must not hit -------------------------------------------------------
-  // This half is the load-bearing one: every pattern below is legal code the
-  // gate must wave through, and a gate that failed any of them would be
-  // deleted within a week rather than obeyed.
   check('the date module may build its own end of day', audit('new Date(y, m, d, 23, 59, 59, 999);', DATE_MODULE), []);
   check('the date module may build its own month end', audit('new Date(y, d.getMonth() + 1, 0);', DATE_MODULE), []);
   check('prose about the bound in a line comment', audit('// the 23, 59, 59 bound belongs in endOfDay()'), []);
@@ -378,7 +373,6 @@ function selfTest() {
   check('a date parsed through the module', clones('const d = parseDateInput(row.date);'), []);
   check('a clone named in a comment', clones('// new Date(row.date) lived here'), []);
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanAuditGreps('\n\n// x\nconst end = new Date(y, m, d, 23, 59, 59, 999);', 'src/app/x.ts')[0].line, 4);
   check(
     'a new URL(`…${x()}`) stays code',

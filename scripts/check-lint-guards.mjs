@@ -227,9 +227,6 @@ const DATE_MODULE_PATHS = [
  */
 const POPULATIONS = [
   {
-    // Specs resolve the same way: a spec that renders a picker provides an
-    // adapter itself, and none may import a date module to get one. The
-    // transaction-form spec is the one that used to re-import both.
     label: 'ordinary app code and specs — every ban',
     files: [
       'src/app/core/services/pwa.service.ts',
@@ -402,14 +399,6 @@ const SYNTAX_POPULATIONS = [
     ],
   },
   {
-    // The one file that may load an analytics SDK on demand. Its exemption
-    // block resolves last and replaces the options above wholesale, so what
-    // must resolve here is the two firstValueFrom selectors and NOT the
-    // analytics one — asserting the absence is as load-bearing as asserting
-    // the presence, because the cheap way to write this exemption is to
-    // forget to restate the pair. The loose-type-default selector is restated
-    // here too: this file is under src/app like any other, so the exemption
-    // exempts it from the analytics selector alone.
     label: 'the analytics transport — the listener, loose-type-default and render-hook-focus bans only',
     files: ['src/app/core/services/analytics-transport.ts'],
     expectedSelectors: [
@@ -434,12 +423,6 @@ const SYNTAX_POPULATIONS = [
     ],
   },
   {
-    // A spec double is not a warm cache, so the firstValueFrom pair and the
-    // dynamic-analytics selector must NOT resolve here: the unexpected
-    // direction is the old spec exemption's job, and it is as load-bearing as
-    // the presence of the two rejection selectors. The three files are the
-    // specs closest to the rule's origin (the snapshot services and the app
-    // smoke); any *.spec.ts under src/app resolves the same way.
     label: 'specs under the uncaught-rejection-listener ban only',
     files: [
       'src/app/core/services/insight-snapshot.service.spec.ts',
@@ -905,8 +888,6 @@ async function selfTest() {
   );
   check('a piped firstValueFrom over a listener fails the rule once', countSyntaxMessages(pipedBad), 1);
 
-  // The anchored alternation: a name that only extends a listed one is not
-  // covered by it, so the metadata listener must be named in its own right.
   const metadataBad = await fixtureEslint.lintText(
     'declare const firstValueFrom: any;\n' +
       'class X {\n' +
@@ -935,8 +916,6 @@ async function selfTest() {
   );
   check('firstValueFrom over a …Once method passes the rule', countSyntaxMessages(good), 0);
 
-  // The dynamic analytics import: every specifier the static ban covers, the
-  // sub-path form, a model SDK that must pass, and the one exempt file.
   for (const specifier of [
     '@capacitor-firebase/analytics',
     '@angular/fire/analytics',
@@ -983,10 +962,6 @@ async function selfTest() {
     1
   );
 
-  // The template half. @angular-eslint/template-parser publishes visitorKeys
-  // and tags nodes with `type`, so ESLint's own selector engine walks the
-  // template AST — that is the whole mechanism the pipe ban rests on, and it
-  // is worth proving rather than assuming.
   const templatePath = 'src/app/features/about/pipe-fixture.component.html';
   const dateInTemplate = await fixtureEslint.lintText('<p>{{ at | date }}</p>\n', {
     filePath: templatePath,
@@ -1003,8 +978,6 @@ async function selfTest() {
   });
   check('a chained built-in pipe still fails the rule once', countSyntaxMessages(chainedInTemplate), 1);
 
-  // The third built-in formatting pipe: its replacement is LocaleCurrencyPipe,
-  // which asks CurrencyService for the amount in the account's language.
   const currencyInTemplate = await fixtureEslint.lintText('<p>{{ amount | currency }}</p>\n', {
     filePath: templatePath,
   });
@@ -1016,11 +989,6 @@ async function selfTest() {
   );
   check('the replacement pipes pass the rule', countSyntaxMessages(localeInTemplate), 0);
 
-  // The sort-header half. A header's own description is the English "Sort"
-  // unless the template binds one, so every shape of a sortable header must
-  // fail without the binding and pass with it. `*matHeaderCellDef` hoists a
-  // header's inputs onto the Template node the Element sits inside, which the
-  // selector does not match, so a bound `[mat-sort-header]` fails once.
   const sortHeader = attributes =>
     '<table mat-table matSort><ng-container matColumnDef="d">' +
     `<th mat-header-cell *matHeaderCellDef ${attributes}>x</th>` +
@@ -1047,14 +1015,6 @@ async function selfTest() {
   );
   check('only the sort header that lacks a description fails the rule', countSyntaxMessages(twoSortHeaders), 1);
 
-  // The track-by-name half (ADR 0186, its preview arm ADR 0187). Two files can
-  // share a name, and two picks of one picture a preview, so a list tracked by
-  // either hands one row to the other. The template parser keeps the
-  // whitespace after the expression in its source, so a name followed by a
-  // space, or ending its own line, must fail as the plain one does; the item
-  // itself, an id, a longer member that merely starts with `name` or
-  // `preview`, a member of a preview (the wizard's `preview.url`, an object
-  // URL made once per file) and the index must not.
   const trackCases = [
     ['a list tracked by name', '@for (f of files; track f.name) {<p>{{ f.name }}</p>}', 1],
     ['a list tracked by name before a trailing space', '@for (f of files; track f.name ) {<p>{{ f.name }}</p>}', 1],
@@ -1075,9 +1035,6 @@ async function selfTest() {
     check(`${shape} ${expected === 0 ? 'passes' : 'fails'} the rule${expected === 0 ? '' : ' once'}`, countSyntaxMessages(linted), expected);
   }
 
-  // The spec-only half: a listener for a rejection nobody caught. Each shape a
-  // spec could use to hear one on window must fail the rule once, and the
-  // shapes that only resemble one must not.
   const rejectionSpecPath = 'src/app/core/services/rejection-fixture.service.spec.ts';
   const listenerShapes = [
     ["window.addEventListener('unhandledrejection', () => {});", 'window.addEventListener'],
@@ -1106,18 +1063,12 @@ async function selfTest() {
     check(`${shape} passes the rule`, countSyntaxMessages(rejectionOk), 0);
   }
 
-  // The ban is for specs. App code is under the other bans and has no
-  // business listening either, but that is not this rule's to say.
   const rejectionInApp = await fixtureEslint.lintText(
     "window.addEventListener('unhandledrejection', () => {});\n",
     { filePath: 'src/app/core/services/rejection-fixture.service.ts' }
   );
   check('the same listener in app code is not this rule’s business', countSyntaxMessages(rejectionInApp), 0);
 
-  // The loose type default. The five sites it replaced read a type off a model
-  // or a file as `x.type || 'expense'`, plain or behind a cast; each shape of
-  // that must fail once in app code, in the analytics transport's restated
-  // block too, and the shapes that only resemble it must not.
   const typeDefaultAppPath = 'src/app/core/services/type-fixture.service.ts';
   const typeDefaultCases = [
     ['a member type read with an expense default in app code', typeDefaultAppPath,
@@ -1212,12 +1163,6 @@ async function selfTest() {
     check(shape, syntaxLines(linted), expected);
   }
 
-  // The static import bans. The population probe above proves each ban
-  // resolves for a file; these prove it fires, on a real import declaration,
-  // in a feature file, in a spec, at app.config.ts and in each owner's own
-  // files, where a block that restated a ban short would let one through. A
-  // namespace import must fail too, and the standalone pieces and the
-  // adapter provider that the date-module message points to must pass.
   const importCases = [
     ['a feature component importing MatDatepickerModule', 'src/app/features/about/date-fixture.component.ts',
       "import { MatDatepickerModule } from '@angular/material/datepicker';", 1],

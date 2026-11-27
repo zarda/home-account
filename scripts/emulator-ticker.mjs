@@ -136,7 +136,6 @@ async function selfTest() {
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
-  // A tick that cannot reach the emulator is counted, not fatal.
   const unreachable = await run(child(0), { ...process.env, FIRESTORE_EMULATOR_HOST: '127.0.0.1:9', EMULATOR_TICK_MS: '100' }, { quiet: true });
   check(unreachable === 0, 'an unreachable emulator does not fail the command');
 

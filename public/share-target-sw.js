@@ -1,40 +1,3 @@
-// Share-target intake worker.
-//
-// Its first job is to catch the POST the manifest's share_target sends,
-// stash the shared files into IndexedDB, and bounce the browser to the
-// import wizard. Firebase Hosting rewrites do not apply to POST, so without
-// this worker the share would 404 before the app ever loads.
-//
-// Its second job is raising the app's reminders. Android Chrome and Firefox
-// refuse `new Notification()` with a `TypeError` at construction — only a
-// registration's `showNotification()` reaches the user there — and this
-// worker is already registered at scope `/` on every non-native session, so
-// ReminderService reuses it rather than opening a second one; a `register()`
-// at the same scope would replace this one instead of adding to it.
-//
-// A worker-raised notification has no default click behaviour, so the click
-// handler below supplies one. ReminderService puts the in-app path the tap
-// should open in the notification's `data.route`; the handler admits it only
-// through the copy of safeAppRoute below and falls back to `/` for anything
-// else, including a notification raised before routes were carried. An open
-// tab is focused and handed the route in a `{type: 'notification-route',
-// route}` message, because a worker cannot drive the app's router and
-// navigating the tab itself would reload the app; the page's
-// NotificationTapService (src/app/core/services/notification-tap.service.ts)
-// opens it, and the type is a literal on both sides. With no open tab, or
-// when focus() is refused, a new one opens at the route instead. No
-// `notificationclose`.
-//
-// Every other request passes through untouched: no caching, no offline
-// shell, and no `sync` handler — the offline queue drains on a reconnect or
-// the manual Sync Now, never on a worker wake-up. The only message this
-// worker posts to a page is the notification route above.
-//
-// The DB name, store names, version, and row shape are duplicated in
-// src/app/core/services/share-stash.store.ts, which a worker cannot
-// import. Change them together — a worker pinned at an older version than
-// the database cannot open it, and that share is lost with error=1.
-
 /**
  * Catches the share target's POST and routes a tap on the reminders its
  * registration raises; every other request passes through untouched, and
@@ -80,7 +43,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'POST' || url.pathname !== SHARE_TARGET_PATH) {
-    return; // passthrough: the network serves everything else
+    return;
   }
   event.respondWith(handleShare(event.request));
 });
@@ -93,9 +56,6 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 async function focusOrOpen(route) {
-  // matchAll({ type: 'window' }) returns only WindowClients, and every one
-  // exposes focus() — there is nothing to filter on, so this is
-  // windowClients[0].
   const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const target = windowClients[0];
   if (target) {
@@ -104,9 +64,6 @@ async function focusOrOpen(route) {
       target.postMessage({ type: NOTIFICATION_ROUTE_MESSAGE, route });
       return;
     } catch {
-      // focus() rejects when the click's user activation isn't attributed to
-      // it (Chrome: InvalidAccessError) — fall through instead of leaving
-      // event.waitUntil() holding a rejected promise and no window opening.
     }
   }
   return self.clients.openWindow(route);
@@ -135,8 +92,6 @@ function openStash() {
         db.createObjectStore(SHARE_STASH_SESSION_STORE, { keyPath: 'id' });
       }
       if (event.oldVersion > 0 && event.oldVersion < 2) {
-        // Pre-ownership rows carry no owner and cannot be attributed;
-        // whichever side opens v2 first drops them, same as the app does.
         open.transaction.objectStore(SHARE_STASH_STORE).clear();
       }
     };
@@ -151,10 +106,6 @@ async function stashFiles(files) {
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction([SHARE_STASH_STORE, SHARE_STASH_SESSION_STORE], 'readwrite');
-      // The app publishes the signed-in account into the session store; the
-      // worker cannot see auth state, so it stamps whatever it finds and
-      // omits the owner when nobody is signed in — those rows live under
-      // the store's claim window instead.
       const sessionGet = tx.objectStore(SHARE_STASH_SESSION_STORE).get('current');
       sessionGet.onsuccess = () => {
         const owner = sessionGet.result && sessionGet.result.userId;

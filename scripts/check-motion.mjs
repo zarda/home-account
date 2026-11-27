@@ -146,7 +146,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
 export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -219,7 +219,6 @@ export function killSwitches(source) {
     if (at === -1) return { label, found: false, missing: [], unflagged: [], selectors: [] };
     const outer = blockAfter(masked, at);
     if (outer === null) return { label, found: false, missing: [], unflagged: [], selectors: [] };
-    // A media query wraps one more rule; a class rule is the rule itself.
     const inner = label === 'media' ? blockAfter(masked, outer.open + 1) : outer;
     const selectorText =
       label === 'media'
@@ -436,7 +435,6 @@ function selfTest() {
     '  scroll-behavior: auto !important;\n' +
     '}\n';
 
-  // --- must hit -----------------------------------------------------------
   check('an important transition shorthand', hits('.a { transition: all 0.2s ease !important; }'), [
     '.a { transition: all 0.2s ease !important; }',
   ]);
@@ -474,10 +472,6 @@ function selfTest() {
     ['*::after']
   );
 
-  // --- must not hit -------------------------------------------------------
-  // The load-bearing half: every shape below is either the kill-switch's own
-  // spelling or an ordinary component declaration that cannot reach it. A
-  // gate that fired on these would be turned off within a week.
   check('the intact pair passes', killSwitches(INTACT).flatMap((s) => [...s.missing, ...s.unflagged, ...s.selectors]), []);
   check('both switches are found in the intact pair', killSwitches(INTACT).map((s) => s.found), [true, true]);
   check('a transition without the flag', hits('.a { transition: all 0.2s ease; }'), []);
@@ -511,7 +505,6 @@ function selfTest() {
   check('a commented-out declaration', hits('// .a { transition: all 2s !important; }'), []);
   check('a block-commented declaration', hits('/* .a { transition: all 2s !important; } */'), []);
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanComponent('\n\n.a { transition: all 2s !important; }')[0].line, 3);
   check('the shortest duration wins', shortestDuration('all 0.01ms, opacity 2s'), 0.01);
   check('seconds convert to milliseconds', shortestDuration('all 0.2s ease'), 200);

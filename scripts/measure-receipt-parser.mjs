@@ -73,10 +73,6 @@ const REVIEW_AMOUNT_CONFIDENCE = 0.5;
 
 const LAYOUTS = ['joined', 'split'];
 
-// ---------------------------------------------------------------------------
-// Loading a version of the parser
-// ---------------------------------------------------------------------------
-
 /**
  * What stands in front of the parser's source: a clock that does not move and
  * a device whose day order is the one asked for. Both shadow the globals
@@ -131,10 +127,6 @@ function sourceAt(ref) {
 function sourceInTree() {
   return readFileSync(new URL(`../${PARSER}`, import.meta.url), 'utf8');
 }
-
-// ---------------------------------------------------------------------------
-// Generating receipts
-// ---------------------------------------------------------------------------
 
 /** A small seeded generator: the same seed prints the same receipts. */
 function mulberry32(seed) {
@@ -229,8 +221,6 @@ function writer(random, currency = CURRENCIES[Math.floor(random() * CURRENCIES.l
   const roundPrice = () =>
     currency.decimals === 0 ? int(1, 40) * (currency.code === 'KRW' ? 1000 : 500) : int(1, 30) * 5;
   const noteOver = total => NOTES[currency.code].find(note => note > total) ?? Math.ceil(total / 1000) * 1000 + 1000;
-  // One way of printing the currency for the whole receipt, drawn only when a
-  // class asks for it, so the classes that never do print what they always did.
   let style;
   const styled = text => {
     style ??= of(Object.keys(STYLES));
@@ -490,9 +480,6 @@ const CLASSES = {
     return receipt(w, [...lines, totalLine], total);
   },
 
-  // A date printed after the total on the total's own line, under each way of
-  // printing the currency: the shape where a price starts a run that only
-  // looks like a date.
   /**
    * A date printed after the total on the total's own line, under each way of
    * printing the currency: the shape where a price starts a run that only
@@ -621,7 +608,6 @@ const CLASSES = {
     return dated(receipt(w, out, total), date);
   },
 
-  // Nothing here is a date: figures and codes a date rule might take for one.
   noDate(w) {
     const { lines, total } = styledItems(w, w.int(1, 3));
     const traps = [
@@ -644,7 +630,6 @@ const CLASSES = {
     return dated(receipt(w, out, total), null);
   },
 
-  // A total printed with no currency mark beside lines that print one.
   unmarkedTotal(w) {
     const list = items(w, w.int(1, 3));
     const subtotal = sum(w, list);
@@ -670,8 +655,6 @@ const CLASSES = {
     );
   },
 
-  // What the rule for an unmarked total costs: a larger figure with no mark
-  // printed under a total that has one.
   balanceAfterTotal(w) {
     const list = items(w, w.int(1, 2));
     const total = sum(w, list);
@@ -721,7 +704,6 @@ const CLASSES = {
     return asRefund(receipt(w, [...lines, last], total));
   },
 
-  // No currency sign anywhere, only the code beside the date or the time.
   codeOnly(w) {
     const list = items(w, w.int(1, 3));
     const total = sum(w, list);
@@ -780,7 +762,6 @@ function discount(w, form) {
 const NOISE = [
   clock,
   w => `2026-${pad(w.int(1, 10))}-${pad(w.int(1, 28))}`,
-  // No later than the held clock's month: a receipt prints no date ahead.
   w => `${pad(w.int(1, 10))}/${pad(w.int(1, 28))}/${w.of(['25', '26', '2026'])}`,
   w => `VISA ****${w.int(1000, 9999)}`,
   w => `TEL 03-${w.int(1000, 9999)}-${w.int(1000, 9999)}`,
@@ -803,13 +784,11 @@ function mixed(random) {
   for (let extra = w.int(0, 3); extra > 0; extra--) {
     const at = w.int(1, lines.length);
     const line = w.of(NOISE)(w);
-    // A date OCR wrapped is two lines of one print: nothing comes between them.
     if (!WRAPS_ON.test(lines[at - 1]) && !WRAPPED_FROM.test(lines[at] ?? '')) {
       lines.splice(at, 0, line);
     }
   }
   const text = lines.join('\n');
-  // The noise prints dates of its own, so a set judges no date.
   return { ...made, date: undefined, text: w.chance(0.1) ? text.replace(/\s?[$€¥₩]\s?/gu, ' ').replace(/ +/g, ' ') : text };
 }
 
@@ -823,10 +802,6 @@ function split(text) {
     })
     .join('\n');
 }
-
-// ---------------------------------------------------------------------------
-// Counting
-// ---------------------------------------------------------------------------
 
 function sameAmount(a, b) {
   return Math.abs(a - b) < 0.005;
@@ -928,8 +903,6 @@ function count(tally, made, text, before, after, baseCodeRule = true) {
   tally.silentAfter += Number(judgedAfter.silent);
   if (judgedAfter.silent && !judgedBefore.silent) {
     tally.newlySilent++;
-    // Read right before, or wrong and flagged only: the second is a flag lost,
-    // on a reading that was already wrong.
     tally.newlySilentWasRight += Number(!judgedBefore.wrongAmount);
     if (tally.examples.length < 3) {
       tally.examples.push(text.split('\n').join(' / '));
@@ -1048,10 +1021,6 @@ async function main() {
   }
   console.log('\nNo receipt newly reads silently.');
 }
-
-// ---------------------------------------------------------------------------
-// Self-test
-// ---------------------------------------------------------------------------
 
 /** A parser small enough to read at a glance, for planting a regression. */
 function fixtureSource(pick) {

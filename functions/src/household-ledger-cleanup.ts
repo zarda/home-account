@@ -47,13 +47,13 @@ export const CLEANUP_BATCH_SIZE = 500;
  * and the event let go.
  */
 const TRANSIENT_CODES: ReadonlySet<number> = new Set([
-  1, // CANCELLED
-  2, // UNKNOWN
-  4, // DEADLINE_EXCEEDED
-  8, // RESOURCE_EXHAUSTED
-  10, // ABORTED
-  13, // INTERNAL
-  14, // UNAVAILABLE
+  1,
+  2,
+  4,
+  8,
+  10,
+  13,
+  14,
 ]);
 
 export interface Equality {
@@ -70,14 +70,7 @@ export interface Equality {
  * query finds.
  */
 export type Sweep =
-  /** Every document of `collection` whose fields hold each of `where`. */
   | { readonly kind: 'where'; readonly collection: string; readonly where: readonly Equality[] }
-  /**
-   * The same, in the `child` collection under every document id of
-   * `parent`, one whose own document is already gone included: a goal's
-   * delete never reaches its contributions, which a later commit clears, and
-   * a run cut off between the two leaves them under a goal no query finds.
-   */
   | {
       readonly kind: 'nested';
       readonly parent: string;
@@ -141,9 +134,6 @@ export function planCleanup(deleted: DeletedDocument): CleanupPlan {
   if (deleted.kind === 'member') {
     return {
       kind: 'sweep',
-      // The member's copies only, in the order of the (gen, memberUid)
-      // composite the app's own purge lists them by. Its rows are its own:
-      // taking the household's key off them is its client's job.
       sweeps: [
         {
           kind: 'where',
@@ -162,8 +152,6 @@ export function planCleanup(deleted: DeletedDocument): CleanupPlan {
       { kind: 'where', collection: `${household}/budgets`, where: ofGeneration },
       { kind: 'nested', parent: `${household}/goals`, child: 'contributions', where: ofGeneration },
       { kind: 'where', collection: `${household}/goals`, where: ofGeneration },
-      // Last: each member document's delete fires the member trigger, which
-      // then finds its copies already gone.
       {
         kind: 'where',
         collection: `${household}/members`,

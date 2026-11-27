@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { deletedHousehold, deletedMember } from './household-ledger-cleanup-events';
-// Safe to load: index's top level only sets global options, initializes the
-// Admin app and declares secrets, none of which reaches the network.
 import {
   onHouseholdDissolved,
   onHouseholdMemberDeleted,
@@ -77,9 +75,6 @@ type Accepts<M extends (event: never) => unknown, E> = [E] extends [Parameters<M
   : false;
 
 test("each trigger's event fits its own mapper and not the other's", () => {
-  // tsc is the check: the member trigger handing its event to deletedHousehold
-  // would read a member document as a household's and skip every delete as
-  // 'no-generation', so that call has to fail to compile rather than run.
   const memberToMember: Accepts<typeof deletedMember, MemberTriggerEvent> = true;
   const householdToHousehold: Accepts<typeof deletedHousehold, HouseholdTriggerEvent> = true;
   const memberToHousehold: Accepts<typeof deletedHousehold, MemberTriggerEvent> = false;

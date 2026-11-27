@@ -172,7 +172,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
 export function maskComments(source) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -280,7 +280,7 @@ export function lexTs(source) {
     i += 1;
     while (i < source.length) {
       const c = source[i];
-      if (c === '\n') { i = start + 1; return; } // a division after all
+      if (c === '\n') { i = start + 1; return; }
       if (c === '\\') { i += 2; continue; }
       if (c === '[') inClass = true;
       else if (c === ']') inClass = false;
@@ -293,7 +293,6 @@ export function lexTs(source) {
     }
   };
 
-  // Declarations, not arrows: a template's `${…}` is code, and code holds templates.
   function readTemplate(record) {
     const start = i + 1;
     i += 1;
@@ -579,8 +578,6 @@ export function compoundsOf(selector) {
     else if (c === ')' || c === ']') depth = Math.max(0, depth - 1);
     text += c;
   }
-  // A subject cut down to nothing (`.a + :not(.b)` once its `:not()` is out)
-  // still leaves its combinator on the compound before it.
   if (text !== '') out.push({ text, joint: joint === '' ? null : joint });
   return out;
 }
@@ -714,7 +711,6 @@ export function heldFrames(list) {
     if (!held.has(name)) held.set(name, new Set());
     held.get(name).add(reversed ? 0 : 100);
   };
-  // Per rule: what each animation's own shorthand says, and what the rule's longhands say for all of them.
   const rules = new Map();
   for (const statement of list) {
     const declaration = statement.terminator === '{' ? null : ANIMATION.exec(statement.text);
@@ -946,7 +942,6 @@ function selfTest() {
   const fade = (line) => ({ line, text: 'opacity: 0.5' });
   const ROW = { hits: 1, reason: 'measured through its fade' };
 
-  // --- a stylesheet fade must hit ------------------------------------------
   check('a resting fade', css('.a { opacity: 0.7; }'), ['opacity: 0.7']);
   check('a fade with a leading dot', css('.a { opacity: .7; }'), ['opacity: .7']);
   check('a fade as a percentage', css('.a { opacity: 70%; }'), ['opacity: 70%']);
@@ -1071,9 +1066,6 @@ function selfTest() {
     ['opacity: 0.5']
   );
 
-  // --- a stylesheet fade must not hit ---------------------------------------
-  // The load-bearing half: each shape below is a state that ends, or no fade
-  // at all. A gate that fired on these would be turned off within a week.
   check(
     'a keyframe',
     css('@keyframes pulse {\n  0% { opacity: 0.8; }\n  100% { opacity: 0; }\n}'),
@@ -1150,7 +1142,6 @@ function selfTest() {
   check('a custom property', css('.a { --fade-opacity: 0.5; }'), []);
   check('a disabled fade in an @apply', css('.a { @apply disabled:opacity-50; }'), []);
   check('an @apply under &:disabled', css('.a {\n  &:disabled { @apply opacity-50; }\n}'), []);
-  // What it cannot see, pinned so a change to that is a decision.
   check('opacity: var() is not read', css('.a { opacity: var(--fade); }'), []);
   check('a Sass variable is not read', css('.a { opacity: $fade; }'), []);
   check('filter: opacity() is not read', css('.a { filter: opacity(0.5); }'), []);
@@ -1201,7 +1192,6 @@ function selfTest() {
     [[], [], []]
   );
 
-  // --- a template fade must hit ---------------------------------------------
   check('an opacity-80 class', html('<p class="text-sm opacity-80">x</p>'), ['opacity-80']);
   check('a hover:opacity-80 class', html('<p class="hover:opacity-80">x</p>'), ['hover:opacity-80']);
   check('a hint after a disabled peer', html('<p class="peer-disabled:opacity-60">x</p>'), ['peer-disabled:opacity-60']);
@@ -1215,7 +1205,6 @@ function selfTest() {
   check('an arbitrary property under hover', html('<p class="hover:[opacity:.5]">x</p>'), ['hover:[opacity:.5]']);
   check('an arbitrary property in an @apply', css('.a { @apply [opacity:50%]; }'), ['[opacity:50%]']);
 
-  // --- a template fade must not hit -----------------------------------------
   check('a disabled: variant', html('<button class="disabled:opacity-50">x</button>'), []);
   check('a group-disabled: variant', html('<span class="group-disabled:opacity-40">x</span>'), []);
   check('a disabled: variant behind a breakpoint', html('<button class="md:disabled:opacity-50">x</button>'), []);
@@ -1227,8 +1216,6 @@ function selfTest() {
   check('a disabled arbitrary property', html('<button class="disabled:[opacity:0.5]">x</button>'), []);
   check('an arbitrary property at full strength', html('<p class="[opacity:1]">x</p>'), []);
 
-  // --- files, read the way run() reads them ---------------------------------
-  // [stylesheets, templates, hits as "line text"]
   const file = (path, source) => {
     const scanned = scanFile(path, source);
     return [scanned.stylesheets, scanned.templates, scanned.hits.map((hit) => `${hit.line} ${hit.text}`)];
@@ -1315,7 +1302,6 @@ function selfTest() {
   );
   check('a component with no inline styles has none', inlineStylesOf("@Component({ styleUrl: './x.scss' })"), []);
 
-  // --- reporting ------------------------------------------------------------
   check('line numbers survive masking', scanStylesheet('/* a\n */\n.a {\n  opacity: 0.5;\n}').map((h) => h.line), [4]);
   check(
     "an unquoted url()'s // does not hide the rest of the file",
@@ -1362,7 +1348,6 @@ function selfTest() {
   check('a keyframe is a passing state', inPassingState(['@keyframes a', '0%']), true);
   check('@media alone is not', inPassingState(['@media (max-width: 600px)', '.a']), false);
 
-  // --- the ratchet ----------------------------------------------------------
   check('an unrecorded fade fails', findings({ 'a.scss': [fade(3)] }, {}), ['fade a.scss:3 opacity: 0.5']);
   check('a recorded fade at its count passes', findings({ 'a.html': [fade(3)] }, { 'a.html': ROW }), []);
   check(

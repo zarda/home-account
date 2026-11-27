@@ -95,7 +95,7 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
 function maskComments(source, { css = false, blankAddress = css } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -181,15 +181,10 @@ function scanSource(source, extension) {
     }
   };
 
-  // The declaration, not the word. `text-overflow` appears in prose in half
-  // a dozen comments explaining why it is gone, and those are masked above,
-  // but requiring the colon costs nothing and makes the intent obvious.
   for (const match of masked.matchAll(/text-overflow\s*:/g)) {
     found.push({ at: match.index, what: 'text-overflow' });
   }
 
-  // `@apply` in a stylesheet, or in a component's inline `styles`. The
-  // tokens run to the end of the declaration, which may span lines.
   for (const match of masked.matchAll(/@apply\b([^;{}]*)/g)) {
     const bodyAt = match.index + match[0].length - match[1].length;
     for (const { token, at } of tokens(match[1], bodyAt)) {
@@ -199,23 +194,16 @@ function scanSource(source, extension) {
   }
 
   if (TEMPLATE_EXTENSIONS.includes(extension)) {
-    // A static class list, in either quote. `[class]` and `ngClass` bind an
-    // expression, not a list, and do not match `class=` here.
     for (const match of masked.matchAll(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
       const value = match[1] ?? match[2];
       classList(value, match.index + match[0].length - value.length - 1, 'class');
     }
-    // Also a host binding, `host: { '[class.truncate]': 'long' }`. Read through
-    // a variant and the important flag, as a class list is.
     for (const match of masked.matchAll(/\[class\.([^\]\s]+)\]/g)) {
       const utility = utilityOf(match[1]);
       if (ELLIPSIS_UTILITIES.has(utility)) found.push({ at: match.index, what: `[class.${utility}]` });
     }
   }
 
-  // A component's host class, `host: { class: '…' }`: a static class list in
-  // a TypeScript string. A key with an unquoted value (`class: string` in a
-  // type) is not one.
   if (extension === '.ts') {
     for (const match of masked.matchAll(/(?:\bclass|'class'|"class")\s*:\s*(?:'([^'\n]*)'|"([^"\n]*)")/g)) {
       const value = match[1] ?? match[2];
@@ -285,7 +273,6 @@ function selfTest() {
 
   const hits = (source, extension) => scanSource(source, extension).map((hit) => hit.what);
 
-  // --- must hit -----------------------------------------------------------
   check('@apply truncate among other utilities', hits('.a { @apply text-sm font-medium truncate; }', '.scss'), [
     '@apply truncate',
   ]);
@@ -339,8 +326,6 @@ function selfTest() {
   check('a host [class.truncate] binding', hits("host: { '[class.truncate]': 'long' },", '.ts'), [
     '[class.truncate]',
   ]);
-  // A binding reads through a variant and the important flag, as a class
-  // list does: `md:truncate` and `!truncate` are the utility.
   check('a [class.md:truncate] binding', hits('<span [class.md:truncate]="x"></span>', '.html'), [
     '[class.truncate]',
   ]);
@@ -353,8 +338,6 @@ function selfTest() {
   check('a host [class.!truncate] binding', hits("host: { '[class.!truncate]': 'long' },", '.ts'), [
     '[class.truncate]',
   ]);
-  // A template is not JavaScript: `//` in a URL used to blank the rest of
-  // the line, and `/*` in text used to blank the rest of the file.
   check(
     'a class list after a URL in template text',
     hits('<p>see https://x.test <span class="truncate">x</span></p>', '.html'),
@@ -366,9 +349,6 @@ function selfTest() {
     ['class truncate']
   );
 
-  // --- must not hit -------------------------------------------------------
-  // The app has a `truncated-notice` class, and `truncated` is a word in
-  // strings and comments. A gate that fired on those would be turned off.
   check('a class named truncated-notice', hits('.truncated-notice {}', '.scss'), []);
   check('truncated-notice in a class list', hits('<p class="truncated-notice"></p>', '.html'), []);
   check('a line comment', hits('// truncate was here', '.scss'), []);
@@ -386,8 +366,6 @@ function selfTest() {
   check('an HTML comment over several lines', hits('<!--\n  <span class="truncate">\n-->', '.html'), []);
   check('a host class that only starts with truncate', hits("host: { class: 'probe-row truncated-notice' },", '.ts'), []);
   check('a class key typed, not valued', hits('interface Cell { class: string }', '.ts'), []);
-  // Blind by design, as the header says: the check does not parse
-  // expressions. These pin the gap so closing it is a decision.
   check('blind: a key of an [ngClass] object', hits('<span [ngClass]="{ truncate: long }"></span>', '.html'), []);
   check(
     'blind: a quoted token inside an interpolation',
@@ -395,7 +373,6 @@ function selfTest() {
     []
   );
 
-  // --- reporting ----------------------------------------------------------
   check(
     'line numbers survive masking',
     scanSource('/* one\n   two */\n.a { @apply truncate; }', '.scss').map((hit) => hit.line),

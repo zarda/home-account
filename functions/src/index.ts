@@ -49,15 +49,6 @@ import {
   handleTransactionUpdated,
 } from './receipt-reconcile-handler';
 
-// Firestore lives in asia-east1 (firebase.json), so every function runs beside
-// it; only the storage triggers override the region, as they must.
-// maxInstances bounds cost: feedback, invites and a household's endings are
-// human-scale by definition, and the one instance serves requests concurrently
-// (the Cloud Run default), so an invite a user waits on does not queue behind
-// another's mail send. For the same reason it serializes nothing: the storage
-// triggers add concurrency: 1, the invite takes its seat inside a transaction,
-// and the household cleanups delete only what each lists, which two running
-// at once can both do.
 setGlobalOptions({ region: 'asia-east1', maxInstances: 1 });
 
 initializeApp();
@@ -86,7 +77,6 @@ export const onFeedbackCreated = onDocumentCreated(
     const data = event.data?.data();
     if (!data) return;
 
-    // Best-effort: the reply address is a nicety, not a precondition.
     let userEmail: string | undefined;
     try {
       userEmail = (await getAuth().getUser(event.params.userId)).email ?? undefined;
@@ -153,7 +143,6 @@ function householdInviteDeps(): HouseholdInviteDeps {
       ),
     log: {
       warn: (message, context) => logger.warn(message, context ?? {}),
-      // The error goes positionally, for the reason recountReceiptQuota gives.
       error: (message, error, context) => logger.error(message, error, context ?? {}),
     },
   });
@@ -181,7 +170,6 @@ function householdLedgerCleanupDeps(): HouseholdLedgerCleanupDeps {
     log: {
       info: (message, context) => logger.info(message, context),
       warn: (message, context) => logger.warn(message, context),
-      // The error goes positionally, for the reason recountReceiptQuota gives.
       error: (message, error, context) => logger.error(message, error, context),
     },
   });
@@ -264,8 +252,6 @@ async function resolveTierLimits(): Promise<TierLimits> {
   try {
     limits = limitsFromTemplate((await getRemoteConfig().getTemplate()).parameters);
   } catch (error) {
-    // No template is published for this project today; the parameters live
-    // only in the console. Falling back keeps the quota enforced.
     logger.warn('remote config template unavailable, using fallback limits', error);
   }
 
@@ -291,8 +277,6 @@ async function resolveTierLimits(): Promise<TierLimits> {
 async function recountReceiptQuota(objectName: string | undefined): Promise<void> {
   if (!objectName) return;
 
-  // Mandatory, not defensive: a v2 storage trigger has no server-side path
-  // filter, so every object event in the bucket lands here.
   const userId = receiptOwnerOf(objectName);
   if (!userId) return;
 
@@ -303,16 +287,9 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
       .bucket(RECEIPT_BUCKET)
       .getFiles({ prefix: receiptPrefixFor(userId) });
 
-    // Entitlements are never read from Remote Config — only the tunable
-    // numbers are. The tier itself lives on the user's document.
     const user = await firestore.doc(`users/${userId}`).get();
     const quota = firestore.doc(`users/${userId}/quota/receiptImages`);
 
-    // Account deletion sweeps every receipt object and only then deletes the
-    // user document, so these deletes keep arriving after the account is gone.
-    // Writing here would recreate users/{uid} as a ghost holding a quota
-    // subcollection, and the deletion cascade has no step that would ever
-    // sweep it: the recount must erase its own document instead.
     if (!user.exists) {
       await quota.delete();
       return;
@@ -321,21 +298,12 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
     const tier: unknown = user.get('subscription.tier');
     const limits = await resolveTierLimits();
 
-    // A full set, not a merge: the document states the result of one recount,
-    // so a stale field can never survive alongside a fresh count. storage.rules
-    // reads both fields off this document and denies when either is missing,
-    // so a partial write here would lock the account out of uploading rather
-    // than leave a stale figure behind.
     await quota.set({
       count: files.length,
       limit: limitForTier(tier, limits),
       updatedAt: FieldValue.serverTimestamp(),
     });
   } catch (error) {
-    // The error goes positionally: the logger only reads a stack off an
-    // argument that is an Error, and an Error nested in the structured payload
-    // serializes to {} because message and stack are non-enumerable. The
-    // trailing plain object is what reaches jsonPayload.
     logger.error('receipt quota recount failed', error, { userId, objectName });
   }
 }

@@ -42,7 +42,6 @@ function txFields(t) {
 }
 
 const txs = [
-  // July 2026 (current month)
   { type: 'expense', amount: 6.4, cat: 'food_coffeeAndDrinks', desc: 'Blue Bottle Coffee', date: '2026-07-03T08:15:00Z', tags: ['coffee'] },
   { type: 'expense', amount: 54.2, cat: 'food_groceries', desc: 'Whole Foods Market', date: '2026-07-02T18:40:00Z', location: 'Whole Foods, Market St' },
   { type: 'expense', amount: 32.5, cat: 'food_restaurants', desc: 'Dinner at Nopa', date: '2026-07-02T20:10:00Z' },
@@ -52,7 +51,6 @@ const txs = [
   { type: 'expense', amount: 48, cat: 'transport', desc: 'Clipper card top-up', date: '2026-07-01T08:30:00Z' },
   { type: 'expense', amount: 89.99, cat: 'shopping', desc: 'Uniqlo - summer clothes', date: '2026-07-02T15:00:00Z' },
   { type: 'expense', cat: 'travel_flights', desc: 'Shinjuku ramen (trip)', date: '2026-07-02T10:00:00Z', currency: 'JPY', amount: 3800, base: 26.05, rate: 0.006855, note: 'Summer trip' },
-  // June 2026
   { type: 'income', amount: 6800, cat: 'employment', desc: 'Salary - June', date: '2026-06-01T08:00:00Z', recurring: true },
   { type: 'income', amount: 420, cat: 'self_employment', desc: 'Freelance design invoice', date: '2026-06-18T10:00:00Z' },
   { type: 'expense', amount: 2200, cat: 'bills', desc: 'Rent - June', date: '2026-06-01T09:00:00Z', recurring: true },
@@ -74,7 +72,6 @@ const txs = [
   { type: 'expense', amount: 89, cat: 'education_booksAndSupplies', desc: "O'Reilly annual books", date: '2026-06-07T10:00:00Z' },
   { type: 'expense', amount: 60, cat: 'gifts', desc: "Mom's birthday gift", date: '2026-06-15T12:00:00Z' },
   { type: 'expense', amount: 26.4, cat: 'pets', desc: 'Cat food + litter', date: '2026-06-08T16:00:00Z' },
-  // May 2026
   { type: 'income', amount: 6800, cat: 'employment', desc: 'Salary - May', date: '2026-05-01T08:00:00Z', recurring: true },
   { type: 'expense', amount: 2200, cat: 'bills', desc: 'Rent - May', date: '2026-05-01T09:00:00Z', recurring: true },
   { type: 'expense', amount: 15.99, cat: 'subscriptions', desc: 'Netflix', date: '2026-05-01T12:00:00Z', recurring: true },
@@ -102,7 +99,6 @@ const recurring = [
   { id: 'r-gym', name: 'Gym', type: 'expense', amount: 35, cat: 'health', desc: 'Gym membership', day: 2 },
 ];
 
-// User profile doc (so the app's getOrCreateUser treats this as an existing user)
 await put(`users/${uid}`, {
   email: str('alex.chen@example.com'),
   displayName: str('Alex Chen'),
