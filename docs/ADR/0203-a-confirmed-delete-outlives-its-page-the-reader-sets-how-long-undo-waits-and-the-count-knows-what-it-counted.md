@@ -353,9 +353,14 @@ initial chunk of its own; and the shortcut, +1,154 B (the shortcut service
 +648, the palette's row +352, the layout +215, the delete service +79, the
 rest of `main` −137 and other chunks −3). The resume's chunk measured
 1,838 B at `4b3cce0b`, and no string of it is in an initial file. The
-warning moves once for the whole wave, by the house rule, in both
-configurations; [../performance.md](../performance.md) records the figure
-and its inputs.
+warning moved once for the whole wave, by the house rule, in both
+configurations: to 2.442 MB at `26.11.187`, over 2,441,415 bytes.
+[../performance.md](../performance.md#the-budget) records the figure and its
+inputs against a clean build of `6933ef86`: there `pending-delete-store.ts`
+brought 1,565 B in a chunk of its own, and `pending-delete.service.ts` took
+1,230 B, `keyboard-shortcut.service.ts` 1,212 B, the palette 1,523 B,
+`transaction-query.utils.ts` 560 B and `user.model.ts` 396 B, each for this
+record's parts and #554's beside them.
 
 ## What was rejected
 
