@@ -1461,11 +1461,58 @@ function jsDocLines(block) {
   return lines;
 }
 
-/** A prose line from a `//` comment as JSDoc can hold it: no closing delimiter, no line read as a tag. */
+/**
+ * Whether TypeScript starts a tag at offset `at` of a line of JSDoc text: an `@` that opens the
+ * line, or one after a blank with no blank after it, by the rule of its scanner's
+ * `scanJSDocCommentTextToken`. Backquotes do not stop it outside a tag, so `a @b` in backquotes
+ * starts one too, and a mid-line `@deprecated` marks the declaration deprecated.
+ */
+function startsTag(line, at) {
+  if (line[at] !== '@') return false;
+  if (line.slice(0, at).trim() === '') return true;
+  return /\s/.test(line[at - 1]) && at + 1 < line.length && /\S/.test(line[at + 1]);
+}
+
+/**
+ * The word an `@` that starts a tag begins: up to a blank or a backquote, without the punctuation
+ * that ends a clause after it or a closing parenthesis it did not open.
+ */
+function tagWord(line, at) {
+  let word = /^@[^\s`]*/.exec(line.slice(at))[0];
+  for (;;) {
+    const trimmed = word.replace(/[.,;:!?]+$/, '');
+    const unopened = trimmed.endsWith(')') && trimmed.split('(').length < trimmed.split(')').length;
+    const next = unopened ? trimmed.slice(0, -1) : trimmed;
+    if (next === word) return word;
+    word = next;
+  }
+}
+
+/**
+ * A prose line from a `//` comment as JSDoc can hold it: no closing delimiter, and no `@` that
+ * TypeScript would read as the start of a tag. Such an `@` and its word go in backquotes; one that
+ * backquotes already hold is escaped with a backslash, since closing them around it would split
+ * the code span.
+ */
 function proseLine(comment) {
   const body = comment.slice(2).replace(/\s+$/, '');
   const text = body.startsWith(' ') ? body.slice(1) : body;
-  return text.replace(/\*\//g, '*\\/').replace(/^(\s*)@(\S+)/, '$1`@$2`');
+  const line = text.replace(/\*\//g, '*\\/');
+  let out = '';
+  let quoted = false;
+  for (let at = 0; at < line.length; at += 1) {
+    if (line[at] === '`') quoted = !quoted;
+    if (!startsTag(line, at)) {
+      out += line[at];
+    } else if (quoted) {
+      out += '\\@';
+    } else {
+      const word = tagWord(line, at);
+      out += `\`${word}\``;
+      at += word.length - 1;
+    }
+  }
+  return out;
 }
 
 /** A JSDoc block of `lines` at `indent`, on one line when it is one line that fits in 100 columns. */
@@ -2778,6 +2825,24 @@ function selfTest() {
     '--to-jsdoc: a run inside a function body, or apart from its declaration, is left alone',
     toJsDoc(src('export function f() {', '  // Inside.', '  const a = 1;', '}', '// Apart.', '', 'export const b = 2;')),
     src('export function f() {', '  // Inside.', '  const a = 1;', '}', '// Apart.', '', 'export const b = 2;'),
+  );
+  check(
+    '--to-jsdoc: an @ word TypeScript would read as a tag stays prose, in backquotes, or escaped where backquotes already hold it',
+    toJsDoc(src('// @once, the SDK types `temperature` @deprecated: no', '// plain @Input() (see @if), a@b, @ alone and `x @y`.', 'export const count = 1;')),
+    src('/**', ' * `@once`, the SDK types `temperature` `@deprecated`: no', ' * plain `@Input()` (see `@if`), a@b, @ alone and `x \\@y`.', ' */', 'export const count = 1;'),
+  );
+  check(
+    '--to-jsdoc: TypeScript reads no tag in a JSDoc built from prose, so nothing it builds marks a declaration deprecated',
+    [
+      src('// The SDK types `temperature` @deprecated: models released after it', 'export const models = [];'),
+      src('// A computed over a plain @Input() has no producer, and the @for tracks rows.', 'export const a = 1;'),
+      src('// @param is a word here', '// and `so @returns` is', 'export function f(a: number) {}'),
+    ].map(text => {
+      const after = parseScript('src/app/a.ts', toJsDoc(text));
+      const declaration = after.statements[0];
+      return [ts.getJSDocCommentsAndTags(declaration).some(ts.isJSDoc), ts.getJSDocTags(declaration).length, Boolean(ts.getJSDocDeprecatedTag(declaration))];
+    }),
+    [[true, 0, false], [true, 0, false], [true, 0, false]],
   );
   const belowImport = [src("import { x } from 'y';", '// The count.', 'export const count = x;'), src("import { x } from 'y';", '/** Reads. */', '// Only once.', 'export function read() {}')];
   check(
