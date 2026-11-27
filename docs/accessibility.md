@@ -1107,8 +1107,10 @@ state layer alone, 1.19 to 1.27:1 on what they sit on where the audit read
 them, since Material's own
 `outline: none` ties the app's `:focus-visible` and loads after it in the
 app, or, on menu items and the sidebar's links, clears it at `:focus` at
-(0,2,0), which outranks it in either order. The buttons' rule in `src/styles.scss` names all thirteen kinds, and
-the budget form's alert slider as a fourteenth, 3px under high contrast, and the app's outline gives way on the seven focus
+(0,2,0), which outranks it in either order. The buttons' rule in
+`src/styles.scss` names all thirteen kinds, and the budget form's alert
+slider as a fourteenth, 3px under high contrast, and the app's outline gives
+way on the seven focus
 targets beside the buttons' at (0,2,0), under `forced-colors: none` as the
 buttons' clear stands
 ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md);
