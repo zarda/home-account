@@ -247,6 +247,22 @@ in ten, and every move into a doc, is read a second time before the strip. A
 reason moved into JSDoc under `src` names no Tailwind utility: pinned, not
 sticky; clipped, not overflow-hidden; focus indicator, not the utility's word.
 
+## Blame across the sweep
+
+The commits that only turned comments into JSDoc or deleted them are listed
+in `.git-blame-ignore-revs` at the root, each under a line giving its subject.
+GitHub's blame view reads that file by itself; a clone's `git blame` reads it
+once it is told to:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+Blame then passes over those commits: a line that only lost a trailing
+comment is put down to the commit that last changed its code, not to the
+strip. A strip regenerated after a rebase has new ids, and the file follows
+them in the same push.
+
 ## Measured, 21 November 2026
 
 Over the branch's tree as the gate landed on it, 1,064 files in scope. 1,052 of
