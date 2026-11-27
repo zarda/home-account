@@ -354,7 +354,8 @@ initial chunk of its own; and the shortcut, +1,154 B (the shortcut service
 rest of `main` −137 and other chunks −3). The resume's chunk measured
 1,838 B at `4b3cce0b`, and no string of it is in an initial file. The
 warning moved once for the whole wave, by the house rule, in both
-configurations: to 2.442 MB at `26.11.187`, over 2,441,415 bytes.
+configurations: to 2.442 MB at `26.11.187`, over 2,441,415 bytes, 2,441,474
+since the fix that keys the sign-in card's alert by a field.
 [../performance.md](../performance.md#the-budget) records the figure and its
 inputs against a clean build of `6933ef86`: there `pending-delete-store.ts`
 brought 1,565 B in a chunk of its own, and `pending-delete.service.ts` took

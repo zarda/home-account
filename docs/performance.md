@@ -345,29 +345,31 @@ accepted and has not been measured.
 |---|---|---|
 | Initial bundle | 2.442 MB | 2.7 MB |
 
-Against 2,441,415 bytes (JavaScript 2,409,106, stylesheet 32,309, in 63
+Against 2,441,474 bytes (JavaScript 2,409,165, stylesheet 32,309, in 63
 initial files), measured by `npm run build:analyze` from a production build
 of `26.11.187` on 2026-11-27.
 
 The warning went up, to 2.442 MB, when the work of #557, #554 and the
 comment rule (#558), whose parts the table below lists with their records,
 put the initial bundle at 2,441,415 bytes, 13,415 over the 2.428 MB it stood
-at. Of the 13,500 bytes of the growth over a clean build of `6933ef86`,
-12,884 are JavaScript, in code the first page already holds: the pending
-delete's store, lock and window, Ctrl/Cmd+Z and the palette's row for it,
-the count's matcher, the notice's focus listener, the reminder service's
-re-book and its watch on a quiet week, the typed taxonomy, the restores the
-page guard asks of two services, the reads that end quietly, and what the
-sign-in page, the welcome and the camera say and where they hand focus. The
-other 616 are the stylesheet's: the focus indicator's rules and the
-notice's, less the `container` blocklist, the utilities no template asks
-for any more and what the comment strip took (the parts are below). The
-resume that finishes a kept delete, the transactions page and its list, the
-review card and the import wizard are lazy and are not in the figure. The
-warning moved to the whole kilobyte above the figure and no more, which
-leaves 585 bytes of headroom (2,442,000 less 2,441,415). Before it,
-`26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet 31,693,
-in 64 initial files) on 2026-11-20.
+at. The fix that keys the sign-in card's alert by a field (`5d554a5b`) took
+59 more after the warning moved, all in `main`. Of the 13,559 bytes of the
+growth over a clean build of `6933ef86`, 12,943 are JavaScript, in code the
+first page already holds: the pending delete's store, lock and window,
+Ctrl/Cmd+Z and the palette's row for it, the count's matcher, the notice's
+focus listener, the reminder service's re-book and its watch on a quiet
+week, the typed taxonomy, the restores the page guard asks of two services,
+the reads that end quietly, and what the sign-in page, the welcome and the
+camera say and where they hand focus. The other 616 are the stylesheet's:
+the focus indicator's rules and the notice's, less the `container`
+blocklist, the utilities no template asks for any more and what the comment
+strip took (the parts are below). The resume that finishes a kept delete,
+the transactions page and its list, the review card and the import wizard
+are lazy and are not in the figure. The warning moved to the whole kilobyte
+above the figure and no more, which left 585 bytes of headroom (2,442,000
+less 2,441,415), and 526 since that fix (2,442,000 less 2,441,474). Before
+it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
+31,693, in 64 initial files) on 2026-11-20.
 
 The work ran the initial bundle past the 2.428 MB warning as it was built: a
 build over the warning completes ([Known gaps](#known-gaps)), and the
@@ -428,16 +430,17 @@ before the app is idle and the resume armed at a signed-in start;
 `camera-capture.component.ts` 833 (24,027 to 24,860), its 40px arrows and
 remove, focus that follows a photo that moves, and its hints in the muted
 token; `onboarding-dialog.component.ts` 568 (6,809 to 7,377), focus handed
-on to Done or Next; `login.component.ts` 157 (9,739 to 9,896), a failed
-sign-in said at once, the pop-up blocker named and the title set like every
-page's; `main-layout.component.ts` 149 (7,107 to 7,256), the Ctrl/Cmd+Z
+on to Done or Next; `login.component.ts` 211 (9,739 to 9,950), a failed
+sign-in said at once in an alert keyed by a field, the pop-up blocker named
+and the title set like every page's; `main-layout.component.ts` 150 (7,107
+to 7,257), the Ctrl/Cmd+Z
 binding; `search-answer-history.service.ts` 70 and
 `search-history.service.ts` 64, reads that end quietly;
 `transaction-form.component.ts` 12 (69,306 to 69,318), three subscriptions
 that end with the form and a queued receipt's 40px remove; and
-`header.component.ts` 9 (9,947 to 9,956), the sidebar toggle's state and a
-hint that follows the single-key switch. `main` took 916 on disk (488,113
-to 489,029), less than its inputs did, since Material's `core.mjs` and the
+`header.component.ts` 10 (9,947 to 9,957), the sidebar toggle's state and a
+hint that follows the single-key switch. `main` took 975 on disk (488,113
+to 489,088), less than its inputs did, since Material's `core.mjs` and the
 form field's internal chunk left it (below).
 
 In the initial chunk that holds Firestore, `notification.service.ts` took
@@ -468,7 +471,7 @@ and 102; `categorization.utils.ts` 10, in the chunk it shares with the
 catalogs' category names, an answer with no number sourced as the model's;
 and `gemini.service.ts` 1 (13,700 to 13,701), in the chunk that holds the
 receipt prompts, whose one edit past a comment took out an `else` that held
-only a comment. Those 30 inputs took 16,705 bytes, 14,453 with the JSON that
+only a comment. Those 30 inputs took 16,761 bytes, 14,509 with the JSON that
 left.
 
 The rest moved with no edit past a comment. The builder regrouped the
@@ -483,17 +486,17 @@ and `category-glyph.pipe.ts` (2,496) and grew from 92,473 to 99,386; and
 the confirm dialog left Material's dialog chunk (32,848 to 30,109) for an
 initial chunk of its own, 2,976 bytes, with the dialog hold (ADR 0203). So
 the 64 initial files are 63. The 38 inputs under `src` that only the
-comment strip touched moved by 983 less between them,
+comment strip touched moved by 977 less between them,
 `ai-import.service.ts` −616 and `confirm-dialog.component.ts` +336 the
-most; 16 that nothing touched by 28 less, the catalogs' category names,
+most; 16 that nothing touched by 27 less, the catalogs' category names,
 which the categorizer imports, by 3 or 4 bytes each among them; and 73
-under `node_modules`, none edited, by 1,513 more (3,013 more and 1,500
+under `node_modules`, none edited, by 1,526 more (3,013 more and 1,487
 less): the CDK's `drag-drop.mjs` +896, Material's `datepicker.mjs` +699,
 Angular's `_debug_node-chunk.mjs` +442 and the pseudo-checkbox +421 the
-most, against the option chunk −411, `list.mjs` −284 and the CDK's selection
-model −249. Summed over the initial outputs the inputs come to 2,916,915
-bytes (2,901,327 at the base), 15,588 more, against 13,500 on disk; the
-2,088 between the two measures is not attributed.
+most, against the option chunk −411, `list.mjs` −278 and the CDK's selection
+model −249. Summed over the initial outputs the inputs come to 2,916,991
+bytes (2,901,327 at the base), 15,664 more, against 13,559 on disk; the
+2,105 between the two measures is not attributed.
 
 The stylesheet's 616 bytes, read rule by rule against the clean build: the
 focus indicator's rules took 1,311 (ADR 0201), the tokens and the

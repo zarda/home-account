@@ -1551,12 +1551,12 @@ Both render in the CDK overlay, so the describe removes
 `test:ci` prints console output from paths that deliberately report a failure.
 The floor is a recorded number, not a gate: it exists so a new line is noticed.
 
-| | Base (`7b693953`) | `26.10.175` | `26.10.177` | `26.10.178` | `26.10.179` | `26.10.180` | `26.11.181` | `26.11.182` | `26.11.183` | `26.11.184` | `26.11.185` | `26.11.186` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ERROR | 40 | 53 | 53 | 44 | 44 | 44 | 44 | 43 | 43 | 43 | 43 | 42 |
-| WARN | 38 | 60 | 60 | 60 | 60 | 62 | 63 | 63 | 60 | 60 | 60 | 35 |
-| LOG | 26 | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** |
-| 404 | — | — | — | — | — | — | 26 | 7 | 7 | 7 | 7 | 7 |
+| | Base (`7b693953`) | `26.10.175` | `26.10.177` | `26.10.178` | `26.10.179` | `26.10.180` | `26.11.181` | `26.11.182` | `26.11.183` | `26.11.184` | `26.11.185` | `26.11.186` | `26.11.187` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ERROR | 40 | 53 | 53 | 44 | 44 | 44 | 44 | 43 | 43 | 43 | 43 | 42 | 42 |
+| WARN | 38 | 60 | 60 | 60 | 60 | 62 | 63 | 63 | 60 | 60 | 60 | 35 | 35 |
+| LOG | 26 | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** |
+| 404 | — | — | — | — | — | — | 26 | 7 | 7 | 7 | 7 | 7 | 7 |
 
 **Counting it.** Karma's progress reporter prints each console line twice, once
 behind an ANSI rewrite and once plain, so `grep -c 'ERROR: '` reports exactly
@@ -1645,7 +1645,12 @@ base of the `26.10.178` wave read 63, and that wave's measures read 60 and 63.
 `26.11.186`'s 35 is a run without them. Judge a new line by its text, not by
 that difference of three. One more comes and goes:
 `offline-queue`'s *Reclaimed 1 item(s) interrupted mid-sync* printed one time
-fewer on one `26.10.179` run, which read 59 against two that read 60.
+fewer on one `26.10.179` run, which read 59 against two that read 60. And
+*[OfflineQueue] Reclaimed 2 item(s) interrupted mid-sync*, from
+`offline-queue.service.spec.ts`, the one spec that opens the real queue,
+printed on each of three runs of `6933ef86`, the source of `26.11.186`, and
+on two of three of `26.11.187`, whose third read WARN 34 with every other
+line the same; `26.11.187`'s 35 is a run with it.
 
 LOG fell to zero because `no-console` now bans `console.log` outright; the five
 lines over the base when it was first recorded (43 ERROR and 40 WARN) are
@@ -1674,7 +1679,13 @@ other line, deduplicated, matches `26.11.181`'s base; its 63 is the three
 none and took twenty-five WARN lines and one ERROR line away: the lines a lone
 `test:dates` run printed, which the cases that cause them now hold back or
 expect (above), and every other line, deduplicated, matches `26.11.185`'s
-base. **Rendering
+base. The one that recorded `26.11.187` added one and took it away again:
+the sign-in card's alert, keyed by the failure count and tracked by
+identity, made Angular warn NG0956 in development when a second failure set
+the same words before the card was drawn again (`f76f9430`); its entry is
+tracked by a field now (`5d554a5b`), and a case holds that nothing warns
+(`1857369a`). Every other line, deduplicated, matches `26.11.186`'s base,
+read from a run of `6933ef86`. **Rendering
 twenty-four real templates added none of them** — a template that renders
 quietly is the normal case, and a new line here means a real code path started
 reporting something.
