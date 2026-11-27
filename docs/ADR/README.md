@@ -202,6 +202,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0195](0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md) | A gate holds the test main to the builder's init, specs stay out of the stylesheet, a lone date run is silent, and the opacity gate reads a url in a comment as a comment | Accepted; closes four gaps of 0187; amends 0187; applies 0123 and 0145; keeps 0164's role aliases | 2026-11-19 |
 | [0196](0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md) | Sibling controls say what they act on, a name holds its shown words, a focused button shows an indicator inside it, focus stays in the list after a delete, and a failed dashboard read is quiet | Accepted; closes five gaps of 0187; narrows a gap of 0187; applies 0007 | 2026-11-19 |
 | [0197](0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md) | A deleted transaction can be brought back for ten seconds, because the delete waits | Accepted; keeps 0017's confirm | 2026-11-19 |
+| [0198](0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md) | Code carries no comments but JSDoc and tool directives, and a gate holds it | Accepted; applies 0145; keeps 0071's and 0164's markers | 2026-11-27 |
 
 ## What belongs here
 
