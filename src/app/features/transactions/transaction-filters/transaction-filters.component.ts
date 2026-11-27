@@ -40,6 +40,29 @@ let nextDateErrorId = 0;
 /** Numbers each filter panel's save-search box, so its label's `for` names that panel's box alone. */
 let nextSaveNameId = 0;
 
+/**
+ * The transactions page's filters: quick ranges, a search with its recent and
+ * saved searches, and a panel of narrowing fields.
+ *
+ * While the search suggestions are open the component's frame stops clipping
+ * its corners, since the suggestions hang below the search box and would
+ * otherwise be cut off at the frame's lower edge.
+ *
+ * Each suggestion row cancels its own mousedown, so a click on it does not take
+ * focus from the search box before the row's handler runs; the suggestions'
+ * panel does not, so its scrollbar can still be dragged.
+ *
+ * Each track of the panel's fields is at least 56px plus 10ch, or the panel's
+ * whole width where that is less: a date field's 12px start padding and 44px
+ * calendar button, and the ten characters, eight digits and two separators, of
+ * the longest date any language and format prints. The fields take the form field's own face and size, so a ch is a
+ * digit of the input's font at every font scale.
+ *
+ * The calendar's income and expense dots are styled through ::ng-deep, since
+ * the datepicker renders in an overlay, and each lies over the foot of its
+ * date's circle: stacked under the date, it needed row height the popup does
+ * not have, and fell out of view.
+ */
 @Component({
   selector: 'app-transaction-filters',
   standalone: true,
@@ -170,6 +193,11 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   private searchInput$ = new Subject<void>();
   private searchSub?: Subscription;
   private searchHistorySub?: Subscription;
+  /**
+   * Keeps the goals goalOptions reads filled: the goal signals are only warm
+   * where a page subscribes (ADR 0009), and the transactions page has no goal
+   * surface of its own.
+   */
   private goalsSub?: Subscription;
   /**
    * Last searchQuery included in any emission; a pending debounce tick whose

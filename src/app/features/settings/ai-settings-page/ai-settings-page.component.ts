@@ -28,6 +28,11 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 
+/**
+ * The AI settings page. Where a card's avatar tile is its `mat-icon` itself,
+ * the icon is 40px with the glyph centred in it and no padding, which would
+ * narrow the glyph's room below 1em and clip it.
+ */
 @Component({
   selector: 'app-ai-settings-page',
   standalone: true,
@@ -61,7 +66,7 @@ export class AiSettingsPageComponent implements OnInit {
   private categoryMemory = inject(CategoryMemoryService);
   private tagMemory = inject(TagMemoryService);
 
-  /** Form state */
+  /** The Auto sync switch's position, read from and written to this device's AI preferences. */
   autoSync = signal<boolean>(true);
   /** Merchants the user has corrected, which imports reuse instead of re-asking the model. */
   readonly rememberedCategoryCount = this.categoryMemory.rememberedCount;
@@ -128,7 +133,11 @@ export class AiSettingsPageComponent implements OnInit {
     return this.allProviders.find(entry => entry.value === provider)?.name ?? provider;
   }
 
-  /** Computed from services */
+  /**
+   * Whether the device is online, as PwaService reports it; offline, the
+   * status card and a note under the provider cards say so, and Sync Now is
+   * disabled.
+   */
   isOnline = computed(() => this.pwaService.isOnline());
   canUseCloud = computed(() => this.strategyService.canUseCloud());
   canUseNative = computed(() => this.strategyService.canUseNative());
@@ -242,6 +251,12 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
+  /**
+   * Fills the form from the account's preferences and the stored keys. The
+   * provider preferences are laid over the defaults, since a map stored before
+   * a field existed lacks it; the remembered counts load unawaited, since they
+   * are display-only and must not hold back the key fields.
+   */
   private async loadApiKeys(): Promise<void> {
     const user = this.authService.currentUser();
     // Merge defaults: stored objects from before a feature existed lack its key.
@@ -289,7 +304,11 @@ export class AiSettingsPageComponent implements OnInit {
     return this.cloudLLMProvider.isProviderAvailable(provider);
   }
 
-  /** Model selection handlers */
+  /**
+   * Stores the Gemini text model picked on this device and confirms it; an id
+   * the catalogue lacks is refused with a notice, and a failed store puts the
+   * stored choice back.
+   */
   onTextModelChange(modelId: string): void {
     // Validate model ID
     if (!this.textModels.some(m => m.id === modelId)) {
@@ -357,7 +376,11 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
-  /** Gemini API Key handling */
+  /**
+   * Saves what the Gemini key field holds on blur and after a clear, an empty
+   * field deleting the stored key, once the stored keys have been loaded; the
+   * last Test Key result is cleared either way.
+   */
   async onGeminiApiKeyChange(): Promise<void> {
     this.geminiTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -390,7 +413,7 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onGeminiApiKeyChange();
   }
 
-  /** OpenAI API Key handling */
+  /** Saves what the OpenAI key field holds, as onGeminiApiKeyChange does for Gemini's. */
   async onOpenaiApiKeyChange(): Promise<void> {
     this.openaiTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -423,7 +446,7 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onOpenaiApiKeyChange();
   }
 
-  /** Claude API Key handling */
+  /** Saves what the Claude key field holds, as onGeminiApiKeyChange does for Gemini's. */
   async onClaudeApiKeyChange(): Promise<void> {
     this.claudeTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -456,7 +479,10 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onClaudeApiKeyChange();
   }
 
-  /** Provider preferences */
+  /**
+   * Writes the whole provider-preference map, which the selects edit in place,
+   * to the account's preferences; a refused write shows the generic error.
+   */
   async onProviderPreferenceChange(): Promise<void> {
     await this.savePreference({ llmProviderPreferences: this.llmProviderPreferences });
   }
@@ -478,6 +504,11 @@ export class AiSettingsPageComponent implements OnInit {
     this.strategyService.updatePreferences({ autoSync: enabled });
   }
 
+  /**
+   * Drains the offline queue and says so. A drain already running returns here
+   * first: the disabled button is not the guard, since a second press landing
+   * before the render that disables it still reaches this method.
+   */
   async syncQueue(): Promise<void> {
     // The disabled button is not the guard: a second press landing before
     // the render that disables it still reaches this method.

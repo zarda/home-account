@@ -7,6 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslationService } from '../../../core/services/translation.service';
 import { NAV_ITEMS } from '../nav-items';
 
+/**
+ * `[activated]`, which emits each row's aria-current, brings Material's own active row colour with it,
+ * so the stylesheet points `--mat-list-active-indicator-color` at the `--surface-active` the active row
+ * already paints: one source for the colour, not two rules that agree only by specificity.
+ */
 @Component({
   selector: 'app-sidebar',
   standalone: true,

@@ -27,6 +27,13 @@ lazy chunk, which this page once counted as a cost, never ran, and it is gone
 A returning visitor's lazy chunks come from the network or from the HTTP
 cache under Hosting's default headers.
 
+The faces ship with the app. PT Sans (latin and latin-ext) and the two
+Material Icons styles are `@font-face` rules in `src/theme/_fonts.scss` over
+`src/assets/fonts`, in place of chained, render-blocking Google CDN imports,
+so text and icons draw on first paint and need no third-party host. Text
+takes `font-display: swap`; the icon fonts take `block`, so an icon's ligature
+name never flashes as text while its font loads.
+
 ## The heavy dependencies, and where each one loads
 
 | Dependency | Size | Loaded by |

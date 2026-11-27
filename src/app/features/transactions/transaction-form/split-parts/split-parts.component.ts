@@ -34,6 +34,9 @@ import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-
  * The remainder is `splitRemainder`'s, not this component's: the same
  * rounding the service will apply when it writes, so the footer can never
  * promise a figure the write would refuse.
+ *
+ * Each row's remove button stands 8px down, level with the 56px field boxes
+ * beside it rather than with their labels.
  */
 @Component({
   selector: 'app-split-parts',

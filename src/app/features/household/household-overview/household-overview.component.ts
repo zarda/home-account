@@ -173,6 +173,10 @@ function snapshotCategory(row: LedgerRow): Category {
  * Figures are in the viewer's base currency. Any that include a row in
  * another currency were converted at today's rate, and say so: the
  * household's, a member's, and a row's own.
+ *
+ * Each member's line names them, then gives their three figures, which take
+ * a line of their own under the name whenever the two cannot share one, so a
+ * long name never squeezes an amount.
  */
 @Component({
   selector: 'app-household-overview',

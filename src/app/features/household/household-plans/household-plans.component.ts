@@ -231,7 +231,8 @@ const thresholdOf = (value: unknown): number | undefined =>
  * target, in its own currency, with each contribution under the member who
  * made it. A figure that took in another currency says it was converted at
  * today's rate, and one whose rows were not all read says it may be
- * incomplete.
+ * incomplete. A contribution's amount and date take a line under its member
+ * when the three cannot share one, so a long name never squeezes the amount.
  *
  * Its own cards rather than the Budgets page's: a household budget counts
  * several categories over a window of its own and folds its spending as it
@@ -289,7 +290,11 @@ export class HouseholdPlansComponent {
    */
   private readonly dialogsOpen = new Map<OpenDialog, Household | null>();
 
-  /** Where focus goes once the plans show what the last action did. */
+  /**
+   * Where focus goes once the plans show what the last action did. A card
+   * comes or goes when the listener says so, which may be after the write
+   * resolved, so focus waits for that.
+   */
   private readonly landing = signal<Landing | null>(null);
 
   /** A live member makes, edits and contributes; a viewer whose membership ended only reads. */

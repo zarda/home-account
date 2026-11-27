@@ -127,6 +127,8 @@ export class SpendingChartComponent {
    * An aria-label wins the accessible-name computation outright, hiding the
    * amount and share rendered inside the button — so they are composed into
    * the label here and the row still reads completely.
+   *
+   * The share is given to the whole percent, as the row shows it, so the two never disagree.
    */
   legendAriaLabel(item: CategoryTotal): string {
     const action = this.translationService.t('dashboard.viewCategoryTransactions', {

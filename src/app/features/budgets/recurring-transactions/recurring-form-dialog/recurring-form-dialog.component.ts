@@ -84,7 +84,7 @@ export class RecurringFormDialogComponent implements OnInit {
    */
   private endModel = viewChild<NgModel>('endModel');
 
-  /** Form data */
+  /** The rule's name as typed; a blank one keeps Save disabled, and save() sends it trimmed. */
   name = '';
   type: 'income' | 'expense' = 'expense';
   amount: number | null = null;
@@ -337,6 +337,10 @@ export class RecurringFormDialogComponent implements OnInit {
     }
   }
 
+  /**
+   * Closes the dialog with the rule. In edit mode an end date or a reminder left unset goes as an
+   * explicit null, which updateRecurring reads as deleting the stored field; a create leaves it out.
+   */
   save(): void {
     if (!this.isValid || this.amount === null || this.startDate === null) return;
 

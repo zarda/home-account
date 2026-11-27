@@ -141,7 +141,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * something to do once: left there, a change of any other parameter would
    * drag the reader back to it, and a second tap on the same alert would be a
    * navigation to the URL the page is already on, which the router ignores.
-   * The stripped URL comes back through here and does nothing.
+   * It sets the strip itself too, where it has rendered: the binding writes
+   * only a value that differs from the last it wrote, and a link that lands
+   * before the strip has reported the reader's own choice finds the field
+   * unchanged. The stripped URL comes back through here and does nothing.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;

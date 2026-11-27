@@ -97,6 +97,13 @@ import { CurrencyCodeDialogComponent } from '../../../../shared/components/curre
  * Notes is the one field whose box also shows a filed value: its trigger
  * exists only while the row has no note, and Escape in a filed note's box
  * is a draft drop rather than an editor exit.
+ *
+ * Split's trigger can be gone when its edit ends too, though never by its own
+ * commit, which splitImportRow refuses when it would leave the row unfilled:
+ * some other path has emptied the amount, or a bulk currency switch under the
+ * open editor has left the row worth less than the two minor units canSplit
+ * asks for (USD 0.50 taken to JPY, ADR 0109). Escape then lands on the
+ * add-tag trigger, the strip's next control over.
  */
 const EDITORS = {
   amount: { input: '.inline-input', triggers: ['.amount-section .inline-edit'] },
@@ -144,6 +151,23 @@ function cancelCommittingEnter(event: Event): void {
 /** One datalist per card instance: two on a page must not answer to one id. */
 let vocabularyListSeq = 0;
 
+/**
+ * The import's review card: every row the import will write, each corrected
+ * in place before it is written.
+ *
+ * The description trigger keeps a line to itself, so the badges above it
+ * never run onto the name the reviewer checks each row by, and its box is
+ * fitted to that name, so the dotted rule marking it as a control ends where
+ * a short name does.
+ *
+ * The location chip's country button wears a class of its own beside the
+ * removal's, never `.extra-remove`: that class is how the chip's removal is
+ * found, and a second element wearing it would be found first.
+ *
+ * The currency and country menus mark what the row already holds with
+ * `.current`, not `.selected`, which the stylesheet spends on a checked card,
+ * so the two never read as one state.
+ */
 @Component({
   selector: 'app-transaction-preview-table',
   standalone: true,
@@ -1498,6 +1522,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * born holding the original's, which is rarely right for a line item
    * taken out on its own. Focus moves the way every other row-creating
    * control on this card moves it (addRow).
+   *
+   * The indexOf guard stands ahead of closeEdit and the part's editing entry:
+   * a row gone from the table by the time this commits leaves its editor as
+   * it was, and no entry in `editing` for a part never spliced in to render
+   * and clear it.
    */
   commitSplit(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;

@@ -95,6 +95,12 @@ export class CategoryManagerComponent implements OnInit {
     });
   }
 
+  /**
+   * Holds one subscription to the categories for the component's life. The
+   * stream is a live snapshot listener, so every add, edit, delete and reorder
+   * comes back through it, a rejected write as its rollback, and subscribing
+   * again after each change would stack a listener per action and release none.
+   */
   ngOnInit(): void {
     // One live subscription for the component's lifetime. The stream is an
     // onSnapshot merge, so every add/edit/delete/reorder echoes back through
@@ -195,6 +201,11 @@ export class CategoryManagerComponent implements OnInit {
     });
   }
 
+  /**
+   * Opens the form on the name as the list shows it: a built-in category's
+   * name is a catalog key such as `categoryNames.groceries`, and a user's own
+   * is literal text, which `t()` passes through unchanged.
+   */
   openEditDialog(category: Category): void {
     // Built-in names are translation keys; the dialog must pre-fill what the
     // user reads on screen, not `categoryNames.groceries`. User categories

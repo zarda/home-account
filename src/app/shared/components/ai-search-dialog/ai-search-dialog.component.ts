@@ -117,6 +117,11 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
     && !this.openedRecord()
     && this.historyPreview().length > 0);
 
+  /**
+   * Holds the answer history and the category catalog while the dialog is open. A search reads the
+   * catalog to interpret the question, scope a category with its children and name each group, and the
+   * dialog opens from pages that never load it.
+   */
   ngOnInit(): void {
     this.historySubscription = this.answerHistory.loadAnswers().subscribe();
     // A search reads the catalog to interpret the question, scope a category

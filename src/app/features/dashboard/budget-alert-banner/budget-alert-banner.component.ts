@@ -99,6 +99,12 @@ export class BudgetAlertBannerComponent {
     return message;
   });
 
+  /**
+   * Announces the alert and reports `budget_exceeded_viewed` once, the first time the banner shows:
+   * the effect runs again whenever the alerts change, so an ungated report would fire again for one
+   * sighting. The report carries the severity alone, never the message, which holds the budget's
+   * name as the account typed it.
+   */
   constructor() {
     // Screen readers hear the alert once per appearance; the visual
     // banner itself is role=status so it is not re-announced on CD.

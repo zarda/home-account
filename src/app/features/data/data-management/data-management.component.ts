@@ -236,7 +236,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Import Functions */
+  /**
+   * Reads a chosen `.csv` into the import preview or a `.json` backup into the
+   * restore preview, then empties the picker so the same file can be chosen
+   * again; any other file is refused.
+   */
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -310,6 +314,12 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     reader.readAsText(file);
   }
 
+  /**
+   * Restores a parsed backup, or writes the previewed CSV rows once the user
+   * confirms. A row whose write fails is skipped and counted, so one unusable
+   * row, a zero amount from a stray column say, never leaves the rest of the
+   * file half-imported.
+   */
   async confirmImport(): Promise<void> {
     const backup = this.pendingBackup();
     if (backup) {
@@ -457,7 +467,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     this.importProgress.set(0);
   }
 
-  /** Danger Zone */
+  /**
+   * Deletes every transaction the account holds, and their copies in its
+   * households, after two confirmations, the second holding the user to a
+   * typed DELETE.
+   */
   deleteAllTransactions(): void {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {

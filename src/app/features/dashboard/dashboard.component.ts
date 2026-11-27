@@ -154,6 +154,11 @@ export class DashboardComponent implements OnInit {
     destroyRef: this.destroyRef,
   };
 
+  /**
+   * Lowered only by loadData's period listener, on its first answer or its error, since that is
+   * when the selected window first paints; the shared transactions signal, which other code
+   * writes, never lowers it.
+   */
   isLoading = signal(true);
   /**
    * True once the first load has painted; keeps period-change refetches
@@ -233,7 +238,10 @@ export class DashboardComponent implements OnInit {
 
   baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
-  /** Transaction data */
+  /**
+   * The selected period's rows, as getByDateRange writes them into TransactionService's shared
+   * signal, which other code can write too.
+   */
   transactions = this.transactionService.transactions;
   recentTransactions = signal<Transaction[]>([]);
   previousPeriodData = signal<{ income: number; expense: number } | null>(null);
@@ -282,7 +290,10 @@ export class DashboardComponent implements OnInit {
     );
   });
 
-  /** Category data */
+  /**
+   * The built-in categories with the account's own merged over them; they follow no period, so
+   * ngOnInit opens their one listener.
+   */
   categories = this.categoryService.categories;
 
   categoriesMap = computed(() => {
@@ -293,7 +304,10 @@ export class DashboardComponent implements OnInit {
     return map;
   });
 
-  /** Budget data */
+  /**
+   * The account's active budgets, from the one budgets listener ngOnInit opens; Budget Progress is
+   * arranged only while there is at least one.
+   */
   activeBudgets = this.budgetService.activeBudgets;
   /**
    * The banner injects BudgetService and reads this for itself; the recap card
@@ -515,6 +529,9 @@ export class DashboardComponent implements OnInit {
    * The recurring catch-up and the closed months' snapshots are not awaited, and a failure of either
    * is let go: the dashboard still renders with the data it has, and snapshots are history, not a
    * precondition for anything.
+   *
+   * The snapshots are generated here as well as from the Insights tab because the dashboard is the
+   * landing route, so history builds up even for an account that never opens Reports.
    */
   ngOnInit(): void {
     // Load budgets once; the derived budgetAlerts signal feeds the inline
@@ -773,6 +790,10 @@ export class DashboardComponent implements OnInit {
     focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]');
   }
 
+  /**
+   * Closes the last period's comparison listener first, even when the new selection has no window
+   * to compare against, so that listener cannot keep writing the figures this call clears.
+   */
   private loadPreviousPeriodData(): void {
     // Superseded even on the no-comparison branch: a custom range has no
     // previous period, and the old period's listener must not keep feeding

@@ -185,7 +185,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /** How the image batch's engine ran, for the confirm-time record. Null when no image was processed. */
   private imageDiagnostics: ReceiptAttemptDiagnostics | null = null;
 
-  /** State signals */
+  /**
+   * The files the next Process reads, the upload area's whole list; photos the
+   * offline queue stored are taken out of it.
+   */
   selectedFiles = signal<File[]>([]);
   /**
    * What the selected images are, which decides how they are read.
@@ -294,10 +297,17 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   readonly rechecksInFlight = signal(0);
 
-  /** Multi-image metadata */
+  /**
+   * What a handed-over result says of its photos, set only from the router
+   * state: the wizard's own runs never set it.
+   */
   multiImageMetadata = signal<MultiImageMetadata | null>(null);
 
-  /** Service bindings */
+  /**
+   * The import service's flag, raised only once a reader runs, so a run still
+   * writing photos to the offline queue leaves it lowered; `processingBusy`
+   * reads it with `runInFlight`.
+   */
   isProcessing = this.importService.isProcessing;
   processingStep = this.importService.processingStep;
   processingProgress = this.importService.processingProgress;
@@ -321,8 +331,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   imagePreviewUrls = signal<{ name: string; url: string }[]>([]);
 
   /**
-   * Computed
-   *
    * The processing step's line, resolved from the name the service set.
    *
    * A switch of literal keys rather than a lookup table: check-i18n.mjs walks
@@ -449,7 +457,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.extractedTransactions().filter(t => t.isDuplicate && !t.selected).length;
   });
 
-  /** Multi-image computed properties */
+  /**
+   * How many rows are folded from several: a receipt's line items that
+   * consolidation merged, or two rows read from photos and merged on the
+   * review card.
+   */
   mergedItemsCount = computed(() => {
     return this.extractedTransactions().filter(t => t.imageMetadata?.wasMerged).length;
   });
@@ -681,7 +693,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * Revoke before minting, so a re-pick releases the previous batch rather
    * than leaving it alive with nothing pointing at it. Each tile is minted
    * from its own File, never matched to an old one by name: two iOS
-   * captures are both image.jpg.
+   * captures are both image.jpg. A queue write that settles once the wizard
+   * is destroyed mints no tiles, since no ngOnDestroy is left to revoke them.
    */
   private showPreviewsOf(files: readonly File[]): void {
     this.revokePreviews();
@@ -700,6 +713,12 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.imagePreviewUrls.set([]);
   }
 
+  /**
+   * A capture the offline queue stored only in part is still a failure, for
+   * the error card, and it is raised before the files that need no reader are
+   * read: they stay selected and the stored photos do not, so a second Process
+   * reads exactly them and stores nothing twice.
+   */
   async processFiles(): Promise<void> {
     // One run at a time: a second one during the queue write would queue the
     // same photos again, and the drain would write each of them twice. Nor
@@ -1564,6 +1583,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.processFiles();
   }
 
+  /**
+   * Opens the AI screen, the one that holds the provider keys: the error card
+   * offers it for a key that was refused or has run out of quota.
+   */
   goToSettings(): void {
     // /profile was never a registered route, so this silently landed on the
     // dashboard via the catch-all. The API keys live on the AI screen.

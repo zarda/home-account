@@ -79,10 +79,17 @@ export class ProfileSettingsComponent {
 
   currencies = SUPPORTED_CURRENCIES;
 
-  /** Current profile */
+  /**
+   * The name field's text, seeded from the account and put back to the stored
+   * name when an edit is blank, unchanged or fails to save.
+   */
   displayName = signal(this.authService.currentUser()?.displayName || '');
 
-  /** Current preferences */
+  /**
+   * The base-currency select's value, read from the account when the page is
+   * built; saving a new one also rewrites each stored transaction's
+   * base-currency amount.
+   */
   baseCurrency = baseCurrencyOf(this.authService.currentUser());
   theme: ThemePreference = this.authService.currentUser()?.preferences?.theme || 'system';
   dateFormat = this.dateFormatService.preference();
@@ -168,6 +175,12 @@ export class ProfileSettingsComponent {
     this.analytics.trackSettingsChange({ setting: 'theme' });
   }
 
+  /**
+   * Shows the page in the language picked, saves it, and reports the change
+   * from here, never from `TranslationService.setLocale`: that also runs at
+   * boot, on its own error fallback and when preferences sync from the
+   * database, none of which is someone changing a setting.
+   */
   async onLanguageChange(): Promise<void> {
     await this.translationService.setLocale(this.language);
     await this.savePreference({ language: this.language });

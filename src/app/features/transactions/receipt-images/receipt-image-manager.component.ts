@@ -192,6 +192,11 @@ export class ReceiptImageManagerComponent implements OnInit {
     }
   }
 
+  /**
+   * Turns one image into note text, which removes the image. The note that
+   * comes back is carried onto the local row, so a second image of the same
+   * transaction is appended to it, not to the note the dialog loaded with.
+   */
   async convertToNote(group: ReceiptGroup, image: ReceiptImage): Promise<void> {
     const id = group.transaction.id;
     this.setBusy(`${id}:${image.slot}`, true);

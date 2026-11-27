@@ -31,6 +31,16 @@ export interface BudgetFormDialogData {
   budget?: Budget;
 }
 
+/**
+ * The budget dialog. Its period and start date share a row on a `calc(9.5rem + 56px)` basis each,
+ * 9.5rem being en's *Start Date (Optional)* in the app's face and 56px the field's inset and
+ * calendar button (docs/ui-overflow.md G1), so a longer `budget.startDateOptional` in any catalog
+ * re-measures the 9.5.
+ *
+ * Its actions row's top edge is coloured from this component's stylesheet, not styles.scss:
+ * Material's dialog container draws it transparent from a sheet that loads after styles.scss, and
+ * the component's encapsulated rule outranks that one.
+ */
 @Component({
   selector: 'app-budget-form',
   standalone: true,
@@ -132,6 +142,10 @@ export class BudgetFormComponent implements OnInit {
     return `${value}%`;
   }
 
+  /**
+   * Sends `budget_create` only once the new budget's write has resolved, so a budget that failed to
+   * save is not counted as one the user created.
+   */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
 

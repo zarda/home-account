@@ -81,6 +81,12 @@ export class AppLockComponent implements OnInit, OnDestroy {
   private countdown?: ReturnType<typeof setInterval>;
   private biometricPrompted = false;
 
+  /**
+   * Raises the biometric prompt once, as soon as the screen can use it, with the PIN field beside it
+   * as the fallback. The `biometricPrompted` flag keeps the 250 ms countdown and a credentialVersion
+   * bump from raising it again, and the `isChecking()` read holds it back until a PIN check in flight
+   * releases, since the probe can turn `method()` biometric up to 1.5 s after the screen mounts.
+   */
   constructor() {
     // Offers the shortcut as soon as the screen can use it, without waiting
     // for a tap — the PIN field is already there as a fallback. Guarded so a
@@ -182,7 +188,10 @@ export class AppLockComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Fires from the auto-prompt effect and from the button's own click.
+   * Fires from the auto-prompt effect and from the button's own click, and
+   * returns at once while a check is in flight: the effect's call does not
+   * pass through the button's disabled state, and a second unlock must never
+   * overlap one under way.
    * Silent on 'cancelled' and 'unavailable' — the PIN field is already the
    * fallback — because the OS owns biometric lockout, not this screen: a
    * failed or cancelled prompt never touches the PIN input or its attempts.

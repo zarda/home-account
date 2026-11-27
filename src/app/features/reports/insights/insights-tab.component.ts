@@ -157,7 +157,8 @@ export class InsightsTabComponent implements OnInit {
    *
    * Staleness is resolved only for the month actually opened. Fingerprinting
    * every stored month up front would mean a query per month for information
-   * nobody has asked for.
+   * nobody has asked for. A result that arrives once another month, or the
+   * live view, is open is dropped.
    */
   onMonthSelected(monthKey: string | null): void {
     this.viewedMonth.set(monthKey);

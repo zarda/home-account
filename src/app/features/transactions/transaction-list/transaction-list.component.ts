@@ -97,6 +97,20 @@ function placeOf(id: string, rows: readonly Transaction[]): RowPlace | null {
   return index < 0 ? null : { index, after: rows[index + 1]?.id, before: rows[index - 1]?.id };
 }
 
+/**
+ * The transactions page's list: a sliding window of rows, shown as a table at desktop widths and as
+ * the shared transaction rows below them.
+ *
+ * Its host turns the browser's own scroll anchoring off (`overflow-anchor: none`): `runAnchored`
+ * corrects `scrollTop` itself when rows are prepended or trimmed, and the browser's correction on top
+ * of it would shift the rows twice.
+ *
+ * In the select bar's head the count's basis is its content's width rather than zero, so Done drops
+ * to a line of its own before either is squeezed.
+ *
+ * The phone row's menu trigger is sized in this component's stylesheet, not in the row's: projected
+ * content carries this component's encapsulation attribute, so the row's own rules cannot reach it.
+ */
 @Component({
   selector: 'app-transaction-list',
   standalone: true,
@@ -1015,6 +1029,11 @@ export class TransactionListComponent {
 
   // === Sliding-window scroll integration ===
 
+  /**
+   * Adopts the paging root and watches both sentinels within the prefetch margin. The observer only
+   * wakes the fetch loop, which measures the edges itself, so a stale intersection can neither stall
+   * the loop nor make it fetch too much.
+   */
   private setupEdgeObserver(): void {
     this.scrollParent = this.findScrollParent(this.host.nativeElement);
 
@@ -1049,6 +1068,11 @@ export class TransactionListComponent {
     return this.scrollParent ?? ((document.scrollingElement as HTMLElement) ?? document.documentElement);
   }
 
+  /**
+   * Runs the fetch loop once after the next render, however many changes ask for it before then. The
+   * constructor asks whenever the window's rows or edges change, since a sentinel that stayed in view
+   * through the change never fires the IntersectionObserver again.
+   */
   private scheduleFetchCheck(): void {
     if (this.fetchCheckScheduled) return;
     this.fetchCheckScheduled = true;

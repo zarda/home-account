@@ -38,6 +38,11 @@ let hintSeq = 0;
  *
  * Nothing is written anywhere. The translation lives in this component and in
  * the service's session cache, and both are gone when the page reloads.
+ *
+ * The translated text keeps the note's own line breaks, since a receipt read
+ * line by line is unreadable as one paragraph, and is never cut short: a
+ * translation the reader cannot finish is worse than the note they could not
+ * read.
  */
 @Component({
   selector: 'app-note-translation',
@@ -107,6 +112,13 @@ export class NoteTranslationComponent {
    */
   private requestToken = 0;
 
+  /**
+   * Resets the lens when the note is edited, so no translation of text that
+   * is no longer there is left standing. The effect's first run comes on the
+   * first change-detection pass, not on an edit, so it only records the note:
+   * resetting then would discard a `showingTranslation` the host bound before
+   * it ran.
+   */
   constructor() {
     // An edited note is a different note: keeping the panel would leave the
     // reader looking at a translation of text that is no longer there. But

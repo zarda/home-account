@@ -91,7 +91,10 @@ export class MonthlyComparisonComponent {
   private _dateRange = signal<{ start: Date; end: Date }>({ start: new Date(), end: new Date() });
   private _currency = signal('USD');
 
-  /** Expose currency for template */
+  /**
+   * The base currency the reports page passes in, which every amount on this
+   * tab is totalled and formatted in.
+   */
   get currencyCode(): string {
     return this._currency();
   }
@@ -119,7 +122,10 @@ export class MonthlyComparisonComponent {
     return this.hasPriorYearData() ? [...columns, 'yoy'] : columns;
   });
 
-  /** Get currency symbol dynamically */
+  /**
+   * The base currency's symbol for the chart's axis ticks and tooltips, or
+   * its code where the currency has none.
+   */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
     return info?.symbol || this._currency();
@@ -209,7 +215,12 @@ export class MonthlyComparisonComponent {
     return monthKey(addMonths(new Date(parsed.year, parsed.month, 1), -12));
   }
 
-  /** Computed: Monthly data */
+  /**
+   * One entry per calendar month of the selected range, a month with no rows
+   * included at zero, each with its change on the month before and on the
+   * same month a year earlier, null where that month has nothing to compare
+   * against.
+   */
   monthlyData = computed<MonthlyComparison[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
@@ -361,7 +372,7 @@ export class MonthlyComparisonComponent {
     };
   });
 
-  /** Summary stats */
+  /** The mean monthly income over every month of the range, a month with no rows counted at zero. */
   averageIncome = computed(() => {
     const data = this.monthlyData();
     if (data.length === 0) return 0;

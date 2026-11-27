@@ -110,6 +110,20 @@ interface DialogData {
  */
 const OTHER_CURRENCY = 'other-currency';
 
+/**
+ * The dialog a transaction is added and edited in.
+ *
+ * The calendar marks a day holding income, expense or both with a dot the
+ * stylesheet sets through `::ng-deep`, since the datepicker renders in the
+ * overlay. The dot is laid over the foot of the day's circle rather than
+ * stacked under the date, because the popup's rows have no spare height and
+ * a stacked dot was pushed out of view.
+ *
+ * A *Shared with* chip grows to hold its household's name, up to 60
+ * characters, on as many lines as the name takes, from the 40px target floor,
+ * and never cuts it (docs/ui-overflow.md G3): Material's chip label cuts its
+ * text unless told to wrap.
+ */
 @Component({
   selector: 'app-transaction-form',
   standalone: true,
@@ -186,7 +200,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   transactionType = signal<'expense' | 'income'>('expense');
   private categoryIdSignal = signal<string>('');
 
-  /** AI Receipt Scanner signals */
+  /**
+   * True while a receipt photo is being read, by the scan or by the import of
+   * a photo that held several; the receipt buttons are disabled until it ends.
+   */
   isScanning = signal(false);
   scanError = signal<string | null>(null);
   /**
@@ -311,7 +328,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   /** Hide the capture button entirely where the API does not exist. */
   readonly geolocationAvailable = 'geolocation' in navigator;
 
-  /** AI Category Suggestion signals */
+  /**
+   * The category offered for the description typed, from the side the form
+   * stands on; cleared once a category is chosen, or when the type moves to a
+   * side it does not fit.
+   */
   suggestedCategory = signal<Category | null>(null);
   isSuggesting = signal(false);
 
@@ -562,6 +583,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.unlistedCurrency.set(this.currencyService.getCurrencyInfo(code) ?? null);
   }
 
+  /**
+   * Holds a goals read of its own for as long as the form is open: the goals
+   * signal is warm only while some page subscribes (ADR 0009), and the
+   * transactions page that opens the form has no goal surface.
+   */
   ngOnInit(): void {
     this.initForm();
     this.watchShareTargets();
@@ -721,6 +747,13 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     return '';
   };
 
+  /**
+   * The note's mirror is seeded from its control, since valueChanges never
+   * fires for a control's first value and on edit the lens offers the stored
+   * note before anything is typed. Any type change, a scan's own type patch
+   * included, ends a scan's hold on the type and drops the type's grade, so
+   * scanReceipt sets both again after its patch.
+   */
   private initForm(): void {
     const transaction = this.data.transaction;
     const defaultCurrency = baseCurrencyOf(this.authService.currentUser());
@@ -862,6 +895,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.setupCategorySuggestion();
   }
 
+  /**
+   * On an edit the shares are applied after the update and before the split,
+   * so every part is shared as the purchase now is. A refused share leaves the
+   * dialog open with a message, since the edit has landed and the chips are
+   * still there to correct.
+   */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
 
@@ -882,6 +921,13 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       const sent = this.pendingReceipts();
       const receipts = sent.map(pending => pending.file);
 
+      /**
+       * On an edit the period, the goal and the tags always travel, so a
+       * cleared select or an emptied list clears the stored value, which an
+       * omitted key would leave in place. Only a new row carries its shares:
+       * updateTransaction refuses them, and an edit unshares before the update
+       * and shares after it.
+       */
       const transactionData: CreateTransactionDTO = {
         type: formValue.type,
         amount: parseFloat(formValue.amount),
@@ -1144,6 +1190,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
   // === AI Receipt Scanner Methods ===
 
+  /**
+   * Hands off to the multi-photo capture dialog. It subscribes before closing
+   * this dialog, so the capture opens only once this dialog's overlay is
+   * disposed, whichever page opened the form.
+   */
   openLongReceiptCapture(): void {
     // Subscribe before closing: the capture dialog must open only after
     // this dialog's overlay is fully disposed, regardless of which page
@@ -1157,6 +1208,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.dialogRef.close(false);
   }
 
+  /**
+   * The scan fills the form from one receipt, so it runs only for the first
+   * photo queued into an empty strip. With no reachable engine the photo is
+   * queued all the same, and the user is told at once rather than by a generic
+   * failure after a long wait.
+   */
   async onReceiptSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
@@ -1254,6 +1311,20 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * Routed through AIStrategyService rather than a named provider, so the scan
    * honours whichever model the user configured and can fall back to the
    * on-device pipeline where one exists.
+   *
+   * Its patches run through the form's own subscriptions. The fallback flag is
+   * cleared before them, or onCurrencyEdited would take this scan's own read
+   * for the user settling an earlier scan's fallback (#156); the type hold and
+   * the grades are set after them, since a type change ends the hold and drops
+   * the type's grade, and the reader's type doubt is read off the scan's own
+   * row for the same reason.
+   * The type is patched before the category, so the category is looked up on
+   * the side the row now sits on.
+   *
+   * A scan that moves the type back and names a category for that side ends
+   * the hold on a category a type change blanked, since handing the held pick
+   * back first would announce a category the field never keeps. One that
+   * names none leaves the hold, and the pick still comes back, said aloud.
    */
   private async scanReceipt(file: File): Promise<void> {
     this.isScanning.set(true);
@@ -1438,6 +1509,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * attached to this transaction is reused whatever the date, being the
    * receipt's own place. Refusal is silent: the base currency is already in
    * the field, and a suggestion nobody asked for is not worth an error.
+   *
+   * The receipt rung is asked the way the ladder asks it, through
+   * readCountryCode, which turns an alias such as UK into GB, so no position
+   * is fetched that the ladder would set aside for the receipt (#156).
    */
   private async suggestCurrencyFromLocation(primary: ProcessedTransaction): Promise<void> {
     // The same question the ladder's own receipt rung asks (#156):
@@ -1678,7 +1753,9 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   /**
    * A single-shot scan spotted several receipts in the photo. The form can
    * hold only the primary one, so offer the receipt-aware import review;
-   * declining keeps the already-patched form.
+   * declining keeps the already-patched form. The form closes before it
+   * navigates, so the import wizard reads the completed navigation's history
+   * state.
    */
   private async offerMultiReceiptReview(count: number): Promise<void> {
     const file = this.pendingReceipts()[0]?.file;

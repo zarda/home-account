@@ -23,6 +23,11 @@ import { filter, map, Subscription } from 'rxjs';
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
 
+/**
+ * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
+ * menu have no other way in, and the title is ornament. appFitText scales it down whole, so a longer
+ * translation is made smaller rather than cut.
+ */
 @Component({
   selector: 'app-header',
   standalone: true,
@@ -129,6 +134,10 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
       });
   }
 
+  /**
+   * Listens to the content's scroll outside the zone, since scroll events fire constantly and must not
+   * run app-wide change detection; the zone is entered again only when the header's visibility flips.
+   */
   ngAfterViewInit(): void {
     // Find the main-container which has the scrollable content
     this.scrollContainer = document.querySelector('.main-container');

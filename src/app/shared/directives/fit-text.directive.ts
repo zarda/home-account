@@ -40,6 +40,14 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
   private wrapped = false;
   private mutation?: MutationObserver;
 
+  /**
+   * Measures nothing itself: every DOM read happens in the registry's batched
+   * pass, so a list of fifty of these forces no fifty separate layouts during
+   * change detection. The registry watches the parent's width and this the
+   * text, which a converted amount changes once the exchange rates load and no
+   * resize observer sees, for childList and characterData only: a font-size
+   * write is an attribute change, so it never wakes this.
+   */
   ngAfterViewInit(): void {
     // Nothing is measured here. Every DOM read happens inside the registry's
     // batched pass, so a list rendering fifty of these does not force fifty
@@ -96,6 +104,10 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
    *
    * Measuring only the first would silently do nothing on the amount column
    * this exists for.
+   *
+   * Read after clearOverride, so `base` is the size the stylesheet asks for
+   * rather than one this directive wrote, and a size that changes at a
+   * breakpoint is picked up on the next pass.
    */
   overflowRatio(): number {
     const el = this.host;

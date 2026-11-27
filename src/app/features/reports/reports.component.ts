@@ -105,7 +105,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
   /** 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch). */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
-  /** User info */
+  /**
+   * The signed-in account's base currency, USD where none is set, which every
+   * tab and the export total and format their amounts in.
+   */
   baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
   /**
@@ -126,7 +129,11 @@ export class ReportsComponent implements OnInit, OnDestroy {
     return { start: selection.start, end: selection.end };
   });
 
-  /** Transaction data */
+  /**
+   * The selected period's rows, as getByDateRange writes them into
+   * TransactionService's shared signal: every tab but Insights, and the
+   * export, read them.
+   */
   transactions = this.transactionService.transactions;
   categories = this.categoryService.categories;
 
@@ -231,6 +238,11 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.loadPickerFloor();
   }
 
+  /**
+   * The Firestore wrappers behind the three reads never complete, so a page
+   * dropped without these unsubscribes would leave their listeners running for
+   * the rest of the session.
+   */
   ngOnDestroy(): void {
     // The Firestore wrappers behind these windows never complete, so dropping
     // the page without this leaves listeners running for the rest of the

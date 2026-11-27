@@ -75,14 +75,20 @@ export class SpendingAnalysisComponent {
   private _dateRange = signal<{ start: Date; end: Date }>({ start: new Date(), end: new Date() });
   private _currency = signal('USD');
 
-  /** Expose currency for template */
+  /**
+   * The base currency the reports page passes in, which the summary cards and
+   * the category list total and format their amounts in.
+   */
   get currencyCode(): string {
     return this._currency();
   }
 
   chartType = 'line' as const;
 
-  /** Get currency symbol dynamically */
+  /**
+   * The base currency's symbol for the chart's currency axis and its currency
+   * tooltips, or its code where the currency has none.
+   */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
     return info?.symbol || this._currency();
@@ -104,6 +110,10 @@ export class SpendingAnalysisComponent {
     // Percent axis for the savings-rate line, kept separate so it never
     // fights with the currency scale for its range (no beginAtZero: negative
     // rates need to plot below the line).
+    /**
+     * The savings-rate line's own percent scale, apart from the currency
+     * scale so that neither one's figures set the other's range.
+     */
     const percentAxis = {
       position: 'right' as const,
       grid: { ...axis.grid, drawOnChartArea: false },
@@ -162,7 +172,11 @@ export class SpendingAnalysisComponent {
     };
   });
 
-  /** Computed: Monthly data aggregation */
+  /**
+   * One entry per calendar month of the selected range, a month with no rows
+   * included at zero: the chart plots it over a range of more than 45 days, and
+   * the savings rates are always taken from it.
+   */
   monthlyData = computed<MonthlyData[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();

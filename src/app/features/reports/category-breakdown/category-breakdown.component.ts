@@ -84,7 +84,10 @@ export class CategoryBreakdownComponent {
   private _categories = signal<Category[]>([]);
   private _currency = signal('USD');
 
-  /** Expose currency for template */
+  /**
+   * The base currency the reports page passes in: the totals and averages
+   * here are shown in it, and a listed transaction in its own.
+   */
   get currencyCode(): string {
     return this._currency();
   }
@@ -102,7 +105,10 @@ export class CategoryBreakdownComponent {
     return this.currencyService.amountInBase(t, this._currency());
   }
 
-  /** Filter transactions by type */
+  /**
+   * The rows on the side the toggle selects, expense or income: every total,
+   * panel and donut slice here counts only these.
+   */
   filteredTransactions = computed(() => {
     return this._transactions().filter(t => t.type === this.selectedType());
   });

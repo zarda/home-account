@@ -66,7 +66,13 @@ export class FitTextRegistry {
     }
   }
 
-  /** Queue a target for the next flush. Cheap and idempotent per frame. */
+  /**
+   * Queue a target for the next flush. Cheap and idempotent per frame.
+   *
+   * The frame is asked for outside the zone, so a resize storm runs no
+   * app-wide change detection: a pass writes only each host's style
+   * attribute, never component state.
+   */
   markDirty(target: FitTextTarget): void {
     this.dirty.add(target);
     if (this.frame) return;
@@ -99,6 +105,13 @@ export class FitTextRegistry {
     batch.forEach((target, i) => target.apply(ratios[i]));
   }
 
+  /**
+   * The one ResizeObserver, made on first use, which marks a parent's targets
+   * only when the parent's width moves: height never decides whether a value
+   * fits. Acting on height would start a loop through the other axis: a
+   * shrunk value makes the host, and so the parent, shorter, which would wake
+   * the observer and shrink the value again.
+   */
   private observer(): ResizeObserver {
     if (!this.resize) {
       this.zone.runOutsideAngular(() => {

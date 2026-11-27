@@ -41,7 +41,10 @@ export class RecurringBreakdownComponent {
   private _transactions = signal<Transaction[]>([]);
   private _currency = signal('USD');
 
-  /** Expose currency for template */
+  /**
+   * The base currency the reports page passes in, which both rows' totals are
+   * converted to and formatted in.
+   */
   get currencyCode(): string {
     return this._currency();
   }

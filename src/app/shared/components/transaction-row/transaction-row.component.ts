@@ -46,6 +46,19 @@ import { LocationLabelPipe } from '../../pipes/location-label.pipe';
  * shared by the dashboard recent-transactions card, the transactions mobile
  * list and, read-only with the member named on line 3, the household list —
  * previously duplicated and drifting.
+ *
+ * The pointer and Escape are answered on the host, not in the template: a
+ * template listener on an element with no tabindex fails
+ * interactive-supports-focus, and the row's wrapper is no tab stop, since it
+ * holds tab stops of its own. On a row that opens, line 1's content renders
+ * inside the row button, so it is spans alone: a button holds phrasing
+ * content only.
+ *
+ * The actions slot is pinned here and the projected menu sized by its caller,
+ * 40×40 in transaction-list.component.scss, since projected content carries
+ * the host's encapsulation attribute and no rule here reaches it. An empty
+ * slot is not drawn, so no pinned box lies over the amount as a dead hover
+ * target.
  */
 @Component({
   selector: 'app-transaction-row',

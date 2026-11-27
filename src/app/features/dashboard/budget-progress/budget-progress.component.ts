@@ -11,6 +11,11 @@ import { CategoryHelperService } from '../../../core/services/category-helper.se
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
 
+/**
+ * Shows each active budget's spend against its amount on the dashboard. A budget's name is held to
+ * the row less the glyph and the space after it, because the wrapping row would otherwise move a
+ * longer name below the glyph and leave the glyph and the percentage on a line with no name.
+ */
 @Component({
   selector: 'app-budget-progress',
   standalone: true,

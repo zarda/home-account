@@ -385,6 +385,10 @@ export class HouseholdMembersComponent {
       if (settles.length === 0) return;
       // Never more than one window away, so no reading of either clock can
       // ask setTimeout for a delay past its range, which it would fire at once.
+      /**
+       * Never more than one window away, so no reading of either clock can ask
+       * setTimeout for a delay past its range, which it would fire at once.
+       */
       const delay = Math.min(INVITE_MAIL_SETTLE_MS, Math.max(0, Math.min(...settles) - Date.now()));
       const timer = setTimeout(() => this.reread.update(n => n + 1), delay);
       onCleanup(() => clearTimeout(timer));
@@ -457,6 +461,10 @@ export class HouseholdMembersComponent {
     const email = this.inviteForm.controls.email;
     // Registered after the value accessor's own blur listener, so it runs
     // after that touch and before the error state is read again.
+    /**
+     * Registered after the value accessor's own blur listener, so it runs after
+     * that touch and before the error state is read again.
+     */
     const settle = (): void => {
       if (email.pristine) email.markAsUntouched();
       // A window or tab switch blurs the field yet leaves it the document's

@@ -107,6 +107,12 @@ export class ForecastComponent implements OnInit, OnDestroy {
       .subscribe(occurrences => this.occurrences.set(occurrences));
   }
 
+  /**
+   * The period's actuals and the horizon's occurrences, each as its own
+   * running net on one axis of days. A row whose date does not read falls
+   * back to the epoch, which lands before any period start and so drops out
+   * of the window.
+   */
   readonly series = computed<ForecastSeries>(() => {
     const currency = this._currency();
     return buildForecastSeries({

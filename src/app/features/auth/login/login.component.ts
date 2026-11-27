@@ -8,6 +8,10 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
+/**
+ * The sign-in page. Its logo is an SVG written into the template rather than a mat-icon, so a slow
+ * icon font never shows the glyph's ligature name, cut short, in the logo's place.
+ */
 @Component({
   selector: 'app-login',
   standalone: true,

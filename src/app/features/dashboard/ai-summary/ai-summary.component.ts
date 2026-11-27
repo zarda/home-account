@@ -68,7 +68,10 @@ export class AiSummaryComponent {
   private analytics = inject(AnalyticsService);
   private sanitizer = inject(DomSanitizer);
 
-  /** Inputs */
+  /**
+   * The period's transactions the summary describes; under three, the card says there is too
+   * little to summarise and nothing is generated.
+   */
   transactions = input<Transaction[]>([]);
   period = input<string>('this month');
   baseCurrency = input<string>('USD');
@@ -82,7 +85,10 @@ export class AiSummaryComponent {
   budgets = input<Budget[]>([]);
   goals = input<Goal[]>([]);
 
-  /** State */
+  /**
+   * The summary's markdown, from this session's cache or the provider, or a localized failure
+   * message, which the card renders through `formatMarkdown`.
+   */
   summary = signal<string>('');
   advice = signal<string>('');
   isLoading = signal(false);
@@ -115,6 +121,10 @@ export class AiSummaryComponent {
    * Read once per request, in the effect below, and then passed down. Never
    * re-read after an await: it tracks live signals, so re-reading it at write
    * time filed a finished summary under whatever the selector had moved to.
+   *
+   * Every transaction's id and revision is in it, not only the first few, and so is each goal's
+   * progress and target, since goals feed the prompt: a later row, a contribution, a linked
+   * transaction or a target change each regenerates the summary rather than serving the cached one.
    */
   private cacheKey = computed(() => {
     // A fingerprint of every id and revision, not just the first few: the
@@ -168,6 +178,11 @@ export class AiSummaryComponent {
     });
   }
 
+  /**
+   * Bumps the generation before the cache read, so a cache hit supersedes a generation still in
+   * flight; bumped after it, that older run would pass its own guard on return and overwrite the
+   * cached text just put on screen.
+   */
   private async loadInsights(
     transactions: Transaction[],
     period: string,
@@ -196,6 +211,12 @@ export class AiSummaryComponent {
     await this.generateInsights(this.transactions(), this.period(), key, gen);
   }
 
+  /**
+   * Waits for the exchange rates before anything is converted: a conversion before they load falls
+   * back to 1:1 and would cache wrong figures for an hour. Only a run in which both the summary and
+   * the advice answered is cached, since a cached failure message would outlast a rate limit that
+   * has cleared.
+   */
   private async generateInsights(
     transactions: Transaction[],
     period: string,

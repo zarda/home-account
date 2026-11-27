@@ -31,6 +31,11 @@ import { CARD_ICONS, CARD_TITLE_KEYS } from '../../dashboard/dashboard-layout.ut
  * position it announced that a failed save made untrue.
  *
  * Move up / Move down are the keyboard path the drag handle does not offer.
+ *
+ * The drag handle and the move buttons keep the 40px tap-target floor of
+ * docs/ui-overflow.md on their own boxes: the handle round its 24px glyph,
+ * and each button through Material's state-layer size, pinned so a lower
+ * theme density cannot take its box under 40px.
  */
 @Component({
   selector: 'app-dashboard-layout-settings',
@@ -136,6 +141,12 @@ export class DashboardLayoutSettingsComponent {
     );
   }
 
+  /**
+   * Ends what joined `save`, and on a failure corrects the announced move and
+   * turns back each switch pressed into it. A rejection can land before change
+   * detection draws the optimistic value, and the `[checked]` binding, reading
+   * the value it last wrote, then leaves the switch where the click moved it.
+   */
   private settled(save: Promise<void>, failed: boolean): void {
     if (this.pendingMove?.save === save) {
       // Landed, the announced position is the truth again; failed, it never was.

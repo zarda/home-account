@@ -39,9 +39,8 @@ Say which one it is:
 
 **Corollary.** In any row with an unshrinkable trailing control, the sum of
 everything that will not yield — fixed widths, gaps, caps — must be under the
-narrowest container the row ships in. Write the arithmetic in a comment; see
-the top of `transaction-row.component.scss`, which shows where its 112px floor
-comes from.
+narrowest container the row ships in. Write the arithmetic down, here or in
+the component class's JSDoc.
 
 The Data page's rows broke it at 320px: the icon, the label, the count and
 the chevron side by side left a row's description a column of about 60px, a
@@ -54,6 +53,29 @@ DOM's order. The threshold is in px, since one in `rem` would grow with the
 very font size it answers. At a 320px page the description is 128px wide,
 on three lines
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
+
+The transaction row's arithmetic, at the 375px viewport it is tightest on:
+343px of card less 16px of row padding leaves 327; the 32px tile and its 8px
+gap claim 40 and never yield, so 287 belongs to the text stack; on its first
+line a projected menu reserves a 44px corner, leaving 243 shared by the
+description (`flex: 1 1 0` against a 112px floor) and the amount
+(`appFitText`). Its height is the text stack's too: 8 + head (~24) + 2 + strip
+(~20) + 2 + meta (~17) + 8 ≈ 81px on an ordinary row, which
+`overflow-guard.spec.ts` bounds at 88; the 40×40 menu is pinned outside the
+flow and adds none.
+
+The desktop transaction table does the same sum across its columns. Each date
+stays on one line (`white-space: nowrap` on `.date-text`), so the automatic
+table layout widens the 90px date column to the whole date: a CJK date such as
+10月11日 can break between any two characters, so it kept a small min-content
+and ran onto a second line once the font scale grew it past the 66px the box
+leaves. At Extra large (1.3), in the app's face, that date is about 78px, a
+102px column, and an English weekday already takes the column to about 115px
+(Wednesday is about 91px of text); the columns that do not yield then come to
+about 443px (499 with the select column), and the description keeps the rest
+of the 704px floor. The served app measured the two columns at 102px and
+114px
+([ADR 0180](ADR/0180-a-saved-key-joins-the-wait-and-a-reader-sees-their-own-language.md)).
 
 **Scale.** That arithmetic is in px, so the floor it produces has to be in px
 too. A floor in `rem` grows with the account's own font scale — the very
@@ -133,6 +155,18 @@ groups also zero that segment's `padding-inline-start`
 without it the selected option carries an empty strip its siblings do not.
 `overflow-wrap: anywhere` is part of the same rule for the one label with no
 space to wrap on at all.
+
+**An icon keeps its glyph's box, and never shrinks below it.** A `mat-icon`
+glyph is exactly 1em square, so `styles.scss`'s `mat-icon.mat-icon` sizes the
+box 1em by 1em, outranking the 24px `.mat-icon` rule Material injects: a box in
+px beside a font size in rem clips the glyph at its bottom right whenever the
+root font size is not 16px, and a style that wants a decorated box larger than
+the glyph (a badge tile) centres the glyph in it with flex rather than sizing
+the icon's own box past its glyph. The same rule sets `flex-shrink: 0`, because
+Material gives `mat-icon` `overflow: hidden`, which collapses a flex item's
+automatic minimum to zero: beside text in a tight row the icon shrank and,
+clipped rather than scaled, thinned to a sliver, as the locale and the viewport
+decided.
 
 ---
 
@@ -347,6 +381,11 @@ that would shrink its target. The insets are logical, so two adjacent
 overhangs do not land on top of each other under `dir="rtl"` — see
 [rtl.md](rtl.md) for the pair whose physical spelling would have.
 
+An overhang is placed by its insets, never by a `transform`: a transform moves
+the box at paint time, which `getComputedStyle`'s `top` and `bottom` never
+show, and the probes rebuild each hit box from exactly those insets, since a
+pseudo-element has no rect of its own to measure.
+
 Two things to know before adding one. Material's `mat-icon-button` already
 ships a 48px `.mat-mdc-button-touch-target` span of its own, so an overhang
 on one of those is belt-and-braces rather than the fix. A plain `<button>`
@@ -559,6 +598,16 @@ the toolbar shows, and the page would scroll under it. `safe-area.spec.ts` pins
 both the rule and its scope; the geometry was measured on the iPhone 17 Pro
 simulator (iOS 26.2) — at launch, after a pull, and after a keyboard raised from
 a field low enough that iOS scrolled the page.
+
+**A dialog's content absorbs the squeeze, never its chrome.** `styles.scss`
+caps every dialog panel at the smaller of `90vh` and `100dvh` less both safe
+insets and 24px, and lifts Material's flat `65vh` cap off
+`mat-dialog-content`, a cap that knows nothing of the title row and the actions
+that share the dialog with it: at a short viewport that cap and the chrome came
+to more than the screen, and the actions row fell off it, so the content takes
+the height left and scrolls inside it. The content's `max-height: none` is
+`!important` because Material injects its component style into `<head>` after
+`styles.scss`, where an equally specific rule loses on source order.
 
 **Check:** every `[0-9]vh` is immediately followed by a `dvh` line; every
 `position: fixed` block references a `--safe-*` or is nested inside one that

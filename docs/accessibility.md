@@ -720,6 +720,17 @@ for assistive technology.
   upload area and the filter panel's two pills round their text boxes
   alike, clearing the control's own ring.
 
+`a11y.frame-ring($frame, $control, $offset)` is included at the top level of a
+component's stylesheet, with the frame's and the control's selectors, since its
+high-contrast rule reads `:host-context(.high-contrast)`. The frame is no
+control and never matches `:focus-visible` itself, but the whole frame is what
+a keyboard user is choosing, so the mixin rings it while the control inside has
+keyboard focus; any other control in the frame keeps its own focus. The offset
+is the caller's, inset where the frame's container clips at its edge and
+outset where there is room, and the mixin states its own 3px under high
+contrast, because `styles.scss` widens rings there by matching
+`:focus-visible`, which the frame never does.
+
 ## A focused button shows an indicator inside it
 
 Every Material button, of every kind, text, flat, stroked, raised, tonal,

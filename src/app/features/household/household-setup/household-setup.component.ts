@@ -160,6 +160,12 @@ export class HouseholdSetupComponent {
     }
   }
 
+  /**
+   * Offline is refused before the disclosure opens: the service refuses too,
+   * but only once it is called, after the whole disclosure has been read and
+   * confirmed, and that refusal still catches a connection lost while the
+   * dialog is open.
+   */
   accept(invite: HouseholdInvite): void {
     if (this.answering()) return;
     // The service refuses offline too, but only once it is called, which is

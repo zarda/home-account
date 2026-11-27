@@ -65,6 +65,14 @@ interface HiddenRow {
   readonly settledAt: number | null;
 }
 
+/**
+ * The transactions page: its header's add affordance and period totals, the filters, and the list.
+ *
+ * Its stylesheet keeps the header's add FAB from yielding although a Material rule already does: the
+ * FAB's zero minimum width takes away the floor an automatic minimum would give it, so that rule, a
+ * Material internal and not a contract, would be all that kept the button from a sliver beside the
+ * totals.
+ */
 @Component({
   selector: 'app-transactions',
   standalone: true,
@@ -352,6 +360,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Reads the page's query params and starts the category load and the pickers' floor read. It loads
+   * no transactions: the filters panel emits its first filter set right after init and
+   * onFiltersChanged seeds the window from it, while the window's isInitialLoading, true from the
+   * start, keeps the spinner up in between.
+   */
   ngOnInit(): void {
     // Check for a transaction to open (from the import-history shortcut).
     // A one-shot snapshot read, deliberately not the re-firing

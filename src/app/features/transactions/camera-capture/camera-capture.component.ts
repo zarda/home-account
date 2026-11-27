@@ -41,6 +41,19 @@ interface CapturedImage {
   compressedFile?: File;
 }
 
+/**
+ * Takes or picks receipt photos and reads them, on the device or through the
+ * cloud provider, or queues them while offline.
+ *
+ * The camera and the library are two file inputs, because `multiple` and
+ * `capture` do not combine reliably on mobile browsers: the camera stays
+ * single-shot, and several photos are picked through the library's input,
+ * which carries no capture attribute.
+ *
+ * A photo's drag handle sits on a 60% black veil that never fades at rest:
+ * over a white receipt only the veil holds the white glyph at 5.74:1, and a
+ * phone has no hover to bring a faded one back.
+ */
 @Component({
   selector: 'app-camera-capture',
   standalone: true,
@@ -82,7 +95,11 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   processingStatus = signal<CaptureStatus | null>(null);
   error = signal<string | null>(null);
 
-  /** Platform state */
+  /**
+   * PwaService's answer, read as the dialog opens: on an iPhone or iPad that
+   * has not installed the app, the capture area suggests adding it to the Home
+   * Screen for the camera.
+   */
   isIOS = signal(false);
   isStandalone = signal(false);
 
@@ -99,7 +116,10 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    */
   isOnline = this.pwaService.isOnline;
 
-  /** Computed signals */
+  /**
+   * True once a photo is held: the dialog then shows the photos, Retake and
+   * the process button in place of the capture area and Cancel.
+   */
   hasImages = computed(() => this.capturedImages().length > 0);
   imageCount = computed(() => this.capturedImages().length);
   canAddMore = computed(() => this.capturedImages().length < this.MAX_IMAGES);
@@ -428,6 +448,9 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    * The rows come from the same converter the wizard uses, so currencyFellBack,
    * location, receiptCountry and the currency offer survive into the review
    * card; this dialog's own copy used to drop every one of them.
+   *
+   * The strategy path never goes through the wizard's import doors, so the
+   * rows get the duplicate check those doors run before review.
    */
   private async convertStrategyResult(
     strategyResult: import('../../../core/services/ai-strategy.service').ProcessingResult,

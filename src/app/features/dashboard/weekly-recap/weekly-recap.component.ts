@@ -219,6 +219,11 @@ export class WeeklyRecapComponent implements OnInit {
     void this.router.navigate(['/transactions']);
   }
 
+  /**
+   * Puts the week away on this device, then sweeps, since only a sweep
+   * retires a Monday nudge already booked for it. The sweep reads the
+   * dismissed week back out of storage, so it runs after the write.
+   */
   dismiss(): void {
     this.recap.dismiss();
 
