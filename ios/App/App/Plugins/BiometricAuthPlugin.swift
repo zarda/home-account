@@ -33,9 +33,6 @@ public class BiometricAuthPlugin: CAPPlugin, CAPBridgedPlugin {
         var error: NSError?
         let available = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
 
-        // `biometryType` is `.none` until `canEvaluatePolicy` has run against
-        // the context — `evaluatePolicy` is not what populates it, so it is
-        // readable right after the call above.
         call.resolve([
             "available": available,
             "biometry": BiometricOutcome.biometry(context.biometryType),
@@ -46,11 +43,6 @@ public class BiometricAuthPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Present the biometric sheet and report the single outcome the unlock
     /// screen acts on.
     @objc func authenticate(_ call: CAPPluginCall) {
-        // The sheet's caption is written and translated on the web side; there
-        // is no English default here to fall back to. A missing reason is a
-        // caller bug, not a failed scan, so it is rejected as `unavailable`
-        // rather than `failed` — the lock screen would otherwise word this as
-        // "didn't recognize you", which is not what happened.
         guard let reason = call.getString("reason"), !reason.isEmpty else {
             call.reject("unavailable", "unavailable")
             return
@@ -59,13 +51,8 @@ public class BiometricAuthPlugin: CAPPlugin, CAPBridgedPlugin {
         let context = LAContext()
         context.localizedFallbackTitle = ""
         context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, error in
-            // Keeps this LAContext retained for as long as the completion
-            // closure runs, regardless of what evaluatePolicy does on its own.
             withExtendedLifetime(context) {
                 guard success else {
-                    // The mapped code is sent as the message as well: a
-                    // Capacitor rejection reaches JS as an Error, and the
-                    // caller reads whichever of the two it happens to hold.
                     let code = BiometricOutcome.code(for: error)
                     call.reject(code, code)
                     return

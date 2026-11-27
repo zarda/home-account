@@ -78,11 +78,6 @@ public class WidgetSnapshotPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("invalid", "invalid")
             return
         } catch {
-            // Not a bad payload — `WidgetSnapshot.write` already validated
-            // that before touching the disk — so this is the atomic write
-            // itself failing (e.g. the disk is full). Distinct from
-            // `invalid` so the web layer does not read it as its own bug,
-            // and the underlying error rides along instead of being dropped.
             call.reject("unavailable", "unavailable", error)
             return
         }

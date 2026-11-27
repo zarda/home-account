@@ -1,12 +1,6 @@
 import XCTest
 import UniformTypeIdentifiers
 
-// The Swift half of the share pipeline, driven against temp directories.
-// These are the seams every web-side gate is blind to: the extension's
-// sidecar writer (ShareViewController.swift is compiled into this bundle —
-// an extension target cannot be imported), the App Group store behind
-// ShareIntakePlugin, and the data-URL strip Vision OCR decodes through.
-
 final class ShareStashWriterTests: XCTestCase {
     private var container: URL!
     private var inbox: URL!
@@ -45,8 +39,6 @@ final class ShareStashWriterTests: XCTestCase {
     }
 
     func testStampsAJpegWithItsConcreteType() throws {
-        // The matched accepted type is the abstract .image, which declares no
-        // MIME — the delivered file's own type is what must win.
         let delivered = try deliver("IMG_0042.jpg")
 
         XCTAssertTrue(ShareViewController.stash(fileAt: delivered, as: .image, into: container))
@@ -73,8 +65,6 @@ final class ShareStashWriterTests: XCTestCase {
     }
 
     func testFallsBackToOctetStreamWhenNothingKnowsTheType() throws {
-        // An extension nobody registered and an abstract matched type with no
-        // MIME of its own: the last rung of the ladder.
         let delivered = try deliver("payload.weirdext")
 
         XCTAssertTrue(ShareViewController.stash(fileAt: delivered, as: .image, into: container))
@@ -108,8 +98,6 @@ final class ShareStashWriterTests: XCTestCase {
     /// The source URL dies with loadFileRepresentation's handler, so a copy can
     /// find nothing, and then it must leave no half-written entry behind.
     func testRollsBackBothHalvesWhenTheCopyFails() throws {
-        // The source URL dies with loadFileRepresentation's handler; a copy
-        // that finds nothing must leave no half-written entry behind.
         let missing = inbox.appendingPathComponent("gone.jpg")
 
         XCTAssertFalse(ShareViewController.stash(fileAt: missing, as: .image, into: container))
@@ -118,8 +106,6 @@ final class ShareStashWriterTests: XCTestCase {
     }
 
     func testJpegLeadsTheAcceptedTypes() {
-        // .jpeg first is what makes the provider transcode a HEIC; .image
-        // right behind it catches images with no JPEG representation.
         XCTAssertEqual(ShareViewController.acceptedTypes.first, .jpeg)
         XCTAssertEqual(ShareViewController.acceptedTypes.dropFirst().first, .image)
     }
@@ -169,7 +155,6 @@ final class ShareIntakeStoreTests: XCTestCase {
 
         XCTAssertEqual(files.count, 1)
         XCTAssertEqual(files.first?["id"], id)
-        // Fetch → decide → complete: nothing is destroyed on the way past.
         XCTAssertTrue(try entryNames().contains("\(id).payload"))
         XCTAssertTrue(try entryNames().contains("\(id).json"))
     }
@@ -193,7 +178,6 @@ final class ShareIntakeStoreTests: XCTestCase {
         let files = ShareIntakeStore.collectPendingShares(in: folder)
 
         XCTAssertTrue(files.isEmpty)
-        // Wreckage used to be skipped and re-walked forever; now both halves go.
         XCTAssertTrue(try entryNames().isEmpty)
     }
 
@@ -210,8 +194,6 @@ final class ShareIntakeStoreTests: XCTestCase {
     }
 
     func testFreshOrphanPayloadSurvivesTheSweep() throws {
-        // The extension writes payload first, sidecar second — a lone fresh
-        // payload may be a share being written right now.
         try Data([1]).write(to: folder.appendingPathComponent("half-written.payload"))
 
         _ = ShareIntakeStore.collectPendingShares(in: folder)
@@ -245,8 +227,6 @@ final class ShareIntakeStoreTests: XCTestCase {
     }
 
     func testCompleteRefusesPathTraversalIds() throws {
-        // A hostile id must not reach outside the folder. The victim lives in
-        // the parent directory, one "../" away.
         let victim = folder.deletingLastPathComponent()
             .appendingPathComponent("victim-\(UUID().uuidString).payload")
         try Data([1]).write(to: victim)
@@ -282,8 +262,6 @@ final class DataURLTests: XCTestCase {
     }
 
     func testStripsAGenericPrefix() {
-        // The shape a mislabelled shared photo produces — the strip must not
-        // anchor on data:image/.
         XCTAssertEqual(
             DataURL.stripBase64Prefix("data:application/octet-stream;base64,abc"),
             "abc"

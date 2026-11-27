@@ -19,8 +19,6 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
 
-        // Called after the bridge is constructed but before the web view loads, so these
-        // are in place by the time any JS can reach for them.
         bridge?.registerPluginInstance(VisionOCRPlugin())
         bridge?.registerPluginInstance(AppleIntelligencePlugin())
         bridge?.registerPluginInstance(ShareIntakePlugin())
