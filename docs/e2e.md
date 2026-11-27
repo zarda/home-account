@@ -2411,8 +2411,9 @@ The accounts share this origin's Firestore cache and its `localStorage`,
 whose household entries are keyed by account. A seeded account has not
 finished the welcome, so its first boot opens it, and every tab that loads
 as that account before it is skipped shows its own — the guard against a
-second welcome is per page (`onboarding.service.ts:38-47`): **Skip** it in
-each, a write to the emulators only.
+second welcome is per page (`OnboardingService`'s `attemptedFor` signal,
+read by its `shouldShow`, in `onboarding.service.ts`): **Skip** it in each,
+a write to the emulators only.
 
 ### In a hidden pane
 
@@ -2645,11 +2646,12 @@ the form. State only, diagnostic-grade, and recorded as such.
 
 Journey 96's `available.set(true)` is not enough here. It marks Claude up,
 and the same flag set on Gemini builds no model: `assertVisionTransport`
-throws while both handles are null (`gemini.service.ts:210-218`). Nor is a
+throws while both handles are null (its
+`if (!this.textModel && !this.visionModel)` in `gemini.service.ts`). Nor is a
 fake import alone: the strategy brings the providers up again on a change of
 connectivity, the drain's `cloudProvidersReady` waits on such a bring-up,
 and each one reads the keys and clears Gemini when they name none
-(`cloud-llm-provider.service.ts:106-123`).
+(`initializeProviders` in `cloud-llm-provider.service.ts`).
 
 **Arming.** Only on a full load of `/import/file`, once the wizard holds its
 catalogue: `ng.getComponent(document.querySelector('app-import-wizard')).categories().length`
@@ -2699,9 +2701,11 @@ the form's description suggestion offers nothing.
 
 - `handle` is `'text'` or `'vision'` by which of the two
   `getGenerativeModel` calls built the model, the text handle's first
-  (`gemini.service.ts:115-116`), and never by the model id: both defaults are
+  (`initializeGemini` in `gemini.service.ts` builds `this.textModel`, then
+  `this.visionModel`), and never by the model id: both defaults are
   the same model. A receipt read tries the text handle first and moves to
-  the vision handle only past a rate limit (`visionModelsFor`, `:220-224`), so
+  the vision handle only past a rate limit (`visionModelsFor`, whose list
+  for a receipt is `[this.textModel, this.visionModel]`), so
   a single-photo `receiptParse` logs `'text'` with an image, while Gemini's
   itemizer, `receiptItems`, asks the vision handle alone
   (`extractWithPositionMetadata`).
@@ -2710,7 +2714,7 @@ the form's description suggestion offers nothing.
   above 0.
 - `text` is the first part, the rendered prompt. Match it by substring and
   never by equality: Gemini puts `JSON_ONLY_PREAMBLE` ahead of every JSON
-  prompt (`renderedText`, `:495-499`).
+  prompt (`renderedText` in `gemini.service.ts`).
 
 The receipt markers come in a pair, each in one render function of
 `receipt.prompts.ts`, so a request names its prompt by carrying one and not
@@ -2731,7 +2735,8 @@ await ng.getComponent(document.querySelector('app-header')).router.navigateByUrl
 ```
 
 Never `/ai`: the page reads the keys through the same patched read
-(`ai-settings-page.component.ts:254`), so its Gemini key field would show
+(`loadApiKeys`'s `await this.providerKeys.resolve()` in
+`ai-settings-page.component.ts`), so its Gemini key field would show
 the made-up value, and a blur there would save it to the emulator account.
 Never `/dashboard`, `/reports`, `/settings` or `/search-history` either, nor
 any other page whose components inject the weekly recap, the AI summary or
@@ -6663,7 +6668,9 @@ The marker on `window` dies with the document, so it tells a page that
 reloaded from one that did not. The two `sessionStorage` values survive a
 reload of the same tab. The wrapper goes on once per document — a page
 armed again without reloading keeps the one it has — and stamps the time of
-every report the app's error handler logs (`global-error-handler.ts:39`).
+every report the app's error handler logs (`handleError`'s
+`console.error('[GlobalErrorHandler]', unwrapped)` in
+`global-error-handler.ts`).
 
 **The read**, in each tab after each step, again until it stops changing:
 
@@ -6707,7 +6714,7 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
      it through its own SDK.
    - **Pass, both lists:** *Supermarket*, *Airport taxi*, *Train tickets*
      and *Convenience store*, and none of *Electric bill*, *Hardware store*
-     or *Bookshop* (`seed-household.mjs:98-122`).
+     or *Bookshop* (the `USERS` rows in `seed-household.mjs`).
    - **Pass, the console:** tab 1's counts where they stood. Tab 2's
      `[GlobalErrorHandler]` count is up by no more than its `departing`
      entries — the page the run reloaded reported nothing of its own — and
@@ -6717,7 +6724,7 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
      user menu names *Sam Lee* in both.
    - Shot: `80-reloaded-as-sam.png`, tab 1.
 2. **A sign-out from tab 2.** Arm both. In tab 2, the header's user menu →
-   **Sign Out** (`header.component.ts:218-223`).
+   **Sign Out** (`logout()` in `header.component.ts`).
    - **Pass, tab 2:** `{ marker: 'armed', fresh: false, path: '/login' }` —
      its own sign-out took it to the sign-in page and reloaded nothing. Its
      `departing` is recorded as a diagnostic: its own sign-out is not the
@@ -6732,7 +6739,9 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
    - **Pass, tab 1:** `{ marker: undefined, fresh: true, departing: [],
      path: '/dashboard' }` — the signed-out page heard the sign-in,
      reloaded, and `publicGuard` sent it to `/`, which redirects to the
-     dashboard (`auth.guard.ts:94`, `app.routes.ts:23`). The user menu names
+     dashboard (`publicGuard`'s `router.navigate(['/'])` in `auth.guard.ts`,
+     and `{ path: '', redirectTo: 'dashboard', pathMatch: 'full' }` in
+     `app.routes.ts`). The user menu names
      *Alex Chen*, no welcome opens — Alex skipped it in the setup — and the
      console count is where it stood.
    - **Pass, tab 2:** on `/dashboard` as Alex too, by the run's reload.
@@ -7642,11 +7651,11 @@ what each removal could have broken, where only a browser shows it.
 
    A load can find the network again, and so can a real click in a hidden
    pane: it turns the page visible as it lands, `PwaService`'s
-   `visibilitychange` re-check (`pwa.service.ts:76-80`) finds the network,
-   and the press meets the no-provider card instead of the queue. The first
-   run of journeys 111 to 116 met that card on a real click sent straight
-   after `offline`; the scripted press in the same evaluation queued the
-   scan.
+   `visibilitychange` re-check (`initializeListeners` in `pwa.service.ts`)
+   finds the network, and the press meets the no-provider card instead of
+   the queue. The first run of journeys 111 to 116 met that card on a real
+   click sent straight after `offline`; the scripted press in the same
+   evaluation queued the scan.
 
    While the write is held, flush the wizard and read the step:
 
@@ -9467,13 +9476,13 @@ real click.
    reads `'<alex-uid>:true'` there, and `isOnline()` is back to `true`.
    That the hidden pane's page turning visible is what does it is read from
    the code, not from the trace: `PwaService`'s `visibilitychange` re-check
-   (`pwa.service.ts:76-80`) puts the device back online, and the strategy's
-   effect brings up the online attempt. That bring-up's `reinitialize`
-   carries the patched key, so a second arm parks at the same gate. The
-   sign-out's reset, `reinitialize(undefined)`, supersedes both, and the
-   Pass reads the same for one load or two.
+   (`initializeListeners` in `pwa.service.ts`) puts the device back online,
+   and the strategy's effect brings up the online attempt. That bring-up's
+   `reinitialize` carries the patched key, so a second arm parks at the same
+   gate. The sign-out's reset, `reinitialize(undefined)`, supersedes both,
+   and the Pass reads the same for one load or two.
 2. **The page's own sign-out.** The header's user menu → **Sign Out**
-   (`header.component.ts:218-223`). **Pass:** `location.pathname` reads
+   (`logout()` in `header.component.ts`). **Pass:** `location.pathname` reads
    `'/login'` and `window.__f` is still defined: the page awaited its
    sign-out and navigated, and reloaded nothing. Then read, in separate
    evaluations, until it holds:
@@ -9483,11 +9492,12 @@ real click.
    ```
 
    Only the strategy's sign-out branch sets it to `null`, right after it
-   starts the reset (`ai-strategy.service.ts:214-217`), and the reset moves
-   the façade's count and supersedes OpenAI's and Claude's arms before its
-   first await. A rendered `/login` proves nothing: the router has moved,
-   but a root effect runs only on a tick, and the strategy's has not had
-   one yet.
+   starts the reset (`this.providersInitializedFor.set(null)` after
+   `this.cloudLLMProvider.resetProviders()` in `ai-strategy.service.ts`),
+   and the reset moves the façade's count and supersedes OpenAI's and
+   Claude's arms before its first await. A rendered `/login` proves nothing:
+   the router has moved, but a root effect runs only on a tick, and the
+   strategy's has not had one yet.
 3. **Released after the reset.** Only once step 2's read holds:
 
    ```js
@@ -9597,7 +9607,8 @@ decision (ADR 0180), and nothing here reads them.
 
    The rule starts and points at midnight UTC on the 1st of next month, and
    that is the point of it. Step 2 loads the dashboard, whose catch-up
-   (`dashboard.component.ts:498`) posts every occurrence of an active rule
+   (`this.recurringService.catchUpRecurringTransactions()` in
+   `dashboard.component.ts`) posts every occurrence of an active rule
    that has come due. A rule seeded the way journey 93 seeds its own, on a
    5th already past, would post a row in the orphan category on that load,
    and the journey would be reading a row it did not write. A pointer in
@@ -9736,7 +9747,8 @@ decision (ADR 0180), and nothing here reads them.
    preview counted all 60 rows unmatched, each bound for its type's
    catch-all. *fix: the data page loads the category catalog its CSV export
    and import read* subscribes when the page opens, as the reports page does
-   (`reports.component.ts:146-161`; ADR 0180's *What the browser runs
+   (`categoriesSub`, taken in `ngOnInit` and released in `ngOnDestroy` of
+   `reports.component.ts`; ADR 0180's *What the browser runs
    found*). The re-check after the fix read 133 categories on the page, a
    CSV naming each row's own category, and a preview of 59 rows, `0`
    unmatched. The orphan was gone by then — the file held one row fewer,
@@ -10075,9 +10087,10 @@ past the rules.
    label now floats with nothing set.
    *fix(ui): a floated select label is not cut short by the room kept for
    its arrow* gives the notch Material's floated cap under the class the
-   outline does set (`styles.scss:119-121`; ADR 0180's *What the browser
-   runs found*). The re-measure on the served bundle read Category, Currency
-   and Country whole.
+   outline does set (the
+   `.mdc-notched-outline--notched .mdc-notched-outline__notch` rule in
+   `styles.scss`; ADR 0180's *What the browser runs found*). The re-measure
+   on the served bundle read Category, Currency and Country whole.
 
    **What the second run found.** At 1024px the *From* and *To* fields
    showed `10/31` of their date, a 40px input against an 86px date, and

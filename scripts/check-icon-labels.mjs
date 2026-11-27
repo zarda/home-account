@@ -4888,9 +4888,10 @@ function run() {
           `[attr.aria-hidden] does not count, because HostAttributeToken reads the\n` +
           `static attribute. So role="img" and a bound aria-label are not enough on\n` +
           `their own, and the icon is announced to nobody. Write aria-hidden="false"\n` +
-          `beside the label, as transaction-list.component.html:135 does. An icon\n` +
-          `that is meant to stay silent inside an already-labelled control takes a\n` +
-          `literal aria-hidden="true" instead, which this check accepts.\n` +
+          `beside the label, as mat-icon.split-indicator does in\n` +
+          `transaction-list.component.html. An icon that is meant to stay silent\n` +
+          `inside an already-labelled control takes a literal aria-hidden="true"\n` +
+          `instead, which this check accepts.\n` +
           `Reference: ${DOC}.\n`
       );
     }

@@ -365,7 +365,7 @@ behind a file name.
 |---|---|---|
 | `recent-transactions.component.ts` | 1 | cloning a value already typed as a `Date`, not parsing a string |
 | `insight-card.component.ts` | 2 | the legacy-ISO-instant fallback, reached only after `parseDayKey` returns null |
-| `import-review.utils.ts` | 2 | `CategorizedImportTransaction.date` is typed `Date` (`import-history.model.ts`), so `:164` and `:602` both clone; recorded here for the first time when `dates:check` landed |
+| `import-review.utils.ts` | 2 | `CategorizedImportTransaction.date` is typed `Date` (`import-history.model.ts`), so `blankImportRow`'s `new Date(after.date)` and `splitImportRow`'s `new Date(row.date)` both clone; recorded here for the first time when `dates:check` landed |
 
 Anything else is the #174 shape and should go through `parseDateInput`.
 

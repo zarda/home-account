@@ -372,7 +372,8 @@ rendered component and wrong for a partial one.
 
 ### Full render
 
-Reference: `transaction-preview-table.component.spec.ts:1011-1072`.
+Reference: the describe *TransactionPreviewTableComponent, the offer chip
+through its own template* in `transaction-preview-table.component.spec.ts`.
 
 A **top-level sibling `describe`** — no `resetTestingModule()`, Jasmine's
 per-spec teardown handles it. No `.overrideComponent` at all. **`NO_ERRORS_SCHEMA`
@@ -386,7 +387,8 @@ shared components.
 
 ### Partial render
 
-Reference: `settings.component.spec.ts:145-178`.
+Reference: `createWithRealTemplate` in `settings.component.spec.ts`, which
+`describe('sections', …)` renders with.
 
 Keep the real template, narrow the component's **own** `imports`, and **keep**
 `NO_ERRORS_SCHEMA`:
@@ -438,10 +440,11 @@ rendered template needs them, and a third because every date picker does:
   which injects `HttpClient`. A describe that renders a real template and
   provides neither throws `NullInjectorError` before the first binding
   resolves. A `jasmine.createSpyObj('TranslationService', ['t'])` is **not**
-  enough: `translate.pipe.ts:38-44` folds `currentLocale` and
-  `translationsVersion` into its memo key, and a spy object memoizes both as
-  `undefined`. The stub hands the pipe real signals. Its `t` is
-  `echoTranslation`: it echoes the key, and the params beside it as
+  enough: `TranslatePipe.transform` in `translate.pipe.ts` folds
+  `currentLocale` and `translationsVersion` into its memo key, and a spy
+  object memoizes both as `undefined`. The stub hands the pipe real
+  signals. Its `t` is `echoTranslation`: it echoes the key, and the params
+  beside it as
   `key:JSON(params)` when there are any, so an assertion can name the whole
   rendered label. `echoKey` gives the key alone. Both answer
   `common.sentenceSeparator` with en.json's own `". "`: a separator is
@@ -1327,10 +1330,12 @@ statements to the denominator.
 `FirebaseAuthentication` is a `registerPlugin` **Proxy over an empty target**
 (`@capacitor/core` `dist/index.cjs.js:161`). `spyOn` reads an `undefined`
 property descriptor and throws, so three call sites are **unreachable in
-Karma**: `signInWithGoogleNative` (`:502`), the native `reauthenticate` arm
-(`:615`), and `deleteFirebaseUser`'s plugin sign-out (`:642`) — about 20
-statements. The `signInWithPopup` / `reauthenticateWithPopup` ESM call sites
-(`:493`, `:627`) are unspyable for the same reason.
+Karma**: `signInWithGoogleNative`'s `FirebaseAuthentication.signInWithGoogle()`,
+the same call in `reauthenticate`'s native arm, and `deleteFirebaseUser`'s
+plugin sign-out, `FirebaseAuthentication.signOut()` — about 20 statements.
+The `signInWithPopup` / `reauthenticateWithPopup` ESM call sites (in
+`signInWithGoogleWeb` and `reauthenticate`'s web arm) are unspyable for the
+same reason.
 
 What covers them instead is `auth.service.smoke.spec.ts`, 809 lines against the
 real emulator — and `test:ci` excludes smoke, so none of it counts toward the
