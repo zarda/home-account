@@ -19,7 +19,7 @@
     "test:ios": "xcodebuild test -project ios/App/App.xcodeproj -scheme AppTests -destination 'platform=iOS Simulator,name=iPhone 17' -quiet",
     "test:forced-colors": "ng test --watch=false --karma-config=karma.forced-colors.conf.cjs --browsers=ChromeHeadlessForcedColors --include='**/*.forced-colors.spec.ts'",
     "lint": "ng lint",
-    "comments:check": "node scripts/check-comments.mjs --self-test && node scripts/check-comments.mjs --added origin/main",
+    "comments:check": "node scripts/check-comments.mjs --self-test && node scripts/check-comments.mjs",
     "lint-guards:check": "node scripts/check-lint-guards.mjs --self-test && node scripts/check-lint-guards.mjs",
     "i18n:check": "node scripts/check-i18n.mjs --self-test && node scripts/check-i18n.mjs",
     "analytics:check": "node scripts/check-analytics-registry.mjs --self-test && node scripts/check-analytics-registry.mjs",

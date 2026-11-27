@@ -165,11 +165,15 @@ reason), `html`, `expression` (a `//` Angular drops from a template's
 expression), `mark` (Swift's `// MARK:`) and `doc` (a Swift `///` standing above
 no declaration).
 
-`npm run comments:check` runs the self-test and then `--added origin/main`. While
-the tree still holds the comments that predate the rule, that is the form every
-commit is checked with: a branch's own comments are refused, and an old one does
-not become the branch's just because git's diff reads its line as added. The diff
-decides that by how it aligns the two texts, not by what the branch wrote: git's
+`npm run comments:check` runs the self-test and then the default mode over every
+file in scope, and CI runs it right after Lint. The tree has been swept, so
+nothing is frozen: any comment the rule refuses fails, an old one as much as a
+new one.
+
+Until the sweep, the script ran `--added origin/main` instead, and the mode stays
+in the tool for a tree that still holds comments that predate the rule. There, a
+branch's own comments are refused, and an old one does not become the branch's
+just because git's diff reads its line as added. The diff decides that by how it aligns the two texts, not by what the branch wrote: git's
 default diff has read untouched `// --- … ---` markers in
 `scripts/check-icon-labels.mjs` as deleted and added again beside new cases, and
 a re-indented comment, or one beside code that changed, sits on an added line
@@ -179,9 +183,8 @@ comment's kind or place, so a comment the branch moves within its file passes as
 old, written again as a trailing comment or into the file's inline template or
 styles too; moved into another file, it is that file's new comment. Whether an
 old comment beside changed code, or one moved, is still true is the author's to
-judge, as the rule says, since the gate cannot read what a comment says. Once
-the tree is swept, the script drops `--added` and CI runs it over the whole
-tree, right after Lint, so nothing old outlives the sweep.
+judge, as the rule says, since the gate cannot read what a comment says. Run over
+the whole tree, the gate needs none of that: nothing old outlives the sweep.
 
 ## The proof
 
