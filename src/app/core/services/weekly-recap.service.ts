@@ -135,6 +135,17 @@ export class WeeklyRecapService {
       && hasSomethingToSay(figures);
   });
 
+  /**
+   * Drops everything on any change of account, not on sign-out alone, so a
+   * shared device never shows one account's week under another's session.
+   *
+   * The narrative waits for the category names: a context hashed while the list
+   * is still empty spells each category as its id, and would cache a wrong
+   * narrative for the week under a key the resolved names never produce again.
+   * It is cleared only when the provider or the RAG level goes away, never when
+   * the categories empty or the figures are briefly absent, which would wipe a
+   * cache hit.
+   */
   constructor() {
     // A shared device must never show one account's week under another's
     // session, so this drops everything on any change of account rather than
@@ -207,6 +218,11 @@ export class WeeklyRecapService {
     this.dismissedWeek.set(weekKey);
   }
 
+  /**
+   * Publishes nothing once the session has changed during the reads: the reset
+   * for the next account has already run, and these rows would put one
+   * account's week on screen under the next account's session.
+   */
   private async compose(user: User, key: string): Promise<void> {
     this.status.set('loading');
 
@@ -254,6 +270,9 @@ export class WeeklyRecapService {
    * Everything that changes the answer is in the cache key, so the entry is
    * written once and read for the rest of the week; a transaction added late
    * moves the figures, and that is a different key rather than a stale hit.
+   *
+   * An answer is cached for the account that asked for it ahead of the session
+   * check, since the request is spent either way.
    */
   private async loadNarrative(figures: RecapFigures): Promise<void> {
     const user = this.auth.currentUser();

@@ -11,6 +11,7 @@ export interface Transaction {
   currency: string;              // ISO 4217 code
   amountInBaseCurrency: number;  // Converted amount for reporting
   exchangeRate: number;          // Rate at time of transaction
+  /** The base currency the snapshot was computed against; absent on rows written before it was stamped. */
   baseCurrency?: string;         // Base the snapshot was computed against
                                  // (absent on rows written before stamping)
   categoryId: string;

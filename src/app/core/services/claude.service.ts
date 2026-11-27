@@ -20,6 +20,12 @@ export class ClaudeService extends CloudLLMProviderBase {
     // Claude is not initialized by default - requires user API key
   }
 
+  /**
+   * Builds the client on the user's own key, kept in their own account, the
+   * trust model the OpenAI provider shares. `dangerouslyAllowBrowser` is that
+   * choice made explicit: without it the SDK throws at construction in a
+   * browser, and Claude never becomes available.
+   */
   private async initialize(apiKey: string, arm: number): Promise<void> {
     if (!apiKey || apiKey.trim() === '') {
       console.warn('Claude API key not provided');
@@ -173,7 +179,12 @@ export class ClaudeService extends CloudLLMProviderBase {
     };
   }
 
-  /** Helper: Extract text from Claude response */
+  /**
+   * The answer's text content wherever it sits in the result: a model that
+   * reasons first puts its thinking, or a redacted stand-in for it, ahead of
+   * the text (#468). Empty when no text arrived, as when the budget ran out
+   * mid-thought; whether the answer was cut short is `stop_reason`'s to say.
+   */
   private extractTextFromResponse(response: Anthropic.Messages.Message): string {
     const textBlock = response.content.find((block) => block.type === 'text');
     return textBlock && textBlock.type === 'text' ? textBlock.text : '';

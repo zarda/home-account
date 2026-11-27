@@ -29,18 +29,22 @@ interface BeforeInstallPromptEvent extends Event {
  */
 @Injectable({ providedIn: 'root' })
 export class PwaService {
-  /** Signals for PWA state */
+  /**
+   * The writable state behind `isOnline`: the `offline` event clears it at
+   * once, and the `online` event sets it at once and leaves the reachability
+   * probe to confirm or demote it.
+   */
   private _isOnline = signal<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   private _isStandalone = signal<boolean>(false);
   private _isIOS = signal<boolean>(false);
   private _installPrompt = signal<BeforeInstallPromptEvent | null>(null);
 
-  /** Reachability probe state */
+  /** The probe now running, shared by every caller that asks while it runs; null between probes. */
   private probeInFlight: Promise<boolean> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelayMs = 0;
 
-  /** Public computed signals */
+  /** Whether the connection carries traffic, not only whether the device has a network interface. */
   isOnline = computed(() => this._isOnline());
   isStandalone = computed(() => this._isStandalone());
   isIOS = computed(() => this._isIOS());

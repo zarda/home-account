@@ -133,6 +133,11 @@ export class DashboardLayoutService {
     return this.save();
   }
 
+  /**
+   * Starts a run unless one is already draining, and returns the run. Its rejection is also caught
+   * here, since the snackbar is the failure's one report and a caller that ignores the rejection
+   * must not reach the global error handler.
+   */
   private save(): Promise<void> {
     if (!this.draining) {
       this.run = this.drain();

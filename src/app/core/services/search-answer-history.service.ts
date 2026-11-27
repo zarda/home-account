@@ -161,7 +161,13 @@ export class SearchAnswerHistoryService {
     return this.allAnswers().find(record => searchRecordDedupeKey(record) === key);
   }
 
-  /** Write a new record and prune the unpinned tail back to the cap. */
+  /**
+   * Write a new record and prune the unpinned tail back to the cap.
+   *
+   * The new record is left out of the count by its id: with a live
+   * subscription its local snapshot lands in the signal before `addDocument`
+   * resolves, and counting it again would prune one record too many.
+   */
   private async create(
     userId: string,
     fields: SearchAnswerSnapshot | SearchFilterSnapshot,

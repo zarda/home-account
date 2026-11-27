@@ -26,7 +26,10 @@ class SimpleSpy {
  */
 @Injectable()
 export class MockStorageService {
-  /** Configurable behaviour */
+  /**
+   * The URL an upload at slot 0 answers with; slot N's answer appends `_N`, and clearMocks leaves it
+   * as a spec set it.
+   */
   uploadResult = 'https://storage.example.com/users/test-user-123/receipts/mock.jpg';
   uploadError: Error | null = null;
   /** When set, uploads at this slot (and beyond) reject — for batch rollback tests. */

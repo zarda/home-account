@@ -47,7 +47,11 @@ const CURRENCY_SIGN = /\p{Sc}/u;
  * look wherever it is reviewed, and so is an expense the receipt argued with.
  * A refund the print backs grades higher than one it is silent on, and a
  * purchase the model read stays an expense when its total prints as a
- * negative, flagged. A purchase nothing contradicts carries no grade at all.
+ * negative, flagged. A total the parser reads as a purchase it still doubts
+ * (printed both marked and unmarked, marked where a count might have been the
+ * total, or a labelled aside or read past one) stays an expense at the
+ * parser's own grade for it, `TWINNED_MARK_GRADE`. A purchase nothing
+ * contradicts carries no grade at all.
  *
  * `markedElsewhere` says the receipt prints a negative on some other total
  * than the one the model read. That backs no refund and files no income, but
@@ -242,6 +246,11 @@ export class NativeReceiptService {
 
   /**
    * Structure OCR text with Apple's on-device foundation model.
+   *
+   * The model's total is taken as a magnitude: the schema bounds it at zero,
+   * but the Swift that declares the bound is compiled and never tested
+   * (ADR 0040), and a minus is no verdict on the type (ADR 0147), which the
+   * model's `kind` gives.
    */
   private async parseWithAppleIntelligence(ocrResult: VisionOCRResult): Promise<ProcessedTransaction> {
     const categories = this.categoryService.categories();

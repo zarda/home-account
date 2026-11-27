@@ -24,6 +24,10 @@ export interface Budget {
   startDate: Timestamp;          // For custom periods
   endDate?: Timestamp;
   spent: number;                 // Calculated field (denormalized)
+  /**
+   * The dayKey of the period start `spent` was computed for. Absent on docs written before the field
+   * existed, which read as stale.
+   */
   spentPeriod?: string;          // dayKey of the period start `spent` was
                                  // computed for; absent on docs written
                                  // before the field existed (reads as stale)
@@ -51,6 +55,10 @@ export interface BudgetAlert {
   percentUsed: number;
   remaining: number;
   severity: BudgetAlertSeverity;
+  /**
+   * The budget's `spentPeriod`, carried so a consumer that must not repeat itself has a period to scope
+   * that decision to. Absent where the budget was written before the field existed.
+   */
   spentPeriod?: string;          // Carried from the budget so a consumer that
                                  // must not repeat itself has a period to scope
                                  // that decision to. Absent on docs written

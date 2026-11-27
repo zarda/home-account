@@ -15,11 +15,11 @@ export class MockAuthService {
   isLoading = signal<boolean>(false);
   profileDegraded = signal<boolean>(false);
 
-  /** Computed signals */
+  /** True while `currentUser` holds a user, as in AuthService, so `setMockUser` signs the double in. */
   isAuthenticated = computed(() => !!this.currentUser());
   userId = computed(() => this.currentUser()?.id ?? null);
 
-  /** Spies for verifying calls */
+  /** Records each `signInWithGoogle` call; `clearMocks` resets it with the other five spies. */
   signInWithGoogleSpy = jasmine.createSpy('signInWithGoogle');
   signOutSpy = jasmine.createSpy('signOut');
   updateUserPreferencesSpy = jasmine.createSpy('updateUserPreferences');
@@ -50,7 +50,7 @@ export class MockAuthService {
     }
   }
 
-  /** Clear mocks */
+  /** Empties both user signals, sets `isLoading` and `profileDegraded` back to false and resets all six spies. */
   clearMocks(): void {
     this.currentUser.set(null);
     this.firebaseUser.set(null);
@@ -99,7 +99,11 @@ export class MockAuthService {
     }
   }
 
-  /** The real service's rules, through its own merge: no user rejects, an empty set changes nothing. */
+  /**
+   * The real service's rules, through its own merge: no user rejects, an empty set changes nothing.
+   * The dashboard layout specs lean on it, so it must move the signal as the real write does, or a
+   * spec passes on a state no real write produces.
+   */
   async updatePreferenceFields<K extends MapPreferenceKey>(
     key: K,
     fields: PreferenceFieldWrites<K>

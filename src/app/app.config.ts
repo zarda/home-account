@@ -548,6 +548,10 @@ registerLocaleData(localeZhHant);
  * through the adapter provideAppDatepicker() hands them, all of which follow
  * the locale signal and so survive a language switch without a reload. See
  * docs/locale-formatting.md.
+ *
+ * The data for `ja` and `zh-Hant` is registered at module scope, before the
+ * first injector is built, since Angular ships only `en` and anything reading
+ * LOCALE_ID for either would otherwise throw "Missing locale data".
  */
 export function appLocaleIdFactory(
   translation: TranslationService = inject(TranslationService),
@@ -555,6 +559,19 @@ export function appLocaleIdFactory(
   return translation.getIntlLocale();
 }
 
+/**
+ * The application's root providers.
+ *
+ * The Auth, Firestore and Storage factories are wrapped in arrows rather than
+ * passed, since a provider factory is handed the injector, which would land in
+ * its first defaulted parameter. No spec asserts those three lines, which
+ * would take a booted Firebase, so a change to one of them passes every spec.
+ *
+ * AccessibilityService is built by an initializer so the font-scale variable
+ * and the high-contrast and reduced-motion classes are on the document root
+ * before the first paint, the account's own preferences following once they
+ * load.
+ */
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),

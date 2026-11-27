@@ -196,6 +196,12 @@ export class ReceiptAttemptService {
   private pwa = inject(PwaService);
   private providerKeys = inject(ProviderKeyService);
 
+  /**
+   * Open one attempt's handle, whose `failed` takes the `AI_QUEUED_OFFLINE`
+   * sentinel as `queued()` would. The receipt doors raise it outside any `try`
+   * that could call `queued()`, so this one chokepoint sends `queued_offline`
+   * for a kept capture and writes it no failure record.
+   */
   begin(door: ReceiptDoor, kind: 'receipt_image' | 'screenshot', files: File[]): ReceiptAttempt {
     let settled = false;
     const once = (settle: () => void): void => {

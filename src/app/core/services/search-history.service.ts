@@ -81,6 +81,10 @@ export class SearchHistoryService {
    * Remember an executed query. Existing entries (pinned or recent) just get
    * their lastUsedAt refreshed; new queries push out the oldest recents past
    * the cap.
+   *
+   * The new entry is left out of the count by its id: with a live
+   * subscription its local snapshot lands in the signal before `addDocument`
+   * resolves, and counting it again would prune one entry too many.
    */
   async recordRecent(query: string): Promise<void> {
     const userId = this.authService.userId();

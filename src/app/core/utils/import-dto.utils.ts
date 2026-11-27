@@ -193,6 +193,11 @@ export function locationSlotFrom(
  * truthy guard instead, the same one `addTransaction` uses: an id has no
  * "false" to preserve, and a link the review step declined arrives here as a
  * key holding undefined.
+ *
+ * The catch-all category follows the row's declared `type`, never the type
+ * guessed from the amount's sign: a bare amount says nothing trustworthy
+ * about where it belongs, so an untyped row keeps landing on the catch-all
+ * this app has always used.
  */
 export function toCreateTransactionDTO(row: ImportRowFields, baseCurrency: string): CreateTransactionDTO {
   const currency = row.currency || baseCurrency;

@@ -10,6 +10,10 @@ import { modelTypeGrade, readTransactionType } from './receipt-extraction.utils'
  * An empty currency means the model could not read one and no caller has
  * substituted a base currency yet; the amount is then rendered bare rather
  * than prefixed with a code this code has no business inventing.
+ *
+ * The amount is formatted in `'en'` on purpose: the text is persisted onto a
+ * transaction note rather than rendered, so it must not follow the UI language
+ * (docs/locale-formatting.md).
  */
 export function formatReceiptItemLines(
   items: { name?: string; amount?: number }[],
@@ -87,6 +91,10 @@ function deriveAmount(
  * itself carried no readable currency. It is deliberately not written to the
  * merged row's `currency`: that stays empty so the caller's base-currency
  * fallback runs and the row is flagged for review.
+ *
+ * The merge mark, the amount basis and the type grade are this function's
+ * verdicts alone: a value an item arrived with for any of them is dropped, and
+ * a group of one is never marked merged.
  */
 export function consolidateReceiptItems(
   items: MultiImageExtractedTransaction[],

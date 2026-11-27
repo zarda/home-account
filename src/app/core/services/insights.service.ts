@@ -98,6 +98,15 @@ export function insightWindow(selection: PeriodSelection, now: Date): InsightWin
   return { start, end, months, endsMidMonth };
 }
 
+/**
+ * Drives the spending-pattern Insights tab, provided by the tab rather than at
+ * the root because it holds a live listener over six months of transactions
+ * that root scope would keep open all session; its cache lives in
+ * sessionStorage, so the tab tearing down loses nothing worth keeping. The
+ * detectors are pure functions in core/utils and this service only picks the
+ * window, fetches once and caches, which is what lets the snapshot generator
+ * produce the same output from the same inputs.
+ */
 @Injectable()
 export class InsightsService {
   private transactionService = inject(TransactionService);

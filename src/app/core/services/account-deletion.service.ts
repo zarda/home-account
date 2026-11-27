@@ -103,6 +103,13 @@ export class AccountDeletionService {
   private firestoreService = inject(FirestoreService);
   private householdService = inject(HouseholdService);
 
+  /**
+   * Runs the steps in the order docs/account-deletion.md gives the reasons
+   * for, every cloud step even after one fails, so a retry has less left to
+   * do. The household step runs once more just before the auth user goes,
+   * because the invite callable can address an invite to the account for as
+   * long as that user exists.
+   */
   async deleteAccount(): Promise<DeletionReport> {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');

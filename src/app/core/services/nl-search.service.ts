@@ -52,6 +52,14 @@ export class NlSearchService {
   private answerHistory = inject(SearchAnswerHistoryService);
   private analytics = inject(AnalyticsService);
 
+  /**
+   * Sends ai_assist_used only once the provider request is about to be made,
+   * after the availability guard and the catalog reads: a fallback before
+   * either is a local keyword search, and counting it would overstate the
+   * cloud cost the event weighs. The answer's history write is
+   * fire-and-forget, so it never delays or fails the answer the user is
+   * waiting on.
+   */
   async search(query: string): Promise<NlSearchResult> {
     const trimmed = query.trim();
 

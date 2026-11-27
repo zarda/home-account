@@ -62,6 +62,10 @@ export class ReceiptTranslationService {
    * dropped connection or a failed download says nothing about the image,
    * and the retry the screen offers has to be able to reach the same slot
    * again.
+   *
+   * The use is reported after the cache check, so a hit costs nothing, and
+   * after the download, so a failed download (the CORS trap loadAsDataUrl
+   * documents) never reports a provider request that never happened.
    */
   async translate(transaction: Transaction, slot: number): Promise<NoteTranslation> {
     const key = this.cacheKey(transaction, slot);

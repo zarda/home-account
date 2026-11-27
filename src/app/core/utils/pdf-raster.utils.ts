@@ -44,6 +44,11 @@ export interface RasterizedPdf {
  * Loaded on demand: pdfjs is about a megabyte, and the initial bundle budget
  * has nothing like that spare. Nothing imports it at module scope for the same
  * reason the provider SDKs do not.
+ *
+ * The worker is copied to `/assets` by an `angular.json` asset entry, which
+ * `build-configurations.spec.ts` holds, rather than resolved from
+ * `node_modules`: pdfjs loads it by URL at run time, so the bundler never sees
+ * it as an import and would not emit it.
  */
 async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist');

@@ -231,6 +231,11 @@ export class KeyboardShortcutService {
     event.preventDefault();
   }
 
+  /**
+   * Opens the palette and holds its ref until that same palette closes: the
+   * ref is cleared only when it is still the closing one, so a close that
+   * lands after a newer palette opened does not forget the newer one.
+   */
   private openPaletteDialog(data?: CommandPaletteData): void {
     // Same width as the app's other typed-into dialog (Smart Search). `data`
     // and `restoreFocus` are set only when there is some, so the plain

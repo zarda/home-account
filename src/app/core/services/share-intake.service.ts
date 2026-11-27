@@ -91,7 +91,11 @@ export class ShareIntakeService {
     });
   }
 
-  /** Called once at startup from an app initializer. */
+  /**
+   * Called once at startup from an app initializer. A worker registration
+   * that fails is logged and let go: without the worker the share target
+   * 404s, but the app itself is fine, and startup must never break over it.
+   */
   async init(): Promise<void> {
     if (Capacitor.isNativePlatform()) {
       // WKWebView has no service workers — the Share Extension is the iOS

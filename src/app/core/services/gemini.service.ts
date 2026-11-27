@@ -514,7 +514,10 @@ export class GeminiService extends CloudLLMProviderBase {
     };
   }
 
-  /** Helper: Extract JSON from response that might have markdown formatting or reasoning */
+  /**
+   * The first bracket-balanced JSON value in an answer once code fences and
+   * thinking tokens are cut, throwing where extractJson would fall back.
+   */
   private extractJsonStrict(text: string): string {
     // Remove markdown code blocks if present
     let cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '');
@@ -635,8 +638,8 @@ export class GeminiService extends CloudLLMProviderBase {
   }
 
   /**
-   * Helper: Filter reasoning context specifically for financial advice
-   * Aggressively removes all metadata, drafts, and reasoning to extract ONLY final advice
+   * An advice answer cut to its final advice: asterisks gone, no sentence that
+   * nearly repeats an earlier one, and three sentences at most.
    *
    * Gemma 4's drafts and metadata are cut first. A Gemini model's output is cleaner, so it takes only
    * the light filtering every model gets.
@@ -747,8 +750,10 @@ export class GeminiService extends CloudLLMProviderBase {
   }
 
   /**
-   * Helper: Filter out reasoning context and thinking tokens from model responses
-   * Gemma 4 includes thinking/reasoning blocks that should be stripped
+   * Cuts the drafting Gemma 4 writes around an answer: its thinking tokens,
+   * everything before the first `##` header (or, with no header, the lines
+   * that read as reasoning), and everything from a `Check:*` or `Financial Tip`
+   * line on. An answer this leaves under six characters comes back as it was.
    */
   private filterReasoningContext(text: string): string {
     // Remove Gemma 4 thinking/channel tokens
@@ -795,7 +800,10 @@ export class GeminiService extends CloudLLMProviderBase {
     return result.length > 5 ? result : text.trim();
   }
 
-  /** Helper: Check if an error is a rate limit / quota exhaustion error */
+  /**
+   * Judged by isRateLimitMessage, the same phrasings the dashboard's summary
+   * card and the insight narrative read a failure by.
+   */
   private isRateLimitError(message: string): boolean {
     return isRateLimitMessage(message);
   }

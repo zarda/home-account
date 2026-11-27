@@ -1,3 +1,11 @@
+/**
+ * Typo-tolerant matching for transaction search, kept in the app rather than
+ * taken from a library such as Fuse.js: it runs only after an exact substring
+ * pass found nothing, and the offline bundle takes on no dependency. Over the
+ * transactions page's window of at most about 100 rows its worst case stays
+ * far below a millisecond.
+ */
+
 // Typo-tolerant matching for transaction search.
 //
 // Hand-rolled rather than a library (Fuse.js & co.): the evaluated set is a

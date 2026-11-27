@@ -160,6 +160,10 @@ export class CloudLLMProviderService {
    * A cleared Gemini key tears Gemini down. It is not handed to
    * reinitialize(undefined), which falls back to the build's environment key
    * and would leave Gemini armed after the user removed theirs.
+   *
+   * Resolves only once the arm has settled, after the provider's SDK has
+   * loaded when a key arms it, so an availability check made after awaiting
+   * it reads the new state rather than a stale false.
    */
   async updateProviderApiKey(provider: LLMProvider, apiKey: string | undefined): Promise<void> {
     // Awaiting matters: initialization lazy-loads the provider SDK, and

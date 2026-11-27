@@ -401,6 +401,12 @@ export class HouseholdService {
   private membersSub: Subscription | null = null;
   private sentSub: Subscription | null = null;
 
+  /**
+   * While a page holds a connection, the listeners follow the signed-in
+   * account, so no listener opens outside a page's lifetime (ADR 0009). The
+   * account is compared with the one the listeners serve rather than reset on
+   * every change, so a connect() made right after sign-in is not torn down again.
+   */
   constructor() {
     inject(DestroyRef).onDestroy(() => this.close());
     // One account's households must not outlive it (ADR 0009). This acts
@@ -723,7 +729,9 @@ export class HouseholdService {
    * cleared, the rows the account shared into each household taken out
    * before its entry goes. Then every invite addressed to or sent by the
    * account is deleted, and this device forgets the household it last
-   * selected for the account. The index outlives the profile, so a retry
+   * selected for the account. This device's ledger journal is cleared only
+   * after the whole walk, so no membership the walk ends writes it again
+   * behind the erasure. The index outlives the profile, so a retry
    * after a failure finds whatever is left.
    *
    * A membership that ended before the erasure through a removal, or

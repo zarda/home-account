@@ -158,6 +158,15 @@ function recurringItemCard(
   };
 }
 
+/**
+ * Turns a fact bundle into the cards the Insights tab renders, apart from the
+ * detectors so the wording can change without touching a number, and apart
+ * from the components so the whole card set is tested without a TestBed.
+ *
+ * A trend whose first half of the window held no spending has no change
+ * ratio: its card says the category started, and never claims a direction
+ * with "0%" in it.
+ */
 export function buildInsightCards(
   facts: InsightFacts,
   drillDownIds: Record<string, string[]> = {},

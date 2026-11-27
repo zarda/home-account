@@ -82,6 +82,10 @@ function bucketCategory(
   return fallback[type];
 }
 
+/**
+ * A built-in's bucket and group, the group read off the catalog and never off
+ * an override's stored parent: a household budget names catalog ids.
+ */
 function bucketFromBuiltIn(builtIn: Category): LedgerBucket {
   // A built-in's group is the catalog's, never an override's stored parent:
   // a household budget names catalog ids.

@@ -94,6 +94,12 @@ export class AppLockService {
   );
   readonly isLocked = computed(() => this.canEngage() && this.unlockedAt() === null);
 
+  /**
+   * On each account change the unlocked state starts over and the throttle is
+   * read back from that account's stored attempts rather than reset, so a
+   * reload cannot clear it; the remembered biometric outcome has no stored
+   * record and is cleared.
+   */
   constructor() {
     // Covers the resume-timeout case, where nothing is navigating for the
     // guard to intercept.

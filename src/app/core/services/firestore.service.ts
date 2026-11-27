@@ -172,12 +172,12 @@ export class FirestoreService {
   private firestore = inject(Firestore);
   private injector = inject(EnvironmentInjector);
 
-  /** Get a collection reference */
+  /** The collection at `path`, cast to `T` with nothing checked. */
   getCollectionRef<T = DocumentData>(path: string): CollectionReference<T> {
     return collection(this.firestore, path) as CollectionReference<T>;
   }
 
-  /** Get a document reference */
+  /** The document at `path`, cast to `T` with nothing checked; transactions name their documents through it. */
   getDocRef<T = DocumentData>(path: string): DocumentReference<T> {
     return doc(this.firestore, path) as DocumentReference<T>;
   }
@@ -485,7 +485,7 @@ export class FirestoreService {
     }, { merge });
   }
 
-  /** Update an existing document */
+  /** Merges `data` into the document at `path` and stamps `updatedAt` with the device clock; a document that does not exist refuses the write. */
   async updateDocument<T extends DocumentData>(
     path: string,
     data: Partial<T>
@@ -497,7 +497,7 @@ export class FirestoreService {
     } as DocumentData);
   }
 
-  /** Delete a document */
+  /** Deletes the document at `path`, leaving its subcollections; a document that is not there deletes without error. */
   async deleteDocument(path: string): Promise<void> {
     const docRef = doc(this.firestore, path);
     await deleteDoc(docRef);
@@ -617,7 +617,7 @@ export class FirestoreService {
     return constraints;
   }
 
-  /** Generate a unique ID */
+  /** A new auto-id under `collectionPath`, drawn on the device with no read or write, so a row's id is known before it is written. */
   generateId(collectionPath: string): string {
     const collectionRef = collection(this.firestore, collectionPath);
     return doc(collectionRef).id;

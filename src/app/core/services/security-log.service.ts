@@ -24,6 +24,10 @@ export class SecurityLogService {
   /**
    * Takes the id rather than injecting AuthService: AuthService is what calls
    * this on sign-in, so injecting it here would close a DI cycle.
+   *
+   * A rejected write is logged and let go: an audit trail is never a
+   * precondition for signing in, and neither a rejected nor a queued-offline
+   * write may surface as a failed sign-in.
    */
   async record(userId: string, type: SecurityEventType): Promise<void> {
     try {

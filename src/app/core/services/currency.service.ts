@@ -64,7 +64,7 @@ export class CurrencyService {
    */
   private destroyed = false;
 
-  /** Signals */
+  /** The picker's curated list, SUPPORTED_CURRENCIES, which nothing in the app writes. */
   currencies = signal<CurrencyInfo[]>(SUPPORTED_CURRENCIES);
   exchangeRates = signal<Map<string, number>>(new Map([['USD', 1]]));
   isLoading = signal<boolean>(false);
@@ -79,7 +79,7 @@ export class CurrencyService {
   private ratesInitialized = signal<boolean>(false);
   private initPromise: Promise<void> | null = null;
 
-  /** Computed signals */
+  /** The curated list's codes, which canRepresentCurrency accepts before a rate table has loaded. */
   supportedCurrencyCodes = computed(() =>
     this.currencies().map(c => c.code)
   );
@@ -327,6 +327,9 @@ export class CurrencyService {
    * between what extraction may produce and what the picker offers: a receipt
    * in a currency nobody translated still belongs under its own code, so this
    * is the check import paths want, not membership of SUPPORTED_CURRENCIES.
+   *
+   * A curated code answers true even before the ladder has settled, while the
+   * table is still the USD-only placeholder.
    */
   canRepresentCurrency(code: string): boolean {
     if (!isCurrencyCode(code)) {

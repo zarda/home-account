@@ -228,7 +228,7 @@ export class ExportService {
     tc: 'https://fonts.gstatic.com/s/notosanstc/v38/-nFuOG829Oofr2wohFbTp9ifNAn722rq0MXz76Cy_Co.ttf',
   };
 
-  /** Cache fonts by language */
+  /** The base64 of each CJK font fetched so far, keyed `ja` or `tc`; a failed fetch is not kept, so the next PDF asks again. */
   private fontCache = new Map<string, string>();
 
   /** Load CJK font based on current language */
@@ -274,7 +274,7 @@ export class ExportService {
     return categoryNameOrUnknown(category?.name, key => this.translationService.t(key));
   }
 
-  /** Export transactions to CSV */
+  /** Detailed, the default, writes twelve columns and is the format importFromCSV reads back; `summary` writes five and is lossy by design. */
   exportToCSV(transactions: Transaction[], options?: ExportOptions): Blob {
     const categories = this.categoryService.categories();
 
@@ -330,7 +330,7 @@ export class ExportService {
     return new Blob([toCsvText(headers, rows)], { type: 'text/csv;charset=utf-8;' });
   }
 
-  /** Helper: Get PDF translation */
+  /** The catalog string under `reports.pdf.` for `key`, in the reader's language. */
   private pdfT(key: string): string {
     return this.translationService.t(`reports.pdf.${key}`);
   }
@@ -424,6 +424,10 @@ export class ExportService {
    * A separate builder rather than a mode of exportToPDF, which slices its
    * category table to the ten largest rows. That is not wanted here: the
    * summary is the whole period.
+   *
+   * Every section is styled with the family embedCJKFont returns: one left on
+   * the default family prints tofu for a ja or tc reader, and no spec would
+   * notice, since offline the family is helvetica either way.
    */
   async exportCategorySummaryPDF(
     transactions: Transaction[],
@@ -541,7 +545,11 @@ export class ExportService {
     }
   }
 
-  /** Export report to PDF */
+  /**
+   * The export dialog's report: its totals, the ten largest categories ranked
+   * from a copy so the caller's array keeps its order, and every transaction,
+   * on the CJK font when it arrives and on helvetica when it does not.
+   */
   async exportToPDF(report: ReportData): Promise<Blob> {
     const { jsPDF, autoTable } = await this.loadJsPdf();
     const doc = new jsPDF();
@@ -684,7 +692,7 @@ export class ExportService {
     return new Blob([jsonString], { type: 'application/json' });
   }
 
-  /** Import transactions from CSV */
+  /** The rows of a CSV file, the app's own export or a bank's, as parseCSV reads them; rejects only when the file cannot be read or parsed. */
   async importFromCSV(file: File): Promise<ImportedTransaction[]> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -743,7 +751,12 @@ export class ExportService {
     );
   }
 
-  /** Helper: Parse CSV text to raw transactions */
+  /**
+   * Parse CSV text to raw transactions.
+   *
+   * Every cell is unguarded before any column is read, so a column added
+   * later cannot skip the guard's removal.
+   */
   private parseCSV(text: string): ImportedTransaction[] {
     // Parsed as one document rather than split on newlines first: a newline
     // inside a quoted note is content, and splitting first tore in half the

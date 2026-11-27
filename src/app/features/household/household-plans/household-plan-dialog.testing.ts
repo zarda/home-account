@@ -38,7 +38,9 @@ export interface OpenPlanDialog<T> {
  * Opens `component` as the plans section opens it, bounded by `bounds`, at
  * font `scale`, in the runner's face. The face and the scale are set before
  * the dialog opens, so Material sizes each outline's notch for the text the
- * spec measures, as it does for an account's own scale.
+ * spec measures, as it does for an account's own scale. The container is
+ * found by the ref's own id, so a spec that opens one dialog after another
+ * reads the one it opened, never one still on its way out.
  */
 export async function openPlanDialog<T>(
   component: ComponentType<T>,
@@ -166,7 +168,9 @@ export interface AmountRowReading {
 /**
  * Reads the amount's row: the outline each field on it draws, and where the
  * field after the row starts. A field the row stretches draws its outline at
- * the row's height rather than its own.
+ * the row's height rather than its own. The field after the row is its first
+ * later sibling field, not its next sibling: an edited plan puts its note
+ * between.
  */
 export function readAmountRow(container: HTMLElement): AmountRowReading {
   const row = container.querySelector<HTMLElement>('.plan-dialog-row')!;

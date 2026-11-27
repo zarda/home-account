@@ -178,7 +178,9 @@ export const ANALYTICS_EVENT_NAMES = Object.keys(ANALYTICS_EVENTS) as AnalyticsE
  * out-of-range value is deliberate: a value nobody enumerated is a sign the
  * call site is passing something derived from user data, and dropping the
  * parameter while still sending the event would hide that. The offending value
- * is never logged, for the same reason it is not sent.
+ * is never logged, for the same reason it is not sent. A payload that leaves
+ * out a declared parameter is rejected too, since GA4 would show the gap as a
+ * legitimate "(not set)" bucket rather than as an error.
  *
  * Booleans and numbers are stringified before the check — GA4 params are
  * strings here, and forcing call sites to hand-stringify is how typos like

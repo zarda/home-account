@@ -101,6 +101,12 @@ export class ReceiptProcessingError extends Error {
 
 /**
  * Parse raw AI API errors into user-friendly messages with error type classification.
+ *
+ * An answer that could not be read, `AI_ANSWER_INCOMPLETE` from
+ * parseModelJsonArray or a bare SyntaxError from any other JSON path (#331), is
+ * classed `incomplete` before any status test. Each status test is a substring
+ * test, and a SyntaxError names the offset it stopped at, so `in JSON at
+ * position 502` would otherwise read as the server branch's 502.
  */
 export function parseAIError(error: unknown): AIErrorInfo {
   const source = error instanceof ReceiptProcessingError ? error.cause : error;

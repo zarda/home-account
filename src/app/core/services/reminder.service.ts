@@ -182,6 +182,14 @@ export class ReminderService {
 
   readonly recapEnabled = computed(() => weeklyRecapEnabled(this.auth.currentUser()?.preferences));
 
+  /**
+   * A sign-out or a switch cancels what the departing account has booked with
+   * the operating system, which would otherwise name its bills on a device
+   * nobody is signed into, or fire for the wrong account. Never for the first
+   * account of a session: the sent log spares an already-booked key from being
+   * scheduled again, so a cancel on the way in would drop what an earlier
+   * session booked for good.
+   */
   constructor() {
     // Neither gate holds until the account document has loaded, so a cold
     // start and a signed-out session sweep nothing and open no listener.
@@ -369,9 +377,11 @@ export class ReminderService {
    * The account the retired reminders belong to is passed in rather than read:
    * on a sign-out the auth signal has already moved off it, and dropping the
    * keys under the wrong account would leave the departing one's reminders
-   * cancelled and still logged as delivered. A plugin absent from this binary,
-   * or a call the OS refused, is swallowed: reminders are a convenience and
-   * must never surface as a failure.
+   * cancelled and still logged as delivered. Their keys are dropped strictly
+   * after the operating system has accepted the cancel: a key dropped for a
+   * notification still pending would be scheduled a second time. A plugin
+   * absent from this binary, or a call the OS refused, is swallowed: reminders
+   * are a convenience and must never surface as a failure.
    */
   private async cancelScheduledFor(userId: string | null): Promise<void> {
     // Nothing is ever scheduled ahead of time on the web, and the plugin proxy
@@ -423,6 +433,11 @@ export class ReminderService {
    * from it has, so `sweep()` can be awaited. That holds whether the pass was
    * overtaken while the recap gate read or while its listener waited for a
    * first snapshot.
+   *
+   * Earlier passes stand down before the recap gate reads, not after: a
+   * listener an earlier pass left waiting for its first snapshot would
+   * otherwise deliver bills, while this pass waits, for a preference switched
+   * off since it opened.
    */
   private sweepBills(): Promise<void> {
     this.lastSweptAt = this.now().getTime();
@@ -467,6 +482,14 @@ export class ReminderService {
     // pass that cannot produce a single bill.
     if (!this.enabled()) return this.deliver(userId, nudge, true);
 
+    /**
+     * True when the listener was closed before any snapshot reached it. A
+     * delivering pass is released by its delivery settling, never by take(1)'s
+     * completion, which comes straight after the emission. Only a later pass
+     * or a cancel moves the pass count on as it closes the listener, so only
+     * then is there a later run to hand the caller; the account switch's close
+     * on a sign-out moves nothing on and has nothing to hand over.
+     */
     const closedUnread = await new Promise<boolean>(resolve => {
       let delivering = false;
       // A pass already delivering finishes and settles on its own.
@@ -806,6 +829,11 @@ export class ReminderService {
    * the day of the sweep is among them, at the moment the pending list holds
    * (`stillPending`). What is not pending, a bill raised when it was due or a
    * budget alert already shown, is never raised again.
+   *
+   * What is already delivered is filtered out before the permission check,
+   * which is a round trip to the native side: the budget effect re-evaluates
+   * on change detection, and its steady state, every alert already raised,
+   * must cost nothing.
    *
    * A plugin absent from this binary, or a call the OS refused, is swallowed:
    * reminders are a convenience and must never surface as a failure.

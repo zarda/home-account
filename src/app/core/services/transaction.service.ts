@@ -228,7 +228,11 @@ export class TransactionService {
     }
   }
 
-  /** Signals */
+  /**
+   * The window getByDateRange last published, which the dashboard and the
+   * reports render; no other read writes it, and it empties on sign-out and
+   * after a wipe.
+   */
   transactions = signal<Transaction[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -309,6 +313,10 @@ export class TransactionService {
    * shared `transactions` signal, so importers and detectors can run narrow
    * windows without moving what the dashboard displays. Publishing is owned by
    * getByDateRange alone.
+   *
+   * Its text search matches no category name: nothing passes the names in,
+   * since no caller searches through it, so wire them in as
+   * TransactionWindowService does before a `searchQuery` is routed here.
    */
   getTransactions(filters?: TransactionFilters): Observable<Transaction[]> {
     const userId = this.authService.userId();
@@ -682,6 +690,11 @@ export class TransactionService {
    * never re-resolved (docs/money-snapshots.md).
    * Receipts stay on the first row — storage is keyed by row id, and a part
    * has no row of its own to key against until this transaction commits.
+   * A commit that fails sweeps the receipt objects already uploaded:
+   * uploadReceiptBatch rolls back only a failure inside its own batch, and no
+   * row would ever name them. The quota learns of the images as soon as the
+   * commit lands, before the budgets are recomputed, so a recompute that
+   * fails cannot leave committed images uncounted.
    * Returns every id this call wrote, first row first, then each part in
    * the order given.
    */
@@ -1076,7 +1089,12 @@ export class TransactionService {
     this.followAll(ledger, changes);
   }
 
-  /** Update an existing transaction */
+  /**
+   * Edits a stored row: an edit that appends receipts, sets a goal link or
+   * changes a linked row commits in a Firestore transaction, which needs the
+   * network, and any other is a plain update, which offline waits in the
+   * persistent queue.
+   */
   async updateTransaction(
     id: string,
     data: Partial<CreateTransactionDTO>,
@@ -1441,6 +1459,10 @@ export class TransactionService {
    * slot. The slot is tombstoned in receiptUrls (never re-indexed) so the
    * remaining entries keep matching their storage keys; the transaction
    * itself is untouched. Removing an already-empty slot is a no-op.
+   *
+   * The object is deleted before the slot is tombstoned, never after:
+   * committing first would let this delete land after a racing append reused
+   * the slot, destroying that image (ADR 0007).
    */
   async removeReceiptAt(id: string, slot: number): Promise<void> {
     const userId = this.authService.userId();
@@ -1488,6 +1510,11 @@ export class TransactionService {
   /**
    * Remove every stored receipt image of a transaction, freeing their quota
    * slots. The transaction itself is untouched.
+   *
+   * It removes what existed when it was called: only the slots that held an
+   * image at that read are swept and tombstoned, so an image another device
+   * appends meanwhile, past them or into a slot that was empty then, survives
+   * with its object. Storage is swept before the commit, as in removeReceiptAt.
    */
   async removeAllReceipts(id: string): Promise<void> {
     const userId = this.authService.userId();
@@ -1537,7 +1564,11 @@ export class TransactionService {
     if (removed > 0) this.receiptQuota.noteImagesRemoved(removed);
   }
 
-  /** Delete a transaction */
+  /**
+   * Deletes the row in one commit with its household copies and, for a
+   * linked row, its goal counter's back-out, then sweeps the row's receipt
+   * objects and frees their quota slots.
+   */
   async deleteTransaction(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -2086,7 +2117,10 @@ export class TransactionService {
     return [...transactions].sort((a, b) => b.date.toMillis() - a.date.toMillis());
   }
 
-  /** Get recent transactions */
+  /**
+   * A live listener on the `count` newest rows by date, for the dashboard's
+   * recent list; it leaves the `transactions` signal as it is.
+   */
   getRecentTransactions(count = 10): Observable<Transaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);

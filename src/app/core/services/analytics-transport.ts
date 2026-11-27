@@ -85,6 +85,10 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
 
   private readonly sdk: WebAnalyticsSdk;
 
+  /**
+   * Handed an injector that is already destroyed, injector.get throws and
+   * onDestroy would never fire, so the transport stands down at once.
+   */
   constructor(
     private readonly injector: EnvironmentInjector,
     sdk: Partial<WebAnalyticsSdk> = {}
@@ -159,6 +163,10 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
    * isSupported() is awaited first: in a browser without cookies or IndexedDB
    * the SDK cannot measure anything, and creating the instance anyway only
    * produces console noise.
+   *
+   * The page defaults are set just before the token is read: reading it runs
+   * provideAnalytics' factory, and the SDK replays only defaults set before
+   * that, as the `set` right behind gtag's `config`, ahead of the first hit.
    */
   private async resolve(): Promise<Analytics | null> {
     if (this.disposed || !this.enabled) {

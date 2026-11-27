@@ -64,7 +64,16 @@ export class ReceiptQuotaService {
     }
   }
 
-  /** Refresh the count from the server. */
+  /**
+   * Refresh the count from the server.
+   *
+   * It sums each row's images rather than counting rows, querying on
+   * `receiptUrl`, which is always a string: a Firestore range query matches
+   * only values of its operand's type, so one on a field that can hold an
+   * array would skip every multi-image row and never reach the limit. Reading
+   * the rows is affordable because the quota bounds them: a user at the limit
+   * has at most a few hundred.
+   */
   async refreshCount(): Promise<number> {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');

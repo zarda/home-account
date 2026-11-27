@@ -20,6 +20,13 @@ const MAX_FETCH_ATTEMPTS = 3;
 
 type PageCursor = QueryDocumentSnapshot<DocumentData>;
 
+/**
+ * What the totals line shows for each state: nothing before the first reset,
+ * a placeholder and never a zero while a count or sweep runs, and figures only
+ * once `ready`, when they are exact. `unavailable` follows a count or sweep
+ * that failed after its retries, and `over-cap` is a set larger than
+ * `AUTO_SWEEP_LIMIT`, swept to its exact figure only once asked for.
+ */
 export type PeriodTotalsStatus =
   | { kind: 'idle' } // before the first reset — render nothing
   | { kind: 'computing' } // count or sweep in flight — placeholder, never a zero

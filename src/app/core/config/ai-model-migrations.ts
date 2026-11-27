@@ -56,6 +56,10 @@ const MODEL_FIELDS = ['textModel', 'visionModel', 'openaiModel', 'claudeModel'] 
  * defaults. The defaults carry the current stamp, so merging first hands a
  * legacy blob a version it never had and the migration silently declines to
  * run.
+ *
+ * A field the blob lacks stays absent, never set to undefined: the caller
+ * spreads the result over the defaults, and an explicit undefined would blank
+ * the default it lands on.
  */
 export function migrateModelPreferences<T extends VersionedModelPreferences>(
   stored: T,

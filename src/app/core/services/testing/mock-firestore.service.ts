@@ -195,11 +195,14 @@ class SimpleSpy {
  */
 @Injectable()
 export class MockFirestoreService {
-  /** Store for mock data */
+  /** Documents by path, apart from `mockCollections`: a document written here never shows in a collection read. */
   private mockData = new Map<string, unknown>();
   private mockCollections = new Map<string, unknown[]>();
 
-  /** Spies for verifying calls */
+  /**
+   * Records each getDocument call's path, read through `getDocumentSpy`; every spy here has such a
+   * getter, and clearMocks resets them all.
+   */
   private _getDocumentSpy = new SimpleSpy();
   private _getCollectionSpy = new SimpleSpy();
   private _getCollectionFromServerSpy = new SimpleSpy();
@@ -301,7 +304,10 @@ export class MockFirestoreService {
     this.mockAggregates.set(path, totals);
   }
 
-  /** Clear all mock data */
+  /**
+   * Empties the stores, the call log, the batch record and every spy, and drops the
+   * `beforeTransaction` and `refuseBatch` hooks.
+   */
   clearMocks(): void {
     this.mockData.clear();
     this.mockCollections.clear();

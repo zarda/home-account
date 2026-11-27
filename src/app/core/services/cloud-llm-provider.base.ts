@@ -375,6 +375,10 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
    * be passed through raw on OpenAI and Claude, and the import flow reads that
    * field as a category id — so a statement row the model labelled "Groceries"
    * arrived as a category that does not exist.
+   *
+   * A row the answer left undated is dated today's day-key, which parses like
+   * a date that was read, so it is marked dateUnread and its dateConfidence is
+   * 0 whatever the model claimed.
    */
   async extractStatementTransactions(
     imageBase64: string,
@@ -432,6 +436,9 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
   /**
    * Read several photos of the same receipt at once, grouped by receiptId and
    * deduplicated across the overlapping edges.
+   *
+   * An undated row is dated today, marked dateUnread and given a dateConfidence
+   * of 0, as in extractStatementTransactions.
    */
   async extractTransactionsFromMultipleImages(
     imageBase64Array: string[],

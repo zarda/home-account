@@ -20,7 +20,7 @@ const FONT_SCALE = '--app-font-scale';
 export class AccessibilityService {
   private document = inject(DOCUMENT);
 
-  /** Stored account preferences */
+  /** The font scale the account stored, which the first constructor effect writes to `<html>`. */
   private _fontScale = signal<number>(DEFAULT_FONT_SCALE);
   private _highContrast = signal<boolean>(false);
   private _reducedMotionPref = signal<boolean>(false);
@@ -31,7 +31,7 @@ export class AccessibilityService {
   /** Media query for the system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  /** Public readonly signals */
+  /** The font scale the accessibility settings show, changed only through `init` and `setFontScale`. */
   readonly fontScale = this._fontScale.asReadonly();
   readonly highContrast = this._highContrast.asReadonly();
 

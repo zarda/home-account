@@ -207,12 +207,15 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * The photo travels with the rows rather than being appended afterwards:
    * the upload is keyed on the row's own id, so it precedes the document
    * write and a replay lands on the same slot instead of orphaning bytes.
+   * No reader behind this door numbers a receipt or places a row on a photo,
+   * so every drained row is taken as read off the one file the drain holds.
    * `planReceiptAttachments` decides which rows carry it — two rows off one
    * receipt would otherwise each upload the same picture — and a plan whose
    * row is refused is handed on to the next row of the same receipt rather
-   * than lost with it. A photo the upload refuses costs the photo and not
-   * the transaction: the row is rewritten bare and the loss is counted
-   * (#334's ruling, on this door).
+   * than lost with it. A row already in the ledger consumes its plan without
+   * writing, since the pass that put it there consumed it too. A photo the
+   * upload refuses costs the photo and not the transaction: the row is
+   * rewritten bare and the loss is counted (#334's ruling, on this door).
    *
    * `landed` includes the rows that were skipped: it is what the receipt
    * produced, which is what the user is told about, not a tally of this

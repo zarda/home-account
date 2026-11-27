@@ -19,13 +19,13 @@ export class ThemeService {
   /** Current theme preference (what user selected) */
   private _theme = signal<ThemePreference>('system');
 
-  /** System preference from OS */
+  /** What `prefers-color-scheme` answers, followed through its change events, and `light` where there is no window. */
   private _systemPreference = signal<EffectiveTheme>('light');
 
   /** Media query for system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  /** Public readonly signals */
+  /** The preference as the user chose it, `system` included, read only: `init`, `setTheme` and `toggle` set it. */
   readonly theme = this._theme.asReadonly();
 
   /** Computed effective theme (resolves 'system' to actual theme) */

@@ -156,6 +156,12 @@ export class ShareStashStore {
     }
   }
 
+  /**
+   * Writes the signed-in account into the `session` row the worker stamps a
+   * share's owner from, and deletes that row when nobody is signed in. A store
+   * that refuses is logged and let go: IndexedDB being unavailable must never
+   * break an auth transition.
+   */
   private async publishSessionOwner(userId: string | null): Promise<void> {
     // IndexedDB being unavailable must never break an auth transition.
     try {

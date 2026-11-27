@@ -32,7 +32,11 @@ export class CategoryService {
   private authService = inject(AuthService);
   private injector = inject(Injector);
 
-  /** Signals */
+  /**
+   * The built-ins with the account's own rows merged over them, as the
+   * listener last delivered them, soft-deleted ones included; empty until it
+   * has answered and after sign-out.
+   */
   categories = signal<Category[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -46,7 +50,7 @@ export class CategoryService {
     });
   }
 
-  /** Computed signals */
+  /** The active categories an expense can be filed under, those typed 'both' included. */
   expenseCategories = computed(() =>
     this.categories().filter(c => c.type !== 'income' && c.isActive)
   );
@@ -86,7 +90,7 @@ export class CategoryService {
     );
   }
 
-  /** Get default system categories */
+  /** The shipped catalogue, rebuilt on every call, so a caller may change what it is handed. */
   getDefaultCategories(): Category[] {
     return defaultCategories();
   }
@@ -106,12 +110,15 @@ export class CategoryService {
     return loaded.length > 0 ? loaded : this.getDefaultCategories();
   }
 
-  /** Get category by ID */
+  /**
+   * Looks in the loaded signal alone, soft-deleted categories included, so it
+   * answers undefined until the listener has.
+   */
   getCategoryById(id: string): Category | undefined {
     return this.categories().find(c => c.id === id);
   }
 
-  /** Get categories by type */
+  /** The active categories of that type, those typed 'both' included. */
   getCategoriesByType(type: 'income' | 'expense'): Category[] {
     return this.categories().filter(c =>
       c.isActive && (c.type === type || c.type === 'both')
@@ -229,6 +236,10 @@ export class CategoryService {
    * Once the write lands, each live household is marked for a full pass
    * again (markSharesAgain): a full pass that read the categories before the
    * write reached the server began before that mark, so its end leaves it.
+   *
+   * A refused write is rolled back in the cache after the first pass may have
+   * projected copies from it, so a second pass, once the first is done,
+   * projects them from the category as it stands.
    */
   async updateCategory(id: string, data: Partial<Category>): Promise<void> {
     this.isLoading.set(true);
@@ -431,7 +442,10 @@ export class CategoryService {
     await Promise.all(createPromises);
   }
 
-  /** Get parent categories (groups) */
+  /**
+   * The active categories with no parent, narrowed to a type when one is
+   * given, those typed 'both' included.
+   */
   getParentCategories(type?: 'income' | 'expense'): Category[] {
     let categories = this.categories().filter(c => !c.parentId && c.isActive);
 

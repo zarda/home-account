@@ -29,6 +29,10 @@ export interface AIPreferences {
   schemaVersion?: number;  // Shape of the stored blob; absent means pre-migration
 }
 
+/**
+ * What a fresh install starts from, stamped at the current schema version: it
+ * is born current, so it never runs the migration pass.
+ */
 const DEFAULT_PREFERENCES: AIPreferences = {
   autoSync: true,
   textModel: DEFAULT_TEXT_MODEL,
@@ -81,17 +85,22 @@ export class AIStrategyService {
   private nativeReceipt = inject(NativeReceiptService);
   private providerKeys = inject(ProviderKeyService);
 
-  /** State signals */
+  /**
+   * Starts from what loadPreferences read, a superseded model id already
+   * moved forward; each write to it is saved back to localStorage.
+   */
   private _preferences = signal<AIPreferences>(this.loadPreferences());
   private _isProcessing = signal<boolean>(false);
   private _lastProcessingTime = signal<number>(0);
 
-  /** Public computed signals */
+  /**
+   * A read-only view of the preferences; updatePreferences and
+   * resetPreferences are their only writers.
+   */
   preferences = computed(() => this._preferences());
   isProcessing = computed(() => this._isProcessing());
   lastProcessingTime = computed(() => this._lastProcessingTime());
 
-  /** Platform detection */
   isNativePlatform = computed(() => Capacitor.isNativePlatform());
   platform = computed(() => Capacitor.getPlatform());
 
@@ -138,7 +147,7 @@ export class AIStrategyService {
   /** An engine can actually run a scan right now. Gates issuing one. */
   canProcessNow = computed(() => this.canUseCloud() || this.useNativeOCR());
 
-  /** Computed: Available cloud providers */
+  /** The cloud providers that are up, in the order Gemini, OpenAI, Claude. */
   availableCloudProviders = computed(() => this.cloudLLMProvider.availableProviders());
 
   /** The provider a receipt scan would actually go to, or null when none can. */
@@ -178,6 +187,14 @@ export class AIStrategyService {
    */
   private saveHold = newSaveHold();
 
+  /**
+   * On the signed-out edge the effect resets the cloud providers, root
+   * singletons a sign-out's navigation leaves standing, but only once they
+   * have been up: its first run, before auth resolves, has nothing to tear
+   * down. The reset is driven from here because a call from
+   * AuthService.signOut() would close a dependency cycle (ADR 0009), and it
+   * supersedes a bring-up still in flight for the departing account (ADR 0179).
+   */
   constructor() {
     // Apply the stored model selection at startup so the first request honors
     // the user's choice from AI settings. Keys, if any, arrive with the effect
@@ -455,7 +472,9 @@ export class AIStrategyService {
    * One diagnostics object is built up front and shared by the result and
    * the error: the duration is filled in the finally block, after whichever
    * of the two has already been handed out, so a throw records how long it
-   * took just as a success does. The cross-engine fallbacks used to be four
+   * took just as a success does. The result's processingTimeMs is set there
+   * too, and finally runs before the promise settles, so the caller never gets
+   * the 0 it was built with. The cross-engine fallbacks used to be four
    * console.warns; they are the `fellBackFrom` field now.
    */
   private async runProcessing(
@@ -792,16 +811,17 @@ export class AIStrategyService {
    * drain's wait starts while the write is still out, and it has to follow the
    * save rather than answer off the bring-up before it. The save waits for its
    * write and for the bring-up already in flight, then runs a full one, so
-   * saves come up one after another. A refused write rejects, with nothing
-   * brought up for it, but only once that earlier bring-up is up, so no wait
-   * it took over answers early; the save then answers with that bring-up's
-   * outcome, so a wait that joined it still reads the keys again after a
-   * failed read. An account that signed out before the write landed has
-   * nothing brought up for it, even once it has signed back in, and a wait on
-   * the save goes on at the sign-out, not at the write, which the Firestore
-   * SDK keeps until that account is current again. A switch that reaches the
-   * effect as one change does the same only while this save is still the
-   * latest (ADR 0180, Known gaps).
+   * saves come up one after another. The write is started at once, since
+   * setKey reads the account before its own first await. A refused write
+   * rejects, with nothing brought up for it, but only once that earlier
+   * bring-up is up, so no wait it took over answers early; the save then
+   * answers with that bring-up's outcome, so a wait that joined it still reads
+   * the keys again after a failed read. An account that signed out before the
+   * write landed has nothing brought up for it, even once it has signed back
+   * in, and a wait on the save goes on at the sign-out, not at the write,
+   * which the Firestore SDK keeps until that account is current again. A
+   * switch that reaches the effect as one change does the same only while
+   * this save is still the latest (ADR 0180, Known gaps).
    */
   applyProviderKey(provider: LLMProvider, apiKey: string | undefined): Promise<void> {
     const userId = this.authService.userId();

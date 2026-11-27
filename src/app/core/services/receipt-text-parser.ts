@@ -410,6 +410,13 @@ interface AmountReading {
   directionConfidence: number;
 }
 
+/**
+ * The date read, and every other date the receipt writes whole, come out of
+ * the text before the amounts are read: the 2026 of 15/01/2026 is larger than
+ * most totals, and a return-by date or the day a card was charged is no money
+ * either. A date read across a line break leaves the break where it was, so
+ * the line after it is not read as part of the line before.
+ */
 export function parseReceiptOcrText(text: string): ParsedReceiptText {
   const { currency, confidence: currencyConfidence, marker } = readCurrency(text);
   const { date, confidence: dateConfidence, matched, others } = readDate(text, marker);
@@ -480,6 +487,11 @@ interface DatedRun {
   end: number;
 }
 
+/**
+ * A run not written whole gives way to a date written whole that starts inside
+ * it: the 8 of 8円 27-07-2025 and the day and month after it make a date too,
+ * and the date is the one printed whole.
+ */
 function readDate(text: string, marker: string): DateReading {
   const yearFirst: Omit<DatedRun, 'whole' | 'start' | 'end'>[] = [];
   for (const match of text.matchAll(YEAR_FIRST_DATE)) {
@@ -1216,7 +1228,11 @@ function largestOf(candidates: AmountCandidate[]): AmountCandidate | undefined {
  * a sign (US$) and the code the receipt's currency was read from (USD) are
  * the figure's money, not a word. A figure whose own line holds no
  * parenthesis is read inside the one the line before left open. A
- * parenthesis nothing closes is closed by the end of its line.
+ * parenthesis nothing closes is closed by the end of its line, OCR having
+ * lost its last mark. One carried from the line before is closed by the end
+ * of the figure's line only where that line holds no word, as the second half
+ * of (Reg over $15.00 does: a line with a label of its own is a new line of
+ * the receipt.
  */
 function isAside(before: string, after: string, marker: string, opening: string): boolean {
   const { signs } = signPatterns();

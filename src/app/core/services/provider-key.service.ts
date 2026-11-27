@@ -90,6 +90,13 @@ export class ProviderKeyService {
     return pending;
   }
 
+  /**
+   * Read the account's keys and move any legacy ones over. The account can
+   * change during either await, the read or the migration's write, so it is
+   * compared after both and again on failure: a departed account's keys never
+   * become the cache, and its outcome never touches the next account's failure
+   * flag.
+   */
   private async load(userId: string): Promise<ProviderSecrets> {
     try {
       const raw = await this.firestoreService.getDocument<Record<string, unknown>>(
@@ -125,7 +132,14 @@ export class ProviderKeyService {
     return (await this.resolve())[provider];
   }
 
-  /** Store or clear one provider's key; writes through to the cache. */
+  /**
+   * Store or clear one provider's key; writes through to the cache.
+   *
+   * With no authoritative read yet it clears the cache instead, since one saved
+   * key says nothing about the others. A cache built from it would show the
+   * rest unset and let the settings page, which saves a field when focus
+   * leaves it, delete a key that was only unread.
+   */
   async setKey(provider: LLMProvider, apiKey: string | undefined): Promise<void> {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');
@@ -173,6 +187,14 @@ export class ProviderKeyService {
    * keys this returns immediately, and an older client that writes a key back
    * onto preferences is cleaned up on the next load instead of being stranded
    * behind a one-shot flag.
+   *
+   * It acts for the account the caller captured before its read, not whoever
+   * is signed in now, and abandons when the two differ: acting for a session
+   * that switched during the read would merge one account's keys with the next
+   * one's preferences and write them into the next one's secrets, where the
+   * first could not revoke them in the app. The secrets write is acknowledged
+   * before preferences are cleared, so there is no moment when the key looks
+   * lost.
    */
   async migrateFromPreferences(userId: string, stored: ProviderSecrets): Promise<ProviderSecrets> {
     // Pinned to the account the caller captured before its Firestore round

@@ -101,7 +101,11 @@ function isRow(value: unknown): value is LedgerJournalRow {
 
 const sameRow = (a: LedgerJournalRow, b: LedgerJournalRow) => a.hid === b.hid && a.txId === b.txId;
 
-/** The account's journal, with anything malformed in it left out. */
+/**
+ * The account's journal, with anything malformed in it left out. A plain list
+ * of households, as an earlier journal stored its marks, reads each as marked
+ * before any pass began, so the next pass clears it.
+ */
 export function readLedgerJournal(uid: string): LedgerJournal {
   const stored = readJson(ledgerJournalKey(uid)) as Partial<Record<keyof LedgerJournal, unknown>> | null;
   const rows = Array.isArray(stored?.rows) ? stored.rows.filter(isRow).map(({ hid, txId }) => ({ hid, txId })) : [];
@@ -125,6 +129,12 @@ function isMarked(journal: LedgerJournal, hid: string): boolean {
   return Object.prototype.hasOwnProperty.call(journal.full, hid);
 }
 
+/**
+ * Stores the journal, and removes the stored entry only once it holds no row,
+ * no mark and no number. The number is kept once any mark was made, since a
+ * pass that read it before the last mark was cleared must still be
+ * outnumbered by the next mark.
+ */
 function writeJournal(uid: string, journal: LedgerJournal): void {
   // Kept for its number once any mark was made, with nothing else left in
   // it: a pass that read the number before the last mark was cleared must

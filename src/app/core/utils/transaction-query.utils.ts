@@ -137,6 +137,15 @@ function searchableFields(t: Transaction, context?: ClientFilterContext): string
 /**
  * Filters Firestore cannot express on this query (amount range would need a
  * second inequality field; search is substring matching). Applied after fetch.
+ *
+ * Tags are among them: `array-contains` cannot require every selected tag at
+ * once, and each pairing with the equality filters would need a composite index
+ * of its own.
+ *
+ * The search's typo pass runs only when the exact pass found nothing, so exact
+ * matches are never diluted and keep their server date order. It is read per
+ * loaded window, so a later window's exact match replaces fuzzy-only rows, a
+ * brief swap that is accepted.
  */
 export function applyClientTransactionFilters(
   transactions: Transaction[],

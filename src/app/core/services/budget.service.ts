@@ -56,7 +56,11 @@ export class BudgetService {
   private transactionService = inject(TransactionService);
   private currencyService = inject(CurrencyService);
 
-  /** Signals */
+  /**
+   * What the last getBudgets emission delivered, a stale `spent` shown as 0,
+   * and empty after sign-out: it holds only what a subscription brought, so a
+   * read that needs every budget enumerates the collection instead.
+   */
   budgets = signal<Budget[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -70,7 +74,7 @@ export class BudgetService {
     });
   }
 
-  /** Computed signals */
+  /** The budgets in `budgets` still active; the totals and `budgetAlerts` read only these. */
   activeBudgets = computed(() =>
     this.budgets().filter(b => b.isActive)
   );
@@ -111,7 +115,11 @@ export class BudgetService {
     return `users/${userId}/budgets`;
   }
 
-  /** Get all budgets */
+  /**
+   * The account's budgets, live and ordered by name, each emission also
+   * written into `budgets` with any stale `spent` shown as 0 until its queued
+   * recalculation lands; signed out, it emits an empty list.
+   */
   getBudgets(): Observable<Budget[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -250,7 +258,10 @@ export class BudgetService {
     }
   }
 
-  /** Update an existing budget */
+  /**
+   * Writes the fields given, and recalculates `spent` when they include one
+   * it is derived from: the category, the period, a date or the currency.
+   */
   async updateBudget(id: string, data: Partial<CreateBudgetDTO>): Promise<void> {
     this.isLoading.set(true);
 
@@ -291,7 +302,7 @@ export class BudgetService {
     }
   }
 
-  /** Delete a budget */
+  /** Deletes the budget's document only; `budgets` drops it when the live subscription next emits. */
   async deleteBudget(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -304,7 +315,10 @@ export class BudgetService {
     }
   }
 
-  /** Deactivate a budget */
+  /**
+   * Marks the budget inactive: it stays stored, but leaves `activeBudgets` and
+   * the per-category recalculation's work list.
+   */
   async deactivateBudget(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userBudgetsPath}/${id}`,
@@ -312,7 +326,10 @@ export class BudgetService {
     );
   }
 
-  /** Activate a budget */
+  /**
+   * Marks the budget active again, back in `activeBudgets` and the
+   * per-category recalculation; it recalculates nothing itself.
+   */
   async activateBudget(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userBudgetsPath}/${id}`,
@@ -320,7 +337,10 @@ export class BudgetService {
     );
   }
 
-  /** Get budget progress/summary */
+  /**
+   * One budget's figures for its current period, live; `transactions` is
+   * always 0, since nothing here counts the rows.
+   */
   getBudgetProgress(budgetId: string): Observable<BudgetSummary | null> {
     return this.getBudgetById(budgetId).pipe(
       map(budget => {
@@ -342,7 +362,11 @@ export class BudgetService {
     );
   }
 
-  /** Check for budget alerts */
+  /**
+   * `budgetAlerts`, read again each time getBudgets emits. That emission has
+   * already set the `budgets` signal the computed derives from, so the alerts
+   * read here already reflect it.
+   */
   checkBudgetAlerts(): Observable<BudgetAlert[]> {
     // getBudgets() sets the budgets signal before this map runs,
     // so the derived budgetAlerts signal is already up to date.
@@ -425,7 +449,10 @@ export class BudgetService {
     }
   }
 
-  /** Get budgets by category */
+  /**
+   * The category's active budgets, live; unlike getBudgets it neither writes
+   * `budgets` nor shows a stale `spent` as 0.
+   */
   getBudgetsByCategory(categoryId: string): Observable<Budget[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);

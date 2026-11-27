@@ -18,7 +18,7 @@ export class ImportHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
 
-  /** Signals */
+  /** The records the getImportHistory listener last answered, newest first, at most IMPORT_HISTORY_LIMIT. */
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal<boolean>(false);
 

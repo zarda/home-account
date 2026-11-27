@@ -3,6 +3,13 @@ import { LoginComponent } from './features/auth/login/login.component';
 import { authGuard, lockGuard, publicGuard } from './core/guards';
 import { MainLayoutComponent } from './shared/layout/main-layout/main-layout.component';
 
+/**
+ * The app's route table. `/household/:hid` is a child of `/household` with
+ * nothing of its own, not a second route to the page, because the router
+ * rebuilds a page a navigation moves to another route entry, and a rebuild
+ * would close and reopen every household listener and send focus to the
+ * document.
+ */
 export const routes: Routes = [
   {
     path: 'login',

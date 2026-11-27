@@ -285,7 +285,9 @@ function buildGroup(
  *
  * `isCovered` drops detected groups an active rule already accounts for. It
  * defaults to covering nothing, so a caller with no rules to hand — a spec, or a
- * snapshot regenerated from stored facts — gets the raw populations.
+ * snapshot regenerated from stored facts — gets the raw populations. A declared
+ * group is never passed to it: a rule matches its own occurrences by cadence and
+ * merchant name, so it would suppress the very group it created.
  */
 export function computeRecurringGroups(
   expenses: Transaction[],

@@ -140,7 +140,10 @@ export class AuthService {
   private pwa = inject(PwaService);
   private reloadPage = inject(PAGE_RELOAD);
 
-  /** Signals for reactive state */
+  /**
+   * The profile the app runs on, the stored document or an in-memory
+   * fallback, and null while nobody is signed in.
+   */
   currentUser = signal<User | null>(null);
   firebaseUser = signal<FirebaseUser | null>(null);
   isLoading = signal<boolean>(true);
@@ -175,7 +178,10 @@ export class AuthService {
    */
   private ownChangesInFlight = 0;
 
-  /** Computed signals */
+  /**
+   * True while a profile is loaded, a fallback one included, so it follows
+   * `currentUser` rather than the Firebase session.
+   */
   isAuthenticated = computed(() => !!this.currentUser());
   userId = computed(() => this.currentUser()?.id ?? null);
 
@@ -444,6 +450,11 @@ export class AuthService {
     }
   }
 
+  /**
+   * The `lastLoginAt` bump on a profile that already exists is not awaited:
+   * offline it settles only on reconnect, and awaiting it hung session restore
+   * at launch even when the profile itself was served from the local cache.
+   */
   private async getOrCreateUser(firebaseUser: FirebaseUser): Promise<User> {
     const userRef = doc(this.firestore, 'users', firebaseUser.uid);
     const userSnap = await getDoc(userRef);

@@ -44,6 +44,10 @@ export class TagMemoryService {
    * twenty rows must not cost twenty reads. Signing out clears the map so one
    * account's merchants can never surface for the next sign-in on a shared
    * device.
+   *
+   * A failed read is logged and leaves the map empty: memory is an
+   * optimization, and without it the import suggests from whatever else it
+   * knows, as it did before memory existed.
    */
   async ensureLoaded(): Promise<void> {
     const userId = this.authService.userId();
@@ -89,7 +93,9 @@ export class TagMemoryService {
    *
    * `tags` is replaced, not merged — the last confirm is the user's current
    * opinion. Refusals accumulate, but a tag kept again stops being refused:
-   * the user has overruled their earlier removal.
+   * the user has overruled their earlier removal. Nothing kept and nothing
+   * refused is no decision and writes nothing, so it neither blanks an entry
+   * nor counts as a confirmation.
    */
   async remember(description: string, kept: readonly string[], removed: readonly string[]): Promise<void> {
     const key = merchantKeyForStorage(description);
@@ -151,7 +157,10 @@ export class TagMemoryService {
    * `remember` is the wrong door for this twice over: it increments `count`,
    * and it *merges* `suppressed` with what is already stored — so restoring
    * the same file twice would grow a refusal list the user never grew. A
-   * restore states the decision as it stood, so both lists replace.
+   * restore states the decision as it stood, so both lists replace. The map
+   * is updated too: it is loaded once per user and never re-read, so a
+   * restore that only wrote would leave the settings screen showing the
+   * pre-restore memory until the next sign-in.
    *
    * The write carries only the six fields tagMemoryValid allows.
    * `merchantKey` is the document id as well as a stored field and the rules

@@ -31,7 +31,8 @@ export interface ParsedModelArray {
  * gemini.service.ts, which counts brackets to find where a payload ends. The
  * question here is the other one — where it last was *valid* — so the walk
  * remembers every point at which a top-level element closed rather than
- * stopping at the first balanced bracket.
+ * stopping at the first balanced bracket. A comma at the top level counts as
+ * a close too: it is the only mark a scalar element leaves that it ended.
  */
 function lastCompleteElementEnd(payload: string): number {
   let depth = 0;

@@ -93,7 +93,12 @@ export class ChartThemeService {
   private document = inject(DOCUMENT);
   private accessibility = inject(AccessibilityService);
 
-  /** Design-token snapshot; recomputed on every theme or high-contrast flip. */
+  /**
+   * Design-token snapshot; recomputed on every theme or high-contrast flip.
+   * It reads the two signals only to depend on them: their services stamp
+   * their classes on <html> from root effects, which run before any view
+   * re-renders, so the token read sees the flipped values.
+   */
   readonly palette = computed<ChartPalette>(() => {
     // Signal dependencies: ThemeService and AccessibilityService stamp their
     // classes on <html> from root effects, which run before any view

@@ -102,7 +102,10 @@ export class RecurringService {
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
 
-  /** Signals */
+  /**
+   * The rules `getRecurring`'s listener last delivered, emptied on sign-out
+   * and never read or written by the catch-up.
+   */
   recurringTransactions = signal<RecurringTransaction[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -119,7 +122,10 @@ export class RecurringService {
   /** Shared promise so concurrent catch-up triggers run the engine only once */
   private catchUpInFlight: Promise<Transaction[]> | null = null;
 
-  /** Computed signals */
+  /**
+   * The rules of `recurringTransactions` that are not paused; the forecast
+   * reads it to tell whether there is a rule to project.
+   */
   activeRecurring = computed(() =>
     this.recurringTransactions().filter(r => r.isActive)
   );
@@ -139,8 +145,6 @@ export class RecurringService {
   }
 
   /**
-   * Get all recurring transactions
-   *
    * The live list of rules; publishes the signal. A listener that stops ends
    * the stream as a completion (listenerStopped), with the signal as it last
    * stood, and so does every read built on it (getNextOccurrences,
@@ -298,7 +302,14 @@ export class RecurringService {
     }
   }
 
-  /** Update an existing recurring transaction */
+  /**
+   * Update an existing recurring transaction.
+   *
+   * The pointer is recomputed only when the frequency or the start date
+   * really changed: the edit dialog submits both on every save, so a
+   * recompute on a rename would move the pointer past occurrences due and not
+   * yet posted.
+   */
   async updateRecurring(
     id: string,
     data: Partial<CreateRecurringDTO>
@@ -395,7 +406,10 @@ export class RecurringService {
     }
   }
 
-  /** Delete a recurring transaction */
+  /**
+   * Deletes the rule's document alone: the transactions it already posted
+   * stay in the ledger.
+   */
   async deleteRecurring(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -408,7 +422,10 @@ export class RecurringService {
     }
   }
 
-  /** Pause a recurring transaction */
+  /**
+   * Sets `isActive` false and leaves the pointer: the catch-up claims only
+   * active rules, so nothing accrues while the rule is paused.
+   */
   async pauseRecurring(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userRecurringPath}/${id}`,
@@ -416,7 +433,11 @@ export class RecurringService {
     );
   }
 
-  /** Resume a recurring transaction */
+  /**
+   * Sets the rule active on the first occurrence after now on its start
+   * date's cadence, or throws `INVALID_FREQUENCY_ERROR`,
+   * `UNREADABLE_SCHEDULE_ERROR` or `RULE_ENDED_ERROR` and writes nothing.
+   */
   async resumeRecurring(id: string): Promise<void> {
     const recurring = await this.firestoreService.getDocument<RecurringTransaction>(
       `${this.userRecurringPath}/${id}`
@@ -476,7 +497,10 @@ export class RecurringService {
    * In-app catch-up: enumerate the rules, then post every occurrence due
    * since the app was last open. Safe to call repeatedly; concurrent
    * callers share one run, and repeated runs find nothing due because
-   * nextOccurrence has already advanced past now.
+   * nextOccurrence has already advanced past now. The exchange rates are
+   * loaded first, since each posting converts its amount with them; budgets
+   * need no warming, as their recalculation reads the collection after the
+   * claims commit.
    */
   catchUpRecurringTransactions(): Promise<Transaction[]> {
     if (!this.authService.userId()) return Promise.resolve([]);
@@ -608,6 +632,11 @@ export class RecurringService {
    * Atomically claim a due rule and post its occurrences on the server.
    * Returns null when there is nothing to claim (rule missing, paused, or a
    * racing device already advanced nextOccurrence past now).
+   *
+   * The posting ids are computed inside the transaction callback, from the
+   * salt this attempt settled: a retry on a rule with no salt yet draws a new
+   * one, so an id computed outside the callback, or kept from an earlier
+   * attempt, would name rows under a salt nothing stores.
    */
   private async claimDueOccurrences(
     recurringId: string,
@@ -1107,6 +1136,17 @@ export class RecurringService {
    * not name one. It is required rather than defaulted: a default would let
    * the next caller silently re-open the drift below, and the compiler
    * pointing at every call site is worth more than the convenience.
+   *
+   * The monthly and yearly branches build the date from its parts rather than
+   * shifting the month and clamping after, which overflows (31 January plus a
+   * month is 3 March) and then clamps to the wrong month's length. The day
+   * comes from the anchor, not from `fromDate`, because read off the previous
+   * occurrence one short month moved the rule onto the 28th for good.
+   *
+   * Every walk over these steps stops on one that does not move past the date
+   * it left, tested as `!(next > current)` rather than `next <= current`, so an
+   * Invalid Date, which loses every comparison, stops the walk too instead of
+   * becoming the stored pointer.
    */
   private calculateNextOccurrenceFromDate(
     fromDate: Date,

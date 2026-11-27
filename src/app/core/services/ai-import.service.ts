@@ -158,7 +158,10 @@ export class AIImportService {
   private pwaService = inject(PwaService);
   private currencySession = inject(CurrencyChoiceSessionService);
 
-  /** Processing state signals */
+  /**
+   * Whether a door is reading a file into review rows; `confirmImport` never
+   * sets it, so the wizard reads it as the extraction's alone (ADR 0118).
+   */
   isProcessing = signal<boolean>(false);
   /**
    * Named, never narrated: the processing step's line is a surface the user
@@ -1130,6 +1133,11 @@ export class AIImportService {
 
   /**
    * Import transactions from a CSV file with smart column detection
+   *
+   * The parsed rows map straight onto `ExtractedTransaction`, never through
+   * `RawTransaction`, which has no currency slot: each row keeps the currency
+   * its file named, and `categorizeTransactions` falls back to the base
+   * currency only for a row with no readable code.
    */
   async importFromCSV(file: File): Promise<ImportResult> {
     this.isProcessing.set(true);

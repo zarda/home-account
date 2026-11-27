@@ -324,6 +324,11 @@ export class LedgerShareService {
   private state: AccountState | null = null;
   private destroyed = false;
 
+  /**
+   * Drops what the service holds for an account, its categories listener
+   * included, once that account signs out or another signs in, so none of it
+   * outlives a sign-out (ADR 0009). The next account's first call loads its own.
+   */
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -620,7 +625,9 @@ export class LedgerShareService {
    *
    * Specs and the smoke drive it; the app reconciles through reconcileAll.
    * It runs under the sweep's lock: a sweep running when it is asked for
-   * finishes first, and one asked for while it runs follows it.
+   * finishes first, and one asked for while it runs follows it. The lock is
+   * asked for again after each wait, since another caller may take it between
+   * a sweep's end and this resuming.
    */
   async reconcile(householdId: string, mode: LedgerReconcileMode): Promise<LedgerReconcileReport> {
     const state = this.stateFor(this.requireUser());
@@ -657,6 +664,11 @@ export class LedgerShareService {
    * sweep once more for each reconcileAll made meanwhile, and releases it.
    * Answers what every waiting caller waits on, which never rejects: a
    * rejection of `work` is its caller's.
+   *
+   * The lock is released in the same step as the last read of `rerun`, so no
+   * call can land between them and be joined to a sweep that has ended; the
+   * body awaits at least once, so the release always comes after
+   * `state.sweep` is assigned.
    */
   private lockSweeps(state: AccountState, work: Promise<unknown>): Promise<void> {
     const sweep = (async () => {
@@ -681,7 +693,11 @@ export class LedgerShareService {
     return sweep;
   }
 
-  /** reconcile's pass, once it holds the lock. */
+  /**
+   * reconcile's pass, once it holds the lock. Before the pass the categories
+   * are read again, as a sweep reads them, so a full pass never writes a copy
+   * from categories the listener has not caught up with.
+   */
   private async reconcileHousehold(
     state: AccountState,
     householdId: string,
@@ -839,6 +855,12 @@ export class LedgerShareService {
    * commit of its own, or, when `collect` is given, added to it for the
    * caller to issue with others; a write this makes later (once a category
    * or the index is read again) is always issued on its own.
+   *
+   * A category the account's list does not hold (one made since it was read,
+   * the listener not caught up yet) or a household the index did not list (a
+   * membership joined since, or none at all) is journaled, and followed once
+   * more after that list is read again. A category still missing then, one
+   * that is gone, is projected as the built-in it counts under.
    */
   private followNow(
     state: AccountState,
@@ -1534,7 +1556,9 @@ export class LedgerShareService {
    * Keeps the categories current from a listener. One that fails is
    * dropped, so the next load starts another. A refusal (the account signed
    * out) and the SDK's abort as it shuts down (the app closing, which ends
-   * every listener still attached) are expected and not logged.
+   * every listener still attached) are expected and not logged. The
+   * subscription is declared before it is assigned, since an error can arrive
+   * while subscribe is still running.
    */
   private watchCategories(state: AccountState): void {
     if (state.categoriesWatch || this.destroyed || this.state !== state) return;

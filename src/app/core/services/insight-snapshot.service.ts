@@ -64,6 +64,14 @@ export const SNAPSHOT_BACKFILL_MONTHS = 12;
  */
 export type SnapshotRestoreOutcome = 'written' | 'alreadyCurrent';
 
+/**
+ * Monthly spending-insight snapshots at users/{uid}/insightSnapshots/{yyyy-MM},
+ * built by the same pure functions the live tab uses, so a regeneration over
+ * unchanged data writes an identical document. Root-provided, unlike the
+ * page-scoped InsightsService: the dashboard, the Insights tab, the data page,
+ * backup restore and account deletion all reach it, and its one listener holds
+ * a few small documents.
+ */
 @Injectable({ providedIn: 'root' })
 export class InsightSnapshotService {
   private firestoreService = inject(FirestoreService);
@@ -183,6 +191,9 @@ export class InsightSnapshotService {
    * month another device already wrote. A lag reads as "missing," and
    * reissuing that month at revision 1 is refused outright — a stored month
    * only ever advances its revision, never restarts it.
+   *
+   * A failed run is logged and answers an empty list: history accumulating is
+   * never a precondition for using the app.
    */
   generateClosedMonths(now: Date = new Date()): Promise<InsightSnapshot[]> {
     if (this.generateInFlight) {
@@ -390,6 +401,10 @@ export class InsightSnapshotService {
    * Yielding when the stored revision is already at or above the file's is
    * also the right answer on its own terms: a month the user has since
    * regenerated holds newer detector output than the backup does.
+   *
+   * That read is a one-shot one, not the live signal: mid-restore the
+   * collection listener may never have opened, and its empty list would read
+   * as no stored month for every month.
    *
    * The write stays non-merge deliberately. `snapshotValid` revalidates the
    * whole document, so a partial write cannot pass the rules at all.

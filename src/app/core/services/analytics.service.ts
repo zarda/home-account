@@ -78,6 +78,11 @@ export class AnalyticsService {
     usageAnalyticsEnabled(this.auth?.currentUser?.())
   );
 
+  /**
+   * The effect reads the auth signals through optional calls, since component
+   * specs across the app stub AuthService with only the members they use; an
+   * absent signal reads as settled and signed out, which is off.
+   */
   constructor() {
     // Reacts to the toggle, to a sign-out, and to a change made on another
     // device, all through one signal. Mirrors the preference-sync effect in

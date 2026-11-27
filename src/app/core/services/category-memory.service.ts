@@ -44,6 +44,9 @@ export class CategoryMemoryService {
    * twenty rows must not cost twenty reads. Signing out clears the map so one
    * account's merchants can never surface for the next sign-in on a shared
    * device — the same reason search history clears itself.
+   *
+   * A failed read is not an error: memory only saves asking the model, so the
+   * map stays empty and unloaded, and the next call reads again.
    */
   async ensureLoaded(): Promise<void> {
     const userId = this.authService.userId();
@@ -171,6 +174,10 @@ export class CategoryMemoryService {
    *
    * `setDocument` stamps `updatedAt` from today; the field is allowed and
    * optional, and it is the one thing here that is not the file's own.
+   *
+   * The loaded map is updated as well as the document: it is read once per
+   * user and never again, so a restore that only wrote would leave the
+   * settings screen showing the old memory until the next sign-in.
    */
   async restore(entry: CategoryMemoryEntry): Promise<void> {
     if (!this.authService.userId()) return;

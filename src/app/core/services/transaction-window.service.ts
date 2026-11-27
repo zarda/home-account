@@ -336,6 +336,10 @@ export class TransactionWindowService {
   /**
    * Re-seed the window around a date that lies outside the current range
    * (e.g. an item added with a far-away date), so the list can show it.
+   *
+   * The rows above the target are read from the document cursor of its page's
+   * first row, not from a date value, so the two pages meet exactly even where
+   * rows share a date.
    */
   async jumpTo(date: Timestamp): Promise<void> {
     if (!this.authService.userId()) return;
@@ -414,6 +418,10 @@ export class TransactionWindowService {
     return true;
   }
 
+  /**
+   * Hands `items` to the signal by reference, which is safe because the arrays
+   * are only ever replaced (by slice or spread), never changed in place.
+   */
   private publish(): void {
     // Arrays are only ever replaced (slice/spread), never mutated in place, so
     // handing the reference to the signal is safe.

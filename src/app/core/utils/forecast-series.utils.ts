@@ -112,6 +112,14 @@ export interface ForecastEntry {
   type: TransactionType;
 }
 
+/**
+ * The cash-flow forecast's chart data (ADR 0022, ADR 0054). The projection
+ * starts at zero on today's tick, since the app has no account balance and a
+ * balance line would be an invented number, and the period's actuals run
+ * cumulatively up to it. The days are walked whole and then folded into
+ * buckets of one width, so even a period that opened years ago plots at most
+ * `MAX_FORECAST_POINTS`.
+ */
 export function buildForecastSeries(args: {
   today: Date;
   horizonDays: number;

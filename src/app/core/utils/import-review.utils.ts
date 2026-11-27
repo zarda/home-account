@@ -1,3 +1,7 @@
+/**
+ * The review step's corrections, kept pure so the card that offers them and
+ * the wizard that gates Continue and Import on the answers cannot disagree.
+ */
 import { CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
 import { dayKey } from './transaction-date.utils';
 import { normalizeTags } from './tag.utils';
@@ -458,7 +462,10 @@ export function joinSentences(
  * stops, so "1.234.567" would come back 1.234 and the lakh-grouped
  * "1,23,456" 1.23456 — plausible figures nobody typed, written onto a money
  * field whose verify flag the same commit drops. A cancel leaves both
- * standing.
+ * standing. A decimal mark with nothing after it reads as a whole number: the
+ * editor commits when it loses focus as well as on Enter, so a reviewer who
+ * pauses on the mark and taps the next card sends "12.", and refusing it
+ * would hold the editor open on a figure that was readable.
  *
  * The sign never comes from the text. `type` owns income against expense and
  * the toggle beside the amount is the only control that changes it, so a
@@ -550,6 +557,11 @@ export function sameSplit(
  * the original, to the currency's own minor unit; `splitImportRow` refuses
  * to produce a kept row at zero or negative, and refuses to hand back two
  * rows that are not really two.
+ *
+ * Each figure is rounded once to that unit, the part from `amount` and the
+ * kept row from `row.amount` less the rounded part, and the refusal judges
+ * that kept figure itself: one judged on a separately rounded `row.amount`
+ * can disagree with it by a minor unit and pass a split that keeps zero.
  *
  * The two halves are not even copies, because they do not carry even
  * evidence:
@@ -741,6 +753,12 @@ export function mergeableRow(row: CategorizedImportTransaction): boolean {
  * a row it unflags, and the sum is a figure that check never saw. It is the
  * wizard's own diff — the merged row's new amount against the target's old
  * one — that asks the question about it.
+ *
+ * The notes join the target's and then the source's, one per line, each
+ * trimmed and a blank one left out: a total-only receipt lands with
+ * `notes: ''`, and a reader's note keeps a trailing newline `commitNotes`
+ * would have trimmed. With no note left the key is gone, the way
+ * `splitImportRow` leaves it.
  */
 export function mergeImportRows(
   target: CategorizedImportTransaction,

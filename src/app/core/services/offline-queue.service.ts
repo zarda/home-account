@@ -4,7 +4,10 @@ import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
-/** Database schema */
+/**
+ * The two stores the queue keeps on the device: the images waiting to be
+ * read, and the log of what each sync did.
+ */
 interface OfflineQueueDB extends DBSchema {
   'pending-images': {
     key: string;
@@ -129,7 +132,10 @@ export class OfflineQueueService implements OnDestroy {
   private syncInProgress = false;
   private onlineHandler: (() => void) | null = null;
 
-  /** State signals */
+  /**
+   * Lowered by `closeForUpgrade` when another tab takes the database for a
+   * newer version, which this tab cannot reopen.
+   */
   private _isReady = signal<boolean>(false);
   private _pendingCount = signal<number>(0);
   private _isSyncing = signal<boolean>(false);
@@ -137,7 +143,11 @@ export class OfflineQueueService implements OnDestroy {
   private _syncProgress = signal<number>(0);
   private _closedForUpgrade = signal<boolean>(false);
 
-  /** Public computed signals */
+  /**
+   * True once the database is open and the launch's sweep has handed
+   * interrupted rows back, so a sync fired off it cannot race past a row still
+   * marked `processing`.
+   */
   isReady = computed(() => this._isReady());
   pendingCount = computed(() => this._pendingCount());
   isSyncing = computed(() => this._isSyncing());
@@ -224,6 +234,10 @@ export class OfflineQueueService implements OnDestroy {
           // shipped app, so this store has always been empty. The name is cast
           // because the schema type no longer admits it — which is the point:
           // the only place it may still be spelled is the code removing it.
+          /**
+           * Cast, because the schema type no longer admits the store: the code
+           * that removes it is the only place its name may still be spelled.
+           */
           const legacyStore = 'pending-transactions' as unknown as 'pending-images';
           if (db.objectStoreNames.contains(legacyStore)) {
             db.deleteObjectStore(legacyStore);
@@ -290,6 +304,9 @@ export class OfflineQueueService implements OnDestroy {
    * that window is narrower than losing the receipt outright, and the same
    * race already exists between two tabs coming online together, since
    * `syncInProgress` is per-instance.
+   *
+   * A sweep that fails is logged rather than thrown, so the queue still opens:
+   * leaving `_isReady` false would strand every row, not just the wreckage.
    */
   private async reclaimInterruptedWork(): Promise<void> {
     if (!this.db) return;
@@ -334,6 +351,10 @@ export class OfflineQueueService implements OnDestroy {
     window.addEventListener('online', this.onlineHandler);
   }
 
+  /**
+   * Closes the database and forgets the handle, as `closeForUpgrade` does, so a
+   * recount after it reads 0 instead of asking a closed handle.
+   */
   private cleanup(): void {
     if (this.onlineHandler) {
       window.removeEventListener('online', this.onlineHandler);

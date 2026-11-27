@@ -87,7 +87,9 @@ export function weekBeforeWindow(now: Date): DateWindow {
 
 /**
  * A recapped week's identity: the day key of its Monday, zero-padded and
- * therefore sortable. See the note on `budgetPeriodKey` above.
+ * therefore sortable. Not `budgetPeriodKey(…, 'weekly')`, whose unpadded ISO
+ * week number (`2026-W5`) does not sort, while this key is compared with a
+ * stored one to tell whether the card was already dismissed.
  */
 export function recapKey(window: DateWindow): string {
   return dayKey(window.start);
