@@ -612,7 +612,7 @@ describe('painted-contrast', () => {
       }
     });
 
-    it('tokenValue reads a background and a size through computedAs', () => {
+    it('tokenValue reads a background and a size as computedAs reads var() of the token, and as a box set in it computes', () => {
       const fill = box('background-color: var(--surface-card)');
       const words = box('font-size: var(--text-lg)');
       words.textContent = 'Words';

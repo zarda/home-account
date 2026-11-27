@@ -465,7 +465,9 @@ on the tree read the same before and after.
   lifted as it was: a span on the body, motion settled, read, removed.
   `tokenValue` reads through it. *computedAs reads a raw colour as the
   browser computes it, once motion settles* and *tokenValue reads a
-  background and a size through computedAs*.
+  background and a size as computedAs reads var() of the token, and as a box
+  set in it computes*; the second holds the readings equal, which a probe of
+  `tokenValue`'s own would pass as well, not the routing.
 - **The reads the survey found unsettled**, in eleven spec files, go through
   one or the other: the four edges through `expectToken` on
   `border-top-color`; text on an opaque ground and two glyphs through
