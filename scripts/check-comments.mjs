@@ -1533,14 +1533,18 @@ function buildJsDoc(lines, indent) {
   return `${indent}/**\n${body}\n${indent} */\n`;
 }
 
-/** A declaration's JSDoc text with a run's prose added as a paragraph before its first tag. */
-function mergedLines(existing, prose) {
-  if (existing.length === 0) return prose;
+/**
+ * A declaration's JSDoc text with a run's prose added as a paragraph before its first tag: after
+ * the words it has, or before them when the run stood above it (`runFirst`), so the source order
+ * holds and the summary stays first.
+ */
+function mergedLines(existing, prose, runFirst = false) {
   const tag = existing.findIndex(line => line.trimStart().startsWith('@'));
-  if (tag === -1) return [...existing, '', ...prose];
-  const lead = existing.slice(0, tag);
+  const lead = tag === -1 ? existing.slice() : existing.slice(0, tag);
   while (lead.length > 0 && lead[lead.length - 1] === '') lead.pop();
-  return [...lead, '', ...prose, '', ...existing.slice(tag)];
+  const tags = tag === -1 ? [] : existing.slice(tag);
+  const paragraphs = (runFirst ? [prose, lead, tags] : [lead, prose, tags]).filter(lines => lines.length > 0);
+  return paragraphs.flatMap((lines, index) => (index === 0 ? lines : ['', ...lines]));
 }
 
 /**
@@ -1617,7 +1621,7 @@ export function convertRuns(path, text) {
       if (text.slice(docStart, into.pos).trim() !== '' || text.slice(into.end, docEnd).trim() !== '') return;
     }
     const existing = into ? jsDocLines(text.slice(into.pos, into.end)) : [];
-    const built = buildJsDoc(mergedLines(existing, prose), indent);
+    const built = buildJsDoc(mergedLines(existing, prose, layout === 'above'), indent);
     const runStart = lineStart(run.from);
     const runEnd = lineStart(run.to + 1);
     if (layout === 'alone') edits.push({ from: runStart, to: runEnd, text: built + directives.join('') });
@@ -2855,14 +2859,26 @@ function selfTest() {
     ],
   );
   check(
-    '--to-jsdoc: a run under a JSDoc is merged into it',
-    toJsDoc(src('/** Reads. */', '// Only once.', 'export function read() {}')),
-    src('/**', ' * Reads.', ' *', ' * Only once.', ' */', 'export function read() {}'),
+    '--to-jsdoc: a run under a JSDoc is merged into it after its words, and before tags that stand alone in it',
+    [
+      toJsDoc(src('/** Reads. */', '// Only once.', 'export function read() {}')),
+      toJsDoc(src('/** @param a the thing */', '// Reads.', 'export function read(a: number) {}')),
+    ],
+    [
+      src('/**', ' * Reads.', ' *', ' * Only once.', ' */', 'export function read() {}'),
+      src('/**', ' * Reads.', ' *', ' * @param a the thing', ' */', 'export function read(a: number) {}'),
+    ],
   );
   check(
-    '--to-jsdoc: a run above a JSDoc is merged into it, before its tags',
-    toJsDoc(src('// Only once.', '/**', ' * Reads.', ' * @param a the thing', ' */', 'export function read(a: number) {}')),
-    src('/**', ' * Reads.', ' *', ' * Only once.', ' *', ' * @param a the thing', ' */', 'export function read(a: number) {}'),
+    '--to-jsdoc: a run above a JSDoc is merged into it first, as it stood, and before its tags',
+    [
+      toJsDoc(src('// Only once.', '/**', ' * Reads.', ' * @param a the thing', ' */', 'export function read(a: number) {}')),
+      toJsDoc(src('// Reads.', '/** @param a the thing */', 'export function read(a: number) {}')),
+    ],
+    [
+      src('/**', ' * Only once.', ' *', ' * Reads.', ' *', ' * @param a the thing', ' */', 'export function read(a: number) {}'),
+      src('/**', ' * Reads.', ' *', ' * @param a the thing', ' */', 'export function read(a: number) {}'),
+    ],
   );
   const apart = src("import { x } from 'y';", '/** Overview. */', '', '// The counter.', 'let n = 0;');
   check(
