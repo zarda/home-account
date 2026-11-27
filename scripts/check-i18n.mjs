@@ -466,10 +466,28 @@ function blankRange(out, from, to) {
 }
 
 /**
+ * Where the control-flow block header whose keyword ends at `from` opens its
+ * body: one past the first `{` outside the header's parentheses, or -1 when a
+ * `}` comes first or nothing opens, so an `@` in prose heads no block. The
+ * parentheses hold expressions, whose braces are an object literal's and open
+ * no body: `@for (failure of [{ count: failures() }]; track failure.count) {`.
+ */
+function blockHeaderEnd(text, from) {
+  let depth = 0;
+  for (let j = from; j < text.length; j += 1) {
+    if (text[j] === '(') depth += 1;
+    else if (text[j] === ')' && depth > 0) depth -= 1;
+    else if (depth === 0 && text[j] === '{') return j + 1;
+    else if (depth === 0 && text[j] === '}') return -1;
+  }
+  return -1;
+}
+
+/**
  * Everything in a template that is markup wearing the clothes of prose:
- * interpolation bodies, control-flow block headers, HTML entities and
- * `<mat-icon>` ligature bodies. Blanked rather than removed, so a line
- * number still means what it says.
+ * interpolation bodies, control-flow block headers (blockHeaderEnd), HTML
+ * entities and `<mat-icon>` ligature bodies. Blanked rather than removed, so
+ * a line number still means what it says.
  */
 export function maskTemplateNoise(source) {
   const out = source.split('');
@@ -492,12 +510,17 @@ export function maskTemplateNoise(source) {
     }
   };
 
-  blankEvery(/@[A-Za-z]+[^{}]*\{/g);
+  text = out.join('');
+  const keyword = /@[A-Za-z]+/g;
+  let match;
+  while ((match = keyword.exec(text)) !== null) {
+    const end = blockHeaderEnd(text, match.index + match[0].length);
+    if (end !== -1) blankRange(out, match.index, end);
+  }
   blankEvery(/&[A-Za-z#0-9]+;/g);
 
   text = out.join('');
   const openIcon = /<mat-icon\b[^>]*>/g;
-  let match;
   while ((match = openIcon.exec(text)) !== null) {
     const bodyStart = match.index + match[0].length;
     const close = text.indexOf('</mat-icon>', bodyStart);
@@ -1971,6 +1994,17 @@ function selfTest() {
   check('an interpolation on its own', english('<p>{{ merchantName() }}</p>'), []);
   check('a control-flow header', english('@if (isLoading()) {\n}'), []);
   check('a for block header with a track expression', english('@for (row of rows(); track row.id) {\n}'), []);
+  check(
+    'a block header whose parameters hold an object literal',
+    english('@for (failure of [{ count: failures() }]; track failure.count) {\n  <p>{{ x() }}</p>\n}'),
+    []
+  );
+  check(
+    'a sentence inside a block whose parameters hold an object literal',
+    english('@for (entry of [{ n: 1 }]; track entry.n) {\n  <p>Nothing here yet</p>\n}'),
+    ['Nothing here yet']
+  );
+  check('an at sign in prose opens no block header', english('<p>Write to me@example.com today</p>'), ['Write to me@example.com today']);
   check('an empty block header', english('@empty {\n}'), []);
   check('two entities in a row', english('<p>&nbsp;&mdash;&nbsp;</p>'), []);
   check('a single word', english('<span>Beta</span>'), []);
