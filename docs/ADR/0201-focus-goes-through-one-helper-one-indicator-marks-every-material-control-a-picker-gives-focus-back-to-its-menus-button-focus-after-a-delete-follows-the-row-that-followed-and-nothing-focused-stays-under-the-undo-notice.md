@@ -89,13 +89,15 @@ household's last landing from one without `onlyIfDropped`, since `land()` and
 its render run in one tick.
 
 **The focus look.** 0196 turned Material's indicator on for buttons alone. In
-the app, Material's own `outline: none` on chips, menu items, tabs, switches,
-button toggles, step headers, expansion panel headers and calendar cells ties
-the app's `:focus-visible` outline at (0,1,0) and loads after it, so focus
-showed only as Material's 12% state layer: the audit read the chip, menu
-item, tab, switch and button toggle at 1.19 to 1.27:1, and the sidebar's
-links and the expansion panel headers at 1.27:1. Karma loads the sheets the
-other way, so a spec there sees the app's outline win. After Continue in the import
+the app, Material's own `outline: none` on chips, tabs, switches, button
+toggles, step headers, expansion panel headers and calendar cells ties the
+app's `:focus-visible` outline at (0,1,0) and loads after it, and on menu
+items and the sidebar's list items its `:focus` clear outranks it at (0,2,0)
+in either order, so focus showed only as Material's 12% state layer: the
+audit read the chip, menu item, tab, switch and button toggle at 1.19 to
+1.27:1, and the sidebar's links and the expansion panel headers at 1.27:1.
+Karma loads the sheets the other way, so a spec there sees the app's outline
+win where the two tie. After Continue in the import
 wizard, the Review step header took Material's focus fill, a grey block.
 Forced colours were held by one stylesheet case, and nothing rendered them.
 The upload area's drag handle takes no focus and has no indicator.

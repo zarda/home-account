@@ -1106,7 +1106,8 @@ an open select's active option were marked, focused, by Material's 12%
 state layer alone, 1.19 to 1.27:1 on what they sit on where the audit read
 them, since Material's own
 `outline: none` ties the app's `:focus-visible` and loads after it in the
-app. The buttons' rule in `src/styles.scss` names all thirteen kinds, and
+app, or, on menu items and the sidebar's links, clears it at `:focus` at
+(0,2,0), which outranks it in either order. The buttons' rule in `src/styles.scss` names all thirteen kinds, and
 the budget form's alert slider as a fourteenth, 3px under high contrast, and the app's outline gives way on the seven focus
 targets beside the buttons' at (0,2,0), under `forced-colors: none` as the
 buttons' clear stands
