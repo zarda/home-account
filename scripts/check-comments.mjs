@@ -1545,7 +1545,9 @@ function mergedLines(existing, prose) {
 
 /**
  * The script with each `//` run standing directly above a module- or class-level declaration made
- * that declaration's JSDoc: alone above it, under the JSDoc it has, or above that JSDoc. Directive
+ * that declaration's JSDoc: alone above it, under the JSDoc it has, or above that JSDoc. A run is
+ * merged only into a JSDoc whose last line is the line above it; under one that stands farther up,
+ * it becomes a JSDoc of its own and that one keeps its words. Directive
  * lines keep their text and stand under the JSDoc built; a rule of dashes or equals signs is
  * dropped, a line of one alone and one around a title, whose words stay as a paragraph of their
  * own; a run with no prose left is left alone. `converted` holds each changed declaration's index
@@ -1583,12 +1585,14 @@ export function convertRuns(path, text) {
     let run = runEndingAt.get(declarationLine - 1);
     let layout;
     if (run && !doc) layout = 'alone';
-    else if (run && doc && lineOf(starts, doc.pos) < run.from) layout = 'under';
+    else if (run && doc && lineOf(starts, doc.end - 1) === run.from - 1) layout = 'under';
+    else if (run && doc && lineOf(starts, doc.end - 1) < run.from - 1) layout = 'alone';
     else if (!run && doc && lineOf(starts, doc.end - 1) === declarationLine - 1) {
       run = runEndingAt.get(lineOf(starts, doc.pos) - 1);
       if (run) layout = 'above';
     }
     if (!layout) return;
+    const into = layout === 'alone' ? undefined : doc;
     const prose = [];
     const directives = [];
     let titled = false;
@@ -1607,12 +1611,12 @@ export function convertRuns(path, text) {
     while (prose.length > 0 && prose[0].trim() === '') prose.shift();
     while (prose.length > 0 && prose[prose.length - 1].trim() === '') prose.pop();
     if (prose.length === 0) return;
-    if (doc) {
-      const docStart = lineStart(lineOf(starts, doc.pos));
-      const docEnd = lineStart(lineOf(starts, doc.end - 1) + 1);
-      if (text.slice(docStart, doc.pos).trim() !== '' || text.slice(doc.end, docEnd).trim() !== '') return;
+    if (into) {
+      const docStart = lineStart(lineOf(starts, into.pos));
+      const docEnd = lineStart(lineOf(starts, into.end - 1) + 1);
+      if (text.slice(docStart, into.pos).trim() !== '' || text.slice(into.end, docEnd).trim() !== '') return;
     }
-    const existing = doc ? jsDocLines(text.slice(doc.pos, doc.end)) : [];
+    const existing = into ? jsDocLines(text.slice(into.pos, into.end)) : [];
     const built = buildJsDoc(mergedLines(existing, prose), indent);
     const runStart = lineStart(run.from);
     const runEnd = lineStart(run.to + 1);
@@ -1622,7 +1626,7 @@ export function convertRuns(path, text) {
       edits.push({ from: runStart, to: runEnd, text: directives.join('') });
     }
     if (layout === 'above') edits.push({ from: runStart, to: lineStart(lineOf(starts, doc.end - 1) + 1), text: built + directives.join('') });
-    if (doc) merged += 1;
+    if (into) merged += 1;
     converted.push(index);
   });
   let out = text;
@@ -2859,6 +2863,12 @@ function selfTest() {
     '--to-jsdoc: a run above a JSDoc is merged into it, before its tags',
     toJsDoc(src('// Only once.', '/**', ' * Reads.', ' * @param a the thing', ' */', 'export function read(a: number) {}')),
     src('/**', ' * Reads.', ' *', ' * Only once.', ' *', ' * @param a the thing', ' */', 'export function read(a: number) {}'),
+  );
+  const apart = src("import { x } from 'y';", '/** Overview. */', '', '// The counter.', 'let n = 0;');
+  check(
+    '--to-jsdoc: a run a blank line under a JSDoc becomes a JSDoc of its own, and the one above keeps only its words',
+    [toJsDoc(apart), convertRuns('src/app/a.ts', apart).merged, verifyJsDoc('src/app/a.ts', apart, convertRuns('src/app/a.ts', apart), {}).ok],
+    [src("import { x } from 'y';", '/** Overview. */', '', '/** The counter. */', 'let n = 0;'), 0, true],
   );
   check(
     "--to-jsdoc: a class member's run becomes its JSDoc",
