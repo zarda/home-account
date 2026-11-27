@@ -37,7 +37,9 @@ export class LoginComponent {
   /**
    * How many sign-ins have failed. The error's alert is drawn anew for each one, so a screen reader
    * says it again: a try that fails before the card is drawn again, as one the pop-up blocker stops
-   * does, sets the same words back, and an alert kept with its words unchanged says nothing.
+   * does, sets the same words back, and an alert kept with its words unchanged says nothing. The
+   * template keys the alert's one entry by this count through a field: keyed by the entry itself,
+   * Angular warns in development each time the whole list is drawn again, which here is the point.
    */
   protected readonly failures = signal(0);
 

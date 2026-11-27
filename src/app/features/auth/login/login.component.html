@@ -16,7 +16,7 @@
 
     <mat-card-content>
       @if (error()) {
-        @for (failure of [failures()]; track failure) {
+        @for (failure of [{ count: failures() }]; track failure.count) {
           <div class="error-message" role="alert">
             <mat-icon class="error-icon">error_outline</mat-icon>
             {{ error() }}
