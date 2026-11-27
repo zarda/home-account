@@ -2014,6 +2014,8 @@ where it points, and the emulator walkthrough reads all three. The window is
 a `mat-select` named by its label, *Time to undo a delete*, and described by
 its hint, *How long Undo is offered after you delete a transaction. Leaving
 this page, switching to another tab or app, or locking the screen ends it.*
+A save the account refuses puts it back to the length the account holds, and
+no change is reported.
 
 **The single-key switch (WCAG 2.1.4).** `n` and `?`, with `Shift+?` as one
 of its spellings, are the only document-level shortcuts a single character
@@ -2674,7 +2676,8 @@ so 11 are left, four of them drag states.
   preference key is written, that the reduced-motion toggle shows the
   stored value rather than the resolved one, that each switch is named by
   the words its own label shows and described by its hint in en, ja and tc,
-  that the undo window is saved and reported as `undo_window`, and that the
+  that the undo window is saved and reported as `undo_window`, put back to
+  the account's length unreported when its save is refused, and that the
   single-key switch acts on the device as it moves and is put back when its
   save fails. `keyboard-shortcut.service.spec.ts` holds the switch at the
   keys (*n and ? do nothing and stay unclaimed when character shortcuts are

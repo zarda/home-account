@@ -243,11 +243,14 @@ undo a delete* (`settings.undoWindow`): *10 seconds*, *30 seconds*,
 *2 minutes* and *Until I leave the page*, stored as
 `preferences.undoWindowSeconds` 10, 30, 120 or 0 (`UNDO_WINDOW_SECONDS`). It
 is a `mat-select` like the app lock's delay, saved through the section's
-`persist`, reported as the setting `undo_window`, and described by a hint,
-`settings.undoWindowHint`: *How long Undo is offered after you delete a
-transaction. Leaving this page, switching to another tab or app, or locking
-the screen ends it.* `effectiveUndoWindowMs` reads an offered length, 0 as
-off, and anything else as the default ten seconds.
+`persist`, reported as the setting `undo_window` once the account has saved
+it, and described by a hint, `settings.undoWindowHint`: *How long Undo is
+offered after you delete a transaction. Leaving this page, switching to
+another tab or app, or locking the screen ends it.* `effectiveUndoWindowMs`
+reads an offered length, 0 as off, and anything else as the default ten
+seconds. A save the account refuses puts the select back to the length the
+account holds, as the single-key switch is put back, and reports nothing:
+its `[value]` never moved, so change detection would write nothing back.
 
 `defer` reads the length once, as the delete is asked for, from
 `auth.currentUser()`; a change made while a delete waits does not move that
@@ -475,7 +478,10 @@ What holds it, with the mutations run once by hand as each part landed:
 - `user.model.spec.ts`: `'effectiveUndoWindowMs reads an offered length, 0
   as off, and falls back to ten seconds'`;
   `accessibility-settings.component.spec.ts`: `'saves the undo window chosen
-  and reports undo_window'`.
+  and reports undo_window'` and `'shows the length the account holds again
+  when its save is refused, and reports no change'`, which, before the
+  select was put back, failed on the length shown, the select's value and
+  the report.
 - `keyboard-shortcut.service.spec.ts`: `'Ctrl/Cmd+Z takes back the waiting
   delete, but not in a text field, a composition or under a dialog'` and
   `'stands down while a real select's panel is open, and acts once it has
