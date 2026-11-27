@@ -1,5 +1,7 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 
 import { AccessibilitySettingsComponent } from './accessibility-settings.component';
 import { validateAnalyticsParams } from '../../../core/config/analytics-events';
@@ -322,6 +324,34 @@ describe('AccessibilitySettingsComponent', () => {
 
       await change(45);
       expect(shown()).withContext('a length this build does not offer').toBe('10 seconds');
+    });
+
+    it('shows the length the account holds again when its save is refused, and reports no change', async () => {
+      const root = await renderIn('en', { undoWindowSeconds: 120 });
+      const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+      expect(shown()).withContext('the length the account holds').toBe('2 minutes');
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+
+      root.querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
+      fixture.detectChanges();
+      const thirty = options().find(option => option.textContent?.trim() === '30 seconds');
+      expect(thirty).withContext('an option reading 30 seconds').toBeDefined();
+      thirty!.click();
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
+      expect(notifications.error).toHaveBeenCalledOnceWith(catalogTranslator('en', { strict: true })('common.error'));
+      expect(shown())
+        .withContext('a binding whose length never moved writes nothing, so only the select itself can be set back')
+        .toBe('2 minutes');
+      expect(select.value).withContext("the select's value, which the next open marks").toBe(120);
+      expect(analytics.trackSettingsChange)
+        .withContext('no undo_window change, for a length the account did not take')
+        .not.toHaveBeenCalled();
     });
   });
 
