@@ -44,33 +44,20 @@ export class WeeklyRecapSettingsComponent {
   readonly enabled = this.recap.enabled;
 
   async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
-    // Devices only. The nudge is always scheduled ahead of time and the web
-    // build never raises one, so asking here would spend the single prompt a
-    // browser offers on a notification that cannot arrive. Both platforms
-    // only raise it inside a user gesture and sweeps deliberately never ask,
-    // so a request that does not happen on this click never happens at all.
     const refused =
       event.checked && Capacitor.isNativePlatform() && !(await this.reminders.requestPermission());
 
     if (!(await this.persist(event.checked, event))) return;
 
-    // Said once and no more: the card still shows, on every platform, and a
-    // refusal costs the Monday notification alone.
     if (refused) {
       this.notifications.info(this.translation.t('settings.weeklyRecapNoNotifications'));
     }
 
-    // The service's own effect would sweep when the preference lands, but on
-    // its schedule rather than this one; sweeping here books the nudge — or
-    // retires it — with the click rather than five minutes later.
     void this.reminders.sweep();
   }
 
   private async persist(enabled: boolean, event: MatSlideToggleChange): Promise<boolean> {
     try {
-      // Only the touched key: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences({ enableWeeklyRecap: enabled });
       return true;
     } catch {

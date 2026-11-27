@@ -38,8 +38,6 @@ export class SecurityLogService {
         platform: Capacitor.getPlatform()
       });
     } catch (error) {
-      // An audit trail is never a precondition for signing in; a rejected or
-      // queued-offline write must not surface as a failed sign-in.
       console.error('Failed to record security event:', error);
     }
   }

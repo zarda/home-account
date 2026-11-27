@@ -18,8 +18,6 @@ export class CurrencyChoiceSessionService {
   private choice = signal<string | null>(null);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.choice.set(null);

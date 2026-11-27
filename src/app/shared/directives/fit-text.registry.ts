@@ -76,8 +76,6 @@ export class FitTextRegistry {
   markDirty(target: FitTextTarget): void {
     this.dirty.add(target);
     if (this.frame) return;
-    // Outside the zone: a resize storm must not run app-wide change
-    // detection. Nothing here touches component state, only inline styles.
     this.zone.runOutsideAngular(() => {
       this.frame = requestAnimationFrame(() => {
         this.frame = 0;
@@ -119,12 +117,6 @@ export class FitTextRegistry {
           for (const entry of entries) {
             const width = entry.contentRect.width;
             const last = this.lastWidth.get(entry.target);
-            // Width only. Watching the parent instead of the host closes the
-            // obvious feedback loop, but not the one through the other axis:
-            // shrinking a value makes the host shorter, which makes the
-            // parent shorter, which wakes this observer, which shrinks again.
-            // Height never decides whether a value fits, so a height-only
-            // change is not a reason to re-measure.
             if (last !== undefined && Math.abs(last - width) < 0.5) continue;
             this.lastWidth.set(entry.target, width);
             for (const target of this.byParent.get(entry.target) ?? []) {

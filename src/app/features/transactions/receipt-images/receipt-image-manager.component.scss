@@ -16,8 +16,6 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
 
-  // Mixed into the dialog's surface rather than into transparent, so the
-  // tint is opaque and the text is measured against it alone.
   &.at-limit {
     background: color-mix(in srgb, var(--color-error) 10%, var(--mat-sys-surface));
     color: var(--color-error-text);
@@ -45,7 +43,6 @@
   flex-direction: column;
 }
 
-// One transaction and every image it holds
 .receipt-group {
   display: flex;
   flex-direction: column;
@@ -69,7 +66,6 @@
   flex-shrink: 0;
 }
 
-// The transaction's images, one tile per image with its own actions
 .image-tiles {
   display: flex;
   flex-wrap: wrap;
@@ -91,9 +87,6 @@
   min-height: 40px;
 }
 
-// Tailwind preflight already strips a button's padding, border, background
-// and cursor, so only the inline layout survives: the thumbnail still has to
-// sit flush like the link it replaced.
 .thumbnail-link {
   flex-shrink: 0;
   line-height: 0;

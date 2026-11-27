@@ -1,12 +1,6 @@
 <nav [attr.aria-label]="landmarkLabel()">
   <mat-nav-list>
     @for (item of navItems(); track item.route) {
-      <!--
-        [activated] rather than ariaCurrentWhenActive or [attr.aria-current]:
-        MatListItem host-binds aria-current off its own activated input, and
-        that host binding wins over anything the template sets on the same
-        element (ADR 0055).
-      -->
       <a
         mat-list-item
         [routerLink]="item.route"

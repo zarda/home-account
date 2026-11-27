@@ -7,7 +7,6 @@
   />
 } @else {
   <div class="spending-analysis">
-    <!-- Summary Cards -->
     <div class="summary-cards">
       <app-stat-card
         [label]="'reports.totalIncome' | translate"
@@ -33,7 +32,6 @@
       />
     </div>
 
-    <!-- Trend Chart -->
     <mat-card class="chart-card">
       <mat-card-header>
         <div class="chart-card-heading">
@@ -67,7 +65,6 @@
       </mat-card-content>
     </mat-card>
 
-    <!-- Top Spending Categories -->
     <mat-card class="categories-card">
       <mat-card-header>
         <h2 mat-card-title>{{ 'reports.topSpendingCategories' | translate }}</h2>

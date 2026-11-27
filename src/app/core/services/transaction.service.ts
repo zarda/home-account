@@ -98,8 +98,6 @@ export interface UpdateTransactionOptions {
 export interface TransactionMutation {
   kind: 'add' | 'update' | 'delete';
   id: string;
-  // Where the affected row now lives in date order; absent for deletes and
-  // for updates that did not touch the date.
   date?: Timestamp;
   seq: number;
 }
@@ -139,7 +137,6 @@ export class TransactionService {
 
   /** Helper to update budgets after transaction changes */
   private async updateAffectedBudgets(categoryId: string): Promise<void> {
-    // Lazy import to avoid circular dependency
     const { BudgetService } = await import('./budget.service');
     const budgetService = this.injector.get(BudgetService);
     await budgetService.recalculateBudgetsForCategory(categoryId);
@@ -223,7 +220,6 @@ export class TransactionService {
     try {
       return households.map(hid => ledgerCopyPath(hid, userId, txId));
     } catch {
-      // An account id no copy can be named for: none was ever written.
       return [];
     }
   }
@@ -249,17 +245,6 @@ export class TransactionService {
   }
 
   constructor() {
-    // Root singletons survive the router navigation a sign-out performs, so
-    // the published window has to be told or the next account renders the
-    // previous account's totals until its first snapshot lands. Driven from
-    // here rather than AuthService.signOut() because this service injects
-    // AuthService — calling back the other way would close a dependency
-    // cycle — and an effect also covers a session the SDK ends itself on a
-    // device (a revoked token). On the web a sign-out from another tab or a
-    // revoked token reloads the page instead, as does every account change
-    // the page did not start (ADR 0163). Reset only on the signed-out edge:
-    // resetting on sign-in as well could race the first snapshot of a fresh
-    // load and blank it with nothing to re-emit.
     effect(() => {
       if (this.authService.userId() === null) {
         this.transactions.set([]);
@@ -327,11 +312,6 @@ export class TransactionService {
       this.transactionsOptions(filters)
     ).pipe(
       map(transactions => {
-        // Amount range and text search cannot be expressed on this Firestore
-        // query, so they are applied after fetch. No context is passed: no
-        // caller of this path searches, so category-name matching (supplied
-        // by TransactionWindowService for the transactions page) is not
-        // wired here — wire it up before routing a searchQuery through this.
         return applyClientTransactionFilters(transactions, filters);
       })
     );
@@ -455,26 +435,16 @@ export class TransactionService {
       const userId = this.authService.userId();
       if (!userId) throw new Error('User not authenticated');
 
-      // firestore.rules rejects non-positive amounts. Fail here so importers
-      // get a row they can report rather than an opaque permission error.
       if (!Number.isFinite(data.amount) || data.amount <= 0) {
         throw new Error(INVALID_AMOUNT_ERROR);
       }
 
-      // Both refusals are the same shape as the two below: a merge that cannot
-      // reach the write would be dropped in silence, and silence is what made
-      // the receipt erasure survive a spec suite. Without an id the write goes
-      // through addDocument, which has no merge to pass; with a goal link it
-      // goes through createWithGoalLink, whose set() inside runTransaction
-      // replaces the document outright — exactly the write being fixed here.
       if (options?.merge && !options.id) {
         throw new Error('A merge write needs a caller-chosen id');
       }
       if (options?.merge && data.goalId) {
         throw new Error('A merge write cannot be combined with a goal link');
       }
-      // A merge write is a restore's, and a restored row is private: a file
-      // never shares a row into a household.
       if (options?.merge && isShared(data)) {
         throw new Error('A merge write cannot carry shares');
       }
@@ -483,15 +453,9 @@ export class TransactionService {
       let exchangeRate: number;
       let amountInBaseCurrency: number;
       if (options?.snapshot) {
-        // The caller already computed this conversion — a restore's own
-        // record, or a backup door's historical rate — so it is kept rather
-        // than recomputed at today's rate.
         ({ baseCurrency, exchangeRate, amountInBaseCurrency } = options.snapshot);
       } else {
         baseCurrency = baseCurrencyOf(this.authService.currentUser());
-        // The persisted base-currency snapshot must never be computed against
-        // the not-yet-loaded default rate table (which silently maps unknown
-        // currencies to 1:1 and stores raw foreign amounts as base amounts).
         await this.currencyService.ensureRatesLoaded();
         exchangeRate = this.currencyService.getExchangeRate(data.currency, baseCurrency);
         amountInBaseCurrency = data.amount * exchangeRate;
@@ -505,7 +469,6 @@ export class TransactionService {
       );
 
       if (options?.goalSnapshot) {
-        // Refused rather than resolved by precedence, like receipts+merge below.
         if (data.goalId) {
           throw new Error('A goal snapshot cannot be combined with a goal link');
         }
@@ -515,10 +478,6 @@ export class TransactionService {
 
       let id: string;
       const receiptFiles = data.receiptFiles ?? [];
-      // A merge write is a restore's: it carries URLs, never files, and
-      // replaying it here would re-point receiptUrls at slot 0 over
-      // whatever the stale keys already held. Refuse the combination;
-      // a plain overwrite is the only write receipt files ever get.
       if (receiptFiles.length > 0 && options?.merge) {
         throw new Error('A merge write cannot be combined with receipt files');
       }
@@ -527,15 +486,9 @@ export class TransactionService {
         if (receiptFiles.length > MAX_RECEIPTS_PER_TRANSACTION) {
           throw new Error(RECEIPT_ATTACH_FAILED);
         }
-        // A new transaction always stores NEW images — enforce the tier quota
         if (!(await this.receiptQuota.canAddImages(receiptFiles.length))) {
           throw new Error(RECEIPT_IMAGE_LIMIT_ERROR);
         }
-        // The storage objects and the Firestore document share this id as
-        // their key. A caller-chosen id is as good a slot key as a
-        // generated one — the object path is the id either way — so a
-        // replayed queue row re-uploads into the same slot and writes the
-        // same document instead of duplicating it.
         id = options?.id ?? this.firestoreService.generateId(this.userTransactionsPath);
         const urls = await this.uploadReceiptBatch(userId, id, receiptFiles, 0);
         transaction.receiptUrl = urls[0];
@@ -548,11 +501,6 @@ export class TransactionService {
         }
         this.receiptQuota.noteImagesAdded(urls.length);
       } else if (options?.id) {
-        // Caller-supplied deterministic id: writing the same row twice lands
-        // on one document instead of duplicating it. Whether that write
-        // replaces or merges is the caller's to say — a restore merges so a
-        // live row keeps what the file could not carry, while a replayed
-        // queue row wants the plain overwrite.
         id = options.id;
         if (data.goalId) {
           await this.createWithGoalLink(id, transaction, data.goalId);
@@ -560,14 +508,9 @@ export class TransactionService {
           await this.writeNewRow(id, transaction, options.merge ?? false);
         }
       } else if (data.goalId) {
-        // A linked create commits row and counter together, which needs a
-        // ref before the write — so the id is pre-generated like the
-        // receipts branch's rather than taken from addDocument.
         id = this.firestoreService.generateId(this.userTransactionsPath);
         await this.createWithGoalLink(id, transaction, data.goalId);
       } else if (isShared(transaction)) {
-        // addDocument names the id only once the server answers, and the
-        // row's copies are keyed by it as soon as the row is written.
         id = this.firestoreService.generateId(this.userTransactionsPath);
         await this.writeNewRow(id, transaction);
       } else {
@@ -577,7 +520,6 @@ export class TransactionService {
         );
       }
 
-      // Update affected budgets if this is an expense
       if (data.type === 'expense' && !options?.skipBudgetRecalc) {
         await this.updateAffectedBudgets(data.categoryId);
       }
@@ -617,7 +559,6 @@ export class TransactionService {
       createdAt,
       updatedAt: this.firestoreService.getTimestamp(),
       isRecurring: data.isRecurring ?? false,
-      // Only include optional fields if they have values (Firestore rejects undefined)
       ...(data.note ? { note: data.note } : {}),
       ...(data.tags?.length ? { tags: data.tags } : {}),
       ...(data.recurringId ? { recurringId: data.recurringId } : {}),
@@ -652,8 +593,6 @@ export class TransactionService {
     transaction: Omit<Transaction, 'id'>,
     goalId: string
   ): Promise<void> {
-    // Same guard as the base-currency snapshot: never against the unloaded
-    // 1:1 fallback table.
     await this.currencyService.ensureRatesLoaded();
     const rowRef = this.firestoreService.getDocRef(`${this.userTransactionsPath}/${id}`);
     const goalRef = this.firestoreService.getDocRef(`${this.userGoalsPath}/${goalId}`);
@@ -705,23 +644,16 @@ export class TransactionService {
       const userId = this.authService.userId();
       if (!userId) throw new Error('User not authenticated');
 
-      // A contribution is a whole-purchase notion; the form hides the goal
-      // field for a split, so reaching this is a caller bug, not user input.
       if (data.goalId) throw new Error(SPLIT_REFUSED);
 
       const remainder = splitRemainder(data.amount, parts, data.currency);
       if (remainder === null) throw new Error(SPLIT_REFUSED);
 
       const baseCurrency = baseCurrencyOf(this.authService.currentUser());
-      // Same guard as the plain add: never against the not-yet-loaded 1:1
-      // fallback table.
       await this.currencyService.ensureRatesLoaded();
       const exchangeRate = this.currencyService.getExchangeRate(data.currency, baseCurrency);
       const createdAt = this.firestoreService.getTimestamp();
 
-      // Every id up front: the first keys the receipts and names the group,
-      // and a transaction with pre-generated ids needs no read to place its
-      // sibling writes (the recurring claim's own pattern).
       const firstId = this.firestoreService.generateId(this.userTransactionsPath);
       const partIds = parts.map(() => this.firestoreService.generateId(this.userTransactionsPath));
 
@@ -751,9 +683,6 @@ export class TransactionService {
           : {})
       };
       const partRows: Omit<Transaction, 'id'>[] = parts.map(part => {
-        // splitRemainder already rounded this figure when it subtracted the
-        // part from the total; writing the raw part.amount here would leave
-        // the group summing to more (or less) than the purchase it split.
         const amount = roundToMinorUnit(part.amount, data.currency);
         return {
           ...this.composeRow(
@@ -764,8 +693,6 @@ export class TransactionService {
               categoryId: part.categoryId,
               note: undefined,
               recurringId: undefined,
-              // A part is a brand-new manual row, never itself the posting of
-              // a rule — true regardless of what the purchase being split was.
               isRecurring: false
             },
             conversion(amount),
@@ -788,10 +715,6 @@ export class TransactionService {
           });
         });
       } catch (error) {
-        // uploadReceiptBatch's own rollback only covers a failure during the
-        // upload itself; this covers the window after it succeeded but
-        // before the row that references it ever committed, so the objects
-        // it left behind would otherwise outlive every row that names them.
         if (uploadedUrls.length > 0) {
           await this.storageService.deleteReceiptSlots(
             userId,
@@ -803,9 +726,6 @@ export class TransactionService {
       }
       this.followAll(ledger, changes);
 
-      // The rows and their receipt objects are already committed at this
-      // point, so the quota must learn of them regardless of what the
-      // budget recompute below does — matching addTransaction's own order.
       if (uploadedUrls.length > 0) {
         this.receiptQuota.noteImagesAdded(uploadedUrls.length);
       }
@@ -846,15 +766,10 @@ export class TransactionService {
       if (!userId) throw new Error('User not authenticated');
 
       const rowRef = this.firestoreService.getDocRef(`${this.userTransactionsPath}/${id}`);
-      // Pre-generated, like the recurring claim and addSplitTransaction:
-      // the callback itself must do no id-bearing side effect, since a
-      // contended commit replays it.
       const partIds = parts.map(() => this.firestoreService.generateId(this.userTransactionsPath));
       const createdAt = this.firestoreService.getTimestamp();
 
       let row!: Transaction;
-      // Known only from the transaction's own read: the rows are journaled
-      // inside it, before its commit, and followed once it lands.
       let ledger: LedgerShareService | null = null;
       let changes: LedgerRowChange[] = [];
 
@@ -863,8 +778,6 @@ export class TransactionService {
         if (!snapshot.exists()) throw new Error('Transaction not found');
         row = snapshot.data() as Transaction;
 
-        // A contribution is a whole-purchase notion; N counter moves on one
-        // goal is the contention stageGoalTransition exists to avoid.
         if (row.goalId) throw new Error(SPLIT_REFUSED);
 
         const remainder = splitRemainder(row.amount, parts, row.currency);
@@ -876,22 +789,14 @@ export class TransactionService {
           amount: remainder,
           amountInBaseCurrency: remainder * row.exchangeRate,
           updatedAt: this.firestoreService.getTimestamp(),
-          // Only stamped the first time this row is split — a row already
-          // in a group keeps it, so the field alone still says "which
-          // group", never a second one layered on top.
           ...(row.splitGroupId ? {} : { splitGroupId: id })
         };
         tx.update(rowRef, shrunk);
         changes = [[id, row, { ...row, ...shrunk }]];
 
-        // A row written before base-currency stamping carries no base of its
-        // own; the account's current base is the only value available for
-        // its part.
         const baseCurrency = row.baseCurrency ?? baseCurrencyOf(this.authService.currentUser());
         partIds.forEach((partId, i) => {
           const part = parts[i];
-          // Same rounding splitRemainder already applied when it subtracted
-          // this part from the row's amount, so the group still sums to it.
           const amount = roundToMinorUnit(part.amount, row.currency);
           const partData: CreateTransactionDTO = {
             type: row.type,
@@ -905,7 +810,6 @@ export class TransactionService {
             ...(row.tags?.length ? { tags: row.tags } : {}),
             ...(row.location ? { location: row.location } : {}),
             ...(row.period ? { period: row.period } : {}),
-            // A part is shared wherever the purchase it came from is.
             ...(isShared(row) ? { sharedWith: row.sharedWith } : {})
           };
           const partRow = this.composeRow(
@@ -967,16 +871,10 @@ export class TransactionService {
   }> {
     const none = { linkFields: {}, goalWrites: [] };
     const oldGoalId = row.goalId;
-    // A PRESENCE test, deliberately: it separates "clear the link" (key
-    // present, value undefined) from "the caller did not mention it" (key
-    // absent), which a truthiness test would collapse into an unlink. Not the
-    // same question as the `linkInvolved` gate in updateTransaction, which
-    // tests the value.
     const newGoalId = 'goalId' in data ? data.goalId : oldGoalId;
     if (!oldGoalId && !newGoalId) return none;
 
     const oldGoalAmount = row.goalAmount ?? 0;
-    // What the row will hold after this update, whichever side supplies it.
     const amount = updateData.amount ?? row.amount;
     const currency = updateData.currency ?? row.currency;
     const clearedLink = { goalId: deleteField(), goalAmount: deleteField() };
@@ -990,7 +888,6 @@ export class TransactionService {
       }
     });
 
-    // Unlink: back the stored figure out and clear the pair.
     if (oldGoalId && !newGoalId) {
       const goalRef = goalRefOf(oldGoalId);
       const snapshot = await tx.get(goalRef);
@@ -1002,13 +899,10 @@ export class TransactionService {
       };
     }
 
-    // Link kept (active or not — leaving needs no gate, only arriving does).
     if (oldGoalId && oldGoalId === newGoalId) {
       const goalRef = goalRefOf(oldGoalId);
       const snapshot = await tx.get(goalRef);
       if (!snapshot.exists()) {
-        // A deleteGoal sweep raced this edit: finish the sweep's work
-        // rather than resurrect a link to nothing.
         return { linkFields: clearedLink, goalWrites: [] };
       }
       if (!moneyTouched) return none;
@@ -1025,7 +919,6 @@ export class TransactionService {
       };
     }
 
-    // New link, possibly a switch: the target must exist and be active.
     const newRef = goalRefOf(newGoalId as string);
     const newSnapshot = await tx.get(newRef);
     if (!newSnapshot.exists()) throw new Error(GOAL_LINK_INVALID);
@@ -1082,7 +975,6 @@ export class TransactionService {
       for (const write of staged.goalWrites) {
         tx.update(write.ref, write.data);
       }
-      // Journaled from the transaction's own read, before its commit.
       changes = [[id, row, { ...row, ...updateData }]];
       ledger = await this.journalShared(changes);
     });
@@ -1103,13 +995,10 @@ export class TransactionService {
     this.isLoading.set(true);
 
     try {
-      // An edit sent from a stale read would undo a share or an unshare made
-      // since; LedgerShareService's share and unshare change them alone.
       if (data.sharedWith !== undefined) {
         throw new Error('An edit cannot carry shares: share and unshare change them');
       }
 
-      // Get the current transaction to track category changes
       const currentTransaction = await this.firestoreService.getDocument<Transaction>(
         `${this.userTransactionsPath}/${id}`
       );
@@ -1121,10 +1010,6 @@ export class TransactionService {
       if (data.description !== undefined) updateData.description = data.description;
       if (data.note !== undefined) updateData.note = data.note;
       if (data.tags !== undefined) updateData.tags = data.tags;
-      // Distinguish "not part of this update" (key absent — e.g. the
-      // note-only update conversion issues) from "cleared" (key present,
-      // value undefined): a cleared location or budget period is removed from
-      // the document rather than left at its old value.
       if ('location' in data) {
         updateData.location = data.location
           ?? (deleteField() as unknown as Transaction['location']);
@@ -1138,22 +1023,15 @@ export class TransactionService {
         updateData.date = this.firestoreService.dateToTimestamp(data.date);
       }
 
-      // Whether this edit moved the money, measured against the STORED row
-      // rather than against which keys the caller supplied. The transaction
-      // form sends amount and currency on every edit, so a key-presence test
-      // re-snapshots at today's rate under a description edit — rewriting the
-      // row's base-currency value and every total that reads it.
       const moneyTouched = !!currentTransaction && (
         (data.amount !== undefined && data.amount !== currentTransaction.amount) ||
         (data.currency !== undefined && data.currency !== currentTransaction.currency)
       );
 
-      // Recalculate amount in base currency if amount or currency changed
       if (moneyTouched && currentTransaction) {
         const amount = data.amount ?? currentTransaction.amount;
         const currency = data.currency ?? currentTransaction.currency;
         const baseCurrency = baseCurrencyOf(this.authService.currentUser());
-        // Same guard as addTransaction: never snapshot against unloaded rates.
         await this.currencyService.ensureRatesLoaded();
         const exchangeRate = this.currencyService.getExchangeRate(currency, baseCurrency);
 
@@ -1164,29 +1042,17 @@ export class TransactionService {
         updateData.baseCurrency = baseCurrency;
       }
 
-      // Whether this update can move a goal counter: it names a link (set or
-      // switch), or the row already carries one — which covers clearing it
-      // too, since there is nothing to clear otherwise. A test on the VALUE,
-      // not the key: the transaction form installs `goalId` on every edit, so
-      // a presence test sends every unlinked edit down the transactional path
-      // and off the offline-capable one. Not to be confused with the presence
-      // test in stageGoalTransition, which answers a different question.
-      // Conversions must never run against the unloaded 1:1 fallback table.
       const linkInvolved = !!data.goalId || !!currentTransaction?.goalId;
       if (linkInvolved) {
         await this.currencyService.ensureRatesLoaded();
       }
 
-      // Append newly provided receipt images after the existing ones.
-      // Replacing an image is remove-then-attach; an update never overwrites
-      // a stored object another writer still references.
       const appendUserId = data.receiptFiles?.length ? this.authService.userId() : null;
       if (data.receiptFiles?.length && appendUserId) {
         const total = receiptImageCount(currentTransaction) + data.receiptFiles.length;
         if (total > MAX_RECEIPTS_PER_TRANSACTION) {
           throw new Error(RECEIPT_ATTACH_FAILED);
         }
-        // Appended images are always new — enforce the tier quota
         if (!(await this.receiptQuota.canAddImages(data.receiptFiles.length))) {
           throw new Error(RECEIPT_IMAGE_LIMIT_ERROR);
         }
@@ -1200,16 +1066,12 @@ export class TransactionService {
           data,
           moneyTouched
         );
-        // After the commit, not before: a placement retry or abort must not
-        // bump the local quota count for images that never landed.
         this.receiptQuota.noteImagesAdded(appended);
         options.onIssued?.();
       } else if (linkInvolved) {
         await this.updateWithGoalSync(id, data, updateData, moneyTouched);
         options.onIssued?.();
       } else {
-        // Issued, followed, then awaited, with the sharing code at hand first
-        // (sharingOrNull).
         const shared = currentTransaction && isShared(currentTransaction) ? currentTransaction : null;
         const ledger = shared ? await this.sharingOrNull() : null;
         const write = this.firestoreService.updateDocument(
@@ -1217,27 +1079,21 @@ export class TransactionService {
           updateData
         );
         if (shared) ledger?.follow(id, shared, { ...shared, ...updateData });
-        // In the step that issued the write, so nothing a caller queues from
-        // here can land ahead of the edit or its copies.
         options.onIssued?.();
         await write;
       }
 
-      // Update affected budgets for expense transactions
       if (currentTransaction) {
         const wasExpense = currentTransaction.type === 'expense';
         const isExpense = (data.type ?? currentTransaction.type) === 'expense';
         const oldCategoryId = currentTransaction.categoryId;
         const newCategoryId = data.categoryId ?? oldCategoryId;
 
-        // If category changed or amount/type changed, recalculate affected budgets
         if (wasExpense || isExpense) {
           if (oldCategoryId !== newCategoryId) {
-            // Category changed - update both old and new
             await this.updateAffectedBudgets(oldCategoryId);
             await this.updateAffectedBudgets(newCategoryId);
           } else if (wasExpense || isExpense) {
-            // Same category but amount or type might have changed
             await this.updateAffectedBudgets(oldCategoryId);
           }
         }
@@ -1276,10 +1132,6 @@ export class TransactionService {
         .map((result, i) => (result.status === 'fulfilled' ? firstSlot + i : -1))
         .filter(slot => slot >= 0);
       await this.storageService.deleteReceiptSlots(userId, transactionId, landed);
-      // The sentinel is the contract every caller matches on; the cause is the
-      // diagnosis. Replacing one with the other is why a photo that was simply
-      // too large reached the user as "could not be saved", and took a code
-      // read to explain (#334).
       const cause = (failure as PromiseRejectedResult).reason;
       console.error('[Transactions] Receipt upload failed:', cause);
       throw new Error(RECEIPT_ATTACH_FAILED, { cause });
@@ -1319,8 +1171,6 @@ export class TransactionService {
       return { receiptUrl: deleteField(), receiptUrls: deleteField(), receiptCount: 0 };
     }
     return {
-      // The pointer follows the first live image so the quota query and
-      // single-image read sites keep resolving.
       receiptUrl: truncated.find(url => !!url),
       receiptUrls: truncated,
       receiptCount: remaining
@@ -1375,22 +1225,15 @@ export class TransactionService {
 
           const row = snapshot.data() as Transaction;
           const slots = this.receiptSlotsOf(row);
-          // A live entry at one of our indices means a rival append won them.
           if (uploadedSlots.some(slot => !!slots[slot])) return 'collision';
 
           const liveCount = slots.filter(url => !!url).length;
           if (liveCount + urls.length > MAX_RECEIPTS_PER_TRANSACTION) return 'over_cap';
 
-          // Goal reads must land here, after the row read and before the
-          // first write (Firestore orders all of a transaction's reads
-          // ahead of its writes).
           const staged = await this.stageGoalTransition(
             tx, row, data, updateData, moneyTouched
           );
 
-          // Pad up to our first index with tombstones — a racing removal may
-          // have truncated the array underneath the upload — so that
-          // index == storage slot keeps holding.
           while (slots.length < firstSlot) slots.push('');
           urls.forEach((url, i) => {
             slots[firstSlot + i] = url;
@@ -1405,15 +1248,11 @@ export class TransactionService {
           for (const write of staged.goalWrites) {
             tx.update(write.ref, write.data);
           }
-          // Journaled from the transaction's own read, before its commit.
           changes = [[id, row, { ...row, ...updateData }]];
           ledger = await this.journalShared(changes);
           return 'committed';
         });
       } catch (error) {
-        // A link error (dead or inactive goal) aborts the attach whole.
-        // Nothing committed references the uploads, so sweep them like any
-        // other failed attempt before letting the error surface.
         await this.sweepUncommittedSlots(path, userId, id, uploadedSlots);
         throw error;
       }
@@ -1473,14 +1312,6 @@ export class TransactionService {
     if (!transaction) return;
     if (!this.receiptSlotsOf(transaction)[slot]) return;
 
-    // Storage before Firestore, deliberately: the truncation invariant ("a
-    // truncated slot is safe to append into because its object is confirmed
-    // gone") only holds if the object is deleted before the array commits.
-    // Committing first would let this delete land after a racing append
-    // reused the slot, silently destroying the appender's object. The
-    // residual the other way — this delete lands, then the commit fails —
-    // leaves a visibly broken image that retrying the removal heals, since
-    // deleteReceipt treats object-not-found as success. See ADR 0007.
     await this.storageService.deleteReceipt(userId, id, slot);
 
     const docRef = this.firestoreService.getDocRef(path);
@@ -1488,9 +1319,6 @@ export class TransactionService {
       const snapshot = await tx.get(docRef);
       if (!snapshot.exists()) return false;
 
-      // Tombstone against the transaction's fresh read, never the earlier
-      // one: a rival's tombstone or truncation must not be resurrected by a
-      // stale copy of the array.
       const slots = this.receiptSlotsOf(snapshot.data() as Transaction);
       if (!slots[slot]) return false;
 
@@ -1502,8 +1330,6 @@ export class TransactionService {
       return true;
     });
 
-    // Only a commit that actually tombstoned the slot frees a quota slot — a
-    // rival that emptied it first already took the decrement.
     if (removed) this.receiptQuota.noteImagesRemoved(1);
   }
 
@@ -1525,14 +1351,6 @@ export class TransactionService {
     const count = receiptImageCount(transaction);
     if (!transaction || count === 0) return;
 
-    // "Remove what existed when clicked": the sweep asks only for the slots
-    // that held an image at read time (an emptied slot's object went with its
-    // image), and the tombstones below cover those slots alone. Another
-    // device can append past the span seen here or, once its removal has
-    // truncated trailing tombstones, into a slot that was empty here; either
-    // way that image is neither swept nor tombstoned, so it survives the
-    // clear together with its object. Storage before Firestore for the same
-    // reason as removeReceiptAt.
     const sweptSlots = receiptImageSlots(transaction).map(image => image.slot);
     await this.storageService.deleteReceiptSlots(userId, id, sweptSlots);
 
@@ -1541,7 +1359,6 @@ export class TransactionService {
       const snapshot = await tx.get(docRef);
       if (!snapshot.exists()) return 0;
 
-      // Only the slots swept: each lies inside the span read above.
       const slots = this.receiptSlotsOf(snapshot.data() as Transaction);
       let tombstoned = 0;
       for (const slot of sweptSlots) {
@@ -1559,8 +1376,6 @@ export class TransactionService {
       return tombstoned;
     });
 
-    // The delta is what the commit actually tombstoned, not the count seen
-    // at read time — a rival removal may have taken some slots first.
     if (removed > 0) this.receiptQuota.noteImagesRemoved(removed);
   }
 
@@ -1573,18 +1388,12 @@ export class TransactionService {
     this.isLoading.set(true);
 
     try {
-      // Get the transaction before deleting to know which budget to update
       const transaction = await this.firestoreService.getDocument<Transaction>(
         `${this.userTransactionsPath}/${id}`
       );
       const copies = await this.copyPathsOf(id);
 
       if (transaction?.goalId) {
-        // A linked row's delete and its counter back-out commit together.
-        // The tx's own read decides what to back out, so the figure is the
-        // one actually stored; a goal already gone never blocks the delete.
-        // Unlinked deletes keep the plain (offline-capable) path below —
-        // a transaction requires the network, as every link write does.
         const rowRef = this.firestoreService.getDocRef(`${this.userTransactionsPath}/${id}`);
         await this.firestoreService.runTransaction(async tx => {
           const snapshot = await tx.get(rowRef);
@@ -1616,8 +1425,6 @@ export class TransactionService {
           if (goalWrite) tx.update(goalWrite.ref, goalWrite.data);
         });
       } else if (copies.length > 0) {
-        // One commit, so the row never outlives a copy or the other way
-        // round; no rule refuses it, so it works offline as a plain delete does.
         await this.firestoreService.commitBatch([
           ...copies.map(path => ({ op: 'delete' as const, path })),
           { op: 'delete', path: `${this.userTransactionsPath}/${id}` }
@@ -1628,10 +1435,6 @@ export class TransactionService {
         );
       }
 
-      // Remove the stored receipt objects to avoid orphaned files. The sweep
-      // asks only for the slots that still hold an image (a tombstoned
-      // removal's object is already gone) and never rejects, so the document
-      // delete wins either way.
       const imageCount = receiptImageCount(transaction);
       if (transaction && imageCount > 0) {
         const userId = this.authService.userId();
@@ -1642,12 +1445,9 @@ export class TransactionService {
             receiptImageSlots(transaction).map(image => image.slot)
           );
         }
-        // The document is gone either way, so the images no longer count
-        // against the quota
         this.receiptQuota.noteImagesRemoved(imageCount);
       }
 
-      // Update affected budget if this was an expense
       if (transaction?.type === 'expense') {
         await this.updateAffectedBudgets(transaction.categoryId);
       }
@@ -1737,9 +1537,6 @@ export class TransactionService {
         deleted++;
         lastId = transaction.id;
 
-        // Remove any stored receipts to avoid orphaned files, asking only for
-        // the slots that still hold an image. Best-effort: the slot sweep
-        // never rejects.
         if (userId && receiptImageCount(transaction) > 0) {
           await this.storageService.deleteReceiptSlots(
             userId,
@@ -1749,9 +1546,6 @@ export class TransactionService {
         }
       }
 
-      // Every link died with the wipe, so every counter must read zero —
-      // else the goals would keep reporting progress from rows that no
-      // longer exist.
       const goals = await this.firestoreService.getCollection<Goal>(this.userGoalsPath);
       for (const goal of goals) {
         if ((goal.linkedAmount ?? 0) !== 0) {
@@ -1763,10 +1557,7 @@ export class TransactionService {
       }
 
       this.transactions.set([]);
-      // Everything is gone — force a quota recount on next check
       this.receiptQuota.invalidateCount();
-      // One mutation for the whole wipe. Consumers refresh their window per
-      // emission, so emitting per row would trigger a refresh per row.
       if (deleted > 0) {
         this.noteMutation('delete', lastId);
       }

@@ -4,19 +4,6 @@ import { roundMoney } from './transaction-aggregation.utils';
 import { DateWindow, budgetPeriodWindow, endOfDay, toDate } from './transaction-date.utils';
 
 /**
- * The figures a household's own budgets and goals show, folded each time the
- * page reads them from what the household holds: the copies its members
- * shared and the contributions they recorded. Nothing a plan counts is
- * stored, so no figure can fall behind the copies it was taken from.
- *
- * A private row has no copy, so no figure here can count one: the plans
- * read copies alone.
- *
- * Windows are judged in the viewer's own time zone, from the budget's start
- * date as budgetPeriodWindow reads it for a personal budget.
- */
-
-/**
  * Converts an amount between two currencies at today's rate, as
  * CurrencyService.convert does. Asked only for an amount in a currency other
  * than the plan's.

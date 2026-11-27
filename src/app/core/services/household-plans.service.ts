@@ -284,7 +284,6 @@ export class HouseholdPlansService {
       .map(goal => {
         const feed = contributionFeeds.get(goal.id) ?? UNHEARD;
         const contributions = (feed.docs ?? []).filter(contribution => members.has(contribution.memberUid));
-        // Contributions are in the goal's currency: only a linked copy converts.
         const progress = goalProgress(goal, linked, contributions, this.convert);
         return {
           goal,
@@ -323,9 +322,6 @@ export class HouseholdPlansService {
       this.destroyed = true;
       this.closeAll();
     });
-    // What a goal deleted while the connection dropped left of its
-    // contributions is removed once the device is back online; a wait on
-    // the connection ends once it is lost.
     effect(() => {
       if (this.pwa.isOnline()) untracked(() => void this.resumeSweeps());
       else untracked(() => this.wentOffline.next());
@@ -334,8 +330,6 @@ export class HouseholdPlansService {
 
   /** The household whose plans are read and written; null reads nothing. Another household or generation is read afresh. */
   setHousehold(household: LedgerHousehold | null): void {
-    // Untracked: the page calls this from an effect, and a listener can
-    // answer synchronously inside it.
     untracked(() => {
       if (this.destroyed) return;
       const next = household && { id: household.id, ownerId: household.ownerId, createdAt: household.createdAt };
@@ -357,8 +351,6 @@ export class HouseholdPlansService {
     });
   }
 
-  // ---- writes ----
-
   /**
    * An id for one create, made before its first attempt. Given to every
    * attempt at that create (each save of one dialog), it lets an attempt
@@ -367,7 +359,6 @@ export class HouseholdPlansService {
    * given no id makes its own, which serves that one call alone.
    */
   newId(): string {
-    // Firestore draws an id alike for every collection.
     return this.firestore.generateId('households');
   }
 
@@ -508,7 +499,6 @@ export class HouseholdPlansService {
         date: Timestamp.fromDate(date),
         createdAt: serverTimestamp()
       };
-      // No stamp: a contribution is never changed, and holds no updatedAt.
       await this.create<HouseholdContribution>(path, data, false, stored =>
         stored.memberUid === uid && sameStamp(stored.gen, household.createdAt))
         .catch(async (error: unknown) => { throw await this.whyRefused(error, goalPath); });
@@ -572,8 +562,6 @@ export class HouseholdPlansService {
     });
   }
 
-  // ---- listeners ----
-
   /** (Re)opens the budgets' and goals' listeners for the household, dropping what the last ones said. */
   private listen(): void {
     this.closeAll();
@@ -623,7 +611,6 @@ export class HouseholdPlansService {
     if (!household || this.destroyed) return;
     const ids = [...new Set((this.goalFeed().docs ?? []).map(goal => goal.id))].sort(compareIds);
 
-    // A goal's feed outlives a listener that failed as it opened, so both are looked through.
     const followed = new Set([...this.contributionListeners.keys(), ...this.contributionFeeds().keys()]);
     for (const goalId of followed) {
       if (ids.includes(goalId)) continue;
@@ -696,8 +683,6 @@ export class HouseholdPlansService {
     this.contributionListeners.clear();
     this.closeLinks();
   }
-
-  // ---- write helpers ----
 
   /** The signed-in account and the household written to; neither is a condition a member meets by acting. */
   private writer(): { household: LedgerHousehold; uid: string } {
@@ -803,8 +788,6 @@ export class HouseholdPlansService {
   private refuseUnlessMaker(maker: unknown, household: LedgerHousehold, uid: string, message: string): void {
     if (maker !== uid && household.ownerId !== uid) throw new HouseholdError(message);
   }
-
-  // ---- a deleted goal's contributions ----
 
   /**
    * A goal's contributions of this generation, as the server holds them: a

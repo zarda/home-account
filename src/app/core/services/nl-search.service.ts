@@ -70,20 +70,9 @@ export class NlSearchService {
     try {
       const catalog = await this.categoryCatalog();
       const context = await this.buildContext(catalog);
-      // Counted only once the provider request is about to be made: after the
-      // availability guard, since offline or without a key this falls back to
-      // a purely local keyword search, and after the catalog reads, since one
-      // that fails falls back the same way before the model is asked.
-      // Counting either as AI usage would overstate exactly the cost this
-      // event exists to weigh.
       this.analytics.trackAiAssistUsed({ feature: 'search' });
       const intent = await this.cloudLLMProvider.interpretSearchQuery(trimmed, context);
       if (intent.kind === 'filter') {
-        // Recorded for the same reason an aggregate is: the model call has
-        // already been paid for, and reopening the record replays the scope
-        // without paying it again. Fire-and-forget, as below — but caught:
-        // a rejected history write would otherwise reach the global handler
-        // and toast over a result that already rendered.
         void this.answerHistory
           .recordFilter(trimmed, intent.filters)
           .catch(error =>
@@ -92,8 +81,6 @@ export class NlSearchService {
         return { kind: 'filter', filters: intent.filters };
       }
       const answer = await this.computeAggregate(intent, catalog);
-      // Fire-and-forget, like recordRecent: a history write must never delay
-      // or fail the answer the user is waiting on.
       void this.answerHistory.recordAnswer(trimmed, intent, answer);
       return { kind: 'answer', answer };
     } catch (error) {
@@ -152,7 +139,6 @@ export class NlSearchService {
       baseCurrency: this.baseCurrency(),
       categories: categories.map(c => ({
         id: c.id,
-        // Children carry their parent for context: "Food / Groceries".
         name: c.parentId ? `${nameOf(c.parentId)} / ${this.translationService.t(c.name)}` : this.translationService.t(c.name),
         type: c.type,
       })),
@@ -204,8 +190,6 @@ export class NlSearchService {
         name: budget.name,
         categoryId: budget.categoryId,
         period: budget.period,
-        // The date its period counts from, which is what budgetPeriodWindow
-        // anchors on when the sanitizer resolves the current window.
         anchor: dayKey(budget.startDate.toDate()),
       }));
   }
@@ -217,10 +201,6 @@ export class NlSearchService {
     const baseCurrency = this.baseCurrency();
     const scope = this.resolveScope(intent.filters);
 
-    // Enumerated, not taken from the live listener's first emission: this
-    // answer is persisted (recordAnswer on a live search, refreshAnswer on a
-    // Refresh), and a cache-served emission is whatever windows the session
-    // happened to browse. See docs/one-shot-reads.md.
     const fetched = await this.transactionService.getTransactionsInRangeOnce(
       scope.startDate!, scope.endDate!
     );
@@ -267,9 +247,6 @@ export class NlSearchService {
           const groupId = this.rollUpToParent(t.categoryId, catalog);
           totals.set(groupId, (totals.get(groupId) ?? 0) + toBase(t));
         }
-        // Rounded to cents before the sort, and ordered as the shared category
-        // folds are: a tie, including one split only by float noise, falls to
-        // the id rather than to row arrival.
         answer.groups = [...totals.entries()]
           .map(([categoryId, total]) => ({ categoryId, total: roundMoney(total) }))
           .sort(compareCategoryTotals)
@@ -329,11 +306,6 @@ export class NlSearchService {
       result = result.filter(t => t.goalId === scope.goalId);
     }
 
-    // Amount bounds compare in base currency: the model was told the base
-    // currency, and every figure computed from the matches uses toBase, so
-    // a raw-native comparison would count a ¥5,000 lunch as "over $100"
-    // while dropping a €95 dinner. Only text search keeps the list-search
-    // semantics.
     const min = scope.minAmount;
     if (min !== undefined) {
       result = result.filter(t => toBase(t) >= min);

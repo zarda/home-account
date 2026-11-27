@@ -358,7 +358,6 @@ export function armLedgerSweep(
 function scheduleLedgerSweep(hooks: LedgerSweepHooks, uid: string, reason: 'start' | 'reconnect'): void {
   hooks.whenIdle(() => {
     try {
-      // The account or the connection may have changed while the task waited.
       if (hooks.userId() !== uid || !hooks.isOnline()) return;
       hooks.load()
         .then(sweeper => sweeper.reconcileAll(reason))
@@ -528,14 +527,6 @@ export function armNotificationTaps(
   }
 }
 
-/**
- * Locale data for the two non-English languages. Angular ships only `en` in
- * the bundle; without these, anything reading LOCALE_ID for `ja` or
- * `zh-Hant` throws "Missing locale data" at runtime rather than degrading.
- *
- * Registered at module scope so it has happened before the first injector is
- * built and before LOCALE_ID's factory can be asked for a value.
- */
 registerLocaleData(localeJa);
 registerLocaleData(localeZhHant);
 
@@ -575,87 +566,47 @@ export function appLocaleIdFactory(
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    // Reports errors nothing else caught (unhandled rejections, template
-    // throws) instead of losing them; see GlobalErrorHandler.
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideAppDatepicker(),
     provideHttpClient(),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
-    // Each factory is wrapped rather than passed: a provider factory is
-    // handed the injector, which would land in the first defaulted parameter.
     provideAuth(() => appAuthFactory()),
     provideFirestore(() => appFirestoreFactory()),
     provideStorage(() => appStorageFactory()),
-    // Remote-tunable app parameters (e.g. receipt image limits). Fetch
-    // policy, in-app defaults, and typed accessors live in
-    // RemoteConfigService — see docs/remote-config.md. The emulators build
-    // gets no token and keeps the defaults (provideAppRemoteConfig).
     provideAppRemoteConfig(),
-    // Usage statistics, opt-in and lazy: the Analytics token is not resolved —
-    // no gtag, no cookie, no request — until AnalyticsService reads the
-    // account's stored preference and finds it switched on. See
-    // docs/analytics.md.
     provideAppAnalytics(),
     provideAppCharts(),
     provideAppDialogs(),
     { provide: LOCALE_ID, useFactory: appLocaleIdFactory },
-    // Everything in Material and the CDK asks for Directionality; handing them
-    // the app's own instance is what lets a locale switch reach components
-    // that were already built (see AppDirectionality).
     { provide: Directionality, useExisting: AppDirectionality },
     provideAppInitializer(() => inject(TranslationService).init()),
     provideAppInitializer(() => {
-      // Initialize theme service (will apply saved theme once user preferences load)
       inject(ThemeService);
     }),
     provideAppInitializer(() => {
-      // Construct the accessibility service so the font-scale variable and
-      // high-contrast/reduced-motion classes are on the document root before
-      // first paint (will apply saved preferences once user data loads).
       inject(AccessibilityService);
     }),
     provideAppInitializer(() => {
-      // Attach the offline-queue processing listeners at startup so queued
-      // images/transactions are handled as soon as connectivity returns.
       inject(OfflineQueueProcessorService);
     }),
     provideAppInitializer(() => {
-      // Register the share-target worker (web) or the App Group watcher
-      // (iOS) so files shared from other apps reach the import wizard.
       void inject(ShareIntakeService).init();
     }),
     provideAppInitializer(() => {
-      // Construct the lock service before the first guarded navigation so a
-      // cold start cannot slip past the lock while it is still initializing.
       inject(AppLockService).init();
     }),
     provideAppInitializer(() => {
-      // Construct the reminder service at startup so the app-open sweep and
-      // the visibilitychange handler exist without a page having to reach
-      // them. It stays inert — no listener, no notification — until an
-      // account whose preference is switched on has loaded.
       inject(ReminderService);
     }),
     provideAppInitializer(() => {
-      // Construct the widget snapshot service at startup so the lock and
-      // sign-out writes exist without a page having to reach them. It stays
-      // inert on the web, where the plugin token is null and nothing is
-      // composed or written.
       inject(WidgetSnapshotService);
     }),
     provideAppInitializer(() => {
-      // Construct the service at startup so screen views follow the stored
-      // preference even on a session where no feature code tags anything.
-      // Nothing else injects it, and a cold start deep-linked to a page that
-      // happens not to reach it would otherwise report nothing at all.
-      // Construction alone contacts nothing.
       inject(AnalyticsService);
     }),
     provideAppInitializer(() => {
-      // Repairs household copies a follow-up left behind, from an idle task
-      // that loads the service only then (armLedgerSweep).
       armLedgerSweep();
     }),
     provideAppInitializer(() => armPendingDeleteResume()),

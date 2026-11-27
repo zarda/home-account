@@ -112,8 +112,6 @@ export class SpendingChartComponent {
   onChartClick(event: { active?: object[] }): void {
     const active = event.active?.[0] as { index?: number } | undefined;
     if (active?.index === undefined) return;
-    // chartData() is built from this same topCategories() computed, so the
-    // positional index is the category — keep them derived from one source.
     const categoryId = this.topCategories()[active.index]?.categoryId;
     if (categoryId) this.categoryActivated.emit(categoryId);
   }
@@ -134,7 +132,6 @@ export class SpendingChartComponent {
     const action = this.translationService.t('dashboard.viewCategoryTransactions', {
       category: this.getCategoryName(item.categoryId),
     });
-    // Same rounding as the visible percentage, so the two never disagree.
     const share = this.getPercentage(item.total).toFixed(0);
     return `${action}, ${this.formatAmount(item.total)}, ${share}%`;
   }

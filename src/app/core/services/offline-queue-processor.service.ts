@@ -76,22 +76,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
    */
   private async processQueuedImage(id: string): Promise<void> {
     try {
-      // The one read of the entry. Its owner, its photo and the seed its rows
-      // are named from all come off this record, so they cannot disagree. An
-      // entry the previous build queued has a record and no seed; no record
-      // at all is a missing image, never an unseeded entry.
       const queued = await this.queue.peekQueuedImage(id);
       if (!queued) {
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'failed', 'Image not found in queue'));
         return;
       }
-      // Ownership is re-checked here, not just at dispatch, and before the
-      // photo is built or handed on. TransactionService resolves the account
-      // at call time, so a sync that fires while a different account is
-      // signed in would write this receipt into their ledger. Left 'pending'
-      // rather than 'failed': it is a perfectly good item waiting for its own
-      // account, and failing it would burn one of the three retries for
-      // something that is not its fault.
       if (queued.userId !== this.authService.userId()) {
         await this.queue.updateImageStatus(id, 'pending');
         return;
@@ -99,36 +88,15 @@ export class OfflineQueueProcessorService implements OnDestroy {
 
       const file = queuedImageFile(queued);
 
-      // The account's providers come up first (#487, #490): the key read and
-      // the provider SDK's import after it. After a cold offline start the
-      // bring-up the reconnect starts is still in flight when this runs, and
-      // the cloud path refuses with one sentinel for both no connection and
-      // no provider, so a failure filed before it lands cannot say which.
-      // This joins that bring-up, or starts one; providers already up answer
-      // at once. A key read that fails while online is read once more before
-      // the wait answers, except for a wait that moved on to a refused save
-      // or to a bring-up sharing the read still out (ADR 0180, Known gaps);
-      // when the read fails again, the bring-up still ends, so the drain goes
-      // on and the attempt stays a network one. Signed out by then, or another
-      // account signed in during the wait, even one that had joined a key
-      // save whose write is still out (a sign-out releases it; ADR 0180 names
-      // the one-change switch it may not), or offline once it ends: back to
-      // 'pending' with no error, as above, so no retry is spent on it.
       if (!(await this.aiStrategy.cloudProvidersReady()) || queued.userId !== this.authService.userId()) {
         await this.queue.updateImageStatus(id, 'pending');
         return;
       }
 
-      // Door 'queue': the attempt record is written, no event is sent — the
-      // capture already sent queued_offline (docs/analytics.md).
       const attempt = this.receiptAttempts.begin('queue', 'receipt_image', [file]);
       try {
         const result = await this.aiStrategy.processReceipt(file);
         if (result.transactions.length === 0) {
-          // Deliberately not 'completed': the photo produced nothing, and
-          // completing it would drop the receipt and say so nowhere. Failing
-          // keeps the image in the queue for the retries the queue already
-          // bounds, and leaves it in the failed count once they run out.
           attempt.failed('nothing_extracted');
           this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'failed', 'No transaction could be read from this receipt'));
           return;
@@ -141,10 +109,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
         );
         attempt.succeeded(result);
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'completed'));
-        // One snackbar either way: this fires unattended, and a second toast
-        // for the losses would arrive with nothing to click and no idea which
-        // receipt it belonged to. A row the ledger refused and a photo it
-        // refused are both "did not land", which is all the count can say.
         const skipped = refused + receiptsSkipped;
         if (skipped > 0) {
           this.notifications.info(
@@ -230,17 +194,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
     file: File,
   ): Promise<{ landed: number; refused: number; receiptsSkipped: number }> {
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
-    // A reader that placed no row on a photo — the single-image cloud read
-    // reports neither an index nor a receipt id, because there was only ever
-    // one photo to place a row on — still read every one of these rows off
-    // the single file this drain is holding. So the source is named here
-    // rather than guessed: the wizard may not do this, since a batch of
-    // several files leaves nobody able to say which of them an unplaced row
-    // came off, and `imageMetadataOf` keeps that rule for the doors that
-    // need it. A row that was placed keeps what it says, since the fallback
-    // only fills a gap — but placement is the numbering the multi-image
-    // readers the wizard opens do, and no reader behind this door does it,
-    // so in practice every drained row is attached on the assumption above.
     const metas = transactions.map((tx): ImagePositionMetadata => imageMetadataOf(tx) ?? {
       imageIndex: 0,
       imageId: 'image_0',
@@ -253,10 +206,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
       })),
       1,
     );
-    // The group each row's plan belongs to, keyed the way the planner keyed
-    // it. Nothing here is a reviewer's split and the drain runs over exactly
-    // one file, so the planner's image-set key can only ever be one group,
-    // and every row above carries metadata, so every row is in one.
     const groupKeys = transactions.map((_, index) => {
       const receiptId = metas[index]?.receiptId;
       return receiptId !== undefined ? `receipt:${receiptId}` : 'images';
@@ -274,13 +223,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
     for (const [index, tx] of transactions.entries()) {
       const rowTxId = rowTxIds[index];
       const groupKey = groupKeys[index];
-      // A plan is decided by metadata, before anything is written; a refusal
-      // is decided by the amount, which only the write finds out. The planner
-      // gives the photo to the first row of its group, so a refused first row
-      // would take the receipt's only copy of the picture down with it — the
-      // plan is re-routed here, at the write, to the next row of the same
-      // group that was given none. A row already in the ledger consumes the
-      // plan without writing: the pass that put it there consumed it too.
       let plan = plans[index];
       if (plan.length === 0) {
         const waiting = orphanedPlans.get(groupKey);
@@ -291,20 +233,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
       try {
         if (await this.transactionService.hasTransaction(rowTxId)) {
-          // An interrupted earlier drain already posted this one.
           landed++;
           continue;
         }
 
-        // The same mapper every other import door writes through (ADR 0059):
-        // the row's renames only, and every optional the reader filled
-        // travels without this door naming it. The category is held to the
-        // row's side by the check the camera's review rows pass through, so a
-        // row named for the other side lands on its own side's catch-all. A
-        // drain runs on a reconnect or Sync Now, which can come before any page
-        // has started the category listener, so the catalogue it checks against
-        // is the shipped one until the account's has loaded: an empty list
-        // shows no side for any id.
         const resolved = resolveImportDate(tx.date, tx.fieldConfidence?.date);
         const { suggestedCategoryId } =
           gradeCategorySuggestion(tx, tx.type, this.categoryService.categoriesOrDefaults());
@@ -322,9 +254,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
             { id: rowTxId },
           );
         } catch (error) {
-          // Both sentinels are about the image alone, and both leave the
-          // write rolled back with nothing behind them, so the row is still
-          // worth saving bare.
           const message = this.errorMessage(error);
           const imagesOnly =
             message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
@@ -352,10 +281,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
       throw firstRefusal instanceof Error ? firstRefusal : new Error(this.errorMessage(firstRefusal));
     }
 
-    // Both throws above cover the case where nothing landed, so anything
-    // still waiting here is a receipt whose every remaining row already had
-    // a photo of its own or was refused too: the picture is lost the same
-    // way an upload refusal loses one, and counts the same.
     receiptsSkipped += orphanedPlans.size;
 
     return { landed, refused, receiptsSkipped };

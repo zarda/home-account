@@ -24,9 +24,6 @@ export class SearchHistoryService {
   private allSearches = signal<SavedSearch[]>([]);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut(). Search
-    // history is per user and must not surface on a shared device.
     effect(() => {
       if (this.authService.userId() === null) {
         this.allSearches.set([]);
@@ -55,8 +52,6 @@ export class SearchHistoryService {
   loadSearches(): Observable<SavedSearch[]> {
     const userId = this.authService.userId();
     if (!userId) {
-      // Root-provided service: drop the previous account's entries so they
-      // can never flash for the next sign-in on a shared device.
       this.allSearches.set([]);
       return of([]);
     }
@@ -106,10 +101,6 @@ export class SearchHistoryService {
       lastUsedAt: this.firestoreService.getTimestamp()
     });
 
-    // The new entry occupies one recent slot; drop the oldest beyond the cap.
-    // Exclude the new doc explicitly: with a live subscription, the local
-    // write's snapshot lands in the signal before addDocument resolves, and
-    // counting it again here would prune one entry too many.
     const recents = this.allSearches().filter(s => !s.pinned && s.id !== newId);
     const overflow = recents.length + 1 - MAX_RECENT_SEARCHES;
     if (overflow > 0) {

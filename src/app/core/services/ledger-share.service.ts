@@ -334,9 +334,6 @@ export class LedgerShareService {
       this.destroyed = true;
       this.dropState();
     });
-    // What the service holds is one account's, its categories listener
-    // included, which must not outlive a sign-out (ADR 0009). The next
-    // account's first call loads its own.
     effect(() => {
       const uid = this.auth.userId();
       untracked(() => {
@@ -448,8 +445,6 @@ export class LedgerShareService {
     try {
       const uid = this.auth.userId();
       if (!uid) return;
-      // Projected with no categories read: both sides share whichever are
-      // used, so they cannot decide whether the copy changes.
       const { targets, unshared } = copiesTouched(uid, txId, { before, after }, []);
       const hids = [...targets, ...unshared];
       if (hids.length > 0) this.owe(this.stateFor(uid), hids.map(hid => ({ hid, txId })));
@@ -526,19 +521,11 @@ export class LedgerShareService {
     try {
       await Promise.all(keyed);
     } catch (error) {
-      // Other chunks may have landed: their rows name the household with no
-      // copies yet.
       markFullPass(uid, householdId);
       throw error;
     }
 
-    // From here the rows name the household, so the share has gone through
-    // and a failure resolves: a caller reads a rejection as the key not
-    // landing. Copies this phase does not write are owed to a full pass, as
-    // a refused copy write is to the journal.
     try {
-      // The rows as this device's writes leave them, the key included: the
-      // copies are judged against the same.
       const categories = await this.loadCategories(state);
       const copies: Promise<boolean>[] = [];
       let done = ids.length - shareable.length;
@@ -553,8 +540,6 @@ export class LedgerShareService {
           done += chunk.length;
           this.report(progress, done, ids.length);
         };
-        // issue() never rejects: the rows are done whether the commit landed
-        // or was left to the journal.
         if (writes.length > 0) copies.push(this.issue(state, writes, true).finally(rowsDone));
         else rowsDone();
       }
@@ -587,9 +572,6 @@ export class LedgerShareService {
       return;
     }
     let done = 0;
-    // Every commit is waited for, a refused one included: the others are
-    // still in flight, and a report after the unshare settled would reach a
-    // caller that has moved on.
     const answers = await Promise.allSettled(commits.map((commit, i) => commit.then(() => {
       done += chunks[i].length;
       this.report(progress, done, ids.length);
@@ -631,8 +613,6 @@ export class LedgerShareService {
    */
   async reconcile(householdId: string, mode: LedgerReconcileMode): Promise<LedgerReconcileReport> {
     const state = this.stateFor(this.requireUser());
-    // Asked again after each wait: another caller may have taken the lock
-    // between the sweep's end and this resuming.
     while (state.sweep) await state.sweep;
     const report = this.reconcileHousehold(state, householdId, mode);
     this.lockSweeps(state, report);
@@ -683,9 +663,6 @@ export class LedgerShareService {
       } catch (error) {
         this.warn('The sweep stopped early; the next one starts over', error);
       } finally {
-        // In the same step as the last read of rerun, so no call can land
-        // between them and be joined to a sweep that has already ended.
-        // Always after the assignment below: the body awaits at least once.
         state.sweep = undefined;
       }
     })();
@@ -707,8 +684,6 @@ export class LedgerShareService {
     if (!isLive(membership)) {
       throw new LedgerShareRefusal('notMember', 'Only a live membership\'s copies are reconciled');
     }
-    // Read again, as a sweep does, so a full pass never writes a copy from
-    // categories the listener has not caught up with.
     await this.loadCategories(state, true);
     return this.reconcileMembership(state, membership, mode);
   }
@@ -760,8 +735,6 @@ export class LedgerShareService {
     if (!isLive(membership)) {
       throw new LedgerShareRefusal('notMember', 'Only a live member purges a household\'s copies');
     }
-    // The index entry's role is pinned to the member document by the rules,
-    // which refuse another member's copy delete to anyone but the owner.
     if (membership.role !== 'owner') {
       throw new LedgerShareRefusal('notOwner', 'Only the household\'s owner purges another member\'s copies');
     }
@@ -843,8 +816,6 @@ export class LedgerShareService {
     }
   }
 
-  // ---- following ----
-
   /** Whether a follow made now issues its writes before it returns. */
   private loaded(state: AccountState): boolean {
     return !!state.index && !!state.categories && state.deferred.size === 0;
@@ -879,10 +850,6 @@ export class LedgerShareService {
     }
     if (targets.length === 0) return;
 
-    // A category the account's list does not hold: one made since it was
-    // read, the listener not caught up yet. Journaled, and followed once more
-    // after the categories are read again; one still missing then (a
-    // category gone) is projected as the built-in it counts under.
     const reading = next && !categories.some(category => category.id === next.categoryId)
       ? this.readCategoriesFor(state, next.categoryId)
       : null;
@@ -916,9 +883,6 @@ export class LedgerShareService {
     }
     if (unknown.length === 0) return;
 
-    // A household the index read did not list: a membership joined since,
-    // or none at all. Journaled either way, and followed once more after the
-    // index is read again.
     this.owe(state, unknown.map(hid => ({ hid, txId })));
     if (only) return;
     this.loadIndex(state, true)
@@ -1036,8 +1000,6 @@ export class LedgerShareService {
     }, LEDGER_REPAIR_DELAY_MS);
   }
 
-  // ---- sharing ----
-
   /**
    * One commit of key writes. A row gone since it was chosen refuses its
    * update, and with it the whole commit: row by row then, passing over a
@@ -1082,8 +1044,6 @@ export class LedgerShareService {
     markFullPass(state.uid, householdId);
   }
 
-  // ---- unsharing ----
-
   private unsharePair(uid: string, hid: string, key: string, txId: string): BatchOp[] {
     return [{ op: 'delete', path: ledgerCopyPath(hid, uid, txId) }, keyRemoval(uid, key, txId)];
   }
@@ -1108,13 +1068,9 @@ export class LedgerShareService {
     });
   }
 
-  // ---- repairing ----
-
   private async repair(state: AccountState): Promise<void> {
     const { uid } = state;
     if (readLedgerJournal(uid).rows.length === 0) return;
-    // An entry owed again after this, by a follow made while the repair
-    // reads, is owed past what the repair read: it stays for the next.
     const owedSince = new Map(state.owed);
     await this.firestore.waitForPendingWrites();
     const rows = readLedgerJournal(uid).rows;
@@ -1160,7 +1116,6 @@ export class LedgerShareService {
     try {
       household = await this.firestore.getDocumentFromServer<Partial<Household>>(householdPath(hid));
     } catch (error) {
-      // A live member reads its household; a get of one that is gone is refused.
       if (isRefused(error)) return 'ended';
       throw error;
     }
@@ -1191,7 +1146,6 @@ export class LedgerShareService {
           continue;
         }
         const next = projectRow(source, categories, since);
-        // A copy of another generation cannot be updated into this one.
         const otherGeneration = !!copy && !sameStamp(copy.gen, since);
         if (otherGeneration) deletes.push(txId);
         if (!copy || otherGeneration || copyDiffers(copy, next)) sets.push({ hid, txId, data: next });
@@ -1205,8 +1159,6 @@ export class LedgerShareService {
     }
     const writable = sets.filter(set => !failed.has(ledgerCopyPath(hid, uid, set.txId)));
     for (const chunk of chunked(writable, LEDGER_COMMIT_CHUNK)) await this.issue(state, chunk, false, owedSince);
-    // An entry a write issued since the repair began is in flight for is that
-    // write's to settle, and one owed again since it began is the next repair's.
     settleJournalRows(uid, settled.filter(row => {
       const key = journalKey(row);
       return !state.inFlight.has(key) && (state.owed.get(key) ?? 0) === (owedSince.get(key) ?? 0);
@@ -1261,8 +1213,6 @@ export class LedgerShareService {
     }
     return failed;
   }
-
-  // ---- reconciling ----
 
   private async reconcileMembership(
     state: AccountState,
@@ -1327,8 +1277,6 @@ export class LedgerShareService {
    */
   private async fullPass(state: AccountState, membership: LiveMembership): Promise<LedgerReconcileReport> {
     const { uid } = state;
-    // Before anything is read: a mark made after this is one the pass may
-    // not see, a category it read too early or a row it listed too early.
     const seen = fullPassSeq(uid);
     const hid = membership.householdId;
     const since = membership.since;
@@ -1378,7 +1326,6 @@ export class LedgerShareService {
         const judgement = await this.judgeMembership(uid, hid);
         if (judgement === 'unknown') throw new Error('A household\'s copies were refused, and its membership was not judged');
         if (judgement === 'ended') {
-          // cleanup forgets the household's journal entries, its mark and stamps included.
           if (!(await this.cleanup(uid, hid))) throw new Error('A household\'s membership ended and began again during a pass');
           return { pass: 'full', written, deleted: deletes.length };
         }
@@ -1423,17 +1370,9 @@ export class LedgerShareService {
     }
   }
 
-  // ---- ending ----
-
   private async cleanup(uid: string, hid: string): Promise<boolean> {
-    // A live membership's copies are its shares, not leftovers: a stale
-    // accept, or a tidy judged before a join, must not purge them.
     if ((await this.readMembership(uid, hid)) !== 'ended') return false;
     await this.purgeOwnOf(uid, hid);
-    // A join of the same household can still land during the purge: its
-    // rows' keys are the new membership's shares, which a strip would undo
-    // for good. A copy purged meanwhile is rewritten by the next sweep, from
-    // the key the row keeps.
     if ((await this.readMembership(uid, hid)) !== 'ended') return false;
     await this.stripKeyOf(uid, hid);
     forgetJournalHousehold(uid, hid);
@@ -1460,8 +1399,6 @@ export class LedgerShareService {
     }
     return ids.length;
   }
-
-  // ---- the account ----
 
   private requireUser(): string {
     const uid = this.auth.userId();
@@ -1562,7 +1499,6 @@ export class LedgerShareService {
    */
   private watchCategories(state: AccountState): void {
     if (state.categoriesWatch || this.destroyed || this.state !== state) return;
-    // Declared before it is assigned: an error can arrive while subscribe runs.
     let watch: Subscription | undefined;
     let failed = false;
     try {

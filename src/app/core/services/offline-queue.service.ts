@@ -160,11 +160,6 @@ export class OfflineQueueService implements OnDestroy {
   constructor() {
     this.initializeDB();
     this.setupListeners();
-    // The database usually opens before the session is restored, so the
-    // count taken at open is nobody's, and the card that reads it disabled
-    // Sync Now and Clear Queue over a failed scan. It is taken again
-    // whenever the account changes; before the open it reads 0. Nothing
-    // awaits the recount, so a read that rejects is logged here.
     effect(() => {
       this.authService.userId();
       untracked(() => {
@@ -208,32 +203,22 @@ export class OfflineQueueService implements OnDestroy {
     try {
       this.db = await openDB<OfflineQueueDB>(DB_NAME, DB_VERSION, {
         upgrade(db, oldVersion, _newVersion, transaction) {
-          // Pending images store
           if (!db.objectStoreNames.contains('pending-images')) {
             const imageStore = db.createObjectStore('pending-images', { keyPath: 'id' });
             imageStore.createIndex('by-created', 'createdAt');
           }
 
-          // Sync log store
           if (!db.objectStoreNames.contains('sync-log')) {
             const logStore = db.createObjectStore('sync-log', { keyPath: 'id' });
             logStore.createIndex('by-timestamp', 'timestamp');
           }
 
-          // v1 -> v2: records predate `userId`. An ownerless item can only be
-          // released to an account by guessing, which is the defect this
-          // version exists to fix, so drop them instead. Uses the upgrade
-          // transaction's handles: `this.db` is not assigned yet.
           if (oldVersion > 0 && oldVersion < 2) {
             console.warn('[OfflineQueue] Dropping queued items written before per-account ownership');
             transaction.objectStore('pending-images').clear();
             transaction.objectStore('sync-log').clear();
           }
 
-          // v2 -> v3: the queued-transaction path never had a caller in the
-          // shipped app, so this store has always been empty. The name is cast
-          // because the schema type no longer admits it — which is the point:
-          // the only place it may still be spelled is the code removing it.
           /**
            * Cast, because the schema type no longer admits the store: the code
            * that removes it is the only place its name may still be spelled.
@@ -335,14 +320,11 @@ export class OfflineQueueService implements OnDestroy {
         console.warn(`[OfflineQueue] Reclaimed ${reclaimed} item(s) interrupted mid-sync`);
       }
     } catch (error) {
-      // A failed sweep must not take the whole queue offline: leaving
-      // _isReady false would strand everything, not just the wreckage.
       console.error('[OfflineQueue] Failed to reclaim interrupted items:', error);
     }
   }
 
   private setupListeners(): void {
-    // Listen for online status changes
     this.onlineHandler = () => {
       if (this.pwaService.isOnline() && this.hasPendingItems()) {
         this.syncQueue();
@@ -359,8 +341,6 @@ export class OfflineQueueService implements OnDestroy {
     if (this.onlineHandler) {
       window.removeEventListener('online', this.onlineHandler);
     }
-    // Closed and forgotten, as `closeForUpgrade` does: a recount after this
-    // reads 0 instead of asking a closed handle.
     this.db?.close();
     this.db = null;
   }
@@ -478,8 +458,6 @@ export class OfflineQueueService implements OnDestroy {
    * Sync all pending items when online.
    */
   async syncQueue(): Promise<{ success: number; failed: number }> {
-    // Nothing to drain into while signed out — and dispatching then is exactly
-    // how a queued item reached the wrong account.
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
       return { success: 0, failed: 0 };
     }
@@ -490,16 +468,10 @@ export class OfflineQueueService implements OnDestroy {
 
     await this.logSync('sync_started');
 
-    // NOTE: items are processed asynchronously by OfflineQueueProcessorService,
-    // which sets each item's final status from the real outcome. The counts
-    // below therefore report items *handed off* for processing (`success`) and
-    // items rejected up front, e.g. past the retry limit (`failed`); the real
-    // success/failure is reflected in each item's IndexedDB status.
     let success = 0;
     let failed = 0;
 
     try {
-      // Get pending items
       const pendingImages = await this.getPendingImages();
       const total = pendingImages.length;
 
@@ -511,16 +483,13 @@ export class OfflineQueueService implements OnDestroy {
 
       let processed = 0;
 
-      // Process images (these need AI processing)
       for (const image of pendingImages) {
         if (image.retryCount >= MAX_RETRY_COUNT) {
           await this.updateImageStatus(image.id, 'failed', 'Max retries exceeded');
           failed++;
           await this.logSync('item_failed', image.id, 'Max retries exceeded');
         } else {
-          // Mark as processing - actual processing will be done by OfflineQueueProcessorService
           await this.updateImageStatus(image.id, 'processing');
-          // Emit event for processing
           window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id: image.id } }));
           success++;
           await this.logSync('item_processed', image.id, 'Image dispatched for processing');
@@ -616,9 +585,6 @@ export class OfflineQueueService implements OnDestroy {
       return;
     }
 
-    // Scoped to the signed-in account, so one user's "clear queue" no longer
-    // discards another's captures. The sync log goes too: it used to be left
-    // behind entirely, growing without bound.
     for (const img of this.ownedBy(await this.db.getAll('pending-images'))) {
       await this.db.delete('pending-images', img.id);
     }

@@ -3,8 +3,6 @@
 }
 
 <section class="setup-card" aria-labelledby="household-invites-title">
-  <!-- Script focuses it when a declined invite, or a member view this setup
-       replaced, took focus with it; Tab passes it by. -->
   <h2 id="household-invites-title" class="setup-title" tabindex="-1">
     <mat-icon>mail</mat-icon>
     <span>{{ 'household.setup.invitesTitle' | translate }}</span>
@@ -23,8 +21,6 @@
                 {{ 'household.setup.invitedBy' | translate: { name: view.invite.inviterName } }}
               </span>
             }
-            <!-- The name is whatever the inviter chose to call themself; the
-                 address is the one their provider vouched for. -->
             @if (view.inviterEmail) {
               <span class="invite-meta invite-from">
                 {{ 'household.setup.invitedFrom' | translate: { email: view.inviterEmail } }}

@@ -179,17 +179,15 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
 
   /** Image compression settings for iOS */
   readonly MAX_IMAGES = 10;
-  private readonly MAX_IMAGE_SIZE = 1920; // Max dimension
-  private readonly JPEG_QUALITY = 0.85;   // Compression quality
+  private readonly MAX_IMAGE_SIZE = 1920;
+  private readonly JPEG_QUALITY = 0.85;
 
   ngOnInit(): void {
-    // Detect iOS and standalone mode
     this.isIOS.set(this.pwaService.isIOS());
     this.isStandalone.set(this.pwaService.isStandalone());
   }
 
   ngOnDestroy(): void {
-    // Clean up preview URLs
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });
@@ -197,7 +195,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
 
   async onImageCaptured(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    // The library input allows multi-select; the camera input yields one shot
     const files = Array.from(input.files ?? []);
 
     if (files.length > 0) {
@@ -216,14 +213,12 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Reset input so the same file can be selected again
     input.value = '';
   }
 
   private async addCapturedImage(file: File): Promise<void> {
     const id = `img_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     try {
-      // Compress image for better performance, especially on iOS
       const compressedFile = await this.compressImage(file);
       this.capturedImages.update(images => [...images, {
         id,
@@ -233,7 +228,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }]);
     } catch (err) {
       console.error('Image compression error:', err);
-      // Fall back to original file
       this.capturedImages.update(images => [...images, {
         id,
         file,
@@ -329,7 +323,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   }
 
   retake(): void {
-    // Clear all images
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });
@@ -345,27 +338,20 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const files = images.map(img => img.compressedFile || img.file);
-    // One handle for the run: five terminal branches, two of them inside
-    // helpers, and the handle settles exactly once whichever gets there.
     const attempt = this.receiptAttempts.begin('camera', 'receipt_image', files);
 
     try {
-      // Queue for later if offline
       if (!this.pwaService.isOnline()) {
         await this.queueForLaterProcessing(files, attempt);
         return;
       }
 
-      // Check if AI is available
       if (!this.strategyService.canUseCloud() && !this.strategyService.canUseNative()) {
         this.error.set(this.translationService.t('import.errorNoProvider'));
         attempt.failed('no_provider');
         return;
       }
 
-      // One receiptId-aware pipeline for any photo count: several photos may
-      // form one receipt, and a single photo may hold several receipts —
-      // the dedicated single-image path had no receipt grouping.
       const multiImage = files.length > 1;
       this.processingStatus.set(
         multiImage ? { name: 'processingImages', count: files.length } : { name: 'analyzing' }
@@ -375,7 +361,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
         const strategyResult = await this.strategyService.processMultipleImages(files);
 
         if (strategyResult.transactions.length === 0) {
-          // Fall back to import service
           const result = await this.importService.importFromMultipleImages(files);
           this.handleImportResult(result, files.length, attempt);
           return;
@@ -385,7 +370,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
         this.handleImportResult(importResult, files.length, attempt);
       } catch (strategyErr) {
         console.warn('[Camera] Strategy processing failed, falling back:', strategyErr);
-        // Fall back to original import service
         const result = await this.importService.importFromMultipleImages(files);
         this.handleImportResult(result, files.length, attempt);
       }
@@ -429,8 +413,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       const message = this.translationService.t('import.queuedForLater', { count: files.length });
       this.notifications.success(message);
 
-      // Not a failure and not yet a success: the images are safely stored and
-      // the real outcome lands later, from the queue processor.
       attempt.queued();
       this.dialogRef.close({ success: true, queued: true, count: files.length });
     } catch {
@@ -458,8 +440,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   ): Promise<import('../../../models').ImportResult> {
     const transactions = this.importService.convertStrategyResultToCategories(strategyResult);
 
-    // The strategy path bypasses the wizard's import doors, so run the same
-    // duplicate check they apply before review.
     const duplicates = await this.duplicateService.checkDuplicates(transactions);
     const marked = this.duplicateService.markDuplicates(transactions, duplicates);
 
@@ -472,9 +452,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       confidence: strategyResult.confidence,
       warnings: [],
       duplicates,
-      // The wizard's confirm step attaches photos from these.
       sourceFiles: files,
-      // How the engine ran, for the confirm-time record.
       ...(strategyResult.diagnostics ? { diagnostics: strategyResult.diagnostics } : {}),
     };
   }
@@ -490,9 +468,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     if (result.transactions.length === 0) {
       this.error.set(this.translationService.t('import.noTransactionsInImages', { count: imageCount }));
       this.isProcessing.set(false);
-      // Nothing extracted is a failed import from the user's point of view,
-      // whatever the pipeline thinks: they photographed a receipt and got no
-      // transaction out of it.
       attempt.failed('nothing_extracted');
       return;
     }
@@ -510,7 +485,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    // Clean up all preview URLs
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });

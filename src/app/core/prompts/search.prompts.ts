@@ -21,8 +21,6 @@ export interface SearchQueryInputs {
  */
 export function renderSearchQuery({ query, context }: SearchQueryInputs): RenderedPrompt {
   const catalog = context.categories.map(c => `${c.id}: ${c.name}`).join('\n');
-  // Both catalogs are omitted entirely when the account has none, rather
-  // than sent as an empty heading the model might try to satisfy.
   const goalCatalog = context.goals.length
     ? `\nValid goalId values (id: name) — money put toward a savings goal or project:\n${
       context.goals.map(g => `${g.id}: ${g.name}`).join('\n')}\n`

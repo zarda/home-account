@@ -228,7 +228,6 @@ export class MonthlyComparisonComponent {
     const monthlyMap = new Map<string, { income: number; expense: number }>();
     const locale = this.translationService.getIntlLocale();
 
-    // Initialize all months in range
     const start = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
     const end = new Date(range.end.getFullYear(), range.end.getMonth(), 1);
 
@@ -239,7 +238,6 @@ export class MonthlyComparisonComponent {
       current.setMonth(current.getMonth() + 1);
     }
 
-    // Aggregate transactions by month (convert to current base currency dynamically)
     for (const t of transactions) {
       const date = t.date.toDate();
       const key = monthKey(date);
@@ -255,7 +253,6 @@ export class MonthlyComparisonComponent {
       }
     }
 
-    // Convert to array and calculate changes
     const sortedKeys = Array.from(monthlyMap.keys()).sort();
     const priorYear = this.priorYearBuckets();
     const result: MonthlyComparison[] = [];
@@ -280,7 +277,6 @@ export class MonthlyComparisonComponent {
         }
       }
 
-      // Same month, one year back
       const lastYearKey = this.priorYearKey(key);
       const lastYear = lastYearKey ? priorYear.get(lastYearKey) : undefined;
 
@@ -296,7 +292,6 @@ export class MonthlyComparisonComponent {
         }
       }
 
-      // Use locale-aware month name
       const monthDate = new Date(parseInt(year), parseInt(month) - 1);
       const monthLabel = monthDate.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 
@@ -342,9 +337,6 @@ export class MonthlyComparisonComponent {
       },
     ];
 
-    // Only when there is history to show: empty prior-year bars would add two
-    // legend entries standing for nothing. Last year is muted in its fill
-    // only: a translucent edge would drop the bar's outline under 3:1.
     if (this.hasPriorYearData()) {
       datasets.push(
         {

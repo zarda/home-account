@@ -66,9 +66,6 @@ export class TagMemoryService {
       this.entries.set(stored);
       this.loadedForUser = userId;
     } catch (error) {
-      // Memory is an optimization. Failing to read it means suggesting from
-      // whatever else the import knows, which is what it did before this
-      // existed.
       console.warn('[TagMemory] Could not load remembered tags:', error);
       this.entries.set([]);
     }
@@ -84,7 +81,6 @@ export class TagMemoryService {
     const key = normalizeMerchantKey(description);
     if (!key) return null;
     const entry = this.entries().find(e => e.merchantKey === key);
-    // Copies, so a caller that edits the answer cannot reach the cached entry.
     return entry ? { tags: [...entry.tags], suppressed: [...entry.suppressed] } : null;
   }
 
@@ -103,8 +99,6 @@ export class TagMemoryService {
 
     const keptTags = normalizeTags(kept);
     const removedTags = normalizeTags(removed).filter(t => !keptTags.includes(t));
-    // Nothing kept and nothing refused is no decision: it must not blank an
-    // entry or count as a confirmation.
     if (keptTags.length === 0 && removedTags.length === 0) return;
     const existing = this.entries().find(e => e.merchantKey === key);
 
@@ -117,8 +111,6 @@ export class TagMemoryService {
       count: (existing?.count ?? 0) + 1,
     };
 
-    // Update the map first: the review list should reflect the decision even
-    // if the write is still in flight or the device is offline.
     this.entries.update(current => [...current.filter(e => e.merchantKey !== key), entry]);
 
     try {
@@ -182,9 +174,6 @@ export class TagMemoryService {
       count: entry.count,
     };
 
-    // The map is loaded once per user and never re-read, so a restore that
-    // only wrote would leave the settings screen showing the pre-restore
-    // memory until the next sign-in.
     this.entries.update(current => [
       ...current.filter(e => e.merchantKey !== stored.merchantKey),
       stored,

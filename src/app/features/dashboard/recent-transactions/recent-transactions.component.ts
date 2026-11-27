@@ -45,7 +45,6 @@ export class RecentTransactionsComponent {
   );
 
   onAddTransaction(): void {
-    // Navigate to transactions page with add mode (SPA navigation, no full reload)
     this.router.navigate(['/transactions'], { queryParams: { action: 'add' } });
   }
 
@@ -53,9 +52,6 @@ export class RecentTransactionsComponent {
     const date = transaction.date instanceof Timestamp
       ? transaction.date.toDate()
       : new Date(transaction.date as unknown as Date);
-    // A local day key, which the transactions page reads back with
-    // parseDayKey. The two are exact inverses; a private copy of either half
-    // is how the round trip came to write local and read UTC.
     this.router.navigate(['/transactions'], { queryParams: { date: dayKey(date) } });
   }
 }

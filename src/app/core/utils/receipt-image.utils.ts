@@ -80,9 +80,6 @@ async function encodeWithin(
     }
     return null;
   } finally {
-    // Zeroing the dimensions is what actually frees the backing store in
-    // WebKit; dropping the reference alone leaves it to the collector, which
-    // is too late when the next photo of the same receipt is already decoding.
     canvas.width = 0;
     canvas.height = 0;
   }

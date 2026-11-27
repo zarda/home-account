@@ -40,10 +40,6 @@ export class TranslatePipe implements PipeTransform {
    * use one never exercise.
    */
   transform(key: string, params?: Record<string, string | number>): string {
-    // currentLocale and translationsVersion are signals on the real service;
-    // guard the reads so a partial test mock that stubs only t() still works
-    // (it simply loses those cache invalidations, which such tests never
-    // exercise).
     const localeSignal = this.translationService.currentLocale;
     const locale = typeof localeSignal === 'function' ? localeSignal() : undefined;
     const versionSignal = this.translationService.translationsVersion;

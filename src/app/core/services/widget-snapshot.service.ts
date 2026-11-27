@@ -43,13 +43,6 @@ export class WidgetSnapshotService {
   private lastWritten: string | null = null;
 
   constructor() {
-    // Written at once rather than at the next paint: a cold start that lands
-    // on /lock never paints the dashboard, and last session's figures would
-    // stay on the home screen.
-    //
-    // Both effects follow the catalog too: a cold start composes its sentence
-    // before the language's words arrive, and nothing publishes after a lock or
-    // a sign-out to carry the words over.
     effect(() => {
       const plugin = this.plugin;
       if (!plugin || !this.appLock.canEngage()) return;
@@ -57,9 +50,6 @@ export class WidgetSnapshotService {
       untracked(() => this.writeIfChanged(plugin, this.compose('locked', new Date())));
     });
 
-    // Never while auth is loading: a cold start has no user until the session
-    // is restored, and that must not wipe the figures of an account that is
-    // still signed in.
     effect(() => {
       const plugin = this.plugin;
       if (!plugin || this.auth.isLoading() || this.auth.currentUser() !== null) return;
@@ -72,13 +62,7 @@ export class WidgetSnapshotService {
     const plugin = this.plugin;
     if (!plugin) return;
 
-    // Untracked so a calling effect stays keyed on what it chose to read, not
-    // on the lock, the catalog, the locale or the session read while composing.
     untracked(() => {
-      // The device can end a session while the dashboard stays open, and the
-      // page then republishes figures that belong to nobody. The signed-out
-      // sentence the constructor's effect wrote must stand, and a cold start
-      // that has not restored its session yet writes no figures either.
       if (this.auth.currentUser() === null) return;
 
       const now = input.now ?? new Date();

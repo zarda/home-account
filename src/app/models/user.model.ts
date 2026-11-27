@@ -1,14 +1,14 @@
 import { Timestamp } from '@angular/fire/firestore';
 
 export interface User {
-  id: string;                    // Firebase Auth UID
+  id: string;
   email: string;
-  displayName: string;           // '' when the sign-in names nobody; displays read a catalog word
+  displayName: string;
   photoURL?: string;
   createdAt: Timestamp;
   lastLoginAt: Timestamp;
   preferences: UserPreferences;
-  subscription?: UserSubscription; // Absent = free tier
+  subscription?: UserSubscription;
 }
 
 export type SubscriptionTier = 'free' | 'premium';
@@ -99,34 +99,24 @@ export interface StoredDashboardLayout {
 }
 
 export interface UserPreferences {
-  baseCurrency: string;          // ISO 4217 code (e.g., 'USD', 'THB')
-  language: string;              // 'en', 'zh-Hant', 'ja'
-  dateFormat: string;            // 'auto' (follow the language), 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'
+  baseCurrency: string;
+  language: string;
+  dateFormat: string;
   theme: 'light' | 'dark' | 'system';
-  defaultCategories: string[];   // Category IDs to show first
-  llmProviderPreferences?: LLMProviderPreferences; // Per-feature LLM provider selection
-  enableRagInsights?: boolean;   // Legacy on/off RAG toggle. Kept and dual-written on save so
-                                 // older installed clients keep working; never read directly —
-                                 // use effectiveRagLevel().
-  ragInsightsLevel?: RagInsightsLevel; // Tiered RAG grounding depth. Absent = derive from the
-                                       // legacy boolean (true→'standard', else 'off').
-  enableAppLock?: boolean;       // Absent = off. Requires a credential on this device.
-  appLockTimeoutMinutes?: number; // Grace period after backgrounding; absent = default.
-  enableUsageAnalytics?: boolean; // Premium only, absent = off. Ignored on the free tier,
-                                  // where collection is always on — see docs/analytics.md.
-  fontScale?: number;             // UI text scale; absent or off-list = default.
-  highContrast?: boolean;         // Absent = off.
-  reducedMotion?: boolean;        // Absent = off.
-  enableReminders?: boolean;      // Absent = off. Local notifications only, and
-                                  // per-device: the OS permission and the sent
-                                  // log both live on the device, so this asks
-                                  // for reminders rather than guaranteeing them.
-  enableWeeklyRecap?: boolean;    // Absent = off. Asks for the weekly recap; the
-                                  // week already dismissed and the narrative
-                                  // generated for it are per-device, so each
-                                  // device gets its own look at the same week.
-  onboardingCompleted?: boolean;  // Absent = not yet completed; the first-run welcome is offered.
-  dashboardLayout?: StoredDashboardLayout; // Absent = the default order, nothing hidden.
+  defaultCategories: string[];
+  llmProviderPreferences?: LLMProviderPreferences;
+  enableRagInsights?: boolean;
+  ragInsightsLevel?: RagInsightsLevel;
+  enableAppLock?: boolean;
+  appLockTimeoutMinutes?: number;
+  enableUsageAnalytics?: boolean;
+  fontScale?: number;
+  highContrast?: boolean;
+  reducedMotion?: boolean;
+  enableReminders?: boolean;
+  enableWeeklyRecap?: boolean;
+  onboardingCompleted?: boolean;
+  dashboardLayout?: StoredDashboardLayout;
   /**
    * How long a deleted transaction's Undo stays offered, in seconds, one of
    * UNDO_WINDOW_SECONDS; 0 runs no timer, and offers it while the page is
@@ -347,10 +337,10 @@ export type RagInsightsLevel = 'off' | 'light' | 'standard' | 'deep';
 export const RAG_INSIGHTS_LEVELS: readonly RagInsightsLevel[] = ['off', 'light', 'standard', 'deep'];
 
 export interface RagTierConfig {
-  topExpenses: number;          // cap for the "Top expenses" section
-  anomalies: number;            // cap for "Unusual amounts"; 0 = omit the section entirely
-  categoryDeltas: number;       // cap for "Category changes"
-  baselineWindowMonths: number; // trailing anomaly-baseline window; 0 = no history query needed
+  topExpenses: number;
+  anomalies: number;
+  categoryDeltas: number;
+  baselineWindowMonths: number;
 }
 
 export const RAG_TIER_CONFIGS: Record<Exclude<RagInsightsLevel, 'off'>, RagTierConfig> = {
@@ -374,8 +364,6 @@ export function effectiveRagLevel(prefs: UserPreferences | null | undefined): Ra
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   baseCurrency: 'USD',
   language: 'en',
-  // 'auto' follows the chosen language rather than pinning a pattern; an
-  // account that explicitly picked one keeps it (ADR 0058).
   dateFormat: 'auto',
   theme: 'system',
   defaultCategories: []

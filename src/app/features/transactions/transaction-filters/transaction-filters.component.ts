@@ -235,19 +235,13 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
       .subscribe(() => this.commitAmounts());
 
     this.searchHistorySub = this.searchHistory.loadSearches().subscribe();
-    // The goals signal is only warm where a page subscribed (ADR 0009), and
-    // the transactions page has no goal surface of its own.
     this.goalsSub = this.goalService.getGoals().subscribe();
 
-    // Default filter will be applied in ngOnChanges or after a tick if no initialDate
     setTimeout(() => {
       if (!this.initialFilterApplied) {
         if (this.showAll) {
-          // Show all transactions without any date filter
           this.clearFilters();
         } else {
-          // Default to the current month: "Today" left the desktop canvas
-          // near-empty (often a single row).
           this.setQuickFilter('thisMonth');
         }
         this.initialFilterApplied = true;
@@ -270,7 +264,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   ngAfterViewInit(): void {
-    // Subscribe to datepicker view changes to pre-load data
     this.setupDatepickerListeners(this.dayPicker);
     this.setupDatepickerListeners(this.startPicker);
     this.setupDatepickerListeners(this.endPicker);
@@ -287,8 +280,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   onSearchInput(): void {
-    // Input events only come from a focused input; resync the flag in case a
-    // panel tap dropped it while DOM focus stayed on the input.
     this.searchFocused.set(true);
     this.searchInput$.next();
   }
@@ -459,8 +450,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.searchFocused.set(false);
     this.onFilterChange();
     void this.searchHistory.touch(item.id);
-    // Enter on a suggestion reached by ArrowDown took the button holding
-    // focus away with the panel; a pointer tap never left the search box.
     focusWhenRendered(this.focus, '.search-input');
   }
 
@@ -529,7 +518,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   private setupDatepickerListeners(picker: MatDatepicker<Date>): void {
     if (!picker) return;
 
-    // When picker opens, load current and adjacent months
     const openSub = picker.openedStream.subscribe(() => {
       const now = new Date();
       this.preloadMonthsAround(now.getFullYear(), now.getMonth());
@@ -538,15 +526,12 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   private preloadMonthsAround(year: number, month: number): void {
-    // Previous month
     const prevMonth = month === 0 ? 11 : month - 1;
     const prevYear = month === 0 ? year - 1 : year;
     this.loadTransactionDatesForMonth(prevYear, prevMonth);
 
-    // Current month
     this.loadTransactionDatesForMonth(year, month);
 
-    // Next month
     const nextMonth = month === 11 ? 0 : month + 1;
     const nextYear = month === 11 ? year + 1 : year;
     this.loadTransactionDatesForMonth(nextYear, nextMonth);
@@ -566,7 +551,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   private loadTransactionDatesForMonth(year: number, month: number): void {
     const monthKey = `${year}-${month}`;
 
-    // Skip if already loaded or loading
     if (this.transactionDatesCache.has(monthKey) || this.loadingMonths.has(monthKey)) {
       return;
     }
@@ -575,7 +559,7 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     const sub = this.transactionService.getTransactionDatesForMonth(year, month).subscribe(dates => {
       this.transactionDatesCache.set(monthKey, dates);
       this.loadingMonths.delete(monthKey);
-      this.cdr.markForCheck(); // Trigger re-render of calendar cells
+      this.cdr.markForCheck();
     });
     this.datesSubs.push(sub);
   }
@@ -586,7 +570,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     const month = date.getMonth();
     const monthKey = `${year}-${month}`;
 
-    // Trigger loading for this month if not cached
     if (!this.transactionDatesCache.has(monthKey)) {
       this.loadTransactionDatesForMonth(year, month);
       return '';
@@ -613,7 +596,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     if (this.filters.categoryId) count++;
     if (this.filters.startDate || this.filters.endDate) count++;
     if (this.filters.searchQuery) count++;
-    // typeof: a cleared number input holds null, which is not an active bound.
     if (typeof this.filters.minAmount === 'number') count++;
     if (typeof this.filters.maxAmount === 'number') count++;
     if (this.filters.currency) count++;
@@ -736,7 +718,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.lastEmittedSearch = this.filters.searchQuery ?? '';
     this.lastEmittedAmounts = this.amountKey();
 
-    // Clean up undefined values
     const cleanFilters: TransactionFilters = {};
 
     if (this.filters.type) cleanFilters.type = this.filters.type;
@@ -744,9 +725,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     if (this.filters.startDate) cleanFilters.startDate = this.filters.startDate;
     if (this.filters.endDate) cleanFilters.endDate = this.filters.endDate;
     if (this.filters.searchQuery) cleanFilters.searchQuery = this.filters.searchQuery;
-    // A cleared number input writes literal null through ngModel, and
-    // null !== undefined — so an emptied box would ship a bound that
-    // downstream compares as <= 0 and hides every transaction.
     if (typeof this.filters.minAmount === 'number') cleanFilters.minAmount = this.filters.minAmount;
     if (typeof this.filters.maxAmount === 'number') cleanFilters.maxAmount = this.filters.maxAmount;
     if (this.filters.currency) cleanFilters.currency = this.filters.currency;

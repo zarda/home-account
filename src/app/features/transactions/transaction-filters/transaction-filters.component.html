@@ -1,9 +1,5 @@
-<!-- suggestions-open lifts the container's corner clipping so the search
-     dropdown is never cut off at the container's bottom edge -->
 <div class="filters-container" [class.suggestions-open]="showSearchPanel()">
-  <!-- Toolbar Row -->
   <div class="toolbar">
-    <!-- Quick Filters -->
     <div class="quick-filters">
       <button
         class="quick-btn"
@@ -23,8 +19,6 @@
         [attr.aria-pressed]="isQuickFilterActive('thisMonth')"
         (click)="setQuickFilter('thisMonth')"
       >{{ 'transactions.month' | translate }}</button>
-      <!-- One labeled custom-range control replaces the two ambiguous
-           calendar icon buttons (day picker vs month/year menu). -->
       <button
         class="quick-btn custom-btn"
         [matMenuTriggerFor]="customMenu"
@@ -48,7 +42,6 @@
         </button>
       </mat-menu>
 
-      <!-- Hidden Day Picker -->
       <input
         [matDatepicker]="dayPicker"
         (dateChange)="setDateFilter($event.value)"
@@ -61,7 +54,6 @@
         (yearSelected)="onCalendarYearChange($event)"
       ></mat-datepicker>
 
-      <!-- Hidden Month Picker -->
       <input
         [matDatepicker]="monthPicker"
         [min]="bounds().min"
@@ -74,7 +66,6 @@
         (monthSelected)="onMonthSelected($event, monthPicker)"
       ></mat-datepicker>
 
-      <!-- Hidden Year Picker -->
       <input
         [matDatepicker]="yearPicker"
         [min]="bounds().min"
@@ -88,9 +79,6 @@
       ></mat-datepicker>
     </div>
 
-    <!-- Filter Toggle: named by what it opens, and by how many filters are set
-         when any are. The badge is aria-hidden because the name already says
-         its number. -->
     <button
       class="filter-toggle"
       [class.has-filters]="activeFilterCount() > 0"
@@ -107,14 +95,10 @@
     </button>
   </div>
 
-  <!-- Expandable Filters -->
   @if (expanded()) {
     <div class="filter-panel">
-      <!-- Search -->
       <div class="search-wrapper" (focusout)="onSearchAreaFocusout($event)" (mousedown)="onSearchPillPress($event)">
         <mat-icon class="search-icon">search</mat-icon>
-        <!-- Named in the hint's own words: a placeholder is no name, and it
-             goes as soon as the box holds a query. -->
         <input
           type="text"
           class="search-input"
@@ -128,10 +112,6 @@
           (focus)="onSearchFocus()"
         >
         @if (filters.searchQuery) {
-          <!-- Save search keeps its name and says with aria-expanded whether
-               its box is open, as the filter toggle says it of the panel: a
-               second press closes the box unsaved, as Cancel does. The box's
-               own button is Save. -->
           <button
             mat-icon-button
             type="button"
@@ -144,9 +124,6 @@
           </button>
         }
 
-        <!-- row-level mousedown preventDefault keeps a click from blurring
-             the input before the row's own handler runs (the panel body stays
-             free of it so its scrollbar remains draggable) -->
         @if (showSearchPanel()) {
           <div class="search-suggestions">
             @if (searchHistory.savedSearches().length > 0) {
@@ -195,10 +172,6 @@
 
       @if (saveMode()) {
         <div class="save-search-row">
-          <!-- The box opens holding the query as the name it offers, so a
-               placeholder in it showed only once it was emptied. Its caption
-               stands above it inside the pill, whatever it holds, and is the
-               label it is named by. -->
           <div class="save-name">
             <label class="save-name-label" [for]="saveNameId">{{ 'transactions.saveNameLabel' | translate }}</label>
             <input
@@ -230,7 +203,6 @@
       }
 
       <div class="filter-grid">
-        <!-- Type -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'transactions.type' | translate }}</mat-label>
           <mat-select [(ngModel)]="filters.type" (selectionChange)="onFilterChange()" canSelectNullableOptions>
@@ -240,7 +212,6 @@
           </mat-select>
         </mat-form-field>
 
-        <!-- Category -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'transactions.category' | translate }}</mat-label>
           <mat-select [(ngModel)]="filters.categoryId" (selectionChange)="onFilterChange()" canSelectNullableOptions>
@@ -258,13 +229,8 @@
           </mat-select>
         </mat-form-field>
 
-        <!-- Date Range -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'transactions.from' | translate }}</mat-label>
-          <!-- The compact grid has no room for a subscript, so text that is
-               no date showed the error outline alone and a screen reader
-               heard no reason. The reason is the field's description
-               instead, off the screen, and said when the outline appears. -->
           <input
             matInput
             [matDatepicker]="startPicker"
@@ -278,11 +244,6 @@
               {{ 'datepicker.dateInvalid' | translate }}
             }
           </span>
-          <!-- From and To each end in a calendar button, side by side, so
-               each is named for its own field, by the slotted calendar name
-               the dialogs' start and end dates use, filled with the field's
-               label. The toggle's aria-label input reaches its inner button
-               and takes the place of the calendar's shared label. -->
           <mat-datepicker-toggle
             matIconSuffix
             [for]="startPicker"
@@ -324,7 +285,6 @@
           ></mat-datepicker>
         </mat-form-field>
 
-        <!-- Amount Range -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'transactions.minAmount' | translate }}</mat-label>
           <input matInput type="number" [(ngModel)]="filters.minAmount" (input)="onAmountInput()" (blur)="flushAmounts()">
@@ -335,7 +295,6 @@
           <input matInput type="number" [(ngModel)]="filters.maxAmount" (input)="onAmountInput()" (blur)="flushAmounts()">
         </mat-form-field>
 
-        <!-- Currency -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'settings.currency' | translate }}</mat-label>
           <mat-select [(ngModel)]="filters.currency" (selectionChange)="onFilterChange()" canSelectNullableOptions>
@@ -346,7 +305,6 @@
           </mat-select>
         </mat-form-field>
 
-        <!-- Country: server-side, like currency and the goal link -->
         <mat-form-field appearance="outline" class="compact-field">
           <mat-label>{{ 'transactions.countryFilter' | translate }}</mat-label>
           <mat-select [(ngModel)]="filters.country" (selectionChange)="onFilterChange()" canSelectNullableOptions>
@@ -357,7 +315,6 @@
           </mat-select>
         </mat-form-field>
 
-        <!-- Goal: hidden when there is nothing to link against -->
         @if (goalOptions.length > 0) {
           <mat-form-field appearance="outline" class="compact-field">
             <mat-label>{{ 'transactions.goalFilter' | translate }}</mat-label>

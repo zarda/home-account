@@ -129,9 +129,6 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
     this.subscription = this.history.loadAnswers()
       .pipe(finalize(() => this.isLoading.set(false)))
       .subscribe(() => this.isLoading.set(false));
-    // The card names each group from the catalog, and a refresh rolls child
-    // categories up to their parents from it; on a direct load no other page
-    // has loaded it.
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
   }
 
@@ -152,7 +149,6 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
       this.viewTransactions(recordToFilters(record));
       return;
     }
-    // Collapsing is not a use of the record, so it reports nothing.
     if (this.expandedId() === record.id) {
       this.expandedId.set(null);
       return;
@@ -195,7 +191,6 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
       const intent = recordToIntent(record);
       const fresh = await this.nlSearch.replayAggregate(intent.operation, intent.filters, intent.limit);
       await this.history.refreshAnswer(record.id, fresh);
-      // Past the recomputation, so the event counts what happened.
       this.analytics.trackSearchHistoryUsed({ action: 'refresh' });
       this.notifications.success(this.translationService.t('aiSearch.historyRefreshed'));
     } catch (error) {

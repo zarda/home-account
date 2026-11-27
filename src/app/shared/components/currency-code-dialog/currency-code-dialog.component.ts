@@ -46,8 +46,6 @@ export class CurrencyCodeDialogComponent {
   }
 
   confirm(): void {
-    // Validated again rather than trusted: the rates can land while the
-    // dialog is open, and a code refused a keystroke ago is then fine.
     this.code.updateValueAndValidity();
     if (this.code.invalid) {
       return;

@@ -60,8 +60,6 @@
   gap: 10px;
   padding: 12px;
   border-radius: var(--radius-sm);
-  // Mixed into the expansion panel's own surface, which the strip sits on, so
-  // the tint is opaque and the lines on it are measured against it.
   background: color-mix(in srgb, var(--color-warning) 8%, var(--mat-sys-surface));
   border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
 

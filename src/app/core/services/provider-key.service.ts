@@ -72,10 +72,6 @@ export class ProviderKeyService {
     const cached = this.keys();
     if (cached) return cached;
 
-    // Dedupe concurrent AI calls racing a cold cache, but only for the account
-    // that started the load: on a shared device the previous user's load can
-    // still be pending when the next one signs in, and handing them that
-    // promise would initialize the providers with someone else's key.
     if (this.inFlight && this.inFlightFor === userId) return this.inFlight;
 
     const pending = this.load(userId);
@@ -104,9 +100,6 @@ export class ProviderKeyService {
       );
       const stored = await this.migrateFromPreferences(userId, pickProviderSecrets(raw));
 
-      // The account can change during either await: the read, or the
-      // migration's own write. A departed account's keys must not become the
-      // cache, and its outcome must not touch the next account's failure flag.
       if (this.authService.userId() !== userId) return {};
 
       this.cache.set(stored);
@@ -114,13 +107,8 @@ export class ProviderKeyService {
       this.failed.set(false);
       return stored;
     } catch (error) {
-      // A departed account's failure says nothing about the account signed
-      // in now: leave that account's flag as its own read set it.
       if (this.authService.userId() !== userId) return {};
 
-      // Offline with a cold persistent cache: getDoc rejects rather than
-      // returning nothing. Leave the cache unpopulated so the next call
-      // retries once a connection is back.
       console.warn('[ProviderKey] Keys unavailable:', error);
       this.failed.set(true);
       return {};
@@ -147,23 +135,14 @@ export class ProviderKeyService {
     const value = apiKey?.trim() || undefined;
     await this.firestoreService.setDocument(
       this.secretsPath(userId),
-      // Firestore rejects a literal undefined; deleteField() is how a merge
-      // write removes a field.
       { [provider]: value ?? deleteField() },
       true
     );
 
-    // The write landed in the account that started it. If another account is
-    // signed in by now, the cache, the in-flight read and the failure flag
-    // are that account's: neither the write-through nor the reset below may
-    // touch them.
     if (this.authService.userId() !== userId) return;
 
     const known = this.keys();
     if (!known) {
-      // Never had an authoritative read, so one saved key says nothing about
-      // the others. Inventing a cache here would make the rest look unset and
-      // let a later blur delete a key that was only ever unread.
       this.clearCache();
       return;
     }
@@ -197,11 +176,6 @@ export class ProviderKeyService {
    * lost.
    */
   async migrateFromPreferences(userId: string, stored: ProviderSecrets): Promise<ProviderSecrets> {
-    // Pinned to the account the caller captured before its Firestore round
-    // trip, not re-read here: `stored` holds that account's keys, and if the
-    // session switched during the read, a re-read would merge account A's
-    // keys with account B's preferences and write them into B's secrets —
-    // readable and usable by B, with no way for A to revoke them in the app.
     if (this.authService.userId() !== userId) return stored;
 
     const prefs = this.authService.currentUser()?.preferences as
@@ -216,21 +190,12 @@ export class ProviderKeyService {
 
     if (Object.keys(legacy).length === 0) return stored;
 
-    // Stored wins: the secrets document is the source of truth, so a stale
-    // preferences copy on another device cannot overwrite a rotated key.
     const merged: ProviderSecrets = { ...legacy, ...stored };
 
-    // The account can also switch while awaiting inside this method; abandon
-    // rather than write into the wrong account.
     if (this.authService.userId() !== userId) return stored;
 
-    // Write the new location and wait for the acknowledgement BEFORE clearing
-    // the old one, so there is no window where the key looks lost.
     await this.firestoreService.setDocument(this.secretsPath(userId), merged, true);
 
-    // clearStoredProviderApiKeys strips whoever is signed in NOW — re-check
-    // once more so a switch during the write above cannot strip account B's
-    // preferences over account A's migration.
     if (this.authService.userId() !== userId) return merged;
     await this.authService.clearStoredProviderApiKeys();
 

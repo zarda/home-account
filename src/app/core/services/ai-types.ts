@@ -57,8 +57,6 @@ export interface ProcessedTransaction {
    * flag names the exception rather than the rule.
    */
   categoryAttempted?: boolean;
-  // Optional transaction fields an extractor may have read; absent means
-  // nobody looked, so no producer defaults any of them.
   tags?: string[];
   location?: TransactionLocation;
   period?: BudgetPeriod;

@@ -14,23 +14,6 @@ import { compareIds, fnv1a32 } from './transaction-aggregation.utils';
 import { parseDayKey } from './transaction-date.utils';
 
 /**
- * From a detected recurring group to a rule the user can save.
- *
- * The detector (recurring-pattern.utils.ts) finds groups; RecurringService
- * owns rules. These helpers bridge the two: a cadence maps onto the
- * frequency shape the rules engine validates (ADR 0014), a group prefills
- * the create dialog, and a group already covered by an active rule is
- * dropped by the detector — conversion never back-writes `recurringId` onto
- * past transactions, so without suppression the detector would rediscover
- * every converted group forever.
- *
- * Suppression is applied inside `computeRecurringGroups`, not at the list, so
- * the portfolio figures and the rows beneath them count the same set (ADR 0042).
- * `recurringCoverageFingerprint` is what lets the cache in front of that
- * computation notice a rule change.
- */
-
-/**
  * What the recurring form dialog accepts as initial values. The detector has
  * neither an end date nor a reminder lead to offer, and `populateFromPrefill`
  * reads no such field — both stay out of the shape rather than being advertised
@@ -80,12 +63,9 @@ export function prefillFromGroup(
   group: StorableRecurringGroup,
   baseCurrency: string
 ): RecurringPrefill {
-  // The detector always writes a valid day key; today is only a defensive
-  // fallback and still yields a sensible dialog.
   const anchor = parseDayKey(group.lastSeen) ?? new Date();
   return {
     name: group.label,
-    // The detector clusters expenses only.
     type: 'expense',
     amount: group.medianAmount,
     currency: baseCurrency,

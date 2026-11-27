@@ -2,10 +2,6 @@
   display: block;
 }
 
-// Same reason as the recurring card beside it: the tab's 24px rhythm lives in
-// a sibling's flex gap that cannot reach here, and Material 3 cards carry no
-// margin. On the card rather than the host, so a period with no expenses
-// leaves no orphan gap.
 .country-breakdown {
   margin-top: 24px;
 }
@@ -26,8 +22,6 @@
   color: var(--text-muted);
 }
 
-// No fixed width and no truncation: a country name is as long as the active
-// language makes it, and the amount beside it is what must never be clipped.
 .row-label {
   flex: 1;
   min-width: 0;

@@ -422,7 +422,6 @@ export class MockFirestoreService {
         `MockFirestoreService.aggregateFromServer does not filter by '${w.op}'; name the figures with setMockAggregate`);
     }));
     const field = fields.sum;
-    // The server sums numbers only, and skips any other value.
     const sum = field
       ? matched.reduce((total, d) => {
         const value = d[field];

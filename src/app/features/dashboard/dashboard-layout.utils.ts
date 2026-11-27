@@ -7,11 +7,6 @@ import {
   resolveDashboardOrder
 } from '../../models';
 
-/**
- * Pure layout math for #87 — the account's own arrangement, never a
- * component or a service, so a spec needs no TestBed to exercise it.
- */
-
 /** The dashboard's own card titles, so anything naming a card reads as the card. */
 export const CARD_TITLE_KEYS: Readonly<Record<DashboardCardId, string>> = {
   recent: 'dashboard.recentTransactions',
@@ -47,8 +42,6 @@ export function dashboardGridAreas(cards: readonly DashboardCardId[]): string {
   const rows = Math.max(main.length, rail.length);
   if (rows === 0) return '';
 
-  // Undefined only when the column itself is empty — the caller substitutes
-  // the other column's card in that case.
   const at = (column: readonly DashboardCardId[], i: number): DashboardCardId | undefined =>
     column[i] ?? column[column.length - 1];
 

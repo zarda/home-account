@@ -68,8 +68,6 @@ export function clearReminderDeviceState(userId: string): void {
     localStorage.removeItem(reminderSentStorageKey(userId));
     localStorage.removeItem(reminderLanguageStorageKey(userId));
   } catch {
-    // A store that refuses removal refuses reads too, so nothing is left
-    // behind that a later session could act on.
   }
 }
 
@@ -191,13 +189,6 @@ export class ReminderService {
    * session booked for good.
    */
   constructor() {
-    // Neither gate holds until the account document has loaded, so a cold
-    // start and a signed-out session sweep nothing and open no listener.
-    // Switching accounts drops the previous one's sent keys with it.
-    //
-    // Both preferences are read on every run rather than short-circuited: an
-    // effect only re-runs for the signals it actually read, so a gate that
-    // stopped at `enabled` would not notice the recap being switched on.
     effect(() => {
       const userId = this.auth.userId();
       const enabled = this.enabled();
@@ -209,23 +200,12 @@ export class ReminderService {
         this.lastSweptAt = 0;
         this.deliveredThisSession.clear();
         this.closeBillSweep();
-        // Signing out leaves that account's scheduled reminders booked with
-        // the operating system, naming its bills on a device nobody is signed
-        // into; a switch leaves them to fire for the wrong account. Only a
-        // departure, never the first account of a session: the sent log spares
-        // an already-booked key from being scheduled again, so cancelling on
-        // the way in would drop what an earlier session scheduled for good.
         if (previous !== null) void this.cancelScheduledFor(previous);
       }
 
       if ((enabled || recapEnabled) && userId) this.maybeSweepBills();
     });
 
-    // An effect rather than a getBudgets() subscription: owning one would make
-    // this service a second writer of the freshenSpent recalculations. Reading
-    // budgetAlerts() at app open would race the dashboard's listener and see
-    // nothing, so the alerts are read first and unconditionally — that keeps
-    // them tracked while the gates are shut, and this re-runs when they land.
     effect(() => {
       const alerts = this.budgetService.budgetAlerts();
       const userId = this.auth.userId();
@@ -233,13 +213,6 @@ export class ReminderService {
       void this.deliverBudgetAlerts(userId, alerts);
     });
 
-    // A reminder booked ahead keeps the words it was booked with. When the
-    // catalog in use becomes the account's own and is not the language the
-    // pending reminders were booked in, sweep: the delivery re-books what is
-    // still ahead (deliverNative). Waiting for the account's own catalog is
-    // the point: every cold start loads the device's language first, and on
-    // a phone set to another language than the account's that is no change
-    // of language. Only where something is booked ahead, so never on the web.
     effect(() => {
       this.catalogVersion();
       const userId = this.auth.userId();
@@ -297,8 +270,6 @@ export class ReminderService {
     try {
       localStorage.setItem(reminderLanguageStorageKey(userId), language);
     } catch {
-      // A store that refuses the write costs a second booking at the next
-      // start, in the same words.
     }
   }
 
@@ -348,9 +319,6 @@ export class ReminderService {
       await this.sweepBills();
       return;
     }
-    // A listener an earlier pass left open would still deliver its first
-    // snapshot after this cancel and book bills the cancel just retired, and
-    // a pass still reading the recap gate would book its nudge.
     this.retireSweeps();
     await this.cancelScheduledFor(this.auth.userId());
   }
@@ -384,27 +352,18 @@ export class ReminderService {
    * are a convenience and must never surface as a failure.
    */
   private async cancelScheduledFor(userId: string | null): Promise<void> {
-    // Nothing is ever scheduled ahead of time on the web, and the plugin proxy
-    // has no native half to ask.
     if (!Capacitor.isNativePlatform()) return;
 
     try {
       const cancelled = await this.prunePending(new Set());
-      // Strictly after the operating system has accepted the cancel: a key
-      // dropped for a notification that is in fact still pending would be
-      // scheduled a second time.
       if (userId) this.forgetDelivered(userId, cancelled);
     } catch {
-      // The plugin is absent from this binary, or the OS refused the call.
-      // Reminders are a convenience and must never surface as a failure.
     }
   }
 
   private watchVisibility(): void {
     if (typeof document === 'undefined') return;
 
-    // WKWebView fires this when the app is backgrounded, so one handler covers
-    // both the installed iOS app and the web build.
     const onVisibilityChange = (): void => {
       if (document.hidden) return;
       if ((this.enabled() || this.recapEnabled()) && this.auth.userId()) this.maybeSweepBills();
@@ -445,9 +404,6 @@ export class ReminderService {
     const userId = this.auth.userId();
     if (!userId) return Promise.resolve();
 
-    // Before the recap gate reads, not after: a listener an earlier pass left
-    // waiting for its first snapshot would otherwise deliver bills, while this
-    // pass waits, for a preference that has been switched off since it opened.
     const pass = this.retireSweeps();
     const run = this.runSweep(userId, pass);
     this.currentSweep = run;
@@ -466,20 +422,9 @@ export class ReminderService {
   private async runSweep(userId: string, pass: number): Promise<void> {
     const nudge = await this.recapNudge(userId);
 
-    // A later pass, or a cancel, started while the gate read. Delivering
-    // beside it would book the same nudge twice, or book after the cancel;
-    // the caller gets the later pass's result instead.
     if (pass !== this.sweepPass) return this.currentSweep;
-    // The read can outlast the account that asked for it, and delivering
-    // would book one account's week under another's session.
     if (this.auth.userId() !== userId) return;
-    // Past both checks no other pass has started, so the listener assigned
-    // below replaces nothing.
 
-    // An account that asked for the recap and not for reminders never reaches
-    // the listener below: it would refresh the shared recurringTransactions
-    // signal from a background path, and read a month of occurrences, for a
-    // pass that cannot produce a single bill.
     if (!this.enabled()) return this.deliver(userId, nudge, true);
 
     /**
@@ -492,7 +437,6 @@ export class ReminderService {
      */
     const closedUnread = await new Promise<boolean>(resolve => {
       let delivering = false;
-      // A pass already delivering finishes and settles on its own.
       this.settleBillSweep = () => {
         if (!delivering) resolve(true);
       };
@@ -508,17 +452,11 @@ export class ReminderService {
             );
           },
           error: () => resolve(false),
-          // take(1) completes immediately after its emission, so a pass still
-          // delivering must not be released here.
           complete: () => {
             if (!delivering) resolve(false);
           },
         });
     });
-    // Closed before anything reached it by a later pass or a cancel, both of
-    // which move the pass count on as they close it: the caller gets the later
-    // run, as a pass overtaken during the read does. A close that moved
-    // nothing on, the account switch's on a sign-out, has nothing to hand over.
     if (closedUnread && pass !== this.sweepPass) return this.currentSweep;
   }
 
@@ -533,8 +471,6 @@ export class ReminderService {
   /** Stand every earlier pass down, and number the one starting now. */
   private retireSweeps(): number {
     this.closeBillSweep();
-    // Until a starting pass replaces it: a pass that stood down for a cancel
-    // has nothing later to wait on.
     this.currentSweep = Promise.resolve();
     this.sweepPass += 1;
     return this.sweepPass;
@@ -553,19 +489,10 @@ export class ReminderService {
 
     const at = nextRecapMoment(this.now());
     const week = recapKeyAnnouncedBy(at);
-    // A week dismissed on this device before the nudge was due has nothing
-    // left to announce. Producing nothing also retires an already-booked one,
-    // since the stale-cancel spares only what this pass produced.
     if (readDismissedRecapWeek(userId) === week) return [];
 
-    // An empty week after a week with no spending has no card to open, and
-    // producing nothing retires a nudge booked while it still looked
-    // otherwise. Asked only where the nudge can be booked: the web build
-    // drops it unread, so a read there buys nothing.
     if (Capacitor.isNativePlatform() && !(await this.recapHasNews(userId, week, at))) return [];
 
-    // The nudge day, not the recapped week: one notification per Monday, and
-    // the same key on every sweep until it fires.
     return [
       {
         key: `recap|${dayKey(at)}`,
@@ -689,8 +616,6 @@ export class ReminderService {
     const hasDue = new Set<string>();
     const hasUpcoming = new Set<string>();
 
-    // Nearest first: at most one of each kind per rule is kept, so the order
-    // decides which occurrence that is.
     const ordered = [...occurrences].sort((a, b) => a.date.getTime() - b.date.getTime());
 
     for (const occurrence of ordered) {
@@ -698,21 +623,12 @@ export class ReminderService {
       if (lead === null) continue;
 
       const date = startOfDay(occurrence.date);
-      // An occurrence already past its date is the catch-up's business: it is
-      // owed, not upcoming, and warning about it would say the wrong thing.
       if (date < today) continue;
 
       const daysUntil = wholeDaysBetween(today, date);
-      // The lead belongs in the key, not just the date: widening it moves the
-      // reminder without moving the occurrence, and a key that ignored it would
-      // read as already delivered — leaving the old moment pending, since the
-      // stale-cancel below spares every id this sweep produced.
       const key = `bill|${occurrence.recurringId}|${dayKey(occurrence.date)}|${lead}`;
 
       if (daysUntil <= lead) {
-        // One immediate per rule. A daily rule with a month's lead has all 31
-        // of its occurrences inside their windows at once, and an uncapped
-        // sweep would raise every one of them together.
         if (hasDue.has(occurrence.recurringId)) continue;
         hasDue.add(occurrence.recurringId);
         reminders.push({
@@ -723,22 +639,16 @@ export class ReminderService {
         continue;
       }
 
-      // One pending per rule: iOS silently drops local notifications past 64
-      // per app, which that same daily rule would exhaust on its own.
       if (hasUpcoming.has(occurrence.recurringId)) continue;
       hasUpcoming.add(occurrence.recurringId);
       reminders.push({
         key,
-        // The body is read on the reminder day, when the bill is `lead` days
-        // out — not `daysUntil`, which is where it stands today.
         body: this.billBody(occurrence.name, lead),
         route: billRoute(occurrence.recurringId),
         at: this.reminderMoment(date, lead),
       });
     }
 
-    // One delivery for the whole pass: the nudge has to be in the produced set
-    // the stale-cancel below spares, or every sweep would retire it.
     await this.deliver(userId, [...reminders, ...nudge], true);
   }
 
@@ -746,9 +656,6 @@ export class ReminderService {
     const reminders: PreparedReminder[] = [];
 
     for (const alert of alerts) {
-      // Without the period the spend was computed for there is nothing to
-      // scope the dedup to, and one alert would repeat into every period it
-      // survives into. Docs written before the stamp existed land here.
       if (!alert.spentPeriod) continue;
 
       reminders.push({
@@ -784,7 +691,6 @@ export class ReminderService {
     reminders: PreparedReminder[],
     pruneStale: boolean
   ): Promise<void> {
-    // A sweep that produced nothing still has pending notifications to retire.
     if (reminders.length === 0 && !pruneStale) return;
 
     if (Capacitor.isNativePlatform()) {
@@ -799,17 +705,9 @@ export class ReminderService {
     const permitted = this.webPermission() === 'granted';
 
     for (const reminder of reminders) {
-      // A browser can only raise a notification while the page is open, so an
-      // ahead-of-time reminder has nowhere to be scheduled.
       if (reminder.at !== undefined) continue;
-      // Read before the permission gate: the read is where stale keys are
-      // pruned, and a refused device must still prune.
       if (this.wasDelivered(userId, reminder.key)) continue;
       if (!permitted) continue;
-      // The worker is preferred where one is registered; its absence is
-      // tolerated, and a refusal of one call is that call's alone — the
-      // batch goes on, and the key is not marked, so the next sweep tries
-      // again.
       if (!(await this.showWebNotification(title, reminder.body, reminder.key, reminder.route))) {
         continue;
       }
@@ -853,9 +751,6 @@ export class ReminderService {
       && this.readBookedLanguage(userId) !== language;
     const ahead = this.now().getTime();
 
-    // Deduped before the permission check, which is a round trip to the native
-    // side: the budget effect re-evaluates on change detection, and its steady
-    // state — every alert already raised — must cost nothing.
     const queued = reminders.filter(reminder =>
       !this.wasDelivered(userId, reminder.key)
       || (rebook && reminder.at !== undefined && reminder.at.getTime() > ahead)
@@ -863,10 +758,6 @@ export class ReminderService {
     if (queued.length === 0 && !pruneStale) return;
 
     try {
-      // Not an early return: revoking the permission in iOS Settings must
-      // still retire what is pending, or those reminders fire on a re-grant
-      // long after the rules behind them were edited away. Cancelling is
-      // allowed without it; only delivery is gated.
       const permission = await plugin.checkPermissions();
       const granted = permission.display === 'granted';
       const booking = rebook && granted
@@ -879,45 +770,24 @@ export class ReminderService {
             id: notificationId(reminder.key),
             title,
             body: reminder.body,
-            // Handed back on the tap's `localNotificationActionPerformed`.
             extra: { route: reminder.route },
             ...(reminder.at ? { schedule: { at: reminder.at } } : {}),
           })),
         });
-        // An ahead-of-time reminder counts as delivered the moment the OS
-        // accepts it. The sweep that runs on the reminder day sees the same
-        // key as due and would otherwise raise an immediate copy beside the
-        // one already pending.
         for (const reminder of queued) this.markDelivered(userId, reminder.key);
       }
 
-      // Recorded once the operating system has taken the booking, so a
-      // refusal leaves the old language on record and the next sweep tries
-      // again. A booking ahead records the words it was made in, whoever's
-      // they are: one made in the device's language before the account's
-      // catalog loaded is then seen and re-booked when it does.
       if (language !== null && (rebook || (granted && queued.some(reminder => reminder.at !== undefined)))) {
         this.writeBookedLanguage(userId, language);
       }
 
       if (pruneStale) {
-        // A rule that was deleted, paused or re-dated stops producing its key,
-        // so anything still pending that this sweep did not produce is retired
-        // — including the keys already delivered, whose pending notification
-        // has not fired yet. This service is the only scheduler in the app.
-        //
-        // Their log entries go with them, strictly after the operating system
-        // has accepted the cancel: without that the cancel is one-way, and a
-        // rule edited away and restored, or a recap switched off and on inside
-        // a week, would never be booked again.
         const cancelled = await this.prunePending(
           new Set(reminders.map(reminder => notificationId(reminder.key)))
         );
         this.forgetDelivered(userId, cancelled);
       }
     } catch {
-      // The plugin is absent from this binary, or the OS refused the call.
-      // Reminders are a convenience and must never surface as a failure.
     }
   }
 
@@ -1004,8 +874,6 @@ export class ReminderService {
       delete log[key];
       dropped = true;
     }
-    // Only when something actually went: an unreadable log reads as empty, and
-    // writing that back would clear the entries it could not see.
     if (dropped) this.writeSentLog(userId, log);
   }
 
@@ -1015,10 +883,6 @@ export class ReminderService {
   }
 
   private markDelivered(userId: string, key: string): void {
-    // Mirrored in memory because the durable half can fail. The budget effect
-    // re-evaluates on change detection — the alert banner needed its own
-    // `announced` flag for the same reason — so a storage that refuses writes
-    // would turn one alert into a stream of them.
     this.deliveredThisSession.add(key);
 
     const log = this.readSentLog(userId);
@@ -1055,8 +919,6 @@ export class ReminderService {
       if (dropped) this.writeSentLog(userId, log);
       return log;
     } catch {
-      // Unreadable storage degrades to "nothing raised yet", which costs a
-      // repeat at worst; throwing would take the whole sweep down with it.
       return {};
     }
   }
@@ -1069,8 +931,6 @@ export class ReminderService {
     try {
       localStorage.setItem(reminderSentStorageKey(userId), JSON.stringify(log));
     } catch {
-      // Private-mode Safari and a full quota both throw here. The cost is at
-      // most one repeat in a later session, never a failed sweep.
     }
   }
 

@@ -35,25 +35,13 @@ export class ReminderSettingsComponent {
 
   async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
     if (!event.checked) {
-      // Before the write, not after it: the operating system may be holding a
-      // month of bill reminders this device scheduled, and a write that fails
-      // must still leave the user's "stop" acted on rather than firing for a
-      // month.
       await this.reminders.cancelScheduled();
       if (!(await this.persist(false, event))) return;
 
-      // The recap nudge rides the same pending set the cancel above just
-      // emptied, so an account keeping the recap needs it re-booked; the
-      // sweep does that from the stored preferences, and cancels outright
-      // when neither is left on.
       void this.reminders.sweep();
       return;
     }
 
-    // Permission first, preference second. Both platforms only raise the OS
-    // prompt inside a user gesture and sweeps deliberately never ask, so a
-    // request that does not happen on this click never happens at all —
-    // leaving a stored opt-in that can never deliver anything.
     const granted = await this.reminders.requestPermission();
     if (!granted) {
       this.notifications.error(
@@ -65,17 +53,11 @@ export class ReminderSettingsComponent {
 
     if (!(await this.persist(true, event))) return;
 
-    // The service's own effect would sweep when the preference lands, but on
-    // its schedule rather than this one; sweeping here is what makes the
-    // first reminders arrive with the click.
     void this.reminders.sweep();
   }
 
   private async persist(enabled: boolean, event: MatSlideToggleChange): Promise<boolean> {
     try {
-      // Only the touched key: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences({ enableReminders: enabled });
       return true;
     } catch {

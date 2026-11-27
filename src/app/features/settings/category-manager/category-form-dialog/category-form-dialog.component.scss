@@ -1,6 +1,3 @@
-// The dialog is already sized by MAT_DIALOG_DEFAULT_OPTIONS, and its
-// maxWidth of calc(100vw - 32px) is 288px on a 320px screen — narrower than
-// the 300px floor this used to insist on.
 .form-content {
   display: flex;
   flex-direction: column;
@@ -19,18 +16,12 @@
   margin-bottom: 12px;
 }
 
-// Icons Grid
 .icon-section {
   margin-top: 8px;
 }
 
 .icons-grid {
   display: grid;
-  // auto-fill, not minmax(0, 1fr): these tracks hold a fixed 44px button,
-  // and a track allowed to go below its child's width clips it. Five fixed
-  // columns need 5x44 + 4x8 = 252px, which does not fit the 288px dialog a
-  // 320px screen gives — so the column count gives way instead of the
-  // button size.
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 8px;
 }
@@ -65,18 +56,12 @@
   }
 }
 
-// Colors Grid
 .color-section {
   margin-top: 8px;
 }
 
 .colors-grid {
   display: grid;
-  // auto-fill, not minmax(0, 1fr): these tracks hold a fixed 44px button,
-  // and a track allowed to go below its child's width clips it. Five fixed
-  // columns need 5x44 + 4x8 = 252px, which does not fit the 288px dialog a
-  // 320px screen gives — so the column count gives way instead of the
-  // button size.
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 8px;
 }
@@ -96,8 +81,6 @@
     transform: scale(1.1);
   }
 
-  // The gap is the colour Material gives the dialog container, so it reads
-  // as space between the swatch and its ring in either theme.
   &.selected {
     border-color: var(--text-primary);
     box-shadow: 0 0 0 2px var(--mat-sys-surface), 0 0 0 4px var(--text-primary);
@@ -110,7 +93,6 @@
   }
 }
 
-// Preview
 .preview-section {
   padding-top: 8px;
   border-block-start: 1px solid var(--border-primary);

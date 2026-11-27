@@ -11,7 +11,6 @@
   gap: 8px;
 }
 
-// The category carries a name, the amount a handful of digits.
 .split-category {
   flex: 2 1 0;
   min-inline-size: 0;
@@ -22,8 +21,6 @@
   min-inline-size: 0;
 }
 
-// Aligned with the field boxes rather than their labels, and never smaller
-// than the 40px tap floor whatever the Material density resolves to.
 .split-remove {
   flex: 0 0 auto;
   margin-block-start: 8px;
@@ -50,8 +47,6 @@
   }
 }
 
-// The icon stays the option's direct child: MatOption puts anything else into
-// the label, whose text is the name the closed field shows.
 mat-option > mat-icon {
   font-size: var(--text-xl);
   width: 1em;

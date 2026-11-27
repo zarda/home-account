@@ -143,10 +143,6 @@
             }
           </mat-card-content>
 
-          <!-- One card per record: View transaction, the View transactions menu
-               and Delete keep the words they show and add the record, by its
-               file and when it came in, since two photos can share a file name
-               and two records a count. -->
           <mat-card-actions align="end">
             @if (item.transactionIds?.length === 1) {
               <button

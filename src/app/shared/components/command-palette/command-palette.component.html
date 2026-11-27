@@ -27,11 +27,6 @@
         <ul class="palette-list">
           @for (command of navResults(); track command.labelKey) {
             <li>
-              <!--
-                A button, not a link: the aria-current invariant in
-                app.smoke.spec counts `a.nav-item` elements, and Enter
-                activates a button without a keydown handler of our own.
-              -->
               <button
                 type="button"
                 class="palette-item"
@@ -80,11 +75,6 @@
   </mat-dialog-content>
 </div>
 
-<!--
-  Reference, not commands: nothing here is a .palette-item or focusable, so
-  Enter and the arrows never reach it. Both modifiers are shown because
-  nothing in the app detects the platform.
--->
 <ng-template #shortcuts>
   <section class="palette-section palette-shortcuts">
     <h3 class="palette-section-title">{{ 'palette.sectionShortcuts' | translate }}</h3>

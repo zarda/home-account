@@ -9,7 +9,7 @@ export interface SavedSearch {
   id: string;
   userId: string;
   query: string;
-  label?: string; // shown for pinned entries; recents render the query itself
+  label?: string;
   pinned: boolean;
   lastUsedAt: Timestamp;
   createdAt?: Timestamp;

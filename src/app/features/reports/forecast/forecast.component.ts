@@ -120,8 +120,6 @@ export class ForecastComponent implements OnInit, OnDestroy {
       horizonDays: this.horizon(),
       periodStart: this._dateRange().start,
       actuals: this._transactions().map(t => ({
-        // Ledger dates are always valid; epoch is a defensive fallback that
-        // lands before any period start and so drops out of the window.
         date: toDate(t.date) ?? new Date(0),
         amount: this.currencyService.amountInBase(t, currency),
         type: t.type

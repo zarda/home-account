@@ -205,8 +205,6 @@ export class ReceiptImageManagerComponent implements OnInit {
         group.transaction,
         image.slot
       );
-      // Carry the appended note on the local row: converting a second image
-      // of the same transaction must build on this note, not the stale one.
       this.groups.update(list => list.map(g =>
         g.transaction.id === id
           ? { ...g, transaction: { ...g.transaction, note } }

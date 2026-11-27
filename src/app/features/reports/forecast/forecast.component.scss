@@ -29,8 +29,6 @@
     margin: 12px 0 0;
     font-weight: 500;
 
-    // Projected occurrences have no write-time snapshot, so the net still
-    // converts live — this says so beside the figure it qualifies.
     .rate-caption {
       font-size: var(--text-xs);
       font-weight: 400;

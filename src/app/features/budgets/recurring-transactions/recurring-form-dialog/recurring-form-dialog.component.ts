@@ -219,7 +219,6 @@ export class RecurringFormDialogComponent implements OnInit {
       }
       case 'monthly': {
         const day = this.dayOfMonth ?? this.startDate?.getDate();
-        // A rule that names no day and has no start date has nothing to say.
         if (day === undefined) return '';
         const suffix = this.getDaySuffix(day);
         return this.interval === 1
@@ -275,25 +274,10 @@ export class RecurringFormDialogComponent implements OnInit {
     this.frequencyType = recurring.frequency.type;
     this.interval = recurring.frequency.interval;
     this.dayOfWeek = recurring.frequency.dayOfWeek ?? null;
-    // The services refuse a day outside 1-31 and a weekday outside 0-6 on
-    // every path, and a refused resume names this form as where the rule is
-    // put right. A select holding a value none of its options carries shows
-    // nothing and hands the old value back to the save, so such a day opens
-    // on "same day as the start date" (the key is then left out of the save)
-    // and such a weekday on the start date's own, set once the start is known.
     this.dayOfMonth = isWholeNumberIn(recurring.frequency.dayOfMonth, 1, 31)
       ? recurring.frequency.dayOfMonth
       : null;
-    // Every reader refuses a rule whose stored dates are not the timestamps
-    // they claim to be, and names this form as where such a rule is put
-    // right — so this is the one surface that has to accept them. A start
-    // that cannot be read opens on today for the user to correct, and an
-    // unreadable end is read as no end date, the way the engine's own walk
-    // reads it.
     this.startDate = toDate(recurring.startDate) ?? new Date();
-    // A weekly rule that names no weekday is a valid rule and keeps none; only
-    // a stored weekday that is present and out of range is replaced, a stored
-    // null included, which the services and the rules refuse as they refuse 9.
     if ('dayOfWeek' in recurring.frequency && !isWholeNumberIn(recurring.frequency.dayOfWeek, 0, 6)) {
       this.dayOfWeek = this.startDate.getDay();
     }
@@ -306,15 +290,10 @@ export class RecurringFormDialogComponent implements OnInit {
   }
 
   onTypeChange(): void {
-    // Reset category when type changes
     this.categoryId = '';
   }
 
   onFrequencyTypeChange(): void {
-    // Weekly has no "same as start date" reading — a start date names one
-    // day of the month but not one day of the week — so it still needs an
-    // invented default. Monthly/yearly leave the day unset; the preview and
-    // the save both fall back to the start date on their own.
     if (this.frequencyType === 'weekly' && this.dayOfWeek === null) {
       this.dayOfWeek = new Date().getDay();
     }
@@ -358,16 +337,11 @@ export class RecurringFormDialogComponent implements OnInit {
         ...(this.showDayOfMonth && this.dayOfMonth !== null && { dayOfMonth: this.dayOfMonth }),
       },
       startDate: this.startDate,
-      // In edit mode an unset end date must be sent explicitly as null so
-      // updateRecurring deletes the stored field; when creating it is simply
-      // omitted.
       ...(this.hasEndDate && this.endDate
         ? { endDate: this.endDate }
         : this.isEdit
           ? { endDate: null }
           : {}),
-      // Same shape as the end date, and for the same reason: an edit that
-      // cleared the reminder has to say so, a create simply says nothing.
       ...(this.remindDaysBefore !== null
         ? { remindDaysBefore: this.remindDaysBefore }
         : this.isEdit

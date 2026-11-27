@@ -18,33 +18,31 @@ export interface Budget {
   userId: string;
   categoryId: string;
   name: string;
-  amount: number;                // Budget limit
+  amount: number;
   currency: string;
   period: BudgetPeriod;
-  startDate: Timestamp;          // For custom periods
+  startDate: Timestamp;
   endDate?: Timestamp;
-  spent: number;                 // Calculated field (denormalized)
+  spent: number;
   /**
    * The dayKey of the period start `spent` was computed for. Absent on docs written before the field
    * existed, which read as stale.
    */
-  spentPeriod?: string;          // dayKey of the period start `spent` was
-                                 // computed for; absent on docs written
-                                 // before the field existed (reads as stale)
+  spentPeriod?: string;
   isActive: boolean;
-  alertThreshold: number;        // Percentage (e.g., 80 = alert at 80%)
+  alertThreshold: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
 export interface BudgetSummary {
   budgetId: string;
-  period: string;                // '2024-01' for monthly
+  period: string;
   totalBudget: number;
   totalSpent: number;
   remaining: number;
   percentUsed: number;
-  transactions: number;          // Count
+  transactions: number;
 }
 
 export type BudgetAlertSeverity = 'warning' | 'critical' | 'exceeded';
@@ -59,10 +57,7 @@ export interface BudgetAlert {
    * The budget's `spentPeriod`, carried so a consumer that must not repeat itself has a period to scope
    * that decision to. Absent where the budget was written before the field existed.
    */
-  spentPeriod?: string;          // Carried from the budget so a consumer that
-                                 // must not repeat itself has a period to scope
-                                 // that decision to. Absent on docs written
-                                 // before the field existed.
+  spentPeriod?: string;
 }
 
 export interface CreateBudgetDTO {

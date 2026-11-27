@@ -19,11 +19,6 @@ export class DuplicateDetectionService {
   async checkDuplicates(transactions: CategorizedImportTransaction[]): Promise<DuplicateCheck[]> {
     if (transactions.length === 0) return [];
 
-    // One Invalid Date poisons everything downstream of it: NaN wins both
-    // Math.min and Math.max, Timestamp.fromDate accepts the invalid value
-    // (its range checks compare against NaN), and the query then throws
-    // during serialisation — rejecting the whole batch for one bad row.
-    // Rows without a comparable date skip comparison as non-duplicates.
     const hasValidDate = (t: CategorizedImportTransaction): boolean =>
       t.date instanceof Date && Number.isFinite(t.date.getTime());
     const datedRows = transactions.filter(hasValidDate);
@@ -35,14 +30,12 @@ export class DuplicateDetectionService {
 
     if (datedRows.length === 0) return undatedChecks;
 
-    // Find the date range of import transactions (±2 days for possible match window)
     const dates = datedRows.map(t => t.date.getTime());
     const minDate = new Date(Math.min(...dates));
     const maxDate = new Date(Math.max(...dates));
     minDate.setDate(minDate.getDate() - 2);
     maxDate.setDate(maxDate.getDate() + 2);
 
-    // Load only transactions within the relevant date range
     const existingTxns = await this.transactionService.getTransactionsOnce({
       startDate: minDate, endDate: maxDate
     });
@@ -53,13 +46,11 @@ export class DuplicateDetectionService {
       }));
     }
 
-    // Build index: dateKey → transactions with that date, for O(1) date lookups
     const dateIndex = new Map<string, Transaction[]>();
     const descBigramCache = new Map<string, Set<string>>();
 
     for (const existing of existingTxns) {
       const d = existing.date instanceof Date ? existing.date : (existing.date as Timestamp).toDate();
-      // Index by date key and adjacent days (±1) for possible match
       for (let offset = -1; offset <= 1; offset++) {
         const keyDate = new Date(d);
         keyDate.setDate(keyDate.getDate() + offset);
@@ -67,7 +58,6 @@ export class DuplicateDetectionService {
         if (!dateIndex.has(key)) dateIndex.set(key, []);
         dateIndex.get(key)!.push(existing);
       }
-      // Pre-compute bigrams for description
       const norm = this.normalizeDescription(existing.description);
       if (!descBigramCache.has(norm)) {
         descBigramCache.set(norm, this.getBigrams(norm));
@@ -94,13 +84,10 @@ export class DuplicateDetectionService {
     const dateKey = `${txn.date.getFullYear()}-${txn.date.getMonth()}-${txn.date.getDate()}`;
     const candidates = dateIndex.get(dateKey) || [];
 
-    // Single pass: check exact → likely → possible in one scan
     let likelyMatch: Transaction | undefined;
     let possibleMatch: Transaction | undefined;
 
     for (const existing of candidates) {
-      // The scheduler already posted this rule's occurrence in the window:
-      // that is the row, whatever the receipt's amount says. (#320)
       if (txn.recurringMatch && existing.recurringId === txn.recurringMatch.id) {
         return {
           transactionId: txn.id, isDuplicate: true, matchType: 'recurring_occurrence',
@@ -116,9 +103,6 @@ export class DuplicateDetectionService {
         d.getDate() === txn.date.getDate();
 
       if (sameDay) {
-        // Check exact match (same day + same amount + same type + similar
-        // description). A purchase and its refund share a merchant, an amount
-        // and, when returned the same day, a date: they are two transactions.
         if (
           txn.type === existing.type &&
           this.descriptionsSimilar(txn.description, existing.description, descBigramCache)
@@ -128,12 +112,10 @@ export class DuplicateDetectionService {
             existingTransactionId: existing.id, confidence: 1.0
           };
         }
-        // Track likely match (same day + same amount + same type)
         if (!likelyMatch && txn.type === existing.type) {
           likelyMatch = existing;
         }
       } else if (!possibleMatch && txn.type === existing.type) {
-        // Within ±1 day (from index) + same amount + same type
         possibleMatch = existing;
       }
     }
@@ -211,8 +193,6 @@ export class DuplicateDetectionService {
     const kept: CategorizedImportTransaction[] = [];
 
     for (const candidate of transactions) {
-      // A row already flagged against stored history keeps that verdict: it is
-      // more specific, and re-flagging it here would say the same thing twice.
       if (alreadyFlagged.has(candidate.id)) {
         continue;
       }
@@ -320,7 +300,7 @@ export class DuplicateDetectionService {
           ...txn,
           isDuplicate: true,
           duplicateOf: check.existingTransactionId,
-          selected: false  // Deselect duplicates by default
+          selected: false
         };
       }
       return txn;

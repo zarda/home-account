@@ -181,8 +181,6 @@ function bandOf(before: CSSStyleDeclaration): { readonly colour: string; readonl
  */
 export function readIndicator(control: HTMLElement, parts: IndicatorParts = buttonIndicatorParts(control)): IndicatorReading {
   const { indicator, layer, layerPart } = parts;
-  // A button already keyboard-focused keeps the class: the reading leaves
-  // the button as it found it.
   const hadFocusClass = control.classList.contains('cdk-keyboard-focused');
   control.classList.add('cdk-keyboard-focused');
   try {
@@ -238,7 +236,6 @@ export function readIndicator(control: HTMLElement, parts: IndicatorParts = butt
       layerAbove: above,
       painted: pairs.map(({ line }) => line),
       surfaces: pairs.map(({ surface }) => surface),
-      // A line of no width is drawn over nothing, and reads as nothing.
       ratio: scores.length ? Math.min(...scores.map(({ line, band: inner }) => Math.max(line, inner ?? 0))) : 1,
       band: band?.colour ?? '',
       bandWidth: band?.width ?? '',

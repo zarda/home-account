@@ -68,15 +68,9 @@ export class AnnouncerService {
       return;
     }
     this.speaking = true;
-    // The executor runs at once, so the CDK is called in this same turn, and
-    // a throw inside it becomes a rejection like any other failed announcement.
     new Promise<void>(resolve => resolve(this.liveAnnouncer.announce(next.message, next.politeness)))
-      // A failed announcement must not hold every later one behind it.
       .catch(() => undefined)
       .then(() => {
-        // Outside Angular, as the CDK runs its own timer: the gap changes
-        // nothing a view renders, and a zone task would keep the app from
-        // reporting itself stable while it runs.
         this.zone.runOutsideAngular(() => setTimeout(() => this.speakNext(), ANNOUNCEMENT_GAP_MS));
       });
   }

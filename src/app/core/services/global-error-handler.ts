@@ -40,13 +40,9 @@ export class GlobalErrorHandler implements ErrorHandler {
    * the console entry written first is the best that can be done.
    */
   handleError(error: unknown): void {
-    // Zone wraps async errors; unwrap so the log carries the real cause.
     const unwrapped = (error as { rejection?: unknown })?.rejection ?? error;
     console.error('[GlobalErrorHandler]', unwrapped);
 
-    // A plugin method the native side never declared is a developer defect,
-    // not a user-actionable failure; a bare "Error" snackbar would only
-    // alarm the user with nothing to do about it, so this stays log-only.
     if (isUnimplementedPluginCall(unwrapped)) return;
 
     const now = Date.now();
@@ -58,8 +54,6 @@ export class GlobalErrorHandler implements ErrorHandler {
       notifications.error(translation.t('common.error'));
       this.lastNotifiedAt = now;
     } catch {
-      // Bootstrap not far enough for the snackbar — the console entry above
-      // is the best that can be done.
     }
   }
 }

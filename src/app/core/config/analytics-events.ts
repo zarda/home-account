@@ -204,8 +204,6 @@ export function validateAnalyticsParams(
   for (const [key, value] of Object.entries(params)) {
     const permitted = allowed[key];
     if (!permitted) {
-      // A parameter the taxonomy does not declare. Dropping it silently would
-      // let an undocumented dimension accumulate in the property.
       return null;
     }
     const asString =
@@ -216,9 +214,6 @@ export function validateAnalyticsParams(
     validated[key] = asString;
   }
 
-  // Every declared parameter must be present: a partially-filled event is a
-  // reporting trap, since GA4 shows the gap as a legitimate "(not set)" bucket
-  // rather than as an error.
   for (const key of Object.keys(allowed)) {
     if (!(key in validated)) {
       return null;

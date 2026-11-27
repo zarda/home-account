@@ -293,7 +293,6 @@ function signPatterns(): SignPatterns {
         }
       }
     }
-    // Longest first, so that USD$ is not read as US and a stray D.
     const known = [...capitals].sort((a, b) => b.length - a.length || a.localeCompare(b)).join('|');
     const sign = known === '' ? '\\p{Sc}' : `(?:${known})?\\p{Sc}`;
     cachedSignPatterns = {
@@ -421,11 +420,6 @@ export function parseReceiptOcrText(text: string): ParsedReceiptText {
   const { currency, confidence: currencyConfidence, marker } = readCurrency(text);
   const { date, confidence: dateConfidence, matched, others } = readDate(text, marker);
 
-  // The date comes out of the text before the amounts are read: 15/01/2026 is
-  // three numbers, and 2026 is larger than any total the receipt carries. So
-  // does every other date the receipt writes whole, a return-by date or the
-  // day a card was charged: only one is the receipt's date, none is money.
-  // A date read across a line break leaves the break where it was.
   const withoutDate = [matched, ...others]
     .filter(printed => printed !== '')
     .reduce((rest, printed) => rest.split(printed).join(printed.includes('\n') ? '\n' : ' '), text);
@@ -439,8 +433,6 @@ export function parseReceiptOcrText(text: string): ParsedReceiptText {
     directionConfidence,
   } = readAmount(lines, marker);
 
-  // Merchant names sit at the top of receipts everywhere; read it from the
-  // original text so a date on the first line cannot take the name with it.
   const merchant =
     text.split('\n').map(line => line.trim()).find(line => line.length > 0) ?? 'Unknown Merchant';
 
@@ -508,9 +500,6 @@ function readDate(text: string, marker: string): DateReading {
     return { date, confidence, matched, others: [...rest.map(other => other.matched), ...writtenWhole()] };
   }
 
-  // A run that makes a date without being written whole waits for a whole
-  // date that starts inside it: the 8 of 8円 27-07-2025 and the day and month
-  // after it make a date too, and the date is the one printed whole.
   const first = runs.at(0);
   const read = first && !first.whole ? (runs.find(run => run.whole && run.start < first.end) ?? first) : first;
   if (!read) {
@@ -539,8 +528,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     const end = start + run.length;
     pattern.lastIndex = start + firstDigits.length;
     const whole = WHOLE_DATE_RUN.test(run);
-    // A date is printed on one line. Only one written whole is read across
-    // a line break, and only where the number on the next line ends there.
     if (run.includes('\n') && (!whole || RUNS_ON_AS_A_FIGURE.test(text.slice(end)))) {
       continue;
     }
@@ -550,9 +537,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     const first = Number(firstDigits);
     const second = Number(secondDigits);
 
-    // Only the receipt's own numbers can settle 03/04: where one of them cannot
-    // be a month, the other one is. Where both can, this falls back to how the
-    // device writes dates and marks the reading down for it.
     const ambiguous = first <= 12 && second <= 12;
     const readDayFirst = first > 12 || (ambiguous && dayFirst);
     const year = fullYear(yearDigits);
@@ -560,13 +544,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     let date = toDate(year, month, day);
     let confidence = (yearDigits.length === 4 ? 0.9 : 0.5) * (ambiguous ? 0.6 : 1);
     if (!date && liesAhead(year, month, day)) {
-      // Nothing is dated ahead, so a date that would be was not read the way
-      // it was written. Where both numbers could be a month, it is the other
-      // way round from how this device writes dates (11/08/26 on 30 October
-      // 2026 is 8 November to one device and 11 August to the receipt).
-      // Where the first cannot be a month and the year has two digits, the
-      // date written whole is printed year first (23.01.27, 26.10.30), which
-      // is one more guess than a date read in order, and graded so.
       if (ambiguous) {
         date = toDate(year, day, month);
       } else if (whole && yearDigits.length === 2 && first > 12) {
@@ -578,8 +555,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
       continue;
     }
 
-    // A number the date was glued to goes with it: the 4711 of 4711.13/01/25
-    // is a code, and left behind it would stand as money.
     const matched = join === undefined ? run : text.slice(figureStart(text, start), end);
     runs.push({ date, confidence, matched, whole, start, end });
   }
@@ -654,8 +629,6 @@ function toDate(year: number, month: number, day: number): Date | undefined {
   if (!date) {
     return undefined;
   }
-  // Nothing has been bought tomorrow yet. This is what keeps an item code or a
-  // phone number shaped like 03-12-34 from becoming the receipt's date.
   if (date.getTime() > Date.now() + DAY_MS) {
     return undefined;
   }
@@ -707,8 +680,6 @@ function readCurrency(text: string): { currency: string; confidence: number; mar
     }
   }
 
-  // The earliest sign in the text wins, which is also what settles CN¥ against
-  // the ¥ inside it.
   let found: { sign: string; code: string; at: number } | undefined;
   for (const [sign, code] of currencySigns()) {
     const at = text.indexOf(sign);
@@ -1018,19 +989,13 @@ function unmarkedTotal(
 }
 
 function readAmount(lines: string[], marker: string): AmountReading {
-  // Every line is read before any figure is settled as money or as a count,
-  // so that what one line prints can be weighed against the others.
   const printedLines: { figures: PrintedFigure[]; sides: SignedSides }[] = [];
-  // The parenthesis the line before left open, for a figure Vision handed
-  // back on a line of its own: (Reg / $15.00).
   let opening = '';
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
     for (const match of line.matchAll(NUMBER_TOKEN)) {
       const value = toAmount(match[0]);
-      // A zero is never a candidate, which also keeps a "-0.00" change line
-      // from ever reading as a credit.
       if (value === undefined || value <= 0) {
         continue;
       }
@@ -1038,11 +1003,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
       const before = line.slice(0, match.index);
       const after = line.slice(match.index + token.length);
       const credit = isCreditMarked(before, token, after);
-      // A figure printed negative is never an aside, whatever else its
-      // parentheses hold: (Refund -$64.79) is a refund's total.
       const aside = !credit && isAside(before, after, marker, opening);
-      // Half of a time (14:32) is neither money nor a count, though it is a
-      // copy of a total of its value, as any figure on a line with money is.
       const clock = CLOCK_BEFORE.test(before) || CLOCK_AFTER.test(after);
       figures.push({
         candidate: {
@@ -1069,13 +1030,6 @@ function readAmount(lines: string[], marker: string): AmountReading {
 
   const candidates: AmountCandidate[] = [];
   for (const { figures, sides } of printedLines) {
-    // A whole number printed bare, with no sign touching it and no cents,
-    // grouping or mark, on a line that prints another figure as money, is a
-    // count, a size or a code beside a price (Pack of 24 $5.00, SKU 1234
-    // $1.45, 緑茶 500ml ¥151), not the line's money, even where it repeats
-    // that money's value (TOTAL 14 Card -$14), though it is a copy of it
-    // there. It falls to the tier its own shape earns. An aside prices
-    // nothing: 合計 980 (内税 ¥72) keeps its 980.
     const signed = figures.map((_, index) => sides.before[index] || sides.after[index]);
     const money = figures.filter(
       ({ candidate }, index) =>
@@ -1094,19 +1048,12 @@ function readAmount(lines: string[], marker: string): AmountReading {
         ...candidate,
         besideCurrency: candidate.besideCurrency && !count,
         count,
-        // A count of what a price buys stands before the price; one followed
-        // by a word of its own, or printed after the line's money (Tax $1.00
-        // Total 9), stands where a total does.
         mayBeTotal: count && (candidate.mayBeTotal || money.some(m => m.start < start)),
         at: candidates.length,
       });
     }
   }
 
-  // Strongest evidence first: a number the receipt itself marked as money, then
-  // one written like money, then any plain number. Within a tier the largest
-  // wins — the total is the biggest figure on all but the odd receipt, and
-  // seeing that takes no vocabulary.
   const tiers = [
     { of: candidates.filter(c => c.besideCurrency), confidence: 0.8 },
     { of: candidates.filter(c => !c.besideCurrency && isMoneyShaped(c.token)), confidence: 0.5 },
@@ -1120,17 +1067,10 @@ function readAmount(lines: string[], marker: string): AmountReading {
     if (!largest) {
       continue;
     }
-    // A labelled aside (Reg $15.00) is never the total while its tier holds a
-    // figure printed on its own; where it holds nothing else, it is all the
-    // tier gave.
     const pick = largestOf(tier.of.filter(c => !c.aside)) ?? largest;
-    // A rule that reads a figure for where it is printed moves the reading
-    // only on a receipt that prints the pick unmarked every time.
     const movable = !candidates.some(
       c => c.credit && Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE,
     );
-    // Only the figures the receipt marks as money look past their own tier
-    // for the total or the change that makes them cash.
     const unmarked =
       index === 0
         ? candidates.filter(
@@ -1144,19 +1084,9 @@ function readAmount(lines: string[], marker: string): AmountReading {
         : [];
     const tendered = tenderedDemotion(pick, tier.of, counts, unmarked, movable);
     const discounted = tendered ? undefined : discountDemotion(pick, tier.of, movable);
-    // Only the strongest tier is outranked by print: a figure the receipt
-    // marks as money beats one it only writes like money.
     const bare = index === 0 ? unmarkedTotal(pick, tier.of, candidates, movable) : undefined;
     const winner = tendered ?? discounted ?? bare?.read ?? pick;
     const rivals = countsThatMayBeTotal(winner, tier.of, counts);
-    // Each of these moves the reading on a rule rather than on anything
-    // printed, so each lands under the review bar: passing an aside; keeping
-    // one only because its tier holds nothing else while a weaker tier holds
-    // a figure printed on its own (Total 12.50 / (Reg $15.00)); reading a
-    // figure a larger count might have been the total in place of (Total 1280
-    // Tax ¥116); reading past cash tendered; and reading the total a discount
-    // leaves under a larger figure; and reading, or passing over, a larger
-    // figure printed with no currency mark.
     const passedAside =
       pick.value < largest.value ||
       (winner.aside && tiers.slice(index + 1).some(weaker => weaker.of.some(c => !c.aside)));
@@ -1172,13 +1102,6 @@ function readAmount(lines: string[], marker: string): AmountReading {
               ? 'unmarked'
               : undefined;
     const { direction, directionConfidence } = readDirection(winner, candidates, rivals);
-    // Labelled parentheses around a refund's total and around a regular
-    // price are the same print: (Total $64.79) under REFUND, (Reg $15.00)
-    // under a purchase. An aside is never marked, so where the figure read is
-    // one, or the reading passed one, an unmarked purchase is no more than a
-    // guess, and its type is sent to the reviewer as a twinned total's is.
-    // The same holds where the figure read is printed again as an aside:
-    // one item, and (Total ¥4,493) repeating it.
     const besideAside =
       winner.aside ||
       pick.value < largest.value ||
@@ -1208,7 +1131,6 @@ function isCreditMarked(before: string, token: string, after: string): boolean {
   }
   const opens = signPatterns().opensBefore.exec(before);
   const closes = CLOSES_AFTER.exec(after);
-  // A bare (2) or (100) is a quantity or a count; parentheses negate money only.
   return !!opens && !!closes && (!!opens[1] || !!closes[1] || isMoneyShaped(token));
 }
 
@@ -1242,11 +1164,6 @@ function isAside(before: string, after: string, marker: string, opening: string)
     return false;
   }
   let closing = UNOPENED_CLOSE.exec(after)?.[0].slice(0, -1);
-  // A parenthesis OCR never closed ends with its line: (Reg $15.00 is the
-  // aside (Reg $15.00) with its last mark lost. One carried from the line
-  // before ends with the figure's line only where that line holds the figure
-  // and no word, as the second half of (Reg / $15.00 does; a line with a
-  // label of its own is a new line of the receipt.
   if (closing === undefined && !ANY_PARENS.test(after)) {
     const bare = !LETTER.test(`${before} ${after}`.replace(signs, ' '));
     if (onItsLine || bare) {

@@ -1,14 +1,8 @@
-/* Material 3 theme. mat.theme() emits the --mat-sys-* system variables as
-   light-dark() pairs; Material components read them directly, so this block
-   replaces the former M2 light theme + duplicated dark emission entirely. */
 @use '@angular/material' as mat;
 @use './theme/theme-colors' as brand;
 @use './theme/fonts';
 
 html {
-  // Both schemes are declared; ThemeService resolves the user preference
-  // (including 'system') and stamps .light-theme/.dark-theme on <html>,
-  // which forces the scheme for every light-dark() token below.
   color-scheme: light dark;
 
   @include mat.theme((
@@ -21,12 +15,6 @@ html {
   ));
 }
 
-/* AccessibilityService writes --app-font-scale from the account's fontScale
-   preference (removing it entirely at the default scale). A CSS variable
-   rather than a class-per-step, so it composes with the user's own browser
-   font size instead of overriding it; this is also why the type scale above
-   is expressed in rem and icons in em — a non-16px effective root scales
-   every one of them along with it. */
 html {
   font-size: calc(100% * var(--app-font-scale, 1));
 }
@@ -39,27 +27,10 @@ html.dark-theme {
   color-scheme: dark;
 }
 
-/* Tailwind CSS v3 */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Icon glyphs are exactly 1em square, so a mat-icon's box must be sized in
-   the same unit as its font-size. Sizing the box in em keeps them equal at
-   any browser default font size — rem-based font-size tokens paired with px
-   boxes clip the glyph bottom-right whenever the root font size isn't 16px.
-   mat-icon.mat-icon outranks the component-injected .mat-icon { 24px } rule;
-   styles that deliberately need a decorated box larger than the glyph
-   (badge tiles) must flex-center the glyph instead.
-
-   flex-shrink: 0 because Material gives mat-icon overflow:hidden, and an
-   overflow that isn't visible collapses a flex item's automatic minimum size
-   to zero. An icon sitting beside text in a flex row therefore shrinks
-   whenever the line is tight — and with overflow hidden the glyph is clipped
-   rather than scaled, so it thins to a sliver instead of just looking small.
-   Whether it happens depends on how long the neighbouring text is, which
-   means it varies by locale and viewport and can look fine right up until a
-   translation lands. An icon is never usefully narrower than its glyph. */
 mat-icon.mat-icon {
   width: 1em;
   height: 1em;
@@ -67,34 +38,12 @@ mat-icon.mat-icon {
   flex-shrink: 0;
 }
 
-/* Icon buttons: center the icon geometrically. By default the icon sits on
-   the button's text baseline, so it drifts below center as the browser root
-   font size (and with it the button's line box) grows. */
 button.mat-mdc-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-/* Tab strips scroll like every other strip in the app (G7). Material clips
-   the label container and pages it by transform from the chevron buttons, so
-   a finger on the titles moves nothing; TabStripScrollDirective turns that
-   pagination off and this is the scroller that replaces it. Keyed on the
-   directive's attribute, so a tab group that has not opted in keeps
-   Material's behaviour. The scrollbar stays — it is the only thing telling
-   the reader there are more tabs off to the side, the same call
-   .quick-filters and the period selector make. Material's shorthand leaves
-   overflow-y hidden here, so this axis alone becomes scrollable. The 6px
-   gutter under the labels is where the bar is drawn, so it never sits on
-   top of the active tab's underline. The divider lives on the tab list
-   itself, not the header both pages used to draw it on: the list is
-   flex-grow: 1, so the line spans the full container when the tabs fit and
-   the whole scrollable content when they overflow, scrolling with the
-   labels. That puts it directly under the labels, so the active tab's
-   underline rests on it and the scrollbar sits below the line in its
-   gutter. Both pages read the same --border-primary token, so there is one
-   line to keep in sync, not two. Material's own header draws no divider of
-   its own (verified by spec), so there is nothing to zero here. */
 mat-tab-group[appTabStripScroll] .mat-mdc-tab-label-container {
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -106,60 +55,10 @@ mat-tab-group[appTabStripScroll] .mat-mdc-tab-list {
   border-block-end: 1px solid var(--border-primary);
 }
 
-/* An outlined select's notch is capped at the field's width less 60px, the
-   room a resting label leaves beside the arrow. Material lifts that cap to
-   less 24px only under .mdc-text-field--label-floating, a class its form
-   field no longer sets, so a floated label in a field narrower than the label
-   plus 60px was cut short ("Categor" in the filter grid's 108px selects). The
-   floated state is marked on the outline as .mdc-notched-outline--notched;
-   keyed on it, a floated label gets Material's own floated cap. It sits on
-   the top border, above the arrow, so it cannot overlap it, and a resting
-   label keeps the room it was given. One rule for every outlined select, not
-   a copy per screen. */
 .mat-mdc-form-field-type-mat-select.mat-form-field-appearance-outline .mdc-notched-outline--notched .mdc-notched-outline__notch {
   max-width: calc(100% - 24px);
 }
 
-/* A Material text-label button has a fixed height, 40px at the default
-   density, whatever its label does. Squeezed by a narrow row, the button
-   shrinks, the label wraps, and its extra lines paint above and below the
-   pill (履歴を見る took three lines in a 99px button on /data at 375px).
-   min-height: fit-content grows the box to its content, block padding and
-   border, so it holds a wrapped label, and leaves the height Material or a
-   component set wherever that sum is smaller.
-   For one line the sum is the taller of the label's line and its icon, 8px
-   of padding and the outline. line-height: 1.5 makes that line 1.5 times
-   the button's own font size wherever the button sits. Material's button
-   inherits its line-height, and an expansion panel's content sets 1.5rem, a
-   length that follows the account's font scale and not the label:
-   inherited, it would make a one-line outlined button there 41.2px at 1.3,
-   and the duplicate warning's 34px ones as well. With the unitless 1.5, a
-   one-line label at Material's 0.875rem or smaller keeps Material's 40px at
-   every font scale (an outlined button at 1.3: 27.3 + 8 + 2 = 37.3px), and
-   so does a 1rem label in a button with no outline (31.2 + 8 = 39.2px),
-   while no icon is taller than the label's line; Material's own 1.125rem
-   button icon is not. A height a component sets holds only while the sum
-   fits it: the duplicate warning's 34px does with its 0.75rem label (23.4 +
-   10 = 33.4px at 1.3), where a 0.875rem one would grow it from 1.15. A
-   larger label or icon adds to the sum, and so does a block padding a
-   component sets, which is why the about page's donate button and the
-   camera's Take photo pad only their inline sides. So does a block-level
-   child in the label: Material displays a mat-spinner as a block, stacked
-   above the text, so a busy button lays its spinner on the label's line
-   from its own stylesheet (the budget dialog's Save, the wizard's Import).
-   The line's half-leading keeps a wrapped label's ink inside the box, and
-   the 4px of block padding and the outline add to it: the room between the
-   ink and the edge is the three together, and the half-leading follows the
-   face (about 1.5px in the app's PT Sans).
-   Keyed on .mdc-button, which Material sets on the text-label appearances
-   only, so icon buttons and FABs keep their own sizing. At (0,1,1) the rule
-   outranks Material's own (0,1,0) button rules and yields to any component's
-   (0,2,0), whichever stylesheet reaches the page first (Karma's page loads
-   this one after the components', the app's before), so a component's own
-   min-height, padding or line-height still wins. So does Material's (0,2,0)
-   rule for a text button with an icon, which keeps no block padding; that
-   button draws no edge. One rule for every such button, not a copy per
-   screen. */
 a.mdc-button,
 button.mdc-button {
   min-height: fit-content;
@@ -167,9 +66,7 @@ button.mdc-button {
   line-height: 1.5;
 }
 
-/* CSS Variables for Theming */
 :root {
-  // Surface colors
   --surface-background: #f5f5f5;
   --surface-card: #ffffff;
   --surface-elevated: #ffffff;
@@ -177,60 +74,37 @@ button.mdc-button {
   --surface-hover-active: #f3f4f6;
   --surface-active: #eef2ff;
 
-  // Nested surface scale — one neutral ramp for fills stacked on a card, so
-  // screens stop mixing three unrelated grays. Light values equal the Tailwind
-  // gray-50/100/200 they replace; dark values are a neutral ramp (§9).
-  --surface-subtle: #f9fafb;  // gray-50 — subtle nested fill
-  --surface-muted: #f3f4f6;   // gray-100 — nested chips / stat tiles
-  --surface-strong: #e5e7eb;  // gray-200 — progress tracks
-  --surface-sunken: #f5f5f5;  // recessed inset below the card
+  --surface-subtle: #f9fafb;
+  --surface-muted: #f3f4f6;
+  --surface-strong: #e5e7eb;
+  --surface-sunken: #f5f5f5;
 
-  // The tinted surfaces a category's colour is painted on. Each mixes its
-  // tint into the surface it covers rather than into transparent, so it is
-  // opaque, and a glyph's contrast on it is a property of two declared
-  // colours rather than of whatever happens to sit behind.
-  // The transaction form's category suggestion, on the dialog:
   --surface-suggestion: color-mix(in srgb, var(--color-primary) 10%, var(--mat-sys-surface));
   --surface-suggestion-hover: color-mix(in srgb, var(--color-primary) 28%, var(--mat-sys-surface));
-  // The chosen icon in the category form's picker, on the card:
   --surface-icon-selected: color-mix(in srgb, var(--color-primary) 8%, var(--surface-card));
-  // An import review card that is checked, or flagged as a duplicate:
   --surface-review-selected: color-mix(in srgb, var(--color-primary) 6%, var(--surface-card));
   --surface-review-duplicate: color-mix(in srgb, var(--color-warning) 6%, var(--surface-card));
-  // The current category in the import review's menu, on the menu panel:
   --surface-menu-current: color-mix(in srgb, var(--color-primary) 10%, var(--mat-sys-surface-container));
 
-  // Border colors
   --border-primary: #e5e7eb;
   --border-secondary: #f3f4f6;
-  // One step past --border-primary, for the edge of a control that carries
-  // its own label: a hover outline, the dashed edge of the receipt buttons.
-  --border-strong: #d1d5db; // gray-300
+  --border-strong: #d1d5db;
 
-  // Text colors. --text-muted is gray-600, not the gray-500 it started as:
-  // muted text sits on --surface-muted and --surface-background as often as
-  // on a white card, and gray-500 measured 4.39 and 4.43 against those two —
-  // under AA, on running text, in the default theme (check-contrast.mjs).
   --text-primary: #111827;
   --text-secondary: #374151;
   --text-muted: #4b5563;
   --text-disabled: #9ca3af;
   --text-inverse: #ffffff;
 
-  // Type scale — the same sizes as the Tailwind text-* utilities used in
-  // templates, so SCSS and utility classes share one scale. 12px floor:
-  // micro-text below --text-xs is not part of the system.
-  --text-xs: 0.75rem; // 12px
-  --text-sm: 0.875rem; // 14px
-  --text-base: 1rem; // 16px
-  --text-lg: 1.125rem; // 18px
-  --text-xl: 1.25rem; // 20px
-  --text-2xl: 1.5rem; // 24px
-  --text-3xl: 1.875rem; // 30px
-  --text-4xl: 2.25rem; // 36px
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
 
-  // Radius scale. --radius-md is the default card/control radius; icon
-  // circles keep border-radius: 50% (geometry, not a design token).
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -239,63 +113,31 @@ button.mdc-button {
   --radius-full: 9999px;
   --radius-card: var(--radius-md);
 
-  // Z-index scale for the app shell. Everything sits below the CDK
-  // overlay container (z-index 1000) so Material menus, dialogs, and
-  // snackbars always render above shell chrome — previously the drawer
-  // (1200) could cover open dialogs.
   --z-header: 800;
   --z-bottom-nav: 850;
   --z-docked-sidebar: 790;
   --z-drawer-backdrop: 900;
   --z-drawer: 910;
 
-  // iOS safe areas (viewport-fit=cover is set in index.html). 0 on
-  // devices without notch/home-indicator; shell chrome adds these to its
-  // heights/offsets so fixed elements never sit under system UI.
-  //
-  // In landscape the cutout and the rounded corners move to the sides, so
-  // the horizontal pair matters exactly as much as the vertical one. Every
-  // full-bleed box takes max(gutter, inset) rather than adding the two: a
-  // gutter already wider than the inset it faces costs nothing, and
-  // stacking them would indent content twice.
-  //
-  // Consumers read these variables and never env() directly. That is what
-  // lets a test set them to a notch-sized value and assert the geometry —
-  // env() cannot be faked, so without the indirection this behaviour would
-  // only ever be observable on real hardware.
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 
-  // Brand colors
   --color-primary: #3F51B5;
   --color-primary-light: #eef2ff;
   --color-primary-dark: #303F9F;
-  // The foreground for anything on the -light tint, same idea as the
-  // income/expense/warning -text tokens below. In light it equals the fill:
-  // #3F51B5 on #eef2ff is already 6.15:1. The dark block is where the two
-  // part ways.
   --color-primary-text: #3F51B5;
   --color-accent: #4f46e5;
   --color-accent-light: #818cf8;
-  // The app's AI features (suggestions, multi-image scans): violet, so they
-  // read apart from the brand indigo beside them.
-  --color-ai: #7c3aed; // violet-600
+  --color-ai: #7c3aed;
 
-  // Semantic colors
   --color-success: #22c55e;
   --color-success-light: #dcfce7;
-  // The readable success colour, same idea as --color-income-text below:
-  // the base token is a fill, ~2.28:1 on white.
   --color-success-text: #15803d;
   --color-error: #ef4444;
   --color-error-light: #fee2e2;
-  // -text is the AA-corrected foreground for --color-error on its own -light
-  // tint (the base token is only ~3.08:1 there in light).
   --color-error-text: #b91c1c;
-  // A solid red that carries --text-inverse. --color-error is too light for
-  // it: white on #ef4444 is 3.76:1.
   --color-error-strong: #b91c1c;
   --color-warning: #eab308;
   --color-warning-light: #fef9c3;
@@ -303,9 +145,6 @@ button.mdc-button {
   --color-info: #3b82f6;
   --color-info-light: #dbeafe;
 
-  // Income/Expense colors. The base tokens are fills (charts, bars, tinted
-  // chips); the -text variants are darkened for WCAG AA contrast as running
-  // text on light surfaces (#22c55e on white is only ~2.3:1).
   --color-income: #22c55e;
   --color-income-light: #dcfce7;
   --color-income-text: #15803d;
@@ -313,22 +152,18 @@ button.mdc-button {
   --color-expense-light: #fee2e2;
   --color-expense-text: #b91c1c;
 
-  // Scrollbar
   --scrollbar-track: #f1f1f1;
   --scrollbar-thumb: #c1c1c1;
   --scrollbar-thumb-hover: #a8a8a8;
 
-  // Shadows
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
   --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.15);
 
-  // Overlay
   --overlay-backdrop: rgba(0, 0, 0, 0.5);
 }
 
-// Dark theme variables
 .dark-theme {
   --surface-background: #121212;
   --surface-card: #1e1e1e;
@@ -337,19 +172,11 @@ button.mdc-button {
   --surface-hover-active: #2a2a2a;
   --surface-active: #303F9F;
 
-  // Neutral dark ramp for the nested surface tokens (replaces the blue-tinted
-  // Tailwind gray-700/800/900 that clashed with the #1e1e1e card).
   --surface-subtle: #242424;
   --surface-muted: #2d2d2d;
   --surface-strong: #383838;
   --surface-sunken: #161616;
 
-  // Four tinted surfaces set their own shares for dark, where the primary is
-  // a lighter indigo and the same share reads differently on the dark dialog
-  // and card. --surface-review-duplicate and --surface-menu-current keep
-  // light's share: their operands are theme tokens, so the :root declaration
-  // already mixes the dark colours, and a copy here would only add bytes to
-  // the initial bundle.
   --surface-suggestion: color-mix(in srgb, var(--color-primary) 14%, var(--mat-sys-surface));
   --surface-suggestion-hover: color-mix(in srgb, var(--color-primary) 24%, var(--mat-sys-surface));
   --surface-icon-selected: color-mix(in srgb, var(--color-primary) 14%, var(--surface-card));
@@ -361,10 +188,6 @@ button.mdc-button {
 
   --text-primary: #ffffff;
   --text-secondary: #e5e7eb;
-  // gray-400 lifted 7% towards white along its own hue: muted copy sits on
-  // --surface-hover as well as on the card, on resting chips and under every
-  // hover, and gray-400 measured 4.28:1 there. This is the smallest such
-  // lift that reads 4.6:1 on it, a margin over AA rather than a tie.
   --text-muted: #a3a9b5;
   --text-disabled: #6b7280;
   --text-inverse: #111827;
@@ -372,35 +195,20 @@ button.mdc-button {
   --color-primary: #7986CB;
   --color-primary-light: #303F9F;
   --color-primary-dark: #5C6BC0;
-  // The fill on its tint, #7986CB on #303F9F, is 2.60:1 — under AA; this is
-  // 5.56:1. Lightened rather than darkening the tint, same reasoning as
-  // --color-warning-text below: the tint already sits close to the card, and
-  // darkening it further would make the fill it is meant to be visible on
-  // disappear.
   --color-primary-text: #c5cae9;
   --color-accent: #818cf8;
   --color-accent-light: #a5b4fc;
-  --color-ai: #a78bfa; // violet-400
+  --color-ai: #a78bfa;
 
   --color-success: #4ade80;
   --color-success-light: #166534;
   --color-success-text: #86efac;
   --color-error: #f87171;
   --color-error-light: #991b1b;
-  // #f87171 on #991b1b measures under AA; -text is lightened to clear it,
-  // same idea as --color-income-text/--color-expense-text above.
   --color-error-text: #fecaca;
-  // Dark's --text-inverse is near-black, which reads on the light red fill:
-  // #111827 on #f87171 is 6.41:1.
   --color-error-strong: #f87171;
   --color-warning: #facc15;
   --color-warning-light: #854d0e;
-  // One step lighter than the -400 the dark chips started on. A tinted chip
-  // here is `-text` on `-light`, and those three pairs measured 4.09, 3.00
-  // and 4.10 — all under AA, on the stat cards, the weekly recap and the
-  // budget alert banner (check-contrast.mjs). Lightening the text rather
-  // than darkening the fill is deliberate: the fills already sit close to
-  // the #1e1e1e card, and darkening them would make the chip itself vanish.
   --color-warning-text: #fcd34d;
   --color-info: #60a5fa;
   --color-info-light: #1e40af;
@@ -409,8 +217,6 @@ button.mdc-button {
   --color-income-light: #166534;
   --color-income-text: #86efac;
   --color-expense: #f87171;
-  // Expense needed both halves to move one step: red-400 on red-800 was
-  // 3.00, and lightening the text alone stopped at 4.38.
   --color-expense-light: #7f1d1d;
   --color-expense-text: #fca5a5;
 
@@ -426,30 +232,22 @@ button.mdc-button {
   --overlay-backdrop: rgba(0, 0, 0, 0.7);
 }
 
-/* High-contrast palette: legibility tokens only — borders plus secondary,
-   muted, and disabled text — each bumped further along the same neutral
-   ramp already used above (the light theme's tokens sit on the Tailwind
-   gray scale; the dark theme's border/surface tokens sit on this file's own
-   dark-neutral ramp, continued here rather than inventing new stops).
-   Surfaces and brand colors are untouched: this is not a second theme, just
-   stronger edges and stronger secondary/muted/disabled text on top of
-   whichever theme is active. */
 .high-contrast {
-  --border-primary: #6b7280;   // gray-500 (was gray-200)
-  --border-secondary: #9ca3af; // gray-400 (was gray-100)
-  --border-strong: #4b5563;    // gray-600 (was gray-300)
-  --text-secondary: #1f2937;   // gray-800 (was gray-700)
-  --text-muted: #374151;       // gray-700 (was gray-600)
-  --text-disabled: #4b5563;    // gray-600 (was gray-400)
+  --border-primary: #6b7280;
+  --border-secondary: #9ca3af;
+  --border-strong: #4b5563;
+  --text-secondary: #1f2937;
+  --text-muted: #374151;
+  --text-disabled: #4b5563;
 }
 
 .dark-theme.high-contrast {
-  --border-primary: #5a5a5a;   // continues the dark-neutral ramp (was #3d3d3d)
-  --border-secondary: #4a4a4a; // continues the dark-neutral ramp (was #2d2d2d)
-  --border-strong: #717171;    // continues the dark-neutral ramp (was #545454)
-  --text-secondary: #f3f4f6;   // gray-100 (was gray-200)
-  --text-muted: #e5e7eb;       // gray-200 (was gray-400)
-  --text-disabled: #d1d5db;    // gray-300 (was gray-500)
+  --border-primary: #5a5a5a;
+  --border-secondary: #4a4a4a;
+  --border-strong: #717171;
+  --text-secondary: #f3f4f6;
+  --text-muted: #e5e7eb;
+  --text-disabled: #d1d5db;
 }
 
 .mat-mdc-button-base,
@@ -486,12 +284,6 @@ button.mdc-button {
   --mat-focus-indicator-border-width: 3px;
 }
 
-/* A held button, disabled but kept focusable (disabledInteractive) so a
-   keyboard user reaches it and the hint that says why it is held, reads its
-   label at 38% of --mat-sys-on-surface; an indicator in that colour scored
-   2.2:1 to 2.7:1. Its indicator is drawn in --mat-sys-on-surface-variant
-   instead. Both classes, because Material sets the disabled-interactive one
-   whether the button is held or not. */
 .mat-mdc-button-base.mat-mdc-button-disabled.mat-mdc-button-disabled-interactive {
   --mat-focus-indicator-border-color: var(--mat-sys-on-surface-variant);
 }
@@ -548,12 +340,10 @@ button.mdc-button {
   }
 }
 
-/* Wider focus ring wherever high contrast is on, light or dark. */
 .high-contrast :focus-visible {
   outline-width: 3px;
 }
 
-/* Global Styles */
 html, body {
   height: 100%;
   margin: 0;
@@ -562,15 +352,6 @@ html, body {
   color: var(--text-primary);
 }
 
-/* Launched from the Home Screen, iOS lays the page out a status bar short of
-   the screen (812 of an iPhone 17 Pro's 874 pt): 100%, dvh and svh all
-   resolve to that, and so did the viewport the fixed bottom nav is pinned
-   to. The bar floated 62 pt above the edge until a pull on the page let iOS
-   grow the viewport, and dropped back whenever the keyboard closed. lvh is
-   the whole screen there, and a page that tall gives iOS room for the full
-   viewport at launch. Standalone only: in a Safari tab lvh is the
-   toolbar-collapsed height, taller than what is on screen, and the page
-   would scroll under the toolbar. Pinned by safe-area.spec.ts. */
 @media (display-mode: standalone) {
   html,
   body {
@@ -578,9 +359,6 @@ html, body {
   }
 }
 
-/* Tailwind's preflight paints a placeholder gray-400 in every theme: 2.54:1
-   on white. A form field's placeholder is Material's, in a more specific
-   rule, so this reaches only the inputs that are not form fields. */
 input::placeholder,
 textarea::placeholder {
   color: var(--text-muted);
@@ -591,9 +369,6 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
-/* Respect the user's reduced-motion preference everywhere: collapse
-   animations/transitions to a frame instead of removing them, so
-   animation-end hooks still fire. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -605,9 +380,6 @@ textarea::placeholder {
   }
 }
 
-/* Same kill-switch as the media query above, driven by AccessibilityService
-   instead of the OS media query — an in-app "reduce motion" preference
-   applies even on a system that itself has no such preference set. */
 .reduced-motion *,
 .reduced-motion *::before,
 .reduced-motion *::after {
@@ -617,10 +389,6 @@ textarea::placeholder {
   scroll-behavior: auto !important;
 }
 
-/* Custom utility classes */
-
-/* One elevation recipe app-wide: resting cards pair a hairline border with
-   --shadow-sm; interactive cards raise to --shadow-md on hover. */
 .mat-elevation-soft {
   box-shadow: var(--shadow-sm);
 }
@@ -640,9 +408,6 @@ textarea::placeholder {
   }
 }
 
-/* One dialog chrome app-wide. app-dialog-header supplies the bordered
-   title row + close-X; this pins the footer with a matching top border so
-   the actions stay visible while mat-dialog-content scrolls between them. */
 .mat-mdc-dialog-actions {
   padding: 16px 24px;
   gap: 8px;
@@ -650,56 +415,23 @@ textarea::placeholder {
   justify-content: flex-end;
 }
 
-/* Every dialog is bounded by the viewport the user can actually see.
-
-   iOS resolves `vh` against the *largest* viewport — the one with Safari's
-   toolbars collapsed — so a `vh`-sized dialog is taller than the visible
-   area whenever the toolbars are showing, and what falls off the bottom is
-   the pinned actions row, with the submit button in it. `dvh` tracks the
-   toolbars, and the safe-area insets keep the actions clear of the home
-   indicator in the installed app. Landscape hits the same wall without any
-   iOS involvement: the visible height is small enough that the chrome plus
-   the content no longer fit. */
 .cdk-overlay-pane.mat-mdc-dialog-panel {
-  max-height: 90vh; /* fallback where dvh/min() are unsupported */
+  max-height: 90vh;
   max-height: min(
     90vh,
     calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px)
   );
 }
 
-/* The content area absorbs the squeeze, never the chrome. Material caps
-   mat-dialog-content at a flat 65vh, which knows nothing about the title row
-   and the actions sharing the dialog with it — at a short viewport that cap
-   plus the chrome adds up to more than the screen, and the actions row is
-   what ends up off it. The cap above is the honest bound, so the content
-   takes whatever height is left and scrolls inside it.
-
-   !important because Material declares its 65vh in a component style, and
-   those are injected into <head> after this stylesheet: an equally specific
-   rule here would lose on source order. */
 .mat-mdc-dialog-content {
   max-height: none !important;
   min-height: 0;
 }
 
-/* app-dialog-header is the app's own title row. mat-dialog-title and
-   mat-dialog-actions already refuse to shrink; this one has to say so. */
 .mat-mdc-dialog-surface app-dialog-header {
   flex-shrink: 0;
 }
 
-/* Dialogs whose template wraps the chrome in an element of its own — a
-   layout div, a <form> around the fields and the submit row, or both nested
-   — have to carry the flex column down, or the cap stops at the wrapper and
-   the content keeps its full height inside a surface too short to show it.
-
-   Matched by what they contain rather than by position: Material inserts the
-   component's host element between the surface and the template with
-   `display: contents`, so a child-combinator chain from the surface does not
-   reach the wrapper, and the class it uses to do that is an internal we
-   should not build on. Anything holding the content area is a wrapper by
-   definition, however deeply the framework decides to nest it. */
 .mat-mdc-dialog-surface :is(div, form):has(.mat-mdc-dialog-content) {
   display: flex;
   flex-direction: column;
@@ -707,17 +439,11 @@ textarea::placeholder {
   min-height: 0;
 }
 
-/* A destructive menu item (Delete) in the error colour. Material colours a
-   menu item's label and icon from these two tokens, in rules that outrank a
-   colour utility on the item, so the tokens are what has to change. */
 .menu-item-destructive {
   --mat-menu-item-label-text-color: var(--color-error-text);
   --mat-menu-item-icon-color: var(--color-error-text);
 }
 
-/* Snackbar tone accents (NotificationService panelClass hooks). A leading
-   border tints the transient toast by outcome without changing the default
-   dark snackbar surface. */
 .snackbar-success .mdc-snackbar__surface {
   border-inline-start: 4px solid var(--color-income);
 }
@@ -730,13 +456,6 @@ textarea::placeholder {
   border-inline-start: 4px solid var(--color-info);
 }
 
-/* While the phone's bottom nav is shown, a notice opens above it rather than
-   over it: over it, the notice covers the tabs, and the Undo a deleted
-   transaction's notice carries sits where a thumb reaches for them. The bar
-   is 64px over the home-indicator inset (main-layout.component.scss), and
-   the notice keeps its own 8px gap above that. The shell marks the body
-   while the bar is shown; a :has() on the bar would be dropped whole by
-   iOS 15's WebView before 15.4, which does not parse it. */
 body.bottom-nav-shown .mat-mdc-snack-bar-container {
   margin-bottom: calc(64px + var(--safe-bottom) + 8px);
   pointer-events: auto;
@@ -750,7 +469,6 @@ body.action-notice-shown .main-container.with-bottom-nav {
   padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
 }
 
-/* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

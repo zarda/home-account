@@ -75,7 +75,6 @@ export class DashboardLayoutService {
     DashboardLayout
   >({
     source: () => ({ account: this.accountLayout(), savingIn: this.savingIn(), generation: this.generation() }),
-    // Held only for the account the save was made for.
     computation: ({ account, savingIn, generation }, previous) =>
       savingIn === generation && previous ? previous.value : account,
   });
@@ -141,8 +140,6 @@ export class DashboardLayoutService {
   private save(): Promise<void> {
     if (!this.draining) {
       this.run = this.drain();
-      // The snackbar is the failure's one report: a caller that ignores the
-      // rejection must not also reach the global error handler.
       this.run.catch(() => undefined);
     }
     return this.run;
@@ -159,7 +156,6 @@ export class DashboardLayoutService {
         await this.writeQueued();
       }
     } catch (error) {
-      // The previous account's failure is not this account's to report.
       if (current()) {
         this.resetQueued = false;
         this.queuedFields.clear();
@@ -167,8 +163,6 @@ export class DashboardLayoutService {
       }
       throw error;
     } finally {
-      // Ends the hold, so the layout becomes the account's again. A run left
-      // behind by a change of account leaves the next one's alone.
       if (generation === this.queueGeneration) {
         this.draining = false;
         this.savingIn.set(null);

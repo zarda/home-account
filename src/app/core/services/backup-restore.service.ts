@@ -90,9 +90,6 @@ function toDate(value: unknown): Date {
     return new Date((value as { seconds: number }).seconds * 1000);
   }
   if (typeof value === 'string' || typeof value === 'number') {
-    // Backups serialise timestamps as full ISO instants, which keep meaning the
-    // instant they name. A date-only string reaches here only from a
-    // hand-edited or third-party file, and there it means a local calendar day.
     return parseDateInput(value) ?? new Date();
   }
   return new Date();
@@ -168,8 +165,6 @@ export class BackupRestoreService {
       throw new Error(INVALID_BACKUP_FORMAT);
     }
 
-    // Absent means a backup written before the field existed; those predate
-    // every section beyond transactions and categories, so they read as 1.0.
     const version = typeof data.version === 'string' ? data.version : '1.0';
     if (!(SUPPORTED_BACKUP_VERSIONS as readonly string[]).includes(version)) {
       throw new Error(UNSUPPORTED_BACKUP_VERSION);
@@ -251,8 +246,6 @@ export class BackupRestoreService {
     const owed = await this.markSharesOwed();
 
     for (const category of data.categories) {
-      // Built-in categories are generated, not stored, so restoring one would
-      // write a duplicate of something the app already provides.
       if (category.isDefault) continue;
       try {
         await this.categoryService.addCategory({
@@ -261,15 +254,6 @@ export class BackupRestoreService {
           color: category.color,
           type: category.type,
           ...(category.parentId ? { parentId: category.parentId } : {}),
-          // A deleted category is a soft delete, so the file records it as
-          // inactive and the restore has to keep it that way. Absent means a
-          // backup predating the flag; those rows were all live.
-          //
-          // `order` is the position the file recorded. Without it every
-          // restored category takes maxOrder + 1 off the in-memory signal,
-          // which mid-restore holds whatever the subscription has delivered —
-          // so the list comes back reshuffled, and rows can collide on one
-          // position.
         }, { id: category.id, isActive: category.isActive ?? true, order: category.order });
         this.markSharesOwedAgain(owed);
         summary.categories++;
@@ -278,9 +262,6 @@ export class BackupRestoreService {
       }
     }
 
-    // Every expense category the loop below actually posts to. addTransaction
-    // recomputes a category's budgets on every write by default, so a
-    // fifty-row restore read and rewrote the same two budgets fifty times.
     const affectedExpenseCategories = new Set<string>();
 
     for (const transaction of data.transactions) {
@@ -298,37 +279,15 @@ export class BackupRestoreService {
           ...(transaction.tags?.length ? { tags: transaction.tags } : {}),
           ...(transaction.period ? { period: transaction.period } : {}),
           ...locationSlotFrom(transaction.location),
-          // Restored: the field says which rule posted the row, and the same
-          // file restores those rules at their own ids, so it cannot dangle.
-          // Without it the detector reads engine-posted history as untagged
-          // charges and re-offers subscriptions already declared.
           ...(transaction.recurringId ? { recurringId: transaction.recurringId } : {}),
-          // Restored the same way: the field alone says "part of a split",
-          // and nothing here recomputes from it.
           ...(transaction.splitGroupId ? { splitGroupId: transaction.splitGroupId } : {}),
         };
-        // Receipt fields are deliberately not *sourced* from the file: a backup
-        // holds no storage objects, so a restored receiptUrl would point at a
-        // dead (or another account's) object and inflate the image quota.
-        // `merge` is the other half of that — it is what stops this write
-        // erasing the receipts a live row already carries, which nothing could
-        // then reclaim. `createdAt` comes from the file so a pre-existing row
-        // is not restamped and a second restore is a genuine no-op.
-        //
-        // Nor are the share keys (`sharedWith`), which name households of the
-        // account that took the backup: every row restores private, and a
-        // merge onto a live row leaves the keys it holds alone.
         await this.transactionService.addTransaction(dto, {
           id: transaction.id,
           merge: true,
-          // The recalculation this suppresses runs once per category after the
-          // budgets section, below.
           skipBudgetRecalc: true,
           createdAt: toTimestamp(transaction.createdAt),
           ...(snapshot ? { snapshot } : {}),
-          // A goal link restores verbatim, counters untouched: its goal may
-          // not exist yet (goals restore after transactions), and the
-          // recompute pass below settles every counter from the ledger.
           ...(transaction.goalId
             ? {
               goalSnapshot: {
@@ -368,13 +327,6 @@ export class BackupRestoreService {
       }
     }
 
-    // One recalculation per distinct category the transaction loop posted to,
-    // the same shape the AI import uses after its rows commit. After the
-    // budgets section rather than before it: createBudget already recomputes
-    // the budgets it writes, and a budget the account already held — one the
-    // file does not carry — is reached only here. A failure must not fail a
-    // restore that already wrote its rows; a spent counter that lagged is
-    // recovered by the next recalculation.
     for (const categoryId of affectedExpenseCategories) {
       try {
         await this.budgetService.recalculateBudgetsForCategory(categoryId);
@@ -395,26 +347,12 @@ export class BackupRestoreService {
           frequency: rule.frequency,
           startDate: toDate(rule.startDate),
           ...(rule.endDate ? { endDate: toDate(rule.endDate) } : {}),
-          // `!= null`, not truthiness: a lead of zero means "on the day", and
-          // a field left off this list is dropped from the restore in silence.
           ...(rule.remindDaysBefore != null
             ? { remindDaysBefore: rule.remindDaysBefore }
             : {}),
-          // A paused rule must come back paused: catch-up runs unprompted on
-          // every dashboard load, so restoring one as active starts posting
-          // money the user stopped.
         }, {
           id: rule.id,
           isActive: rule.isActive ?? true,
-          // The salt keys the ids the rule's postings take, so keeping the
-          // file's means the rule names its postings as it did before. The
-          // pointer is recomputed past now, so an advancing rule re-posts
-          // nothing either way. A rule whose walk cannot advance lands back
-          // on its stuck date, and the claim's lookup finds that date under
-          // this salt instead of posting it again. Spread in only when the
-          // file holds one: a rule saved before the salt existed is handed
-          // none and draws a fresh one, and createRecurring checks the shape
-          // of one it is handed.
           ...(rule.salt ? { salt: rule.salt } : {})
         });
         summary.recurring++;
@@ -425,8 +363,6 @@ export class BackupRestoreService {
 
     for (const goal of data.goals ?? []) {
       try {
-        // The contributed balance rides in options: unlike a budget's spent,
-        // there is no transaction source to recompute it from.
         await this.goalService.createGoal({
           kind: goal.kind,
           name: goal.name,
@@ -446,14 +382,6 @@ export class BackupRestoreService {
       }
     }
 
-    // Settle every linked counter from the ledger (the budget-`spent`
-    // precedent). Restored rows carried their links without counter writes,
-    // and createGoal reset each restored goal's counter to zero; summing
-    // what the account now actually holds covers restored links, links the
-    // account already had that the backup did not, and a double restore —
-    // none of which a verbatim counter could survive without double-counting.
-    // Restored goals are included even when no restored row links to them,
-    // precisely for the pre-existing-links case.
     const linkedGoalIds = new Set<string>();
     for (const transaction of data.transactions) {
       if (transaction.goalId) linkedGoalIds.add(transaction.goalId);
@@ -471,11 +399,6 @@ export class BackupRestoreService {
 
     for (const snapshot of data.insightSnapshots ?? []) {
       try {
-        // Both outcomes count. A month left alone because the stored snapshot
-        // is already at or above the backup's revision is accounted for, not
-        // skipped — the skipped list is for rows the restore could not write,
-        // and reporting a no-op there produced a partial-restore warning for
-        // the one flow that is supposed to be idempotent.
         await this.insightSnapshots.restore({
           ...snapshot,
           generatedAt: toTimestamp(snapshot.generatedAt),
@@ -510,9 +433,6 @@ export class BackupRestoreService {
         await this.categoryMemory.restore(entry);
         summary.categoryMemory++;
       } catch (error) {
-        // The merchant key, not an injected id: it is the document id here and
-        // the rules require the two to agree, so it is the one name that
-        // identifies the row in both places.
         skip('categoryMemory', entry.merchantKey, error);
       }
     }
@@ -526,10 +446,6 @@ export class BackupRestoreService {
       }
     }
 
-    // Last, and after transactions specifically: a completed import record
-    // names the rows it created, and an id pointing at a row this restore
-    // could not write would send the history's drill-down to a document that
-    // does not exist.
     const unwritten = new Set(
       summary.skipped.filter(entry => entry.section === 'transactions').map(entry => entry.id)
     );

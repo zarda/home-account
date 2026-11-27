@@ -33,8 +33,6 @@ export class InsightChipsComponent implements OnInit {
   }
 
   onChipClick(chip: InsightChip): void {
-    // Fresh object so re-applying the same chip still triggers ngOnChanges
-    // downstream.
     this.chipSelected.emit({ ...chip.filters });
   }
 }

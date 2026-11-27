@@ -237,9 +237,6 @@ export class KeyboardShortcutService {
    * lands after a newer palette opened does not forget the newer one.
    */
   private openPaletteDialog(data?: CommandPaletteData): void {
-    // Same width as the app's other typed-into dialog (Smart Search). `data`
-    // and `restoreFocus` are set only when there is some, so the plain
-    // palette's config is exactly what it always was.
     const restoreFocus = this.restoreFocusPastTheHint();
     const ref = this.dialog.open(CommandPaletteComponent, {
       width: '520px',
@@ -250,8 +247,6 @@ export class KeyboardShortcutService {
     this.paletteRef = ref;
     this.opened.set(true);
     ref.afterClosed().subscribe(() => {
-      // Guarded rather than cleared outright: a close that lands after a
-      // newer palette opened must not forget the newer one.
       if (this.paletteRef === ref) {
         this.paletteRef = null;
       }

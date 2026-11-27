@@ -10,7 +10,6 @@
   }
 }
 
-// Type Toggle
 .type-section {
   display: flex;
   justify-content: center;
@@ -54,7 +53,6 @@
   }
 }
 
-// Amount Row
 .amount-row {
   display: flex;
   gap: 12px;
@@ -62,7 +60,7 @@
 
 .amount-field {
   flex: 2;
-  min-width: 0; // Allow shrinking below content width
+  min-width: 0;
 }
 
 .currency-field {
@@ -70,7 +68,6 @@
   min-width: 90px;
 }
 
-// Frequency Row
 .frequency-row {
   display: flex;
   gap: 12px;
@@ -87,7 +84,6 @@
   min-width: 0;
 }
 
-// Section Divider
 .section-divider {
   display: flex;
   align-items: center;
@@ -111,7 +107,6 @@
   letter-spacing: 0.05em;
 }
 
-// Frequency Preview
 .frequency-preview {
   display: flex;
   align-items: center;
@@ -130,7 +125,6 @@
   }
 }
 
-// End Date Toggle
 .end-date-toggle {
   display: flex;
 
@@ -143,7 +137,6 @@
   }
 }
 
-// Category option styling
 ::ng-deep .mat-mdc-option {
   mat-icon {
     margin-right: 8px;
@@ -153,13 +146,11 @@
   }
 }
 
-// Dialog actions
 mat-dialog-actions {
   padding: 16px 24px !important;
   gap: 8px;
 }
 
-// Mobile responsive adjustments
 @media (max-width: 480px) {
   .form-content {
     gap: 12px;

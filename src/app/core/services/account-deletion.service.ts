@@ -116,37 +116,18 @@ export class AccountDeletionService {
 
     const failed: DeletionReport['failed'] = [];
 
-    // Fresh credentials first: deleteUser at the end demands a recent login,
-    // and discovering that after the data is gone would strand a dead but
-    // undeletable account. A failure here aborts with nothing touched.
     try {
       await this.authService.reauthenticate();
     } catch (error) {
       return { ok: false, failed: [{ step: 'reauth', error }] };
     }
 
-    // Device-local state reads the signed-in uid, so it clears while the
-    // session still exists. Failures report but never block the erasure:
-    // an orphaned local record is junk on this device, not retained account
-    // data in the cloud.
     await this.attempt('appLock', () => this.appLock.clearCredential(), failed);
     await this.attempt('offlineQueue', () => this.offlineQueue.clearAll(), failed);
     await this.attempt('shareStash', () => this.shareIntake.clearAll(), failed);
-    // Through the two pure helpers rather than their services: both own
-    // effects that would have to be constructed — and would then be watching
-    // the session — for a step that only removes a key this uid owns.
     await this.attempt('reminders', () => clearReminderDeviceState(userId), failed);
     await this.attempt('weeklyRecap', () => clearWeeklyRecapDeviceState(userId), failed);
 
-    // Every cloud step runs from this session, and runs even after one fails,
-    // so a retry has less left to do. The household goes first: every
-    // membership the account's index lists is ended before any of its records
-    // goes, so no household keeps a member whose records are half erased. The
-    // index is a subcollection and outlives the user document, so a household
-    // step that fails is retried from it, and the auth user stays, as it does
-    // for any failed cloud step. securityEvents goes last of the subcollections —
-    // while earlier steps can still fail, the sign-in log is the record worth
-    // keeping — and the user document falls after all of them.
     const cloudSteps: [DeletionStep, () => Promise<unknown>][] = [
       ['household', () => this.householdService.deleteAll()],
       ['transactions', () => this.transactionService.deleteAllTransactions()],
@@ -172,16 +153,6 @@ export class AccountDeletionService {
       cloudFailed = cloudFailed || !ok;
     }
 
-    // Only a fully erased account loses its auth user; otherwise stay signed
-    // in and report, so the remaining rows are still reachable on retry.
-    // The invite callable finds an invitee through its auth user, which
-    // outlives every step above, so an invite can arrive after the household
-    // step swept them. They are swept again, under the same step, just before
-    // the auth user goes: every membership was ended by then, so only
-    // invites are left to find. One written between this sweep and
-    // deleteUser is beyond this cascade: only its inviter or a dissolve of
-    // its household removes it, since neither clean-up trigger reads the
-    // invites.
     if (!cloudFailed && (await this.attempt('household', () => this.householdService.deleteAll(), failed))) {
       await this.attempt('authUser', () => this.authService.deleteFirebaseUser(), failed);
     }

@@ -77,7 +77,6 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  *     heading.
  */
 export const DISABLED_RULES = [
-  // Karma's debug.html is the document: these all judge a whole page.
   'html-has-lang',
   'document-title',
   'landmark-one-main',
@@ -85,8 +84,6 @@ export const DISABLED_RULES = [
   'landmark-banner-is-top-level',
   'page-has-heading-one',
   'bypass',
-  // `region` wants every node inside a landmark. The routed element IS the
-  // main region's content, so its children are outside one by construction.
   'region',
 ] as const;
 
@@ -460,8 +457,6 @@ const HEADER_PX = 64;
  */
 export async function auditInView(node: Element): Promise<AxeResults> {
   const view = node.ownerDocument.defaultView ?? window;
-  // `instant`: a stylesheet's `scroll-behavior: smooth` would otherwise
-  // leave the node still travelling when the band is measured.
   node.scrollIntoView({ block: 'center', behavior: 'instant' });
   await new Promise<void>(resolve => view.requestAnimationFrame(() => resolve()));
 
@@ -537,18 +532,12 @@ export function withScheme<T>(themeService: ThemeService, scheme: EffectiveTheme
   try {
     themeService.setTheme(scheme);
     tickInZone();
-    // The service stamps a class only when the effective theme changes. A
-    // restore, or a spec's own cleanup, can have taken off the class it last
-    // stamped while it still resolves to `scheme`; passing through the other
-    // scheme makes it stamp again.
     if (!stamped()) {
       themeService.setTheme(other);
       tickInZone();
       themeService.setTheme(scheme);
       tickInZone();
     }
-    // A stubbed service, or one given a fake DOCUMENT, leaves the host's
-    // scheme on screen, and the pass would score it under the other's name.
     if (!stamped()) {
       throw new Error(`withScheme: ThemeService did not put .${scheme}-theme alone on <html>`);
     }

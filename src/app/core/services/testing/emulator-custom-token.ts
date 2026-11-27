@@ -1,14 +1,3 @@
-// A custom token for signing a smoke suite's client in as a uid it names.
-//
-// The auth emulator accepts unsigned custom tokens, which is what lets a
-// second client authenticate as the uid the first one was granted, or one
-// client move to another account without signing out first. No deployed
-// project would honour one: the signature segment is empty.
-//
-// This file compiles into the app program (tsconfig.app.json excludes
-// *.spec.ts and src/test-main.ts, not testing helpers), so it stays
-// jasmine-free.
-
 /** The audience the emulator checks on a custom token. */
 const IDENTITY_TOOLKIT_AUDIENCE =
   'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit';

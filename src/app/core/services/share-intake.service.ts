@@ -82,8 +82,6 @@ export class ShareIntakeService {
   private nativeShare = inject(NativeShareService);
 
   constructor() {
-    // The wizard route is auth-guarded and a share can arrive signed out,
-    // so the handoff waits for a session rather than racing the guard.
     effect(() => {
       const userId = this.authService.userId();
       if (!userId) return;
@@ -98,9 +96,6 @@ export class ShareIntakeService {
    */
   async init(): Promise<void> {
     if (Capacitor.isNativePlatform()) {
-      // WKWebView has no service workers — the Share Extension is the iOS
-      // pipeline. Activation is when a share made in another app can first
-      // be noticed.
       void this.nativeShare.addListener('pendingSharesChanged', () => {
         void this.navigateIfPending();
       });
@@ -111,8 +106,6 @@ export class ShareIntakeService {
       try {
         await navigator.serviceWorker.register('/share-target-sw.js');
       } catch (error) {
-        // Without the worker the share target 404s, but the app itself is
-        // fine — never let registration break startup.
         console.warn('[ShareIntake] Service worker registration failed:', error);
       }
     }
@@ -157,8 +150,6 @@ export class ShareIntakeService {
   }
 
   private async consumeWeb(): Promise<File[]> {
-    // One transaction reads and deletes: only rows the store deems visible
-    // to this session come back, and foreign rows stay put for their owner.
     const rows = await this.stash.consume();
     return rows.map((row: StashedShare) => new File([row.blob], row.name, { type: row.type }));
   }
@@ -166,18 +157,12 @@ export class ShareIntakeService {
   private async consumeNative(): Promise<File[]> {
     const { files } = await this.nativeShare.consumePendingShares();
     const now = Date.now();
-    // Native rows are ownerless by construction — the extension cannot see
-    // the Firebase session — so the claim window is the whole policy here.
-    // A pre-update sidecar has no receivedAt and parses NaN: treated as
-    // expired, mirroring the web stash's v1 drop.
     const claimed = files.filter((file: SharedIntakeFile) => {
       const receivedAt = Number(file.receivedAt);
       return Number.isFinite(receivedAt) && receivedAt > 0
         && now - receivedAt <= SHARE_CLAIM_WINDOW_MS;
     });
     if (files.length > 0) {
-      // Claimed and expired alike: a claimed share is consumed right now,
-      // and an expired one is deleted unconsumed — the documented policy.
       await this.nativeShare.completePendingShares({ ids: files.map(f => f.id) });
     }
     return claimed.map((file: SharedIntakeFile) => {

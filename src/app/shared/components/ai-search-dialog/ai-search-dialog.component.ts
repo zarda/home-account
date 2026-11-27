@@ -124,9 +124,6 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
    */
   ngOnInit(): void {
     this.historySubscription = this.answerHistory.loadAnswers().subscribe();
-    // A search reads the catalog to interpret the question, scope a category
-    // with its children and name each group, and the dialog opens from pages
-    // that never load it.
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
   }
 
@@ -195,7 +192,6 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
       const intent = recordToIntent(record);
       const fresh = await this.nlSearch.replayAggregate(intent.operation, intent.filters, intent.limit);
       await this.answerHistory.refreshAnswer(record.id, fresh);
-      // Past the recomputation, so the event counts what happened.
       this.analytics.trackSearchHistoryUsed({ action: 'refresh' });
       this.notifications.success(this.translationService.t('aiSearch.historyRefreshed'));
     } catch (error) {
@@ -298,8 +294,6 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   goalName(goalId: string): string {
     const goal = this.goalService.goals().find(g => g.id === goalId)
       ?? this.fallbackGoals().find(g => g.id === goalId);
-    // Unlike a category: no t() (goal names are the user's own text, not
-    // i18n keys) and no Unknown (a missing goal reads better as its id).
     return goal?.name ?? goalId;
   }
 

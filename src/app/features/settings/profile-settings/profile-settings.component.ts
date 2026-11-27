@@ -149,9 +149,6 @@ export class ProfileSettingsComponent {
 
     this.analytics.trackSettingsChange({ setting: 'currency' });
 
-    // Stored per-transaction snapshots (amountInBaseCurrency/exchangeRate)
-    // are frozen against the old base; rewrite them so lists, totals, and
-    // budgets convert against the newly chosen currency.
     try {
       await this.transactionService.resnapshotBaseCurrency(this.baseCurrency);
       this.notifications.success(
@@ -169,7 +166,6 @@ export class ProfileSettingsComponent {
   }
 
   async onThemeChange(): Promise<void> {
-    // Apply theme immediately
     this.themeService.setTheme(this.theme);
     await this.savePreference({ theme: this.theme });
     this.analytics.trackSettingsChange({ setting: 'theme' });
@@ -184,17 +180,11 @@ export class ProfileSettingsComponent {
   async onLanguageChange(): Promise<void> {
     await this.translationService.setLocale(this.language);
     await this.savePreference({ language: this.language });
-    // Tagged from the handler, never from TranslationService.setLocale: that
-    // also runs at boot, on its own error fallback, and when preferences sync
-    // from the database, none of which is someone changing a setting.
     this.analytics.trackSettingsChange({ setting: 'language' });
   }
 
   private async savePreference(pref: Record<string, unknown>): Promise<boolean> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(pref);
       return true;
     } catch {

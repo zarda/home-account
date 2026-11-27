@@ -90,7 +90,6 @@ export interface CollectionWithMetadata<T> {
 
 export interface PageResult<T> {
   items: T[];
-  // Raw snapshots parallel to items, for use as cursors in subsequent pages.
   snapshots: QueryDocumentSnapshot<DocumentData>[];
 }
 
@@ -277,8 +276,6 @@ export class FirestoreService {
     }
 
     if (options.endBeforeDoc) {
-      // Backward page: the `limit` docs immediately preceding the cursor,
-      // still returned in query order (no client-side reversal needed).
       constraints.push(endBefore(options.endBeforeDoc), limitToLast(options.limit));
     } else if (options.startAfterDoc) {
       constraints.push(startAfter(options.startAfterDoc), limit(options.limit));
@@ -331,7 +328,6 @@ export class FirestoreService {
     options?: QueryOptions
   ): Observable<T[]> {
     return new Observable<T[]>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const collectionRef = collection(this.firestore, collectionPath);
         const constraints = this.buildQueryConstraints(options);
@@ -359,7 +355,6 @@ export class FirestoreService {
   /** Real-time subscription to a single document */
   subscribeToDocument<T>(path: string): Observable<T | null> {
     return new Observable<T | null>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const docRef = doc(this.firestore, path);
 
@@ -395,7 +390,6 @@ export class FirestoreService {
    */
   subscribeToDocumentWithMetadata<T>(path: string): Observable<DocumentWithMetadata<T>> {
     return new Observable<DocumentWithMetadata<T>>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const docRef = doc(this.firestore, path);
 
@@ -434,7 +428,6 @@ export class FirestoreService {
     options?: QueryOptions
   ): Observable<CollectionWithMetadata<T>> {
     return new Observable<CollectionWithMetadata<T>>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const q = query(collection(this.firestore, collectionPath), ...this.buildQueryConstraints(options));
 

@@ -127,16 +127,10 @@ export class AiSummaryComponent {
    * transaction or a target change each regenerates the summary rather than serving the cached one.
    */
   private cacheKey = computed(() => {
-    // A fingerprint of every id and revision, not just the first few: the
-    // period selector groups far more than five transactions, and a set that
-    // matched only in its early ids used to be served a stale summary.
     const txFingerprint = transactionFingerprint(this.transactions());
     const locale = this.translationService.currentLocale();
     const grounding = this.ragLevel();
     const provider = this.authService.currentUser()?.preferences?.llmProviderPreferences?.insights ?? 'gemini';
-    // Goals feed the prompt, so a contribution, a linked transaction or a
-    // target change must invalidate the cached summary rather than
-    // surviving inside it.
     const goalsFingerprint = this.goals()
       .map(g => `${g.id}:${goalProgressAmount(g)}/${g.targetAmount}`)
       .sort()
@@ -162,11 +156,6 @@ export class AiSummaryComponent {
     effect(() => {
       const txns = this.transactions();
       const period = this.period();
-      // Read here, in the tracked body, deliberately. The key folds in the
-      // locale, the RAG tier, the provider preference and the goal fingerprint,
-      // and reading it is what makes any of them re-run this effect. It used to
-      // be reached only through getCachedInsights' call stack, which made those
-      // dependencies real but invisible.
       const key = this.cacheKey();
       const ready = this.isAvailable() && this.categoriesReady();
 
@@ -188,9 +177,6 @@ export class AiSummaryComponent {
     period: string,
     key: string,
   ): Promise<void> {
-    // Bumped before the cache read, not after: a hit supersedes whatever is
-    // still in flight. Without this, an older generation would still pass its
-    // own guard on return and overwrite the text this one just rendered.
     const gen = ++this.generation;
 
     const cached = this.getCachedInsights(key);
@@ -231,30 +217,20 @@ export class AiSummaryComponent {
     this.hasError.set(false);
 
     try {
-      // Rates must be loaded before any live conversion; otherwise foreign
-      // amounts fall back 1:1 and wrong numbers get cached for an hour.
       await this.currencyService.ensureRatesLoaded();
       if (gen !== this.generation) {
         return;
       }
 
-      // Counted here rather than at entry: past the cache hit and past the
-      // first await, so this is one event per pair of provider calls actually
-      // issued, not per effect firing.
       this.analytics.trackAiAssistUsed({ feature: 'summary' });
 
       const currency = this.baseCurrency();
       const periodTotal = this.calculatePeriodTotal(transactions);
       const readablePeriod = this.formatPeriod(period);
 
-      // Generate sequentially — firing both at once trips free-tier
-      // per-minute rate limits. Each call fails independently so a
-      // rate-limited summary still leaves usable advice (and vice versa).
       let summaryFailed = false;
       let adviceFailed = false;
 
-      // At any level above off, retrieve notable activity (top expenses,
-      // anomalies, category deltas) for the prompt, sized by the tier.
       const level = this.ragLevel();
       const ragContext = level !== 'off'
         ? this.ragContextService.buildSummaryGrounding({
@@ -292,10 +268,6 @@ export class AiSummaryComponent {
         adviceResult = this.describeFailure(error, 'ai.adviceFallback');
       }
 
-      // Superseded while the providers were answering: this text describes a
-      // period, locale or tier the user has already left. Rendering it would
-      // put the wrong months on screen, and caching it would serve them back
-      // under the new key for the rest of the TTL.
       if (gen !== this.generation) {
         return;
       }
@@ -303,8 +275,6 @@ export class AiSummaryComponent {
       this.summary.set(summaryResult);
       this.advice.set(adviceResult);
 
-      // Cache only real results — caching a failure message would pin it
-      // for an hour even after a temporary rate limit clears
       if (!summaryFailed && !adviceFailed) {
         this.cacheInsights(key, summaryResult, adviceResult);
       }
@@ -314,8 +284,6 @@ export class AiSummaryComponent {
         this.hasError.set(true);
       }
     } finally {
-      // A superseded run must not clear the spinner: the newest generation is
-      // still working, and the card would flash its old text in the meantime.
       if (gen === this.generation) {
         this.isLoading.set(false);
       }
@@ -340,9 +308,6 @@ export class AiSummaryComponent {
 
   private calculatePeriodTotal(transactions: Transaction[]): MonthlyTotal {
     const baseCurrency = this.baseCurrency();
-    // Reads the write-time snapshot (docs/money-snapshots.md) rather than
-    // converting at today's rate, so the total fed to the provider agrees
-    // with every other figure over the same period.
     const toBase = (t: Transaction) => this.currencyService.amountInBase(t, baseCurrency);
 
     const income = transactions
@@ -376,7 +341,6 @@ export class AiSummaryComponent {
         }
       }
     } catch {
-      // Ignore cache errors
     }
     return null;
   }
@@ -390,7 +354,6 @@ export class AiSummaryComponent {
         timestamp: Date.now()
       }));
     } catch {
-      // Ignore cache errors (e.g., quota exceeded)
     }
   }
 
@@ -399,7 +362,6 @@ export class AiSummaryComponent {
     try {
       sessionStorage.removeItem(key);
     } catch {
-      // Ignore errors
     }
   }
 
@@ -412,12 +374,10 @@ export class AiSummaryComponent {
       'thisYear': 'this year'
     };
 
-    // Check if it's a known period key
     if (periodMap[period]) {
       return periodMap[period];
     }
 
-    // If it's a custom period (already formatted like "Jan 2024" or "2024"), return as-is
     return period;
   }
 

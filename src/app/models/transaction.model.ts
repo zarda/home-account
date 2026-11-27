@@ -7,13 +7,12 @@ export interface Transaction {
   id: string;
   userId: string;
   type: TransactionType;
-  amount: number;                // Always positive
-  currency: string;              // ISO 4217 code
-  amountInBaseCurrency: number;  // Converted amount for reporting
-  exchangeRate: number;          // Rate at time of transaction
+  amount: number;
+  currency: string;
+  amountInBaseCurrency: number;
+  exchangeRate: number;
   /** The base currency the snapshot was computed against; absent on rows written before it was stamped. */
-  baseCurrency?: string;         // Base the snapshot was computed against
-                                 // (absent on rows written before stamping)
+  baseCurrency?: string;
   categoryId: string;
   description: string;
   note?: string;
@@ -61,9 +60,9 @@ export interface Transaction {
   receiptCount?: number;
   tags?: string[];
   isRecurring: boolean;
-  recurringId?: string;          // Link to RecurringTransaction
+  recurringId?: string;
   location?: TransactionLocation;
-  period?: BudgetPeriod;         // Budget period association
+  period?: BudgetPeriod;
   /**
    * Goal this transaction counts toward, when linked. Written and cleared
    * only together with `goalAmount`; absent means not linked.

@@ -112,8 +112,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   constructor() {
-    // The palette lists every shortcut whenever its search is empty, so once
-    // it has opened, by the button or by a key, the hint has said its piece.
     effect(() => {
       if (this.keyboardShortcuts.paletteOpened()) {
         untracked(() => this.dismissShortcutsHint());
@@ -122,7 +120,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnInit(): void {
-    // Reset header visibility on route change
     this.routerSubscription = this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -139,13 +136,10 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    * run app-wide change detection; the zone is entered again only when the header's visibility flips.
    */
   ngAfterViewInit(): void {
-    // Find the main-container which has the scrollable content
     this.scrollContainer = document.querySelector('.main-container');
 
     if (this.scrollContainer) {
       this.scrollHandler = () => this.scheduleScrollFrame();
-      // Outside the zone: scroll events fire constantly and must not run
-      // app-wide change detection; we re-enter only when visibility flips.
       this.ngZone.runOutsideAngular(() => {
         this.scrollContainer!.addEventListener('scroll', this.scrollHandler!, { passive: true });
       });
@@ -179,15 +173,12 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
       return true;
     }
     if (currentScrollY < 10) {
-      // Always show at top of page
       return true;
     }
     if (currentScrollY > this.lastScrollY && currentScrollY > 64) {
-      // Scrolling down and past header height - hide
       return false;
     }
     if (currentScrollY < this.lastScrollY) {
-      // Scrolling up - show
       return true;
     }
     return this.isVisible();
@@ -216,10 +207,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     try {
       localStorage.setItem(SHORTCUTS_HINT_KEY, 'true');
     } catch {
-      // Storage refused the write: the dismissal lasts only as long as this
-      // header, and a lock, which mounts a new one, shows the hint again.
-      // Storage that reads but will not write is too rare to carry a
-      // session-wide flag for.
     }
   }
 
@@ -227,9 +214,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     try {
       return localStorage.getItem(SHORTCUTS_HINT_KEY) === 'true';
     } catch {
-      // Unreadable storage could never keep a dismissal either, so the hint
-      // would come back on every launch. The palette's button and its own
-      // list of shortcuts still teach the keys.
       return true;
     }
   }
@@ -242,7 +226,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async logout(): Promise<void> {
-    // A transaction delete still inside its Undo window is made real first.
     await this.pendingDelete.flushBeforeSignOut();
     await this.authService.signOut();
     this.router.navigate(['/login']);

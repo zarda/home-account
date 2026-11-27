@@ -106,20 +106,10 @@ export class BudgetAlertBannerComponent {
    * name as the account typed it.
    */
   constructor() {
-    // Screen readers hear the alert once per appearance; the visual
-    // banner itself is role=status so it is not re-announced on CD.
     effect(() => {
       if (this.visible() && !this.announced) {
         this.announced = true;
         this.announcer.announce(this.message());
-        // Same once-per-appearance guard, for the same reason: the banner is
-        // role=status and re-evaluates on change detection, so an ungated
-        // report would fire repeatedly for one sighting.
-        //
-        // severity, never the message. message() interpolates the budget's
-        // name, which is user-entered text that must not reach analytics —
-        // the taxonomy would reject it, but the safer habit is not to reach
-        // for it at all.
         const severity = this.severity();
         if (severity) {
           this.analytics.trackBudgetExceededViewed({ severity });

@@ -10,9 +10,9 @@
 
 export interface PinRecord {
   v: 1;
-  salt: string;       // base64
-  hash: string;       // base64, 32 bytes
-  iterations: number; // stored so the cost can be raised without resetting PINs
+  salt: string;
+  hash: string;
+  iterations: number;
 }
 
 export const PIN_LENGTH = 6;

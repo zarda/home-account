@@ -1,8 +1,6 @@
 <div class="page-container">
   <app-page-header titleKey="data.title" subtitleKey="data.subtitle" />
 
-  <!-- Why a row shows a dash for its count: on the page, where a keyboard and
-       a glance reach it, and as each such row's description. -->
   @if (anyUnavailable()) {
     <p class="count-note" id="data-count-note">{{ 'data.countUnavailable' | translate }}</p>
   }

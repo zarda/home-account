@@ -5,7 +5,6 @@
 
 <mat-dialog-content>
   <div class="form-content">
-    <!-- Type Toggle -->
     <div class="type-section">
       <mat-button-toggle-group
         [(ngModel)]="type"
@@ -24,14 +23,12 @@
       </mat-button-toggle-group>
     </div>
 
-    <!-- Name -->
     <mat-form-field appearance="outline">
       <mat-label>{{ 'settings.name' | translate }}</mat-label>
       <input matInput [(ngModel)]="name" [placeholder]="'settings.namePlaceholder' | translate" />
       <mat-icon matPrefix>label</mat-icon>
     </mat-form-field>
 
-    <!-- Amount and Currency -->
     <div class="amount-row">
       <mat-form-field appearance="outline" class="amount-field">
         <mat-label>{{ 'transactions.amount' | translate }}</mat-label>
@@ -51,7 +48,6 @@
       </mat-form-field>
     </div>
 
-    <!-- Category -->
     <mat-form-field appearance="outline">
       <mat-label>{{ 'transactions.category' | translate }}</mat-label>
       <mat-select [(ngModel)]="categoryId">
@@ -65,14 +61,12 @@
       <mat-icon matPrefix>category</mat-icon>
     </mat-form-field>
 
-    <!-- Description -->
     <mat-form-field appearance="outline">
       <mat-label>{{ 'transactions.description' | translate }} ({{ 'settings.optional' | translate }})</mat-label>
       <input matInput [(ngModel)]="description" [placeholder]="'transactions.descriptionPlaceholder' | translate" />
       <mat-icon matPrefix>notes</mat-icon>
     </mat-form-field>
 
-    <!-- Frequency Section -->
     <div class="section-divider">
       <span class="section-label">{{ 'settings.frequency' | translate }}</span>
     </div>
@@ -93,7 +87,6 @@
       </mat-form-field>
     </div>
 
-    <!-- Day of Week (for weekly) -->
     @if (showDayOfWeek) {
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.on' | translate }}</mat-label>
@@ -106,7 +99,6 @@
       </mat-form-field>
     }
 
-    <!-- Day of Month (for monthly/yearly) -->
     @if (showDayOfMonth) {
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.onDay' | translate }}</mat-label>
@@ -120,7 +112,6 @@
       </mat-form-field>
     }
 
-    <!-- Frequency Preview -->
     @if (frequencyPreview) {
       <div class="frequency-preview">
         <mat-icon>repeat</mat-icon>
@@ -128,18 +119,13 @@
       </div>
     }
 
-    <!-- Date Section -->
     <div class="section-divider">
       <span class="section-label">{{ 'settings.duration' | translate }}</span>
     </div>
 
-    <!-- Start Date -->
     <mat-form-field appearance="outline">
       <mat-label>{{ 'settings.startDate' | translate }}</mat-label>
       <input matInput [matDatepicker]="startPicker" [(ngModel)]="startDate" #startModel="ngModel" />
-      <!-- Start and End date each end in a calendar button, and the two show
-           together once the rule has an end date, so each is named for its
-           own field in place of the calendar's shared label. -->
       <mat-datepicker-toggle
         matSuffix
         [for]="startPicker"
@@ -152,7 +138,6 @@
       }
     </mat-form-field>
 
-    <!-- End Date Toggle -->
     <div class="end-date-toggle">
       <button mat-button (click)="toggleEndDate()" type="button">
         <mat-icon>{{ hasEndDate ? 'event_busy' : 'event_available' }}</mat-icon>
@@ -160,7 +145,6 @@
       </button>
     </div>
 
-    <!-- End Date -->
     @if (hasEndDate) {
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.endDate' | translate }}</mat-label>
@@ -178,7 +162,6 @@
       </mat-form-field>
     }
 
-    <!-- Reminder -->
     <mat-form-field appearance="outline">
       <mat-label>{{ 'settings.reminder' | translate }}</mat-label>
       <mat-select [(ngModel)]="remindDaysBefore" canSelectNullableOptions>

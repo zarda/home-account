@@ -6,9 +6,6 @@
   padding: 16px 24px 40px;
 }
 
-/* Header */
-// 16px down to the list of what the import can do, which closes the header's
-// words; the list keeps the 24px over the stepper.
 .wizard-header {
   display: flex;
   align-items: flex-start;
@@ -33,12 +30,6 @@
   color: var(--text-muted);
 }
 
-/* What the import can do: a line of words with a glyph each, the subtitle's
-   colour, and no fill, outline or pill. They were chips, the shape of the
-   upload step's receipt-or-statement chips, which are pressed and these are
-   not; and Material's chip set wraps, so at a 320px phone they stood a 32px
-   row each and with the header and the stepper put the upload area under
-   the first screen. Words wrap as words do, a line or two of them. */
 .features-list {
   display: flex;
   flex-wrap: wrap;
@@ -66,7 +57,6 @@
   flex-shrink: 0;
 }
 
-/* Stepper Styling */
 .modern-stepper {
   background: transparent;
   --mat-stepper-header-focus-state-layer-color: transparent;
@@ -80,13 +70,7 @@
   padding: 12px 16px;
 }
 
-/* Encode step state: upcoming steps read as muted, the active/completed ones
-   as primary (completed also swaps its number for a checkmark). Previously
-   all four circles were an identical solid fill with no sense of progress. */
 ::ng-deep .modern-stepper .mat-step-icon {
-  // The empty states' circle and glyph, the pair held to 4.5:1 in both
-  // themes. The stepper is transparent, and in light that fill is all but
-  // the page under it (1.01:1), so the edge is what draws the circle.
   background: var(--surface-muted);
   color: var(--text-muted);
   box-shadow: inset 0 0 0 1px var(--border-strong);
@@ -104,8 +88,6 @@
   font-weight: 600;
 }
 
-/* Sized here rather than by a utility class: a Material icon ships its own
-   line-height, and a font-size set without one drops the glyph off its row. */
 .seal-icon {
   vertical-align: text-bottom;
   margin-inline-start: 4px;
@@ -116,7 +98,6 @@
   color: var(--text-muted);
 }
 
-/* Step Content */
 .step-content {
   padding: 8px 0 24px;
 }
@@ -147,9 +128,6 @@
 }
 
 .count-badge {
-  // The label's own colour, so the tint follows the button the theme paints:
-  // white over the light primary, navy over the dark one. Past about 16% the
-  // white tint takes the count under AA on the light fill.
   background: color-mix(in srgb, currentColor 12%, transparent);
   padding: 2px 8px;
   border-radius: var(--radius-md);
@@ -157,7 +135,6 @@
   margin-left: 4px;
 }
 
-/* Image Previews */
 .image-previews {
   margin-top: 24px;
 }
@@ -189,12 +166,6 @@
   object-fit: cover;
 }
 
-// Anchored to the bottom, so a long filename grows the caption upward over its
-// own thumbnail rather than losing its tail. Covering part of a picture the
-// reader just chose is recoverable; not being able to tell two receipts apart
-// is not. One even veil rather than a fade: a receipt is white paper, and
-// white text holds AA over it only where the veil is 0.6 or more, which a
-// fade from transparent is not at the caption's first line.
 // colors:allow-start(scrim) a dark veil and white text over the receipt photo it names, which has no theme
 .preview-name {
   position: absolute;
@@ -209,7 +180,6 @@
 }
 // colors:allow-end
 
-/* Processing Step */
 .processing-step {
   min-height: 400px;
   display: flex;
@@ -226,7 +196,6 @@
   margin: 0 auto;
 }
 
-/* AI Animation */
 .ai-animation {
   position: relative;
   width: 100px;
@@ -346,13 +315,9 @@
 
 .step-indicator.active {
   background: var(--surface-hover);
-  // The fill token reads 3.15:1 on this surface in dark; its -text step is
-  // the indigo meant to sit on a tint.
   color: var(--color-primary-text);
 }
 
-// The green the success family is named for is a fill, near 2:1 on the light
-// step and page, so a finished step and the success glyph take its text step.
 .step-indicator.complete {
   color: var(--color-success-text);
 }
@@ -361,7 +326,6 @@
   color: var(--color-success-text);
 }
 
-/* Success Card */
 .success-animation {
   margin-bottom: 24px;
 }
@@ -401,7 +365,6 @@
   margin: 0 0 24px;
 }
 
-/* Error Card */
 .error-icon {
   font-size: 72px;
   width: 1em;
@@ -440,8 +403,6 @@
   justify-content: center;
 }
 
-// The amber the warning family is named for is a fill, under 2:1 on the light
-// page, so a warning glyph takes its text step.
 .error-rate_limit .error-icon { color: var(--color-warning-text); }
 .error-auth .error-icon { color: var(--color-error); }
 .error-network .error-icon { color: var(--color-info); }
@@ -450,7 +411,6 @@
 .error-timeout .error-icon { color: var(--color-warning-text); }
 .error-incomplete .error-icon { color: var(--color-warning-text); }
 
-/* Review Step */
 .review-header {
   margin-bottom: 20px;
 }
@@ -468,8 +428,6 @@
   margin: 0;
 }
 
-/* Review Step - the reader ran out of room mid-answer, or a PDF was read only
-   in part; the two notices wear one look */
 .incomplete-notice,
 .truncated-notice {
   display: flex;
@@ -493,8 +451,6 @@
   margin-top: 4px;
 }
 
-/* Review Step - a receipt row still owing a date answer, or a row short of
-   an amount or a description, holds Continue; the two hints wear one look */
 .dates-hint,
 .rows-hint {
   margin: 16px 0 0;
@@ -507,10 +463,6 @@
   line-height: 1.5;
 }
 
-/* Sized here rather than by a utility class: a Material icon ships its own
-   line-height, and a font-size set without one drops the glyph off its row.
-   The amber fill is under 2:1 on the notice's own tint of it, so the glyph
-   takes the warning's text step. */
 .incomplete-icon,
 .truncated-icon {
   flex: 0 0 auto;
@@ -521,7 +473,6 @@
   color: var(--color-warning-text);
 }
 
-/* Confirm Step - Summary */
 .summary-header {
   display: flex;
   align-items: center;
@@ -568,8 +519,6 @@
 
 .summary-card mat-icon {
   font-size: var(--text-3xl);
-  // content-box keeps the glyph area exactly 1em; the padding decorates
-  // around it (border-box would shrink the glyph area and clip the glyph)
   box-sizing: content-box;
   width: 1em;
   height: 1em;
@@ -604,15 +553,11 @@
   color: var(--color-ai);
 }
 
-// The count itself stays in the card's text colour: --color-info is 3.68:1 on
-// the light card, and below 768px the figure is 18px bold, which is not large
-// text.
 .merged-card mat-icon {
   background: color-mix(in srgb, var(--color-info) 10%, transparent);
   color: var(--color-info);
 }
 
-/* Multi-image info banner */
 .multi-image-info {
   display: flex;
   align-items: center;
@@ -620,8 +565,6 @@
   gap: 8px;
   padding: 12px 16px;
   margin: 16px 0;
-  // Mixed into the page it covers rather than into transparent, so the text
-  // on it is measured against one opaque colour.
   background: color-mix(in srgb, var(--color-ai) 8%, var(--surface-background));
   border: 1px solid color-mix(in srgb, var(--color-ai) 20%, transparent);
   border-radius: var(--radius-sm);
@@ -677,7 +620,6 @@
   margin-top: 2px;
 }
 
-/* Importing Section */
 .importing-section {
   text-align: center;
   padding: 24px;
@@ -696,16 +638,12 @@
   min-width: 200px;
 }
 
-// On the label's line: Material displays a spinner as a block, which stacked
-// it above the text and, under styles.scss's button rule, grew Import past
-// its 44 px at the larger font scales while it imported.
 .import-button mat-spinner {
   display: inline-block;
   vertical-align: middle;
   margin-inline-end: 8px;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .import-wizard {
     padding: 12px 16px 32px;
@@ -715,9 +653,6 @@
     font-size: var(--text-2xl);
   }
 
-  // The header's own 16px over the steps as well: at a 320px phone the 8px
-  // this gives back keeps the upload area on the first screen in a face as
-  // wide as the CI runner's, where en's subtitle takes one line more.
   .features-list {
     margin-block-end: 16px;
   }
@@ -755,14 +690,6 @@
     padding-inline: 0;
   }
 
-  /* Below the mobile breakpoint the four step labels truncate to garbage
-     ("Uplo / Proces / Revie / Impo"), so the numbered/checked circles carry
-     the progress instead. Each header is a tab its label names (and, while
-     the import is written, the lock in it), so the label is clipped in place
-     rather than taken out with display: none, which left four tabs with no
-     name. Its insets stay auto, so the 1px box stays where the label stood,
-     inside the header, whose position decides only which overflow clips it.
-     Material gives the label a 50px min-width the box has to drop. */
   ::ng-deep .modern-stepper .mat-step-label {
     @include a11y.visually-hidden;
   }
@@ -784,9 +711,6 @@
   }
 }
 
-/* Gate the looping AI-processing effects for prefers-reduced-motion: the
-   global kill-switch only caps CSS animations to one 0.01ms pass, which can
-   still flash. Stop these decorative infinites outright. */
 @media (prefers-reduced-motion: reduce) {
   .pulse-ring,
   .ai-icon {

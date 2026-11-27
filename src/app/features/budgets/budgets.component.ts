@@ -150,11 +150,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     if (!params.has('tab')) return;
     const index = tabIndexFromParam(params.get('tab'), BUDGET_TABS);
     this.selectedTabIndex = index;
-    // And the strip itself, where it has rendered. The binding writes only a
-    // value that differs from the last one it wrote, and the strip reports a
-    // tab the reader chose a turn after it moves: a link that arrives inside
-    // that turn finds the field still on the tab the last link named, and
-    // the binding would write nothing.
     const strip = this.tabStrip();
     if (strip) strip.selectedIndex = index;
     this.cdr.markForCheck();
@@ -167,12 +162,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Load categories if not already loaded
     if (this.categories().length === 0) {
       this.categoriesSub = this.categoryService.loadCategories().subscribe();
     }
 
-    // Load budgets (real-time subscription)
     this.loadBudgets();
   }
 
@@ -201,7 +194,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'add' } as BudgetFormDialogData,
     });
 
-    // Real-time subscription auto-updates
     dialogRef.afterClosed().subscribe();
   }
 
@@ -213,7 +205,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'edit', budget } as BudgetFormDialogData,
     });
 
-    // Real-time subscription auto-updates
     dialogRef.afterClosed().subscribe();
   }
 
@@ -236,8 +227,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
         try {
           await this.budgetService.deleteBudget(budget.id);
         } catch (error) {
-          // The card stays on screen; the user has to be told the delete
-          // did not happen.
           console.error('[Budgets] Delete failed:', error);
           this.notifications.error(this.translationService.t('common.error'));
         }

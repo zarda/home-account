@@ -29,8 +29,6 @@ export class GoalService {
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.goals.set([]);
@@ -140,9 +138,6 @@ export class GoalService {
         name: data.name,
         targetAmount: data.targetAmount,
         contributedAmount: options?.contributedAmount ?? 0,
-        // Always 0 at creation, including restore: the restore flow
-        // recomputes it from the ledger afterwards (the budget-`spent`
-        // precedent), so a backup's stored counter is never trusted.
         linkedAmount: 0,
         currency: data.currency,
         isActive: options?.isActive ?? true,
@@ -150,7 +145,6 @@ export class GoalService {
         updatedAt: this.firestoreService.getTimestamp()
       };
 
-      // Optionals are added only when present (Firestore rejects undefined).
       if (data.targetDate) {
         goal.targetDate = this.firestoreService.dateToTimestamp(data.targetDate);
       }
@@ -207,7 +201,6 @@ export class GoalService {
       if (data.note !== undefined) updateData['note'] = data.note;
 
       if (data.targetDate !== undefined) {
-        // null clears the stored date; a Date replaces it.
         updateData['targetDate'] = data.targetDate
           ? this.firestoreService.dateToTimestamp(data.targetDate)
           : deleteField();

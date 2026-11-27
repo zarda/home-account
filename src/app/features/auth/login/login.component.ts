@@ -46,9 +46,7 @@ export class LoginComponent {
     this.error.set(null);
 
     try {
-      // Opens popup for Google sign-in
       await this.authService.signInWithGoogle();
-      // Navigate to dashboard on success
       this.router.navigate(['/dashboard']);
     } catch (err: unknown) {
       this.handleAuthError(err);

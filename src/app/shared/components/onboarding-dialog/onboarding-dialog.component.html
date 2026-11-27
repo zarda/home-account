@@ -48,15 +48,6 @@
   </mat-dialog-content>
 
   <mat-dialog-actions class="onboarding-actions !px-6 !pb-4">
-    <!--
-      role="status" for two reasons at once. A bare <span> is `generic`,
-      whose name-from-author is prohibited, so an aria-label on it may be
-      dropped outright; and advancing a step swapped the pane silently while
-      focus stayed on Next. A status region is an implicit polite live
-      region, so the localized sentence is both a permitted name and what
-      gets announced on every step change. The `1/3` glyph is the visual
-      half and is hidden from the reading, or it would be announced twice.
-    -->
     <span class="step-indicator" role="status">
       <span class="step-sentence">{{
         'onboarding.stepOf' | translate: { current: step() + 1, total: totalSteps }

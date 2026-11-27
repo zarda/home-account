@@ -8,7 +8,6 @@ import { currencyDecimalPlaces } from '../../models';
  */
 export function snapDisplayZero(value: number, currencyCode: string): number {
   const factor = 10 ** currencyDecimalPlaces(currencyCode);
-  // Math.round(-0.4 * factor) is -0, and -0 === 0, so the sign is dropped.
   return Math.round(value * factor) === 0 ? 0 : value;
 }
 

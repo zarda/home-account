@@ -176,7 +176,6 @@ export class RowSharingService {
     if (landed.share.length > 0 || landed.unshare.length > 0) this.revision.update(seq => seq + 1);
     if (failed) {
       const name = targets.find(target => target.householdId === refusedFor)?.name;
-      // The row itself is what keeps it out of every household, so that is said first.
       this.notifications.error(unshareable
         ? this.translation.t('transactions.share.unshareable')
         : name !== undefined
@@ -215,19 +214,14 @@ export class RowSharingService {
     const rows = [...txIds];
     const steps = householdIds.length;
     const landed: string[] = [];
-    // The households that did not take the rows, in the order asked, and
-    // whether any of them failed for a reason other than a membership that
-    // has ended.
     const failed: string[] = [];
     let onlyRefused = true;
     let tooMany = false;
-    // The rows passed over, each once however many households passed it over.
     const skipped = new Set<string>();
     progress?.(0);
     for (const [step, householdId] of householdIds.entries()) {
       const within = (done: number, total: number) => progress?.((step + (total > 0 ? done / total : 1)) / steps);
       try {
-        // An unshare answers nothing, and a share that answers nothing passed no row over.
         const result: LedgerShareResult | void = await (kind === 'share'
           ? ledger.share(rows, householdId, within)
           : ledger.unshare(rows, householdId, within));

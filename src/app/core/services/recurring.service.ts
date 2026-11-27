@@ -110,8 +110,6 @@ export class RecurringService {
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.recurringTransactions.set([]);
@@ -246,9 +244,6 @@ export class RecurringService {
       const userId = this.authService.userId();
       if (!userId) throw new Error('User not authenticated');
 
-      // Refuse here, before the first date walk: calculateNextOccurrence
-      // advances a past start date towards today, and an interval that never
-      // advances hangs the tab on this very line.
       this.validateFrequency(data.frequency);
 
       const nextOccurrence = this.calculateNextOccurrence(
@@ -266,15 +261,9 @@ export class RecurringService {
         description: data.description,
         frequency: data.frequency,
         startDate: this.firestoreService.dateToTimestamp(data.startDate),
-        // Omitted rather than set to undefined, which Firestore rejects
-        // outright — a rule with no end date is the default, so writing the
-        // key unconditionally failed every such create.
         ...(data.endDate
           ? { endDate: this.firestoreService.dateToTimestamp(data.endDate) }
           : {}),
-        // Tested against null and not for truthiness, unlike the end date
-        // above: zero is the lead that means "on the day", and the truthy
-        // form stores it as no reminder at all.
         ...(data.remindDaysBefore != null
           ? { remindDaysBefore: data.remindDaysBefore }
           : {}),
@@ -317,9 +306,6 @@ export class RecurringService {
     this.isLoading.set(true);
 
     try {
-      // Before the read and the write both: an edit that saved an
-      // unusable frequency would leave the rule stored broken even if this
-      // call happened not to recompute the pointer.
       if (data.frequency !== undefined) {
         this.validateFrequency(data.frequency);
       }
@@ -342,36 +328,23 @@ export class RecurringService {
       }
 
       if (data.endDate !== undefined) {
-        // null expresses "remove the end date": delete the stored field so
-        // the catch-up engine stops bounding (and pausing) the rule by it.
         updateData.endDate = data.endDate === null
           ? deleteField()
           : this.firestoreService.dateToTimestamp(data.endDate);
       }
 
       if (data.remindDaysBefore !== undefined) {
-        // null expresses "no reminder"; zero is a lead time the user picked,
-        // so the two cannot share a branch.
         updateData.remindDaysBefore = data.remindDaysBefore === null
           ? deleteField()
           : data.remindDaysBefore;
       }
 
-      // Recalculate next occurrence only when frequency or start date
-      // actually changed. Edits to other fields (name, amount, ...) must not
-      // advance the pointer past due-but-unposted occurrences.
       if (data.frequency !== undefined || data.startDate !== undefined) {
         const current = await this.firestoreService.getDocument<RecurringTransaction>(
           `${this.userRecurringPath}/${id}`
         );
 
         if (current) {
-          // Read through the same seam every other caller does: a stored
-          // start date need not honour its declared type. An unreadable
-          // stored start only blocks the write when nothing here replaces
-          // it — a submitted startDate is exactly the repair this call
-          // exists to make, so it must not be refused for the value it is
-          // overwriting.
           const schedule = this.readSchedule(current);
           if (!schedule && data.startDate === undefined) {
             throw new Error(UNREADABLE_SCHEDULE_ERROR);
@@ -379,17 +352,11 @@ export class RecurringService {
 
           const frequencyChanged = data.frequency !== undefined &&
             !this.isSameFrequency(data.frequency, current.frequency);
-          // A missing stored start counts as changed: there is no prior
-          // value a submitted startDate could match, so schedule?.start
-          // reads as undefined and the comparison always differs.
           const startDateChanged = data.startDate !== undefined &&
             data.startDate.getTime() !== schedule?.start.getTime();
 
           if (frequencyChanged || startDateChanged) {
             const frequency = data.frequency ?? current.frequency;
-            // schedule is only null here when data.startDate is defined
-            // (the guard above throws for the other case), so the fallback
-            // is never actually read.
             const startDate = data.startDate ?? schedule!.start;
             const nextOccurrence = this.calculateNextOccurrence(startDate, frequency);
             updateData.nextOccurrence = this.firestoreService.dateToTimestamp(nextOccurrence);
@@ -445,28 +412,13 @@ export class RecurringService {
 
     if (!recurring) return;
 
-    // Unlike the old behaviour, this refusal now reaches the user: the
-    // toggle in RecurringTransactionsComponent catches it and tells them why
-    // instead of the resume silently doing nothing useful (ADR 0141).
     this.validateFrequency(recurring.frequency);
 
     const schedule = this.readSchedule(recurring);
     if (!schedule) throw new Error(UNREADABLE_SCHEDULE_ERROR);
 
-    // Anchored on the rule's own start, not on today: the same walk
-    // calculateNextOccurrence already does for a fresh create, so a resumed
-    // rule lands on the day its schedule actually names instead of restarting
-    // the count from the moment it happened to be resumed.
     const nextOccurrence = this.calculateNextOccurrence(schedule.start, recurring.frequency);
 
-    // validateFrequency catches an interval that can never advance and a day,
-    // weekday or month outside its range; a stored frequency.type outside the
-    // four known kinds falls through calculateNextOccurrenceFromDate's switch
-    // unchanged and answers the start back too. A start already due that
-    // comes back unmoved is that failure, not a legitimate answer —
-    // calculateNextOccurrence's own future-start branch is the only other
-    // case that returns the start unchanged, and it is excluded here because
-    // that date has not arrived, so nothing was skipped.
     if (
       schedule.start.getTime() <= Date.now() &&
       !(nextOccurrence.getTime() > schedule.start.getTime())
@@ -474,11 +426,6 @@ export class RecurringService {
       throw new Error(INVALID_FREQUENCY_ERROR);
     }
 
-    // A resume that recomputes a pointer past the rule's own end date would
-    // write isActive: true and a date the walker can never reach — the list
-    // would show it Active forever with nothing left to post. An unreadable
-    // end is treated as no end, the same as everywhere else this field is
-    // read.
     const end = toDate(recurring.endDate);
     if (end && nextOccurrence > end) {
       throw new Error(RULE_ENDED_ERROR);
@@ -508,18 +455,7 @@ export class RecurringService {
 
     this.catchUpInFlight = (async () => {
       try {
-        // Rates must be in memory so posted amounts convert correctly.
-        // Budgets need no pre-warming: recalculateBudgetsForCategory
-        // enumerates the collection after the claims commit.
         await this.currencyService.ensureRatesLoaded();
-        // The work list is answered by the server or not at all (ADR 0044,
-        // docs/one-shot-reads.md). Posting is acted on once, not rendered
-        // and corrected, and the per-rule claims need the network anyway —
-        // so a plain getCollection would buy nothing except the failure
-        // this read replaces: a warm cache serving a subset, or nothing,
-        // and the run reporting success over it. Offline the read rejects
-        // instead; the dashboard's catch treats that as non-fatal and the
-        // next online open posts everything still due.
         const rules = await this.firestoreService.getCollectionFromServer<RecurringTransaction>(
           this.userRecurringPath,
           this.recurringQueryOptions()
@@ -558,10 +494,6 @@ export class RecurringService {
       const createdTransactions: Transaction[] = [];
       const affectedExpenseCategories = new Set<string>();
 
-      // Active rules that are due, from the caller's enumerated set. A rule
-      // whose stored dates cannot be read is made harmless here — skipped or
-      // repaired — rather than taking down the whole run, and with it every
-      // other rule the user owns.
       const dueRecurring: RecurringTransaction[] = [];
       for (const rule of rules) {
         if (!rule.isActive) continue;
@@ -571,8 +503,6 @@ export class RecurringService {
 
         if (!schedule.pointer) {
           await this.repairPointer(rule, schedule.start);
-          // The rewritten pointer is in the future by construction, so the
-          // rule is never due in the run that repaired it.
           continue;
         }
 
@@ -580,18 +510,12 @@ export class RecurringService {
       }
 
       for (const recurring of dueRecurring) {
-        // A backlog past the per-claim cap drains here, one full batch per
-        // committed transaction, so even a rule dormant for years catches up
-        // in a single run without any claim exceeding the write limit.
         let keepClaiming = true;
         while (keepClaiming) {
           let claim: ClaimResult | null;
           try {
             claim = await this.claimDueOccurrences(recurring.id, userId, now);
           } catch {
-            // Firestore transactions require the network: while offline the
-            // claim rejects, so skip silently — the rule is picked up again
-            // by the next online catch-up.
             break;
           }
 
@@ -602,7 +526,6 @@ export class RecurringService {
             affectedExpenseCategories.add(claim.categoryId);
           }
 
-          // Fetch the created transactions
           for (const transactionId of claim.postedIds) {
             const transaction = await this.firestoreService.getDocument<Transaction>(
               `users/${userId}/transactions/${transactionId}`
@@ -615,9 +538,6 @@ export class RecurringService {
         }
       }
 
-      // The claim writes occurrence docs directly (bypassing
-      // TransactionService.addTransaction), so recalculate the affected
-      // budgets explicitly once the claims are committed.
       for (const categoryId of affectedExpenseCategories) {
         await this.budgetService.recalculateBudgetsForCategory(categoryId);
       }
@@ -654,53 +574,24 @@ export class RecurringService {
       const rule = { ...snapshot.data(), id: snapshot.id } as RecurringTransaction;
       const schedule = this.readSchedule(rule);
 
-      // Re-check on fresh server data: another device may have paused,
-      // edited, or already processed this rule — or left it in a state this
-      // claim cannot read, which answers null like any other nothing-to-do.
-      // Throwing here instead would reach the caller as a rejection, which is
-      // how being offline arrives, and a document nobody can read is not a
-      // condition the next run will find any different.
       if (!schedule?.pointer || !rule.isActive || schedule.pointer > now) return null;
 
-      // The key of every id this claim posts under (#486), settled from the
-      // fresh read above and never from the work list: a rule another device
-      // has salted since keeps that salt. A rule written before salts existed,
-      // or holding one no draw could produce, gets a fresh draw, which the
-      // update below stores only if something posts under it.
       const salt = isSeed(rule.salt) ? rule.salt : newSeed();
 
       let occurrenceDate = schedule.pointer;
-      // Every step of the catch-up below measures from the rule's start date,
-      // never from the occurrence it has just posted, so draining a backlog
-      // lands on the same days the rule would have posted had the app been
-      // open all along.
       const anchor = schedule.start;
 
-      // Occurrences that came due BEFORE the end date must still be posted
-      // even when the end date itself has passed. An end date the engine
-      // cannot read is treated as no end at all, so the rule keeps posting
-      // rather than being deactivated on a value nobody can interpret.
       const endDate = toDate(rule.endDate);
       const endDatePassed = endDate !== null && endDate < now;
       const postUntil = endDatePassed ? endDate : now;
 
       const occurrenceDates: Date[] = [];
-      // Set when the walk ends on the safety break below rather than on the
-      // date it is posting until or on the cap. Only that exit leaves the
-      // last date standing where a later claim will find the walk again.
       let stalled = false;
 
-      // Catch up every occurrence that came due since the last run, bounded
-      // by the per-claim cap so the transaction stays under Firestore's
-      // 500-write limit however long the rule was dormant.
       while (occurrenceDate <= postUntil && occurrenceDates.length < MAX_OCCURRENCES_PER_CLAIM) {
         occurrenceDates.push(occurrenceDate);
 
         const next = this.calculateNextOccurrenceFromDate(occurrenceDate, rule.frequency, anchor);
-        // Safety: a non-advancing frequency must not spin forever. The test is
-        // negated rather than `<=` so an Invalid Date stops the walk too —
-        // every comparison against NaN is false, so the plain form let it
-        // through and it became the stored pointer.
         if (!(next.getTime() > occurrenceDate.getTime())) {
           stalled = true;
           break;
@@ -708,16 +599,6 @@ export class RecurringService {
         occurrenceDate = next;
       }
 
-      // The pointer stays on a stalled date, so every later claim walks to it
-      // again. Whether that date is already posted is a question for the
-      // server: a row under an id the occurrence has had before, such as an
-      // older build's clear `rec-` one or the unsalted digest, would otherwise
-      // be joined by a second posting of the same occurrence under the id this
-      // claim writes. A rule that already holds a salt may have posted the date
-      // under it, so that id is asked too; a salt drawn just now has keyed
-      // nothing yet. The count before the lookup is what `capped` below
-      // measures, so dropping the date cannot change whether a full batch ended
-      // the walk.
       const walkedCount = occurrenceDates.length;
       if (stalled) {
         const stuckMs = occurrenceDates[walkedCount - 1].getTime();
@@ -728,8 +609,6 @@ export class RecurringService {
             ? [await recurringPostingId({ id: rule.id, salt: rule.salt }, stuckMs)]
             : [])
         ])];
-        // Every read is issued here, before the first write, as a Firestore
-        // transaction requires.
         const earlier = await Promise.all(
           earlierIds.map(id => tx.get(
             this.firestoreService.getDocRef(`users/${userId}/transactions/${id}`)
@@ -738,17 +617,6 @@ export class RecurringService {
         if (earlier.some(row => row.exists())) occurrenceDates.pop();
       }
 
-      // A digest of the rule's salt, the rule and the occurrence time:
-      // deterministic once the rule holds a salt, so a repeated run or a
-      // retried callback writes the same documents. A retry on a rule still
-      // without a salt draws afresh where the salt is settled above, which is
-      // safe only because these ids are computed here, inside the callback,
-      // from this attempt's salt and stored with it below; never hoist them
-      // out of runTransaction or reuse them across attempts. Opaque, because
-      // a shared row's household copy carries this id and it must name
-      // neither the rule nor the day the row fell due (#466), nor be rebuilt
-      // from a rule id and the copy's date (#486). Every read above precedes
-      // every write below, as a Firestore transaction requires.
       const postedIds = await Promise.all(
         occurrenceDates.map(date => recurringPostingId({ id: rule.id, salt }, date.getTime()))
       );
@@ -759,10 +627,6 @@ export class RecurringService {
         tx.set(transactionRef, this.buildOccurrenceDocument(rule, occurrenceDates[i], userId));
       });
 
-      // Advance the pointer (and pause an ended rule) in the SAME
-      // transaction so posting and claim commit atomically. After a capped
-      // batch the pointer lands on the first unposted occurrence, so the
-      // next claim resumes exactly where this one stopped.
       const capped = walkedCount >= MAX_OCCURRENCES_PER_CLAIM;
       const update: Partial<RecurringTransaction> = {
         updatedAt: this.firestoreService.getTimestamp()
@@ -771,21 +635,12 @@ export class RecurringService {
         update.nextOccurrence = this.firestoreService.dateToTimestamp(occurrenceDate);
         update.lastProcessed = this.firestoreService.getTimestamp();
       }
-      // A drawn salt is stored with the pointer it moved, in the same commit as
-      // the rows keyed by it, so a later claim recomputes the ids they took. A
-      // claim that posted nothing keys nothing and stores nothing.
       if (postedIds.length > 0 && salt !== rule.salt) {
         update.salt = salt;
       }
       if (endDatePassed && !capped) {
-        // Only once the backlog is drained: deactivating on a capped batch
-        // would strand the occurrences that were still due before the end
-        // date, because catch-up only claims active rules.
         update.isActive = false;
       }
-      // A claim that posted nothing and pauses nothing changes nothing worth
-      // a write: stamping updatedAt alone would make a stalled, already-posted
-      // rule look edited on every catch-up.
       if (Object.keys(update).some(key => key !== 'updatedAt')) {
         tx.update(ruleRef, update);
       }
@@ -887,11 +742,6 @@ export class RecurringService {
     now: Date
   ): UpcomingSchedule {
     const today = startOfDay(now);
-    // Close on the last millisecond of the final day the chart draws, not
-    // `days × 24h` from this instant. The series builder walks whole local
-    // calendar days, so a window measured in raw milliseconds disagreed
-    // with it from the current time of day to the end of that final day —
-    // and across a DST fall-back it fell short of the day entirely.
     const horizon = endOfDay(addDays(today, days));
     const floor = startOfDay(addDays(today, -days));
     const occurrences: RecurringOccurrence[] = [];
@@ -900,20 +750,13 @@ export class RecurringService {
     for (const r of rules) {
       if (!r.isActive) continue;
 
-      // A rule the engine cannot read is left out of the forecast rather
-      // than erroring the stream, which would blank the chart for every
-      // rule the user owns. Repairing belongs to the catch-up, which can
-      // write; this is a projection.
       const schedule = this.readSchedule(r);
       if (!schedule?.pointer) continue;
 
-      // A rule whose end date is not a date the engine can read is walked as
-      // one with no end: an unreadable bound is not a bound.
       const ruleEnd = toDate(r.endDate);
 
       let nextDate = schedule.pointer;
 
-      // Everything behind the floor is counted, not carried.
       while (nextDate < floor) {
         if (ruleEnd && nextDate > ruleEnd) break;
         olderCount++;
@@ -921,16 +764,12 @@ export class RecurringService {
         const next = this.calculateNextOccurrenceFromDate(
           nextDate, r.frequency, schedule.start
         );
-        // Safety: a non-advancing frequency must not spin forever
         if (!(next.getTime() > nextDate.getTime())) break;
         nextDate = next;
       }
 
-      // A pointer still short of the floor means the loop above broke rather
-      // than reached it, so there is nothing inside the window to collect.
       if (nextDate < floor) continue;
 
-      // Collect all occurrences within the date range
       while (nextDate <= horizon) {
         if (ruleEnd && nextDate > ruleEnd) break;
 
@@ -942,14 +781,12 @@ export class RecurringService {
           currency: r.currency,
           categoryId: r.categoryId,
           date: new Date(nextDate),
-          // `!= null` because zero is a lead time, not an absent one
           ...(r.remindDaysBefore != null ? { remindDaysBefore: r.remindDaysBefore } : {})
         });
 
         const next = this.calculateNextOccurrenceFromDate(
           nextDate, r.frequency, schedule.start
         );
-        // Safety: a non-advancing frequency must not spin forever
         if (!(next.getTime() > nextDate.getTime())) break;
         nextDate = next;
       }
@@ -1011,12 +848,6 @@ export class RecurringService {
       return;
     }
 
-    // Asked of the frequency itself rather than of the clock: one step from
-    // the start is what every known kind advances by, and what an unknown
-    // one answers back unchanged. Reading it off `calculateNextOccurrence`
-    // instead would answer the start back for a start still in the future —
-    // legitimately, since nothing has been skipped yet — and a rule that can
-    // never advance would be repaired on the strength of that.
     const step = this.calculateNextOccurrenceFromDate(start, rule.frequency, start);
     if (!(step.getTime() > start.getTime())) {
       console.warn('[Recurring] Leaving a pointer unrepaired, the computed next date does not move past the start:', rule.id);
@@ -1025,11 +856,6 @@ export class RecurringService {
 
     const next = this.calculateNextOccurrence(start, rule.frequency);
 
-    // An ended rule would never reach a pointer past its end date, so the
-    // repair deactivates it the way the claim's own endDatePassed branch
-    // would have, instead of writing a pointer the rule can't get to. This
-    // is a normal outcome of a healthy schedule meeting its end, not a
-    // defect, so nothing is warned.
     const endDate = toDate(rule.endDate);
     if (endDate && next > endDate) {
       try {
@@ -1049,8 +875,6 @@ export class RecurringService {
         { nextOccurrence: this.firestoreService.dateToTimestamp(next) }
       );
     } catch (error) {
-      // Offline, or denied: the rule keeps its bad pointer, posts nothing,
-      // and the next run tries the repair again.
       console.warn('[Recurring] A pointer repair did not land:', rule.id, error);
     }
   }
@@ -1109,18 +933,12 @@ export class RecurringService {
     const now = new Date();
     let nextDate = new Date(startDate);
 
-    // If start date is in the future, return it
     if (nextDate > now) {
       return nextDate;
     }
 
-    // Calculate next occurrence from start date that is after now. The anchor
-    // stays the start date for every step: catching a long-dormant rule up to
-    // today must land on the day it was created for, not on the day some short
-    // month along the way clamped it to.
     while (nextDate <= now) {
       const next = this.calculateNextOccurrenceFromDate(nextDate, frequency, startDate);
-      // Safety: a non-advancing frequency must not spin forever
       if (!(next.getTime() > nextDate.getTime())) break;
       nextDate = next;
     }
@@ -1163,7 +981,6 @@ export class RecurringService {
       case 'weekly':
         next.setDate(next.getDate() + (7 * frequency.interval));
         if (frequency.dayOfWeek !== undefined) {
-          // Adjust to specific day of week
           const currentDay = next.getDay();
           const targetDay = frequency.dayOfWeek;
           const diff = (targetDay - currentDay + 7) % 7;
@@ -1173,19 +990,6 @@ export class RecurringService {
         }
         break;
 
-      // Both of these build the target from components rather than shifting
-      // the month on a Date and clamping after. Shifting first overflows —
-      // 31 Jan + 1 month is "31 Feb", which is already 3 March — and the clamp
-      // then reads the length of the month the overflow spilled into. A rule on
-      // the 31st visited only the 31-day months, five short months a year, and
-      // the catch-up loop advanced with the same function so it never
-      // recovered them.
-      //
-      // The day comes from the anchor and not from `fromDate` because the
-      // clamp is a property of the month landed in, not a new schedule. Read
-      // off the previous occurrence, February's 28th became the target for
-      // March and every month after it, so one short month moved the rule
-      // permanently and each further short month moved it again.
       case 'monthly':
         return dateAtClampedDay(
           fromDate.getFullYear(),

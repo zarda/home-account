@@ -65,9 +65,6 @@ import { MatButtonModule } from '@angular/material/button';
     </div>
   `,
   styles: `
-    /* Font size alone, the box and line box tracking it, so the circle that
-       centres the box centres the glyph: a type utility ships a line height
-       taller than its font size, which drops the glyph low in its box. */
     .empty-icon {
       font-size: var(--text-4xl);
       width: 1em;

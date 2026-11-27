@@ -112,7 +112,6 @@ function writeSelection(uid: string, householdId: string): void {
   try {
     localStorage.setItem(householdSelectionKey(uid), householdId);
   } catch {
-    // The selection still holds for this session; only the next visit loses it.
   }
 }
 
@@ -124,7 +123,6 @@ function forgetSelection(uid: string): void {
   try {
     localStorage.removeItem(householdSelectionKey(uid));
   } catch {
-    // Storage this client cannot reach is storage it cannot erase either.
   }
 }
 
@@ -409,12 +407,6 @@ export class HouseholdService {
    */
   constructor() {
     inject(DestroyRef).onDestroy(() => this.close());
-    // One account's households must not outlive it (ADR 0009). This acts
-    // only while a page holds a connection, so no listener opens outside a
-    // page's lifetime, and the listeners it opens for the next account
-    // refill the state themselves. Comparing against the account the
-    // listeners serve, not resetting on every change, is what keeps a
-    // connect() made after sign-in from being torn down again.
     effect(() => {
       const uid = this.auth.userId();
       untracked(() => {
@@ -424,12 +416,6 @@ export class HouseholdService {
       });
     });
 
-    // A member document is how the others see the account, and nothing
-    // else writes it after the join: a rename in Settings reaches it here,
-    // the next time the account's own page is open. The selected household's
-    // document is compared as its listener last confirmed it; every other
-    // live membership's is read once from the server. Like the listeners,
-    // this acts only while a page holds a connection.
     effect(() => {
       const own = this.confirmedOwn();
       const selected = this.selectedHouseholdId();
@@ -482,9 +468,6 @@ export class HouseholdService {
       await this.refuseAtLimit(uid);
       const householdId = this.firestore.generateId('households');
       try {
-        // One commit: the rules admit the household only with its owner's
-        // member document and index entry, and createdAt and both copies of
-        // since must be the request time, which only the server can stamp.
         await this.firestore.runTransaction(async tx => {
           tx.set(this.ref(householdPath(householdId)), {
             name: clean,
@@ -527,24 +510,14 @@ export class HouseholdService {
     const uid = this.requireUser();
     return this.attempt(async () => {
       await this.refuseAtLimit(uid, householdId);
-      // An earlier membership of this household whose ending was cut off
-      // can have left copies of the account's rows in its ledger, and its
-      // key on the rows. Both go before the join: once joined, the next
-      // sweep would share those rows into the household again.
       await (await this.ledgerShare()).cleanupMembership(householdId);
       const inviteId = inviteIdOf(householdId, uid);
       const inviteRef = this.ref(invitePath(inviteId));
       const read: { invite?: HouseholdInvite } = {};
-      // A new membership of this id: whatever ending of an earlier one this
-      // client ran is over, and a later loss is real.
       this.ending.delete(householdId);
       try {
-        // Expiry is left to the rules, which judge it by the server's clock:
-        // this device's clock can be wrong either way.
         await this.firestore.runTransaction(async tx => {
           const snapshot = await tx.get(inviteRef).catch((error: unknown) => {
-            // The rules read an invite to decide who may read it, so a get of
-            // one that is gone is refused rather than answered empty.
             if (isRefused(error)) throw new HouseholdError(this.t('household.errors.inviteGone'), { cause: error });
             throw error;
           });
@@ -713,7 +686,6 @@ export class HouseholdService {
       for (const entry of await this.indexEntries(uid)) {
         if (this.ending.has(entry.id)) continue;
         const { state } = await this.membershipState(uid, entry);
-        // Checked again: an ending can start while the entry is judged.
         if (state === 'live' || this.ending.has(entry.id)) continue;
         if (await this.endEntry(uid, entry, state)) tidied = true;
       }
@@ -756,8 +728,6 @@ export class HouseholdService {
       const sent = await this.inviteIdsWhere('inviterUid', uid);
       await this.deleteInvites([...received, ...sent]);
       forgetSelection(uid);
-      // After the whole walk, so no membership ended in it writes the
-      // journal again behind the erasure.
       clearLedgerDeviceState(uid);
       clearKeptDeletes(uid);
     });
@@ -820,19 +790,11 @@ export class HouseholdService {
   private onIndex(entries: IndexData[]): void {
     const memberships = entries.map(toMembership).sort(joinedFirst);
     const listed = new Set(memberships.map(m => m.householdId));
-    // An ending this client ran is over once its entry is gone, so a later
-    // loss of the same household is real.
     for (const householdId of [...this.ending]) {
       if (!listed.has(householdId)) this.ending.delete(householdId);
     }
     this.index.set(memberships);
     this.followSelection();
-    // Only a loss the account's own leave or dissolve answered lifts here,
-    // since that ending moved the view on, often to the setup where nothing
-    // is seen live. Any other loss waits for a membership to be seen live
-    // once its entry is tidied (onOwnMember): the page moves on to another
-    // household a few round trips before the tidy lands, so lifting at the
-    // tidy would only flash the notice.
     this.liftAnswered();
   }
 
@@ -840,8 +802,6 @@ export class HouseholdService {
   private followSelection(): void {
     const uid = this.uid;
     if (!uid) return;
-    // Untracked: a mock listener can answer synchronously, inside whatever
-    // reactive context called connect().
     const householdId = untracked(this.selectedHouseholdId);
     if (householdId === this.followed) return;
     this.followed = householdId;
@@ -866,26 +826,16 @@ export class HouseholdService {
 
   private onOwnMember(uid: string, householdId: string, data: HouseholdMember | null, confirmed: boolean): void {
     if (data) {
-      // A member doc without a Timestamp `since` cannot anchor the
-      // generation-filtered members query or the membership key, so it
-      // attaches nothing.
       if (!isStamp(data.since)) return;
       this.setOwnMemberDoc(data);
       this.liveHouseholdId = householdId;
       this.liftLosses(householdId);
       this.attachMembership(uid, householdId, data);
-      // Compared only against what the server holds: a cached copy can be
-      // older than a write this account made on another device.
       if (confirmed) this.confirmedOwn.set({ householdId, member: data });
       return;
     }
     this.confirmedOwn.set(null);
     if (!confirmed) {
-      // Only the server says the document is gone. An uncached document
-      // reads null offline, as every membership never shown on this device
-      // does, and a local delete not yet committed may still be refused. It
-      // decides nothing: the wait goes on online, and offline the household
-      // reads as not loaded here.
       if (this.ownMemberDoc() === undefined) this.setOwnMemberDoc(null, true);
       return;
     }
@@ -941,7 +891,6 @@ export class HouseholdService {
     const kept = new Set([...lost].filter(id => !lifted(id, listed.has(id))));
     if (kept.size === lost.size) return;
     this.lostSet.set(kept);
-    // A loss reported again later is news that no ending has answered.
     for (const id of [...this.answered]) if (!kept.has(id)) this.answered.delete(id);
   }
 
@@ -969,7 +918,6 @@ export class HouseholdService {
   private answer(shown: ReadonlySet<string>): void {
     const lost = untracked(this.lostSet);
     for (const householdId of shown) if (lost.has(householdId)) this.answered.add(householdId);
-    // The index may have heard the tidy before the ending was done.
     this.liftAnswered();
   }
 
@@ -986,17 +934,11 @@ export class HouseholdService {
           this.refreshIndexName(uid, data);
           return;
         }
-        // As for the own member document, only the server says the
-        // household is gone: a member document cached without its household
-        // reads it null offline.
         if (!fromCache && !hasPendingWrites) this.setHouseholdDoc(null);
         else if (this.householdDoc() === undefined) this.setHouseholdDoc(null, true);
       },
       error: error => this.membershipListenerFailed(error, 'household')
     });
-    // The rules admit a members list only when it filters on the caller's
-    // own generation: that is how they prove it holds no orphan of an
-    // earlier household under the same id.
     this.membersSub = this.firestore
       .subscribeToCollection<HouseholdMember>(membersPath(householdId), {
         where: [{ field: 'since', op: '==', value: member.since }]
@@ -1412,7 +1354,6 @@ export class HouseholdService {
       if (invite) return sameStamp(own.since, invite.householdCreatedAt);
       return sameStamp(await this.liveGeneration(householdId), own.since);
     } catch {
-      // An unanswered read proves nothing landed: the first answer stands.
       return false;
     }
   }
@@ -1537,8 +1478,6 @@ export class HouseholdService {
         await this.commitDeletes(chunk.map(invitePath));
       } catch (error) {
         if (!isRefused(error)) throw error;
-        // One invite consumed or withdrawn meanwhile refuses the whole
-        // commit; one at a time, a gone invite only skips itself.
         for (const inviteId of chunk) await this.deleteInvite(inviteId);
       }
     }

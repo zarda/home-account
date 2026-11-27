@@ -88,16 +88,6 @@ export class AppLockComponent implements OnInit, OnDestroy {
    * releases, since the probe can turn `method()` biometric up to 1.5 s after the screen mounts.
    */
   constructor() {
-    // Offers the shortcut as soon as the screen can use it, without waiting
-    // for a tap — the PIN field is already there as a fallback. Guarded so a
-    // later change-detection pass on this same instance (the 250ms countdown
-    // ticking, a credentialVersion bump that leaves method() unchanged) can
-    // never re-issue the prompt; only the button's own click does that.
-    // Also gated on !isChecking(): the probe behind method() can resolve to
-    // 'biometric' up to 1.5s after this screen mounts, which is long enough
-    // for a PIN submit() to already be mid-flight on the same isChecking —
-    // reading it here re-runs the effect once submit() releases it, instead
-    // of racing a second unlock onto the one in progress.
     effect(() => {
       if (this.showBiometricButton() && !this.isChecking() && !this.biometricPrompted) {
         this.biometricPrompted = true;
@@ -112,7 +102,6 @@ export class AppLockComponent implements OnInit, OnDestroy {
    * takes no focus of the page's.
    */
   ngOnInit(): void {
-    // Drives the "try again in Ns" copy while the backoff runs.
     this.countdown = setInterval(() => this.followBackoff(), 250);
     focusWhenRendered(this.focus, 'input[name="pin"]', { onlyIfDropped: true });
   }
@@ -197,9 +186,6 @@ export class AppLockComponent implements OnInit, OnDestroy {
    * failed or cancelled prompt never touches the PIN input or its attempts.
    */
   async promptBiometric(): Promise<void> {
-    // The button disables on isChecking(), but the auto-prompt effect calls
-    // this programmatically — guard here too so a PIN check already in
-    // flight can never be joined by a second, overlapping unlock attempt.
     if (this.isChecking()) return;
     this.isChecking.set(true);
     try {
@@ -237,11 +223,6 @@ export class AppLockComponent implements OnInit, OnDestroy {
    * the very lock they cannot pass. Recovery has to happen from this screen.
    */
   async signOut(): Promise<void> {
-    // Order matters: clearing first means a sign-out that fails still leaves
-    // the device recoverable. Navigation runs either way, so a rejected
-    // sign-out cannot strand the user on this screen. A transaction delete
-    // still inside its Undo window is made real before the sign-out, which
-    // waits for it only so long (flushBeforeSignOut), never for good.
     this.appLock.clearCredential();
     await this.pendingDelete.flushBeforeSignOut();
     try {

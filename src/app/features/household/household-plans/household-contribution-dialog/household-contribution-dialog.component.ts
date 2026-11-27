@@ -46,8 +46,6 @@ export interface HouseholdContributionDialogData {
     ReactiveFormsModule,
     TranslatePipe
   ],
-  // Each hint and error grows its own field rather than running over the
-  // next one; the stylesheet keeps the one-line row Material would reserve.
   providers: [
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,

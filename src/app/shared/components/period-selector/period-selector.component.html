@@ -26,7 +26,6 @@
     </mat-button-toggle-group>
   </div>
 
-  <!-- Custom Period Picker -->
   <div class="custom-period-picker">
     <span class="picker-anchor">
       <button
@@ -53,23 +52,18 @@
       </button>
     </mat-menu>
 
-    <!-- Hidden Month Picker -->
     <mat-datepicker
       #monthPicker
       startView="year"
       (monthSelected)="onMonthSelected($event, monthPicker)"
     ></mat-datepicker>
 
-    <!-- Hidden Year Picker -->
     <mat-datepicker
       #yearPicker
       startView="multi-year"
       (yearSelected)="onYearSelected($event, yearPicker)"
     ></mat-datepicker>
 
-    <!-- Selected Period Chip. Its button clears the chosen month or year and
-         returns to the toggle, so it is named for the period it clears, the
-         chip's words whole inside the name. -->
     @if (isCustomPeriod()) {
       <div class="period-chip">
         <span>{{ customPeriodLabel() }}</span>

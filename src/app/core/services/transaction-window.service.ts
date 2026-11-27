@@ -194,10 +194,6 @@ export class TransactionWindowService {
       this.publish();
       this.resetSeq.update(seq => seq + 1);
     } catch (error) {
-      // Logged, not just surfaced as "Couldn't load transactions": that
-      // banner cannot tell a missing composite index from a rules rejection
-      // from a dead network, and the first of those is invisible to the
-      // emulator suite (it does not enforce composite indexes).
       console.error('[TransactionWindow] Initial page failed:', error);
       const read = await count;
       if (gen !== this.generation) return;
@@ -306,8 +302,6 @@ export class TransactionWindowService {
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < requested);
       } else {
-        // Re-anchor on the first row's date with a value cursor: the boundary
-        // document itself may be the one that was just deleted.
         const requested = this.items.length + BATCH_SIZE;
         const page = await this.fetchPage(
           { startAtValues: [this.items[0].date], limit: requested },
@@ -350,7 +344,6 @@ export class TransactionWindowService {
     const count = this.readTotalCount();
 
     try {
-      // Page containing the target date and rows after it in query order.
       const below = await this.fetchPage(
         { startAtValues: [date], limit: INITIAL_BATCH },
         gen
@@ -358,8 +351,6 @@ export class TransactionWindowService {
       if (gen !== this.generation) return;
 
       if (below.items.length === 0) {
-        // Target not reachable under the active server filters; fall back to
-        // a plain top-of-list load.
         const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
         const read = await count;
         if (gen !== this.generation) return;
@@ -372,8 +363,6 @@ export class TransactionWindowService {
         return;
       }
 
-      // Context rows before the target, using the real doc cursor from the
-      // page above so date ties resolve correctly.
       const above = await this.fetchPage(
         { endBeforeDoc: below.snapshots[0] as PageCursor, limit: BATCH_SIZE },
         gen
@@ -423,8 +412,6 @@ export class TransactionWindowService {
    * are only ever replaced (by slice or spread), never changed in place.
    */
   private publish(): void {
-    // Arrays are only ever replaced (slice/spread), never mutated in place, so
-    // handing the reference to the signal is safe.
     this.window.set(this.items);
   }
 
@@ -457,9 +444,6 @@ export class TransactionWindowService {
         );
       } catch (error) {
         lastError = error;
-        // A missing composite index is a deploy defect, not a transient
-        // fault: every retry returns the same failed-precondition, and the
-        // backoff only delays the banner that names the real problem.
         if ((error as { code?: string }).code === 'failed-precondition') break;
         if (attempt < MAX_FETCH_ATTEMPTS - 1) {
           await this.delay(this.retryBaseDelayMs * 2 ** attempt);

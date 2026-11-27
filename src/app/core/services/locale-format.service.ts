@@ -184,9 +184,6 @@ export class LocaleFormatService {
    */
   formatFileSize(bytes: number | null | undefined): string {
     if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return '';
-    // A loop rather than Math.log, so 1024 ** 3 cannot floor to the step below.
-    // It steps on the figure as it will be written, so 1,048,525 bytes reads
-    // 1 MB rather than 1,024 kB.
     const written = (figure: number, at: number) => (at === 0 ? Math.round(figure) : Math.round(figure * 10) / 10);
     let value = Math.max(0, bytes);
     let step = 0;

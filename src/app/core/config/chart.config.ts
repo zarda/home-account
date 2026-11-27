@@ -27,8 +27,6 @@ import {
  * that one by name for exactly that reason.
  */
 export const CHART_REGISTERABLES = [
-  // Controllers: doughnut (dashboard spending), line (spending analysis,
-  // forecast), bar (monthly comparison).
   DoughnutController,
   LineController,
   BarController,
@@ -36,13 +34,10 @@ export const CHART_REGISTERABLES = [
   LineElement,
   PointElement,
   BarElement,
-  // Category on every x axis, linear on every y — including the second
-  // right-hand axis the savings-rate series adds.
   CategoryScale,
   LinearScale,
   Legend,
   Tooltip,
-  // Required by the `fill: true` datasets in spending analysis.
   Filler,
 ];
 

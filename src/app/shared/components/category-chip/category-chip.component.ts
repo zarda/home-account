@@ -84,9 +84,6 @@ const TINT_ALPHA: Readonly<Record<EffectiveTheme, number>> = {
       display: inline-flex;
     }
 
-    /* Each glyph is sized by font size alone, its box and line box tracking
-       it: a type utility ships a line height taller than its font size,
-       which drops the glyph low in its box. */
     .pill-icon {
       font-size: var(--text-base);
       width: 1em;

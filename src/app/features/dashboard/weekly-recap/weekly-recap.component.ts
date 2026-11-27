@@ -189,10 +189,6 @@ export class WeeklyRecapComponent implements OnInit {
   });
 
   constructor() {
-    // Screen readers hear the recap once per appearance, not once per
-    // recompute: the effect reruns whenever a signal it reads changes, so
-    // an ungated announcement would fire repeatedly for one sighting — the
-    // same guard, for the same reason, as the budget alert banner's.
     effect(() => {
       if (this.week() && !this.announced) {
         this.announced = true;
@@ -202,9 +198,6 @@ export class WeeklyRecapComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Safe on every dashboard open: past its own gates the service composes a
-    // week once per account, and a card the gates hide still needs the
-    // composition that decides it should be hidden.
     void this.recap.load();
   }
 
@@ -227,11 +220,6 @@ export class WeeklyRecapComponent implements OnInit {
   dismiss(): void {
     this.recap.dismiss();
 
-    // Only a sweep reads the dismissed week, so a Monday nudge already booked
-    // for it stays booked until the next one runs — closing the card at 08:30
-    // would otherwise still be interrupted at 09:00. Ordered after the write:
-    // the sweep produces no nudge for a week already put away, and its prune
-    // retires the pending one.
     void this.reminders.sweep();
   }
 

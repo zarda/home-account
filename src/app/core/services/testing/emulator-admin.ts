@@ -1,23 +1,3 @@
-// Reads and writes to Firestore that no client is allowed to make, for smoke
-// tests that need to set up (or look behind) the far side of a rule they are
-// about to exercise.
-//
-// `users/{uid}/quota/receiptImages` is the case this exists for: the storage
-// triggers own it through the Admin SDK and firestore.rules denies every
-// client write, deliberately — a client that could edit its own limit would
-// not be subject to one. So the SDK a smoke test uses for everything else
-// cannot seed it, and the functions emulator (which would produce the doc for
-// real) is not part of the smoke run.
-//
-// The Firestore emulator accepts `Authorization: Bearer owner` as the owner
-// credential and skips rules evaluation for it — the same door the Admin SDK
-// goes through in production. Emulator-only by construction: the host is
-// pinned to the emulator's and no deployed project would honour that header.
-//
-// This file compiles into the app program (tsconfig.app.json excludes
-// *.spec.ts and src/test-main.ts, not testing helpers), so it stays
-// jasmine-free.
-
 /** Must match the emulator port in firebase.json. */
 const FIRESTORE_EMULATOR_ORIGIN = 'http://127.0.0.1:8080';
 

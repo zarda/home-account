@@ -136,9 +136,7 @@ export class ExportDialogComponent {
       if (success) {
         this.dialogRef.close(true);
       }
-      // If user cancelled, don't close dialog
     } catch (error) {
-      // Export failed - log error for debugging
       console.error('Export failed:', error);
     } finally {
       this.isExporting.set(false);
@@ -187,9 +185,6 @@ export class ExportDialogComponent {
         expense: totalExpense,
         balance: totalIncome - totalExpense,
         transactionCount: this.data.transactions.length,
-        // Ranked by the shared category fold, an exact tie by category id,
-        // as the reports page's top five are; its full breakdown still ranks
-        // a tie first-seen (ADR 0171, Remaining folds).
         byCategory: groupExpensesByCategory(this.data.transactions, t => this.toBaseCurrency(t)),
       },
       categories: this.data.categories,

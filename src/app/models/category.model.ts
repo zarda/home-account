@@ -4,20 +4,20 @@ export type CategoryType = 'income' | 'expense' | 'both';
 
 export interface Category {
   id: string;
-  userId: string | null;         // null = system default
+  userId: string | null;
   name: string;
-  icon: string;                  // Material icon name
-  color: string;                 // Hex color
+  icon: string;
+  color: string;
   type: CategoryType;
-  parentId?: string;             // For subcategories
-  order: number;                 // Display order
+  parentId?: string;
+  order: number;
   isActive: boolean;
-  isDefault: boolean;            // System-provided category
+  isDefault: boolean;
 }
 
 export interface CategoryGroup {
   id: string;
-  nameKey: string;  // Translation key, e.g., 'categoryNames.food'
+  nameKey: string;
   icon: string;
   color: string;
   type: TransactionType;
@@ -25,7 +25,7 @@ export interface CategoryGroup {
 }
 
 export interface CategoryItem {
-  nameKey: string;  // Translation key, e.g., 'categoryNames.restaurants'
+  nameKey: string;
   icon: string;
 }
 

@@ -259,25 +259,17 @@ export class AiSettingsPageComponent implements OnInit {
    */
   private async loadApiKeys(): Promise<void> {
     const user = this.authService.currentUser();
-    // Merge defaults: stored objects from before a feature existed lack its key.
     this.llmProviderPreferences = {
       ...DEFAULT_LLM_PROVIDER_PREFERENCES,
       ...user?.preferences?.llmProviderPreferences,
     };
     this.ragInsightsLevel.set(effectiveRagLevel(user?.preferences));
 
-    // The remembered counts are display-only, so they must not delay the key
-    // fields — an await here would push every following line a microtask
-    // later for no benefit.
     void this.categoryMemory.ensureLoaded();
     void this.tagMemory.ensureLoaded();
 
-    // Keys live outside the user document now, so this is the one place that
-    // reads them for display.
     const secrets = await this.providerKeys.resolve();
     if (this.providerKeys.loadFailed()) {
-      // The fields would render empty even though keys are stored, and a stray
-      // blur would then save that emptiness over them.
       this.keysLoaded.set(false);
       this.notifications.error(this.translationService.t('aiPage.keysUnavailable'));
       return;
@@ -294,8 +286,6 @@ export class AiSettingsPageComponent implements OnInit {
       return;
     }
     this.ragInsightsLevel.set(level);
-    // Dual-write: keep the legacy boolean in sync so older installed
-    // clients (which only read enableRagInsights) behave sensibly.
     await this.savePreference({ ragInsightsLevel: level, enableRagInsights: level !== 'off' });
   }
 
@@ -310,7 +300,6 @@ export class AiSettingsPageComponent implements OnInit {
    * stored choice back.
    */
   onTextModelChange(modelId: string): void {
-    // Validate model ID
     if (!this.textModels.some(m => m.id === modelId)) {
       const message = this.translationService.t('aiPage.invalidModelSelection');
       this.notifications.error(message);
@@ -327,13 +316,11 @@ export class AiSettingsPageComponent implements OnInit {
       console.error('[AI Settings] Failed to change text model:', error);
       const message = this.translationService.t('aiPage.textModelUpdateFailed');
       this.notifications.error(message);
-      // Reload from preferences
       this.loadModelSelection();
     }
   }
 
   onVisionModelChange(modelId: string): void {
-    // Validate model ID
     if (!this.visionModels.some(m => m.id === modelId)) {
       const message = this.translationService.t('aiPage.invalidModelSelection');
       this.notifications.error(message);
@@ -350,7 +337,6 @@ export class AiSettingsPageComponent implements OnInit {
       console.error('[AI Settings] Failed to change vision model:', error);
       const message = this.translationService.t('aiPage.visionModelUpdateFailed');
       this.notifications.error(message);
-      // Reload from preferences
       this.loadModelSelection();
     }
   }
@@ -489,9 +475,6 @@ export class AiSettingsPageComponent implements OnInit {
 
   private async savePreference(pref: Record<string, unknown>): Promise<void> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(pref);
     } catch {
       const message = this.translationService.t('common.error');
@@ -510,8 +493,6 @@ export class AiSettingsPageComponent implements OnInit {
    * before the render that disables it still reaches this method.
    */
   async syncQueue(): Promise<void> {
-    // The disabled button is not the guard: a second press landing before
-    // the render that disables it still reaches this method.
     if (this.queueSyncing()) return;
 
     try {
@@ -524,9 +505,6 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   async clearQueue(): Promise<void> {
-    // The queue is beyond reach until the page is reloaded, and the note
-    // beside the buttons already says so — a confirmation that it had been
-    // emptied would be the only untrue thing on the card.
     if (this.queueClosed()) return;
 
     try {

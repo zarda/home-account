@@ -1,5 +1,4 @@
 <div class="recurring-transactions">
-  <!-- Header with description and add button -->
   <div class="section-header">
     <p class="section-description">{{ 'settings.manageRecurring' | translate }}</p>
     <button mat-flat-button color="primary" (click)="openAddDialog()" class="add-btn">
@@ -24,7 +23,6 @@
     <div class="recurring-grid">
       @for (recurring of recurringTransactions(); track recurring.id) {
         <div class="recurring-card">
-          <!-- Card Header -->
           <div class="card-header">
             <app-category-chip
               appearance="tile"
@@ -45,7 +43,6 @@
             </button>
           </div>
 
-          <!-- Card Body -->
           <div class="card-body">
             <app-amount-display
               class="recurring-amount"
@@ -65,9 +62,6 @@
                 <mat-chip class="status-chip paused">{{ 'settings.paused' | translate }}</mat-chip>
               }
             </div>
-            <!-- No line at all when the stored pointer cannot be read: the
-                 card still names the rule, and the edit action is the way
-                 back. -->
             @if (recurring.isActive) {
               @if (nextOccurrenceDate(recurring); as nextDate) {
                 <span class="recurring-next">

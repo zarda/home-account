@@ -64,7 +64,6 @@ export class MockStorageService {
     if (this.failFromSlot !== null && slot >= this.failFromSlot) {
       throw new Error(`upload rejected at slot ${slot}`);
     }
-    // Slot-distinct URLs so callers can assert array ordering.
     return slot === 0 ? this.uploadResult : `${this.uploadResult}_${slot}`;
   }
 

@@ -6,8 +6,6 @@
   width: 100%;
 }
 
-// The card's menu sits at the end of the title's row; the title wraps
-// beside it rather than pushing it out.
 .card-header {
   display: flex;
   align-items: center;
@@ -33,7 +31,6 @@
   padding: 24px 0;
 }
 
-// Always vertical layout - chart on top, legend below
 .chart-container {
   display: flex;
   flex-direction: column;
@@ -43,7 +40,7 @@
 
 .chart-wrapper {
   width: 100%;
-  max-width: 280px; // Larger chart
+  max-width: 280px;
   padding: 12px;
   margin: 0 auto;
 }
@@ -61,7 +58,6 @@
   gap: 6px;
 }
 
-// A button: activating a row drills into that category's transactions.
 .legend-item {
   display: flex;
   align-items: center;
@@ -72,15 +68,12 @@
   background: var(--surface-subtle);
   width: 100%;
   box-sizing: border-box;
-  // Button reset — the row keeps the surrounding typography and layout.
   border: none;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
 
-  // Hover is the pointer affordance; the app-wide :focus-visible ring in
-  // styles.scss is the keyboard one, and nothing here suppresses it.
   &:hover {
     background: var(--surface-muted);
   }
@@ -124,7 +117,6 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-primary);
-  // Allow wrapping for full name display
   white-space: normal;
   overflow-wrap: break-word;
   flex: 1;
@@ -170,7 +162,6 @@
   color: var(--text-muted);
 }
 
-// Larger screens - bigger chart
 @media (min-width: 768px) {
   .chart-wrapper {
     max-width: 320px;
@@ -179,6 +170,6 @@
 
 @media (min-width: 1024px) {
   .chart-wrapper {
-    max-width: 260px; // Good size for desktop grid
+    max-width: 260px;
   }
 }

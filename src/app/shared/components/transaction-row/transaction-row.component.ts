@@ -76,9 +76,6 @@ import { LocationLabelPipe } from '../../pipes/location-label.pipe';
   templateUrl: './transaction-row.component.html',
   styleUrl: './transaction-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // On the host rather than the template: a template click or keydown on an
-  // element with no tabindex fails interactive-supports-focus, and the row's
-  // wrapper must not be a tab stop — it holds tab stops of its own.
   host: {
     '(click)': 'onActivate($event)',
     '(keydown.escape)': 'closeSwipe()',
@@ -335,8 +332,6 @@ export class TransactionRowComponent {
   }
 
   onSwipeEdit(event: Event): void {
-    // stopPropagation, because the drawer sits inside the row's click target
-    // and an action tap must never double as opening the editor.
     event.stopPropagation();
     this.closeSwipe();
     this.edit.emit(this.transaction());

@@ -23,7 +23,6 @@
   }
 }
 
-// Categories List
 .categories-list {
   display: flex;
   flex-direction: column;
@@ -96,8 +95,6 @@
   }
 }
 
-// Empty State
-// CDK Drag animations
 .cdk-drag-animating {
   transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
 }

@@ -118,7 +118,6 @@ export class BudgetFormComponent implements OnInit {
     const budget = this.data.budget;
     const defaultCurrency = baseCurrencyOf(this.authService.currentUser());
 
-    // Convert Firestore Timestamp to Date for the form
     const startDate = budget?.startDate?.toDate() || null;
 
     this.form = this.fb.group({
@@ -131,7 +130,6 @@ export class BudgetFormComponent implements OnInit {
       alertThreshold: [budget?.alertThreshold || 80]
     });
 
-    // Watch for category changes to update the trigger display
     this.categoryIdSignal.set(budget?.categoryId || '');
     this.form.get('categoryId')?.valueChanges.subscribe((categoryId) => {
       this.categoryIdSignal.set(categoryId || '');
@@ -163,15 +161,12 @@ export class BudgetFormComponent implements OnInit {
         alertThreshold: formValue.alertThreshold
       };
 
-      // Only include startDate if user selected one
       if (formValue.startDate) {
         budgetData.startDate = formValue.startDate;
       }
 
       if (this.data.mode === 'add') {
         await this.budgetService.createBudget(budgetData);
-        // After the write, so a budget that failed to save is not counted as
-        // one the user created.
         this.analytics.trackBudgetCreate();
       } else if (this.data.budget) {
         await this.budgetService.updateBudget(this.data.budget.id, budgetData);
@@ -179,8 +174,6 @@ export class BudgetFormComponent implements OnInit {
 
       this.dialogRef.close(true);
     } catch (error) {
-      // The dialog stays open with a stopped spinner; without a message the
-      // save just looks ignored.
       console.error('[BudgetForm] Save failed:', error);
       this.notifications.error(this.translationService.t('common.error'));
     } finally {

@@ -63,9 +63,6 @@ let hintSeq = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './file-dropzone.component.html',
   styleUrl: './file-dropzone.component.scss',
-  // On the host rather than the template: a template click on the zone, an
-  // element with no tabindex, fails interactive-supports-focus, and the zone
-  // must not be a tab stop or a button. Browse is both, inside it.
   host: {
     '(click)': 'onZoneClick($event)',
   },
@@ -117,12 +114,6 @@ export class FileDropzoneComponent implements OnDestroy {
   private filePreviews = new Map<File, string>();
 
   constructor() {
-    // The banner sits below the zone, and the zone fills the first screen
-    // of a short window, so a refusal shown only there changed nothing a
-    // sighted user could see. It is brought into view after the render that
-    // inserts it or changes what it refuses, without smooth motion and
-    // without focus: an alert is announced where it is. A language switch
-    // rewrites its words in place and moves nothing.
     effect(() => {
       if (this.refusals().length === 0) return;
       untracked(() => afterNextRender(
@@ -244,7 +235,6 @@ export class FileDropzoneComponent implements OnDestroy {
       const taken = this.processFiles(Array.from(input.files));
       if (held && taken.length > 0) focusWhenRendered(this.focus, ['.add-more-btn'], { onlyIfDropped: true });
     }
-    // Reset input so same file can be selected again
     input.value = '';
   }
 
@@ -279,15 +269,11 @@ export class FileDropzoneComponent implements OnDestroy {
     const validFiles: File[] = [];
 
     for (const file of files) {
-      // Check file size. Both refusals are read by whoever tried to import,
-      // so their sentences come from the catalog as the banner renders; the
-      // file's own name is the one part that stays as the disk spells it.
       if (file.size > this.maxFileSize) {
         refused.push({ name: file.name, reason: 'tooLarge' });
         continue;
       }
 
-      // Check file type
       if (!this.isValidFileType(file)) {
         refused.push({ name: file.name, reason: 'type' });
         continue;
@@ -313,8 +299,6 @@ export class FileDropzoneComponent implements OnDestroy {
       });
       return validFiles;
     }
-    // Single mode replaces the selection, so whatever it displaced has to
-    // be released — nothing else will ever refer to it again.
     const kept = validFiles.slice(0, 1);
     this.selectedFiles().forEach(f => {
       if (!kept.includes(f)) this.revokePreview(f);
@@ -347,9 +331,6 @@ export class FileDropzoneComponent implements OnDestroy {
   private refusal(name: string, reason: ShareRefusalReason): string {
     switch (reason) {
       case 'tooLarge':
-        // The limit named is this zone's: the share gate's ceiling
-        // (IMPORT_FILE_MAX_BYTES) unless a host sets a smaller
-        // [maxFileSize], and the wizard does not.
         return this.translationService.t('import.fileTooLarge', {
           name,
           limit: this.formatFileSize(this.maxFileSize),
@@ -367,12 +348,10 @@ export class FileDropzoneComponent implements OnDestroy {
     const extension = '.' + file.name.split('.').pop()?.toLowerCase();
     const acceptedExtensions = this.acceptedTypes.split(',').map(t => t.trim().toLowerCase());
 
-    // Check by extension
     if (acceptedExtensions.includes(extension)) {
       return true;
     }
 
-    // Check by MIME type
     const mimeTypeMap: Record<string, string[]> = {
       '.csv': ['text/csv', 'application/vnd.ms-excel'],
       '.pdf': ['application/pdf'],
@@ -514,11 +493,6 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.set(moved);
     this.filesSelected.emit(moved);
 
-    // The pressed arrow is disabled once its photo reaches that end, and a
-    // disabled button drops focus; a row the swap takes out of the page and
-    // puts back drops it too. So focus is put back on the moved photo's row,
-    // now at `to`: on the arrow pressed while the photo can still go that
-    // way, on its other arrow once it cannot.
     const [pressed, other] = step === -1 ? ['up', 'down'] : ['down', 'up'];
     const row = `[data-row="${to}"]`;
     focusWhenRendered(this.focus, [
@@ -546,8 +520,6 @@ export class FileDropzoneComponent implements OnDestroy {
   }
 
   isImageFile(file: File): boolean {
-    // MIME or extension: a shared photo can arrive typed
-    // application/octet-stream and still needs its thumbnail.
     return looksLikeImageFile(file);
   }
 

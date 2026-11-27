@@ -52,10 +52,6 @@ export interface RasterizedPdf {
  */
 async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist');
-  // The worker is copied to /assets by an angular.json asset entry, which
-  // build-configurations.spec.ts holds, rather than resolved from
-  // node_modules: pdfjs loads it by URL at run time, so the bundler never
-  // sees it as an import and would not emit it.
   pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
   return pdfjs;
 }
@@ -94,7 +90,6 @@ export async function rasterizePdf(data: ArrayBuffer): Promise<RasterizedPdf> {
 async function renderPage(page: PDFPageProxy): Promise<string> {
   const unscaled = page.getViewport({ scale: 1 });
   const longestEdge = Math.max(unscaled.width, unscaled.height);
-  // Never exceed MAX_PAGE_EDGE, however large the page claims to be.
   const scale = Math.min(PDF_RENDER_SCALE, MAX_PAGE_EDGE / longestEdge);
   const viewport = page.getViewport({ scale });
 
@@ -108,9 +103,6 @@ async function renderPage(page: PDFPageProxy): Promise<string> {
     await page.render({ canvas, canvasContext: context, viewport }).promise;
     return canvas.toDataURL('image/jpeg', 0.85);
   } finally {
-    // Zeroing the dimensions is what actually frees the backing store in
-    // WebKit; dropping the reference alone leaves it to the collector, which
-    // is too late when the next page is already being rendered.
     canvas.width = 0;
     canvas.height = 0;
   }

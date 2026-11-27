@@ -2,10 +2,6 @@
   <h2 class="section-label" id="usage-analytics-label">{{ 'analytics.settingsTitle' | translate }}</h2>
   <p class="section-description">{{ 'analytics.settingsDescription' | translate }}</p>
 
-  <!-- The section names the group; the switch is named by the words it shows.
-       The note is bound through the toggle's input, which hands it to the
-       switch; an attribute binding stays on the host. The input takes a
-       string, and an empty one names no note. -->
   <div class="setting-row" role="group" aria-labelledby="usage-analytics-label">
     <mat-slide-toggle
       [checked]="enabled()"

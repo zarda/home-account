@@ -1,7 +1,3 @@
-// Card chrome is the dashboard's shared card anatomy, matched to
-// upcoming-bills so the recap sits above the grid without reading as a
-// different app. It is full-width rather than a grid child: the week it
-// describes is fixed, and the grid's cards all follow the selected period.
 .card {
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -48,9 +44,6 @@
   padding: 0 16px 12px;
 }
 
-// Nothing here truncates (docs/ui-overflow.md): a clipped figure reads as a
-// different number and a clipped category name as a different category, so
-// every row wraps and grows instead.
 .spend-row {
   display: flex;
   align-items: baseline;
@@ -73,8 +66,6 @@
   overflow-wrap: anywhere;
 }
 
-// Spending more is the expense tone, spending less the income one — the same
-// pair every amount on the page is coloured with.
 .delta-up {
   background: var(--color-expense-light);
   color: var(--color-expense-text);
@@ -135,8 +126,6 @@
   overflow-wrap: anywhere;
 }
 
-// The week ahead's bills have no write-time snapshot, so their net still
-// converts live — this says so beside the figure it qualifies.
 .rate-caption {
   font-size: var(--text-xs);
   color: var(--text-muted);
@@ -150,8 +139,6 @@
   overflow-wrap: anywhere;
 }
 
-// A missing or pending narrative is a quiet aside, never an error state: the
-// week's figures are the card, and the sentence is the extra.
 .narrative-quiet {
   font-style: italic;
   color: var(--text-muted);
@@ -163,9 +150,6 @@
   border-block-start: 1px solid var(--surface-muted);
 }
 
-// Material's text-button rule paints the label at the same specificity as a
-// colour here, so which one wins would depend on the order the stylesheets
-// loaded in; its own token is read either way.
 .recap-see-transactions {
   font-size: var(--text-sm);
   font-weight: 500;

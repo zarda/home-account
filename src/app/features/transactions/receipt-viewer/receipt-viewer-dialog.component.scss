@@ -18,11 +18,6 @@
   margin-inline: auto;
   max-width: 100%;
 
-  // Capped against the visible viewport, not the largest one: the dialog
-  // already gives the chrome and the lens their share of a short screen, and
-  // a photo sized in vh would push the actions row off an iOS viewport whose
-  // toolbars are showing. The rest of the receipt is a scroll away inside
-  // the content area, and the full-size image is one tap away in a new tab.
   max-height: 60dvh;
   object-fit: contain;
 }
@@ -76,10 +71,6 @@
   font-size: var(--text-sm);
   text-align: start;
 
-  // A receipt's line structure is the content: read as one paragraph it is
-  // not the receipt any more. Nothing truncates it either — a reading the
-  // reader cannot finish is worse than the photo they could not read
-  // (docs/ui-overflow.md).
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

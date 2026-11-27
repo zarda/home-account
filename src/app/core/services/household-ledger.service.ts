@@ -172,12 +172,10 @@ class DatedListener {
 
   /** Reads `dates` of the household's ledger; null for either reads nothing. */
   read(household: LedgerHousehold | null, dates: DateWindow | null): void {
-    // A listener that failed is closed, and read afresh.
     const reading = this.listener !== null && !this.listener.closed
       && sameHousehold(this.household, household) && sameWindow(this.dates, dates);
     if (household && dates && reading) return;
     this.close();
-    // What was read for other dates or another household is not shown under these.
     this.feed.set(NOTHING_HEARD);
     if (!household || !dates) return;
     this.household = household;
@@ -340,8 +338,6 @@ export class HouseholdLedgerService {
     const base = baseCurrencyOf(this.auth.currentUser());
     return (copy: StoredLedgerCopy): Pick<LedgerRow, 'inBase' | 'atTodaysRate'> | null => {
       if (copy.currency === base) return { inBase: copy.amount, atTodaysRate: false };
-      // Read only for a copy that converts, so a household in one currency
-      // never waits on the rates.
       if (!this.ratesSettled()) return null;
       return { inBase: this.currency.convert(copy.amount, copy.currency, base), atTodaysRate: true };
     };
@@ -431,8 +427,6 @@ export class HouseholdLedgerService {
 
   /** The household to read; null reads nothing. Another household or generation is read afresh. */
   setHousehold(household: LedgerHousehold | null): void {
-    // Untracked: the page calls this from an effect, and a listener can
-    // answer synchronously inside it.
     untracked(() => {
       if (this.destroyed) return;
       const next = household && { id: household.id, ownerId: household.ownerId, createdAt: household.createdAt };
@@ -527,9 +521,6 @@ export class HouseholdLedgerService {
       );
       live = member !== null && sameStamp(member.since, household.createdAt);
     } catch (error) {
-      // The rules refuse a live member the document of another generation's
-      // member: no member of this one. They refuse it too once the viewer's
-      // own membership is over, which purgeMember then refuses in turn.
       if (!isRefused(error)) {
         this.judged.delete(key);
         console.warn(`${LOG} A removed member's copies were not judged; the next answer asks again:`, error);

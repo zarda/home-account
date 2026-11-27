@@ -55,10 +55,8 @@ export class ThemeService {
       inject(DestroyRef).onDestroy(() => root.classList.toggle(name, found));
     }
 
-    // Initialize system preference detection
     this.initSystemPreferenceListener();
 
-    // Apply theme class whenever effective theme changes
     effect(() => {
       this.applyTheme(this.effectiveTheme());
     });
@@ -98,10 +96,8 @@ export class ThemeService {
 
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-    // Set initial value
     this._systemPreference.set(this.mediaQuery.matches ? 'dark' : 'light');
 
-    // Listen for changes
     this.mediaQuery.addEventListener('change', (event) => {
       this._systemPreference.set(event.matches ? 'dark' : 'light');
     });

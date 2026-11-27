@@ -39,11 +39,6 @@ import {
 import { environment } from '../../../environments/environment';
 import { dayKey } from '../utils/transaction-date.utils';
 
-/**
- * The extraction result types now live with the provider contract. They are
- * re-exported here because a dozen callers import them from this path, and
- * churning those imports would bury the move in unrelated diff.
- */
 export type {
   CSVColumnMapping,
   CategorizedTransaction,
@@ -80,7 +75,6 @@ export class GeminiService extends CloudLLMProviderBase {
     textModelId?: string,
     visionModelId?: string
   ): Promise<void> {
-    // Priority: custom key > environment key (if available)
     const apiKey = customApiKey || (environment as { geminiApiKey?: string }).geminiApiKey;
 
     if (!apiKey || apiKey.startsWith('${')) {
@@ -88,13 +82,9 @@ export class GeminiService extends CloudLLMProviderBase {
       return;
     }
 
-    // Fall back to the CURRENT models, not the catalog defaults — a
-    // reinitialization without explicit model ids (e.g. when the API key is
-    // saved) must not silently revert the user's model selection
     const finalTextModel = textModelId || this.currentTextModelId;
     const finalVisionModel = visionModelId || this.currentVisionModelId;
 
-    // Same key — only update models if they changed
     if (apiKey === this.currentApiKey && this.genAI) {
       if (finalTextModel !== this.currentTextModelId || finalVisionModel !== this.currentVisionModelId) {
         this.textModel = this.genAI.getGenerativeModel({ model: finalTextModel });
@@ -106,9 +96,7 @@ export class GeminiService extends CloudLLMProviderBase {
     }
 
     try {
-      // The SDK is loaded on demand to keep it out of the initial bundle
       const { GoogleGenerativeAI } = await this.loadSdk();
-      // A later reinitialize, or a sign-out's clear, owns the client now.
       if (!this.isLatestArm(arm)) return;
       this.genAI = new GoogleGenerativeAI(apiKey);
 
@@ -119,7 +107,6 @@ export class GeminiService extends CloudLLMProviderBase {
       this.currentVisionModelId = finalVisionModel;
       this.available.set(true);
     } catch (error) {
-      // Nor may a superseded failure null a newer client or report itself.
       if (!this.isLatestArm(arm)) return;
       console.error('[GeminiService] ✗ Failed to initialize:', error);
       this.genAI = null;
@@ -198,9 +185,6 @@ export class GeminiService extends CloudLLMProviderBase {
       rendered,
       imagesBase64.map(image => ({
         mimeType: 'image/jpeg',
-        // Any mediatype, not just data:image/ — a shared photo can arrive
-        // labelled application/octet-stream, and an unstripped prefix turns
-        // the payload into invalid base64.
         data: image.replace(/^data:[^;,]+;base64,/, ''),
       })),
       options
@@ -296,15 +280,9 @@ export class GeminiService extends CloudLLMProviderBase {
         options
       );
 
-      // The strict reader, not the shared one: this response is a single
-      // object rather than a list, so text with no JSON in it at all has to
-      // fail here instead of reaching JSON.parse as a bare sentence.
       const receiptData = JSON.parse(this.extractJsonStrict(response.text));
       const dateConfidence = readConfidence(receiptData.dateConfidence);
       const amountConfidence = readConfidence(receiptData.amountConfidence);
-      // Which way the money moved is the model's answer on the type it was
-      // asked for, read strictly and graded for review when it says income
-      // (ADR 0162). The total below is a magnitude whatever it printed.
       const type = readTransactionType(receiptData.type);
       const typeGrade = modelTypeGrade(type);
 
@@ -321,10 +299,6 @@ export class GeminiService extends CloudLLMProviderBase {
         ...this.countrySlots(receiptData.country, readPrintedLocation(receiptData.location, receiptData.merchant)),
         ...(amountConfidence !== undefined ? { amountConfidence } : {}),
         ...(typeGrade !== undefined ? { typeConfidence: typeGrade } : {}),
-        // A missing date is patched with today's day-key above, and that
-        // string parses just fine — so a grade claimed about a date the model
-        // never gave is not a grade of anything: a present date forwards the
-        // model's own grade, an absent one is always 0, whatever it said.
         ...(receiptData.date
           ? (dateConfidence !== undefined ? { dateConfidence } : {})
           : { dateConfidence: 0, dateUnread: true as const }),
@@ -365,8 +339,6 @@ export class GeminiService extends CloudLLMProviderBase {
         [{ mimeType: 'image/jpeg', data: imageBase64.replace(/^data:[^;,]+;base64,/, '') }],
         options
       );
-      // One photo, but it can hold several receipts side by side, so this
-      // answer runs long enough to be cut short like the multi-photo one.
       const extracted = this.parseRowsAnswer(response.text) as (Partial<MultiImageExtractedTransaction> & {
         country?: unknown;
       })[];
@@ -387,11 +359,6 @@ export class GeminiService extends CloudLLMProviderBase {
         receiptTotal: readReceiptTotal(t.receiptTotal),
         wasMerged: false,
         ...this.countrySlots(t.country, readPrintedLocation(t.location, t.merchant)),
-        // A missing date is patched with today's day-key above, and that
-        // string parses just fine — so a claimed dateConfidence must not
-        // outlive the date it was claimed about. A date that was read keeps
-        // whatever grade the model reported; when it reported none, none is
-        // invented here either.
         ...(t.date
           ? (t.dateConfidence !== undefined ? { dateConfidence: t.dateConfidence } : {})
           : { dateConfidence: 0, dateUnread: true as const }),
@@ -452,15 +419,12 @@ export class GeminiService extends CloudLLMProviderBase {
       const filtered = this.currentTextModelId.includes('gemma-4')
         ? this.filterReasoningContext(text)
         : text;
-      // Never end on a line that was cut off mid-sentence; when the token
-      // limit was hit, even a trailing list item is known to be truncated
       return dropIncompleteTrailingLine(filtered, { dropListItems: response.truncated });
     },
     financialAdvice: text => {
       const filtered = this.currentTextModelId.includes('gemma-4')
         ? this.filterReasoningContextForAdvice(text)
         : text;
-      // Never show advice that was cut off mid-sentence
       return trimToLastCompleteSentence(this.dropDraftLanguage(filtered));
     },
   };
@@ -470,8 +434,6 @@ export class GeminiService extends CloudLLMProviderBase {
     response: ProviderResponse
   ): string {
     const text = response.text.trim();
-    // Widened rather than cast: the base hands over any prompt id, and a JSON
-    // prompt has no entry, so the lookup can genuinely come back empty.
     const fixes: Partial<Record<PromptId, ProseFix>> = this.proseFixes;
     const fix = fixes[promptId];
     return fix ? fix(text, response) : text;
@@ -519,23 +481,19 @@ export class GeminiService extends CloudLLMProviderBase {
    * thinking tokens are cut, throwing where extractJson would fall back.
    */
   private extractJsonStrict(text: string): string {
-    // Remove markdown code blocks if present
     let cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '');
 
-    // Remove any thinking tags or tokens
     cleaned = cleaned
       .replace(/<\|think\|>[\s\S]*?<\|\/think\|>/g, '')
       .replace(/<\|channel[\s\S]*?channel\|>/g, '')
       .replace(/<thought>[\s\S]*?<\/thought>/g, '');
 
-    // Find opening bracket (array or object)
     const startIdx = cleaned.search(/[[{]/);
     if (startIdx === -1) {
       console.error('[GeminiService] No JSON found in response:', cleaned.substring(0, 200));
       throw new Error('No JSON found in response');
     }
 
-    // Use proper bracket matching (same as extractJson)
     let curlyDepth = 0;
     let squareDepth = 0;
     let inString = false;
@@ -569,28 +527,23 @@ export class GeminiService extends CloudLLMProviderBase {
    * why the shared implementation is overridden rather than shared.
    */
   protected override extractJson(text: string): string {
-    // Only apply aggressive reasoning filtering for Gemma 4 models
     let cleaned: string;
     if (this.currentTextModelId.includes('gemma-4')) {
       cleaned = this.filterReasoningContext(text);
     } else {
-      // For Gemini models, just strip thinking tokens
       cleaned = text
         .replace(/<\|think\|>[\s\S]*?<\|\/think\|>/g, '')
         .replace(/<\|channel[\s\S]*?channel\|>/g, '')
         .replace(/<thought>[\s\S]*?<\/thought>/g, '');
     }
 
-    // Remove markdown code blocks if present
     cleaned = cleaned.replace(/```json\n?/g, '').replace(/```\n?/g, '');
 
-    // Find JSON object or array using proper bracket matching
     const startIdx = cleaned.search(/[[{]/);
     if (startIdx === -1) {
       return cleaned.trim();
     }
 
-    // Track both bracket types to handle nested structures like {"items": [{...}]}
     let curlyDepth = 0;
     let squareDepth = 0;
     let inString = false;
@@ -619,7 +572,6 @@ export class GeminiService extends CloudLLMProviderBase {
       else if (ch === '[') squareDepth++;
       else if (ch === ']') squareDepth--;
 
-      // Done when we're back to zero depth for the outer bracket type
       if (startChar === '{' && curlyDepth === 0 && squareDepth === 0) {
         return cleaned.substring(startIdx, i + 1);
       }
@@ -628,7 +580,6 @@ export class GeminiService extends CloudLLMProviderBase {
       }
     }
 
-    // Fallback: greedy regex match
     const jsonMatch = cleaned.match(/[[{][\s\S]*[\]}]/);
     if (jsonMatch) {
       return jsonMatch[0];
@@ -646,21 +597,16 @@ export class GeminiService extends CloudLLMProviderBase {
    */
   private filterReasoningContextForAdvice(text: string): string {
     let cleaned = text
-      // Remove thinking tokens
       .replace(/<\|think\|>[\s\S]*?<\|\/think\|>/g, '')
       .replace(/<\|channel[\s\S]*?channel\|>/g, '')
       .replace(/<thought>[\s\S]*?<\/thought>/g, '');
 
-    // Check if we're using Gemma 4 (verbose model that needs heavy filtering)
     const isGemma4 = this.currentTextModelId.includes('gemma-4');
 
     if (isGemma4) {
-      // AGGRESSIVE filtering for Gemma 4 (verbose model with multiple drafts)
-      // Strategy: Find the FINAL/LAST occurrence of advice that starts with key markers
       const adviceMarkers = ['Immediately halt', 'To address', 'To cover', 'To resolve', 'To bridge', 'Since you', 'You can', 'Focus on', 'Prioritize', 'Your priority', 'Halt all'];
       let lastAdviceIndex = -1;
 
-      // Find the LAST occurrence of any advice marker (most likely to be final advice)
       for (const marker of adviceMarkers) {
         const index = cleaned.lastIndexOf(marker);
         if (index >= 0 && index > lastAdviceIndex) {
@@ -668,32 +614,23 @@ export class GeminiService extends CloudLLMProviderBase {
         }
       }
 
-      // If we found an advice marker, extract from there to the end
       if (lastAdviceIndex >= 0) {
         cleaned = cleaned.substring(lastAdviceIndex);
       }
 
-      // Remove draft markers and metadata patterns
       cleaned = cleaned
         .replace(/^[\s\S]*?(Draft\s+\d+:|Wait,|Let's|Actually,|One\s+more|Final\s+check|Final\s+selection|One\s+detail)/i, '')
         .replace(/^[\s\S]*?(FACTS:|INSTRUCTION:|TONE:|OUTPUT:|Current\s+state:|Problem:|Action\s+\d+:)/i, '');
 
-      // Remove common draft/reasoning prefixes
       cleaned = cleaned.replace(/^(Draft\s+\d+:|Wait,|Let's|Actually,|One\s+more|Final\s+check|Final\s+selection|Action\s+\d+:|\d+\.\s+)/gm, '');
     }
 
-    // Remove asterisks and formatting (all models)
     cleaned = cleaned.replace(/\*\*?/g, '');
 
-    // Normalize whitespace
-    cleaned = cleaned.replace(/\n{2,}/g, ' ');  // Replace double newlines with space
-    cleaned = cleaned.replace(/\s{2,}/g, ' ');  // Collapse multiple spaces
+    cleaned = cleaned.replace(/\n{2,}/g, ' ');
+    cleaned = cleaned.replace(/\s{2,}/g, ' ');
 
-    // Deduplicate: if the text repeats itself, keep only first occurrence.
-    // Decimal points are protected so amounts like 16,875.00 are not split
-    // into separate "sentences" ("...16,875." + "00 TWD...").
     const trimmed = protectDecimalPoints(cleaned.trim());
-    // Match sentences including their punctuation (Latin and CJK)
     const sentenceMatches = trimmed.match(/[^.!?。！？]*[.!?。！？]+/g) || [];
     const sentences = sentenceMatches.map(s => s.trim()).filter(s => s.length > 0);
 
@@ -702,25 +639,19 @@ export class GeminiService extends CloudLLMProviderBase {
       return restored.length > 20 ? restored : text.trim();
     }
 
-    // If we have repeated sentences, keep unique ones
-    // Use fuzzy matching: if a sentence is 80%+ similar to a previous one, skip it
     const uniqueSentences: string[] = [];
-    const seen = new Map<string, string>();  // Map of normalized -> original
+    const seen = new Map<string, string>();
 
     for (const sent of sentences) {
-      // For comparison, remove punctuation and normalize
       const normalized = sent.trim().replace(/[.!?。！？]+$/, '').toLowerCase();
 
-      // Check for exact match or near-duplicate
       let isDuplicate = false;
       for (const prevNormalized of seen.keys()) {
-        // Exact match
         if (normalized === prevNormalized) {
           isDuplicate = true;
           break;
         }
 
-        // Fuzzy match: check if sentences share 80%+ of words
         const currentWords = new Set(normalized.split(/\s+/));
         const prevWords = new Set(prevNormalized.split(/\s+/));
         const intersection = [...currentWords].filter(w => prevWords.has(w)).length;
@@ -740,8 +671,6 @@ export class GeminiService extends CloudLLMProviderBase {
 
     let result = restoreDecimalPoints(uniqueSentences.join(' ').trim());
 
-    // Ensure 2-3 sentences max (typical financial advice length)
-    // Sentences already have punctuation, so we can count them directly
     if (uniqueSentences.length > 3) {
       result = restoreDecimalPoints(uniqueSentences.slice(0, 3).join(' ').trim());
     }
@@ -756,22 +685,18 @@ export class GeminiService extends CloudLLMProviderBase {
    * line on. An answer this leaves under six characters comes back as it was.
    */
   private filterReasoningContext(text: string): string {
-    // Remove Gemma 4 thinking/channel tokens
     let cleaned = text
-      .replace(/<\|think\|>[\s\S]*?<\|\/think\|>/g, '')  // Remove think tokens
-      .replace(/<\|channel[\s\S]*?channel\|>/g, '')       // Remove channel tokens
-      .replace(/<thought>[\s\S]*?<\/thought>/g, '');      // Remove thought tags
+      .replace(/<\|think\|>[\s\S]*?<\|\/think\|>/g, '')
+      .replace(/<\|channel[\s\S]*?channel\|>/g, '')
+      .replace(/<thought>[\s\S]*?<\/thought>/g, '');
 
-    // Check if this looks like AI Insights (has markdown headers like ## Spending Pattern)
     const firstHeaderIndex = cleaned.search(/^##\s+/m);
 
     if (firstHeaderIndex > 0) {
-      // Strip everything before the first markdown header — that's Gemma 4 reasoning/drafting
       cleaned = cleaned.substring(firstHeaderIndex);
     }
 
     if (firstHeaderIndex < 0) {
-      // No markdown headers found — apply aggressive filtering for plain text reasoning/drafts
       cleaned = cleaned
         .replace(/^[\s\n]*\d+\.\s+(?:Sentence|Pattern|Input|Constraint|Check|Final|Analysis|Wait|Let's|Actually)[\s\S]*?(?=\n\d+\.|^[A-Z][a-z]|\n\n[A-Z]|$)/gim, '')
         .replace(/^[\s\n]*(?:\*+\s*)?(?:Reasoning|Analysis|Thought process|Thinking|Drafting|Self-Correction|Wait,|Let's|Actually|Final|Done):[\s\S]*?(?=\n\*{2,}|^[A-Z][a-z]|\n\n[A-Z]|$)/gim, '')
@@ -791,10 +716,8 @@ export class GeminiService extends CloudLLMProviderBase {
 
     let result = cleaned.trim();
 
-    // Strip trailing reasoning/checks after the main content (e.g., "Check:*", "Financial Tip")
     result = result.replace(/\n+(?:Check:\*|Financial Tip\b)[\s\S]*$/i, '');
 
-    // Final cleanup: remove excess whitespace
     result = result.replace(/\n{3,}/g, '\n\n').trim();
 
     return result.length > 5 ? result : text.trim();

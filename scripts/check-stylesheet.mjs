@@ -21,7 +21,7 @@
  *   - a record out of order, or holding a token twice, fails.
  *
  * The record holds what the layer ships, the incidental utilities included (`.blur` from the
- * templates' `(blur)` bindings, `.filter`, `.static`, `.sticky` from a template comment): they are
+ * templates' `(blur)` bindings, `.filter`, `.static`): they are
  * recorded, not hunted, and any change to them is seen. Nothing else is allowed: there is no list of
  * tolerated tokens beside the record and the config's blocklist.
  *
@@ -176,7 +176,6 @@ const RECORDED = String.raw`
 .sm\:grid-cols-2
 .space-y-2
 .static
-.sticky
 .table
 .table-row
 .text-2xl

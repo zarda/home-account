@@ -38,10 +38,10 @@ export interface ParsedReceipt {
   currency: string;
   date: Date;
   items?: ReceiptItem[];
-  receiptDetails?: string;          // Full receipt content reproduced line by line
+  receiptDetails?: string;
   suggestedCategory: string;
   confidence: number;
-  receiptCount?: number;            // Distinct receipts visible in the photo (defaults to 1)
+  receiptCount?: number;
   /**
    * How clearly the model read the total and the date. The receipt prompt has
    * always asked for these; nothing used to carry them out of the response,
@@ -50,7 +50,7 @@ export interface ParsedReceipt {
   fieldConfidence?: FieldConfidence;
   /** Why a grade above is under the bar where the app stamped it: here, a date the answer gave that does not parse. */
   fieldDoubt?: FieldDoubt;
-  location?: string;                // branch/address as printed, absent when none
+  location?: string;
   /** ISO 3166-1 alpha-2 the model concluded the receipt was issued in; absent when it could not say. A review-step mark, never written. */
   receiptCountry?: string;
 }
@@ -110,11 +110,11 @@ export interface ExtractedTransaction {
   amount: number;
   type: 'income' | 'expense';
   currency: string;
-  category?: string;               // Transaction category (e.g., Groceries, Gas, etc.)
-  merchant?: string;               // Specific merchant/business name
-  details?: string;                // Additional details (card last 4 digits, reference number, etc.)
-  amountConfidence?: number;       // How legible the amount was (0-1); absent when unreported
-  dateConfidence?: number;         // How legible the date was (0-1); absent when unreported
+  category?: string;
+  merchant?: string;
+  details?: string;
+  amountConfidence?: number;
+  dateConfidence?: number;
   /**
    * Set by receipt consolidation beside the review grade it stamps on the
    * amount: the amount is the sum of the lines read, no printed total having
@@ -135,9 +135,6 @@ export interface ExtractedTransaction {
    * row, whose type carries no grade.
    */
   typeConfidence?: number;
-  // The optional fields a transaction can hold and an import source may or
-  // may not answer. Absent means "nobody looked" — no producer defaults any
-  // of them, so a slot only carries a value somebody actually read.
   note?: string;
   tags?: string[];
   location?: TransactionLocation;
@@ -149,16 +146,13 @@ export interface ExtractedTransaction {
 }
 
 export interface MultiImageExtractedTransaction extends ExtractedTransaction {
-  imageIndex: number;             // Which image this item came from (0-based)
-  confidence: number;             // OCR/extraction confidence (0-1)
-  receiptId?: number;             // AI-assigned receipt group (items from same receipt share same ID)
-  receiptDetails?: string;        // Full receipt content reproduced line by line
-  // Printed grand total for this receiptId group, reported once on the last
-  // item (same convention as receiptDetails). Consolidation takes the first
-  // value present in the group.
+  imageIndex: number;
+  confidence: number;
+  receiptId?: number;
+  receiptDetails?: string;
   receiptTotal?: number;
-  wasMerged?: boolean;            // True if deduplicated from multiple images
-  mergedFromImages?: number[];    // Indices of images where this appeared
+  wasMerged?: boolean;
+  mergedFromImages?: number[];
 }
 
 export interface CSVColumnMapping {
@@ -250,7 +244,6 @@ export interface CloudLLMProviderAdapter {
    */
   reinitialize(apiKey?: string, textModelId?: string, visionModelId?: string): Promise<void>;
 
-  // Receipt scanning
   parseReceipt(imageBase64: string, options?: AIRequestOptions): Promise<ParsedReceipt>;
   extractTransactionsFromImage(
     imageBase64: string,
@@ -271,7 +264,6 @@ export interface CloudLLMProviderAdapter {
     options?: AIRequestOptions
   ): Promise<ExtractedTransaction[]>;
 
-  // Categorization
   suggestCategory(description: string, categories: Category[]): Promise<string>;
   /** `grounding` is the user's own categorization history; omitted when RAG is off. */
   categorizeTransactions(
@@ -286,10 +278,8 @@ export interface CloudLLMProviderAdapter {
   ): Promise<string[][]>;
   detectCSVMapping(headers: string[], sampleRows: string[][]): Promise<CSVColumnMapping>;
 
-  // Search
   interpretSearchQuery(query: string, context: SearchQueryContext): Promise<SearchIntent>;
 
-  // Insights
   /**
    * `baseCurrency` is required, not defaulted, on every insights method that
    * takes it: a new call site has to say which currency the amounts are in.
@@ -311,7 +301,6 @@ export interface CloudLLMProviderAdapter {
     period?: string
   ): Promise<string>;
 
-  // Translation
   /**
    * Read a stored note back in the app's own language.
    *

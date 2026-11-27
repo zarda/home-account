@@ -99,8 +99,6 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
         this.disposed = true;
       });
     } catch {
-      // injector.get throws when the injector is already destroyed, so
-      // onDestroy would never fire; stand down immediately instead.
       this.disposed = true;
     }
   }
@@ -109,9 +107,6 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
     this.enabled = enabled;
 
     if (!enabled) {
-      // Nothing to switch off if the token was never resolved. Resolving it
-      // here purely to disable it would create the very gtag load the toggle
-      // exists to prevent.
       if (this.analytics && !this.disposed) {
         const analytics = this.analytics;
         this.run(() => this.sdk.setAnalyticsCollectionEnabled(analytics, false));
@@ -138,17 +133,7 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
     if (!analytics || !this.enabled || this.disposed) {
       return;
     }
-    // A screen view is the one moment the path is known to have changed, so
-    // this is where gtag's defaults follow it. The hits gtag logs by itself
-    // carry this template until the next screen, except while the SDK is still
-    // initialising: the page held at the first token read is replayed behind
-    // `config` after this `set`, and wins until the next screen view (pageFields
-    // spells out that window). The screen_view below is never affected, since
-    // logEvent merges the current page into it.
     this.setPageDefaults();
-    // firebase_screen / firebase_screen_class are what GA4 keys the web
-    // Screens report off; screen_name / screen_class are what the reporting UI
-    // shows. @angular/fire sends both, so this does too.
     await this.logEvent('screen_view', {
       screen_name: screen.screenName,
       screen_class: screen.screenClass,
@@ -185,17 +170,10 @@ export class WebAnalyticsTransport implements AnalyticsTransport {
       this.resolved = true;
       return null;
     }
-    // Re-check: the await above is exactly where a toggle-off, or the
-    // injector's own teardown, can land.
     if (this.disposed || !this.enabled) {
       return null;
     }
 
-    // Before the token is read: reading it runs provideAnalytics' factory,
-    // and the SDK only replays defaults held from before that as the `set`
-    // command right behind `config`, ahead of the first hit. That replay waits
-    // for the SDK's initialisation, so it can land behind a later screen
-    // view's `set` (see logScreenView).
     this.setPageDefaults();
     this.analytics = this.run(() => this.injector.get(Analytics, null));
     this.resolved = true;
@@ -312,11 +290,6 @@ export class NativeAnalyticsTransport implements AnalyticsTransport {
       return;
     }
     const { plugin } = await this.load();
-    // setCurrentScreen is the plugin's screen_view: it logs the reserved event
-    // with screen_name and screen_class. The web transport adds the
-    // firebase_-prefixed aliases on top, which gtag maps; the native SDK
-    // reserves that prefix and drops parameters using it, so the two
-    // transports diverge exactly here and nowhere else.
     await plugin.setCurrentScreen({
       screenName: screen.screenName,
       screenClassOverride: screen.screenClass,

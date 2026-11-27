@@ -4,8 +4,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  // The panes differ in height; a floor keeps the footer from jumping as
-  // the reader steps through them.
   min-block-size: 180px;
 }
 
@@ -63,7 +61,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-// What the status region reads; the glyph beside it is the visual half.
 .step-sentence {
   @include a11y.visually-hidden;
 }

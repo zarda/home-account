@@ -112,9 +112,6 @@ export class InsightNarrativeComponent {
   }
 
   private cacheKey(facts: InsightFacts): string {
-    // An exact fact fingerprint, unlike the dashboard summary's cache key, which
-    // truncates its transaction-id list to 100 characters and can therefore
-    // collide across genuinely different inputs.
     return [
       'insights-narrative',
       facts.window.start,
@@ -136,8 +133,6 @@ export class InsightNarrativeComponent {
       return;
     }
 
-    // Nothing moved materially since the stored month, so there is nothing new
-    // to say and no reason to spend a request saying it.
     const previous = this.previousFacts();
     if (previous && !hasMaterialChange(diffInsightFacts(previous, facts))) {
       this.isUnchanged.set(true);
@@ -146,8 +141,6 @@ export class InsightNarrativeComponent {
     }
     this.isUnchanged.set(false);
 
-    // Past the cache hit and the nothing-changed short circuit, so this counts
-    // requests actually issued rather than times the card was rendered.
     this.analytics.trackAiAssistUsed({ feature: 'narrative' });
 
     this.isLoading.set(true);
@@ -158,7 +151,6 @@ export class InsightNarrativeComponent {
       this.narrative.set(text);
       this.writeCache(key, text);
     } catch (error) {
-      // Failures are never cached, so a retry is not stuck with the error.
       this.narrative.set('');
       this.errorKey.set(this.describeFailure(error));
     } finally {
@@ -258,7 +250,6 @@ export class InsightNarrativeComponent {
     try {
       sessionStorage.setItem(key, value);
     } catch {
-      // Quota or a disabled store: not fatal, it just regenerates next time.
     }
   }
 
@@ -274,7 +265,6 @@ export class InsightNarrativeComponent {
     try {
       sessionStorage.removeItem(this.cacheKey(facts));
     } catch {
-      // Nothing to clear.
     }
     this.isUnchanged.set(false);
     void this.generate(facts);

@@ -26,9 +26,6 @@ import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered
 import { CustomPeriod, PeriodOption, PeriodSelection } from '../../../models';
 import { periodWindow, pickerBounds } from '../../../core/utils/transaction-date.utils';
 
-// The period vocabulary lives in the models barrel so transaction-date.utils
-// can resolve a window without importing a component. Re-exported here because
-// this is where every consumer already imports it from.
 export type { CustomPeriod, PeriodOption, PeriodSelection };
 
 /**
@@ -160,9 +157,6 @@ export class PeriodSelectorComponent {
   }
 
   clearCustomPeriod(): void {
-    // The chip leaves with the period, and the clear with it, so focus on the
-    // clear would fall to the page. It goes to the quick range the period
-    // returns to, once the render that removes the chip has checked it.
     const clear = this.clearButton()?.nativeElement;
     const held = !!clear && this.document.activeElement === clear;
     this.customPeriod.set(null);

@@ -244,10 +244,6 @@ export class HouseholdComponent implements OnInit {
   private handedDay = Number.NaN;
 
   constructor() {
-    // Only the member view shows the ledger and the plans, so neither is
-    // given anything outside it, the setup opened beside a live membership
-    // included: their listeners close, and no owner's purge is judged behind
-    // another view.
     effect(() => this.ledger.setHousehold(this.view() === 'member' ? this.householdService.household() : null));
     effect(() => this.ledger.setMembers(this.view() === 'member' ? this.householdService.members() : []));
     effect(() => this.plans.setHousehold(this.view() === 'member' ? this.householdService.household() : null));
@@ -280,8 +276,6 @@ export class HouseholdComponent implements OnInit {
       untracked(() => this.followSelection(selected, lost, status));
     });
 
-    // The view a swap was asked from is gone once another comes in, and
-    // focus with it; it goes to the view that came in.
     effect(() => {
       const swap = this.pageFocus.awaited();
       const view = this.view();
@@ -289,9 +283,6 @@ export class HouseholdComponent implements OnInit {
       if (swap) untracked(() => this.land(swap, view, selected));
     });
 
-    // Losing access takes the member view away just as an action would. The
-    // notice says why, and the page moves on to another household when there
-    // is one; focus moves only if it was on the view that went.
     effect(() => {
       const lost = this.householdService.lostHouseholds();
       untracked(() => this.moveOnFrom(lost));
@@ -303,8 +294,6 @@ export class HouseholdComponent implements OnInit {
     this.destroyRef.onDestroy(() => this.householdService.disconnect());
     this.handOverDay(new Date());
     this.armNextDay();
-    // Outside Angular: a tab switch on the same day changes nothing the
-    // views read, so it checks nothing.
     const onShown = () => {
       if (!this.document.hidden) this.checkDay();
     };
@@ -547,8 +536,6 @@ export class HouseholdComponent implements OnInit {
    */
   private askForTidy(): void {
     this.indexLookedAt = true;
-    // Nobody asked for this, and the page already shows the right state
-    // either way. An entry it could not tidy is left for the next visit.
     this.householdService.tidyEndedMemberships().catch(() => undefined);
   }
 

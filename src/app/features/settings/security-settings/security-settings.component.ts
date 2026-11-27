@@ -141,7 +141,6 @@ export class SecuritySettingsComponent {
     this.appLock.clearCredential();
     focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
-      // A lock with no credential protects nothing; turn the setting off with it.
       this.enabled.set(false);
       await this.persist({ enableAppLock: false });
     }
@@ -168,9 +167,6 @@ export class SecuritySettingsComponent {
 
   private async persist(patch: Record<string, unknown>): Promise<void> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(patch);
     } catch {
       this.notifications.error(this.translation.t('common.error'));

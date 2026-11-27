@@ -4,19 +4,8 @@
       <span header-title-suffix class="text-base font-normal leading-none transaction-count">({{ count }})</span>
     }
 
-    <!-- Add Menu Button. Hidden below 600px: the bottom-nav center FAB opens
-         the same three entries (manual add, camera capture, photo import), and
-         it appears on this same viewport query — so the add affordance is in
-         exactly one of the two places at every width. Gate this on the
-         viewport, never the user agent: a phone in landscape is a mobile agent
-         at a width where the bottom nav is already gone. -->
     <ng-container ngProjectAs="[header-actions]">
       @if (!isMobileViewport()) {
-        <!-- Period totals for the active filter set: exact figures, a
-             computing placeholder, a labeled absent state with its Retry, or
-             the explicit over-cap ask. Never an approximate sum. The slot is
-             where a landed Retry puts focus, as the subtitle line is on a
-             phone: the button pressed leaves with the state it sat in. -->
         @if (totalsState() !== 'hidden') {
           <div class="period-totals-slot" tabindex="-1">
             @switch (totalsState()) {
@@ -78,15 +67,8 @@
       }
     </ng-container>
 
-    <!-- Below 600px no actions row exists (the bottom-nav FAB covers add), so
-         the totals ride the subtitle line, captioned with the range they
-         describe. Same gate as the actions block above, negated: never both,
-         never neither. -->
     <ng-container ngProjectAs="[header-subtitle]">
       @if (isMobileViewport() && totalsState() !== 'hidden') {
-        <!-- Each part leads with its dot, and a line's first dot stands in
-             the room the parts' negative start margin puts outside the line,
-             where it is clipped: a wrap never leaves a dot first on a line. -->
         <p class="period-totals-line" tabindex="-1">
           <span class="period-parts">
             @if (periodCaption(); as caption) {
@@ -141,7 +123,6 @@
     </ng-container>
   </app-page-header>
 
-  <!-- Filters -->
   <app-transaction-filters
     [categories]="expenseCategories()"
     [incomeCategories]="incomeCategories()"
@@ -152,10 +133,8 @@
     (filtersChanged)="onFiltersChanged($event)"
   />
 
-  <!-- Notable-spending shortcuts computed from this month's data -->
   <app-insight-chips [exclude]="periodTotals.exclude()" (chipSelected)="applyExternalFilters($event)" />
 
-  <!-- Transaction List -->
   @if (isInitialLoading()) {
     <app-loading-spinner [message]="'transactions.loading' | translate" />
   } @else {

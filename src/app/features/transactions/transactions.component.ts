@@ -91,9 +91,6 @@ interface HiddenRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.scss',
-  // Page-scoped: window state (cursors, loaded range) and the swept totals
-  // reset on every visit; the window is shared with the child list component
-  // through the injector.
   providers: [TransactionWindowService, PeriodTotalsService],
   host: {
     '(document:visibilitychange)': 'onVisibilityChange()',
@@ -147,8 +144,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   transactions = computed(() => {
     const rows = this.windowSource.visibleWindow();
-    // Not `hidden`: Tailwind would read its negation as a utility made
-    // important, and ship the rule.
     const hiddenRows = this.hidden();
     return hiddenRows.size === 0 ? rows : rows.filter(row => !hiddenRows.has(row.id));
   });
@@ -165,8 +160,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   transactionCount = computed<string | null>(() => {
     const filters = this.currentFilters();
     const hasClientOnlyFilter =
-      // typeof: a cleared amount box arrives as null and is not a filter, so
-      // the header keeps showing the exact server count.
       typeof filters.minAmount === 'number' ||
       typeof filters.maxAmount === 'number' ||
       !!filters.searchQuery ||
@@ -293,9 +286,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   externalFilters = signal<TransactionFilters | undefined>(undefined);
 
   constructor() {
-    // React to writes made anywhere in the app while this page is open
-    // (form dialog, bottom-nav quick add, camera import): update the window
-    // based on whether the mutated row falls inside the loaded range.
     const initialSeq = this.transactionService.lastMutation()?.seq ?? 0;
     effect(() => {
       const mutation = this.transactionService.lastMutation();
@@ -303,13 +293,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       untracked(() => void this.onTransactionMutated(mutation));
     });
 
-    // Announce the result count and the settled totals to assistive
-    // technology as one combined message, once per filter/sort change
-    // (resetSeq) — not per scrolled page, and not again when a later rates
-    // or language change refolds the same figures. If the reset lands while
-    // the sweep is still computing, the effect waits for the settled state;
-    // if the sweep settles first, the seq bump fires it. Either ordering
-    // announces exactly once, guarded by lastAnnouncedResetSeq.
     effect(() => {
       const seq = this.windowSource.resetSeq();
       const state = this.totalsState();
@@ -320,11 +303,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         const countText = this.translationService.t('transactions.resultCountAnnouncement', {
           count: this.transactions().length
         });
-        // Current state, which the next filter or sort change makes stale,
-        // so it replaces any count still waiting to be spoken.
         this.announcer.announce(
           state === 'hidden'
-            ? countText // totals not wired for this reset (e.g. signed out)
+            ? countText
             : this.translationService.t('transactions.resultWithTotalsAnnouncement', {
                 countText,
                 totalsText: this.totalsAnnouncementText()
@@ -346,8 +327,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (gone.length > 0) untracked(() => this.unhide(...gone));
     });
 
-    // Filters handed off from the smart-search dialog: works both when this
-    // page is freshly created by the navigation and when it was already open.
     effect(() => {
       const pending = this.pendingFilters.pending();
       if (!pending) return;
@@ -367,30 +346,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * start, keeps the spinner up in between.
    */
   ngOnInit(): void {
-    // Check for a transaction to open (from the import-history shortcut).
-    // A one-shot snapshot read, deliberately not the re-firing
-    // route.queryParams subscription action=add uses below — replaying this
-    // on every later filter change would reopen the dialog behind the user.
-    // Read ahead of showAll/date below: the target may live outside any
-    // default date box, and jumpTo seeds through the active filters, so the
-    // window must carry none — tx forces show-all and skips the date
-    // pre-filter entirely.
     this.pendingOpenTxId = this.route.snapshot.queryParamMap.get('tx');
     if (this.pendingOpenTxId) {
       this.showAll.set(true);
       this.stripConsumedParams();
     }
 
-    // Check for showAll query param (from "View All" link)
     const showAllParam = this.route.snapshot.queryParamMap.get('showAll');
     if (showAllParam === 'true') {
       this.showAll.set(true);
     }
 
-    // Check for date query param to pre-filter
-    // The producer writes a local day key; new Date() would read it back as
-    // UTC, pre-filtering to the neighbouring day west of UTC. parseDayKey is
-    // the exact inverse, and returns null rather than an Invalid Date.
     if (!this.pendingOpenTxId) {
       const dateParam = this.route.snapshot.queryParamMap.get('date');
       if (dateParam) {
@@ -401,17 +367,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Load categories (only once)
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
 
     this.loadPickerFloor();
 
-    // No transaction load here: the filters component always emits its initial
-    // filter set (thisMonth / cleared / initialDate) right after init, and
-    // onFiltersChanged seeds the window from it. isInitialLoading starts true
-    // so the spinner covers the gap.
-
-    // Check for add action in query params
     this.route.queryParams.subscribe(params => {
       if (params['action'] === 'add') {
         setTimeout(() => this.openAddDialog(), 100);
@@ -422,8 +381,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.categoriesSub?.unsubscribe();
-    // A delete waiting for its Undo window is made real as the page goes:
-    // its Undo leaves with the page.
     void this.pendingDelete.flush();
   }
 
@@ -442,7 +399,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
-      // Offline or refused: no floor, rather than one read from a partial cache.
       () => undefined,
     );
   }
@@ -468,9 +424,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     void this.periodTotals.reset(filters);
     this.scrollToTop();
 
-    // Consumed on the FIRST window seed only: cleared before the reset
-    // settles, so a filter change fired while it is still pending cannot
-    // pick it up again.
     const pending = this.pendingOpenTxId;
     if (pending) {
       this.pendingOpenTxId = null;
@@ -487,28 +440,18 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   onDateSortChange(direction: WindowSortDirection): void {
     if (direction === this.sortDirection()) return;
     this.sortDirection.set(direction);
-    // Deliberately no periodTotals reset: sums are order-independent.
     void this.windowSource.reset(this.currentFilters(), direction);
     this.scrollToTop();
   }
 
   async onCalculateTotals(): Promise<void> {
-    // False means superseded or failed — either way another path owns the
-    // next announcement, so this one stays silent.
     if (!(await this.periodTotals.calculate())) return;
-    // Figures, like the reset's count: a state message, not an event.
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
   }
 
   async onRetryTotals(): Promise<void> {
-    // False means superseded or nothing to retry: another path owns the next
-    // announcement. The page may also have gone while the recount was out, and
-    // a render hook registered on a destroyed injector throws (NG0911).
     if (!(await this.periodTotals.retry()) || this.destroyRef.destroyed) return;
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
-    // The Retry button left with the state it sat in, dropping focus on the
-    // document. Focus lands on the settled line once it renders, unless the
-    // viewer has put it somewhere else meanwhile.
     focusWhenRendered(this.focus, '.period-totals-slot, .period-totals-line', { onlyIfDropped: true });
   }
 
@@ -555,12 +498,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private async onTransactionMutated(mutation: TransactionMutation): Promise<void> {
     const { kind, id, date } = mutation;
 
-    // Unconditionally: a row jumped to outside the loaded range still
-    // changes the period's totals.
     void this.periodTotals.refresh();
 
     if ((kind === 'add' || kind === 'update') && date && !this.windowSource.isInLoadedRange(date)) {
-      // The row landed outside the loaded range: jump the window to it.
       await this.windowSource.jumpTo(date);
     } else {
       await this.windowSource.refresh();
@@ -591,12 +531,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   private scrollToTop(): void {
-    // The app scrolls inside .main-container (see main-layout), not the window.
     document.querySelector('.main-container')?.scrollTo({ top: 0 });
   }
 
   openAddDialog(): void {
-    // The window updates via the service's lastMutation signal on save.
     this.quickAdd.openAddTransaction();
   }
 
@@ -633,7 +571,6 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     }
 
     this.unhide(transaction.id);
-    // Signed out, or someone else signed in: nobody to hand focus to.
     if (outcome === 'signed-out' || this.destroyRef.destroyed) return;
     if (outcome === 'failed') list.deleteFailed(transaction.id);
     else list.deleteUndone(transaction.id);

@@ -100,11 +100,6 @@ export interface HouseholdContribution {
   createdAt: Timestamp;
 }
 
-// The lists below are the only fields each kind may hold. The rules hold
-// each kind's document to the same two lists (householdBudgetShapeValid,
-// householdGoalShapeValid, householdContributionShapeValid in
-// firestore.rules), and the ledger contract check fails when a pair differs.
-
 /** Every field a household budget may hold. */
 export const HOUSEHOLD_BUDGET_FIELDS = [
   'gen', 'name', 'categoryIds', 'amount', 'currency', 'period',

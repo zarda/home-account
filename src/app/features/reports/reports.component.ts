@@ -231,8 +231,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
   balance = computed(() => this.typeTotals().balance);
 
   ngOnInit(): void {
-    // Categories are period-independent: one live subscription for the page's
-    // lifetime, not one per period change inside loadData().
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
     this.loadData();
     this.loadPickerFloor();
@@ -244,9 +242,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * the rest of the session.
    */
   ngOnDestroy(): void {
-    // The Firestore wrappers behind these windows never complete, so dropping
-    // the page without this leaves listeners running for the rest of the
-    // session.
     this.priorYearSub?.unsubscribe();
     this.rangeSub?.unsubscribe();
     this.categoriesSub?.unsubscribe();
@@ -303,7 +298,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
-      // Offline or refused: no floor, rather than one read from a partial cache.
       () => undefined,
     );
   }
@@ -343,21 +337,8 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
     const range = this.dateRange();
 
-    // The period selector hands out whole calendar bounds, so "This Month" on
-    // the 15th runs to the 31st. Shifting that end back a year unchanged would
-    // weigh a month-to-date window against a complete one — roughly -50% read
-    // as an improvement — and would give months that have not happened yet a
-    // full year-ago figure to be "-100%" against. Clamping first makes the
-    // comparison month-to-date vs month-to-date, the same semantic the
-    // dashboard's getPeriodDates() documents.
     const clampedEnd = clampToEndOfToday(range.end, new Date());
 
-    // Same window a year back, through the non-mutating reader: getByDateRange
-    // would publish these rows to the shared `transactions` signal and every
-    // tab would start showing last year's figures. Cleared first so a period
-    // change cannot flash the old year's comparison against the new period,
-    // and deliberately outside the isLoading gate — the page renders as soon
-    // as the current window is in, and the comparison fills in behind it.
     this.priorYearSub?.unsubscribe();
     this.priorYearTransactions.set([]);
     this.priorYearSub = this.transactionService
@@ -379,9 +360,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   private finishLoading(): void {
     this.isLoading.set(false);
-    // The tab group only exists once loading finishes, and it does not emit a
-    // change for the tab it opens on. Without this the landing report — the
-    // most-viewed one — would look like the least-viewed.
     this.reportTab(this.selectedTabIndex);
   }
 }

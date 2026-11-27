@@ -7,7 +7,6 @@ const PICKING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight',
 function picksWhileClosed(event: KeyboardEvent): boolean {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return false;
   if (PICKING_KEYS.has(event.key)) return true;
-  // A typed character: the select's typeahead picks the first option it starts.
   return event.key.length === 1 && event.key !== ' ';
 }
 

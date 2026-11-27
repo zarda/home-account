@@ -54,15 +54,8 @@ export class TabStripScrollDirective {
   private readonly revealed = { index: 0, at: 0 };
 
   constructor() {
-    // Before the group's first check, so its own `[disablePagination]` binding
-    // carries this down to the header on the very first pass — the header has
-    // then never measured itself for pagination and never shows the chevrons.
     this.tabGroup.disablePagination = true;
 
-    // The landing tab. `selectedIndexChange` is deliberately silent on the
-    // first pass (MatTabGroup skips the emit when there was no previous
-    // index), so a `?tab=` link that opens on a later tab has nothing else to
-    // scroll it into view.
     afterNextRender(() => {
       this.reveal(this.tabGroup.selectedIndex ?? 0);
       this.followLateLabels();
@@ -115,7 +108,6 @@ export class TabStripScrollDirective {
     if (!strip || !row || typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(() => {
       if (strip.clientWidth === 0) return;
-      // Where the last reveal rests now that the browser has clamped it.
       const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
       const ours = Math.sign(this.revealed.at) * Math.min(Math.abs(this.revealed.at), max);
       if (Math.abs(strip.scrollLeft - ours) > 1) return;

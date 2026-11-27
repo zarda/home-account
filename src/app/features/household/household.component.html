@@ -3,8 +3,6 @@
     titleKey="household.title"
     [subtitleKey]="view() === 'setup' || choices().length === 0 ? 'household.subtitle' : 'household.memberSubtitle'"
   >
-    <!-- Shown with a single membership too: starting or joining another is
-         one of its choices, in the same place whatever the count. -->
     @if (choices().length > 0) {
       <mat-form-field header-subtitle appearance="outline" subscriptSizing="dynamic" class="household-switcher">
         <mat-label>{{ 'household.switcher.label' | translate }}</mat-label>
@@ -71,9 +69,6 @@
       </div>
     }
     @case ('notLoaded') {
-      <!-- Offline, a membership never shown on this device: not the setup,
-           which would say the account is in no such household, nor a wait
-           that no answer would end. -->
       <div class="household-not-loaded">
         <app-empty-state
           icon="cloud_off"

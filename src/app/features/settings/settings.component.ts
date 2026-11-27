@@ -89,7 +89,6 @@ export class SettingsComponent {
   }
 
   private async signOutConfirmed(): Promise<void> {
-    // A transaction delete still inside its Undo window is made real first.
     await this.pendingDelete.flushBeforeSignOut();
     await this.authService.signOut();
   }

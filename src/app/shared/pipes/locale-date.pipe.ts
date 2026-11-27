@@ -31,13 +31,9 @@ export class LocaleDatePipe implements PipeTransform {
     value: Date | Timestamp | string | number | null | undefined,
     style: LocaleDateStyle = 'medium',
   ): string {
-    // Guarded like TranslatePipe's read, so a partial test mock that stubs
-    // only the formatter still works.
     const localeSignal = this.translationService.currentLocale;
     const locale = typeof localeSignal === 'function' ? localeSignal() : undefined;
 
-    // A Date is mutable and Timestamps are recreated on every snapshot, so
-    // the cache key is the instant, not the object identity.
     const stamp = this.identityOf(value);
 
     if (stamp === this.lastValue && style === this.lastStyle && locale === this.lastLocale) {

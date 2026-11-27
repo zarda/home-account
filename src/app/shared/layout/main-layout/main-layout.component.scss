@@ -2,16 +2,11 @@
 
 :host {
   display: block;
-  min-height: 100vh; // fallback where dvh is unsupported
+  min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--surface-background);
 }
 
-// The header paints its own safe-area band but hides on scroll by
-// translating itself off-screen, taking that band with it — so the shell
-// paints a second one here that never moves. One z-index under the header:
-// above the docked sidebar and the content, below the header, backdrop and
-// drawer. Zero height on web, where --safe-top is 0px.
 :host::before {
   content: '';
   position: fixed;
@@ -23,11 +18,9 @@
   z-index: calc(var(--z-header) - 1);
 }
 
-// Docked sidebar (desktop): a layout column, not an overlay — no backdrop,
-// no shadow, content shifts right instead of being covered.
 .sidebar-docked {
   position: fixed;
-  top: calc(64px + var(--safe-top)); // Below header (+ notch)
+  top: calc(64px + var(--safe-top));
   inset-inline-start: 0;
   bottom: 0;
   width: 256px;
@@ -37,7 +30,6 @@
   overflow-y: auto;
 }
 
-// Backdrop for the overlay drawer (tablet/mobile only)
 .sidebar-backdrop {
   position: fixed;
   top: 0;
@@ -48,7 +40,6 @@
   cursor: pointer;
 }
 
-// Overlay drawer (tablet/mobile only): full height from the top
 .sidebar-drawer {
   position: fixed;
   top: 0;
@@ -74,7 +65,6 @@
   }
 }
 
-// Main content - starts from top with padding for header
 .main-container {
   position: fixed;
   top: 0;
@@ -84,16 +74,6 @@
   padding-top: calc(64px + var(--safe-top));
 }
 
-/* The home indicator overlaps the bottom of this fixed box on every device
-   that has one — not only the mobile widths that get a bottom nav. Tablet,
-   desktop and landscape phone all land here, and all three used to put the
-   last row of scrolled content underneath it.
-
-   Written as one rule with :not() rather than a rule plus a cancelling rule.
-   Setting the padding unconditionally and zeroing it under .with-bottom-nav
-   would behave identically today and break silently the first time someone
-   edits one of the two without the other; mutually exclusive selectors cannot
-   drift apart. */
 .main-container:not(.with-bottom-nav) {
   padding-bottom: var(--safe-bottom);
 }
@@ -103,13 +83,9 @@
 }
 
 .main-container.with-bottom-nav {
-  // The nav's own container is 64px plus the inset and paints it itself.
   bottom: calc(64px + var(--safe-bottom));
 }
 
-/* viewport-fit=cover puts the page under the landscape cutout and the rounded
-   corners. max(), never a sum: a gutter already wider than the inset it faces
-   costs nothing, and adding the two would indent the content twice. */
 .content-wrapper {
   padding: 24px;
   padding-left: max(24px, var(--safe-left));
@@ -123,8 +99,6 @@
   position: fixed;
   bottom: 0;
   inset-inline: 0;
-  // Home-indicator space below the 64px bar; the nav's own surface
-  // paints the inset (see bottom-nav.component.scss).
   height: calc(64px + var(--safe-bottom));
   z-index: var(--z-bottom-nav);
 }

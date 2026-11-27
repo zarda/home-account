@@ -78,9 +78,6 @@
     <mat-form-field appearance="outline" class="plan-dialog-field">
       <mat-label>{{ 'household.planForm.startDate' | translate }}</mat-label>
       <input matInput [matDatepicker]="startPicker" formControlName="startDate" />
-      <!-- The start and end dates each end in a calendar button, and the two
-           always show together, so each is named for its own field in place
-           of the calendar's shared label. -->
       <mat-datepicker-toggle
         matIconSuffix
         [for]="startPicker"
@@ -124,7 +121,6 @@
 
     <mat-form-field appearance="outline" class="plan-dialog-field">
       <mat-label>{{ 'household.planForm.threshold' | translate }}</mat-label>
-      <!-- Its range is the control's own validators', said in the error below. -->
       <input matInput type="number" formControlName="alertThreshold" step="1" inputmode="numeric" />
       <span matTextSuffix>%</span>
       <mat-hint>{{ 'household.planForm.thresholdHint' | translate: { default: defaultThreshold } }}</mat-hint>
@@ -140,7 +136,6 @@
     </button>
     <button mat-flat-button type="submit" class="plan-dialog-save" [disabled]="saving()" disabledInteractive>
       @if (saving()) {
-        <!-- The button's own label says what it does. -->
         <mat-spinner diameter="20" class="plan-dialog-spinner" aria-hidden="true" />
       }
       {{ (editing ? 'common.save' : 'household.planForm.create') | translate }}

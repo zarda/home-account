@@ -293,7 +293,6 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
       case 'backup_json':
         return this.t('import.kindBackup');
       default:
-        // bank_csv, generic_csv, credit_card, spreadsheet — all CSV shapes.
         return this.t('import.kindCsv');
     }
   }
@@ -331,9 +330,6 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   }
 
   formatDuration(durationMs: number): string {
-    // A native pass often finishes in a few hundred milliseconds; floor
-    // alone renders every one of those as "0 s", which reads as instant
-    // rather than fast.
     if (durationMs < 1000) {
       return this.t('import.durationUnderOneSecond');
     }
@@ -420,12 +416,6 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
       .filter(total => total[kind] > 0)
       .map(total => sign + this.currencyService.formatCurrency(total[kind], total.currency));
     if (perCurrency.length) return perCurrency;
-    // Required by the type, but not by `firestore.rules` — its create and
-    // update validators require only userId, importedAt, source, fileType,
-    // fileName and status. A record from before either total existed, a
-    // restore, or a write from outside the app can reach here with neither;
-    // every in-app writer seeds both, so this guards what the rules let
-    // through, not a shape this app produces.
     const legacy = (kind === 'income' ? item.totalIncome : item.totalExpenses) ?? 0;
     const amount = item.totalsByCurrency ? 0 : legacy;
     return [(amount > 0 ? sign : '') + this.currencyService.formatCurrency(amount, base)];

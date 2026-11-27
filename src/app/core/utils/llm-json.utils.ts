@@ -61,11 +61,8 @@ function lastCompleteElementEnd(payload: string): number {
       depth++;
     } else if (ch === '}' || ch === ']') {
       depth--;
-      // Back to the outer array means the element that just closed is whole.
       if (depth === 1) cut = i + 1;
     } else if (ch === ',' && depth === 1) {
-      // A separator proves the element before it ended, which is the only
-      // evidence a scalar element ever leaves.
       cut = i;
     }
   }
@@ -90,7 +87,6 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
       return { rows: parsed, salvaged: false };
     }
   } catch {
-    // Fall through to salvage: a SyntaxError here is the case this exists for.
   }
 
   const cut = lastCompleteElementEnd(payload);
@@ -101,7 +97,6 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
         return { rows: salvagedRows, salvaged: true };
       }
     } catch {
-      // Nothing to keep; the throw below is the answer.
     }
   }
 

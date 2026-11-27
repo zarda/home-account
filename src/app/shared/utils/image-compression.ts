@@ -70,7 +70,6 @@ export function compressImage(file: File, options: CompressImageOptions = {}): P
           let quality = initialQuality;
           let blob = await render(width, height, quality);
 
-          // Best-effort: shrink quality first, then dimensions, until under cap.
           if (maxBytes) {
             let attempts = 0;
             while (blob && blob.size > maxBytes && attempts < 6) {
@@ -86,7 +85,7 @@ export function compressImage(file: File, options: CompressImageOptions = {}): P
           }
 
           if (!blob) {
-            resolve(file); // Canvas unavailable — fall back to the original.
+            resolve(file);
             return;
           }
 

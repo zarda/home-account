@@ -4,7 +4,6 @@
   gap: 24px;
 }
 
-// Type Toggle Section
 .type-toggle {
   display: flex;
   flex-direction: column;
@@ -37,8 +36,6 @@
   }
 }
 
-// Donut: the tab icon is a pie chart, so give it a real one. Constrain the
-// width so it stays a compact centered donut rather than filling the tab.
 .breakdown-chart {
   display: block;
   max-width: 360px;
@@ -46,7 +43,6 @@
   width: 100%;
 }
 
-// Categories Accordion
 .categories-accordion {
   display: flex;
   flex-direction: column;
@@ -94,7 +90,6 @@
   }
 }
 
-// Thin share bar hugging the bottom edge of each collapsed row.
 .row-bar {
   position: absolute;
   left: 12px;
@@ -159,7 +154,6 @@
   }
 }
 
-// Category Details
 .category-details {
   display: flex;
   flex-direction: column;
@@ -218,7 +212,6 @@
   }
 }
 
-// Recent Transactions
 .recent-transactions {
   margin-top: 8px;
 }
@@ -246,9 +239,6 @@
   border-radius: var(--radius-sm);
 }
 
-// min-width: 0 is the declaration this row was missing. Without it the column
-// floors at its own min-content size, refuses to shrink, and pushes the amount
-// out of the panel instead of wrapping the description.
 .transaction-info {
   display: flex;
   flex-direction: column;
@@ -268,8 +258,6 @@
   }
 }
 
-// nowrap is what appFitText needs from the cascade; the directive scales the
-// value rather than letting it break or spill.
 .transaction-amount {
   font-weight: 600;
   white-space: nowrap;

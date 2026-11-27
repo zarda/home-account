@@ -63,12 +63,6 @@ import { FitTextDirective } from '../../../../shared/directives/fit-text.directi
       min-width: 0;
     }
 
-    /* Was overflow/text-overflow/white-space: nowrap, and unlike the three
-       dead rules ADR 0010 deleted this one worked — a plain span, so the
-       ellipsis really rendered and really shortened the description. It
-       survived the sweep because it worked: a rule that clips is obvious in a
-       screenshot, one that truncates cleanly reads as somebody's decision.
-       Text wraps now, with anywhere so a pasted URL shrinks too. */
     .transaction-description {
       font-size: var(--text-sm);
       overflow-wrap: anywhere;
@@ -81,9 +75,6 @@ import { FitTextDirective } from '../../../../shared/directives/fit-text.directi
       color: var(--text-muted);
     }
 
-    // nowrap is what appFitText needs from the cascade: the directive writes
-    // no style at all while the value fits, so the row must already promise
-    // the number stays on one line.
     .transaction-amount {
       font-size: var(--text-sm);
       font-weight: 500;

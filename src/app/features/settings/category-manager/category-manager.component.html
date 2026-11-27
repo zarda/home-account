@@ -1,6 +1,4 @@
 <div class="category-manager">
-  <!-- Type Toggle & Add Button. The toggle is a radiogroup, so it carries a
-       name of its own; no visible label sits beside it. -->
   <div class="manager-header">
     <mat-button-toggle-group
       [(ngModel)]="selectedType"
@@ -26,7 +24,6 @@
     <app-loading-spinner size="sm" [message]="'settings.loadingCategories' | translate" />
   }
 
-  <!-- Categories List with Drag & Drop -->
   <div
     cdkDropList
     [cdkDropListData]="filteredCategories"

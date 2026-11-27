@@ -99,10 +99,6 @@ function countSentences(text: string): number {
     DuplicateWarningComponent,
     TranslatePipe
   ],
-  // The stepper's hidden words in the account's language. Provided here, not
-  // at the root: this is the only stepper in the app and it is lazily routed,
-  // so listing them in app.config.ts would carry Material's stepper into the
-  // initial bundle.
   providers: [APP_STEPPER_INTL_PROVIDER],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import-wizard.component.html',
@@ -200,8 +196,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   imageKind = signal<'receipt' | 'statement'>('receipt');
   readonly hasImageFiles = computed(() =>
-    // MIME or extension: a shared photo can arrive typed
-    // application/octet-stream and must still count as an image.
     this.selectedFiles().some(f => looksLikeImageFile(f))
   );
   extractedTransactions = signal<CategorizedImportTransaction[]>([]);
@@ -492,8 +486,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         transaction: txns.find(t => t.id === check.transactionId)!,
         check
       }))
-      // The row's own flag, as duplicatesSkipped reads it: a verdict the
-      // reviewer overruled leaves the panel on the same emission.
       .filter(info => info.transaction && info.transaction.isDuplicate);
   });
 
@@ -510,9 +502,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
 
-    // Check if we received an already-extracted import result via router
-    // state — the camera dialog's capture, or the transaction form's own
-    // multi-receipt review.
     const state = history.state as {
       importResult?: ImportResult;
       fromCamera?: boolean;
@@ -531,34 +520,19 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         rows: state.importResult.transactions.length
       }];
 
-      // A handed-over result carries the same warnings a wizard import does;
-      // the review step is the same step either way.
       this.showReviewNotices(state.importResult.warnings ?? []);
 
-      // Set multi-image metadata if available
       if (state.importResult.multiImageMetadata) {
         this.multiImageMetadata.set(state.importResult.multiImageMetadata);
       }
     }
 
-    // Files shared from another app: both share pipelines stage them (see
-    // ShareIntakeService) and arrive here with ?source=share. They land on
-    // the dropzone's list as a pick would and take a pick's path from there,
-    // review step included. The share-target worker adds error=1 when it
-    // could not stash the POST. A stream, not the snapshot: the router
-    // reuses a wizard already open, so a share made then reaches it only as
-    // new params. The strip's own navigation emits params without the flag,
-    // which the filter drops. Drains run one at a time, so a queued one
-    // reads the stash the one before it emptied.
     this.route.queryParamMap.pipe(
       filter(p => p.get('source') === 'share'),
       tap(p => {
         if (p.get('error') === '1') this.notifications.error(this.t('import.shareLost'));
         this.stripShareParams();
       }),
-      // Still drained when this share was lost: an earlier one may be waiting.
-      // A drain that throws is reported, not passed down the stream: an
-      // error there would end it, and no later share would drain.
       concatMap(p => from(
         this.consumeSharedFiles(p.get('error') === '1').catch((error: unknown) => this.errorHandler.handleError(error))
       )),
@@ -580,9 +554,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private async consumeSharedFiles(lostAlreadySaid: boolean): Promise<void> {
-    // A run, rows on review and an import being written each rest on the
-    // selection as it stands, and a change to it empties the rows. The
-    // share stays in the stash, and the next drain takes it.
     if (this.isImporting() || this.processingBusy() || this.extractedTransactions().length > 0) return;
     this.shareDraining.set(true);
     try {
@@ -598,8 +569,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       ({ accepted, refused } = await this.shareIntake.consumeAll());
     } catch {
-      // The files never reach the picker, so to the user this share is lost
-      // as surely as one the worker could not stash.
       if (!lostAlreadySaid) {
         this.notifications.error(this.t('import.shareLost'));
       }
@@ -608,38 +577,22 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {
-      // Only the blanked template the unit suite renders has no zone; the
-      // real one always does.
       if (accepted.length > 0) this.onFilesSelected(accepted);
       return;
     }
-    // The zone lists them as a pick's, so its next add, remove or reorder
-    // emits them with the rest, and names the refused in its own banner.
-    // The selection is then written from its whole list, which keeps a
-    // file picked while the stash was read.
     if (zone.adopt(accepted, refused).length > 0) this.onFilesSelected(zone.selectedFiles());
-    // A run that settled on a card of its own (an error, photos queued for
-    // later, nothing found) leaves the stepper past the upload step. The
-    // share is on the zone, so the stepper goes back to it: the file or the
-    // refusal is on screen, and no card's Done leaves over a share nobody
-    // saw. The guard above keeps the upload step editable.
     if (this.stepper && this.stepper.selectedIndex !== 0) this.stepper.selectedIndex = 0;
   }
 
   ngAfterViewInit(): void {
-    // If we have camera import result, populate the data and skip to review step
     if (this.fromCamera && this.cameraImportResult) {
-      // Use setTimeout to avoid ExpressionChangedAfterItHasBeenCheckedError
       setTimeout(() => {
         const result = this.cameraImportResult!;
 
-        // Populate the transactions
         this.extractedTransactions.set(result.transactions);
         this.duplicateChecks.set(result.duplicates);
-        // This door only ever carries receipts.
         this.receiptRowIds.set(new Set(result.transactions.map(t => t.id)));
 
-        // Auto-select non-duplicates
         const nonDuplicateIds = new Set(
           result.transactions
             .filter(t => !t.isDuplicate)
@@ -648,7 +601,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         this.selectedTransactionIds.set(nonDuplicateIds);
         this.refreshTagVocabulary(result.transactions);
 
-        // Skip to review step (index 2)
         if (this.stepper) {
           this.stepper.selectedIndex = 2;
         }
@@ -663,12 +615,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   onFilesSelected(files: File[]): void {
     this.selectedFiles.set(files);
     this.showPreviewsOf(files);
-    // Reset processing state
     this.extractedTransactions.set([]);
-    // The set names the batch's receipt rows, so it is written wherever the
-    // batch is — inert here, because the set is only ever read against the
-    // rows emptied on the line above, but a reader of this method should not
-    // have to go to processFiles to know that.
     this.receiptRowIds.set(new Set());
     this.processingError.set(null);
   }
@@ -698,8 +645,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private showPreviewsOf(files: readonly File[]): void {
     this.revokePreviews();
-    // A queue write that settles after the wizard is gone would mint tiles
-    // no ngOnDestroy is left to revoke.
     if (this.destroyRef.destroyed) return;
     this.imagePreviewUrls.set(
       files
@@ -720,9 +665,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * reads exactly them and stores nothing twice.
    */
   async processFiles(): Promise<void> {
-    // One run at a time: a second one during the queue write would queue the
-    // same photos again, and the drain would write each of them twice. Nor
-    // while a share is read onto the zone, which changes the selection.
     if (this.processingBusy() || this.shareDraining()) return;
     this.runInFlight.set(true);
     this.processingError.set(null);
@@ -731,11 +673,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.pagesTruncated.set(null);
     this.extractedTransactions.set([]);
     this.receiptRowIds.set(new Set());
-    // The checks go with the rows: each batch below appends its own, and
-    // without this a re-pick's would pile on the last batch's. The overrule
-    // set and the stamps go too — a re-check still in flight belongs to rows
-    // that are gone, and neither its answer nor an overrule kept from them
-    // may reach the batch that replaces them.
     this.duplicateChecks.set([]);
     this.overruled.clear();
     this.recheckStamp.clear();
@@ -746,28 +683,14 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const imageFiles = files.filter(f => looksLikeImageFile(f));
     const nonImageFiles = files.filter(f => !looksLikeImageFile(f));
 
-    // Only receipts are receipt attempts. A statement screenshot runs
-    // through this same method and used to be counted as one; the handle is
-    // opened for the receipt kind alone, and it settles from the image
-    // batch's own result — never from the running row total, which a CSV
-    // in the same batch could have filled.
     const receiptAttempt = imageFiles.length >= 1 && this.imageKind() === 'receipt'
       ? this.receiptAttempts.begin('wizard', 'receipt_image', imageFiles)
       : null;
-    // Every result's warnings, read once after the last file: a notice the
-    // photos raised must not be lowered by a CSV beside them with nothing to
-    // say. Read in `finally`, so the rows that landed before a later file
-    // threw — still offered for review — keep the notices they came with.
     const warnings: ImportWarning[] = [];
 
     try {
       if (imageFiles.length >= 1) {
         try {
-          // Receipt and statement images need opposite treatment and look alike
-          // to a MIME check, so the user says which they have. Receipts go
-          // through the receiptId-aware pipeline, which merges the line items of
-          // one purchase; statements skip it, because their rows are unrelated
-          // charges that must stay apart.
           const result = this.imageKind() === 'statement'
             ? await this.importService.importFromStatementImages(imageFiles)
             : await this.importService.importFromMultipleImages(imageFiles);
@@ -791,38 +714,14 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
             }
           }
         } catch (error) {
-          // Caught here rather than around the batch: the queued sentinel is
-          // the one throw that leaves the rest worth running, and a CSV
-          // picked alongside the photos needs no reader at all — skipping it
-          // would drop rows nothing else announces. A write that stored only
-          // part of the capture is caught beside it because the pages it did
-          // get through are stored just as firmly. A write that kept nothing
-          // is not: the photos stay in the picker, where a second Process is
-          // the way out and cannot store anything twice.
           const sentinel = error instanceof Error ? error.message : '';
           if (sentinel !== AI_QUEUED_OFFLINE && sentinel !== AI_QUEUE_WRITE_PARTIAL) {
             throw error;
           }
           receiptAttempt?.failed(error);
-          // Out of the picker, so neither Back nor a second Process can store
-          // them again: the queue keys nothing on a photo's content, and two
-          // rows for one capture become two transactions when the drain runs.
-          // Out of the dropzone's list too: it keeps one of its own and emits
-          // the whole of it on its next change, which would hand the stored
-          // photos straight back to this selection. Both drop the batch the
-          // queue was handed, not the photos picked now: one added while the
-          // write ran was never stored, and taking it would lose it unseen.
           this.selectedFiles.update(list => list.filter(f => !imageFiles.includes(f)));
           this.dropzone()?.forget(imageFiles);
-          // The tiles follow what is still selected, so a photo added
-          // mid-run keeps its own.
           this.showPreviewsOf(this.selectedFiles());
-          // Still a failure, so it goes to the error card; how many pages
-          // were kept is not reported, which is why no count is set here and
-          // the card's own wording is what says some were. Raised before the
-          // files that need no reader are read, which deliberately abandons
-          // them: they are still selected and the photos are not, so a second
-          // Process reads exactly them and can store nothing twice.
           if (sentinel === AI_QUEUE_WRITE_PARTIAL) {
             throw error;
           }
@@ -830,7 +729,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       }
 
-      // Process non-image files individually
       for (const file of nonImageFiles) {
         const result: ImportResult = await this.importService.importFromFile(file);
         warnings.push(...result.warnings);
@@ -843,9 +741,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         });
       }
 
-      // Every file's rows are in one array now, which is the only point a
-      // duplicate spanning two files can be seen. Per-file checks compare
-      // against stored history and are blind to each other.
       const batchDuplicates = this.duplicateService.findWithinBatchDuplicates(
         this.extractedTransactions(),
         this.duplicateChecks()
@@ -862,7 +757,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         );
       }
 
-      // Auto-select non-duplicates
       const nonDuplicateIds = new Set(
         this.extractedTransactions()
           .filter(t => !t.isDuplicate)
@@ -876,8 +770,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.processingErrorKey.set(parsed.messageKey ?? null);
       this.processingErrorType.set(parsed.type);
       this.processingErrorRetryable.set(parsed.retryable);
-      // A throw from the image batch settles the handle here; a throw from a
-      // later file finds it already settled and this is a no-op.
       receiptAttempt?.failed(error);
     } finally {
       this.runInFlight.set(false);
@@ -983,9 +875,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.extractedTransactions.set(transactions);
     if (overrules.size > 0) {
       for (const id of overrules) this.overruled.add(id);
-      // The check entry follows the row: a re-check folds the standing
-      // entries in with the fresh ones, and a stale "duplicate" here would
-      // put the flag straight back.
       this.duplicateChecks.update(checks => checks.map(c =>
         overrules.has(c.transactionId)
           ? { transactionId: c.transactionId, isDuplicate: false, matchType: 'none' as const, confidence: 0 }
@@ -1200,13 +1089,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     try {
       const batch = this.batchDescriptor();
-      // The seal keeps the list unchanged during the write: every step is
-      // [editable]="!isImporting()", and the CDK stepper refuses a move back
-      // onto a step that is not editable, so the review UI cannot be reached
-      // and edited while the write is in flight — `extractedTransactions()`
-      // read after the await is still the set that was submitted.
-      // The receipt attempt's provenance rides the record for image batches;
-      // a CSV-only batch has none, and an absent slot means nobody looked.
       const diagnostics = this.fromCamera
         ? this.cameraImportResult?.diagnostics ?? null
         : this.imageDiagnostics;
@@ -1225,28 +1107,13 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       );
       this.recordReached = true;
 
-      // A batch holding a receipt reports how many of the types its readers
-      // flagged landed and how many the reviewer flipped, as the record read
-      // back counted them. Sent before the round's outcome is sorted, so a
-      // partial round reports too, and in a try of its own, so a throw here
-      // can never relabel rows that landed as a failed import. A statement
-      // screenshot is an image and not a receipt, so the kind decides.
       if (this.processedBatches.some(b => b.fileType === 'receipt_image')) {
         try {
           this.analytics.trackReceiptConfirm(buildReceiptConfirmPayload(door, diagnostics, result));
         } catch {
-          // Usage statistics are never a precondition: the rows have landed.
         }
       }
 
-      // Rows that saved without their photos. Said as sentences of their own
-      // rather than folded into a failure count, because "partial" here would
-      // invite re-importing rows that already landed; and the two reasons stay
-      // apart because the next step differs — the image quota is a plan
-      // limit, a failed upload a file to re-attach from the transaction
-      // (#334). They ride the round's one notice below, whichever it is: a
-      // snackbar replaces the one before it, so a notice of their own would
-      // leave either them or the round's outcome unread.
       const photoSentences = [
         result.receiptsSkipped
           ? this.t('import.importPhotosSkipped', { count: result.receiptsSkipped })
@@ -1257,27 +1124,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       ];
 
       if (result.errorCount > 0) {
-        // Some rows were rejected (a zero-amount summary line, a rules
-        // denial). Navigating away would destroy the only copy of them and
-        // report success, leaving the user's reconciliation silently short.
-        // Only the saved rows leave, so a second confirm cannot double-import
-        // them. A row the reviewer deselected was never submitted and is
-        // named in no record, so it stays as it was, unticked, for the
-        // reviewer to change their mind. A failed row comes back with its
-        // duplicate mark and its duplicate check cleared, because it is
-        // being offered for a second try — ticked on its first failure, but
-        // set aside, unticked, once a second failure shows the same
-        // resubmission is not going to work; re-selecting it from there is
-        // the reviewer's own choice, not something a third automatic attempt
-        // should assume (#430).
-        //
-        // The record names its failed rows by id, so matching `result.errors`
-        // back onto rows is a lookup, not a re-run of the service's own
-        // "selected" filter. Read the same way for the reason each names —
-        // the whole error, not just its message, since `importFailureKey`
-        // reads `code` first — since a batch can carry more than one error
-        // and matching by position would attribute the wrong one to the
-        // wrong row.
         const failureErrors = new Map(
           (result.errors ?? [])
             .filter((e): e is ImportError & { transactionId: string } => !!e.transactionId)
@@ -1302,11 +1148,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         this.keepOnlyRows(kept, failedIds);
 
-        // One notice for the round, since a snackbar replaces the one before
-        // it: the rows set aside this round — counted, not named, since each
-        // row's own reason renders on its card — and the photo sentences ride
-        // in the same notice as the round's count rather than a second one
-        // that would wipe it out.
         const partial = this.t('import.importPartial', {
           success: result.successCount,
           failed: result.errorCount,
@@ -1321,67 +1162,32 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         return;
       }
 
-      // Every selected row saved. A photo that did not come with its row is
-      // something to act on — not a failure of the import, and not a plain
-      // success either — so a round carrying a photo sentence is info-toned.
       const message = this.t('import.importComplete', { count: result.successCount });
       const photoMissing = photoSentences.some(sentence => !!sentence);
       this.raiseRoundNotice(photoMissing ? 'info' : 'success', [message, ...photoSentences]);
 
-      // Navigate back to transactions with showAll to see imported data.
       this.leaveForTransactions();
     } catch (error) {
       const notStarted = error instanceof Error && error.message === IMPORT_NOT_STARTED;
       if (!notStarted) this.recordReached = true;
       if (error instanceof Error && error.message === IMPORT_READBACK_FAILED) {
-        // The rows were saved; only the summary read-back failed. Presenting
-        // that as a failed import would invite a retry that duplicates the
-        // batch — say what happened and continue to the list. The full
-        // record, including any per-row errors, is on the Import History page.
         this.notifications.info(this.t('import.importSavedHistoryUnavailable'));
         this.leaveForTransactions();
         return;
       }
       if (notStarted) {
-        // Refused before the history record opened — signed out, or the
-        // record turned away — so nothing was written. The rows, the
-        // selection and the step stay exactly as they were: pressing Import
-        // again retries a write that never happened rather than repeating
-        // one that did, and a handed-over review goes back into the history
-        // entry, so a reload offers it again, unless an earlier round reached
-        // the record and may have landed some of its rows. The refusal itself
-        // rides on `cause`; the sentence says what the reader can act on, in
-        // their language.
         this.restoreHandedOverReview();
         this.raiseRoundNotice('error', [this.t('import.importFailed')]);
         return;
       }
-      // Anything else came after the record opened, where the rows may have
-      // landed: a refused completion, or a failure part-way through the
-      // write. Read the way Import History reads the same record, by the
-      // error's code and then its message, and never by the thrown text,
-      // which is a client sentence in English.
       const key = wholeImportFailureKey({
         message: error instanceof Error ? error.message : undefined,
         code: errorCode(error),
       });
       this.raiseRoundNotice('error', [this.t(key)]);
 
-      // The submitted rows are dropped before the wizard leaves, so even a
-      // navigation that never arrives offers no second Import over rows the
-      // write may already have taken: the service writes them with no id of
-      // their own, and a second confirm would land every one again. The seal
-      // above keeps the list unchanged during the write, so the selected
-      // rows are the ones submitted. A row the reviewer deselected was never
-      // submitted and stays as it was, the way the partial path keeps it.
       this.keepOnlyRows(this.extractedTransactions().filter(t => !t.selected));
 
-      // Import History holds the record, failed, with the reason it names.
-      // Not awaited, and a failed chunk load swallowed here: left to the
-      // global handler it would replace the notice above with a generic one.
-      // A wizard destroyed while the write was in flight has nowhere to
-      // leave from, and navigating from it would pull a reader who has
-      // already moved on to another page away from it.
       if (!this.destroyRef.destroyed) {
         this.router.navigate(['/import/history'], { replaceUrl: true }).catch(() => undefined);
       }
@@ -1422,7 +1228,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       history.replaceState(rest, '');
     } catch {
-      // The handoff stays; see above.
     }
   }
 
@@ -1442,7 +1247,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       history.replaceState({ ...(history.state ?? {}), importResult: this.cameraImportResult }, '');
     } catch {
-      // The entry stays consumed; see above.
     }
   }
 
@@ -1573,7 +1377,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   retryProcessing(): void {
-    // Cleared while no run can start, the card would claim nothing was found.
     if (this.processingBusy() || this.shareDraining()) return;
     this.processingError.set(null);
     this.queuedOfflineCount.set(0);
@@ -1588,8 +1391,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * offers it for a key that was refused or has run out of quota.
    */
   goToSettings(): void {
-    // /profile was never a registered route, so this silently landed on the
-    // dashboard via the catch-all. The API keys live on the AI screen.
     this.router.navigate(['/ai']);
   }
 }

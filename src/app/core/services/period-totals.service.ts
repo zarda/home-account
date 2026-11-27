@@ -28,11 +28,11 @@ type PageCursor = QueryDocumentSnapshot<DocumentData>;
  * `AUTO_SWEEP_LIMIT`, swept to its exact figure only once asked for.
  */
 export type PeriodTotalsStatus =
-  | { kind: 'idle' } // before the first reset — render nothing
-  | { kind: 'computing' } // count or sweep in flight — placeholder, never a zero
-  | { kind: 'ready' } // sweep complete; totals() is exact
-  | { kind: 'unavailable' } // count or sweep failed after retries
-  | { kind: 'over-cap'; serverCount: number }; // exact figure exists but must be asked for
+  | { kind: 'idle' }
+  | { kind: 'computing' }
+  | { kind: 'ready' }
+  | { kind: 'unavailable' }
+  | { kind: 'over-cap'; serverCount: number };
 
 /**
  * Exact money totals for the transactions page's active filter set.
@@ -146,8 +146,6 @@ export class PeriodTotalsService {
     this.filters.set(filters);
     this.manualSweepArmed = false;
     const whereKey = this.whereKeyOf();
-    // Only client-side filters moved: the swept rows (or the sweep already
-    // in flight) stay valid; the fold recomputes on its own. Zero reads.
     if (whereKey === this.sweptWhereKey && this.sweptRows() !== null) return;
     if (whereKey === this.inFlightWhereKey && this.status().kind === 'computing') return;
     await this.recompute(++this.generation, whereKey, true);
@@ -192,9 +190,6 @@ export class PeriodTotalsService {
 
     let count: number;
     try {
-      // Our own count, not the window's totalCount(): that signal is stale
-      // between a reset and its aggregation resolving, and its null means
-      // the count FAILED, not zero.
       count = await this.firestoreService.countDocuments(this.userTransactionsPath, {
         where: buildTransactionWhere(this.filters())
       });
@@ -208,7 +203,6 @@ export class PeriodTotalsService {
     if (gen !== this.generation) return;
 
     if (count === 0) {
-      // Genuinely empty set: zero is the exact answer, no reads needed.
       this.sweptRows.set([]);
       this.sweptWhereKey = whereKey;
       this.inFlightWhereKey = null;
@@ -227,8 +221,6 @@ export class PeriodTotalsService {
 
   private async sweep(gen: number, whereKey: string): Promise<void> {
     try {
-      // getExchangeRate answers 1 for any pair before the table loads; no
-      // row is folded until rates have settled.
       await this.currencyService.ensureRatesLoaded();
       if (gen !== this.generation) return;
 
@@ -252,9 +244,6 @@ export class PeriodTotalsService {
   }
 
   private async fetchPage(cursor: PageCursor | undefined, gen: number): Promise<PageResult<Transaction>> {
-    // Sort direction is fixed: sums are order-independent, and a constant
-    // descending order keeps the sweep on the same composite indexes the
-    // list already requires, whichever way the list is sorted.
     const options: PageQueryOptions = {
       where: buildTransactionWhere(this.filters()),
       orderBy: [{ field: 'date', direction: 'desc' }],
@@ -269,8 +258,6 @@ export class PeriodTotalsService {
         return await this.firestoreService.getPage<Transaction>(this.userTransactionsPath, options);
       } catch (error) {
         lastError = error;
-        // A missing composite index is a deploy defect, not a transient
-        // fault: every retry returns the same failed-precondition.
         if ((error as { code?: string }).code === 'failed-precondition') break;
         if (attempt < MAX_FETCH_ATTEMPTS - 1) {
           await this.delay(this.retryBaseDelayMs * 2 ** attempt);

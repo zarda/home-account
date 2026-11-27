@@ -6,11 +6,8 @@
 
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <mat-dialog-content class="dialog-content">
-      <!-- Attach receipts. Available when editing too; queued images append
-           after the stored ones — replacing is remove-then-attach. -->
       @if (isAiAvailable()) {
         <div class="receipt-scanner-section">
-          <!-- Hidden file input -->
           <input
             type="file"
             #receiptInput
@@ -21,7 +18,6 @@
             class="hidden-input"
           />
 
-          <!-- Queued receipts -->
           @if (pendingReceipts().length > 0) {
             <div class="receipt-strip">
               @for (pending of pendingReceipts(); track pending; let i = $index) {
@@ -60,7 +56,6 @@
               }
             </div>
           } @else {
-            <!-- Scan Receipt Button -->
             <button
               mat-stroked-button
               type="button"
@@ -71,7 +66,6 @@
               <mat-icon>photo_camera</mat-icon>
               <span>{{ 'ai.scanReceipt' | translate }}</span>
             </button>
-            <!-- Long receipt: hands off to the multi-photo capture dialog -->
             <button
               mat-button
               type="button"
@@ -86,9 +80,6 @@
         </div>
       }
 
-      <!-- Stored receipts (edit mode): one tile per image, each with its own
-           housekeeping actions. Queued additions render above, so the user
-           sees stored and incoming images side by side. -->
       @if (data.mode === 'edit' && storedReceipts().length > 0) {
         <div class="receipt-scanner-section">
           <div class="receipt-strip">
@@ -139,9 +130,6 @@
         </div>
       }
 
-      <!-- Type Toggle. A doubted type swaps the checked segment's trend icon
-           for the flag, so the group keeps its place and width; the
-           segment's name carries the flag's sentence. -->
       <div class="type-toggle-container">
         <mat-button-toggle-group
           formControlName="type"
@@ -185,7 +173,6 @@
         </mat-button-toggle-group>
       </div>
 
-      <!-- Amount Section -->
       <div class="amount-section">
         <div class="amount-row">
           <mat-form-field appearance="outline" class="amount-field">
@@ -222,14 +209,11 @@
           </mat-form-field>
         </div>
 
-        <!-- Reading a part costs no query: the row carries the group id, and
-             nothing here counts its siblings. -->
         @if (data.transaction?.splitGroupId) {
           <p class="split-part-notice">{{ 'transactions.splitPartNotice' | translate }}</p>
         }
       </div>
 
-      <!-- Category -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.category' | translate }}</mat-label>
         <mat-select formControlName="categoryId">
@@ -253,9 +237,6 @@
         }
       </mat-form-field>
 
-      <!-- Split across categories. A goal link is a whole-purchase notion, so
-           the two exclude each other: a linked row is never offered the split,
-           and adding a part hides the goal field below. -->
       @if (!goalIdSignal() && !data.transaction?.goalId) {
         <app-split-parts
           [categories]="filteredCategories()"
@@ -270,7 +251,6 @@
         }
       }
 
-      <!-- Description -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.description' | translate }}</mat-label>
         <input matInput formControlName="description" [placeholder]="'transactions.descriptionPlaceholder' | translate">
@@ -279,12 +259,8 @@
         }
       </mat-form-field>
 
-      <!-- Currency offered by the ladder when the receipt was silent -->
       @if (suggestedCurrency(); as suggestion) {
         <div class="ai-suggestion-container">
-          <!-- A real button, not a mat-chip: the static display chip sets no
-               tabindex and holds no focusable action. Its own text says what
-               accepting does and why, so it needs no aria-label. -->
           <button type="button" class="suggestion-chip" (click)="acceptCurrencySuggestion()">
             <mat-icon class="ai-icon">public</mat-icon>
             <span class="suggestion-text">
@@ -304,21 +280,14 @@
         </div>
       }
 
-      <!-- AI Category Suggestion -->
       @if (isAiAvailable() && (suggestedCategory() || isSuggesting()) && !form.get('categoryId')?.value) {
         <div class="ai-suggestion-container">
           @if (isSuggesting()) {
-            <!-- Progress, not a control: a disabled button would be a focus
-                 stop that does nothing, while role=status announces it. -->
             <div class="suggestion-chip loading" role="status">
-              <!-- The role=status text beside it already announces the state. -->
               <mat-spinner diameter="16" aria-hidden="true"></mat-spinner>
               <span>{{ 'ai.suggesting' | translate }}</span>
             </div>
           } @else if (suggestedCategory(); as category) {
-            <!-- The visible label is only the category name, so this one needs
-                 an accessible name saying what pressing it does. It contains
-                 the visible text, which WCAG 2.5.3 requires. -->
             <button
               type="button"
               class="suggestion-chip"
@@ -333,7 +302,6 @@
         </div>
       }
 
-      <!-- Date -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.date' | translate }}</mat-label>
         <input matInput [matDatepicker]="picker" formControlName="date">
@@ -364,7 +332,6 @@
         }
       </mat-form-field>
 
-      <!-- Period (Optional) -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.budgetPeriod' | translate }}</mat-label>
         <mat-select formControlName="period" canSelectNullableOptions>
@@ -375,8 +342,6 @@
         </mat-select>
       </mat-form-field>
 
-      <!-- Goal (Optional) — hidden when there is nothing to link to, and
-           while the purchase is being split (one goal, N counter moves). -->
       @if (goalOptions().length > 0 && !splitParts().length) {
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>{{ 'transactions.goal' | translate }}</mat-label>
@@ -390,10 +355,6 @@
         </mat-form-field>
       }
 
-      <!-- Shared with (Optional) — only for an account in a household. A new
-           row is written with its shares; an edit's are applied once the
-           edit is saved (offline, once it is queued), and a split's parts
-           share whatever the purchase does. -->
       @if (shareTargets().length > 0) {
         <div class="share-field">
           <span class="share-label" aria-hidden="true">{{ 'transactions.share.label' | translate }}</span>
@@ -418,10 +379,6 @@
         </div>
       }
 
-      <!-- Tags (Optional). The hint is the short one the filter panel reads: an
-           input's one line cannot wrap, and a phone's dialog leaves the field less
-           room than a full sentence takes in ja (docs/ui-overflow.md, "a shorter
-           word, not a smaller one"). -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.tags' | translate }}</mat-label>
         <mat-chip-grid #tagGrid [attr.aria-label]="'transactions.tags' | translate">
@@ -446,7 +403,6 @@
         </mat-chip-grid>
       </mat-form-field>
 
-      <!-- Location (Optional): a place name, with optional device coordinates -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.location' | translate }}</mat-label>
         <input
@@ -476,7 +432,6 @@
             [attr.aria-label]="'transactions.useMyLocation' | translate"
           >
             @if (isLocating()) {
-              <!-- The button's own aria-label above already names it. -->
               <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
             } @else {
               <mat-icon>my_location</mat-icon>
@@ -503,7 +458,6 @@
         </div>
       }
 
-      <!-- Note (Optional) -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'transactions.noteOptional' | translate }}</mat-label>
         <textarea matInput formControlName="note" cdkTextareaAutosize cdkAutosizeMinRows="2" cdkAutosizeMaxRows="12" [placeholder]="'transactions.notePlaceholder' | translate"></textarea>
@@ -525,9 +479,6 @@
         class="submit-button"
       >
         @if (isSubmitting()) {
-          <!-- The visible label is replaced while submitting, so the busy
-               state reuses whichever idle key this mode already shows as
-               the button's name instead of leaving it nameless. -->
           <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
         } @else {
           <ng-container>

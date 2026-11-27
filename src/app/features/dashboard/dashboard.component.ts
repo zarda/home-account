@@ -441,25 +441,11 @@ export class DashboardComponent implements OnInit {
   });
 
   constructor() {
-    // Loading state is owned by the getByDateRange subscription callbacks in
-    // loadData(): the first snapshot (or error) of the published window is
-    // the real "first paint" moment. The effect that used to live here fired
-    // at construction — TransactionService.isLoading only tracks CRUD writes
-    // and `length >= 0` is always true — so it cleared the spinner before any
-    // data existed, and any foreign write to the shared signal re-ran it.
-
-    // Keep the anomaly-baseline window in sync with the selected period, the
-    // RAG tier and whether insights is even on the page (#87: a hidden card
-    // composes nothing), so a mid-session change refetches or drops the
-    // right thing (the ai-summary cache key includes the tier, so insights
-    // regenerate immediately and must not ground on a stale window).
     effect(() => {
       this.currentPeriod();
       const months = this.baselineWindowMonths();
       const insightsShown = this.insightsShown();
       if (months === 0 || !insightsShown) {
-        // A tier downgrade or a hidden card must also release the in-flight
-        // baseline listener, not just blank the data it fed.
         this.baselineSub?.unsubscribe();
         this.historicalExpenses.set(null);
         return;
@@ -467,9 +453,6 @@ export class DashboardComponent implements OnInit {
       untracked(() => this.loadHistoricalBaseline(months));
     });
 
-    // The same rule for the two streams that follow no period: each is
-    // opened once while something reads it, and closed, with the data it fed,
-    // when nothing does. A period change touches neither.
     effect(() => {
       if (!this.recentWanted()) {
         this.recentSub?.unsubscribe();
@@ -491,20 +474,6 @@ export class DashboardComponent implements OnInit {
       untracked(() => this.loadUpcomingSchedule());
     });
 
-    // Hands the widget the figures this page already holds, each time it
-    // repaints for this month — the dashboard is the landing route, so this
-    // is every app open and every live change. Keyed on the paint counter,
-    // not publishedPeriodOption — see its declaration above for why. Also
-    // keyed on the base currency, which formats the figures, and on the
-    // catalog version, which words the labels: neither moves a paint, so a new
-    // currency or language would otherwise reach the widget only with the next
-    // unrelated change. The totals stay untracked, so a write to the shared
-    // transactions signal still cannot pass for a paint. And keyed on the
-    // layout the page renders, held while a change saves, so a card the
-    // account hides leaves the widget when it leaves the page; a reorder
-    // republishes an equal payload, which the service's dedupe skips. The
-    // figures go with the month they were summed over, so what a page left
-    // open past the month's end republishes reaches the widget as stale.
     effect(() => {
       const paints = this.thisMonthPaints();
       const baseCurrency = this.baseCurrency();
@@ -534,47 +503,24 @@ export class DashboardComponent implements OnInit {
    * landing route, so history builds up even for an account that never opens Reports.
    */
   ngOnInit(): void {
-    // Load budgets once; the derived budgetAlerts signal feeds the inline
-    // alert banner declaratively. Deliberately outside loadData():
-    // getBudgets is an infinite live stream, so period changes must not
-    // stack extra subscriptions, and takeUntilDestroyed stops destroyed
-    // dashboard instances from reacting to later budget writes made
-    // elsewhere in the app. Not gated on the budgets card: the banner, which
-    // cannot be hidden, the recap's alerts, insights and the reminder sweep
-    // all read the list, and the widget does while the card is shown.
     this.budgetService.getBudgets()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: listenerStopped('Dashboard', 'budgets') });
 
-    // Goals feed the AI summary prompt; same live-stream reasoning as budgets.
     this.goalService.getGoals()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
 
-    // Categories are period-independent, so like budgets they are subscribed
-    // once here rather than re-subscribed on every period change in loadData().
     this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
 
     this.loadData();
     this.loadPickerFloor();
-    // Post recurring occurrences that came due since the app was last open.
-    // Deliberately outside loadData(): period toggles must not re-run it.
-    // The live subscriptions above surface newly posted docs automatically.
     this.recurringService.catchUpRecurringTransactions().catch(() => undefined);
 
-    // Write insight snapshots for any month that closed while the app was shut.
-    // Also outside loadData() for the same reason, and hooked here rather than in
-    // an app initializer because onAuthStateChanged resolves asynchronously — at
-    // bootstrap there is no uid yet to build a path from. The dashboard is the
-    // landing route, so history accumulates even for a user who never opens
-    // Reports. The service shares one in-flight run, so the insights tab calling
-    // it too is free.
     this.insightSnapshots.generateClosedMonths().catch(() => undefined);
 
-    // Every emission, not the snapshot: a second reminder tapped while the
-    // page is open changes only the query.
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => this.followLink(params));
@@ -592,7 +538,6 @@ export class DashboardComponent implements OnInit {
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
-      // Offline or refused: no floor, rather than one read from a partial cache.
       () => undefined,
     );
   }
@@ -601,7 +546,6 @@ export class DashboardComponent implements OnInit {
     this.isLoading.set(true);
     const { start, end } = this.getPeriodDates();
 
-    // Load transactions for the period
     this.periodSub?.unsubscribe();
     this.periodSub = this.transactionService.getByDateRange(start, end)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -609,12 +553,7 @@ export class DashboardComponent implements OnInit {
         next: () => {
           this.isLoading.set(false);
           this.hasLoadedOnce.set(true);
-          // Published with the rows, in the same synchronous emission that
-          // getByDateRange's tap writes the shared signal in, so the AI summary
-          // sees a matching pair and runs once per period change.
           this.publishedPeriodOption.set(this.currentPeriod().option);
-          // Only a this-month paint feeds the widget; a switch to another
-          // period must not republish it with rows that belong elsewhere.
           if (this.currentPeriod().option === 'thisMonth') {
             this.thisMonthPaintStart = this.currentPeriod().start;
             this.thisMonthPaints.update(count => count + 1);
@@ -623,16 +562,9 @@ export class DashboardComponent implements OnInit {
         error: () => {
           this.isLoading.set(false);
           this.hasLoadedOnce.set(true);
-          // Deliberately not published: the previous period's rows are still on
-          // screen, so the summary should keep describing them.
         }
       });
 
-    // Load previous period data for AI comparison. (The trailing historical
-    // window for the anomaly baseline is loaded by the constructor effect,
-    // which also reacts to period changes via currentPeriod. Categories are
-    // period-independent and loaded once in ngOnInit; the recent rows and the
-    // upcoming window by their own constructor effects.)
     this.loadPreviousPeriodData();
   }
 
@@ -731,22 +663,13 @@ export class DashboardComponent implements OnInit {
       } catch {
         listed = false;
       }
-      // A link followed during the read is the one that counts: acting on
-      // this answer would take the user away from it or move focus off it.
       if (this.destroyRef.destroyed || link !== this.linksFollowed) return;
       if (listed) {
         this.billOnServer = ruleId;
         this.requestedBill = ruleId;
-        // Caught up during the read: ask the card now.
         if (this.upcomingOccurrences().some(occurrence => occurrence.recurringId === ruleId)) {
           this.bindRequestedBill();
         } else if (this.upcomingWanted()) {
-          // The listener walks the fortnight from the day it last emitted, and
-          // it emits only when a rule changes, so a page open since an earlier
-          // day can wait on it forever. A new listener walks from today, over
-          // the cache the read has just refreshed, and its first emission asks
-          // the card. A closed one is left closed: the effect re-opens it with
-          // the card, and the rule is asked of that one.
           this.loadUpcomingSchedule();
         }
         return;
@@ -795,9 +718,6 @@ export class DashboardComponent implements OnInit {
    * to compare against, so that listener cannot keep writing the figures this call clears.
    */
   private loadPreviousPeriodData(): void {
-    // Superseded even on the no-comparison branch: a custom range has no
-    // previous period, and the old period's listener must not keep feeding
-    // the comparison it replaced.
     this.prevPeriodSub?.unsubscribe();
 
     const prevDates = this.getPreviousPeriodDates();
@@ -807,8 +727,6 @@ export class DashboardComponent implements OnInit {
       return;
     }
 
-    // Use getPeriodCategoryTotals which doesn't update the main transactions
-    // signal; the per-category breakdown feeds the RAG grounding for insights
     let answered = false;
     this.prevPeriodSub = this.transactionService.getPeriodCategoryTotals(prevDates.start, prevDates.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -829,8 +747,6 @@ export class DashboardComponent implements OnInit {
   private loadHistoricalBaseline(months: number): void {
     const { start, end } = this.getBaselineWindowDates(months);
 
-    // Non-mutating query so the current-period transactions signal is untouched;
-    // the trailing window only feeds the RAG anomaly baseline for insights.
     this.baselineSub?.unsubscribe();
     let answered = false;
     this.baselineSub = this.transactionService.getExpensesInRange(start, end)

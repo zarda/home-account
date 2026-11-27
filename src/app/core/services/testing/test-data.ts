@@ -10,10 +10,6 @@ import {
   RecurringTransaction
 } from '../../../models';
 
-/**
- * Factory functions for creating test data
- */
-
 /** Counter for generating unique IDs */
 let idCounter = 0;
 
@@ -210,14 +206,12 @@ export function createMixedTransactions(): Transaction[] {
  */
 export function createCategoryHierarchy(): Category[] {
   return [
-    // Parent category
     createCategory({
       id: 'food',
       name: 'Food & Drinks',
       type: 'expense',
       order: 0
     }),
-    // Child categories
     createCategory({
       id: 'food_restaurants',
       name: 'Restaurants',
@@ -232,14 +226,12 @@ export function createCategoryHierarchy(): Category[] {
       parentId: 'food',
       order: 2
     }),
-    // Income parent
     createCategory({
       id: 'employment',
       name: 'Employment',
       type: 'income',
       order: 10
     }),
-    // Income child
     createCategory({
       id: 'employment_salary',
       name: 'Salary',
@@ -247,7 +239,6 @@ export function createCategoryHierarchy(): Category[] {
       parentId: 'employment',
       order: 11
     }),
-    // Both type category
     createCategory({
       id: 'other',
       name: 'Other',

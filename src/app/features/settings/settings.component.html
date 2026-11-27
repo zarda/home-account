@@ -1,7 +1,6 @@
 <div class="settings-container">
   <app-page-header titleKey="settings.title" subtitleKey="settings.subtitle" class="header-section" />
 
-  <!-- User Card -->
   <div class="user-card">
     @if (userPhoto() && !avatarFailed()) {
       <img
@@ -25,9 +24,7 @@
     </button>
   </div>
 
-  <!-- Settings Sections -->
   <mat-accordion class="settings-accordion" multi>
-    <!-- Profile & Preferences -->
     <mat-expansion-panel [expanded]="preferencesExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
@@ -41,7 +38,6 @@
       <app-profile-settings />
     </mat-expansion-panel>
 
-    <!-- Dashboard Layout -->
     <mat-expansion-panel [expanded]="dashboardExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
@@ -55,7 +51,6 @@
       <app-dashboard-layout-settings />
     </mat-expansion-panel>
 
-    <!-- AI Settings Link Card -->
     <a class="settings-link-card" routerLink="/ai">
       <div class="link-card-icon ai-icon">
         <mat-icon>psychology</mat-icon>
@@ -67,7 +62,6 @@
       <mat-icon class="link-card-arrow">chevron_right</mat-icon>
     </a>
 
-    <!-- Category Manager -->
     <mat-expansion-panel [expanded]="categoriesExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
@@ -81,7 +75,6 @@
       <app-category-manager />
     </mat-expansion-panel>
 
-    <!-- Your Data Link Card -->
     <a class="settings-link-card" routerLink="/data">
       <div class="link-card-icon data-icon">
         <mat-icon>storage</mat-icon>
@@ -93,7 +86,6 @@
       <mat-icon class="link-card-arrow">chevron_right</mat-icon>
     </a>
 
-    <!-- Household Link Card -->
     <a class="settings-link-card" routerLink="/household">
       <div class="link-card-icon household-icon">
         <mat-icon>groups</mat-icon>

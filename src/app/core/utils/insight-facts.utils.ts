@@ -106,8 +106,6 @@ function revisionMillis(transaction: Transaction): number {
   if (updatedDate instanceof Date && !Number.isNaN(updatedDate.getTime())) {
     return updatedDate.getTime();
   }
-  // Rows written before updatedAt was stamped fall back to the transaction date,
-  // then to zero, so a legacy row still contributes a stable value.
   return dateOf(transaction).getTime();
 }
 

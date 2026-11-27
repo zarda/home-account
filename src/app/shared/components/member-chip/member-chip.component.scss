@@ -1,4 +1,3 @@
-// Sized in em throughout: the chip follows the text it sits in.
 :host {
   display: inline-flex;
   align-items: center;
@@ -15,7 +14,6 @@
   inline-size: 1.5em;
   block-size: 1.5em;
   border-radius: 50%;
-  // Crops the square picture to the circle.
   overflow: hidden;
   background: var(--color-primary-light);
   color: var(--color-primary-text);
@@ -41,8 +39,6 @@
   line-height: 1;
 }
 
-// A name may be up to 100 characters and one long word: it wraps rather than
-// being cut.
 .member-name {
   min-width: 0;
   overflow-wrap: anywhere;

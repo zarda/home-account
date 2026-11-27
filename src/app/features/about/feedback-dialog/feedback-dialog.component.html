@@ -47,7 +47,6 @@
     [disabled]="!message.trim() || isSubmitting()"
   >
     @if (isSubmitting()) {
-      <!-- The visible label beside it already announces the state. -->
       <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
       {{ 'about.feedback.sending' | translate }}
     } @else {

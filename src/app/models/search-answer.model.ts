@@ -47,11 +47,11 @@ export interface SerializableSearchScope extends SerializableFilters {
  * reproduces the window it was interpreted over.
  */
 interface SearchRecordBase {
-  id: string; // Firestore doc id, injected on read — not a stored field
+  id: string;
   userId: string;
   schemaVersion: number;
   kind: SearchRecordKind;
-  query: string; // the question as typed, trimmed
+  query: string;
   scope: SerializableSearchScope;
   /**
    * Kept out of the prune, and sorted above the rest.
@@ -67,7 +67,7 @@ interface SearchRecordBase {
    * a filter it is simply when it was interpreted, and nothing rewrites it.
    */
   computedAt: Timestamp;
-  lastUsedAt: Timestamp; // recency for ordering, dedupe touch and prune order
+  lastUsedAt: Timestamp;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -82,13 +82,13 @@ interface SearchRecordBase {
 export interface SearchAnswerRecord extends SearchRecordBase {
   kind: 'aggregate';
   operation: AggregateOperation;
-  limit: number; // 1..10, clamped at interpretation time
-  baseCurrency: string; // the currency every stored number was computed in
+  limit: number;
+  baseCurrency: string;
   value: number;
-  currency?: string; // money operations only; count has no currency
+  currency?: string;
   transactionCount: number;
-  extremeTransactionId?: string; // max/min only
-  groups?: { categoryId: string; total: number }[]; // topCategories, largest first
+  extremeTransactionId?: string;
+  groups?: { categoryId: string; total: number }[];
 }
 
 /**

@@ -7,14 +7,6 @@ import {
 } from '../../models';
 import { compareIds, percentDelta, roundMoney } from './transaction-aggregation.utils';
 
-/**
- * Reading, comparing and staleness-checking stored insight snapshots.
- *
- * Pure functions so the reason matrix and the month-over-month comparison are
- * testable without Firestore, and so the same logic serves both the timeline and
- * the narrative diff.
- */
-
 /** What the current month's data looks like right now, for comparison. */
 export interface CurrentSnapshotInputs {
   tx: string;
@@ -84,7 +76,6 @@ export function compareSnapshotFingerprint(
     reasons.push('timeZoneChanged');
   }
 
-  // Only the user's own data moving counts as stale; a code change does not.
   const dataChanged: SnapshotStalenessReason[] = [
     'transactionsChanged', 'baseCurrencyChanged', 'timeZoneChanged',
   ];
@@ -171,8 +162,6 @@ export function compareSnapshots(
         current,
         change: roundMoney(current - previous),
         changeRatio,
-        // Reported rather than dropped, so "subscriptions unchanged" can be
-        // said out loud instead of being an absence the user has to notice.
         unchanged: changeRatio !== null
           && Math.abs(changeRatio) < settings.unchangedThreshold,
       };

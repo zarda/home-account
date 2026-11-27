@@ -51,8 +51,6 @@ export class RagContextService {
       return '';
     }
 
-    // Snapshot-preferring conversion: deterministic even before live
-    // exchange rates finish loading.
     const toBase = (t: Transaction) => this.currencyService.amountInBase(t, baseCurrency);
     const amount = (value: number) => this.currencyService.formatAmount(value, baseCurrency);
     const sections: string[] = [];
@@ -63,8 +61,6 @@ export class RagContextService {
     }
 
     if (config.anomalies > 0) {
-      // Prefer a longer historical baseline when supplied; otherwise fall back
-      // to the current period's expenses.
       const baselineExpenses = opts.historicalExpenses?.length
         ? opts.historicalExpenses.filter(t => t.type === 'expense')
         : expenses;
@@ -113,8 +109,6 @@ export class RagContextService {
 
     const sections: string[] = [];
 
-    // Most-repeated merchant → the category this user files it under. Ties go
-    // to the most recent decision, since a re-categorization is a correction.
     const byMerchant = new Map<string, { description: string; categoryId: string; count: number }>();
     for (const t of transactions) {
       const key = normalizeMerchantKey(t.description);

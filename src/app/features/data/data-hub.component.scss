@@ -4,15 +4,12 @@
   margin: 0 auto;
 }
 
-// Why a row shows a dash: one line over the list, read as the description of
-// each row it explains.
 .count-note {
   margin: 12px 0;
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
-// Named as a container so a row can answer the list's own width.
 .kind-list {
   container: kind-list / inline-size;
   list-style: none;
@@ -62,12 +59,9 @@
   background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 
   mat-icon {
-    // Box tracks the glyph, so the icon stays centred whatever the scale.
     font-size: var(--text-2xl);
     width: 1em;
     height: 1em;
-    // The text step: --color-primary on its own tint fell to 2.68:1 in dark
-    // once the row's hover surface lightened what is under it.
     color: var(--color-primary-text);
   }
 }
@@ -80,8 +74,6 @@
   min-width: 0;
 }
 
-// A word wider than its line breaks rather than running out of the row
-// (docs/ui-overflow.md G3); words that fit are never broken.
 .kind-label {
   font-size: var(--text-base);
   font-weight: 600;
@@ -102,8 +94,6 @@
   color: var(--text-primary);
   flex-shrink: 0;
 
-  // The count is the last thing to land, so reserve its place from the start
-  // and the rows do not jostle as each one resolves.
   min-width: 3ch;
   text-align: right;
 
@@ -124,13 +114,6 @@
   flex-shrink: 0;
 }
 
-/* A phone's row cannot hold the icon, the label, the count and the chevron
-   side by side and leave the description more than a word or two a line:
-   at 320px it had 51px. Below 480px the label and the description take the
-   row's middle whole, the count comes under them, and the icon and the
-   chevron stand beside all three. The order is the DOM's, so the row reads as
-   it is spoken. The threshold is in px because a rem one would grow with the
-   very font size it answers. */
 @container kind-list (max-width: 480px) {
   .kind-link {
     display: grid;

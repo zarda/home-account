@@ -67,8 +67,6 @@ export class CategoryMemoryService {
       this.entries.set(stored);
       this.loadedForUser = userId;
     } catch (error) {
-      // Memory is an optimization. Failing to read it means asking the model,
-      // which is what the app did before this existed.
       console.warn('[CategoryMemory] Could not load remembered categories:', error);
       this.entries.set([]);
     }
@@ -110,8 +108,6 @@ export class CategoryMemoryService {
       count: existing && existing.categoryId === categoryId ? existing.count + 1 : 1,
     };
 
-    // Update the map first: the preview should reflect the correction even if
-    // the write is still in flight or the device is offline.
     this.entries.update(current => [
       ...current.filter(e => e.merchantKey !== key),
       entry,
@@ -189,9 +185,6 @@ export class CategoryMemoryService {
       count: entry.count,
     };
 
-    // The map is loaded once per user and never re-read, so a restore that
-    // only wrote would leave the settings screen showing the pre-restore
-    // memory until the next sign-in.
     this.entries.update(current => [
       ...current.filter(e => e.merchantKey !== stored.merchantKey),
       stored,

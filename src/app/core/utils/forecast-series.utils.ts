@@ -2,22 +2,6 @@ import { TransactionType } from '../../models';
 import { addDays, dayKey, startOfDay } from './transaction-date.utils';
 
 /**
- * The cash-flow forecast's chart data (ADR 0022, ADR 0054).
- *
- * The projection baselines at ZERO ON TODAY: the app has no account-balance
- * concept, so an absolute-balance line would be an invented number. What the
- * chart honestly knows is the direction and size of upcoming change, so the
- * projected series is the cumulative net of scheduled occurrences from
- * today, and the actual series is the period's cumulative net up to today
- * for context. The two meet at today's tick.
- *
- * The series is built one whole day at a time and then folded into
- * fixed-width buckets, so a period that opened years ago costs the same
- * number of points as this month's. Every tick spans the same number of
- * days, on both sides of today.
- */
-
-/**
  * Bucket widths in whole days, narrowest first.
  *
  * Fixed day counts, never calendar months: a month runs 28 to 31 days, so
@@ -131,9 +115,6 @@ export function buildForecastSeries(args: {
 }): ForecastSeries {
   const todayKey = dayKey(args.today);
 
-  // Net change per day, keyed by day. Occurrences on or before today are
-  // dropped: the catch-up engine materializes them as real transactions,
-  // and counting them here as well would double them at the seam.
   const projectedByDay = new Map<string, number>();
   for (const occurrence of args.occurrences) {
     const key = dayKey(occurrence.date);
@@ -150,8 +131,6 @@ export function buildForecastSeries(args: {
     actualByDay.set(key, (actualByDay.get(key) ?? 0) + signed);
   }
 
-  // Walk whole local calendar days with a date cursor — never raw
-  // millisecond adds, which drift across DST (issue #201's lesson).
   const start =
     args.periodStart.getTime() <= args.today.getTime() ? args.periodStart : args.today;
   const days: string[] = [];
@@ -191,9 +170,6 @@ export function buildForecastSeries(args: {
     cursor = addDays(cursor, 1);
   }
 
-  // Fold the daily walk down to a bounded number of fixed-width points. The
-  // walk itself stays whole-day and DST-safe above; everything below is
-  // selection over what it produced (ADR 0054).
   const lastIndex = days.length - 1;
   const bucketDays = chooseBucketDays(todayIndex, lastIndex);
   const folded = bucketIndices(todayIndex, lastIndex, bucketDays);

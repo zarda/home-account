@@ -74,7 +74,6 @@ export const lockGuard: CanActivateFn = () => {
       return false;
     }
     if (!appLock.isLocked()) {
-      // A remembered URL may carry a query; navigate() would escape it into the path.
       router.navigateByUrl(appLock.consumeRedirect());
       return false;
     }

@@ -41,8 +41,6 @@ export class CategoryService {
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.categories.set([]);
@@ -201,9 +199,7 @@ export class CategoryService {
         icon: data.icon,
         color: data.color,
         type: data.type,
-        // Only include optional fields if they have values (Firestore rejects undefined)
         ...(data.parentId ? { parentId: data.parentId } : {}),
-        // `typeof`, not `??`: position zero is a position.
         order: typeof options?.order === 'number' ? options.order : maxOrder + 1,
         isActive: options?.isActive ?? true,
         isDefault: false
@@ -251,9 +247,6 @@ export class CategoryService {
       try {
         await write;
       } catch (error) {
-        // Refused, the edit is rolled back in the cache after the first pass
-        // may have projected copies from it. A second pass, once the first
-        // is done, projects them from the category as it stands.
         void pass?.then(() => this.reprojectShared(id, data));
         throw error;
       }
@@ -283,7 +276,6 @@ export class CategoryService {
     return this.liveHouseholds(userId)
       .then(live => {
         if (live.length === 0) return;
-        // Marked as soon as the journal loads, whether or not the sharing code does.
         const marked = this.markFullPasses(userId, live);
         return Promise.all([marked, this.ledgerShare()])
           .then(([, ledger]) => ledger.reprojectCategory(categoryId));
@@ -422,16 +414,14 @@ export class CategoryService {
 
     const builtIns = defaultCategories();
 
-    // Check if user already has categories
     const existingCategories = await this.firestoreService.getCollection<Category>(
       this.userCategoriesPath
     );
 
     if (existingCategories.length > 0) {
-      return; // Already initialized
+      return;
     }
 
-    // Create default categories for user
     const createPromises = builtIns.map(category =>
       this.firestoreService.setDocument(
         `${this.userCategoriesPath}/${category.id}`,

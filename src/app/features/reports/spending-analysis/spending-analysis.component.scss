@@ -4,14 +4,12 @@
   gap: 24px;
 }
 
-// Summary Cards
 .summary-cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
-// Chart Card
 .chart-card {
   mat-card-header {
     margin-bottom: 16px;
@@ -65,7 +63,6 @@
   width: 100%;
 }
 
-// Categories Card
 .categories-card {
   mat-card-header {
     margin-bottom: 16px;

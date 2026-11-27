@@ -4,27 +4,6 @@ import { settleAnimations } from './axe';
 import { PageSnapshot, pageSnapshot, putPageBack } from './page-state';
 import { styleRules } from './style-rules';
 
-/**
- * Contrast measured on what Chrome paints, for specs that hold a colour pair
- * to WCAG.
- *
- * A computed colour is not a painted one. A `color-mix()` with `transparent`
- * computes to `color(srgb … / 0.06)`, which a `[\d.]+` scrape reads as
- * channels 0–1 and an alpha it then drops; a translucent fill takes on
- * whatever is under it; an ancestor's `opacity` fades its whole subtree,
- * text and background alike; and a transition can hold the first colours
- * of a class change for as long as the spec runs. Each function here reads
- * the computed values and does that arithmetic, so a spec asserts on the
- * colour a user sees.
- *
- * What it does not see: background images and gradients, filters, blend
- * modes, and anything painted under the element by a sibling rather than an
- * ancestor. The walk follows the DOM parent chain, which is the painting
- * order for in-flow content and for an overlay pane under
- * `.cdk-overlay-container`, but not for an element positioned over an
- * unrelated one.
- */
-
 /** A parsed CSS colour: channels 0–255, unrounded, and an alpha of 0–1. */
 export interface Channels {
   readonly rgb: Rgb;

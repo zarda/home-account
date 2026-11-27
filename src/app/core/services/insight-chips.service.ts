@@ -144,7 +144,6 @@ export class InsightChipsService {
     this.exclude = exclude;
     const now = new Date();
     const { start: monthStart, end: monthEnd } = monthWindow(now);
-    // Same trailing window the standard RAG tier uses for its anomaly baseline.
     const baselineMonths = RAG_TIER_CONFIGS.standard.baselineWindowMonths;
     const baselineStart = monthWindow(
       { year: now.getFullYear(), month: now.getMonth() - baselineMonths }).start;
@@ -190,7 +189,6 @@ export class InsightChipsService {
     const chips: InsightFinding[] = [];
     const usedCategories = new Set<string>();
 
-    // Unusual amounts: one chip per anomalous category, largest amount first.
     const anomalies = computeAmountAnomalies(
       currentExpenses, baselineExpenses, toBase, RAG_TIER_CONFIGS.standard.anomalies);
     for (const anomaly of anomalies) {
@@ -199,8 +197,6 @@ export class InsightChipsService {
       usedCategories.add(categoryId);
 
       const filters: TransactionFilters = { ...monthFilters, categoryId };
-      // minAmount filters raw native-currency amounts while the threshold is
-      // in base currency; only narrow by amount when they are comparable.
       if (this.categoryAllInCurrency(currentExpenses, categoryId, baseCurrency)) {
         filters.minAmount = Math.floor(anomaly.threshold);
       }
@@ -216,7 +212,6 @@ export class InsightChipsService {
       if (chips.length >= InsightChipsService.MAX_ANOMALY_CHIPS) break;
     }
 
-    // First category that appeared this month without previous-period spending.
     const deltas = computeCategoryDeltas(
       currentExpenses,
       periodCategoryTotals(baselineExpenses, previous, toBase),
@@ -235,9 +230,6 @@ export class InsightChipsService {
       });
     }
 
-    // Biggest spending category of the month, when it has enough activity.
-    // The shared fold breaks an exact tie by category id, so a tie names the
-    // same category on every load.
     const [top] = groupExpensesByCategoryWithCounts(currentExpenses, toBase);
     if (
       top &&

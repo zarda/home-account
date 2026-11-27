@@ -1,6 +1,4 @@
 <section class="members" aria-labelledby="household-members-title">
-  <!-- Script focuses it when a removal leaves no other Remove to take focus;
-       Tab passes it by. -->
   <h2 id="household-members-title" class="members-title" tabindex="-1">
     <mat-icon>groups</mat-icon>
     <span>{{ 'household.members.title' | translate }}</span>
@@ -58,7 +56,6 @@
           [attr.aria-labelledby]="removal.statusId"
         />
       }
-      <!-- Kept while the purge runs again, held, so focus stays on it. -->
       @if (removal.state !== 'running') {
         <button
           mat-stroked-button
@@ -107,7 +104,6 @@
     </div>
 
     <div class="members-block">
-      <!-- Script focuses it when a revoked invite's row goes; Tab passes it by. -->
       <h3 id="household-pending-title" class="members-subtitle" tabindex="-1">
         {{ 'household.members.pendingTitle' | translate }}
       </h3>
@@ -193,8 +189,6 @@
 
   <div class="members-block members-end">
     @if (isOwner()) {
-      <!-- Its own heading, or the outline would file dissolving under
-           renaming, the heading before it. -->
       <h3 class="members-subtitle">{{ 'household.members.dissolveHeading' | translate }}</h3>
       <p class="members-text">{{ 'household.members.dissolveDescription' | translate }}</p>
       <button

@@ -124,8 +124,6 @@ export class InsightsTabComponent implements OnInit {
     () => this.storedSnapshots()[0]?.facts ?? null);
 
   constructor() {
-    // Reload when the page's period selector moves. untracked keeps the read of
-    // the service out of the dependency set, so this fires on the input only.
     effect(() => {
       const period = this.period();
       untracked(() => this.insights.load(period));
@@ -141,14 +139,8 @@ export class InsightsTabComponent implements OnInit {
    * stored history.
    */
   ngOnInit(): void {
-    // The constructor effect above performs the initial load once inputs are
-    // bound; loading here as well opened a second six-month listener on every
-    // first render.
     this.snapshots.watch().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     this.recurringService.getRecurring().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    // Also triggered from the dashboard; the service shares one in-flight run,
-    // so this only matters for someone deep-linking straight to Reports, who
-    // would otherwise be a session behind on history.
     this.snapshots.generateClosedMonths().catch(() => undefined);
   }
 
@@ -168,7 +160,6 @@ export class InsightsTabComponent implements OnInit {
     }
     this.snapshots.staleness(monthKey)
       .then(result => {
-        // Ignore a result that arrived after the user moved on.
         if (this.viewedMonth() === monthKey) {
           this.staleness.set(result);
         }
@@ -201,7 +192,6 @@ export class InsightsTabComponent implements OnInit {
       try {
         await this.snapshots.regenerate(monthKey);
         this.staleness.set(await this.snapshots.staleness(monthKey));
-        // Already translated, per the notification service's contract.
         this.notifications.success(this.translation.t('insights.snapshotRegenerated'));
       } catch {
         this.notifications.error(this.translation.t('insights.regenerateFailed'));

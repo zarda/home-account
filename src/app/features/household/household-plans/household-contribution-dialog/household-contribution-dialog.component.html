@@ -32,7 +32,6 @@
     </button>
     <button mat-flat-button type="submit" class="plan-dialog-save" [disabled]="saving()" disabledInteractive>
       @if (saving()) {
-        <!-- The button's own label says what it does. -->
         <mat-spinner diameter="20" class="plan-dialog-spinner" aria-hidden="true" />
       }
       {{ 'household.planForm.addContribution' | translate }}

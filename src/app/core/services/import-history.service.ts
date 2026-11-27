@@ -137,11 +137,6 @@ export class ImportHistoryService {
     const userId = this.authService.userId();
     if (!userId) return;
 
-    // Everything the file holds rides along; these three cannot, in the shape
-    // the file holds them. `createdAt`/`updatedAt` are stamped by the write
-    // path rather than declared on ImportHistory, so a stored document carries
-    // them and the model does not — left as the plain objects JSON.stringify
-    // made of them, the rules refuse the write.
     const stored: Record<string, unknown> = { ...record };
     delete stored['id'];
     delete stored['createdAt'];

@@ -11,8 +11,6 @@ import { getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import './app/core/services/testing/page-guard';
 
-// A spec that sets no expectation fails. This file loads after jasmine-core, and karma-jasmine's start merges its
-// own configuration over this one without naming the flag, so it holds for every run.
 jasmine.getEnv().configure({ failSpecWithNoExpectations: true });
 
 @NgModule({ providers: [provideZoneChangeDetection()] })

@@ -375,10 +375,6 @@ Example:
 
 Output ONLY JSON array. Nothing else.`,
     expects: 'json',
-    // Same answer shape as multiImageReceipts — a row per item plus the full
-    // receipt reproduced once — so the same measurement binds: 5272 output
-    // tokens for a 34-item receipt. One photo is no guarantee of a short
-    // answer, since a photo can hold a long receipt or several side by side.
     maxOutputTokens: 6000,
     temperature: 0.1,
     topP: 0.8,

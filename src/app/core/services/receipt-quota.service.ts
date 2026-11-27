@@ -78,17 +78,6 @@ export class ReceiptQuotaService {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');
 
-    // Sums images rather than counting documents, for two reasons. The quota
-    // is a limit on images, and a transaction can hold more than one — the
-    // sum reads the receiptUrls array where present. And the filter stays on
-    // receiptUrl, which is always a string — Firestore range filters only
-    // match values of the operand's type, so an inequality against a field
-    // that can hold arrays would silently skip every array-valued row, count
-    // zero images for multi-image users, and never trip the limit.
-    //
-    // Reading the rows rather than counting them is affordable precisely
-    // because the quota bounds them: a user at the limit has at most a few
-    // hundred, and a user past it cannot add more.
     const withImages = await this.firestoreService.getCollection<Transaction>(
       `users/${userId}/transactions`,
       { where: [{ field: 'receiptUrl', op: '>', value: '' }] }

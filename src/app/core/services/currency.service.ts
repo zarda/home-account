@@ -15,7 +15,7 @@ import {
   sanitizeRates
 } from '../../models';
 
-const CACHE_DURATION_MS = 12 * 60 * 60 * 1000; // 12 hours
+const CACHE_DURATION_MS = 12 * 60 * 60 * 1000;
 /** Using ExchangeRate-API (free, no API key required, supports TWD/VND) */
 const CURRENCY_API_URL = 'https://open.er-api.com/v6/latest/USD';
 /**
@@ -111,7 +111,6 @@ export class CurrencyService {
       await this.refreshRates();
     } catch {
       if (cached) {
-        // Expired by construction: a fresh cache returned above.
         this.setRatesFromCache(cached, 'expired');
       } else {
         this.setDefaultRates();
@@ -191,7 +190,6 @@ export class CurrencyService {
     const fromRate = rates.get(from) ?? 1;
     const toRate = rates.get(to) ?? 1;
 
-    // Convert through USD (base currency)
     return toRate / fromRate;
   }
 
@@ -262,13 +260,6 @@ export class CurrencyService {
 
       const data = await response.json();
 
-      // ExchangeRate-API returns { result: "success", rates: { USD: 1, ... } }
-      // and reports failures in band: a rate-limited request comes back
-      // HTTP 200 carrying { result: "error", "error-type": "..." }. sanitizeRates
-      // also throws out a body that parses but carries no usable currency data —
-      // a wrong-typed, zero, negative or infinite entry per currency, or fewer
-      // than two survivors overall — so a malformed provider response cannot
-      // convert every currency 1:1 or divide by zero.
       const rates = data?.result === 'success' ? sanitizeRates(data.rates) : null;
       if (!rates) {
         throw new Error(
@@ -299,7 +290,6 @@ export class CurrencyService {
         maximumFractionDigits: digits
       }).format(amount);
     } catch {
-      // Fallback formatting
       const symbol = this.getCurrencyInfo(currencyCode)?.symbol ?? currencyCode;
       return `${symbol}${amount.toFixed(digits)}`;
     }
@@ -336,7 +326,6 @@ export class CurrencyService {
       return false;
     }
     const normalized = code.toUpperCase();
-    // The curated list stays representable before the first rates fetch lands.
     return this.exchangeRates().has(normalized)
       || this.supportedCurrencyCodes().includes(normalized);
   }
@@ -354,8 +343,6 @@ export class CurrencyService {
         JSON.stringify({ rates, lastUpdatedMs: Date.now() })
       );
     } catch (error) {
-      // Private browsing and full quotas both throw here; the API fetch still
-      // populated the live rates, so a failed cache write is not fatal.
       console.error('Failed to cache rates:', error);
     }
   }
@@ -371,10 +358,6 @@ export class CurrencyService {
         return null;
       }
 
-      // Drops a wrong-typed, zero, negative or infinite entry the same way the
-      // fetch path does, and refuses a table with fewer than two survivors —
-      // indistinguishable from the constructor's USD-only placeholder — so
-      // initialization falls through to a real source instead.
       const rates = sanitizeRates(parsed.rates);
       if (!rates) {
         return null;

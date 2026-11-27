@@ -42,8 +42,6 @@ export function writePinRecord(userId: string, record: PinRecord): boolean {
     localStorage.setItem(appLockStorageKey(userId), JSON.stringify(record));
     return true;
   } catch {
-    // Private browsing and full quotas both throw; the caller reports that the
-    // PIN could not be saved rather than claiming a lock that will not hold.
     return false;
   }
 }
@@ -56,7 +54,6 @@ export function clearPinRecord(userId: string): void {
   try {
     localStorage.removeItem(appLockStorageKey(userId));
   } catch {
-    // Nothing to do — the record is unreadable either way.
   }
 }
 
@@ -85,7 +82,6 @@ export function writeBiometricOptIn(userId: string, on: boolean): void {
       localStorage.removeItem(biometricOptInStorageKey(userId));
     }
   } catch {
-    // Storage refusing the write only costs the opt-in surviving a reload.
   }
 }
 
@@ -94,7 +90,6 @@ export function clearBiometricOptIn(userId: string): void {
   try {
     localStorage.removeItem(biometricOptInStorageKey(userId));
   } catch {
-    // Nothing to do.
   }
 }
 
@@ -138,7 +133,6 @@ export function writeAttemptState(userId: string, state: AttemptState): void {
   try {
     localStorage.setItem(attemptStorageKey(userId), JSON.stringify(state));
   } catch {
-    // Storage refusing the write only costs the cross-reload backoff.
   }
 }
 
@@ -147,7 +141,6 @@ export function clearAttemptState(userId: string): void {
   try {
     localStorage.removeItem(attemptStorageKey(userId));
   } catch {
-    // Nothing to do.
   }
 }
 

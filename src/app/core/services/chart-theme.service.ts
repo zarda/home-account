@@ -100,9 +100,6 @@ export class ChartThemeService {
    * re-renders, so the token read sees the flipped values.
    */
   readonly palette = computed<ChartPalette>(() => {
-    // Signal dependencies: ThemeService and AccessibilityService stamp their
-    // classes on <html> from root effects, which run before any view
-    // re-renders, so the token re-read below sees the flipped values.
     this.themeService.effectiveTheme();
     this.accessibility.highContrast();
     return this.readTokens();

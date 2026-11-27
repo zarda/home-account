@@ -1,6 +1,5 @@
 <div class="profile-settings">
   <div class="settings-grid">
-    <!-- Display Name -->
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.displayName' | translate }}</mat-label>
@@ -8,7 +7,6 @@
       </mat-form-field>
     </div>
 
-    <!-- Base Currency -->
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.currency' | translate }}</mat-label>
@@ -21,11 +19,9 @@
         </mat-select>
       </mat-form-field>
 
-      <!-- Which rung the rate table converting into that currency stands on -->
       <app-rate-status />
     </div>
 
-    <!-- Date Format -->
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.dateFormat' | translate }}</mat-label>
@@ -38,7 +34,6 @@
       </mat-form-field>
     </div>
 
-    <!-- Language -->
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.language' | translate }}</mat-label>
@@ -51,7 +46,6 @@
     </div>
   </div>
 
-  <!-- Theme Selection -->
   <div class="theme-section">
     <h2 class="section-label" id="theme-label">{{ 'settings.theme' | translate }}</h2>
     <mat-button-toggle-group [(ngModel)]="theme" (change)="onThemeChange()" class="theme-toggle" hideSingleSelectionIndicator="false" aria-labelledby="theme-label">
@@ -70,22 +64,16 @@
     </mat-button-toggle-group>
   </div>
 
-  <!-- Font scale, high contrast, reduced motion -->
   <app-accessibility-settings />
 
-  <!-- App lock -->
   <app-security-settings />
 
-  <!-- Bill and budget reminders -->
   <app-reminder-settings />
 
-  <!-- Last week in a card, and the nudge that points at it -->
   <app-weekly-recap-settings />
 
-  <!-- Anonymous usage statistics -->
   <app-analytics-settings />
 
-  <!-- Recent sign-in activity -->
   <app-security-activity />
 
 </div>

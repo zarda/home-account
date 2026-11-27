@@ -19,7 +19,7 @@
  */
 const XSS_PATTERNS: readonly RegExp[] = [
   /<script/i,
-  /on\w+\s*=/i, // onclick=, onerror=, and friends
+  /on\w+\s*=/i,
   /javascript:/i,
   /<iframe/i,
   /<embed/i,

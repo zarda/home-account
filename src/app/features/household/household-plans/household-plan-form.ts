@@ -1,16 +1,9 @@
-// What a household plan's dialogs share: the checks they make before
-// anything is sent, how a save runs, and the size they open at.
-
 import { WritableSignal } from '@angular/core';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 
 import { isAmount, isHouseholdBudgetCategory } from '../../../core/utils/household-plans.utils';
 import { HOUSEHOLD_PLAN_CATEGORY_MAX, HOUSEHOLD_PLAN_NAME_LENGTH } from '../../../models';
-
-// Each check below is the one HouseholdPlansService makes, so what a dialog
-// lets through the service stores as it was entered; the service still
-// judges it, and its refusal is shown as it words it.
 
 /** A name as it is stored: trimmed, and within HOUSEHOLD_PLAN_NAME_LENGTH's min and max. */
 export function planNameValidator(control: AbstractControl<string | null>): ValidationErrors | null {

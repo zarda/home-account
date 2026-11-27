@@ -10,7 +10,7 @@ export const RC_FREE_TIER_RECEIPT_IMAGE_LIMIT = 'free_tier_receipt_image_limit';
 export const RC_PREMIUM_RECEIPT_IMAGE_LIMIT = 'premium_receipt_image_limit';
 
 /** Fetched values are cached this long before a new fetch is allowed. */
-const MIN_FETCH_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const MIN_FETCH_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Typed facade over Firebase Remote Config.
@@ -67,7 +67,6 @@ export class RemoteConfigService {
 
     try {
       this.remoteConfig.settings.minimumFetchIntervalMillis = MIN_FETCH_INTERVAL_MS;
-      // In-app defaults double as documentation of every known parameter
       this.remoteConfig.defaultConfig = {
         [RC_FREE_TIER_RECEIPT_IMAGE_LIMIT]: FREE_TIER_RECEIPT_IMAGE_LIMIT,
         [RC_PREMIUM_RECEIPT_IMAGE_LIMIT]: 0,
@@ -75,8 +74,6 @@ export class RemoteConfigService {
       await this.fetchAndActivateConfig(this.remoteConfig);
       this.activated.set(true);
     } catch (error) {
-      // Offline start, throttling, or an unreachable backend — the in-app
-      // defaults stay in effect and the next app start retries
       console.warn('[RemoteConfig] Fetch failed, keeping in-app defaults:', error);
     }
   }

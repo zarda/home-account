@@ -1,5 +1,4 @@
 <section class="plans" aria-labelledby="household-plans-title">
-  <!-- Script focuses it once a plan deleted from here has gone; Tab passes it by. -->
   <h2 id="household-plans-title" class="plans-title" tabindex="-1">
     <mat-icon>savings</mat-icon>
     <span>{{ 'household.plans.title' | translate }}</span>
@@ -56,7 +55,6 @@
           @for (view of budgets(); track view.id) {
             <li class="plan-card">
               <div class="plan-head">
-                <!-- Script focuses it once the budget made from here has come; Tab passes it by. -->
                 <h4 class="plan-name" [id]="view.headingId" tabindex="-1">{{ view.name }}</h4>
                 @if (canWrite()) {
                   <div class="plan-actions">
@@ -119,7 +117,6 @@
                   [attr.aria-label]="'budgets.progressLabel' | translate: { name: view.name, percent: view.percent }"
                 />
                 @if (view.severity; as severity) {
-                  <!-- In words as well as in the bar's colour. -->
                   <p class="plan-alert" [class.over]="severity === 'exceeded'">
                     @if (severity === 'exceeded') {
                       <mat-icon>error</mat-icon>
@@ -156,8 +153,6 @@
           @for (view of goals(); track view.id) {
             <li class="plan-card">
               <div class="plan-head">
-                <!-- Script focuses it once the goal made from here has come, or a
-                     contribution deleted from it has gone; Tab passes it by. -->
                 <h4 class="plan-name" [id]="view.headingId" tabindex="-1">{{ view.name }}</h4>
                 @if (canWrite()) {
                   <div class="plan-actions">

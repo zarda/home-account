@@ -25,7 +25,6 @@
   margin: 0;
 }
 
-// Recurring Grid Layout
 .recurring-grid {
   display: grid;
   gap: 16px;
@@ -36,7 +35,6 @@
   }
 }
 
-// Card styles
 .recurring-card {
   @apply rounded-lg shadow-sm;
   border: 1px solid var(--border-primary);
@@ -87,7 +85,6 @@
   }
 }
 
-// Card Body
 .card-body {
   display: flex;
   flex-direction: column;
@@ -128,8 +125,6 @@
   margin-top: 4px;
 }
 
-// Material paints the chip's container and label from its own tokens; a
-// `color` on the host never reaches the label.
 .status-chip {
   &.paused {
     --mat-chip-elevated-container-color: var(--color-warning-light);

@@ -102,8 +102,6 @@ export class UpcomingBillsComponent {
    * carries, so a window and a link that arrive together find the window's rows.
    */
   constructor() {
-    // Looked up after the render the same change detection carries, so a
-    // window and a link that arrive together find the window's rows.
     effect(() => {
       const ruleId = this.focusRuleId();
       if (!ruleId) return;
@@ -172,8 +170,6 @@ export class UpcomingBillsComponent {
     }
 
     row.scrollIntoView({ block: 'center', behavior: this.accessibility.reducedMotion() ? 'auto' : 'smooth' });
-    // Without preventScroll, focus would jump to the row at once and the
-    // smooth scroll above would never be seen.
     row.focus({ preventScroll: true });
     const key = `${day}|${ruleId}`;
     this.highlightedRow.set(key);

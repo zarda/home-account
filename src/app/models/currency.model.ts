@@ -3,18 +3,18 @@ import { Timestamp } from '@angular/fire/firestore';
 export type SymbolPosition = 'before' | 'after';
 
 export interface Currency {
-  code: string;                  // ISO 4217 (e.g., 'USD')
-  name: string;                  // 'US Dollar'
-  symbol: string;                // '$'
+  code: string;
+  name: string;
+  symbol: string;
   symbolPosition: SymbolPosition;
   decimalPlaces: number;
-  exchangeRate: number;          // Rate to base currency (USD)
+  exchangeRate: number;
   lastUpdated: Timestamp;
 }
 
 export interface CurrencyInfo {
   code: string;
-  nameKey: string;  // Translation key, e.g., 'currencies.usd'
+  nameKey: string;
   symbol: string;
 }
 

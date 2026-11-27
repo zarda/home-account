@@ -169,8 +169,6 @@ export class PendingDeleteService {
     const notice = this.notifications.withAction(
       this.translation.t('transactions.deleted', { description: name }),
       undo,
-      // Heard in place of the message: a screen reader is told the Undo is
-      // there, as a sighted reader sees it beside the message.
       {
         announcement: windowMs
           ? this.translation.t('transactions.deletedWithUndoFor', {
@@ -350,7 +348,6 @@ export class PendingDeleteService {
     );
     this.running.add(running);
     void running.then(() => this.running.delete(running));
-    // Its notice is down: a failure held back for it can be told now.
     this.reportFailures();
   }
 

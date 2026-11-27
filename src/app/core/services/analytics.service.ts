@@ -84,21 +84,8 @@ export class AnalyticsService {
    * absent signal reads as settled and signed out, which is off.
    */
   constructor() {
-    // Reacts to the toggle, to a sign-out, and to a change made on another
-    // device, all through one signal. Mirrors the preference-sync effect in
-    // AuthService.
     effect(() => {
       const granted = this.collectionEnabled();
-      // Native collection persists across launches, so pushing before the auth
-      // state settles would either restart the session for a consenting user
-      // or briefly contradict the stored preference.
-      //
-      // Both signals are read through optional calls. This service is
-      // constructed by any component that tags anything, and the component
-      // specs across the app stub AuthService with only the members they
-      // themselves need — a hard call here turns every one of them red for a
-      // service they never asked about. An absent signal reads as "settled,
-      // signed out", which is off.
       if (this.auth?.isLoading?.()) {
         return;
       }
@@ -220,10 +207,6 @@ export class AnalyticsService {
 
     const validated = validateAnalyticsParams(name, params);
     if (!validated) {
-      // Dropped whole rather than trimmed: a value nobody enumerated suggests
-      // the call site is passing something derived from user data, and sending
-      // the event without it would bury that. The value itself is not logged,
-      // for the same reason it is not sent.
       console.warn(`[Analytics] Dropped ${name}: parameters outside the taxonomy`);
       return;
     }
@@ -234,9 +217,6 @@ export class AnalyticsService {
   }
 
   private async applyConsent(granted: boolean, generation: number): Promise<void> {
-    // Superseded while queued. Turning collection on for a preference the
-    // account has already moved off is worse than being a beat late, so the
-    // stale enable is dropped rather than applied and corrected.
     if (generation !== this.consentGeneration) {
       return;
     }
@@ -292,8 +272,6 @@ export class AnalyticsService {
       return;
     }
     const screen = currentScreenView(this.router);
-    // A navigation that lands on the same route — a query-parameter change,
-    // say — is not a new screen.
     if (!screen || screen.screenName === this.lastScreenName) {
       return;
     }
@@ -325,8 +303,6 @@ export class AnalyticsService {
   }
 
   private swallow(error: unknown): void {
-    // A blocked script, a rejected plugin call or an offline start must not
-    // surface anywhere. Same rule as the security audit log.
     console.warn('[Analytics] Could not apply usage statistics:', error);
   }
 }

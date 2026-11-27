@@ -6,14 +6,6 @@
  * far below a millisecond.
  */
 
-// Typo-tolerant matching for transaction search.
-//
-// Hand-rolled rather than a library (Fuse.js & co.): the evaluated set is a
-// bounded window of at most ~100 rows, the code path only runs after an exact
-// substring pass found nothing, and skipping the dependency keeps the offline
-// PWA bundle untouched. At this scale the O(rows x tokens x words x length^2)
-// worst case is far below a millisecond.
-
 /**
  * Edits allowed for a query token: none for short tokens (a 1-2 edit budget
  * on a 3-character token matches nearly everything), one for medium, two for

@@ -51,7 +51,6 @@ export class PwaService {
   canPromptInstall = computed(() => this._installPrompt() !== null);
 
   constructor() {
-    // Initialize browser-only features
     if (typeof window !== 'undefined') {
       this._isStandalone.set(this.checkStandaloneMode());
       this._isIOS.set(this.checkIsIOS());
@@ -60,10 +59,6 @@ export class PwaService {
   }
 
   private initializeListeners(): void {
-    // Online/offline status. Going online is believed immediately and only
-    // then confirmed: taking the optimistic answer first means a probe that
-    // cannot work in this environment at all can never hold the app offline
-    // past the next reconnect.
     window.addEventListener('online', () => {
       this.setOnline(true);
       void this.refreshOnlineStatus();
@@ -73,28 +68,17 @@ export class PwaService {
       this.cancelReachabilityRetry();
     });
 
-    // A portal starts or stops swallowing traffic while the app is in the
-    // background and no online/offline event fires for it, so re-check on the
-    // way back in. Cheap, and tied to something the user did rather than a
-    // timer that keeps the radio awake.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         void this.refreshOnlineStatus();
       }
     });
 
-    // App installed: the one moment standalone flips without a reload, and
-    // the camera capture reads it. A held install prompt has nothing left to
-    // offer once the app is installed.
     window.addEventListener('appinstalled', () => {
       this._isStandalone.set(true);
       this._installPrompt.set(null);
     });
 
-    // Held so the app can offer it, but never preventDefault()ed: that would
-    // hide the browser's own install UI on every visit, while the app offers
-    // the prompt in one place only (ADR 0112). The native shell is installed
-    // by definition, so it never holds one.
     if (!Capacitor.isNativePlatform()) {
       window.addEventListener('beforeinstallprompt', (event) => {
         this._installPrompt.set(event as BeforeInstallPromptEvent);
@@ -103,13 +87,8 @@ export class PwaService {
   }
 
   private checkStandaloneMode(): boolean {
-    // The native app is installed by definition, and its WKWebView fails
-    // every check below: the standalone display-mode query does not match
-    // there and navigator.standalone is false. Read from those alone, the
-    // camera told people already in the app to add it to their Home Screen.
     if (Capacitor.isNativePlatform()) return true;
 
-    // Check various ways an app might be in standalone mode
     return (
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
@@ -122,8 +101,6 @@ export class PwaService {
     if (/iphone|ipad|ipod/.test(userAgent) && !(window as Window & { MSStream?: unknown }).MSStream) {
       return true;
     }
-    // iPadOS Safari asks for the desktop site, so its user agent reads as a
-    // Mac's. Touch tells them apart: no Mac reports touch points.
     return userAgent.includes('macintosh') && window.navigator.maxTouchPoints > 1;
   }
 
@@ -138,17 +115,12 @@ export class PwaService {
    * reading the signal, which the probe updates behind them.
    */
   async refreshOnlineStatus(): Promise<boolean> {
-    // The probe can only ever demote. When the OS says there is no interface
-    // there is nothing to verify, and on the native builds a probe would be
-    // answered by the bundled web server whatever the radio is doing.
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       this._isOnline.set(false);
       this.cancelReachabilityRetry();
       return false;
     }
 
-    // One reconnect wakes several callers at once (the queue starts syncing
-    // while the camera checks whether to scan); they share a single request.
     if (!this.probeInFlight) {
       this.probeInFlight = this.probeReachability();
       void this.probeInFlight.finally(() => {
@@ -163,22 +135,12 @@ export class PwaService {
     const timer = setTimeout(() => controller.abort(), REACHABILITY_TIMEOUT_MS);
 
     try {
-      // HEAD on purpose: this app's service worker answers only the share
-      // POST and passes every other request to the network, so the probe is
-      // never answered out of a cache — and nothing it fetches ends up in
-      // one. The timestamp is for the transparent proxies that hotel
-      // networks run and that ignore `no-store`.
       const response = await fetch(this.reachabilityUrl(), {
         method: 'HEAD',
         cache: 'no-store',
-        // A portal answers with a redirect to its own sign-in page; following
-        // it would look like a healthy 200 from somewhere else.
         redirect: 'manual',
         signal: controller.signal,
       });
-      // Any real answer proves the request crossed the network, so the status
-      // is deliberately not checked — a deploy without the probe target would
-      // otherwise pin the app offline on its 404s.
       const reachable = response.type !== 'opaqueredirect';
       this.setOnline(reachable);
       if (!reachable) {
@@ -186,7 +148,6 @@ export class PwaService {
       }
       return reachable;
     } catch {
-      // Refused, aborted on the timeout, or swallowed: the case this exists for.
       this.setOnline(false);
       this.scheduleReachabilityRetry();
       return false;
@@ -239,7 +200,6 @@ export class PwaService {
     if (!event) return;
     this._installPrompt.set(null);
     try {
-      // Called before any await: prompt() needs the click's user activation.
       await event.prompt();
     } catch (error) {
       console.warn('[PWA] The install prompt was refused:', error);

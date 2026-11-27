@@ -219,7 +219,6 @@ export class AboutComponent implements OnInit, OnDestroy {
 
   openDonateLink(): void {
     if (!this.donationUrl) {
-      // No donation link configured; simply return.
       return;
     }
 

@@ -44,8 +44,6 @@ export class TagSuggestionService {
     if (rows.length === 0) return [];
     await this.tagMemory.ensureLoaded();
     const remembered = rows.map(row => this.tagMemory.lookup(row.description));
-    // Normalized on the way in, because a stored entry predates the one
-    // spelling rule and would otherwise miss the vocabulary check below.
     const suggestions: string[][] = remembered.map(entry => normalizeTags(entry?.tags ?? []));
 
     const unknown = Array.from(rows.keys()).filter(i => suggestions[i].length === 0);
@@ -70,8 +68,6 @@ export class TagSuggestionService {
       }
     }
 
-    // Validated here as well as in the adapter: this is the seam the app
-    // owns, and the only one an emulator run exercises with the adapter stubbed.
     const known = new Set(vocabulary);
     return suggestions.map((tags, i) => {
       const suppressed = new Set(normalizeTags(remembered[i]?.suppressed ?? []));

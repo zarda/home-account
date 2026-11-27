@@ -26,12 +26,10 @@
   }
 }
 
-// Export keeps its label at every width — an icon-only bar read as broken.
 .export-label {
   display: inline;
 }
 
-// Tabs styling
 .reports-tabs {
   background: var(--surface-card);
   border-radius: var(--radius-md);
@@ -43,8 +41,6 @@
       min-width: 120px;
     }
 
-    /* Five tabs at 120px each overflow a 375px viewport several times over.
-       The short labels already fit; the floor is what pushes them over. */
     @media (max-width: 767px) {
       .mat-mdc-tab {
         min-width: 0;
@@ -64,8 +60,6 @@
   height: 1em;
 }
 
-// Tabs always carry text (icons alone were ambiguous): a short label on
-// mobile, the full label from the tablet breakpoint up.
 .tab-label {
   display: none;
 }

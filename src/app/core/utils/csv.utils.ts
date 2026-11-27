@@ -47,8 +47,6 @@ function needsGuard(value: string): boolean {
     return false;
   }
   const first = value[0];
-  // The guard character guards itself, so that a description legitimately
-  // beginning with an apostrophe survives the round trip.
   return first === CSV_FORMULA_GUARD || CSV_FORMULA_TRIGGERS.includes(first);
 }
 
@@ -166,8 +164,6 @@ export function parseCsvRows(text: string): string[][] {
 
   const endRow = (): void => {
     endField();
-    // One empty unquoted field is a blank line, not a row — matching what the
-    // previous `filter(line => line.trim())` did. `""` is a real empty cell.
     if (row.length > 1 || row[0] !== '' || rowQuoted) {
       rows.push(row);
     }
@@ -224,8 +220,6 @@ export function parseCsvRows(text: string): string[][] {
     i += 1;
   }
 
-  // A truncated download should import what it has, so an unterminated quote
-  // flushes rather than throwing.
   if (current !== '' || row.length > 0 || rowQuoted) {
     endRow();
   }

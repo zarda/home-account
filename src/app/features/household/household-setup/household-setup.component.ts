@@ -168,9 +168,6 @@ export class HouseholdSetupComponent {
    */
   accept(invite: HouseholdInvite): void {
     if (this.answering()) return;
-    // The service refuses offline too, but only once it is called, which is
-    // after the whole disclosure has been read and confirmed; it still
-    // catches a connection lost while the dialog is open.
     if (!this.isOnline()) {
       this.notification.error(this.translation.t('household.errors.offline'));
       return;

@@ -180,7 +180,6 @@ export class NotificationService {
     let hovered = false;
     let focused = false;
     let held = false;
-    // Set as the notice is taken down, before it has finished leaving.
     let down = false;
     const update = (): void => {
       const now = hovered || focused;
@@ -197,8 +196,6 @@ export class NotificationService {
         update();
       }],
     ];
-    // Outside Angular: a pointer crossing the notice changes nothing a view
-    // renders, and the caller's window runs on its own timer.
     this.zone.runOutsideAngular(() => {
       for (const [type, listener] of listeners) element.addEventListener(type, listener);
     });

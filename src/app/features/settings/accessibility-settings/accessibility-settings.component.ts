@@ -120,9 +120,6 @@ export class AccessibilitySettingsComponent {
   /** Whether the account saved the patch; a failure has already been shown. */
   private async persist(patch: Record<string, unknown>): Promise<boolean> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(patch);
       return true;
     } catch {

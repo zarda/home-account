@@ -135,10 +135,6 @@ function placeOf(id: string, rows: readonly Transaction[]): RowPlace | null {
   templateUrl: './transaction-list.component.html',
   styleUrl: './transaction-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // On the document, so Escape leaves the select mode from wherever focus is
-  // in the list (the toggle, the bar, a row or its checkbox), and only once
-  // an overlay has passed on it: a tooltip open on a row's button takes its
-  // Escape at the body and stops it there.
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
@@ -205,10 +201,6 @@ export class TransactionListComponent {
   readonly householdNames = computed(
     () => new Map(this.shareTargets().map(target => [target.householdId, target.name]))
   );
-
-  // === Select mode ===
-  // Many rows chosen at once, then shared into or taken out of households
-  // together. Offered only to an account that belongs to a household.
 
   readonly maxBulkShare = MAX_BULK_SHARE;
 
@@ -366,18 +358,12 @@ export class TransactionListComponent {
   constructor() {
     afterNextRender(() => this.setupEdgeObserver());
 
-    // A row whose shares changed is read again, so its chip follows: the
-    // window reads rows once, and an edit's shares land after the edit's
-    // own refresh may already have read the row.
     const sharedAt = this.rowSharing.revision();
     effect(() => {
       if (this.rowSharing.revision() === sharedAt) return;
       untracked(() => void this.windowSource.refresh());
     });
 
-    // Window data changed (page fetched, filters reset, mutation applied):
-    // re-check the edges once the DOM reflects it, since a sentinel that
-    // stayed continuously visible never re-fires the IntersectionObserver.
     effect(() => {
       this.windowSource.window();
       this.windowSource.reachedStart();
@@ -385,7 +371,6 @@ export class TransactionListComponent {
       untracked(() => this.scheduleFetchCheck());
     });
 
-    // Scroll a freshly mutated row into view and flash it.
     effect(() => {
       const target = this.windowSource.scrollTarget();
       if (!target) return;
@@ -428,8 +413,6 @@ export class TransactionListComponent {
   }
 
   onSortChange(sort: Sort): void {
-    // MatSort cycles asc → desc → none; "none" falls back to the default
-    // server order.
     if (!sort.direction || sort.active === 'date') {
       this.sortActive.set('date');
       this.dateSortChange.emit((sort.direction || 'desc') as WindowSortDirection);
@@ -635,8 +618,6 @@ export class TransactionListComponent {
     for (const action of landedKinds(landed)) this.analytics.trackHouseholdAction({ action });
   }
 
-  // === Select mode ===
-
   /**
    * Enters the mode or, from Done, leaves it. The toggle is one element in
    * both states, so focus stays on it either way.
@@ -766,7 +747,6 @@ export class TransactionListComponent {
   private chooseHouseholds(kind: BulkShareKind, suggested: string[]): void {
     const targets = this.shareTargets();
     const ids = [...this.selection()];
-    // The dialog is modal: nothing leaves or enters the mode while it is open.
     const session = this.selectSession;
     this.dialog
       .open<ShareDialogComponent, ShareDialogData, string[]>(ShareDialogComponent, {
@@ -807,7 +787,6 @@ export class TransactionListComponent {
     try {
       const outcome = await this.rowSharing.applyToRows(kind, ids, households, targets, fraction =>
         this.bulkProgress.set(Math.round(Math.min(1, Math.max(0, fraction)) * 100)));
-      // One action for the run, however many rows: see landedKinds.
       if (outcome.landed.length > 0) this.analytics.trackHouseholdAction({ action: kind });
       if (!outcome.failed && session === this.selectSession) {
         const applied = new Set(ids);
@@ -875,12 +854,6 @@ export class TransactionListComponent {
    */
   confirmDelete(transaction: Transaction, from: 'menu' | 'drawer' = 'menu'): void {
     const opened = placeOf(transaction.id, this.sortedTransactions());
-    // A split part deletes just that row — the group is never queried, so
-    // the confirm can only say so because the field rides the row itself.
-    // A row with a description is quoted by it; an untitled one is asked
-    // about as "this untitled transaction", or a split part as "this untitled
-    // part", never as the catalog's words for one in quotes, which would read
-    // as its name.
     const part = !!transaction.splitGroupId;
     const message = isUntitled(transaction.description)
       ? this.translationService.t(
@@ -904,9 +877,6 @@ export class TransactionListComponent {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (!confirmed) return;
-      // Rows can load above the row, or be trimmed from above it, while the
-      // confirm is open: its place is read again now, and the place it had
-      // as the confirm opened stands only for a row gone by then.
       const place = placeOf(transaction.id, this.sortedTransactions()) ?? opened ?? { index: -1 };
       this.deletedRow.set({ id: transaction.id, ...place });
       this.delete.emit(transaction);
@@ -950,11 +920,8 @@ export class TransactionListComponent {
     if (followed && followed.id !== id) return;
     this.deletedRow.set(null);
     this.windowSource.requestScrollTo(id);
-    // Material marks a notice that has started to leave with mat-exit.
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
-    // While rows are being chosen, the phone's row shows its checkbox in
-    // place of its menu button.
     const checkbox = `[data-tx-id="${CSS.escape(id)}"] .row-select input`;
     focusWhenRendered(this.focus, [...this.menuButtonsOf(id), checkbox], { onlyIfDropped: true, from: leaving ?? null });
   }
@@ -1027,8 +994,6 @@ export class TransactionListComponent {
     return [`${scope} .action-btn`, `${scope} .row-menu-btn`];
   }
 
-  // === Sliding-window scroll integration ===
-
   /**
    * Adopts the paging root and watches both sentinels within the prefetch margin. The observer only
    * wakes the fetch loop, which measures the edges itself, so a stale intersection can neither stall
@@ -1037,8 +1002,6 @@ export class TransactionListComponent {
   private setupEdgeObserver(): void {
     this.scrollParent = this.findScrollParent(this.host.nativeElement);
 
-    // The observer only wakes the loop; the loop itself re-measures geometry,
-    // so stale intersection state can never wedge or over-fetch it.
     const observer = new IntersectionObserver(() => void this.maybeFetch(), {
       root: this.scrollParent,
       rootMargin: `${PREFETCH_MARGIN_PX}px 0px`
@@ -1060,7 +1023,6 @@ export class TransactionListComponent {
       if (overflowY === 'auto' || overflowY === 'scroll') return parent;
       parent = parent.parentElement;
     }
-    // null = the viewport scrolls (also what IntersectionObserver expects).
     return null;
   }
 
@@ -1097,7 +1059,7 @@ export class TransactionListComponent {
     try {
       for (let i = 0; i < MAX_AUTO_FETCHES; i++) {
         const source = this.windowSource;
-        if (source.loadError()) break; // wait for the retry button
+        if (source.loadError()) break;
 
         if (this.isNearEdge('bottom') && !source.reachedEnd()) {
           if ((await this.runAnchored(() => source.fetchNext())) === 0) break;
@@ -1157,16 +1119,11 @@ export class TransactionListComponent {
     }
 
     const added = await fetch();
-    // The page can land after the view is gone (navigation mid-fetch): the
-    // afterNextRender registration below would throw NG0911 on the destroyed
-    // injector, and there is no longer a scroll position to correct.
     if (this.destroyRef.destroyed) return added;
     if (added === 0 || !anchorId) return added;
     const stableAnchorId = anchorId;
 
     await new Promise<void>(resolve => {
-      // afterNextRender runs post-layout, pre-paint: the correction is never
-      // visible as a jump.
       afterNextRender(
         () => {
           const el = this.host.nativeElement.querySelector<HTMLElement>(
@@ -1185,9 +1142,6 @@ export class TransactionListComponent {
   }
 
   private scrollToTarget(id: string): void {
-    // Same hazard as the anchored correction: a target that arrives as the
-    // view tears down has nothing to scroll to, and registering on the dead
-    // injector throws NG0911.
     if (this.destroyRef.destroyed) return;
     afterNextRender(
       () => {

@@ -1,6 +1,3 @@
-<!-- The select mode's bar: Select on its own until the mode is on, then the
-     count, Done, and the actions for the chosen rows. The toggle is one
-     element in both states, so entering and leaving keep focus on it. -->
 @if (showSelectBar()) {
   <div
     class="select-bar"
@@ -27,9 +24,6 @@
           <mat-icon>select_all</mat-icon>
           {{ 'transactions.select.selectAll' | translate }}
         </button>
-        <!-- Share with… and Stop sharing are held while no row is chosen or
-             a run is under way: disabledInteractive rather than disabled, so
-             a button that held focus through a run keeps it. -->
         <button
           mat-stroked-button
           type="button"
@@ -81,8 +75,6 @@
   </div>
 } @else if (windowSource.fetchingEdge() === 'prev') {
   <div class="edge-row" aria-hidden="true">
-    <!-- The parent carries the aria-hidden; a per-tag gate reads one
-         element at a time and cannot see it, so this repeats it. -->
     <mat-spinner diameter="24" aria-hidden="true" />
   </div>
 }
@@ -106,7 +98,6 @@
     (action)="onAddFromEmptyState()"
   />
 } @else if (!isDesktopTable()) {
-  <!-- Mobile View -->
   <div class="mobile-view">
     <div class="mobile-list">
       @for (transaction of sortedTransactions(); track transaction.id; let last = $last) {
@@ -123,8 +114,6 @@
           (delete)="confirmDelete(transaction, 'drawer')"
         >
           @if (inSelectMode()) {
-            <!-- In the menu's corner while choosing. Its click stops here:
-                 the row behind it would choose the row a second time. -->
             <mat-checkbox
               class="row-select"
               [checked]="isSelected(transaction)"
@@ -134,8 +123,6 @@
               (keydown.enter)="$event.preventDefault(); toggleRow(transaction)"
             />
           } @else {
-            <!-- Trailing overflow actions. A sibling of the row button, not
-                 inside it, so its name has to say which row it acts on. -->
             <button
               mat-icon-button
               class="row-menu-btn"
@@ -188,10 +175,6 @@
     </div>
   </div>
 } @else {
-  <!-- Desktop Table View. The scroller is a box of its own inside the card:
-       the card keeps overflow: hidden to clip its corners to the radius, and
-       overflow-x on the card itself would force its overflow-y to auto and
-       nest a second vertical scroller inside the page's one. -->
   <div class="desktop-view">
     <div class="table-scroll">
       <table
@@ -204,8 +187,6 @@
       (matSortChange)="onSortChange($event)"
       class="desktop-table"
     >
-      <!-- Select Column, in the select mode only. A row's click chooses it
-           there too; the checkbox's own click stops here so it counts once. -->
       <ng-container matColumnDef="select">
         <th mat-header-cell *matHeaderCellDef class="col-select">
           <span class="select-header-label">{{ 'transactions.select.start' | translate }}</span>
@@ -222,7 +203,6 @@
         </td>
       </ng-container>
 
-      <!-- Date Column -->
       <ng-container matColumnDef="date">
         <th
           mat-header-cell
@@ -236,7 +216,6 @@
         </td>
       </ng-container>
 
-      <!-- Category Column -->
       <ng-container matColumnDef="category">
         <th mat-header-cell *matHeaderCellDef class="col-category">{{ 'transactions.category' | translate }}</th>
         <td mat-cell *matCellDef="let transaction" class="col-category">
@@ -252,20 +231,13 @@
               />
             </div>
             <span class="category-name">{{ getCategoryName(transaction.categoryId) }}</span>
-            <!-- Same field, same badge as the mobile row: no query backs it,
-                 so the desktop table costs nothing extra to mark a part. -->
             @if (transaction.splitGroupId) {
-              <!-- MatIcon hides itself from assistive technology unless the
-                   template carries a literal aria-hidden — a bound attribute
-                   does not count, so this is the only way the label above is
-                   ever read. -->
               <mat-icon class="split-indicator" role="img" aria-hidden="false" [attr.aria-label]="'transactions.splitPart' | translate">call_split</mat-icon>
             }
           </div>
         </td>
       </ng-container>
 
-      <!-- Description Column -->
       <ng-container matColumnDef="description">
         <th
           mat-header-cell
@@ -295,10 +267,6 @@
               </span>
             }
           }
-          <!-- The desktop row's share chip, the same mark app-transaction-row
-               shows on the mobile row's meta line, in the cell that holds the
-               row's other marks: one thing to a screen reader, named for
-               every household it is shared with. -->
           @if (sharedNames(transaction); as shared) {
             <span class="shared-chip" role="img" [attr.aria-label]="sharedLabel(shared)">
               <mat-icon class="shared-chip-icon">group</mat-icon>
@@ -352,7 +320,6 @@
         </td>
       </ng-container>
 
-      <!-- Amount Column -->
       <ng-container matColumnDef="amount">
         <th
           mat-header-cell
@@ -364,8 +331,6 @@
           class="col-amount"
         >{{ 'transactions.amount' | translate }}</th>
         <td mat-cell *matCellDef="let transaction" class="col-amount">
-          <!-- The amount column is a fixed 120px, so a large foreign amount
-               scales to fit rather than losing digits off the end. -->
           <app-amount-display
             class="amount-text"
             appFitText
@@ -382,7 +347,6 @@
         </td>
       </ng-container>
 
-      <!-- Actions Column -->
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef class="col-actions"></th>
         <td mat-cell *matCellDef="let transaction" class="col-actions">
@@ -456,8 +420,6 @@
   </div>
 } @else if (windowSource.fetchingEdge() === 'next') {
   <div class="edge-row" aria-hidden="true">
-    <!-- The parent carries the aria-hidden; a per-tag gate reads one
-         element at a time and cannot see it, so this repeats it. -->
     <mat-spinner diameter="24" aria-hidden="true" />
   </div>
 }

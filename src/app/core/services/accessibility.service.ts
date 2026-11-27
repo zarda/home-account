@@ -64,20 +64,16 @@ export class AccessibilityService {
       destroyRef.onDestroy(() => root.classList.toggle(name, found));
     }
 
-    // Initialize system preference detection
     this.initSystemPreferenceListener(destroyRef);
 
-    // Apply the font-scale variable whenever it changes
     effect(() => {
       this.applyFontScale(this._fontScale());
     });
 
-    // Apply the high-contrast class whenever it changes
     effect(() => {
       this.applyHighContrast(this._highContrast());
     });
 
-    // Apply the reduced-motion class whenever the resolved value changes
     effect(() => {
       this.applyReducedMotion(this.reducedMotion());
     });
@@ -132,10 +128,8 @@ export class AccessibilityService {
 
     this.mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    // Set initial value
     this._systemReducedMotion.set(this.mediaQuery.matches);
 
-    // Listen for changes
     const listener = (event: MediaQueryListEvent) => this._systemReducedMotion.set(event.matches);
     this.mediaQuery.addEventListener('change', listener);
     destroyRef.onDestroy(() => this.mediaQuery?.removeEventListener('change', listener));

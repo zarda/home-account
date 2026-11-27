@@ -65,8 +65,6 @@ export class BudgetService {
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.budgets.set([]);
@@ -164,9 +162,6 @@ export class BudgetService {
   private queueStaleRecalc(budgetId: string): void {
     if (this.spentRecalcsInFlight.has(budgetId)) return;
     this.spentRecalcsInFlight.add(budgetId);
-    // Fire and forget: the write re-emits through the subscription with a
-    // matching stamp, which makes the next freshen a no-op. On failure
-    // (offline) the display stays at 0 and the next emission retries.
     this.recalculateBudgetSpent(budgetId)
       .catch(() => undefined)
       .finally(() => this.spentRecalcsInFlight.delete(budgetId));
@@ -233,7 +228,6 @@ export class BudgetService {
         updatedAt: this.firestoreService.getTimestamp()
       };
 
-      // Only add endDate if it's defined (Firestore rejects undefined values)
       if (data.endDate) {
         budget.endDate = this.firestoreService.dateToTimestamp(data.endDate);
       }
@@ -249,7 +243,6 @@ export class BudgetService {
         );
       }
 
-      // Recalculate spent based on existing transactions
       await this.recalculateBudgetSpent(id);
 
       return id;
@@ -288,10 +281,6 @@ export class BudgetService {
         updateData
       );
 
-      // Recalculate spent if anything it is derived from changed: which rows
-      // it counts (category, period, dates) or the currency it is expressed
-      // in. Unlike a goal's counters, `spent` is fully derived, so a currency
-      // change re-derives it rather than having to freeze the unit.
       if (data.categoryId !== undefined || data.period !== undefined ||
           data.startDate !== undefined || data.endDate !== undefined ||
           data.currency !== undefined) {
@@ -356,7 +345,7 @@ export class BudgetService {
           totalSpent: budget.spent,
           remaining: Math.max(0, budget.amount - budget.spent),
           percentUsed: (budget.spent / budget.amount) * 100,
-          transactions: 0 // Would need to count from transaction service
+          transactions: 0
         };
       })
     );
@@ -368,8 +357,6 @@ export class BudgetService {
    * read here already reflect it.
    */
   checkBudgetAlerts(): Observable<BudgetAlert[]> {
-    // getBudgets() sets the budgets signal before this map runs,
-    // so the derived budgetAlerts signal is already up to date.
     return this.getBudgets().pipe(map(() => this.budgetAlerts()));
   }
 
@@ -392,24 +379,12 @@ export class BudgetService {
 
     const { start, end } = this.getBudgetPeriodDates(budget);
 
-    // Get expense transactions for this category in the budget period.
-    // One-shot and non-mutating: the sum below is persisted, so it must not
-    // come from a live listener's first emission (a warm cache can be missing
-    // rows another device wrote), and recalculation runs as a side effect of
-    // posting transactions so it must never overwrite the shared transactions
-    // signal the dashboard binds its summary to.
     const txns = await this.transactionService.getExpensesInRangeOnce(
       start, end, budget.categoryId
     );
 
-    // Ensure exchange rates are loaded before currency conversion
     await this.currencyService.ensureRatesLoaded();
 
-    // Sum the write-time snapshots rather than re-converting each row at
-    // the live rate: budgets must agree with the dashboard and reports,
-    // and spent must not drift when rates move without any transaction
-    // changing. A budget kept in another currency converts once, from the
-    // snapshot base into the budget currency.
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
     const totalSpent = txns.reduce((sum, t) => {
       const inBase = this.currencyService.amountInBase(t, baseCurrency);

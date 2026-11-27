@@ -54,23 +54,12 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       border-bottom: 1px solid var(--border-primary);
     }
 
-    /* Material sets every dialog title on a 0-wide, 40px strut, its
-       ::before, and this row was laid out around it while the title was the
-       row: it gives the row its 40px line, and as the row's first item it
-       sets a short title midway between the start padding and the close-X,
-       a long one 8px in. The title is the row's child now, so the row draws
-       the strut and the title draws none. */
     .dialog-header::before {
       content: '';
       width: 0;
       height: 40px;
     }
 
-    /* Material's title is a padded block on its own line height that keeps
-       its width. Here it is a bare flex box, as the row was, so the words sit
-       where they sat when the title was the row; and an item of the row that
-       may give width up, so a long title wraps instead of pushing the close-X
-       out of the row. */
     .dialog-header-title {
       display: flex;
       flex-shrink: 1;

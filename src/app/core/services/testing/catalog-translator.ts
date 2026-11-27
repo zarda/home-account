@@ -32,7 +32,6 @@ export function catalogTranslator(locale: SupportedLocale, { strict = false }: {
   const intlLocale = () => INTL_LOCALES[locale];
   return (key, params) => {
     const text = translateFrom(catalog, key, params, intlLocale);
-    // The walk answers a key it cannot resolve with the key itself.
     if (strict && text === key) {
       throw new Error(`catalogTranslator: ${locale} has no string for ${key}`);
     }

@@ -592,8 +592,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.initForm();
     this.watchShareTargets();
     this.ensureCurrencyListed(this.data.transaction?.currency);
-    // The goals signal is only warm if some page subscribed (ADR 0009), and
-    // the transactions page has no goal surface — the picker owns its own.
     this.goalsSub = this.goalService.getGoals().subscribe();
     this.seedStoredReceipts();
     this.tags.set([...(this.data.transaction?.tags ?? [])]);
@@ -622,7 +620,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           lat: position.coords.latitude,
           lng: position.coords.longitude,
         });
-        // The field now holds a real position, so the scan's offer of one is spent.
         this.suggestedCoordinates.set(null);
         this.isLocating.set(false);
         this.notifications.success(this.translationService.t('transactions.locationCaptured'));
@@ -640,7 +637,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
   clearCoordinates(): void {
     this.locationCoords.set(null);
-    // Clearing the coordinates is a refusal, so the offer goes with them.
     this.suggestedCoordinates.set(null);
   }
 
@@ -774,59 +770,39 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       locationName: [transaction?.location?.name || ''],
     });
 
-    // The one filtered stream both currency subscribers read; see OTHER_CURRENCY.
     this.currencyEdits$ = this.form.get('currency')!.valueChanges
       .pipe(filter(code => code !== OTHER_CURRENCY));
 
-    // Mirror the currency into its signal for the goal option labels.
     this.formCurrency.set(transaction?.currency || defaultCurrency);
     this.currencyEdits$.subscribe((currency) => {
       this.formCurrency.set(currency || '');
     });
 
-    // Same mirror for the amount, which the split's remainder is taken from.
     this.splitTotal.set(Number(transaction?.amount) || 0);
     this.form.get('amount')?.valueChanges.subscribe((amount) => {
       this.splitTotal.set(Number(amount) || 0);
     });
 
-    // Same mirror for the goal link, which the split section's @if reads.
     this.goalIdSignal.set(transaction?.goalId || null);
     this.form.get('goalId')?.valueChanges.subscribe((goalId) => {
       this.goalIdSignal.set(goalId || null);
     });
 
-    // Seeded from the control rather than from the transaction: on edit the
-    // lens has to offer a translation of the stored note before anything is
-    // typed, and valueChanges alone never fires for the value it started with.
     this.noteValue.set(this.form.get('note')!.value ?? '');
     this.form.get('note')!.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(note => this.noteValue.set(note ?? ''));
 
-    // Watch for type changes
     this.form.get('type')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((type) => {
-        // Any type change ends a scan's hold on the type: from here on it is
-        // the user's, and an expense reading leaves it alone. It is the
-        // user's answer about the type, too, so the reader's doubt about it
-        // goes, as a flip drops it on the review card; the other fields'
-        // flags stay. A scan's own type patch passes through here as well;
-        // scanReceipt sets the hold and its own grades again right after it.
         this.typeFromScan = false;
         this.scanFieldConfidence.update(fc => withoutFieldConfidence(fc ?? undefined, 'type') ?? null);
         this.transactionType.set(type);
-        // A category the new side cannot hold is blanked, and the blank is
-        // said out loud with the name of what went; an empty field whose
-        // blanked category fits the side the type has come back to is given
-        // that category again, and that is said too.
         const currentCategoryId = this.form.get('categoryId')?.value;
         const validCategories = this.filteredCategories();
         if (currentCategoryId) {
           if (!validCategories.some(c => c.id === currentCategoryId)) {
-            // Recorded first, so the blank the patch writes is never seen
-            // without the category it replaced.
             this.categoryBlankedByType = currentCategoryId;
             this.form.patchValue({ categoryId: '' });
             this.announcer.announce(
@@ -838,7 +814,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         } else if (this.categoryBlankedByType) {
           const blanked = validCategories.find(c => c.id === this.categoryBlankedByType);
           if (blanked) {
-            // The patch is a category chosen, which ends the hold.
             this.form.patchValue({ categoryId: blanked.id });
             this.announcer.announce(
               this.translationService.t('transactions.categoryRestoredForType', {
@@ -847,19 +822,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
             );
           }
         }
-        // The suggestion chip too: it was asked for on the side the form has
-        // left, and one tap on it would write that side's category onto this
-        // one. A scan moves the type now, and its flag asks the user to move
-        // it back, so the chip can easily outlive the side it answered for.
         const suggestion = this.suggestedCategory();
         if (suggestion && !validCategories.some(c => c.id === suggestion.id)) {
           this.suggestedCategory.set(null);
         }
-        // Same for the split's own rows, which the picker no longer offers: a
-        // part naming a category of the other type renders as a blank select
-        // and would still be written. Said out loud like the category reset
-        // above: a blank required field shows that something changed, not
-        // which category went, and a dropped row leaves nothing to see at all.
         const before = this.splitParts().length;
         this.splitParts.update(parts =>
           parts.filter(part => validCategories.some(c => c.id === part.categoryId))
@@ -872,26 +838,19 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         }
       });
 
-    // Watch for category changes to update the trigger display
     this.categoryIdSignal.set(transaction?.categoryId || '');
     this.form.get('categoryId')?.valueChanges.subscribe((categoryId) => {
       this.categoryIdSignal.set(categoryId || '');
-      // Clear suggestion when category is manually selected
       if (categoryId) {
         this.suggestedCategory.set(null);
-        // The field holds a category again, so the one a type change blanked
-        // is no longer the way back to anything.
         this.categoryBlankedByType = null;
       }
     });
 
-    // A date moved to another day is the user's own answer about the day,
-    // and the scan's claim ends there; the same day re-entered is not.
     this.form.get('date')!.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => this.onDateEdited(value));
 
-    // Setup AI category suggestion
     this.setupCategorySuggestion();
   }
 
@@ -905,10 +864,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     if (this.form.invalid || this.isSubmitting()) return;
 
     const splitParts = this.splitParts();
-    // A split is one runTransaction and Firestore rejects those offline.
-    // Refused before anything is attempted, and with its own message: the
-    // generic failure would say nothing the user could act on, and the entry
-    // is still in the form to save whole or to retry on a connection.
     if (splitParts.length && !this.pwa.isOnline()) {
       this.notifications.error(this.translationService.t('transactions.splitOffline'));
       return;
@@ -936,33 +891,23 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         description: formValue.description,
         date: formValue.date,
         ...(formValue.note ? { note: formValue.note } : {}),
-        // Edit always sends the period, for the same reason tags does below:
-        // clearing the select has to reach the document, and an omitted key
-        // would leave the old period in place.
         ...(this.data.mode === 'edit'
           ? { period: formValue.period ?? undefined }
           : formValue.period
             ? { period: formValue.period }
             : {}),
-        // Same presence contract as period: on edit the key always travels,
-        // so clearing the select unlinks rather than leaving the old goal.
         ...(this.data.mode === 'edit'
           ? { goalId: formValue.goalId ?? undefined }
           : formValue.goalId
             ? { goalId: formValue.goalId }
             : {}),
         ...(receipts.length ? { receiptFiles: receipts } : {}),
-        // Edit always sends tags — an emptied list must clear the stored
-        // ones, which an omitted field would leave in place.
         ...(this.data.mode === 'edit'
           ? { tags: this.tags() }
           : this.tags().length
             ? { tags: this.tags() }
             : {}),
         ...this.locationField(formValue.locationName),
-        // Only a new row carries its shares: updateTransaction refuses them,
-        // and an edit's are applied on their own, the unshares before it and
-        // the shares once it is saved.
         ...(this.data.mode === 'add' ? this.sharedWithField() : {}),
       };
 
@@ -972,10 +917,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         } else {
           await this.transactionService.addTransaction(transactionData);
         }
-        // Tagged here rather than in TransactionService.addTransaction: that
-        // chokepoint also serves backup restore and offline replay, which
-        // would report thousands of events for one user action and none of
-        // them for a real entry decision.
         this.analytics.trackTransactionAdd({
           method: this.filledByScan ? 'receipt_scan' : 'manual',
           type: transactionData.type === 'income' ? 'income' : 'expense',
@@ -983,10 +924,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           has_location: !!transactionData.location,
           receipt_image_count: receipts.length,
         });
-        // A scan the user kept reports how its reader's type flag fared: that
-        // it was raised and whether the type saved is the other side. A
-        // manual entry and a discarded or failed scan hold no reading, and an
-        // edit takes the other branch.
         if (this.scanReading) {
           const { flaggedType, diagnostics } = this.scanReading;
           this.analytics.trackReceiptConfirm(
@@ -999,10 +936,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
             )
           );
         }
-        // One share however many households: see landedKinds.
         if (transactionData.sharedWith?.length) this.analytics.trackHouseholdAction({ action: 'share' });
-        // The chips left on and the offers taken off, so the next scan of
-        // this merchant starts from the user's own decision.
         if (this.filledByScan && this.scanSuggestedTags.length) {
           const kept = this.tags();
           await this.tagMemory.remember(
@@ -1013,40 +947,20 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         }
       } else if (this.data.transaction) {
         const txId = this.data.transaction.id;
-        // Before the edit: the update rewrites the copy in every household
-        // the row names, so one still named would receive the text it is
-        // being withdrawn from, and would keep it if anything after the edit
-        // failed. Offline this resolves once queued, which puts the
-        // withdrawal ahead of the edit in the mutation queue, and the cached
-        // row the update reads already lacks the key. A household that could
-        // not be taken off stops the save, with the edit still in the form.
         if (!(await this.applyShares(txId, 'unshare'))) {
           return;
         }
         const queued: { shares?: Promise<boolean> } = {};
         await this.transactionService.updateTransaction(txId, transactionData, {
-          // Offline the server's answer waits for the connection, which the
-          // app may not live to see: the shares are queued right behind the
-          // edit instead, where the mutation queue keeps them in order and
-          // across a restart.
           onIssued: () => {
             if (!this.pwa.isOnline()) queued.shares = this.applyShares(txId, 'share');
           },
         });
-        // The edit has landed with these images: a second save, after a
-        // refusal below, must not append them again.
         this.pendingReceipts.update(list => list.filter(pending => !sent.includes(pending)));
         this.receiptsLanded.update(count => count + sent.length);
-        // Online, after the update, so a failed save adds no household; and
-        // before the split, so every part is shared as the purchase now is.
-        // A refused share is a message and not a close: the edit landed, and
-        // the chips are still here to correct.
         if (!(await (queued.shares ?? this.applyShares(txId, 'share')))) {
           return;
         }
-        // After the update, never with it: the split shrinks the stored row
-        // to its remainder, so it has to read the amount this edit just
-        // wrote rather than the one it replaced.
         if (splitParts.length) {
           await this.transactionService.splitTransaction(txId, splitParts);
         }
@@ -1057,26 +971,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       if (error instanceof Error && error.message === RECEIPT_IMAGE_LIMIT_ERROR) {
         this.openLimitDialog();
       } else if (error instanceof Error && error.message === RECEIPT_ATTACH_FAILED) {
-        // The batch rolled back: the entry or edit and its queued images
-        // were not kept. On an edit, a household taken off in the same save went
-        // before it and stays off; sharesHeld records that, so a retry does
-        // not send it again.
         this.notifications.error(this.translationService.t('receiptImages.attachFailed'));
       } else if (error instanceof Error && error.message === GOAL_LINK_INVALID) {
-        // The chosen goal vanished or was deactivated under the open form.
-        // Nothing of the entry or edit was saved, except that on an edit a
-        // household taken off went before it and stays off. The entry is
-        // still here to re-aim.
         this.notifications.error(this.translationService.t('transactions.goalLinkInvalid'));
       } else if (error instanceof Error && error.message === SPLIT_REFUSED) {
-        // The service refused the parts — nothing of the split was written.
-        // On an edit the amount change did land, which is why this is a
-        // message and not a close: the parts are still here to correct.
         this.notifications.error(this.translationService.t('transactions.splitFailed'));
       } else {
-        // A rules rejection, a failed rates load, a network error — the
-        // dialog is disableClose, so without this the user pressed Add,
-        // nothing happened, and their only exit discarded the entry.
         console.error('[TransactionForm] Save failed:', error);
         this.notifications.error(this.translationService.t('common.error'));
       }
@@ -1099,26 +999,17 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   private locationField(rawName: unknown): Partial<CreateTransactionDTO> {
     const name = typeof rawName === 'string' ? rawName.trim() : '';
     if (!name) {
-      // No address, but the scan may still have concluded a country. That is
-      // a location in its own right now (0068); it renders as the country's
-      // name and it is what makes a trip reportable.
       const scanned = locationSlot(undefined, this.scanCountry);
       if (scanned.location) return scanned;
       return this.data.mode === 'edit' ? { location: undefined } : {};
     }
     const coords = this.locationCoords();
     if (!coords) {
-      // The scan's own conclusion about the address it just prefilled, kept
-      // only while the field still holds that exact prefill. A name the user
-      // typed is their own answer to "where", and the paper's country is not
-      // attached to it.
       const printedCountry = this.printedLocationCountry?.name === name
         ? this.printedLocationCountry.country
         : undefined;
       return locationSlot(name, printedCountry);
     }
-    // Placed on device from the bundled table; absent when the coordinates
-    // fall in open water or a country the table does not cover.
     const country = countryForCoordinates(coords.lat, coords.lng);
     return locationSlot(name, country, coords);
   }
@@ -1188,17 +1079,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.dialogRef.close(false);
   }
 
-  // === AI Receipt Scanner Methods ===
-
   /**
    * Hands off to the multi-photo capture dialog. It subscribes before closing
    * this dialog, so the capture opens only once this dialog's overlay is
    * disposed, whichever page opened the form.
    */
   openLongReceiptCapture(): void {
-    // Subscribe before closing: the capture dialog must open only after
-    // this dialog's overlay is fully disposed, regardless of which page
-    // opened the form.
     this.dialogRef.afterClosed().subscribe(() => {
       this.dialog.open(CameraCaptureComponent, {
         width: '500px',
@@ -1218,19 +1104,16 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
 
-    // Reset input so the same files can be selected again
     input.value = '';
 
     if (files.length === 0) return;
 
-    // Validate file types
     if (files.some(file => !file.type.startsWith('image/'))) {
       const message = this.translationService.t('ai.invalidFileType');
       this.notifications.error(message);
       return;
     }
 
-    // Cap the queue at what the transaction can still hold.
     const capacity = MAX_RECEIPTS_PER_TRANSACTION
       - this.storedReceipts().length
       - this.receiptsLanded()
@@ -1252,15 +1135,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       );
     }
 
-    // Every queued image stores a NEW one — at the limit, offer
-    // cleanup/upgrade instead. All or nothing: a partial queue would save
-    // a different set of images than the user picked.
     if (!(await this.receiptQuota.canAddImages(accepted.length))) {
       this.openLimitDialog();
       return;
     }
 
-    // Compress/resize and cap at the receipt size limit before keeping them.
     let queued: { file: File; preview: string }[];
     try {
       queued = await Promise.all(
@@ -1282,15 +1161,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     const wasEmpty = this.pendingReceipts().length === 0;
     this.pendingReceipts.update(list => [...list, ...queued]);
 
-    // The AI scan fills the form from one receipt; run it for the first
-    // image queued into an empty strip, as before multi-select existed.
     if (wasEmpty && queued.length > 0) {
       if (this.strategyService.canProcessNow()) {
         this.scannedReceipt = queued[0];
         this.scanReceipt(queued[0].file);
       } else {
-        // The image is kept either way — only the scan needs a reachable
-        // engine. Saying so now beats a generic failure after a long wait.
         this.notifications.info(this.translationService.t('ai.scanOffline'));
       }
     }
@@ -1331,28 +1206,19 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     this.scanError.set(null);
     this.scanSuggestedTags = [];
     let receiptCount = 1;
-    // The form door: a failed scan leaves a record, a successful one leaves
-    // the transaction the user goes on to save, which is the record.
     const attempt = this.receiptAttempts.begin('form', 'receipt_image', [file]);
 
     try {
       const result = await this.strategyService.processReceipt(file);
       const primary = result.transactions[0];
-      // Unlike a parsed receipt, a processing result can legitimately come
-      // back with no rows — an unreadable photo is not an error to the engine.
       if (!primary) {
         attempt.failed('nothing_extracted');
         throw new Error('The scan produced no transaction');
       }
 
-      // Cleared before the patch below, which fires onCurrencyEdited through
-      // valueChanges — otherwise a still-true flag left over from an earlier
-      // scan this form instance ran would mistake this scan's own read for a
-      // user settling that earlier fallback (#156).
       this.scanCurrencyFellBack = false;
       this.scanCountry = null;
 
-      // Auto-fill form with extracted data
       this.ensureCurrencyListed(primary.currency);
       const scannedDate = primary.date || new Date();
       this.form.patchValue({
@@ -1361,32 +1227,15 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         description: primary.description || '',
         date: scannedDate,
       });
-      // After the patch, not before: the patch fires onDateEdited through
-      // valueChanges, and the day it carries is this scan's own, not the
-      // user moving the date.
       this.scanDate.set(scannedDate);
 
-      // The itemized receipt body is assembled upstream, which already falls
-      // back to the item lines when the model reproduced no receipt text.
       if (primary.notes) {
         this.form.patchValue({ note: primary.notes });
       }
 
-      // The type before the category, so the category is looked up on the
-      // side the row now sits on. An income reading always files its type. An
-      // expense reading files only over an income an earlier scan filed and
-      // the user has left alone, which is how a purchase scanned after a
-      // discarded refund takes that income back; it never overrides a type
-      // the user picked.
       const standingType = this.form.get('type')?.value;
       const typeWasFromScan = this.typeFromScan;
       if ((primary.type === 'income' || typeWasFromScan) && primary.type !== standingType) {
-        // A category a type change blanked is the way back for the user's own
-        // pick. A scan that moves the type back and names a category for the
-        // side it lands on has a newer answer, filled below: handing the held
-        // pick back first would announce a category the field never keeps. A
-        // scan that names none leaves the hold standing, and the pick still
-        // comes back, said aloud.
         const suggested = primary.suggestedCategoryId;
         if (suggested && this.categoriesOfType(primary.type).some(c => c.id === suggested)) {
           this.categoryBlankedByType = null;
@@ -1394,14 +1243,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         this.form.patchValue({ type: primary.type });
       }
       this.typeFromScan = primary.type === 'income' && (standingType !== 'income' || typeWasFromScan);
-      // Filed after the patch above, whose valueChanges drops the type grade
-      // from the form: the reader's doubt is read off the scan's own row.
       this.scanReading = {
         flaggedType: readerFlaggedType({ type: primary.type, fieldConfidence: primary.fieldConfidence }),
         diagnostics: result.diagnostics ?? null,
       };
 
-      // Set category if suggested
       if (primary.suggestedCategoryId) {
         const category = this.filteredCategories().find(c => c.id === primary.suggestedCategoryId);
         if (category) {
@@ -1410,31 +1256,22 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         }
       }
 
-      // The address the receipt prints, into an empty Location field only —
-      // a place the user already typed outranks anything read off the paper.
       const printedLocation = primary.location?.name;
       const typedLocation = String(this.form.get('locationName')?.value ?? '').trim();
       if (printedLocation && !typedLocation) {
         this.form.patchValue({ locationName: printedLocation });
-        // The reader's own country claim for that address, carried to the
-        // save only while the field still holds exactly this prefill — an
-        // edit means the paper's address no longer describes it (#156).
         this.printedLocationCountry = primary.location?.country
           ? { name: printedLocation, country: primary.location.country }
           : null;
       } else {
         this.printedLocationCountry = null;
       }
-      // The receipt's own country claim, independent of whether it printed an
-      // address and of what the Location field ends up holding.
       this.scanCountry = primary.receiptCountry || null;
 
       this.scanFieldConfidence.set(primary.fieldConfidence ?? null);
       this.scanReadOnDevice.set(primary.source === 'native');
       this.scanFieldDoubt.set(primary.fieldDoubt ?? null);
 
-      // The receipt did not say what money this was, so the account's base
-      // currency is sitting in the field. Offer a better guess; never apply it.
       this.suggestedCurrency.set(null);
       this.suggestedCoordinates.set(null);
       this.scanCurrencyFellBack = !!primary.currencyFellBack;
@@ -1442,7 +1279,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         void this.suggestCurrencyFromLocation(primary);
       }
 
-      // Show success message
       const message = this.translationService.t('ai.scanSuccess');
       this.notifications.success(message);
       this.filledByScan = true;
@@ -1455,8 +1291,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       const message = this.translationService.t('ai.scanError');
       this.scanError.set(message);
       this.notifications.error(message);
-      // A failed scan leaves the user filling the form in by hand. An offer
-      // the previous scan made no longer describes anything on the form.
       this.filledByScan = false;
       this.scanReading = null;
       this.scanFieldConfidence.set(null);
@@ -1467,10 +1301,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       this.suggestedCoordinates.set(null);
       this.scanCurrencyFellBack = false;
       this.scanCountry = null;
-      // typeFromScan is left as it was. The catch does not touch the type
-      // field, so the flag still says whose the standing type is: an income a
-      // scan filed may still be taken back by the next scan, and a type the
-      // user picked still may not.
     } finally {
       this.isScanning.set(false);
     }
@@ -1515,22 +1345,14 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * is fetched that the ladder would set aside for the receipt (#156).
    */
   private async suggestCurrencyFromLocation(primary: ProcessedTransaction): Promise<void> {
-    // The same question the ladder's own receipt rung asks (#156):
-    // readCountryCode canonicalizes CLDR aliases (UK → GB) before the
-    // currency table is consulted, so this gate never fetches a position
-    // the ladder was always going to ignore in favour of the receipt.
     const receiptSpeaks = !!currencyForCountry(readCountryCode(primary.receiptCountry));
     const attached = this.locationCoords();
-    // Not `datedToday`: that name belongs to the imported helper this file
-    // also uses, and to the suggestCurrency field set below.
     const fieldIsToday = this.isDatedToday();
     let positionCountry: string | undefined;
 
     if (!receiptSpeaks) {
       const coords = attached ?? (fieldIsToday ? await this.currentCoordinates() : null);
       if (coords) {
-        // A fix fetched for the currency is also where this receipt was paid
-        // — when it is from today. Offered, never attached (#314).
         if (!attached && fieldIsToday) {
           this.suggestedCoordinates.set(coords);
         }
@@ -1557,8 +1379,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       navigator.geolocation.getCurrentPosition(
         position => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
         () => resolve(null),
-        // A country needs nothing better than this, and a cached fix avoids
-        // waking the GPS for an answer that is only a suggestion.
         { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
       );
     });
@@ -1775,14 +1595,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     if (!confirmed) return;
 
     this.isScanning.set(true);
-    // This extraction starts at the form, from an image the user chose
-    // there — the same door the single-shot scan above already opened and
-    // settled, not the camera's (#151).
     const attempt = this.receiptAttempts.begin('form', 'receipt_image', [file]);
     try {
-      // Never queued: the scan above already patched this photo's primary
-      // receipt into the open form, so a stored copy would reach the ledger
-      // again through the drain once the connection returns.
       const importResult = await this.aiImportService.importFromMultipleImages([file], {
         queueWhenOffline: false,
       });
@@ -1791,8 +1605,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       } else {
         attempt.failed('nothing_extracted');
       }
-      // Close before navigating so the wizard reads the completed
-      // navigation's history state
       this.dialogRef.close(false);
       this.router.navigate(['/import/file'], {
         state: { importResult, fromCamera: true, door: 'form', multiImage: false },
@@ -1809,8 +1621,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   removePendingReceipt(index: number): void {
     const removed = this.pendingReceipts()[index];
     this.pendingReceipts.update(list => list.filter((_, i) => i !== index));
-    // Discarding the image the scan ran against withdraws the scan's claim
-    // on this form — whatever the user keeps typing is manual entry.
     if (removed && removed === this.scannedReceipt) {
       this.scannedReceipt = null;
       this.filledByScan = false;
@@ -1822,17 +1632,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       this.scanDate.set(null);
       this.suggestedCurrency.set(null);
       this.scanCurrencyFellBack = false;
-      // The prefilled address's country claim dies with the scan that made
-      // it — otherwise a still-typed Location field would save with a
-      // country read off a receipt the user just discarded. The receipt's own
-      // country claim dies with it for the same reason.
       this.printedLocationCountry = null;
       this.scanCountry = null;
-      // typeFromScan stays. The type the scan filed is still standing in the
-      // field, beside the amount and description it read, and only the
-      // user's own type change makes it theirs. Cleared here, a purchase
-      // scanned next could never take a discarded refund's income back, and
-      // would be saved as income.
     }
   }
 
@@ -1887,7 +1688,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
     this.busyStoredSlot.set(stored.slot);
     try {
-      // Convert against the note currently in the form, not the stored one
       const note = await this.receiptToNote.convertReceiptToNote(
         {
           ...transaction,
@@ -1914,8 +1714,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     }
   }
 
-  // === AI Category Suggestion Methods ===
-
   private setupCategorySuggestion(): void {
     if (!this.strategyService.canUseCloud()) return;
 
@@ -1927,7 +1725,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       distinctUntilChanged(),
       filter((value: string): value is string => !!value && value.length >= 3)
     ).subscribe((description: string) => {
-      // Only suggest if no category is selected yet
       if (!this.form.get('categoryId')?.value) {
         this.fetchCategorySuggestion(description);
       }
@@ -1945,9 +1742,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       const suggestedId = await this.strategyService.suggestCategory(description, this.filteredCategories());
 
       if (suggestedId) {
-        // Looked up on the side the form is on when the answer arrives, not
-        // the one it was asked on: a type changed while the request was out
-        // leaves an answer for the other side, which is not offered.
         const category = this.filteredCategories().find(c => c.id === suggestedId);
         if (category) {
           this.suggestedCategory.set(category);
@@ -1955,7 +1749,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       }
     } catch (error) {
       console.error('Category suggestion error:', error);
-      // Silently fail - don't show error to user
     } finally {
       this.isSuggesting.set(false);
     }

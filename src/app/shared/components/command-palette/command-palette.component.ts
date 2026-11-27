@@ -128,8 +128,6 @@ export class CommandPaletteComponent {
   private selected = false;
 
   private labelled = computed<LabelledPaletteCommand[]>(() => {
-    // Read, not used: the catalog version is what tells this memo the labels
-    // it resolved are stale (see the class comment).
     this.translationService.translationsVersion();
     return this.commands.map(command => ({
       ...command,
@@ -165,10 +163,6 @@ export class CommandPaletteComponent {
 
   onQueryInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
-    // No debounce: a count is current state, so each one replaces any count
-    // still waiting to be spoken. While typing continues a count goes out at
-    // most once a turn — the CDK's delay and then the announcer's gap — each
-    // the latest at that moment, and the last count typed is the last placed.
     this.announcer.announce(
       this.translationService.t('palette.resultCount', { count: this.filtered().length }),
       'polite',

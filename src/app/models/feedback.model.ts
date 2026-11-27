@@ -22,6 +22,6 @@ export interface FeedbackEntry {
   appVersion: string;
   platform: string;
   locale: string;
-  createdAt?: Timestamp;  // stamped by FirestoreService.addDocument
-  updatedAt?: Timestamp;  // stamped by FirestoreService.addDocument
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }

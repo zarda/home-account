@@ -7,11 +7,6 @@ import { dayKey } from './transaction-date.utils';
 import { normalizeTags } from './tag.utils';
 
 /**
- * The review step's corrections, kept pure so the card that offers them and
- * the wizard that gates Continue and Import on the answers cannot disagree.
- */
-
-/**
  * "Today" is the local calendar day — the same reading the picker gives a
  * chosen day (local midnight), so a date picked today is today.
  */
@@ -473,22 +468,13 @@ export function joinSentences(
  */
 export function parseAmountInput(raw: string): number | null {
   const cleaned = raw
-    // The full-width ASCII block, folded whole: the digits, the comma, the
-    // dot and the minus all sit in it at a fixed 0xFEE0 offset.
     .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
     .replace(/[^\d.,-]/g, '');
   const ungrouped = cleaned.replace(/,(?=\d{3}(?!\d))/g, '');
-  // Either every comma was a group separator or none was. One removed and
-  // another left behind is grouped by neither convention — "1,23,456" — and
-  // the survivor would otherwise be read as a decimal mark.
   if (ungrouped !== cleaned && ungrouped.includes(',')) return null;
   const normalized = ungrouped.includes(',')
     ? ungrouped.replace(/\./g, '').replace(/,/g, '.')
     : ungrouped;
-  // A separator with nothing after it is a whole number: the editor commits
-  // on blur as well as on Enter, so a reviewer who types the whole part,
-  // pauses on the decimal mark and taps the next card sends "12." here — and
-  // refusing it now holds the editor open on a figure that was readable.
   if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
   const value = Math.abs(Number.parseFloat(normalized));
   return Number.isFinite(value) && value > 0 ? value : null;
@@ -608,18 +594,6 @@ export function splitImportRow(
   amount: number,
   id: string
 ): [CategorizedImportTransaction, CategorizedImportTransaction] | null {
-  // taken is rounded once, up front, and reused for the part below — the
-  // way row.amount reaches this function too, parseAmountInput (via
-  // commitAmount) and a CSV cell can both carry more decimals than the
-  // row's own currency stores. remainder rounds row.amount − taken the
-  // same way, once, and the guard judges remainder itself rather than a
-  // separately-rounded row.amount: the two roundings can disagree by the
-  // currency's own minor unit, and a guard built on the latter can pass a
-  // split this function then hands back kept at zero — exactly what it
-  // otherwise refuses to produce. roundToMinorUnit folds a NaN row.amount
-  // to a plain 0, so remainder is never NaN; the guard's real job is a
-  // remainder of zero or less — the whole row taken, a figure larger than
-  // the row, or a figure that rounds up to the whole row.
   const taken = roundToMinorUnit(amount, row.currency);
   const remainder = roundToMinorUnit(row.amount - taken, row.currency);
   if (!Number.isFinite(taken) || taken <= 0 || !(remainder > 0)) return null;
@@ -639,10 +613,6 @@ export function splitImportRow(
     selected: true,
     date: new Date(row.date),
   };
-  // mergedFromImages travels with the part — consolidation hardcodes a
-  // merged row's imageIndex to 0, so it is the only honest source list —
-  // but wasMerged itself does not: a fraction of a merged receipt is not a
-  // second deduplicated item, and only the remainder still reads as one.
   if (row.imageMetadata) part.imageMetadata = { ...row.imageMetadata, wasMerged: false };
   delete part.notes;
   delete part.duplicateOf;
@@ -778,11 +748,6 @@ export function mergeImportRows(
   const graded = withoutFieldConfidence(target.fieldConfidence, 'amount');
 
   const single = target.imageMetadata ?? source.imageMetadata;
-  // The source's own receipt group has no other record once the spread has
-  // run: the merged row wears the target's `receiptId`, and nothing else in
-  // the batch says the two groups became one. `planReceiptAttachments` needs
-  // it to know that whatever is left of the source receipt is already
-  // carrying its photo here.
   const absorbed = [...new Set([
     ...(target.imageMetadata?.mergedReceiptIds ?? []),
     ...(source.imageMetadata?.mergedReceiptIds ?? []),
@@ -818,16 +783,10 @@ export function mergeImportRows(
   const doubt = withoutFieldDoubt(target.fieldDoubt, 'amount');
   if (doubt) merged.fieldDoubt = doubt;
   else delete merged.fieldDoubt;
-  // Across sides the net decides the side afresh, so what a flip once moved
-  // off the target is no longer what the row left, and the type its reader
-  // flagged no longer describes the row the net produced. Absent, not
-  // undefined.
   if (target.type !== source.type) {
     delete merged.movedCategory;
     delete merged.typeFlaggedAs;
   }
-  // Absent, not undefined, the way splitImportRow leaves what it drops: the
-  // spread carries every key the target had, a stale duplicateOf included.
   if (imageMetadata) merged.imageMetadata = imageMetadata;
   else delete merged.imageMetadata;
   if (tags.length) merged.tags = tags;
@@ -835,12 +794,6 @@ export function mergeImportRows(
   if (suggestedTags.length) merged.suggestedTags = suggestedTags;
   else delete merged.suggestedTags;
   delete merged.duplicateOf;
-  // A blank note is no note, on either side: a total-only receipt lands
-  // with `notes: ''` (convertParsedReceipt), which a truthiness test reads
-  // as absent and a nullish fallback then keeps over the other side's real
-  // one. Absent is the key gone, the way splitImportRow leaves it. Each
-  // side is trimmed before the join: commitNotes stores trimmed text but a
-  // reader's note is verbatim, and a trailing newline doubles the separator.
   const noteLines = [target.notes, source.notes]
     .filter((n): n is string => !!n?.trim())
     .map(n => n.trim());

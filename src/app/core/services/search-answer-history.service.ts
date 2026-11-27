@@ -55,9 +55,6 @@ export class SearchAnswerHistoryService {
   );
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut(). Stored
-    // answers are per user and must not surface on a shared device.
     effect(() => {
       if (this.authService.userId() === null) {
         this.allAnswers.set([]);
@@ -79,8 +76,6 @@ export class SearchAnswerHistoryService {
   loadAnswers(): Observable<SearchRecord[]> {
     const userId = this.authService.userId();
     if (!userId) {
-      // Root-provided service: drop the previous account's records so they
-      // can never flash for the next sign-in on a shared device.
       this.allAnswers.set([]);
       return of([]);
     }
@@ -95,8 +90,6 @@ export class SearchAnswerHistoryService {
           return EMPTY;
         }),
         map(records => {
-          // The one read path, so the one place a pre-version-2 record without
-          // a kind is settled: aggregates are all this collection ever held.
           const normalized = records.map(record => ({
             ...record,
             kind: record.kind ?? 'aggregate',
@@ -180,16 +173,6 @@ export class SearchAnswerHistoryService {
       lastUsedAt: now,
     });
 
-    // The new record occupies one slot; drop the oldest beyond the cap.
-    // Exclude the new doc explicitly: with a live subscription, the local
-    // write's snapshot lands in the signal before addDocument resolves, and
-    // counting it again here would prune one record too many.
-    //
-    // Pinned records are excluded outright, so the cap counts only the
-    // unpinned — the same split MAX_RECENT_SEARCHES already applies to
-    // savedSearches. Pinning is the answer to "fifty idle questions pruned
-    // the one I cared about", which a pinned record still subject to the cap
-    // would not be.
     const others = this.allAnswers().filter(record => !record.pinned && record.id !== newId);
     const overflow = others.length + 1 - MAX_SEARCH_ANSWERS;
     if (overflow > 0) {
@@ -261,10 +244,6 @@ export class SearchAnswerHistoryService {
     const userId = this.authService.userId();
     if (!userId) return;
 
-    // Everything the file holds rides along; these three cannot, in the shape
-    // the file holds them. `id` was injected on read, and `createdAt` is
-    // re-added below only when it revives — left as the plain object
-    // JSON.stringify made of it, the rules refuse the whole write.
     const stored: Record<string, unknown> = { ...record };
     delete stored['id'];
     delete stored['createdAt'];

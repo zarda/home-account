@@ -1,7 +1,5 @@
 <span class="member-avatar" aria-hidden="true">
   @if (photo(); as src) {
-    <!-- no-referrer: an account picture is served by its sign-in provider,
-         which has no business learning which page shows it. -->
     <img class="member-photo" [src]="src" alt="" referrerpolicy="no-referrer" (error)="photoFailed.set(true)" />
   } @else if (initial()) {
     <span class="member-initial">{{ initial() }}</span>

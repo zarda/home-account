@@ -3,23 +3,6 @@ import en from '../../../../assets/i18n/en.json';
 import type { LocaleDateStyle } from '../locale-format.service';
 import { INTL_LOCALES, translateFrom } from '../translation.service';
 
-/**
- * Stubs for the two services every rendered template reaches.
- *
- * `TranslatePipe` is imported by every component template in the app, and it
- * injects `TranslationService`, which injects `HttpClient`. A describe that
- * renders a real template and provides neither throws `NullInjectorError`
- * before the first binding resolves, which is why the stubbed-template
- * describes exist at all.
- *
- * A `jasmine.createSpyObj('TranslationService', ['t'])` is not enough:
- * `translate.pipe.ts:38-44` reads `currentLocale` and `translationsVersion`
- * as part of its memo key. The reads are guarded, so a spy object does not
- * throw — but the pipe then memoizes under `undefined` for both, and a spec
- * that switches locale mid-render sees the stale value. These stubs hand the
- * pipe real signals so the cache key behaves the way production's does.
- */
-
 /** The half of `TranslationService` a rendering template touches. */
 export interface TranslationStub {
   t: (key: string, params?: Record<string, string | number>) => string;

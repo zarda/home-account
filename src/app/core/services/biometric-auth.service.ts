@@ -54,8 +54,6 @@ export class BiometricAuthService {
         }),
       ]);
       if (result === null) {
-        // A stale `true` from an earlier probe must not survive a re-probe
-        // that times out — the deadline is exactly the "bridge went away" case.
         this._available.set(false);
         this._biometry.set('none');
         return;
@@ -86,7 +84,6 @@ export class BiometricAuthService {
     const fromCode = asOutcome(err?.code) ?? asOutcome(err?.message);
     if (fromCode) return fromCode;
 
-    // Web rejects every call with this instead of a native outcome code.
     if (error instanceof CapacitorException && error.code === ExceptionCode.Unimplemented) {
       return 'unavailable';
     }

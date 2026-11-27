@@ -13,7 +13,7 @@ export type PeriodOption = 'thisMonth' | 'lastMonth' | 'last3Months' | 'thisYear
 export interface CustomPeriod {
   type: 'month' | 'year';
   year: number;
-  month?: number; // 0-11, only for type 'month'
+  month?: number;
 }
 
 /**

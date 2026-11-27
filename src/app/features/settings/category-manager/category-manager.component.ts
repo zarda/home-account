@@ -102,11 +102,6 @@ export class CategoryManagerComponent implements OnInit {
    * again after each change would stack a listener per action and release none.
    */
   ngOnInit(): void {
-    // One live subscription for the component's lifetime. The stream is an
-    // onSnapshot merge, so every add/edit/delete/reorder echoes back through
-    // it — the success case via latency compensation, a rules-rejected write
-    // via the rollback snapshot. Re-subscribing after each mutation, as this
-    // used to, stacked a fresh listener per action and never released any.
     this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -130,14 +125,11 @@ export class CategoryManagerComponent implements OnInit {
     const categories = [...this.filteredCategories];
     moveItemInArray(categories, event.previousIndex, event.currentIndex);
 
-    // Update order for all categories
     const ids = categories.map(c => c.id);
     return this.categoryService.reorderCategories(ids).then(() => {
       const message = this.translationService.t('settings.categoriesReordered');
       this.notifications.success(message);
     }).catch(() => {
-      // The held live subscription resyncs the list: a rejected write emits
-      // the rollback snapshot, so the optimistic order snaps back on its own.
       this.notifications.error(this.translationService.t('settings.categoriesReorderFailed'));
     });
   }
@@ -207,9 +199,6 @@ export class CategoryManagerComponent implements OnInit {
    * is literal text, which `t()` passes through unchanged.
    */
   openEditDialog(category: Category): void {
-    // Built-in names are translation keys; the dialog must pre-fill what the
-    // user reads on screen, not `categoryNames.groceries`. User categories
-    // hold literal names, which t() passes through unchanged.
     const prefill = { ...category, name: this.translationService.t(category.name) };
     const dialogRef = this.dialog.open(CategoryFormDialogComponent, {
       width: 'min(400px, calc(100vw - 32px))',
@@ -233,8 +222,6 @@ export class CategoryManagerComponent implements OnInit {
   }
 
   deleteCategory(category: Category): void {
-    // Typed as ConfirmDialogData so wrong keys (the old confirmText typo,
-    // which silently fell back to a hardcoded English label) fail to compile.
     const data: ConfirmDialogData = {
       title: this.translationService.t('settings.deleteCategory'),
       message: this.translationService.t('settings.deleteCategoryConfirm', { name: this.translationService.t(category.name) }),

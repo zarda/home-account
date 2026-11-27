@@ -4,33 +4,8 @@
   display: block;
 }
 
-/* This row is rendered inside containers that clip — .mobile-list and the
-   dashboard card both set overflow: hidden — so anything that overflows it is
-   not merely untidy, it is destroyed. Nothing here truncates: the description
-   reflows onto more lines, the category strip scrolls, and the amount scales
-   (see appFitText in the template).
-
-   The budget, at the 375px viewport this is tightest on: 343px of card, less
-   16px of row padding, leaves 327. The tile (32) and its 8px gap claim 40 and
-   never yield, so 287 belongs to the text stack. On its first line a
-   projected menu reserves a 44px corner (see .row-actions below), leaving 243
-   shared by the description (flex: 1 1 0 against a 112px floor) and the
-   amount (appFitText). The floor is stated in px rather than rem because the
-   243px budget it divides is itself in px — a rem floor grows with the very
-   font scale it is meant to resist, and at 1.3 the old 7rem floor left no
-   room for a four-digit amount to share the line.
-
-   Height belongs to the text stack too: 8 + head (~24) + 2 + strip (~20) +
-   2 + meta (~17) + 8 ≈ 81px on an ordinary row, bounded at 88 by
-   overflow-guard.spec.ts. The menu is 40×40, absolutely pinned to the
-   top-right corner, outside the flow — it adds no height. It used to stack
-   under the tile in a leading column, which set every row at 100px; that
-   cost was tracked as issue 219 and this layout is the revisit. */
 .transaction-row {
   position: relative;
-  // hidden first as the fallback; clip because this box must never become a
-  // scroll container — programmatic focus-scroll could displace a hidden-
-  // overflow box and half-reveal the swipe drawer.
   overflow: hidden;
   overflow: clip;
   padding: 8px;
@@ -44,8 +19,6 @@
   }
 }
 
-/* A row that only shows answers no press, so it offers none: no pointer, no
-   hover tone. */
 .transaction-row.row-static {
   cursor: auto;
 
@@ -54,12 +27,6 @@
   }
 }
 
-/* Everything visible at rest rides this one surface, so the swipe gesture can
-   move the row as a unit. Transparent on purpose: the row's hover tone and
-   the list's row-highlight flash paint on the host and show through, moved or
-   not. nowrap, so the tile can never be orphaned on a line of its own — the
-   line-collection fight the old layout had lives entirely inside .row-head
-   now. position: relative anchors the pinned actions slot. */
 .row-surface {
   position: relative;
   display: flex;
@@ -68,14 +35,8 @@
   gap: 8px;
 }
 
-/* The tile is what the row is read by at a glance, so it is never the thing
-   that gives way. 32px, the chip's `sm`: the floor issue 219 set for it. */
 app-category-chip {
   flex-shrink: 0;
-  // The gesture that reveals the swipe drawer starts on the surface's leaf
-  // regions; vertical panning stays native. Never put this on .row-surface
-  // or .row-body — effective touch-action intersects down the tree, and the
-  // strip's own horizontal panning would be collateral.
   touch-action: pan-y;
 }
 
@@ -87,9 +48,6 @@ app-category-chip {
   gap: 2px;
 }
 
-/* Line 1, and the only line that wraps: when the description and the amount
-   cannot share it, the amount drops to a line of its own — still flush right,
-   because its auto margin aligns whichever line it is on. */
 .row-head {
   display: flex;
   flex-wrap: wrap;
@@ -98,11 +56,6 @@ app-category-chip {
   touch-action: pan-y;
 }
 
-/* Line 1 is the row's button, and wears none of a button's own look: the
-   head's flex line above and the text styles below are all that show. Each
-   reset is spelled out rather than `all: unset`, which would also return
-   box-sizing to content-box and push the 44px reserve past the row's edge.
-   The reserve rule further down outranks the padding reset here. */
 .row-activate {
   appearance: none;
   box-sizing: border-box;
@@ -117,21 +70,8 @@ app-category-chip {
   cursor: inherit;
 }
 
-/* The ring goes round the row, not the button: the button is one line of
-   three, and what a keyboard user is choosing is the whole row. Inset,
-   because the mobile list and the dashboard card both clip at the row's
-   edge. */
 @include a11y.frame-ring('.transaction-row', '.row-activate', -2px);
 
-/* min-width is a floor, not a width: below about seven characters' worth the
-   description wraps one word per line and stops being readable, so at that
-   point the head wraps the amount down instead. With a zero basis this floor
-   is also the only size line-collection sees for it, which is what keeps the
-   amount sharing the line for as long as the budget allows.
-
-   overflow-wrap: anywhere rather than break-word because only `anywhere`
-   reduces the element's min-content size. break-word would let a pasted URL
-   go on refusing to shrink and push the amount off the row. */
 .row-description {
   flex: 1 1 0;
   min-width: 112px;
@@ -151,9 +91,6 @@ app-category-chip {
   flex-shrink: 0;
 }
 
-// The receipt and split marks are information, not a control nobody can
-// operate, so they owe a graphic's 3:1 and take the muted ink, never the
-// disabled one.
 .receipt-indicator {
   font-size: var(--text-sm);
   width: 1em;
@@ -172,21 +109,12 @@ app-category-chip {
   flex-shrink: 0;
 }
 
-// Image count next to the icon, only shown past one image
 .receipt-count-badge {
   font-size: var(--text-xs);
   color: var(--text-muted);
   line-height: 1;
 }
 
-/* Category, location and tags are a strip of discrete chips, and a strip
-   scrolls rather than wrapping. Wrapping it stacked a row four lines deep on
-   the tags alone — 295px tall on a 375px phone — and a list of rows that each
-   pick their own height is the thing this row is read down. ADR 0012.
-
-   The scrollbar stays visible, thinned but never hidden: it is the only thing
-   saying there is more off the right edge. Same reasoning, and the same
-   overscroll guard against the browser's back-swipe, as .quick-filters. */
 .row-category {
   font-size: var(--text-sm);
   color: var(--text-muted);
@@ -210,8 +138,6 @@ app-category-chip {
   min-width: 0;
 }
 
-// Chips queue along the strip at their own width. Shrinking them would only
-// move the squeeze somewhere the reader cannot scroll to.
 .tag-chip {
   font-size: var(--text-xs);
   line-height: 1.4;
@@ -223,25 +149,12 @@ app-category-chip {
   white-space: nowrap;
 }
 
-/* "+2" is the only thing telling the reader that tags were hidden, and an
-   overflow indicator has to outlive the things it counts.
-
-   Sticky is what that means once the strip scrolls. As the last child it would
-   otherwise sit past the right edge, visible only to a reader who has scrolled
-   far enough to no longer need it — the count of what is missing is useless at
-   the point you have already found it. Pinned to the scrollport's right edge it
-   stays put while the tags slide under it, and releases when its own position
-   catches up. It keeps .tag-chip's opaque background, which is what stops the
-   tags showing through. */
 .tag-overflow {
   flex-shrink: 0;
   position: sticky;
   right: 0;
 }
 
-// Where the transaction happened; a link only when coordinates exist. The
-// 12em cap and its ellipsis are long gone, and a long place name now rides
-// the category strip's scroller rather than wrapping the row taller.
 .location-chip {
   display: inline-flex;
   align-items: center;
@@ -256,8 +169,6 @@ app-category-chip {
   text-decoration: none;
   color: var(--text-muted);
 
-  // A hovered link is on a hovered row, --surface-hover, where the fill
-  // token reads 3.15:1 in dark.
   &:hover {
     color: var(--color-primary-text);
     text-decoration: underline;
@@ -272,15 +183,6 @@ app-category-chip {
   flex-shrink: 0;
 }
 
-/* The amount is the head line's only trailing item, so the auto margin sits
-   on it directly and holds whether it shares the line or wrapped to one of
-   its own — an auto margin right-aligns the line its own item is on. Put a
-   second trailing item on the head and that stops being true; wrap the pair
-   first (G6).
-
-   max-width: 100% is what stops a very large number widening the row past the
-   card; appFitText scales the value inside that cap rather than letting it
-   spill. */
 .row-amount {
   display: flex;
   flex-direction: column;
@@ -291,9 +193,6 @@ app-category-chip {
   margin-left: auto;
 }
 
-// nowrap on both value lines is deliberate and is what appFitText needs: a
-// number broken across two lines is harder to read than a smaller one, so
-// scaling is tried first and wrapping is the directive's last resort.
 .amount {
   font-size: var(--text-base);
   font-weight: 700;
@@ -316,8 +215,6 @@ app-category-chip {
   white-space: nowrap;
 }
 
-/* Line 3: when, at the leading edge; what it counts as, at the trailing one.
-   space-between keeps both true with or without a converted amount. */
 .row-meta {
   display: flex;
   justify-content: space-between;
@@ -326,12 +223,6 @@ app-category-chip {
   touch-action: pan-y;
 }
 
-/* With a member or a share on it, line 3 leads with who, when and where it
-   is shared, side by side, and the converted amount keeps the trailing edge
-   through its auto margin. A member's name and a household's name each run
-   to 100 characters, so this line may wrap: the converted amount drops to a
-   line of its own, still flush to the end, before anything is squeezed.
-   Rows with neither keep the one-line rule above. */
 .row-meta.has-member,
 .row-meta.has-share {
   justify-content: flex-start;
@@ -348,8 +239,6 @@ app-category-chip {
   color: var(--text-muted);
 }
 
-/* The tag chip's pill, so a share reads as a mark on the row rather than as
-   more of its date. The name wraps anywhere rather than being cut (G3). */
 .row-shared {
   display: inline-flex;
   align-items: center;
@@ -378,21 +267,10 @@ app-category-chip {
 
 .row-date {
   font-size: var(--text-xs);
-  // Muted, not disabled: a date on a live row is information, so it takes
-  // the token that clears AA rather than the one WCAG exempts.
   color: var(--text-muted);
   max-width: 100%;
 }
 
-/* The overflow menu is the only route to Delete, so its position depends on
-   nothing that can reflow: pinned to the surface's top-right corner, outside
-   the flow entirely. Its size is set by the caller, in
-   transaction-list.component.scss — projected content carries the *host*
-   component's encapsulation attribute, so nothing here can reach the button
-   itself; 40×40 there, and the touch-target floor.
-
-   :empty because the dashboard card projects nothing into the slot, and an
-   empty pinned box must not sit over the amount as a dead hover target. */
 .row-actions {
   position: absolute;
   top: 0;
@@ -405,16 +283,6 @@ app-category-chip {
   display: none;
 }
 
-/* The corner the menu covers is paid for only when a menu is projected.
-   .row-actions is the surface's first child, so the forward-only sibling
-   combinator can grant the reserve — no :has() required — and the dashboard,
-   which projects nothing, reclaims all 44px.
-
-   The head keeps its first line clear of the button with padding. The strip
-   needs margin instead: its band overlaps the menu's on a one-line head, and
-   its sticky +N pins to the scrollport's right edge — sticky insets resolve
-   against the scrollport box, so padding would leave +N pinned under the
-   menu, while margin ends the scrollport itself left of it. */
 .row-actions:not(:empty) ~ .row-body .row-head {
   padding-right: 44px;
 }
@@ -423,15 +291,6 @@ app-category-chip {
   margin-right: 44px;
 }
 
-/* The swipe drawer: Edit and Delete parked behind the surface, off-canvas
-   until the gesture slides them in — the directive translates drawer and
-   surface in lockstep, so the revealed zone always equals the drawer's
-   visible part. Absolute, and clipped by the row while closed, so it adds
-   no height to the stack.
-
-   The labels are visible text, not aria-labels: they reuse common.edit /
-   common.delete and wrap rather than truncate (G3) inside the fixed 72px
-   buttons. */
 .row-swipe-actions {
   position: absolute;
   top: 0;
@@ -468,8 +327,6 @@ app-category-chip {
   color: var(--text-primary);
 }
 
-// --color-error is too light for a label in light (white on it is 3.76:1);
-// --color-error-strong carries --text-inverse in both themes.
 .swipe-action-delete {
   background: var(--color-error-strong);
   color: var(--text-inverse);

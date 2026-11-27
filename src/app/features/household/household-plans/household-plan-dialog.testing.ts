@@ -67,11 +67,8 @@ export async function openPlanDialog<T>(
     TestBed.tick();
     await firstValueFrom(ref.afterOpened());
     TestBed.tick();
-    // Material re-measures a label that resized on the next task.
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
-    // By the ref's own id: a spec that opens one dialog after another reads
-    // the one it opened, never one still on its way out.
     const container = document.getElementById(ref.id);
     if (!container?.classList.contains('mat-mdc-dialog-container')) throw new Error('The dialog did not open');
     return { ref, container, close };
@@ -176,8 +173,6 @@ export function readAmountRow(container: HTMLElement): AmountRowReading {
   const row = container.querySelector<HTMLElement>('.plan-dialog-row')!;
   const outline = (field: string): number =>
     row.querySelector<HTMLElement>(`${field} .mdc-notched-outline`)!.getBoundingClientRect().height;
-  // A later sibling rather than the next one: an edited plan puts its note
-  // between the row and the field after it.
   const next = row.parentElement!.querySelector<HTMLElement>('.plan-dialog-row ~ mat-form-field')!;
   return {
     amountOutline: outline('.plan-dialog-grow'),
@@ -320,8 +315,6 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
   let stops = 0;
   try {
     for (let top = 0; ; top += step) {
-      // `instant`: a stylesheet's `scroll-behavior: smooth` would otherwise
-      // leave the content still travelling when axe reads it.
       content.scrollTo({ top, behavior: 'instant' });
       stops++;
       let results: AxeResults;
@@ -334,9 +327,6 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
       for (const line of summarizeViolations(results)) found.add(line);
       if (top + content.clientHeight >= content.scrollHeight) break;
     }
-    // The stops above count what was asked for; this reads where the content
-    // went. A content area that does not scroll stays at its top, its end
-    // clipped at every stop and never scored.
     const shownTo = content.scrollTop + content.clientHeight;
     if (shownTo < content.scrollHeight - 1) {
       throw new Error(
@@ -369,7 +359,6 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
 async function fromThePageTop<T>(fn: () => Promise<T>): Promise<T> {
   const page = document.scrollingElement ?? document.documentElement;
   const { scrollTop: top, scrollLeft: left } = page;
-  // `instant`, as the content's own scroll is.
   page.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   try {
     return await fn();

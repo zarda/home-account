@@ -17,7 +17,6 @@ export class ClaudeService extends CloudLLMProviderBase {
 
   constructor() {
     super();
-    // Claude is not initialized by default - requires user API key
   }
 
   /**
@@ -35,28 +34,20 @@ export class ClaudeService extends CloudLLMProviderBase {
       return;
     }
 
-    // Skip if already initialized with the same key
     if (apiKey === this.currentApiKey && this.client) {
       return;
     }
 
     try {
-      // The SDK is loaded on demand to keep it out of the initial bundle
       const { default: Anthropic } = await this.loadSdk();
-      // A later reinitialize, or a sign-out's clear, owns the client now.
       if (!this.isLatestArm(arm)) return;
       this.client = new Anthropic({
         apiKey: apiKey,
-        // Same bring-your-own-key trust model as the OpenAI provider: the
-        // user's own key, stored in their own account. Without this flag the
-        // SDK throws at construction in browsers, so Claude could never
-        // become available and its settings card stayed 'Not configured'.
         dangerouslyAllowBrowser: true,
       });
       this.currentApiKey = apiKey;
       this.available.set(true);
     } catch (error) {
-      // Nor may a superseded failure null a newer client or report itself.
       if (!this.isLatestArm(arm)) return;
       console.error('Failed to initialize Claude:', error);
       this.client = null;
@@ -120,10 +111,6 @@ export class ClaudeService extends CloudLLMProviderBase {
       source: {
         type: 'base64',
         media_type: this.getMediaType(imageBase64),
-        // Any mediatype, not just data:image/ — a shared photo can arrive
-        // labelled application/octet-stream, and an unstripped prefix turns
-        // the payload into invalid base64. getMediaType declares jpeg for
-        // the unknown prefixes, which is what the bytes are.
         data: imageBase64.replace(/^data:[^;,]+;base64,/, ''),
       },
     }));

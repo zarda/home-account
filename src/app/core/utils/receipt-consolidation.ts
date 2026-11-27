@@ -24,7 +24,6 @@ export function formatReceiptItemLines(
     .filter(item => item?.name)
     .map(item => {
       if (!Number.isFinite(item.amount)) return String(item.name);
-      // Pinned to 'en': persisted note text, not rendered (docs/locale-formatting.md).
       const amount = (item.amount as number)
         .toLocaleString('en', { minimumFractionDigits: fractionDigits });
       return `${item.name} — ${currency ? `${currency} ${amount}` : amount}`;
@@ -102,7 +101,6 @@ export function consolidateReceiptItems(
 ): MultiImageExtractedTransaction[] {
   if (items.length === 0) return [];
 
-  // Group items by receiptId (default to 1 if not set)
   const groups = new Map<number, MultiImageExtractedTransaction[]>();
   for (const item of items) {
     const rid = item.receiptId ?? 1;
@@ -114,43 +112,18 @@ export function consolidateReceiptItems(
 
   for (const [, groupItems] of groups) {
     if (groupItems.length === 1) {
-      // Single item — keep as standalone transaction, surfacing the full
-      // receipt content as its details when the AI provided it
       const only = groupItems[0];
       const base = only.receiptDetails ? { ...only, details: only.receiptDetails } : only;
-      // A group of one never merged anything, whatever the extraction
-      // claimed for the item itself — that verdict is this function's alone
-      // to make, and it only makes it in the multi-item branch below.
-      // The basis is this function's verdict like the type grade below: one
-      // the line arrived with is dropped, and deriveAmount's stands or none.
       const derived = deriveAmount(groupItems, Math.abs(only.amount));
       const line = { ...base, ...derived, wasMerged: false };
       if (!derived.amountBasis) delete line.amountBasis;
-      // The type grade is this function's verdict as well: a grade the
-      // extraction brought is dropped, and the line's own type decides it.
       delete line.typeConfidence;
       result.push({ ...line, ...typeGradeSlot(readTransactionType(only.type)) });
     } else {
-      // Multiple items from same receipt — merge into one transaction.
-      // Amounts are absolute values, so refund/credit lines (type 'income')
-      // must reduce the total rather than inflate it
       const first = groupItems[0];
-      // Never invent a currency here. A hardcoded default made `currency`
-      // truthy, which switched off the caller's base-currency fallback and
-      // its currencyFellBack flag, so an unreadable currency was committed
-      // silently under whatever code this file happened to pick. Scan the
-      // group like merchant and category do, and leave it empty if nothing
-      // in the receipt carried one.
       const currency = first.currency || groupItems.find(i => i.currency)?.currency || '';
       const merchant = first.merchant || groupItems.find(i => i.merchant)?.merchant || 'Receipt';
       const category = first.category || groupItems.find(i => i.category)?.category;
-      // Reported once per receipt, on whichever line the model chose to put it
-      // — the same convention receiptDetails and receiptTotal use. location
-      // and receiptCountry resolve independently, so a group where the model
-      // put the address on one item and the country on another keeps the
-      // mark but silently loses location.country — the nesting already
-      // happened per item, at the reader. Off-nominal (both prompts ask for
-      // both on the group's last item) and not worth code.
       const location = first.location ?? groupItems.find(i => i.location)?.location;
       const receiptCountry = first.receiptCountry ?? groupItems.find(i => i.receiptCountry)?.receiptCountry;
       const netAmount = groupItems.reduce(
@@ -159,7 +132,6 @@ export function consolidateReceiptItems(
       );
       const type = netAmount < 0 ? 'income' : 'expense';
 
-      // Prefer full receipt details from AI, fall back to item list
       const receiptDetailsFromAI = groupItems.find(i => i.receiptDetails)?.receiptDetails;
       const details = receiptDetailsFromAI
         || formatReceiptItemLines(
@@ -169,18 +141,11 @@ export function consolidateReceiptItems(
 
       result.push({
         date: first.date,
-        // Paired with `date` above: the row's date value came from `first`,
-        // so a claim about that date — including an honest 0 for a
-        // fabricated one — has to come from `first` too, not from a scan
-        // across the group the way location and receiptCountry search below.
         dateConfidence: first.dateConfidence,
-        // And with the grade, the mark that says nothing read that date.
         ...(first.dateUnread ? { dateUnread: true as const } : {}),
         description: merchant,
         ...deriveAmount(groupItems, Math.abs(netAmount)),
         type,
-        // The receipt's net decides it, not any one line: a purchase with a
-        // refund line inside still nets to a purchase and stays ungraded.
         ...typeGradeSlot(type),
         currency,
         category,

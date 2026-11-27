@@ -22,11 +22,11 @@ export type { ProcessedTransaction, ProcessingResult, ReceiptAttemptDiagnostics 
 
 export interface AIPreferences {
   autoSync: boolean;
-  textModel?: string;      // Gemini model ID for text tasks
-  visionModel?: string;    // Gemini model ID for vision tasks
-  openaiModel?: string;    // OpenAI model ID (multimodal)
-  claudeModel?: string;    // Claude model ID (multimodal)
-  schemaVersion?: number;  // Shape of the stored blob; absent means pre-migration
+  textModel?: string;
+  visionModel?: string;
+  openaiModel?: string;
+  claudeModel?: string;
+  schemaVersion?: number;
 }
 
 /**
@@ -39,7 +39,6 @@ const DEFAULT_PREFERENCES: AIPreferences = {
   visionModel: DEFAULT_VISION_MODEL,
   openaiModel: DEFAULT_OPENAI_MODEL,
   claudeModel: DEFAULT_CLAUDE_MODEL,
-  // A fresh install is born current, so it never runs the migration pass.
   schemaVersion: AI_PREFERENCES_SCHEMA_VERSION,
 };
 
@@ -64,7 +63,6 @@ function newSaveHold(): { released: Promise<void>; release: () => void } {
  */
 const USABLE_CONFIDENCE = 0.4;
 
-/** Re-exported so callers that import the code from here keep compiling. */
 export { AI_CLOUD_UNAVAILABLE } from '../utils/ai-error.utils';
 
 /**
@@ -196,65 +194,27 @@ export class AIStrategyService {
    * supersedes a bring-up still in flight for the departing account (ADR 0179).
    */
   constructor() {
-    // Apply the stored model selection at startup so the first request honors
-    // the user's choice from AI settings. Keys, if any, arrive with the effect
-    // below once the account resolves.
     this.initialization = this.initializeCloudProviders();
 
-    // Probe native capabilities (Mac environment, Apple Intelligence)
     if (this.canUseNative()) {
       this.visionOcr.detectEnvironment();
       this.appleIntelligence.detectAvailability();
     }
 
-    // Bring the cloud providers up once per signed-in account. The keys are
-    // no longer part of the user document, so there is nothing else on `user`
-    // worth watching — a key the user saves in settings goes through
-    // applyProviderKey(), which is a bring-up of its own.
     effect(() => {
       const userId = this.authService.userId();
-      // Connectivity is a dependency on purpose: the keys are a separate
-      // document now, so a load that fails offline would otherwise leave the
-      // providers un-keyed for the rest of the session with nothing to retry
-      // it. Re-running on reconnect is cheap — the key read is cached and
-      // reinitialize() is a no-op when the key has not changed.
       const online = this.pwaService.isOnline();
       if (!userId) {
-        // Sign-out. The providers are root singletons and a router navigation
-        // does not touch them, so they have to be told. Guarded on having
-        // actually been up: the effect also runs once at start-up before auth
-        // resolves, when there is nothing to tear down. The build's
-        // environment-key Gemini does not outlive start-up either way: the
-        // constructor's bring-up runs signed out and clears Gemini, and that
-        // clear supersedes the environment arm still loading its SDK.
-        //
-        // Driven from here rather than AuthService.signOut() because
-        // ProviderKeyService injects AuthService — calling back the other way
-        // would close a dependency cycle. The cost is that the reset lands a
-        // microtask after sign-out resolves; sign-out navigates away, so
-        // nothing can reach a provider in that window. A bring-up already in
-        // flight for the departing account is superseded by the counters (ADR
-        // 0179): once the reset lands, it arms nothing more.
         if (this.providersInitializedFor() !== null) {
           void this.cloudLLMProvider.resetProviders();
         }
         this.providersInitializedFor.set(null);
-        // A save still out for the departing account holds up no one's
-        // bring-up, and it brings nothing up once its write lands, even for
-        // the same account signed back in: that session's own bring-up reads
-        // the keys, and a second one would supersede it unseen by the wait.
-        // Nor does it hold a wait any longer, its write still out or not: a
-        // wait on it goes on now, and answers false or follows the next
-        // account's bring-up.
         this.pendingKeySave = null;
         this.session++;
         this.releaseSaves();
         return;
       }
 
-      // A switch to another account that reaches the effect as one change,
-      // with no signed-out run between, ends the departed save's hold too,
-      // while the latest save is still the departed account's.
       if (this.pendingKeySave && this.pendingKeySave.userId !== userId) this.releaseSaves();
       void this.bringUpFor(`${userId}:${online}`);
     });
@@ -336,21 +296,13 @@ export class AIStrategyService {
       const online = this.pwaService.isOnline();
       if (!userId) return false;
 
-      // Still the latest since the last wait, so that bring-up was the current
-      // one. Compared by identity, not by state: a state that changes and
-      // changes back during the wait has started a newer bring-up for it.
       const bringUp = this.bringUpFor(`${userId}:${online}`);
       if (bringUp === waited) {
         if (!online || freshRead || !outcome.keyReadFailed) return online;
-        // Same attempt, read again. Installed as the latest bring-up, so a
-        // wait still on the failed one joins this read rather than its own.
         this.initialization = this.initializeCloudProviders();
         continue;
       }
 
-      // Anything newer than the bring-up this call last waited on counts as
-      // its fresh read, even one that read nothing new: a refused save, or a
-      // bring-up that joined the read still out (see the docblock).
       if (waited !== null) freshRead = true;
       waited = bringUp;
       outcome = await bringUp.catch(() => NOT_READ);
@@ -383,13 +335,11 @@ export class AIStrategyService {
       this.cloudLLMProvider.setClaudeModel(updates.claudeModel);
     }
 
-    // If models changed, reinitialize Gemini service with error handling
     if (updates.textModel || updates.visionModel) {
       try {
         this.cloudLLMProvider.reinitializeGemini(updated.textModel, updated.visionModel);
       } catch (error) {
         console.error('[AIStrategy] Failed to reinitialize Gemini with new models:', error);
-        // Revert to previous preferences on error
         this._preferences.set(current);
         this.savePreferences(current);
         throw new Error('Failed to switch AI models. Please try again.');
@@ -490,10 +440,6 @@ export class AIStrategyService {
       provider: null,
       durationMs: 0,
     };
-    // The provider is resolved once the cloud path clears
-    // ensureCloudAvailable(), inside processWithCloud/processMultipleWithCloud
-    // themselves — not here — so an offline device with a configured key
-    // reports no provider for a request that was never issued.
     const runCloud = (): Promise<ProcessingResult> => cloud(diagnostics);
     let returned: ProcessingResult | undefined;
 
@@ -552,9 +498,6 @@ export class AIStrategyService {
       diagnostics.retryable = parsed.retryable;
       throw new ReceiptProcessingError(diagnostics, error);
     } finally {
-      // Measured here so a throw is timed too. `returned` is the very object
-      // the caller receives; finally runs before the promise settles, so the
-      // caller never sees the zero placeholder.
       const elapsed = performance.now() - startTime;
       diagnostics.durationMs = elapsed;
       if (returned) {
@@ -573,8 +516,6 @@ export class AIStrategyService {
     diagnostics: ReceiptAttemptDiagnostics,
   ): Promise<ProcessingResult> {
     this.ensureCloudAvailable();
-    // Resolved only once a request is actually going to be sent, so a key
-    // edited mid-session is reported as what actually answered.
     diagnostics.provider = this.receiptProvider();
 
     const imageBase64 = await fileToBase64(imageFile);
@@ -597,8 +538,6 @@ export class AIStrategyService {
     diagnostics: ReceiptAttemptDiagnostics,
   ): Promise<ProcessingResult> {
     this.ensureCloudAvailable();
-    // Resolved only once a request is actually going to be sent, so a key
-    // edited mid-session is reported as what actually answered.
     diagnostics.provider = this.receiptProvider();
 
     const imageBase64Array: string[] = [];
@@ -606,27 +545,13 @@ export class AIStrategyService {
       imageBase64Array.push(await fileToBase64(file));
     }
 
-    // A cut-off answer arrives here as the rows that survived it, not as a
-    // throw (#331). Nothing is said about it on this path: the in-form scan
-    // has no review table to say it on, and the group that lost its tail also
-    // lost the printed total asked for on its last item, so
-    // consolidateReceiptItems already grades the amount for verification.
     const extracted = await this.cloudLLMProvider.extractTransactionsFromMultipleImages(imageBase64Array);
 
-    // Merge line items belonging to the same receipt into one transaction so
-    // the itemized list is recorded in the note instead of scattering items
-    // across separate transactions
     const fallbackCurrency = this.fallbackCurrency();
     const consolidated = consolidateReceiptItems(extracted, fallbackCurrency);
 
     const transactions: ProcessedTransaction[] = consolidated.map(t => {
       const parsedDate = parseDateInput(t.date);
-      // A date string that turns out unparseable is `now` above, whatever
-      // upstream claimed about it — but a parseable one can still be a
-      // fabricated fallback (a missing date patched with a parseable
-      // today-string), which only the producer's own grade can tell apart
-      // from a real reading. Either way collapses to 0; only a date nobody
-      // graded at all stays undefined.
       const dateGrade = parsedDate === null ? 0 : t.dateConfidence;
       return {
         date: parsedDate ?? new Date(),
@@ -642,10 +567,6 @@ export class AIStrategyService {
         receiptId: t.receiptId,
         fieldConfidence: extractedFieldConfidence(t, dateGrade),
         ...fieldDoubtSlot(t, parsedDate === null),
-        // Which photos the row came from. Consolidation hardcodes imageIndex 0
-        // on merged rows, so mergedFromImages is the honest list there; both
-        // used to die on this hop, leaving the confirm step unable to attach
-        // the right photo.
         imageIndex: t.imageIndex,
         ...(t.mergedFromImages?.length ? { mergedFromImages: t.mergedFromImages } : {}),
         ...(t.location ? { location: t.location } : {}),
@@ -657,9 +578,6 @@ export class AIStrategyService {
       ? transactions.reduce((sum, t) => sum + t.confidence, 0) / transactions.length
       : 0;
 
-    // Consolidation collapses each receipt to one row, so the distinct ids are
-    // how many receipts the model found across the photos. Rows the model left
-    // ungrouped count as one receipt each rather than collapsing together.
     const receiptCount = new Set(consolidated.map((t, index) => t.receiptId ?? `ungrouped-${index}`)).size;
 
     return {
@@ -827,7 +745,6 @@ export class AIStrategyService {
     const userId = this.authService.userId();
     const session = this.session;
     const hold = this.saveHold.released;
-    // Started now: setKey reads the account before its first await.
     const saved = this.providerKeys.setKey(provider, apiKey);
     const previous = this.initialization;
     const run = (async () => {
@@ -836,8 +753,6 @@ export class AIStrategyService {
       if (!userId || this.session !== session || this.authService.userId() !== userId) return NOT_READ;
       return this.initializeCloudProviders().catch(() => NOT_READ);
     })();
-    // The page's answer is run's; a wait's is done, which the account's
-    // leaving also ends.
     const done = Promise.race([
       run.then(o => o, () => previous.then(o => o, () => NOT_READ)),
       hold.then(() => NOT_READ),
