@@ -116,7 +116,7 @@ In scope:
 - `functions/src/**`, `scripts/**`, and the `.mjs` and `.js` tool scripts under
   `docs/`, which are the only files there the rule names;
 - the scripts at the root: `eslint.config.js`, `tailwind.config.js`,
-  `postcss.config.js`, `capacitor.config.ts`;
+  `postcss.config.js`, `capacitor.config.ts`, `karma.forced-colors.conf.cjs`;
 - `public/share-target-sw.js`;
 - the shell scripts;
 - the Swift sources, Capacitor's own package under `ios/App/CapApp-SPM/`
