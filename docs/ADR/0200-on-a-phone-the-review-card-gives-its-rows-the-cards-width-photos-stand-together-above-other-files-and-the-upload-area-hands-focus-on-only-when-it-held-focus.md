@@ -694,21 +694,21 @@ provider, and Import was pressed only in journey 125.
 **Found:** two defects, each fixed, its case red first, and driven again the
 same day at the branch's head after the fixes.
 
-- **An Enter that commits a review card's field opened it again.** Six
-  presses, six reopenings, at 320 and at 1024: the keydown was not
-  cancelled, focus reached the trigger 7 to 14ms later, and the keypress
-  that followed pressed it. Fixed by 338e4d48 and 8e418667. Driven again at
-  1024: the description, the amount, a place name, a tag and a split left
-  empty each closed on Enter with the value committed and focus on its
-  trigger, `:focus-visible`; each keydown read `defaultPrevented` `true`,
-  and no keypress or click followed. The Enter that opens a field is
-  untouched.
-- **A wrapped file name was centred in the upload list.** At 1024 the long
-  name's lines started at 447 and 521px while its column started at 427.
-  Fixed by 7ce1d4ff and 4330a154. Driven again: the name's lines, the
-  column and the size and type line all start at 427 at 1024, and at 103
-  over five lines at 320, the alignment computing `start`. It was read in
-  English only, and not at 375 or right to left.
+- **D126-1: an Enter that commits a review card's field opened it
+  again.** Six presses, six reopenings, at 320 and at 1024: the keydown was
+  not cancelled, focus reached the trigger 7 to 14ms later, and the
+  keypress that followed pressed it. Fixed by 338e4d48 and 8e418667. Driven
+  again at 1024: the description, the amount, a place name, a tag and a
+  split left empty each closed on Enter with the value committed and focus
+  on its trigger, `:focus-visible`; each keydown read `defaultPrevented`
+  `true`, and no keypress or click followed. The Enter that opens a field
+  is untouched.
+- **D126-2: a wrapped file name was centred in the upload list.** At 1024
+  the long name's lines started at 447 and 521px while its column started
+  at 427. Fixed by 7ce1d4ff and 4330a154. Driven again: the name's lines,
+  the column and the size and type line all start at 427 at 1024, and at
+  103 over five lines at 320, the alignment computing `start`. It was read
+  in English only, and not at 375 or right to left.
 
 ### The device runs, on 26 November 2026
 
@@ -771,8 +771,9 @@ Inspector was attached, so focus is read only as the indicator a shot shows.
   drafted it with the other pages that pad twice
   ([the audit's F3](../ui-audit/ledger-2026-11.md#f3-pages-pad-inside-the-shells-padding-and-cap-their-own-width-so-their-content-is-narrower-and-lands-differently-on-each-route));
   the pages that keep the shell's gutter alone are the dashboard, About and
-  Settings. That draft still lists `/import/file`, as read before this
-  change.
+  Settings. That draft names `/import/file` among them only as the walk
+  read it before this change, and says its wizard has kept the shell's
+  gutter alone since.
 - **`transition: all` on the card slid the grid's row gap** every time the
   layout changed between the desktop row and the phone card.
 - **The open description editor set the top row's floor.** Its own 175px
