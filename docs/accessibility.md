@@ -1106,8 +1106,8 @@ an open select's active option were marked, focused, by Material's 12%
 state layer alone, 1.19 to 1.27:1 on what they sit on where the audit read
 them, since Material's own
 `outline: none` ties the app's `:focus-visible` and loads after it in the
-app. The buttons' rule in `src/styles.scss` names all thirteen kinds, 3px
-under high contrast, and the app's outline gives way on the seven focus
+app. The buttons' rule in `src/styles.scss` names all thirteen kinds, and
+the budget form's alert slider as a fourteenth, 3px under high contrast, and the app's outline gives way on the seven focus
 targets beside the buttons' at (0,2,0), under `forced-colors: none` as the
 buttons' clear stands
 ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md);
@@ -1123,6 +1123,15 @@ the audit's row A28,
   `--mat-sys-on-primary`, as wide as the line, stands inside it, so the line
   reads on the page round the handle (13.21, 9.52 in dark) and the band on
   the track (5.45, 6.18 in dark): a two-colour indicator (WCAG C40).
+- **A slider's thumb carries the same band.** The alert slider was left out
+  of the rule at first: a focused thumb showed Material's 20% primary tint
+  and its discrete value bubble but no line, its input painted at opacity 0.
+  The round line about the thumb crosses the primary track and the tip of
+  the primary value bubble, where it read 2.34:1, 1.54 in dark, so the
+  switch's band stands inside it: the line reads on the page round the thumb
+  (11.26, 9.45 in dark) and on the inactive track (10.28, 7.57 in dark), the
+  band on the bubble and the active track (4.81, 5.19 in dark). Karma reads
+  it; no browser run has.
 - **A chip's indicator stays just outside the chip**, where Material draws
   it and it reads 8.56:1 or better on the page or the card; a chip with a
   trailing action, a tag with its remove, takes `position: static` on its
@@ -1131,7 +1140,8 @@ the audit's row A28,
 - **A radio shows the indicator after a mouse click too**, since Material
   keys it on any focus, and a select opened by the mouse or a touch shows it
   on its active option, the chosen one or else the first. Both are decided,
-  and pinned.
+  and pinned. A slider's thumb shows it after a click as well, since
+  Material marks the thumb focused on any focus; that is pinned too.
 - **The table's sort headers keep Material's 1px underline**, computed from
   their tokens at 6.93 to 14.62:1 and not rendered.
 - **The import's Review step header takes no fill.** Material moves focus to
@@ -1163,8 +1173,9 @@ button as it found it. On their own fill, in Karma, plain
 and dark, a flat button's line reads 4.97 and 6.32, a text or stroked
 button's 5.45 and 7.50, a raised button's 5.18 and 8.58 and the FAB's 5.96
 and 5.50; of the other controls the lowest are a checked button toggle,
-6.18 and 5.40, and the period selector's checked *This Month* in its real
-template, 5.43 and 4.43. Specs read it on their real templates, through the
+6.18 and 5.40, the period selector's checked *This Month* in its real
+template, 5.43 and 4.43, and a slider's band on its value bubble, 4.81 and
+5.19. Specs read it on their real templates, through the
 same helper: the filter panel's, on Save and Cancel in the save pill, on
 each suggestion's remove, on the Custom menu's items and on a tag chip and
 its remove; the answer history's, on an open row's pinned pin; the goal

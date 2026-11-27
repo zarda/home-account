@@ -216,6 +216,7 @@ app focuses, and the active option of an open select:
 .mat-mdc-menu-item,
 .mat-mdc-tab,
 .mat-mdc-slide-toggle,
+.mat-mdc-slider,
 .mat-mdc-checkbox,
 .mat-mdc-radio-button,
 .mat-button-toggle,
@@ -230,7 +231,7 @@ app focuses, and the active option of an open select:
 }
 ```
 
-- **3px under high contrast**, on the same thirteen selectors under
+- **3px under high contrast**, on the same fourteen selectors under
   `.high-contrast`.
 - **The app's outline gives way** on seven more targets, beside the buttons:
   `.mdc-evolution-chip__action`, `.mat-mdc-tab`, `.mdc-switch`,
@@ -249,6 +250,18 @@ app focuses, and the active option of an open select:
   `--mat-sys-on-primary`, as wide as the line, inside it: the line reads on
   the page round the handle (13.21, dark 9.52) and the band on the track
   (5.45, dark 6.18), a two-colour indicator (WCAG C40).
+- **A slider's thumb carries the same band.** The budget form's alert
+  slider, the only one the app holds, was left out of the rule at first: a
+  focused thumb showed Material's 20% primary tint and, being discrete, its
+  value bubble, but no line, since its indicator's token was never set and
+  its input is painted at opacity 0. Its round line about the thumb crosses
+  the primary track before the thumb and the tip of the primary value
+  bubble, where it read 2.34:1 (dark 1.54), so `.mdc-slider__thumb` lays the
+  switch's band in the same rule: the line reads on the page round the thumb
+  (11.26, dark 9.45) and on the inactive track (10.28, dark 7.57), the band
+  on the bubble and the active track (4.81, dark 5.19). Material marks the
+  thumb focused on any focus, so a click shows it too. Karma reads it; no
+  browser run has.
 - **A chip with a trailing action** (a tag with its remove) takes
   `position: static` on its label at (0,4,0), over Material's (0,3,0), so the
   chip, not the label, holds the indicator, which the label had cut off. A
@@ -272,7 +285,8 @@ be painted at opacity 0. The rendered cases as first written each read the
 indicator's `display` as `none` before the rule. The lowest
 readings: a checked button toggle 6.18 (dark 5.40), the period selector's
 checked *This Month* in its real template 5.43 (dark 4.43), the chosen day
-after the pull 6.48 (dark 7.74). Real-template cases stand in the wizard
+after the pull 6.48 (dark 7.74), and a slider's band on its value bubble
+4.81 (dark 5.19). Real-template cases stand in the wizard
 (*shows a focused receipt-or-statement chip's focus indicator, picked or
 not, …*), the period selector (*the focus indicator of the quick ranges
 (real template)*) and the filters (*the focus indicator of the Custom menu's
@@ -530,8 +544,9 @@ row stood 32px under the notice. The hand-built case is gone from
 - Every Material control the app focuses shows one indicator, a solid line in
   its own text colour, 2px, 3px under high contrast, each read at 3:1 or
   better in the four palettes. A radio shows it after a mouse click, a select
-  opened by the mouse shows it on its active option, an on switch carries an
-  on-primary band inside it, a chip draws it just outside, and the table's
+  opened by the mouse shows it on its active option, an on switch and a
+  slider's thumb carry an on-primary band inside the line, a slider's thumb
+  shows it after a click as well, a chip draws it just outside, and the table's
   sort headers keep Material's 1px underline, computed from their tokens at
   6.93 to 14.62:1 and not rendered.
 - The Review step header shows no fill after Continue, by mouse or by Enter;

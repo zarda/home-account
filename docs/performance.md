@@ -345,29 +345,33 @@ accepted and has not been measured.
 |---|---|---|
 | Initial bundle | 2.442 MB | 2.7 MB |
 
-Against 2,441,474 bytes (JavaScript 2,409,165, stylesheet 32,309, in 63
+Against 2,441,568 bytes (JavaScript 2,409,165, stylesheet 32,403, in 63
 initial files), measured by `npm run build:analyze` from a production build
-of `26.11.187` on 2026-11-27.
+of `26.11.187` with the alert slider's focus indicator in, on 2026-11-28.
 
 The warning went up, to 2.442 MB, when the work of #557, #554 and the
 comment rule (#558), whose parts the table below lists with their records,
 put the initial bundle at 2,441,415 bytes, 13,415 over the 2.428 MB it stood
 at. The fix that keys the sign-in card's alert by a field (`5d554a5b`) took
-59 more after the warning moved, all in `main`. Of the 13,559 bytes of the
-growth over a clean build of `6933ef86`, 12,943 are JavaScript, in code the
+59 more after the warning moved, all in `main`, and the alert slider's focus
+indicator (`1bd8c7e4`) 94 after that, all in the stylesheet (32,309 to
+32,403). Of the 13,653 bytes of the growth over a clean build of
+`6933ef86`, 12,943 are JavaScript, in code the
 first page already holds: the pending delete's store, lock and window,
 Ctrl/Cmd+Z and the palette's row for it, the count's matcher, the notice's
 focus listener, the reminder service's re-book and its watch on a quiet
 week, the typed taxonomy, the restores the page guard asks of two services,
 the reads that end quietly, and what the sign-in page, the welcome and the
-camera say and where they hand focus. The other 616 are the stylesheet's:
-the focus indicator's rules and the notice's, less the `container`
+camera say and where they hand focus. The other 710 are the stylesheet's:
+the focus indicator's rules, the slider's among them, and the notice's,
+less the `container`
 blocklist, the utilities no template asks for any more and what the comment
 strip took (the parts are below). The resume that finishes a kept delete,
 the transactions page and its list, the review card and the import wizard
 are lazy and are not in the figure. The warning moved to the whole kilobyte
 above the figure and no more, which left 585 bytes of headroom (2,442,000
-less 2,441,415), and 526 since that fix (2,442,000 less 2,441,474). Before
+less 2,441,415), 526 since that fix (2,442,000 less 2,441,474), and 432
+since the slider's (2,442,000 less 2,441,568). Before
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
@@ -495,10 +499,11 @@ less): the CDK's `drag-drop.mjs` +896, Material's `datepicker.mjs` +699,
 Angular's `_debug_node-chunk.mjs` +442 and the pseudo-checkbox +421 the
 most, against the option chunk −411, `list.mjs` −278 and the CDK's selection
 model −249. Summed over the initial outputs the inputs come to 2,916,991
-bytes (2,901,327 at the base), 15,664 more, against 13,559 on disk; the
-2,105 between the two measures is not attributed.
+bytes (2,901,327 at the base), 15,664 more, against 13,559 on disk before
+the slider's indicator; the 2,105 between the two measures is not
+attributed.
 
-The stylesheet's 616 bytes, read rule by rule against the clean build: the
+The stylesheet's 710 bytes, read rule by rule against the clean build: the
 focus indicator's rules took 1,311 (ADR 0201), the tokens and the
 high-contrast width on thirteen Material controls where they stood on the
 buttons alone, `:focus-visible`'s outline taken off the same controls under
@@ -515,7 +520,9 @@ held only them (ADR 0205); eight utilities no template asks for any more,
 Progress no longer wears (`b4006eec`), `.!text-sm` (`8f7f5708`), `.pb-4`
 (`80a80cb0`) and `.font-bold` (`6b3cc2d6`) (ADR 0202); and the comment strip
 46, its `@charset` 17, `.sticky` 24 and five where two `html` rules joined
-(ADR 0198).
+(ADR 0198). The alert slider's indicator took 94 after the version: its
+selector in the tokens' rule, 16, and under high contrast, 31, and its
+thumb in the on switch's band rule, 47 (`1bd8c7e4`, ADR 0201).
 
 The `anyComponentStyle` budget did not move, and no build of the wave raised
 its warning. The review card's sheet, compiled by Sass and compressed, went

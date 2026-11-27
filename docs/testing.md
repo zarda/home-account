@@ -1479,8 +1479,8 @@ counted once the case has put the control in that state:
 `src/app/focus-indicator.spec.ts` holds the rules themselves in the CSSOM,
 each against the Material rule it must outrank: every kind of button on a
 host of its own, and, under *the focus indicator of other Material
-controls*, a chip, a menu item, a tab, a switch off and on, a checkbox, a
-radio button, a button toggle, a step header, a sidebar link, an expansion
+controls*, a chip, a menu item, a tab, a switch off and on, a discrete
+slider's thumb, a checkbox, a radio button, a button toggle, a step header, a sidebar link, an expansion
 panel header, a datepicker's day, month and year cells, and a select's
 option, each focused by the keyboard in every palette. It finds the rule
 that clears the app's own outline under `(forced-colors: none)` and nowhere
