@@ -138,7 +138,9 @@ describe('ReceiptImageManagerComponent', () => {
     const component = build();
     await component.ngOnInit();
 
-    expect(component.groups().length).toBe(2);
+    expect(component.groups().length)
+      .withContext('the groups, read once: the mock stubs no listener, so a call to one would throw before ngOnInit resolved')
+      .toBe(2);
   });
 
   // Template is blanked in this suite (no thumbnail to click), so the door
@@ -489,14 +491,23 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         expect(tileNames(groups()[1])).withContext('Market, one image').toEqual(perTile(quoted('Market'), 1));
         expect(removeAll(groups()[2])).withContext('the untitled row\'s remove-all')
           .toBe(t('receiptImages.removeAllImagesOf', { description: nameless, date, amount }));
-        expect(tileNames(groups()[2])).withContext('the untitled row').toEqual(perTile(nameless, 2));
-        expect(tileNames(groups()[3])).withContext('Bakery, at slots 2 and 5').toEqual(perTile(quoted('Bakery'), 2));
+        expect(tileNames(groups()[2]))
+          .withContext('the untitled row, named by the catalog\'s words so no name ends on "of"')
+          .toEqual(perTile(nameless, 2));
+        expect(tileNames(groups()[3]))
+          .withContext('Bakery, at slots 2 and 5, its images numbered by their place in the row, as the alts are, never by their slots')
+          .toEqual(perTile(quoted('Bakery'), 2));
 
         // The tile names above compare the catalog with itself, so they would
         // still pass if imageNumberOf lost its description: the name is held
         // to its transaction here. The thumbnail's tooltip reaches it as its
         // description, in whatever words the tooltip has, and those never
         // say the transaction again.
+        /**
+         * Each row by the name it shows. The tile names above compare the catalog with itself and
+         * would still pass if imageNumberOf lost its description, so each thumbnail's name is held
+         * to its transaction here.
+         */
         const named = [['Cafe', 2], ['Market', 1], [nameless, 2], ['Bakery', 2]] as const;
         named.forEach(([name, images], g) => {
           const thumbnails = tiles(groups()[g]).map(thumbnail);

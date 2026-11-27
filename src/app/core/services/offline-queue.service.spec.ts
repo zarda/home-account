@@ -31,6 +31,11 @@ describe('OfflineQueueService', () => {
   let service: OfflineQueueService;
   let pwa: jasmine.SpyObj<PwaService>;
   let userId: WritableSignal<string | null>;
+  /**
+   * Armed before the service is injected: anything the constructor or the
+   * database's open logged would land before `isReady()` answers, so a spy
+   * attached after the inject would miss it.
+   */
   let consoleLogSpy: jasmine.Spy;
 
   beforeEach(async () => {
@@ -549,7 +554,11 @@ describe('OfflineQueueService', () => {
    * clear. The count is taken again whenever the account changes.
    */
   describe('the count, as the account becomes known', () => {
-    /** Signs in as `account`; the recount is an IndexedDB read, so it lands a few tasks later. */
+    /**
+     * Signs in as `account`; the recount is an IndexedDB read, so it lands a few
+     * tasks later. A wait that runs out is let go, so the expectation after it
+     * says what the count read.
+     */
     async function signIn(account: string | null, expected: number): Promise<void> {
       userId.set(account);
       TestBed.tick();
@@ -639,7 +648,9 @@ describe('OfflineQueueService', () => {
       const stores = Array.from(open.objectStoreNames);
       open.close();
 
-      expect(stores).not.toContain('pending-transactions');
+      expect(stores)
+        .withContext('the shape the app opens, not the v2 to v3 migration: seeding a v2 database needs deleteDB, which blocks on any connection this suite holds open')
+        .not.toContain('pending-transactions');
       expect(stores).toContain('pending-images');
       expect(stores).toContain('sync-log');
     });

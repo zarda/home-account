@@ -188,6 +188,12 @@ describe('importAmount', () => {
  * sweep (ADR 0050).
  */
 describe('resolveImportDate', () => {
+  /**
+   * The frozen clock. Callers leave `now` to resolveImportDate's default, so
+   * a case mocks the date rather than passing a third argument; every
+   * assertion is an instant or a delegation, never a local calendar part,
+   * which is why this file stays out of `test:dates`.
+   */
   const now = new Date(2026, 7, 20, 9, 30);
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -550,7 +556,9 @@ describe('toCreateTransactionDTO and the location it writes', () => {
       receiptCountry: 'JP'
     }, 'USD');
 
-    expect(dto.location).toEqual({ name: 'Myeongdong', country: 'KR' });
+    expect(dto.location)
+      .withContext('the address and its country came from one answer, and the mark is its weaker copy')
+      .toEqual({ name: 'Myeongdong', country: 'KR' });
   });
 
   it('lends the mark to a location the address named but left countryless', () => {

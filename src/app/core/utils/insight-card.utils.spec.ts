@@ -251,6 +251,11 @@ describe('insight-card.utils', () => {
     // Weekly sessions from `start` to the window end: enough occurrences to
     // register as a recurring group whose firstSeen is inside the recency
     // cutoff (two months before the window end).
+    /**
+     * Weekly gym sessions from `start` to the window's end: enough to
+     * register as a recurring group, and a new one when `start` falls inside
+     * the recency cutoff, two months before the window's end.
+     */
     function gymSince(start: Date): Transaction[] {
       const sessions: Transaction[] = [];
       for (let d = new Date(start); d <= window.end; d = new Date(d.getTime() + 7 * 86400000)) {

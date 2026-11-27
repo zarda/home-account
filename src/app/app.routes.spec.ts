@@ -22,6 +22,11 @@ class StubPage {}
  * types its URL. Nothing on the page itself would show the difference.
  */
 describe('the route table', () => {
+  /**
+   * The empty-path route carrying authGuard. A page that is its child is
+   * signed-in only with no guard of its own, and one declared anywhere else is
+   * open to anybody who types its URL, with nothing on the page to show which.
+   */
   const layout = (): Route | undefined =>
     routes.find(route => route.path === '' && route.canActivate?.includes(authGuard));
 

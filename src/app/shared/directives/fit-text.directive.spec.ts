@@ -63,6 +63,10 @@ import { FitTextRegistry } from './fit-text.registry';
 class FitTextProbeComponent {}
 
 describe('appFitText', () => {
+  /**
+   * The probe's element, attached to the document before the first pass: a
+   * detached element has no layout box, so every measurement would read zero.
+   */
   let host: HTMLElement;
   let registry: FitTextRegistry;
 
@@ -183,7 +187,9 @@ describe('appFitText', () => {
     expect(spy).not.toHaveBeenCalled();
     // Still correct after settling, not merely quiet.
     const box = el('.tight-box').getBoundingClientRect();
-    expect(el('.tight').getBoundingClientRect().width).toBeLessThanOrEqual(box.width);
+    expect(el('.tight').getBoundingClientRect().width)
+      .withContext('the value still fits its column once settled, not merely quiet')
+      .toBeLessThanOrEqual(box.width);
   });
 
   it('re-measures when the value itself changes', async () => {

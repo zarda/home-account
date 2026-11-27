@@ -448,7 +448,7 @@ describe('ExportService', () => {
 
       expect(blob.size).toBeGreaterThan(0);
       const head = new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 5));
-      expect(head).toBe('%PDF-');
+      expect(head).withContext('the renderer loadJsPdf imports at the call site wrote a pdf').toBe('%PDF-');
       expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
     });
 
@@ -510,7 +510,11 @@ describe('ExportService', () => {
       currencyService.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.5]]));
     }
 
-    /** A row written before the base-currency snapshot existed. */
+    /**
+     * A row written before the base-currency snapshot existed. The model types
+     * the snapshot as required, so the row is built whole and the snapshot
+     * deleted from it.
+     */
     function legacyRow(overrides: Partial<Transaction>): Transaction {
       // The model types the snapshot as required, so a row without one can
       // only be built by removing it after construction.
@@ -637,7 +641,7 @@ describe('ExportService', () => {
 
         expect(text).toContain('\'=HYPERLINK');
         // The comma in that name must not shift the two columns behind it.
-        expect(rows[1].length).toBe(rows[0].length);
+        expect(rows[1].length).withContext('the comma in the name shifts no column behind it').toBe(rows[0].length);
       });
 
       it('names a category the account no longer has in the reader\'s language', async () => {
@@ -664,7 +668,9 @@ describe('ExportService', () => {
 
         // The suite-wide fetch rejection stands in for an offline user: the
         // font load must have been attempted and the report render anyway.
-        expect(fetchSpy).toHaveBeenCalledWith(jasmine.stringContaining('fonts.gstatic.com'));
+        expect(fetchSpy)
+          .withContext('the CJK font was asked for before the report fell back to helvetica')
+          .toHaveBeenCalledWith(jasmine.stringContaining('fonts.gstatic.com'));
         const head = new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 5));
         expect(head).toBe('%PDF-');
         expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
@@ -691,7 +697,9 @@ describe('ExportService', () => {
 
         await service.exportCategorySummaryPDF(transactions, 'USD', 'July 2026');
 
-        expect(transactions.map(t => t.id)).toEqual(order);
+        expect(transactions.map(t => t.id))
+          .withContext("the reports page's own list, handed over by the export dialog, keeps its order")
+          .toEqual(order);
         expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
       });
     });
@@ -719,6 +727,11 @@ describe('ExportService', () => {
         // computes them: through amountInBase, never a live convert(). Proven
         // directly against the real CurrencyService rather than through the
         // dialog component, which this suite does not depend on.
+        /**
+         * The dialog's expense total, summed as ExportDialogComponent sums it,
+         * through amountInBase; computed here against the real CurrencyService
+         * because this suite does not depend on the dialog.
+         */
         const dialogExpense = transactions
           .filter(t => t.type === 'expense')
           .reduce((sum, t) => sum + currencyService.amountInBase(t, 'USD'), 0);

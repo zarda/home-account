@@ -494,6 +494,11 @@ describe('HouseholdSetupComponent', () => {
        * with.
        */
       describe('the disclosure copy', () => {
+        /**
+         * The disclosure in English, the catalog every other locale is kept at
+         * parity with: the one place a joiner learns that the others read only
+         * the rows shared, and of each only the fields a ledger copy carries.
+         */
         const copy = en.household.setup.acceptDisclosure;
 
         it('keeps the sender line first and names the household', () => {

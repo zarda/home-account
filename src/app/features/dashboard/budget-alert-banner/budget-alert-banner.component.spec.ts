@@ -140,7 +140,9 @@ describe('BudgetAlertBannerComponent', () => {
     // New alerts do not resurrect a dismissed banner mid-visit.
     budgetAlerts.set([exceededAlert]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.alert-banner')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.alert-banner'))
+      .withContext('a new alert does not bring the dismissed banner back')
+      .toBeNull();
   });
 
   describe('focus after the close puts the banner away, on a page', () => {

@@ -575,6 +575,10 @@ describe('TransactionFiltersComponent', () => {
   describe('search debounce', () => {
     // Fresh component inside the fakeAsync zone so the ngOnInit setTimeout
     // (initial filter emission) is consumed by tick() before spying.
+    /**
+     * A fresh component made inside the case's fakeAsync zone, so tick() spends
+     * ngOnInit's setTimeout, the first filter emission, before anything is spied on.
+     */
     function createSettledComponent(): TransactionFiltersComponent {
       const freshFixture = TestBed.createComponent(TransactionFiltersComponent);
       const fresh = freshFixture.componentInstance;
@@ -672,6 +676,10 @@ describe('TransactionFiltersComponent', () => {
     // Same shape as the search-debounce block above: the component has to be
     // created inside the fakeAsync zone so ngOnInit's setTimeout is consumed
     // by tick() before anything is spied on.
+    /**
+     * A fresh component made inside the case's fakeAsync zone, so tick() spends
+     * ngOnInit's setTimeout, the first filter emission, before anything is spied on.
+     */
     function createSettledComponent(): TransactionFiltersComponent {
       const freshFixture = TestBed.createComponent(TransactionFiltersComponent);
       const fresh = freshFixture.componentInstance;
@@ -877,7 +885,9 @@ describe('TransactionFiltersComponent', () => {
 
       component.filters.searchQuery = '';
       component.onSearchInput();
-      expect(component.showSearchPanel()).toBeTrue();
+      expect(component.showSearchPanel())
+        .withContext('the panel, back once typing resumes: input comes only from a focused box, so it sets again the focus flag applySearch dropped')
+        .toBeTrue();
     });
   });
 
@@ -947,11 +957,13 @@ describe('TransactionFiltersComponent', () => {
         input.dispatchEvent(new Event('focus'));
         fixture.detectChanges();
 
-        expect(Array.from(root.querySelectorAll('.suggestion-remove')).map(accessibleName)).toEqual([
-          t('transactions.removeSavedSearch', { name: 'Bills' }),
-          t('transactions.removeSavedSearch', { name: 'gym' }),
-          t('transactions.removeRecentSearch', { query: 'starbucks' }),
-        ]);
+        expect(Array.from(root.querySelectorAll('.suggestion-remove')).map(accessibleName))
+          .withContext('each remove names its search in the words its row shows')
+          .toEqual([
+            t('transactions.removeSavedSearch', { name: 'Bills' }),
+            t('transactions.removeSavedSearch', { name: 'gym' }),
+            t('transactions.removeRecentSearch', { query: 'starbucks' }),
+          ]);
         flush();
       }));
     }
@@ -2987,6 +2999,12 @@ describe('TransactionFiltersComponent', () => {
   // stylesheet to hold that none sets the tracks: the grid's own width lays
   // them out at every pane.
   describe('a filter date beside its calendar button', () => {
+    /**
+     * The panel's inner widths near what three panes leave it, rather than each measured: 312 px
+     * read on a 375 px phone, 257 px with that phone's chrome taken from a 320 px one, and 702 px a
+     * little over the 696 px a 1024 px pane leaves beside its sidebar. Fixed tracks, six to a row at
+     * that pane, once left a date 86 px wide 40 px of its input, and a phone's two cut one by 2 px.
+     */
     const GRID_WIDTHS_PX = [702, 312, 257] as const;
 
     // 12 October 2026 as each of the reader's settings shows it. A two-digit

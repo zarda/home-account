@@ -273,7 +273,7 @@ describe('ProviderKeyService', () => {
     });
 
     // A stale copy on another device must not overwrite a rotated key.
-    it('lets the stored key win over a stale preferences copy', async () => {
+    it('lets the stored key win over a stale preferences copy, so another device cannot overwrite a rotated key', async () => {
       firestore.getDocument.and.resolveTo({ gemini: 'new-g' });
       withPreferences({ geminiApiKey: 'old-g' });
 
@@ -297,7 +297,9 @@ describe('ProviderKeyService', () => {
 
       await service.resolve();
 
-      expect(firestore.setDocument).not.toHaveBeenCalled();
+      expect(firestore.setDocument)
+        .withContext('the keys of user-1 are not merged with the preferences of user-2 and written into its secrets')
+        .not.toHaveBeenCalled();
       expect(auth.clearStoredProviderApiKeys).not.toHaveBeenCalled();
     });
 
@@ -568,11 +570,9 @@ describe('ProviderKeyService', () => {
         ack.resolve();
 
         await expectAsync(aLoad).toBeResolvedTo({});
-        expect(firestore.setDocument).toHaveBeenCalledOnceWith(
-          SECRETS_PATH,
-          { gemini: 'old-g' },
-          true
-        );
+        expect(firestore.setDocument)
+          .withContext('the switch waits for this write to start: before it, the migration would bail at its own first check and the case would prove nothing about the cache')
+          .toHaveBeenCalledOnceWith(SECRETS_PATH, { gemini: 'old-g' }, true);
         expect(service.keys()).toEqual({ gemini: 'user-2-key' });
         expect(auth.clearStoredProviderApiKeys).not.toHaveBeenCalled();
       } finally {

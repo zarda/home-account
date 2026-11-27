@@ -258,7 +258,9 @@ describe('ledger journal', () => {
         full: { h1: 4, h2: 'soon', h3: -1, h4: 1.5 },
         seq: 'many'
       }));
-      expect(readLedgerJournal(UID)).toEqual({ rows: [], full: { h1: 4 }, seq: 4 });
+      expect(readLedgerJournal(UID))
+        .withContext('the number is never below a mark\'s, whatever was stored for it')
+        .toEqual({ rows: [], full: { h1: 4 }, seq: 4 });
 
       localStorage.setItem(ledgerSweepKey(UID, 'h1'), JSON.stringify({ check: 'soon', full: 5 }));
       expect(readSweepStamps(UID, 'h1')).toEqual({ full: 5 });

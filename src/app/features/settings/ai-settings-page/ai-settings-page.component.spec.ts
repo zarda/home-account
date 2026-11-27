@@ -359,6 +359,11 @@ describe('AiSettingsPageComponent', () => {
     // set it above zero first — a fresh component instance, because the
     // mock's pendingCount is a plain spy rather than a signal, and the
     // computed that reads it never recomputes after its first read.
+    /**
+     * A fresh page whose queue holds `pendingCount` items, since Sync is
+     * disabled at zero: the mock's pendingCount is a plain spy, not a signal,
+     * so the computed that reads it never reads it again.
+     */
     function renderWithQueue(pendingCount: number, closedForUpgrade: boolean): ComponentFixture<AiSettingsPageComponent> {
       offlineQueueServiceMock.pendingCount.and.returnValue(pendingCount);
       offlineQueueServiceMock.closedForUpgrade.and.returnValue(closedForUpgrade);
@@ -410,7 +415,9 @@ describe('AiSettingsPageComponent', () => {
         // No auto-detect in a zone-mode fixture: without this the read below
         // sees the template as it was before the save began.
         f.detectChanges();
-        expect(findSyncButton(f).disabled).toBeFalse();
+        expect(findSyncButton(f).disabled)
+          .withContext('Sync, read after detectChanges: a zone-mode fixture detects nothing by itself, and the template from before the save would pass')
+          .toBeFalse();
       } finally {
         release();
       }
@@ -1240,7 +1247,9 @@ describe('AiSettingsPageComponent', () => {
       await component.clearCategoryMemory();
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
-      expect(component.clearingCategoryMemory()).toBeFalse();
+      expect(component.clearingCategoryMemory())
+        .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
+        .toBeFalse();
     });
   });
 

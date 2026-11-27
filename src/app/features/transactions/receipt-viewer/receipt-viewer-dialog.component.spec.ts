@@ -512,7 +512,9 @@ describe('ReceiptViewerDialogComponent', () => {
     expect(link.getAttribute('href')).toBe(FIRST);
     expect(link.getAttribute('target')).toBe('_blank');
     // A new tab opened from the app must not get a handle back to it.
-    expect(link.getAttribute('rel')).toBe('noopener');
+    expect(link.getAttribute('rel'))
+      .withContext('a tab opened from the app gets no handle back to it')
+      .toBe('noopener');
     expect(link.textContent).toContain('receiptViewer.openInNewTab');
 
     click('.next-button');

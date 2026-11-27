@@ -42,6 +42,12 @@ describe('WebAnalyticsTransport', () => {
   // token is provided: injector.get(Analytics, null) must fall through to
   // the null default, since these specs have no Firebase app to back a real
   // one and must never hand the SDK a fake.
+  /**
+   * A child of the TestBed injector, so destroying it in one case cannot reach
+   * the root injector the rest of the suite uses. It provides no Analytics
+   * token, so injector.get(Analytics, null) falls through to the null default
+   * and the SDK is never handed a fake.
+   */
   function testInjector(): EnvironmentInjector {
     return createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
   }
@@ -61,7 +67,9 @@ describe('WebAnalyticsTransport', () => {
     // Both calls run synchronously up to the parked await before anything
     // else happens, landing in the same in-flight state a real caller would
     // be in between an enable and isSupported() settling.
-    const enabling = expectAsync(transport.setEnabled(true)).toBeResolved();
+    const enabling = expectAsync(transport.setEnabled(true))
+      .withContext('called, not awaited: it runs up to the parked isSupported() before the injector goes')
+      .toBeResolved();
     const logging = expectAsync(transport.logEvent('e', {})).toBeResolved();
 
     injector.destroy();
@@ -90,7 +98,9 @@ describe('WebAnalyticsTransport', () => {
     await enabling;
     await logging;
 
-    expect(transport.checkSupportedCalls).toBe(0);
+    expect(transport.checkSupportedCalls)
+      .withContext('isSupported() answers at once here, so a lost disposal check fails this count instead of hanging the case')
+      .toBe(0);
   });
 
   it('switches off without ever resolving the token', async () => {
@@ -194,6 +204,10 @@ describe('WebAnalyticsTransport page fields on the hits gtag logs by itself', ()
   // setDefaultEventParameters' call count each time the Analytics token is
   // read: reading it is what runs provideAnalytics' factory, and only a
   // default set before that read is held and replayed behind gtag's config.
+  /**
+   * setDefaultEventParameters' call count at each read of the Analytics token,
+   * the read that runs provideAnalytics' factory.
+   */
   let defaultsSetWhenTokenRead: number[];
 
   function at(path: string): void {

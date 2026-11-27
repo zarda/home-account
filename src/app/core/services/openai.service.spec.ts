@@ -145,7 +145,7 @@ describe('OpenAIService', () => {
   });
 
   describe('reinitialize / initialize', () => {
-    it('warns and stays unavailable when called with no key', async () => {
+    it('stays unavailable, and does not warn, when called with no key: that branch returns before initialize()', async () => {
       const warnSpy = spyOn(console, 'warn');
       // Force a stale client so we can prove the empty-key path clears it.
       setClient(makeFakeClient());

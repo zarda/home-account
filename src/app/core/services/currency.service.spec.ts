@@ -13,6 +13,10 @@ import {
 describe('CurrencyService', () => {
   let service: CurrencyService;
   let mockFirestore: MockFirestoreService;
+  /**
+   * Attached before the service is injected: initializeRates() runs from its
+   * constructor, and a spy attached later would miss it.
+   */
   let consoleErrorSpy: jasmine.Spy;
 
   beforeEach(() => {
@@ -393,6 +397,11 @@ describe('CurrencyService rate initialization', () => {
   // Probe values differ from every compiled-in constant (JPY is 149.5 there)
   // and include a code the constants do not carry (MXN), so assertions can
   // tell the cached, fetched and constant tables apart.
+  /**
+   * Differs from every compiled-in constant (JPY is 149.5 there), as
+   * FETCHED_RATES does, and both carry MXN, which the constants lack, so an
+   * assertion can tell the cached, fetched and constant tables apart.
+   */
   const CACHED_RATES = { USD: 1, JPY: 157, MXN: 17.2 };
   const FETCHED_RATES = { USD: 1, JPY: 151.25, MXN: 16.9 };
 
@@ -662,7 +671,12 @@ describe('CurrencyService rate initialization', () => {
   // event alone) so these specs stay independent of navigator.onLine and of
   // PwaService's own reachability probe.
   describe('online retry after a missed live table', () => {
-    /** Lets a fire-and-forget `online` handler's fetch/json chain settle. */
+    /**
+     * Lets a fire-and-forget `online` handler's fetch/json chain settle. Two
+     * macrotask turns, since fetch's promise and Response#json's can each cross
+     * a task boundary in some engines, and one setTimeout(0) does not always
+     * land after both.
+     */
     async function flush(): Promise<void> {
       // Two macrotask round trips: the fire-and-forget retry chain crosses
       // fetch's own promise, then Response#json's, each a task boundary in
@@ -672,6 +686,11 @@ describe('CurrencyService rate initialization', () => {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
 
+    /**
+     * Answers PwaService.isOnline() directly, the check the retry confirms an
+     * `online` event through, so these cases depend on neither
+     * navigator.onLine nor PwaService's own reachability probe.
+     */
     function stubOnline(reachable: boolean): jasmine.Spy {
       return spyOn(TestBed.inject(PwaService), 'isOnline').and.returnValue(reachable);
     }

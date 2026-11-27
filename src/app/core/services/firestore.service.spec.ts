@@ -52,6 +52,14 @@ describe('FirestoreService', () => {
   // Made inside a provider factory, which runs in the injector: the zone
   // wrapper warns about every Firebase call made outside one. The app, and
   // so its one Firestore instance, is kept across cases.
+  /**
+   * A real Firestore that is never connected, since building a batch or a
+   * reference needs one. It keeps the default memory cache and never starts
+   * its network (every case that would reach the server replaces the batch's
+   * commit or runTransaction), so the stalled teardown app.config.ts warns
+   * about cannot arise, and afterAll's deleteApp ends the one client
+   * writeBatch made.
+   */
   const unconnectedFirestore = () => getFirestore(app ??= initializeApp(
     { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
     `firestore-unit-${Date.now()}`
@@ -267,7 +275,7 @@ describe('FirestoreService', () => {
       }).not.toThrow();
 
       await expectAsync(committed).toBeRejectedWith(jasmine.objectContaining({ code: 'invalid-argument' }));
-      expect(commit).not.toHaveBeenCalled();
+      expect(commit).withContext('the real batch refused the op before its commit').not.toHaveBeenCalled();
     });
 
     it('rejects, and never throws, when an op names no document', async () => {
@@ -282,7 +290,7 @@ describe('FirestoreService', () => {
       }).not.toThrow();
 
       await expectAsync(committed).toBeRejectedWith(jasmine.objectContaining({ code: 'invalid-argument' }));
-      expect(commit).not.toHaveBeenCalled();
+      expect(commit).withContext('the real batch refused the op before its commit').not.toHaveBeenCalled();
     });
   });
 

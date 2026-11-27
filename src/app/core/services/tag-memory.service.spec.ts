@@ -332,7 +332,9 @@ describe('TagMemoryService', () => {
         ['users/user-1/tagMemory/starbucks'],
         ['users/user-1/tagMemory/costa'],
       ]);
-      expect(service.rememberedCount()).toBe(0);
+      expect(service.rememberedCount())
+        .withContext('the cache loaded above, emptied by deleteAll')
+        .toBe(0);
     });
 
     it('resolves to zero while signed out', async () => {

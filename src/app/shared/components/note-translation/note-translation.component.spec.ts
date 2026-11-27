@@ -334,7 +334,9 @@ describe('NoteTranslationComponent', () => {
 
     // The first answer is not this note's, and neither is its completion: it
     // must not take the spinner down over a request that is still running.
-    expect(query('app-loading-spinner')).not.toBeNull();
+    expect(query('app-loading-spinner'))
+      .withContext("the abandoned request's completion leaves the running request's spinner up")
+      .not.toBeNull();
     expect(query('.translation-panel')).toBeNull();
   });
 

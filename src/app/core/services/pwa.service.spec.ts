@@ -270,7 +270,9 @@ describe('PwaService', () => {
       spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
 
-      expect(make().isStandalone()).toBeFalse();
+      expect(make().isStandalone())
+        .withContext('the native answer must not reach a browser tab: in Safari the camera hint is what points to Add to Home Screen, the only way iOS installs the web app')
+        .toBeFalse();
     });
 
     describe('iPadOS (#446)', () => {

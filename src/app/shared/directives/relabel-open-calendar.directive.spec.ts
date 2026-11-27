@@ -103,7 +103,9 @@ describe('RelabelOpenCalendarDirective', () => {
 
     switchLanguage(fixture, 'カレンダーを閉じる');
 
-    expect(picker.opened).toBeTrue();
+    expect(picker.opened)
+      .withContext('still open: with motion on, open() is ignored for the length of the exit animation, so a close and reopen would leave it closed, which a spec with motion off cannot see')
+      .toBeTrue();
     expect(closeButton()).withContext('the same calendar, not a second one').toBe(button);
     expect(periodButton()?.textContent).toBe(month);
     expect(document.activeElement).toBe(focused);

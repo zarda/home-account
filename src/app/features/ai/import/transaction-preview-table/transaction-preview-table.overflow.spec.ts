@@ -203,6 +203,18 @@ describe('overflow guard: the import review card', () => {
         {
           provide: TranslationService,
           useValue: {
+            /**
+             * A bare key, longer than its English and one unbreakable word, with
+             * any params appended as their real values, since a chip that
+             * interpolates runs about a third longer than its key alone;
+             * `import.currencySuggested` and `common.unknownCategory` stand in
+             * their short English, so r2's offer is the one-line shape its case
+             * needs and the caret cases read a word appFitText never engages on.
+             * TranslatePipe, LocaleDatePipe, LocaleFormatService and
+             * CategorySuggestionComponent all guard their signal reads for a `t`
+             * with nothing beside it, and a bare key goes through `echoKey`, whose
+             * en stop keeps two joined sentences from reading as one token.
+             */
             t: (key: string, params?: Record<string, string | number>) =>
               key === 'import.currencySuggested' && params
                 ? `Use ${params['currency']}?`
@@ -474,7 +486,9 @@ describe('overflow guard: the import review card', () => {
     const flag = el('.amount-section .verify-flag');
     const amount = el('.amount-text');
     const gap = amount.getBoundingClientRect().left - flag.getBoundingClientRect().right;
-    expect(gap).withContext('room between the flag and the sign of the amount').toBeGreaterThanOrEqual(4);
+    expect(gap)
+      .withContext('room between the flag and the sign of the amount, or the flag reads as part of the number')
+      .toBeGreaterThanOrEqual(4);
     expect(withinWidthOf(clip, flag)).withContext('flag inside the clip').toBeTrue();
     expect(amount.textContent?.trim()).withContext('the amount is still shown in full').toBe('-¥1,234,567');
   });
@@ -488,7 +502,7 @@ describe('overflow guard: the import review card', () => {
       .not.toBeNull();
     expect(withinWidthOf(clip, chip)).withContext('currency chip inside the clip').toBeTrue();
     expect(chip.getBoundingClientRect().bottom)
-      .withContext('chip inside the card it belongs to')
+      .withContext('chip inside the card it belongs to, the one place a currency the source never read is corrected')
       .toBeLessThanOrEqual(card.getBoundingClientRect().bottom + 1);
   });
 
@@ -564,7 +578,7 @@ describe('overflow guard: the import review card', () => {
     expect(withinWidthOf(clip, accept)).withContext('accept inside the clip').toBeTrue();
     const hit = getComputedStyle(accept, '::after');
     expect(accept.getBoundingClientRect().height - parseFloat(hit.top) - parseFloat(hit.bottom))
-      .withContext('accept hit area, glyph plus overhang')
+      .withContext('accept hit area, glyph plus overhang: the offer\'s second control, on a chip kept chip-sized')
       .toBeGreaterThanOrEqual(40);
 
     // r2's offer carries no country — "Use {{currency}}?" — which never
@@ -575,7 +589,7 @@ describe('overflow guard: the import review card', () => {
     expect(withinWidthOf(clip, shortAccept)).withContext('country-less accept inside the clip').toBeTrue();
     const shortHit = getComputedStyle(shortAccept, '::after');
     expect(shortAccept.getBoundingClientRect().height - parseFloat(shortHit.top) - parseFloat(shortHit.bottom))
-      .withContext('country-less accept hit area, glyph plus overhang')
+      .withContext('country-less accept hit area, glyph plus overhang: the one-line offer a fixed overhang taken from r1\'s two-line label would leave short')
       .toBeGreaterThanOrEqual(40);
 
     // Every check above measures element *boxes*, which shrink to fit —
@@ -941,13 +955,13 @@ describe('overflow guard: the import review card', () => {
     const clear = host.querySelector('[data-row-id="r2"] .duplicate-clear') as HTMLElement;
     expect(clear).withContext('r2 is the flagged row').not.toBeNull();
     expect(getComputedStyle(clear, '::after').content)
-      .withContext('the box is the whole hit area')
+      .withContext('the box is the whole hit area: an overhang below the glyph would land on the description trigger beneath the badge')
       .toBe('none');
     // The badge sizes its own glyph, and the overrule's rule is nested under
     // it on purpose: at equal specificity a reorder alone would hand this
     // glyph the badge's size.
     expect(getComputedStyle(clear.querySelector('mat-icon')!).fontSize)
-      .withContext('the overrule\'s glyph keeps its own size')
+      .withContext('the overrule\'s glyph keeps its own size, its rule nested under the badge\'s: at equal specificity a reorder alone would hand it the badge\'s')
       .toBe('16px');
     const box = clear.getBoundingClientRect();
     expect(box.height).withContext('overrule tap target height').toBeGreaterThanOrEqual(40);
@@ -958,7 +972,7 @@ describe('overflow guard: the import review card', () => {
     const overlapX = Math.min(box.right, description.right) - Math.max(box.left, description.left);
     const overlapY = Math.min(box.bottom, description.bottom) - Math.max(box.top, description.top);
     expect(Math.min(overlapX, overlapY))
-      .withContext('the overrule and the description trigger are disjoint')
+      .withContext('the overrule and the description trigger are disjoint, measured here since the row-below pass reads only `.card-extras`')
       .toBeLessThanOrEqual(0.5);
   });
 

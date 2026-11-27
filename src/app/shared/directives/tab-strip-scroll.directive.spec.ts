@@ -358,7 +358,7 @@ describe('TabStripScrollDirective, when the labels change after the strip opens'
     await afterTwoFrames();
 
     expectStripOverflows();
-    expectStripScrolledTo(last, ', on landing');
+    expectStripScrolledTo(last, ", on landing, once each observer's first report is in");
   });
 
   afterEach(() => {
@@ -470,7 +470,9 @@ describe('TabStripScrollDirective, when the labels change after the strip opens'
   it("lets go of the label row's observer when the strip is destroyed", () => {
     const row = host.querySelector('.mat-mdc-tab-labels');
     const ours = observe.calls.all().find((call) => call.args[0] === row)?.object;
-    expect(ours).withContext('the observer that watches the label row').toBeDefined();
+    expect(ours)
+      .withContext('the observer that watches the label row, among the calls of the spy laid on observe() before anything was built')
+      .toBeDefined();
 
     const disconnect = spyOn(ResizeObserver.prototype, 'disconnect').and.callThrough();
     fixture.destroy();

@@ -1935,7 +1935,9 @@ describe('TransactionFormComponent', () => {
 
       await scan(component);
 
-      expect(getCurrentPosition).toHaveBeenCalled();
+      expect(getCurrentPosition)
+        .withContext('only a receipt dated today, naming no country and with nothing attached, asks the platform')
+        .toHaveBeenCalled();
       expect(component.suggestedCurrency()).toBeNull();
       expect(notifications.error).not.toHaveBeenCalledWith(jasmine.stringMatching(/location/i));
     });
@@ -2076,7 +2078,9 @@ describe('TransactionFormComponent', () => {
       const component = build().componentInstance;
       component.form.patchValue({ locationName: '   ' });
       await scan(component);
-      expect(component.form.get('locationName')?.value).toBe('渋谷店');
+      expect(component.form.get('locationName')?.value)
+        .withContext('whitespace is nothing the user can see, so the prefill overwrites nothing of theirs')
+        .toBe('渋谷店');
     });
 
     it('carries the country the reader read off the address to the saved transaction, when the prefill is kept', async () => {
@@ -2118,7 +2122,9 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.addTransaction.calls.mostRecent().args[0];
-      expect(dto.location).toEqual({ name: '渋谷店' });
+      expect(dto.location)
+        .withContext('the second scan treats the earlier prefill as a name the user typed, and derives no country for it')
+        .toEqual({ name: '渋谷店' });
     });
   });
 
@@ -2660,7 +2666,9 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.addTransaction.calls.mostRecent().args[0];
-      expect(dto.location).toEqual({ name: 'Bakery St' });
+      expect(dto.location)
+        .withContext('the field still reads the prefill, and the save writes no country the user never confirmed')
+        .toEqual({ name: 'Bakery St' });
     });
 
     describe('the type a scan read', () => {
@@ -2891,7 +2899,9 @@ describe('TransactionFormComponent', () => {
         strategy.processReceipt.and.resolveTo(scanResult({ source: 'native' }));
         await pickAndScan(component, 'purchase');
 
-        expect(component.form.get('type')?.value).toBe('expense');
+        expect(component.form.get('type')?.value)
+          .withContext("the failed scan never wrote the type, so the income standing after it was still the refund's, for the purchase to take back")
+          .toBe('expense');
         expect(component.form.get('categoryId')?.value).toBe('food');
       });
 
@@ -3185,7 +3195,7 @@ describe('TransactionFormComponent', () => {
  * unresolved — both have their own specs, and neither is asserted about here
  * beyond the gate that decides whether it exists at all.
  */
-describe('TransactionFormComponent, through its own template', () => {
+describe('TransactionFormComponent, through its own template, its note lens and split parts left unrendered', () => {
   let fixture: ComponentFixture<TransactionFormComponent>;
   let component: TransactionFormComponent;
   let dialogRefSpy: jasmine.SpyObj<MatDialogRef<TransactionFormComponent>>;
@@ -3527,7 +3537,9 @@ describe('TransactionFormComponent, through its own template', () => {
 
     const flag = el().querySelector('.amount-field .verify-flag') as HTMLElement | null;
     expect(flag).withContext('the amount flag renders for a doubted amount').not.toBeNull();
-    expect(flag!.tabIndex).withContext('the flag is in the tab order').toBe(0);
+    expect(flag!.tabIndex)
+      .withContext('the flag is in the tab order: an icon takes no focus of its own, and its sentence is why the figure is marked')
+      .toBe(0);
     const tip = fixture.debugElement.query(By.css('.amount-field .verify-flag')).injector.get(MatTooltip);
     expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
 
@@ -3620,7 +3632,9 @@ describe('TransactionFormComponent, through its own template', () => {
 
     const group = el().querySelector('.type-toggle-container mat-button-toggle-group') as HTMLElement;
     expect(group.getAttribute('role')).toBe('radiogroup');
-    expect(accessibleName(group)).toBe('transactions.type');
+    expect(accessibleName(group))
+      .withContext("a reader entering the group hears that its segments are the transaction's type before the first of them")
+      .toBe('transactions.type');
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -4027,6 +4041,13 @@ describe('TransactionFormComponent, through its own template', () => {
       (component as unknown as { scanCurrencyFellBack: boolean }).scanCurrencyFellBack = true;
     };
 
+    /**
+     * Renders the form with the open of its own MatDialog spied: rendered, the
+     * form imports MatDialogModule and injects that module's MatDialog, not the
+     * one this TestBed provides. The answer is a Subject held open past the
+     * click, so a case can tell the previous value put back at once from the
+     * dialog's later answer, an order a same-tick `of()` would hide.
+     */
     function renderWithDialogAnswer(data?: { mode: 'add' | 'edit'; transaction?: Transaction }): void {
       render(data);
       answer = new Subject<string | undefined>();
@@ -4085,7 +4106,9 @@ describe('TransactionFormComponent, through its own template', () => {
         .withContext('the option leaves with its panel, so focus goes back to the select')
         .toBe(currencySelect());
       // The previous value is already back, before the dialog (still open) answers.
-      expect(component.form.get('currency')?.value).toBe('USD');
+      expect(component.form.get('currency')?.value)
+        .withContext('the previous value is back before the dialog, still open, answers')
+        .toBe('USD');
       expect(component.formCurrency()).toBe('USD');
       expect(shown()).toBe('USD');
 
@@ -4150,7 +4173,7 @@ describe('TransactionFormComponent, through its own template', () => {
       pressOnClosedSelect(DOWN_ARROW, 1);
 
       expect(picked)
-        .withContext('the key reached the placeholder')
+        .withContext('one ArrowDown from EUR, the option right before it, reached the placeholder with no real currency picked on the way')
         .toHaveBeenCalledOnceWith(jasmine.objectContaining({ value: component.otherCurrency }));
       expect(open).not.toHaveBeenCalled();
       expect(component.form.get('currency')?.value).toBe('EUR');
@@ -4327,7 +4350,7 @@ describe('TransactionFormComponent, through its own template', () => {
         expect(tileNames('div.receipt-preview', '.clear-receipt-btn')).withContext('the queued strip').toEqual(
           [1, 2].map(index => [alt(index), t('receiptImages.removeNewImage', { index })]),
         );
-        expect(tileNames('.stored-receipt', '.existing-receipt-actions button')).withContext('the stored strip').toEqual(
+        expect(tileNames('.stored-receipt', '.existing-receipt-actions button')).withContext('the stored strip, its slots 2 and 5 numbered by their place, never by their slots').toEqual(
           [1, 2].map(index => [
             alt(index),
             t('receiptImages.convertStoredImage', { index }),
@@ -4378,7 +4401,7 @@ describe('TransactionFormComponent, through its own template', () => {
       expect(tiles().map(tile => [
         before.indexOf(tile),
         accessibleName(tile.querySelector('.clear-receipt-btn') as HTMLElement),
-      ])).toEqual([
+      ])).withContext("each row left is the element it was, so focus and a reader's place stay with their photo").toEqual([
         [1, t('receiptImages.removeNewImage', { index: 1 })],
         [2, t('receiptImages.removeNewImage', { index: 2 })],
       ]);
@@ -4768,7 +4791,9 @@ describe('TransactionFormComponent, through its own template', () => {
             withTheme(theme, () => {
               const drawn = getComputedStyle(actions);
               // Only Material's rule gives the row a minimum height.
-              expect(drawn.minHeight).withContext("Material's dialog stylesheet applies").toBe('52px');
+              expect(drawn.minHeight)
+                .withContext("Material's dialog stylesheet applies, from a container made off the page: a second TestBed fixture would take the form's root off it")
+                .toBe('52px');
               expect(drawn.borderTopStyle).withContext(`${theme} actions rule is solid`).toBe('solid');
               expectToken(actions, '--border-primary', `${theme} actions rule`, 'border-top-color');
             });

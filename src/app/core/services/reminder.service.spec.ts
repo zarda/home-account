@@ -901,7 +901,9 @@ describe('ReminderService', () => {
         await sweep();
 
         // The week Monday's nudge announces, so far, and the one before it.
-        expect(readWindows()).toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
+        expect(readWindows())
+          .withContext('the week Monday\'s nudge announces, so far, and the one before it')
+          .toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
         expect(service.plugin.schedule).not.toHaveBeenCalled();
         expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 4242 }] });
         expect(readSentLog()).toEqual({});
@@ -1412,7 +1414,9 @@ describe('ReminderService', () => {
       const pending = service.raiseWebNotification('title', 'b', 't', ROUTE);
       await Promise.resolve();
       await Promise.resolve();
-      expect(getRegistrationSpy).toHaveBeenCalledTimes(1);
+      expect(getRegistrationSpy)
+        .withContext('asked within two microtask turns, before the result is awaited: a seam waiting on .ready would hang, since nothing controls this origin')
+        .toHaveBeenCalledTimes(1);
 
       const result = await pending;
 

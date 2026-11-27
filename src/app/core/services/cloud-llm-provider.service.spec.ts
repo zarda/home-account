@@ -460,7 +460,9 @@ describe('CloudLLMProviderService', () => {
       // The positive proof: the same switch, with nothing after it, arms.
       providerKeys.getKey.and.resolveTo('gA');
       await service.reinitializeGemini('t', 'v');
-      expect(gemini.reinitialize).toHaveBeenCalledOnceWith('gA', 't', 'v');
+      expect(gemini.reinitialize)
+        .withContext('the same switch, with no reset after it, arms')
+        .toHaveBeenCalledOnceWith('gA', 't', 'v');
     });
 
     // A model switch and a typed key are not bring-ups: neither may stop the
@@ -1082,6 +1084,11 @@ describe('CloudLLMProviderService over the real providers', () => {
 
   /** Every key a fake client was built with, in order. */
   let built: string[];
+  /**
+   * Each provider's loadSdk seam, answered through the gate with a fake SDK
+   * module. None of the fakes has a transport, so a client built here can send
+   * nothing.
+   */
   let loads: { gemini: jasmine.Spy; openai: jasmine.Spy; claude: jasmine.Spy };
   // One gate over every provider's import. A case that needs later imports to
   // land straight away swaps in an open one.

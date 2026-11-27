@@ -882,6 +882,11 @@ describe('the axe harness', () => {
     // Forced to the scheme the host does not resolve to, so the restore to
     // 'system' changes the effective theme and the service stamps a class
     // again; only putting the classes back after that leaves none behind.
+    /**
+     * The scheme the host does not resolve to. Forced to it, a pass's restore
+     * to 'system' changes the effective theme and the service stamps a class
+     * again, so only putting the classes back after that leaves none behind.
+     */
     function hostOpposite(theme: ThemeService): EffectiveTheme {
       return theme.effectiveTheme() === 'dark' ? 'light' : 'dark';
     }

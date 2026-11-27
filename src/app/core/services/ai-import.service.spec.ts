@@ -852,7 +852,9 @@ describe('AIImportService', () => {
       expect(asked[0].description).toBe('NEW PLACE');
       // The row's own direction reaches the categoriser, which narrows its
       // catalogue and checks its answer by it; the sign alone never does.
-      expect(asked[0].type).toBe('expense');
+      expect(asked[0].type)
+        .withContext('the categoriser gets the row\'s own direction to narrow and check by, never the sign alone')
+        .toBe('expense');
       // The model's answers must land back on the rows it was asked about.
       const starbucks = result.transactions.find(t => t.description === 'STARBUCKS');
       const newPlace = result.transactions.find(t => t.description === 'NEW PLACE');
@@ -1466,8 +1468,12 @@ describe('AIImportService', () => {
       expect(offlineQueue.queueImage.calls.allArgs()).toEqual([[photos[0]], [photos[1]]]);
       expect(cloudLLMProvider.extractTransactionsFromMultipleImages).not.toHaveBeenCalled();
       // The run never started, so nothing is left looking like work in flight.
-      expect(service.isProcessing()).toBeFalse();
-      expect(service.processingProgress()).toBe(0);
+      expect(service.isProcessing())
+        .withContext('the run never started, so nothing looks like work in flight')
+        .toBeFalse();
+      expect(service.processingProgress())
+        .withContext('the run never started, so no bar is left behind')
+        .toBe(0);
     });
 
     it('keeps the photos on a device whose only reader is the local one', async () => {
@@ -1808,7 +1814,9 @@ describe('AIImportService', () => {
       const resolved = result.transactions.find(t => t.description === 'X');
       const unresolved = result.transactions.find(t => t.description === 'Y');
       expect(resolved?.suggestedCategoryId).toBe('transport');
-      expect(resolved?.categoryConfidence).toBe(0.8);
+      expect(resolved?.categoryConfidence)
+        .withContext('the extraction-carried id keeps its own grade, not the 0.6 the ladder answers here')
+        .toBe(0.8);
       expect(resolved?.categorySource).toBe('reader');
       expect(unresolved?.suggestedCategoryId).toBe('food');
     });
@@ -2103,6 +2111,12 @@ describe('AIImportService', () => {
    * the clock can be moved past it.
    */
   describe('extraction timeout', () => {
+    /**
+     * The PDF door, because it is the one extraction route that reaches the
+     * timeout without a FileReader in the way: its rasterized pages arrive on
+     * promises alone, so the request exists after a few microtasks and the
+     * clock can be moved past it.
+     */
     const pdfFile = (): File => {
       const file = makeFile('s.pdf', 'application/pdf');
       (file as unknown as { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer =
@@ -2887,6 +2901,11 @@ describe('AIImportService', () => {
     // 2000 yen, stamped at 0.0075 to the dollar when the file was written.
     // The file's own converted figure is deliberately not 2000 × 0.0075: it
     // is never read, so a case that copied it would fail here.
+    /**
+     * 2000 yen, stamped at 0.0075 to the dollar when the file was written. Its
+     * `amountInBaseCurrency` is deliberately not 2000 × 0.0075: the write never
+     * uses it, so a door that copied it would fail here.
+     */
     const stamped = {
       description: 'Ramen', amount: -2000, currency: 'JPY', type: 'expense',
       date: { seconds: 1700000000 },
@@ -3013,7 +3032,9 @@ describe('AIImportService', () => {
 
       const [row] = (await service.importFromJSON(file)).transactions;
 
-      expect('fileRate' in row).toBeFalse();
+      expect('fileRate' in row)
+        .withContext('1e999 parses to Infinity; written by hand, since read() would stringify it to null first')
+        .toBeFalse();
 
       await confirm([row]);
 

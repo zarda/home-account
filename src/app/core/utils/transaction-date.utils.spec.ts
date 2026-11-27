@@ -904,7 +904,9 @@ describe('transaction-date.utils', () => {
       expect(dayBefore.end.getTime()).toBe(new Date(2026, 1, 27, 23, 59, 59, 999).getTime());
 
       // Every day belongs to exactly one period: N+1 opens 1 ms after N closes.
-      expect(shortMonthEnd.start.getTime()).toBe(dayBefore.end.getTime() + 1);
+      expect(shortMonthEnd.start.getTime())
+        .withContext('every day belongs to exactly one period: the next opens 1 ms after this one closes')
+        .toBe(dayBefore.end.getTime() + 1);
     });
 
     it('regression #173: a running period compares against the same elapsed span of the previous one', () => {

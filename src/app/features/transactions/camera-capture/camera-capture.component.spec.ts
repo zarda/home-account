@@ -570,6 +570,11 @@ describe('CameraCaptureComponent processing overlay', () => {
   // "blob:fake" string: this suite renders the real <img>, and a browser
   // that actually tries to load an invalid blob URL logs a resource error
   // the other suite, with its blanked template, never provokes.
+  /**
+   * A real one-pixel image, not the other suite's fake `blob:fake` URL: this
+   * suite renders the real img, and a browser that loads an invalid blob URL
+   * logs a resource error.
+   */
   const onePixelGif = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 
   beforeEach(async () => {
@@ -897,7 +902,7 @@ describe('CameraCaptureComponent processing overlay', () => {
           .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > hostRight + 1)
           .map((el) => el.className || el.tagName.toLowerCase());
         expect(container.getBoundingClientRect().width)
-          .withContext(`${state.name}: the container's width, px`)
+          .withContext(`${state.name}: the container's width, px, in a mat-dialog-content set to block by hand, since Karma never loads the dialog container's stylesheet that makes it one`)
           .toBeLessThanOrEqual(contentBox);
         expect(container.scrollWidth)
           .withContext(`${state.name}: the container's scroll width, px`)

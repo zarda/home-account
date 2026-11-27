@@ -1551,6 +1551,13 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     // service stores, so a count added there fails this file's compile until
     // EVERY_COUNT lists the label of its tile, and fails the assertion below
     // until the page draws it.
+    /**
+     * Every optional number of `ImportCompletion`, the shape the importer
+     * builds and the service stores. A count added there fails this file's
+     * compile until `EVERY_COUNT` lists its tile's label, and the case below
+     * until the page draws it, so no count a completed record carries is
+     * written and never read (ADR 0145).
+     */
     type RecordCount = {
       [K in keyof ImportCompletion as undefined extends ImportCompletion[K]
         ? NonNullable<ImportCompletion[K]> extends number ? K : never

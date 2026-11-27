@@ -547,6 +547,11 @@ describe('WidgetSnapshotService', () => {
       // the write count is the positive proof that both publishes reached the
       // plugin.
       it('settles a rejected write with no unhandled rejection and no console line, and tries again next time', async () => {
+        /**
+         * The detector for an uncaught rejection: publish() runs from the spec
+         * body, outside NgZone, where zone.js reports one on console.error as
+         * the bare value and window never hears it.
+         */
         const consoleLines = [
           spyOn(console, 'error'),
           spyOn(console, 'warn'),

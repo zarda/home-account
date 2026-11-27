@@ -391,7 +391,9 @@ describe('CategoryService', () => {
         type: 'expense'
       });
 
-      expect(findSerializationIssues(writtenPayload())).toEqual([]);
+      expect(findSerializationIssues(writtenPayload()))
+        .withContext('the category manager never names a parent, and one undefined field fails the whole write')
+        .toEqual([]);
     });
 
     it('omits the parentId key entirely rather than sending undefined', async () => {

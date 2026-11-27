@@ -344,7 +344,7 @@ void test('a transient failure of a listing or of the member read is rethrown to
   }
 });
 
-void test('a permanent failure is logged with its error and the event let go', async () => {
+void test('a permanent failure is logged with its error and the event let go, and nothing after the failed step runs', async () => {
   const world = memberWorld();
   const denied = Object.assign(new Error('7 PERMISSION_DENIED'), { code: 7 });
   world.failure = { dep: 'remove', error: denied, times: 1 };

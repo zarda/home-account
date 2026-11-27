@@ -61,6 +61,11 @@ describe('BudgetsComponent', () => {
 
   // Read lazily, so a test can set the params after TestBed is configured but
   // before the component reads them at construction.
+  /**
+   * The query params the route stub's `snapshot` getter hands the page as it is
+   * built, read then and not before, so a case can set them after the TestBed
+   * is configured.
+   */
   let queryParams: Record<string, string>;
   const activatedRouteStub = {
     get snapshot() {
@@ -223,7 +228,7 @@ describe('BudgetsComponent', () => {
  * Partial render: the three feature children are left unresolved. Each has
  * its own spec, and none is asserted about here beyond existing.
  */
-describe('BudgetsComponent, through its own template', () => {
+describe('BudgetsComponent, through its own template, its three feature children left unrendered', () => {
   let fixture: ComponentFixture<BudgetsComponent>;
   let component: BudgetsComponent;
   let budgets: ReturnType<typeof signal<Budget[]>>;

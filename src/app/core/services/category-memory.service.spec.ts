@@ -93,7 +93,7 @@ describe('CategoryMemoryService', () => {
       expect(service.lookup('STAR BUCKS')).toBe('food_coffee');
     });
 
-    it('treats a differently-suffixed branch as a different merchant', () => {
+    it('treats a differently-suffixed branch as a different merchant, since branches may be filed differently and a wrong merge costs more than a missed one', () => {
       // "STARBUCKS #123" keys as starbucks123, so a store number makes it a
       // distinct merchant. That is deliberate: branches can be categorized
       // differently, and a wrong merge is worse than a missed one.

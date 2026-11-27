@@ -1687,14 +1687,16 @@ describe('parseReceiptOcrText', () => {
       // dashes. A minus glued to a reference (SKU-1234, 03-3461-8901) or to
       // kana still does not count. The first row's tier proves the figure was
       // read as money rather than dropped as a negative number.
-      expect(parseReceiptOcrText('Shop\nTotal -$12.50')).toEqual(
-        jasmine.objectContaining({
-          amount: 12.5,
-          amountConfidence: 0.8,
-          direction: 'credit',
-          directionConfidence: 0.5,
-        }),
-      );
+      expect(parseReceiptOcrText('Shop\nTotal -$12.50'))
+        .withContext('the tier grade, 0.8: the figure was read as money, not skipped as a negative number')
+        .toEqual(
+          jasmine.objectContaining({
+            amount: 12.5,
+            amountConfidence: 0.8,
+            direction: 'credit',
+            directionConfidence: 0.5,
+          }),
+        );
       for (const line of [
         '-$12.50',
         'Total:-$12.50',

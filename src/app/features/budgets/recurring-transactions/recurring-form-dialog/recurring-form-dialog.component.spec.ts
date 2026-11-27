@@ -1171,6 +1171,7 @@ describe('RecurringFormDialogComponent, a select whose empty option is a choice'
       ...overrides
     }) as RecurringTransaction;
 
+  /** Renders the dialog over `recurring`, then waits out the microtask in which ngModel hands each select its value. */
   async function render(recurring: RecurringTransaction): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [RecurringFormDialogComponent],

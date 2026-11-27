@@ -120,7 +120,9 @@ describe('RateStatusComponent', () => {
   it('asks for no stamp or time on the fallback rung', () => {
     render('fallback');
 
-    expect(dateFormat.formatDate).not.toHaveBeenCalled();
+    expect(dateFormat.formatDate)
+      .withContext('with a stamp still on the signal, so the branch never reaches for one')
+      .not.toHaveBeenCalled();
     expect(localeFormat.formatTime).not.toHaveBeenCalled();
     expect(line()?.textContent?.trim()).toBe('settings.ratesBuiltIn');
   });

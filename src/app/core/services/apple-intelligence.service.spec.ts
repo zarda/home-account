@@ -32,6 +32,8 @@ describe('AppleIntelligenceService', () => {
     service.detectAvailability();
     await new Promise(resolve => setTimeout(resolve));
 
-    expect(logSpy).not.toHaveBeenCalled();
+    expect(logSpy)
+      .withContext('the plugin is absent on the web this runs on, so this is the rejected arm, an ordinary path there that says nothing')
+      .not.toHaveBeenCalled();
   });
 });

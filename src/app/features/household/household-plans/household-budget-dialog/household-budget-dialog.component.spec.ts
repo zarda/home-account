@@ -361,7 +361,9 @@ describe('HouseholdBudgetDialogComponent', () => {
 
       expect(component.form.controls.endDate.value).toBeNull();
       expect(element.querySelector('.plan-dialog-clear-date')).withContext('the clear button goes').toBeNull();
-      expect(document.activeElement).toBe(element.querySelector('input[formcontrolname=endDate]'));
+      expect(document.activeElement)
+        .withContext("a key press on the clear is a click too, which reaches its form field, and the field focuses its input before the button goes")
+        .toBe(element.querySelector('input[formcontrolname=endDate]'));
     } finally {
       element.remove();
     }
@@ -606,7 +608,7 @@ describe('HouseholdBudgetDialogComponent', () => {
 
       const content = container.querySelector('.plan-dialog-content') as HTMLElement;
       const box = content.getBoundingClientRect();
-      expect(box.width).toBeLessThanOrEqual(343);
+      expect(box.width).withContext("the dialog's content against a 375px phone less the page's 16px gutters, px").toBeLessThanOrEqual(343);
       expect(content.scrollWidth).withContext('the content scrolls sideways').toBeLessThanOrEqual(content.clientWidth);
       const parts = Array.from(container.querySelectorAll<HTMLElement>('mat-form-field, .plan-dialog-row, .mat-mdc-dialog-actions button'));
       expect(parts.length).toBeGreaterThan(8);

@@ -85,7 +85,7 @@ describe('overflow guard: the period selector', () => {
     // The real reason #452's second part cites: the picker no longer shares
     // the toggle group's row, so its top reads a whole row lower.
     expect(Math.abs(button.top - group.top))
-      .withContext('calendar button top vs toggle group top')
+      .withContext("calendar button top vs toggle group top: a whole row lower once the picker no longer shares the group's row (#452)")
       .toBeLessThanOrEqual(1);
 
     const segments = Array.from(toggleGroup().querySelectorAll('mat-button-toggle')) as HTMLElement[];
@@ -121,6 +121,10 @@ describe('overflow guard: the period selector', () => {
 
       // The label's offset inside its own button: the button sits inside the
       // segment's divider border, so the dividers do not skew the comparison.
+      /**
+       * The label's offset inside its own button, which sits inside the
+       * segment's divider border, so the dividers do not skew the comparison.
+       */
       const inset = (segment: HTMLElement) => {
         const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
         const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;

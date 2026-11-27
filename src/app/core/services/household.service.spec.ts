@@ -2855,6 +2855,7 @@ describe('HouseholdService', () => {
     it('erases with device storage out of reach', async () => {
       serveServerReads({});
       recordCommits();
+      /** Calls through again before the case ends: the clean-up after each case removes keys through it. */
       const removeItem = spyOn(Storage.prototype, 'removeItem').and.throwError('blocked');
 
       await expectAsync(service.deleteAll()).toBeResolved();

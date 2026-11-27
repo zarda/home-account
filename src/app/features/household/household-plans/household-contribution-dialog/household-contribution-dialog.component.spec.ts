@@ -57,6 +57,12 @@ describe('HouseholdContributionDialogComponent', () => {
   // as the plans section does must not: the page injects Material's dialog
   // styles before the dialog's own, and a component created first reverses
   // that order.
+  /**
+   * Renders the dialog on its own, for the cases that call it. A case that
+   * opens the dialog as the plans section does never calls it, since a
+   * component created first reverses the order the page injects Material's
+   * dialog styles and the dialog's own in.
+   */
   function create(): void {
     fixture = TestBed.createComponent(HouseholdContributionDialogComponent);
     component = fixture.componentInstance;

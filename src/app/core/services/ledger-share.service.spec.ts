@@ -1542,7 +1542,9 @@ describe('LedgerShareService', () => {
       await sweeping;
       // The sweep ran once the reconcile was done: h2, never diffed in full
       // on this device, is listed in full.
-      expect(listed.slice(2)).toContain(ledgerPath('h2'));
+      expect(listed.slice(2))
+        .withContext('the sweep ran once the reconcile was done: h2, never diffed in full on this device, is listed in full')
+        .toContain(ledgerPath('h2'));
     });
 
     it('waits for a sweep running when it is asked for, then runs its own pass', async () => {

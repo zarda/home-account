@@ -5,6 +5,11 @@ for (const method of ['warn', 'error'] as const) {
     // Karma's own method, put back once the describe is done. Jasmine puts
     // the method the console had before the spy back only after the
     // afterEach hooks have run, so an afterEach could not restore it.
+    /**
+     * Karma's own method, put back once the describe is done: jasmine puts
+     * the method the console had before the spy back only after the afterEach
+     * hooks have run, so an afterEach could not restore it.
+     */
     let real: typeof console.warn;
     let passedOn: unknown[][];
 

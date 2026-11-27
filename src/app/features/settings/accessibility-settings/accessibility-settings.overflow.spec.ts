@@ -68,7 +68,11 @@ describe('overflow guard: the font-size toggle', () => {
 
   const userWith = (preferences: Partial<UserPreferences>): User => ({ id: 'user-1', preferences }) as User;
 
-  /** locale is fixed per test via TranslationService.t below. */
+  /**
+   * Renders the probe in `locale`. The three font-scale keys answer with that
+   * catalog's real labels, whose widths are what the toggle is held to, and
+   * every other key with itself, which never competes for the toggle's width.
+   */
   async function setUp(locale: SupportedLocale): Promise<void> {
     const mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences'], {
       currentUser: signal(userWith({})),

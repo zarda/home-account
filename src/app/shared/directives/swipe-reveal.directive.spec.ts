@@ -368,7 +368,9 @@ describe('SwipeRevealDirective', () => {
     // fixed, not for sticky. This is the assertion that pins that down for
     // the row's +N indicator.
     const strip = surface(0).querySelector('.strip-like') as HTMLElement;
-    expect(strip.scrollWidth).withContext('strip genuinely overflows').toBeGreaterThan(strip.clientWidth);
+    expect(strip.scrollWidth)
+      .withContext('strip genuinely overflows, which takes a layout box: the probe is attached to the document')
+      .toBeGreaterThan(strip.clientWidth);
 
     dragOpen(0);
 

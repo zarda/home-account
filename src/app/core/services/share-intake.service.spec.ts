@@ -253,7 +253,9 @@ describe('ShareIntakeService', () => {
         files: [sidecarFile({ receivedAt: '' })]
       });
 
-      expect(await service.consumeAll()).toEqual({ accepted: [], refused: [] });
+      expect(await service.consumeAll())
+        .withContext('a sidecar written before receivedAt existed is expired, as the web stash drops its rows from before owners were recorded')
+        .toEqual({ accepted: [], refused: [] });
       expect(nativeShare.completePendingShares).toHaveBeenCalledWith({ ids: ['e1'] });
     });
 

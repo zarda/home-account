@@ -653,7 +653,9 @@ describe('MonthlyComparisonComponent, through its own template', () => {
 
     const detail = (cardByLabel('reports.bestMonth') as HTMLElement)
       .querySelector('.stat-detail') as HTMLElement;
-    expect(detail.textContent?.trim()).toBe('USD -345.00');
+    expect(detail.textContent?.trim())
+      .withContext("the one month is the best and the worst at once, and no '+' stands before the formatter's minus")
+      .toBe('USD -345.00');
     expect(detail.classList).toContain('detail-negative');
     expect(detail.classList).not.toContain('detail-positive');
   });

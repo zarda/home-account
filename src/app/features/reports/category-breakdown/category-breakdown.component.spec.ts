@@ -333,7 +333,7 @@ describe('CategoryBreakdownComponent', () => {
       component.categories = [...mockCategories, freelance];
     });
 
-    it('lists an equal total in category id order, on each side', () => {
+    it("lists an equal total in category id order, on each side, when the higher id's row arrives first", () => {
       component.transactions = [
         row('e1', 'expense', 'cat2', 100),
         row('e2', 'expense', 'cat1', 100),
@@ -454,7 +454,9 @@ describe('CategoryBreakdownComponent', () => {
       const group = (realFixture.nativeElement as HTMLElement).querySelector('mat-button-toggle-group') as HTMLElement;
 
       expect(group.getAttribute('role')).toBe('radiogroup');
-      expect(accessibleName(group)).toBe('transactions.type');
+      expect(accessibleName(group))
+        .withContext('a radio group is entered by its name, heard before the first choice')
+        .toBe('transactions.type');
     });
 
     // #488: the panels and the donut both render a tie in category id order,
@@ -469,9 +471,11 @@ describe('CategoryBreakdownComponent', () => {
       // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
-      expect(names).withContext('panel order').toEqual(['Food & Drinks', 'Transportation']);
+      expect(names)
+        .withContext("panel order, the higher id's row arriving first")
+        .toEqual(['Food & Drinks', 'Transportation']);
       expect(innerChart().categoryTotals().map(t => t.categoryId))
-        .withContext('donut order')
+        .withContext("donut order, the higher id's row arriving first")
         .toEqual(['cat1', 'cat2']);
     });
 
@@ -507,7 +511,7 @@ describe('CategoryBreakdownComponent', () => {
       const amount = host.querySelector('.transaction-amount') as HTMLElement;
       expect(item).withContext('transaction row rendered').not.toBeNull();
       expect(amount.getBoundingClientRect().right)
-        .withContext('amount inside its row')
+        .withContext('amount inside its row, the host attached at a fixed 311px so no window size decides it')
         .toBeLessThanOrEqual(item.getBoundingClientRect().right + 1);
 
       host.remove();
@@ -530,7 +534,9 @@ describe('CategoryBreakdownComponent', () => {
       // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
-      expect(names).toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+      expect(names)
+        .withContext('the stub marks what it translates, so a name translated twice reads ‹‹…››')
+        .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
   });
 

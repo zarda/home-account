@@ -381,7 +381,7 @@ describe('MainLayoutComponent', () => {
  * unresolved. None of them is asserted about here — the assertions are all
  * about this component's own wrappers, classes and ARIA.
  */
-describe('MainLayoutComponent, through its own template', () => {
+describe('MainLayoutComponent, through its own template, its header, sidebar, bottom nav and outlet left unresolved', () => {
   let fixture: ComponentFixture<MainLayoutComponent>;
   let component: MainLayoutComponent;
   let breakpoint$: BehaviorSubject<BreakpointState>;
@@ -473,7 +473,9 @@ describe('MainLayoutComponent, through its own template', () => {
     expect(drawer.getAttribute('aria-modal')).toBe('true');
     expect(drawer.getAttribute('aria-label')).toBe('common.navigation');
     // The drawer is modal, so focus must not be able to walk out behind it.
-    expect(drawer.hasAttribute('cdktrapfocus')).toBeTrue();
+    expect(drawer.hasAttribute('cdktrapfocus'))
+      .withContext('the drawer traps focus: it is modal, so focus may not walk out behind it')
+      .toBeTrue();
   });
 
   it('closes the drawer from its backdrop, by click and by key', () => {
@@ -608,7 +610,9 @@ describe('MainLayoutComponent, through its own template', () => {
     expect(el().querySelector('.sidebar-docked')).toBeNull();
     expect(el().querySelector('.main-container')?.classList).not.toContain('with-docked-sidebar');
     // Collapsing is not opening a drawer: desktop never gets a modal.
-    expect(el().querySelector('.sidebar-drawer')).toBeNull();
+    expect(el().querySelector('.sidebar-drawer'))
+      .withContext('the modal drawer, absent: collapsing on desktop opens none')
+      .toBeNull();
   });
 
   it('removes an open drawer from the document when growing into desktop', () => {

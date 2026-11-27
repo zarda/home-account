@@ -162,7 +162,7 @@ describe('AccessibilityService', () => {
    * working. These drive the public surface instead and flush, so the wiring
    * itself is what is under test.
    */
-  describe('the constructor effects', () => {
+  describe('the constructor effects, which alone write the preferences to the document, driven from the public surface so the wiring is tested', () => {
     /** Drop the writes the first flush makes, so a test sees only its own. */
     const resetWrites = () => {
       (mockHtmlElement.classList.add as jasmine.Spy).calls.reset();

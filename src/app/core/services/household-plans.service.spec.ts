@@ -820,7 +820,9 @@ describe('HouseholdPlansService', () => {
       // deletes a goal with a full chunk of another member's contributions
       // in one. The chunk's size is the lookup arithmetic in its own doc.
       // Listed once before anything is deleted, and again once the goal is gone.
-      expect(commitsBeforeListing).toEqual([0, 1]);
+      expect(commitsBeforeListing)
+        .withContext('listed once before anything is deleted, and again once the goal is gone')
+        .toEqual([0, 1]);
     });
 
     it('resolves once the goal is gone, and removes what its contributions left when the device is back online', async () => {

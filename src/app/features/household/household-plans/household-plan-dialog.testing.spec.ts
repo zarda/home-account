@@ -157,6 +157,9 @@ describe('auditPlanDialog', () => {
     root.style.top = '-1700px';
     try {
       await expectAsync(auditPlanDialog(TallPlanDialog, {}, 'light-theme'))
+        .withContext(
+          'a page left pinned 1700px up, which the CDK does not pin again and the page-top reset cannot scroll'
+        )
         .toBeRejectedWithError(/axe skipped color-contrast \(.+\) on an error at stop 1\b/);
     } finally {
       root.classList.remove('cdk-global-scrollblock');

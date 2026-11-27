@@ -143,6 +143,10 @@ describe('categorization.utils', () => {
      * runs over, expense and income groups alike.
      */
     describe('a row type is given', () => {
+      /**
+       * The shipped defaults, which hold no both-type entry, plus one: the
+       * catalog a typed row is offered from, expense and income groups alike.
+       */
       const wholeCatalog = (): Category[] => [
         ...defaultCatalog(),
         createCategory({ id: 'other', name: 'categoryNames.other', type: 'both' }),
@@ -168,7 +172,9 @@ describe('categorization.utils', () => {
           }),
         ];
 
-        expect(buildCategoryPromptCatalog(mismatched, identity, 'expense')).toBe('');
+        expect(buildCategoryPromptCatalog(mismatched, identity, 'expense'))
+          .withContext('an expense child under an income parent, a pair no shipped default holds')
+          .toBe('');
       });
 
       it('renders every active category when no type is given', () => {

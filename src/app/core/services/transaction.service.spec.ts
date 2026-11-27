@@ -3418,6 +3418,11 @@ describe('TransactionService and the household copies', () => {
       journaledFirst?: boolean;
     }
 
+    /**
+     * Every write that reaches a transaction row, with what it hands the row's
+     * household copies; a write path added to the service, or to another
+     * service that writes the rows, belongs here.
+     */
     const WRITE_PATHS: WritePath[] = [
       {
         path: 'addTransaction, a plain row',

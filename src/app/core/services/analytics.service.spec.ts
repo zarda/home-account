@@ -440,7 +440,9 @@ describe('AnalyticsService', () => {
       // The warning exists so a developer notices the mistake; repeating the
       // value in it would put the very thing that must not be sent into a log.
       const logged = warn.calls.allArgs().flat().join(' ');
-      expect(logged).not.toContain('Blue Bottle');
+      expect(logged)
+        .withContext('a value that must not be sent stays out of the log too')
+        .not.toContain('Blue Bottle');
       expect(logged).toContain('settings_change');
     }));
 

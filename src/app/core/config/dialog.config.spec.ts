@@ -195,6 +195,8 @@ describe('a dialog opened under provideAppDialogs, its entrance animated', () =>
     const save = document.querySelector<HTMLElement>('mat-dialog-container button');
 
     expect(save).withContext('the dialog rendered').not.toBeNull();
-    expect(document.activeElement).withContext('focus is in the dialog before its entrance ends').toBe(save);
+    expect(document.activeElement)
+      .withContext("focus is in the dialog before its entrance ends, read before any await could give Material's delayed trap its chance")
+      .toBe(save);
   });
 });

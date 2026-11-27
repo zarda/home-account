@@ -146,7 +146,9 @@ describe('NlSearchService', () => {
         await service.search('anything');
 
         const context = cloudLLMProvider.interpretSearchQuery.calls.mostRecent().args[1];
-        expect(context.today).toBe('2026-01-05');
+        expect(context.today)
+          .withContext('a single-digit month and day, the case a missing pad breaks')
+          .toBe('2026-01-05');
       } finally {
         jasmine.clock().uninstall();
       }
@@ -466,10 +468,12 @@ describe('NlSearchService', () => {
       // The write is deliberately floating; give its catch a macrotask to
       // run before asserting nothing escaped to the global handler.
       await new Promise(resolve => setTimeout(resolve));
-      expect(consoleError).toHaveBeenCalledWith(
-        '[NlSearch] Recording the filter interpretation failed:',
-        jasmine.any(Error)
-      );
+      expect(consoleError)
+        .withContext('logged by the floating write\'s catch, once it has had a macrotask to run')
+        .toHaveBeenCalledWith(
+          '[NlSearch] Recording the filter interpretation failed:',
+          jasmine.any(Error)
+        );
     });
 
     it('"groceries over $50 this month" keeps the amount bound', async () => {
@@ -680,10 +684,12 @@ describe('NlSearchService', () => {
 
       const answer = await service.replayAggregate('topCategories', {}, 2);
 
-      expect(answer.groups).toEqual([
-        { categoryId: 'food', total: 80 },
-        { categoryId: 'pets', total: 40 },
-      ]);
+      expect(answer.groups)
+        .withContext('ranked through replayAggregate, which has no keyword fallback to hide an error behind')
+        .toEqual([
+          { categoryId: 'food', total: 80 },
+          { categoryId: 'pets', total: 40 },
+        ]);
     });
 
     // 0.1 + 0.2 folds to 0.30000000000000004 under 'transport', which would
@@ -794,8 +800,12 @@ describe('NlSearchService', () => {
       // The scope handed to the record is the resolved one: a query with no
       // dates defaults to the current month, and that filled-in range is what
       // the snapshot must remember.
-      expect(answer.scope.startDate).toBeDefined();
-      expect(answer.scope.endDate).toBeDefined();
+      expect(answer.scope.startDate)
+        .withContext('a dateless query is recorded over its resolved range, the current month')
+        .toBeDefined();
+      expect(answer.scope.endDate)
+        .withContext('a dateless query is recorded over its resolved range, the current month')
+        .toBeDefined();
       expect(answer.value).toBe(100);
     });
 

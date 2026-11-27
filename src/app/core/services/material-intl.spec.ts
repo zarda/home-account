@@ -155,7 +155,7 @@ describe('the Material intl classes the app provides', () => {
       await speak('ja');
       TestBed.tick();
 
-      expect(relabel).withContext('relabel').toHaveBeenCalledTimes(1);
+      expect(relabel).withContext('relabel, for the switch alone: the effect\'s first run was ticked before the spy').toHaveBeenCalledTimes(1);
       expect(told).withContext('changes.next').toHaveBeenCalledTimes(1);
       expect(relabel).toHaveBeenCalledBefore(told);
       expect(labels.editableLabel).withContext('the labels the headers are told about').toBe(STEPPER_LABELS.ja.editableLabel);

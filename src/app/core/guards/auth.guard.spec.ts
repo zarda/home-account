@@ -199,7 +199,7 @@ describe('Auth Guards', () => {
     });
 
     // Signing out must win over the lock, or the user is stuck.
-    it('sends a signed-out user to login even when locked', () => {
+    it('sends a signed-out user to login even when locked, or the user would be stuck behind the lock', () => {
       mockAuthService.isAuthenticated.set(false);
       mockAppLock.isLocked.set(true);
 

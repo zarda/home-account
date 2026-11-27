@@ -960,6 +960,8 @@ describe('BudgetService', () => {
      * What BudgetService itself decides at `now`: it passes a current `spent`
      * through and shows a stale one as 0. Read synchronously: the mocked
      * stream is `of`, so the first value arrives inside the subscribe call.
+     * The stale branch queues a recalculation; the beforeEach serves no budget
+     * document, which ends it before any write.
      */
     function serviceKeepsSpent(budget: Budget, now: Date): boolean {
       jasmine.clock().mockDate(now);
@@ -1009,7 +1011,9 @@ describe('BudgetService', () => {
       Object.freeze(stale.startDate);
       Object.freeze(stale);
 
-      expect(isSpentCurrent(stale, new Date(2026, 7, 1, 9, 0))).toBeFalse();
+      expect(isSpentCurrent(stale, new Date(2026, 7, 1, 9, 0)))
+        .withContext('frozen down to its Timestamp, so a write in the call would have thrown before the assertion')
+        .toBeFalse();
     });
   });
 });

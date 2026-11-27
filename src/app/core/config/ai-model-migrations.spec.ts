@@ -115,7 +115,9 @@ describe('migrateModelPreferences', () => {
     // edit. It must migrate like any other unstamped blob.
     const { prefs, changed } = migrateModelPreferences({});
 
-    expect(prefs.schemaVersion).toBe(AI_PREFERENCES_SCHEMA_VERSION);
+    expect(prefs.schemaVersion)
+      .withContext('an empty blob, which a write that failed halfway or a hand edit leaves, stamped like any other unstamped blob')
+      .toBe(AI_PREFERENCES_SCHEMA_VERSION);
     expect(changed).toBeTrue();
   });
 });

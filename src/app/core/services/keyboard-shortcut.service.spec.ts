@@ -35,6 +35,7 @@ class SelectHost {}
 
 describe('KeyboardShortcutService', () => {
   let service: KeyboardShortcutService;
+  /** MatDialog's stand-in: like the real one, it lists a dialog in `openDialogs` before `open` returns. */
   let dialog: { openDialogs: unknown[]; open: jasmine.Spy };
   let quickAdd: jasmine.SpyObj<QuickAddService>;
   let pendingDeletes: jasmine.SpyObj<Pick<PendingDeleteService, 'undoWaiting'>>;
@@ -309,7 +310,9 @@ describe('KeyboardShortcutService', () => {
 
       service.handleAddHotkey(keydownN(document.body));
 
-      expect(quickAdd.openAddTransaction).not.toHaveBeenCalled();
+      expect(quickAdd.openAddTransaction)
+        .withContext("an open palette is an open dialog, so 'n' stands down")
+        .not.toHaveBeenCalled();
     });
   });
 

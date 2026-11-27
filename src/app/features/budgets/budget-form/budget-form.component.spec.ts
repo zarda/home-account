@@ -916,7 +916,9 @@ describe('BudgetFormComponent', () => {
         if (!save) return;
         expect(textLines(save.querySelector('.mdc-button__label') as HTMLElement)).withContext('label lines').toBe(1);
         expect(cancel.getBoundingClientRect().height).withContext('Cancel, px').toBe(40);
-        expect(save.getBoundingClientRect().height).withContext('Save, px').toBe(40);
+        expect(save.getBoundingClientRect().height)
+          .withContext("Save, px, with Material's spinner rule loaded last, as the app loads it")
+          .toBe(40);
       });
     }
   });

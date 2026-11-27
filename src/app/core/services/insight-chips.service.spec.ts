@@ -241,7 +241,9 @@ describe('InsightChipsService', () => {
       expense(100, 'transport', currentDate, { id: 'row-a' }),
     ]);
 
-    expect(service.chips().map(c => c.id)).toEqual(['anomaly:transport', 'anomaly:pets']);
+    expect(service.chips().map(c => c.id))
+      .withContext('the rows arrive in descending id order, so arrival order would name food')
+      .toEqual(['anomaly:transport', 'anomaly:pets']);
   });
 
   it('orders anomaly chips before the others', () => {

@@ -131,7 +131,7 @@ describe('SwitchOnChoiceDirective', () => {
         fixture.detectChanges();
 
         expect(select.panelOpen).toBeTrue();
-        expect(probe.value()).toBe('h2');
+        expect(probe.value()).withContext("nothing picked once Material's typeahead pause has passed").toBe('h2');
         expect(event.defaultPrevented).toBeTrue();
         expect(passed).toEqual([]);
       });

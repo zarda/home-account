@@ -187,7 +187,9 @@ describe('AppLockService', () => {
       degrade();
       TestBed.tick();
 
-      expect(service.isLocked()).toBe(true);
+      expect(service.isLocked())
+        .withContext('a pin, for a path the SDK does not take today: a profile read failing under a locked session never opens it')
+        .toBe(true);
     });
 
     it('keeps an unlock made while degraded once the real profile arrives with the lock on', async () => {
@@ -802,7 +804,9 @@ describe('AppLockService', () => {
       const failedBefore = service.failedAttempts();
       const blockedBefore = service.blockedForMs();
       expect(failedBefore).toBe(3);
-      expect(blockedBefore).toBeGreaterThan(0);
+      expect(blockedBefore)
+        .withContext('three failures, so the backoff runs: after one it is 0, and a kept throttle could not be told from a reset one')
+        .toBeGreaterThan(0);
 
       biometric.authenticate.and.resolveTo('cancelled');
       await expectAsync(service.unlockWithBiometrics('reason')).toBeResolvedTo(false);

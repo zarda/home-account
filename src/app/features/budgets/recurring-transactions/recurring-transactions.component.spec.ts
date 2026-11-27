@@ -528,6 +528,7 @@ describe('RecurringTransactionsComponent', () => {
 
     // Opens the first card's action menu and returns its items (the menu
     // content renders lazily into the overlay, so it must be opened first).
+    /** Opens the first card's action menu and returns its items, which render into the overlay only once the menu is open. */
     function openCardMenu(): HTMLElement[] {
       const trigger = (fixture.nativeElement as HTMLElement)
         .querySelector<HTMLButtonElement>('.recurring-card .action-btn');

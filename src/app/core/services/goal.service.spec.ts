@@ -317,7 +317,9 @@ describe('GoalService', () => {
 
       // The form sends the stored code on every submit; only a *change* is
       // refused, so this must not be mistaken for one.
-      expect(payload()['currency']).toBe('JPY');
+      expect(payload()['currency'])
+        .withContext('the form sends the stored code on every submit, and only a change is dropped')
+        .toBe('JPY');
     });
   });
 

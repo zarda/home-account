@@ -272,7 +272,9 @@ describe('TransactionFormComponent suggestion chips', () => {
 
       // Nothing to activate while it is thinking, so it must not be a focus
       // stop; role=status is what announces it instead.
-      expect(chip.tagName).not.toBe('BUTTON');
+      expect(chip.tagName)
+        .withContext('nothing to activate while it thinks, so it is no focus stop; its role=status announces it')
+        .not.toBe('BUTTON');
       expect(chip.getAttribute('role')).toBe('status');
       // The role=status text beside it already announces the state, so the
       // spinner is hidden rather than doubly named.

@@ -213,7 +213,9 @@ describe('ForecastComponent', () => {
     }
     // One edge for both schemes would mean the palette never moved, and the
     // loop above proved nothing about following a flip.
-    expect(drawn.size).withContext('actual edges drawn across the schemes').toBe(AUDIT_SCHEMES.length);
+    expect(drawn.size)
+      .withContext('actual edges drawn across the schemes, one per scheme, or the loop proved nothing about a flip')
+      .toBe(AUDIT_SCHEMES.length);
   });
 
   it('sums the projected net at the horizon', () => {
@@ -334,7 +336,9 @@ describe('ForecastComponent, through its own template', () => {
 
     const group = el().querySelector('.horizon-toggle') as HTMLElement;
     expect(group.getAttribute('role')).toBe('radiogroup');
-    expect(accessibleName(group)).toBe('reports.forecastPeriod');
+    expect(accessibleName(group))
+      .withContext('a radio group is entered by its name, heard before 30, 60 or 90 days')
+      .toBe('reports.forecastPeriod');
   });
 
   it('draws the projection on a real canvas, with its note and summary', () => {

@@ -488,7 +488,9 @@ describe('TransactionPreviewTableComponent', () => {
       // Mutation: drop `categorySource: undefined` from the third branch.
       const away = flip({ suggestedCategoryId: 'food', categoryConfidence: 0.95, categorySource: 'memory' });
       expect(away.suggestedCategoryId).withContext('precondition: on the catch-all').toBe('other_income');
-      expect(away.categorySource).toBeUndefined();
+      expect(away.categorySource)
+        .withContext('no source on a catch-all nobody chose, or its chip goes on saying the reviewer filed this merchant here before')
+        .toBeUndefined();
       expect(away.movedCategory)
         .toEqual({ suggestedCategoryId: 'food', categoryConfidence: 0.95, categorySource: 'memory' });
 
@@ -660,7 +662,9 @@ describe('TransactionPreviewTableComponent', () => {
       // date's line guards a row that reached the card some other way.
       const t = row({ readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.3 } });
       expect(component.verificationTooltip(t, 'amount')).toBe('import.verifyAmountOnDevice');
-      expect(component.verificationTooltip(t, 'date')).toBe('import.verifyDateOnDevice');
+      expect(component.verificationTooltip(t, 'date'))
+        .withContext('a doubted date the resolver did not assume, which only a row reaching the card some other way carries')
+        .toBe('import.verifyDateOnDevice');
     });
 
     it('keeps the type sentence on a row the device read', () => {
@@ -711,7 +715,9 @@ describe('TransactionPreviewTableComponent', () => {
       // come out of it — but a row that got here some other way must not
       // wear a blank name.
       const row = makeRow({ fieldConfidence: { date: 0.3 } });
-      expect(component.dateTooltip(row)).toBe('import.verifyDate:{"percent":30}');
+      expect(component.dateTooltip(row))
+        .withContext('a low grade the resolver did not assume, which only a row reaching the card some other way carries, is still named')
+        .toBe('import.verifyDate:{"percent":30}');
     });
 
     it('names the keep button by the question its chip shows, then by the reason', () => {
@@ -798,7 +804,9 @@ describe('TransactionPreviewTableComponent', () => {
     it('counts nothing outside the attention set', () => {
       // A CSV batch is never asked, so its header offers no bulk Keep.
       component.dateAttentionIds = new Set();
-      expect(component.unansweredCount()).toBe(0);
+      expect(component.unansweredCount())
+        .withContext("nothing asked outside the attention set, so a CSV batch's header offers no bulk Keep")
+        .toBe(0);
     });
 
     it('keeps exactly the rows still asked, and leaves every other row by identity', () => {
@@ -1092,7 +1100,7 @@ describe('TransactionPreviewTableComponent', () => {
       expect(emitted[0][0].amount).toBe(12);
 
       component.updateCurrency(emitted[0][0], 'USD');
-      expect(emitted[1][0].amount).toBe(12); // rounding never restores what it dropped
+      expect(emitted[1][0].amount).withContext('rounding never restores what it dropped').toBe(12); // rounding never restores what it dropped
 
       component.transactions = [makeRow({ currency: 'JPY', amount: 12 })];
       component.updateCurrency(component.transactions[0], 'KWD');
@@ -1233,7 +1241,9 @@ describe('TransactionPreviewTableComponent', () => {
 
       component.removeLocation(row);
 
-      expect(emitted[0][0].currencySuggestion).toEqual({ code: 'KRW', country: 'KR', reason: 'receipt' });
+      expect(emitted[0][0].currencySuggestion)
+        .withContext('the offer, built once with the row, stays when the country mark it came from goes')
+        .toEqual({ code: 'KRW', country: 'KR', reason: 'receipt' });
     });
 
     it('removes one tag and leaves the others', () => {
@@ -1434,6 +1444,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
             formatCurrency: (amount: number, code: string) => `${code} ${amount}`,
             // What the code dialog asks before it lets a typed code through;
             // every rate is loaded here, so only the ISO check can refuse.
+            /** What the code dialog asks before it lets a typed code through: every rate counts as loaded, so only its ISO check refuses. */
             canRepresentCurrency: () => true,
           },
         },
@@ -1847,7 +1858,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         (picker.componentInstance as MatDatepicker<Date>).close();
       }
       expect(document.querySelector('.mat-datepicker-content'))
-        .withContext('no picker left open for the next test')
+        .withContext('no picker left open in the overlay container, outside the fixture, for the next test to find')
         .toBeNull();
     });
 
@@ -2769,7 +2780,9 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       type('amount', '179.33');
       fixture.detectChanges();
 
-      expect(unchangedEmitted.length).toBe(0);
+      expect(unchangedEmitted.length)
+        .withContext('179.33 on a row already at 179 rounds to it, and a figure compared after rounding commits nothing')
+        .toBe(0);
 
       // A currency with three decimals keeps its own precision rather
       // than being flattened to the cent.
@@ -3221,7 +3234,9 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       // unlike the description input, the textarea is focused one microtask
       // after detectChanges returns rather than inside it.
       await fixture.whenStable();
-      expect(document.activeElement).withContext('the tap that opened it starts the typing').toBe(box);
+      expect(document.activeElement)
+        .withContext('the tap that opened it starts the typing, focused one microtask after detectChanges, once NgModel has written its first value')
+        .toBe(box);
     });
 
     it('files what was typed on a new row, and leaves the input object untouched', async () => {
@@ -3558,7 +3573,9 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       clearButtons()[0].click();
       fixture.detectChanges();
 
-      expect(needsDateAnswer(emitted[0][0], true)).toBeTrue();
+      expect(needsDateAnswer(emitted[0][0], true))
+        .withContext('needsDateAnswer reads selected, so the overrule that selects the row makes its date a question')
+        .toBeTrue();
       expect(component.unansweredCount()).toBe(1);
       expect(fixture.nativeElement.querySelector('.extra-chip.date-check'))
         .withContext('the question renders on the row now')
@@ -4933,6 +4950,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     // *Karma serves no fonts* says. The ja and tc cases are pins: their old
     // hints already fitted. Mutation: .split-input's inline-size at 4.5em.
     describe("the split field's hint", () => {
+      /**
+       * What each pane leaves the table: 311 px on a 375 px phone, less the
+       * shell's and the wizard's 16 px gutters a side, and 864 px in a 1280 px
+       * pane, the wizard's 960 px cap less its own 24 px padding and the stepper
+       * content's 24 px a side.
+       */
       const HOST_WIDTHS_PX = [
         { pane: 375, host: 311 },
         { pane: 1280, host: 864 },
@@ -5177,7 +5200,9 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       fixture.detectChanges();
 
       expect(emitted.length).toBe(1);
-      expect(emitted[0].map(t => t.id)).withContext('the source gone, the target kept').toEqual(['b']);
+      expect(emitted[0].map(t => t.id))
+        .withContext('the source gone, the target kept, a copy only its id resolves, whether or not the harness refreshes')
+        .toEqual(['b']);
       expect(emitted[0][0].amount).withContext('b\'s id, summed').toBe(17.5);
     });
 
@@ -5449,7 +5474,9 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       amount.value = 'abc';
       amount.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
-      expect(component.amountUnreadable(row)).withContext('refused, before the removal').toBeTrue();
+      expect(component.amountUnreadable(row))
+        .withContext('refused, before the removal: the note was typed through its filed box, so no second startEdit cleared the refusal')
+        .toBeTrue();
       expect(component.isEditing(row, 'amount')).withContext('still open, before the removal').toBeTrue();
 
       removeTrigger('x')!.click();
@@ -5562,7 +5589,13 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   // the moment between asking and answering can be looked at too. The
   // dialog's own template is its own suite's.
   describe('removing a row the reviewer worked on', () => {
+    /**
+     * The root MatDialog's open, spied rather than a dialog rendered: the cases
+     * assert the question asked and what each answer does, and the dialog's own
+     * template is its own suite's.
+     */
     let open: jasmine.Spy;
+    /** The answer, a Subject, so a case can look at the moment between asking and answering. */
     let answer: Subject<boolean>;
 
     const removeTrigger = (id: string) =>
@@ -5580,6 +5613,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     // it is what re-renders a row after an edit made by a direct call, so a
     // trigger pressed afterwards carries the row as it now stands rather than
     // the object the card first rendered.
+    /**
+     * Hands every emission back as the input, the loop the wizard runs: it
+     * re-renders a row after an edit made by a direct call, so a trigger pressed
+     * afterwards carries the row as it now stands, not the object first rendered.
+     */
     function render(rows: CategorizedImportTransaction[]): void {
       component.transactions = rows;
       component.categories = [];
@@ -6188,6 +6226,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   // the dialog's own refusals are its own suite's. One case lets the real
   // dialog open, to prove the two ends meet.
   describe('a currency outside the curated list', () => {
+    /**
+     * The root MatDialog's open, spied as removing a row spies it: the cases
+     * assert which dialog is asked, where focus goes back to and that its answer
+     * takes a listed pick's path, the dialog's own refusals being its own suite's.
+     */
     let open: jasmine.Spy;
     let answer: Subject<string | undefined>;
 
@@ -6389,6 +6432,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const probes = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color]) =>
         createCategory({ id: `probe-${scheme}`, name: `Probe ${scheme}`, color, type: 'expense' })
       );
+      /**
+       * Every fill a card takes. A checked duplicate is here because in dark it
+       * wears the checked card's fill rather than the flagged one's, and only an
+       * unchecked card shows the hover fill, since the checked and flagged fills
+       * are declared after it.
+       */
       const states = [
         ['unchecked', { selected: false }],
         ['checked', { selected: true }],
@@ -6781,7 +6830,9 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
     // The card emits while the host is being checked. fixture.detectChanges
     // runs dev mode's checkNoChanges pass after the check, so a binding the
     // emission left stale behind the host would throw NG0100 here.
-    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(() => fixture.detectChanges())
+      .withContext("the card emits while the host is checked: a binding its emission left stale throws NG0100 in dev mode's checkNoChanges pass")
+      .not.toThrow();
     // A further check binds the same catalogue again, which says nothing more.
     fixture.detectChanges();
 

@@ -210,7 +210,9 @@ describe('ReminderSettingsComponent', () => {
       // with the click rather than five minutes later. A sweep before the
       // write would read the preference this click is replacing.
       expect(reminders.sweep).toHaveBeenCalledTimes(1);
-      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledBefore(reminders.sweep);
+      expect(mockAuthService.updateUserPreferences)
+        .withContext('the write first: a sweep before it would read the preference this click replaces')
+        .toHaveBeenCalledBefore(reminders.sweep);
     });
 
     it('should not sweep when the opt-out fails to store', async () => {

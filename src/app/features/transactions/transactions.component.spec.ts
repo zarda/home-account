@@ -270,7 +270,9 @@ describe('TransactionsComponent', () => {
         minAmount: null as unknown as number,
         maxAmount: null as unknown as number,
       });
-      expect(component.transactionCount()).toBe('240');
+      expect(component.transactionCount())
+        .withContext('ngModel writes null for an emptied number box, which is no client-only filter, so no "N+" form')
+        .toBe('240');
     });
 
     it('treats a tag filter as client-only and marks a partial window', () => {
@@ -464,7 +466,9 @@ describe('TransactionsComponent', () => {
       fixture.componentInstance.onFiltersChanged({});
       tick();
 
-      expect(windowSource.requestScrollTo).toHaveBeenCalledWith('tx-42');
+      expect(windowSource.requestScrollTo)
+        .withContext('only the one-shot read is stubbed: a read through the listener would call an undefined spy and throw first')
+        .toHaveBeenCalledWith('tx-42');
     }));
 
     it('widens to all dates when arriving with a tx target', () => {
@@ -1482,7 +1486,11 @@ describe('TransactionsComponent, through its own template', () => {
       }
     }
 
-    /** The element a pointer reaches at a point inside the window. */
+    /**
+     * The element a pointer reaches at a point inside the window. What the line's clip cuts is read
+     * this way because Chrome clips hit testing where it clips painting, while a clip margin the
+     * browser does not apply still reads back from getComputedStyle, so a declared value proves nothing.
+     */
     function reached(x: number, y: number): Element | null {
       expect(x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight)
         .withContext(`the point (${Math.round(x)}, ${Math.round(y)}), inside the window`)
@@ -1559,7 +1567,7 @@ describe('TransactionsComponent, through its own template', () => {
         const line = renderLine(l, false);
         const first = line.querySelector('.period-figure') as HTMLElement;
         line.style.width = `${first.getBoundingClientRect().width + 6}px`;
-        expectNoDotLeads(line, `${l}, the line as wide as the first figure`);
+        expectNoDotLeads(line, `${l}, the line as wide as the first figure and 6px, under the 8px gap and the dot after it`);
       });
     }
 
@@ -1879,7 +1887,9 @@ describe('TransactionsComponent, through its own template', () => {
       // read lands, so this only catches an error path that sets a floor.
       earliestRead.and.rejectWith(new Error('unavailable'));
 
-      expect(await filtersFloor()).toBeNull();
+      expect(await filtersFloor())
+        .withContext('null is also the floor held before any read lands, so this catches only an error path that sets one')
+        .toBeNull();
     });
   });
 

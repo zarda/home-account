@@ -27,6 +27,10 @@ import { createTransaction } from '../services/testing/test-data';
  * the two weeks before it are 27 July - 2 August and 20 - 26 July.
  */
 describe('weekly-recap.utils', () => {
+  /**
+   * Wednesday 5 August 2026: its week runs from Monday the 3rd to Sunday the
+   * 9th, and the two weeks before it are 27 July to 2 August and 20 to 26 July.
+   */
   const WEDNESDAY = new Date(2026, 7, 5, 14, 30);
 
   const toBase = (transaction: Transaction) => transaction.amountInBaseCurrency;

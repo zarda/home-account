@@ -15,6 +15,11 @@ describe('NoteTranslationService', () => {
   let service: NoteTranslationService;
   let translateText: jasmine.Spy;
   let analytics: jasmine.SpyObj<AnalyticsService>;
+  /**
+   * The façade's `hasAnyCloudProvider`, a signal rather than a spy's answer:
+   * `available` is a computed over it, and a double answering from a captured
+   * boolean would never invalidate it.
+   */
   let hasProvider: ReturnType<typeof signal<boolean>>;
   let provider: ReturnType<typeof signal<LLMProvider | null>>;
   let locale: ReturnType<typeof signal<SupportedLocale>>;

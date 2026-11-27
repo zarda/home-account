@@ -16,6 +16,12 @@ import en from '../../../assets/i18n/en.json';
 import ja from '../../../assets/i18n/ja.json';
 import tc from '../../../assets/i18n/tc.json';
 
+/**
+ * The shipped catalogs, read by the real TranslationService and handed to the
+ * labels by the app's own datepicker providers, so each label asserted here is
+ * the word a reader sees. Only the account is a stub, for the date format the
+ * adapter reads through AuthService.
+ */
 const CATALOGS: Record<SupportedLocale, object> = { en, ja, tc };
 
 /** What a reader of each language is shown, label by label, and the two ranges for a page of years. */

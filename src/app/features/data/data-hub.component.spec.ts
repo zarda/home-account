@@ -199,6 +199,7 @@ describe('DataHubComponent', () => {
  */
 describe('DataHubComponent, in the words a reader sees', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  /** The page a 320px screen lays out, less the main container's 8px scrollbar and the layout's 16px gutter a side. */
   const PHONE_PAGE_PX = 320 - 8 - 2 * 16;
   /** Karma's frame is narrower than the page's 1024px cap; a tablet's page. */
   const WIDE_PAGE_PX = 720;

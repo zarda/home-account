@@ -436,6 +436,7 @@ describe('SettingsComponent', () => {
     });
 
     // Not trimmed here: edge space in the card is what a trimmed name must not have.
+    /** The name the card prints, read untrimmed: edge space in it is what a trimmed name must not have. */
     const cardName = (): string => fixture.nativeElement.querySelector('.user-card .user-name').textContent;
 
     it('says the word for an account with no name', () => {

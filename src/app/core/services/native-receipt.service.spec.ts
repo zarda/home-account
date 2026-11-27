@@ -21,6 +21,15 @@ describe('NativeReceiptService', () => {
   // category the user deleted stays in the merged list with isActive false.
   // A display-name fixture here is a catalog the app never produces, and it
   // is how the raw-key payload stayed green.
+  /**
+   * Exactly the shapes CategoryService builds (#270): a default stores its
+   * i18n key as its name, its id keeps the key's camelCase tail, and a
+   * category the user deleted stays in the list with isActive false; a
+   * display-name fixture is a catalog the app never produces, and is how the
+   * raw-key payload stayed green. The one income entry is there only to prove
+   * the model is never offered it, even for a refund, and that an answer
+   * naming it does not resolve.
+   */
   const categories = [
     { id: 'food', name: 'categoryNames.food', type: 'expense', isActive: true },
     { id: 'food_groceries', name: 'categoryNames.groceries', type: 'expense', parentId: 'food', isActive: true },
@@ -1017,8 +1026,12 @@ describe('NativeReceiptService', () => {
       // A stray sign is not a verdict (ADR 0147): the model's -42 is read as
       // a magnitude, nothing prints the total as a negative, and the row stays
       // an expense with no type grade.
-      expect(transaction.type).toBe('expense');
-      expect(transaction.fieldConfidence?.type).toBeUndefined();
+      expect(transaction.type)
+        .withContext('a stray minus is no verdict (ADR 0147): the model\'s -42 is read as a magnitude')
+        .toBe('expense');
+      expect(transaction.fieldConfidence?.type)
+        .withContext('nothing prints the total as a negative, so there is no type grade')
+        .toBeUndefined();
       // This service reports what it read, not a guess. AIStrategyService
       // knows the account's base currency and substitutes it; inventing one
       // here is what made an unreadable currency land as USD regardless of

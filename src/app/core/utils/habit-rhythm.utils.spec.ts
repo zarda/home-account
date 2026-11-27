@@ -172,7 +172,9 @@ describe('habit-rhythm.utils', () => {
       const result = computeHabitRhythms(transactions, [], toBase, january);
       expect(result.monthEnd.tailCount).toBe(5);
       expect(result.monthEnd.ratio).toBe(5);
-      expect(result.monthEnd.isSpike).toBeFalse();
+      expect(result.monthEnd.isSpike)
+        .withContext('five tail rows sit under the six-sample floor: one month-end is an event, not a pattern')
+        .toBeFalse();
     });
 
     it('needs enough tail samples before claiming a spike', () => {

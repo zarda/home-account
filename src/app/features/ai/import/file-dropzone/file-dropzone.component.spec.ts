@@ -1828,7 +1828,9 @@ describe('FileDropzoneComponent, through its own template', () => {
     // refusal never unmounts the banner: its new text lands in the same
     // alert, and a change to an alert's text is spoken too.
     dropFiles([new File(['x'], 'tool.exe', { type: 'application/octet-stream' })]);
-    expect(el().querySelector('.error-banner')).toBe(banner);
+    expect(el().querySelector('.error-banner'))
+      .withContext('the same alert: one handler clears and sets the refusals, so the banner stays, and a change to an alert\'s text is spoken too')
+      .toBe(banner);
     expect(banner.textContent).toContain('import.fileTypeUnsupported:{"name":"tool.exe"}');
   });
 
@@ -2054,7 +2056,11 @@ describe('FileDropzoneComponent, through its own template', () => {
    * show CDK sets it.
    */
   describe('the pointer over the upload area', () => {
-    /** The list as it is while a photo is held. */
+    /**
+     * The list as it is while a photo is held: the dragging class CDK's drop
+     * list binds then, set by hand, since Karma can neither hover nor press.
+     * A real drag under *at a phone's width* shows CDK sets it.
+     */
     function whileHeld(fn: () => void): void {
       const list = el().querySelector('.file-list') as HTMLElement;
       list.classList.add('cdk-drop-list-dragging');
@@ -2614,7 +2620,9 @@ describe('FileDropzoneComponent, through its own template', () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
           const stops = getComputedStyle(bubble).backgroundImage.match(/(?:rgba?|color)\([^()]*\)/g) ?? [];
-          expect(stops.length).withContext(`${theme} the bubble's two ends`).toBe(2);
+          expect(stops.length)
+            .withContext(`${theme} the bubble's two ends, each laid on the glyph's container in turn at full strength: the bubble is a sibling's gradient under the glyph, which a walk up its parents never reads`)
+            .toBe(2);
           for (const zoneFill of ['', hovered]) {
             zone.style.background = zoneFill;
             try {

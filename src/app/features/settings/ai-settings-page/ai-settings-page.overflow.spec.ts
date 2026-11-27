@@ -209,7 +209,9 @@ describe('overflow guard: the AI settings model selects', () => {
 
       for (const { box, text } of boxes) {
         expect(box.scrollWidth)
-          .withContext(`"${text.textContent?.trim()}" scrollWidth vs clientWidth at scale ${scale}`)
+          .withContext(
+            `"${text.textContent?.trim()}" scrollWidth vs clientWidth at scale ${scale}, read once a stable round trip ` +
+            'has let MatSelect show the value rather than its placeholder')
           .toBeLessThanOrEqual(box.clientWidth + 1);
         expect(getComputedStyle(text).whiteSpace)
           .withContext(`"${text.textContent?.trim()}" white-space at scale ${scale}`)
@@ -245,7 +247,11 @@ describe('overflow guard: the AI settings model selects', () => {
  */
 describe('overflow guard: the AI settings card actions at phone width', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
-  /** The main container's styled scrollbar, in the browser run's window. */
+  /**
+   * The main container's styled scrollbar, in the browser run's window. A
+   * phone's overlay scrollbar takes no width and would leave the page 8 px
+   * more, so counting this one is the stricter case.
+   */
   const SCROLLBAR_PX = 8;
   /** The layout's phone gutter, a side. */
   const LAYOUT_GUTTER_PX = 16;
@@ -332,7 +338,12 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     return row;
   }
 
-  /** The Offline Queue card's actions, in a card as wide as a `phone` px screen lays it out. */
+  /**
+   * The Offline Queue card's actions, in a card as wide as a `phone` px screen
+   * lays it out. The card stands in a grid that holds two columns from 600 px,
+   * and Karma's window is 756 px wide, so the page is sized for each column to
+   * be the one card a phone shows.
+   */
   async function queueActions(phone: keyof typeof PAGE_WIDTH_PX): Promise<HTMLElement> {
     const card = PAGE_WIDTH_PX[phone] - 2 * MAIN_CONTENT_PADDING_PX;
     await render(2 * card + GRID_GAP_PX + 2 * MAIN_CONTENT_PADDING_PX);

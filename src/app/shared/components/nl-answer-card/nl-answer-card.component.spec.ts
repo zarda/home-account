@@ -47,6 +47,10 @@ describe('NlAnswerCardComponent', () => {
     translationService.t.and.callFake((key: string) => key);
     // Local parts, not toISOString(): the assertion names the local calendar
     // date and must not shift a day depending on the runner's timezone.
+    /**
+     * Formats by local parts (dayKey), not toISOString(), so the calendar date
+     * a case asserts never shifts a day with the runner's timezone.
+     */
     const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate']);
     dateFormatService.formatDate.and.callFake((d: Date) => dayKey(d));
 

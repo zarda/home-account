@@ -189,7 +189,9 @@ describe('DashboardLayoutSettingsComponent', () => {
       fixture.detectChanges();
 
       expect(notifications.error).toHaveBeenCalledOnceWith('settings.dashboardLayoutSaveFailed');
-      expect(switchFor('insights').getAttribute('aria-checked')).toBe('true');
+      expect(switchFor('insights').getAttribute('aria-checked'))
+        .withContext('the switch as drawn: the rejection lands before change detection draws the hidden state, so only the component turns it back')
+        .toBe('true');
       expect(component.layout().hidden).toEqual([]);
       expect(announcer.announce).not.toHaveBeenCalled();
     });

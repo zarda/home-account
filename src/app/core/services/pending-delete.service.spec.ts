@@ -306,7 +306,9 @@ describe('PendingDeleteService', () => {
     notices[0].left();
 
     await Promise.all([first, second]);
-    expect(deleteTransaction).toHaveBeenCalledTimes(1);
+    expect(deleteTransaction)
+      .withContext('the end of the window and the notice leaving, after the flush, find nothing left to delete')
+      .toHaveBeenCalledTimes(1);
     await expectAsync(outcome).toBeResolvedTo('deleted');
   });
 
@@ -378,7 +380,9 @@ describe('PendingDeleteService', () => {
     notices[0].hold(true);
     await settle();
 
-    expect(deleteTransaction).toHaveBeenCalledTimes(1);
+    expect(deleteTransaction)
+      .withContext('the first notice leaves only after the second opens, as Material reports it, and its action is pressed late')
+      .toHaveBeenCalledTimes(1);
     expect(second.landed()).toBeNull();
     expect(announce).not.toHaveBeenCalled();
 

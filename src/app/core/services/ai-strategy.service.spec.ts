@@ -158,7 +158,9 @@ describe('AIStrategyService', () => {
     // Before createService(): the line under test runs from the constructor.
     const logSpy = spyOn(console, 'log');
     createService('web');
-    expect(logSpy).not.toHaveBeenCalledWith(jasmine.stringContaining('[AIStrategy]'));
+    expect(logSpy)
+      .withContext('spied before createService(), since the constructor is what would log')
+      .not.toHaveBeenCalledWith(jasmine.stringContaining('[AIStrategy]'));
   });
 
   describe('provider lifecycle across accounts', () => {
@@ -925,7 +927,9 @@ describe('AIStrategyService', () => {
           authUserId.set(null);
           authUserId.set('user-b');
           TestBed.tick();
-          expect(cloudMock.resetProviders).not.toHaveBeenCalled();
+          expect(cloudMock.resetProviders)
+            .withContext('one flush for both writes: the effect never sees the sign-out, so nothing unlinks the save')
+            .not.toHaveBeenCalled();
           expect(accounts).toEqual(['user-b']);
           const ready = track(service.cloudProvidersReady());
           await settle();

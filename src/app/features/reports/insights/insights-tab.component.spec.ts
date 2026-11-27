@@ -392,7 +392,7 @@ describe('InsightsTabComponent', () => {
  * is exactly what the gates decide and what an unresolved element answers the
  * same way a real one would.
  */
-describe('InsightsTabComponent, through its own template', () => {
+describe('InsightsTabComponent, through its own template, its five feature children left unresolved', () => {
   let fixture: ComponentFixture<InsightsTabComponent>;
   let component: InsightsTabComponent;
   let transactions: jasmine.SpyObj<TransactionService>;

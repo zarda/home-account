@@ -66,7 +66,7 @@ describe('opaque-id.utils', () => {
     expect(id.includes(String(ms))).toBe(false);
   });
 
-  it('contains no hex-only input id either', async () => {
+  it('contains no hex-only input id either, the only kind that could appear in a hex id', async () => {
     // The rule id above is not hex, so it could never appear in a hex output
     // and its check proves little. A hex-only id is the input that could.
     const hexSeed = '0123456789abcdef0123456789abcdef';
@@ -84,8 +84,8 @@ describe('opaque-id.utils', () => {
     expect(scan).not.toContain(hexSeed.slice(0, 8));
     expect(rec).not.toContain(hexRule);
     expect(rec).not.toContain(hexRule.slice(0, 8));
-    expect(salted).not.toContain(hexSeed);
-    expect(salted).not.toContain(hexSeed.slice(0, 8));
+    expect(salted).withContext('the salt, which a household copy must not carry').not.toContain(hexSeed);
+    expect(salted).withContext('the salt, which a household copy must not carry').not.toContain(hexSeed.slice(0, 8));
     expect(salted).not.toContain(hexRule);
     expect(salted).not.toContain(hexRule.slice(0, 8));
   });
@@ -146,12 +146,14 @@ describe('opaque-id.utils', () => {
   // the literals. The salted id was computed outside the helper, with Node:
   //   node -e "const c=require('crypto');console.log(c.createHash('sha256').update(JSON.stringify(['rec','00112233445566778899aabbccddeeff','rule1',1])).digest('hex').slice(0,32))"
   it('pins the exact ids for known inputs', async () => {
-    expect(await opaqueRowId('rec', 'rule1', 1)).toBe('c5f49f1c8d24ddb3423ef31980c05ce1');
-    expect(await opaqueRowId('rec', '00112233445566778899aabbccddeeff', 'rule1', 1)).toBe(
-      'e3e86f902d84ead0754cf709449f6596'
-    );
-    expect(await opaqueRowId('scan', '0123456789abcdef0123456789abcdef', 0)).toBe(
-      '071013a6631227ed7c099b245af187c8'
-    );
+    expect(await opaqueRowId('rec', 'rule1', 1))
+      .withContext('persisted rows carry this id: a failure means the helper changed, not the literal')
+      .toBe('c5f49f1c8d24ddb3423ef31980c05ce1');
+    expect(await opaqueRowId('rec', '00112233445566778899aabbccddeeff', 'rule1', 1))
+      .withContext('persisted rows carry this id: a failure means the helper changed, not the literal')
+      .toBe('e3e86f902d84ead0754cf709449f6596');
+    expect(await opaqueRowId('scan', '0123456789abcdef0123456789abcdef', 0))
+      .withContext('persisted rows carry this id: a failure means the helper changed, not the literal')
+      .toBe('071013a6631227ed7c099b245af187c8');
   });
 });

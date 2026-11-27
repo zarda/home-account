@@ -223,7 +223,9 @@ describe('WeeklyRecapSettingsComponent', () => {
       // system holds: an outright cancel would also retire the bill
       // reminders of an account that never switched those off.
       expect(reminders.sweep).toHaveBeenCalledTimes(1);
-      expect(reminders.cancelScheduled).not.toHaveBeenCalled();
+      expect(reminders.cancelScheduled)
+        .withContext('no outright cancel: it would also retire the bill reminders of an account that keeps them')
+        .not.toHaveBeenCalled();
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledBefore(reminders.sweep);
     });
   });

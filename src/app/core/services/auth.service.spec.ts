@@ -769,10 +769,12 @@ describe('AuthService', () => {
       // console.error as the bare value and window never hears it. So the
       // handler's own line, asserted below, is the proof it was caught.
       expect(healed.preferences.language).toBe('ja');
-      expect(console.error).toHaveBeenCalledWith(
-        '[Auth] Could not adopt the Google account language:',
-        jasmine.any(Error)
-      );
+      expect(console.error)
+        .withContext("the heal's own log line, the proof its rejection was caught: an uncaught one would reach console.error bare, and window never hears it")
+        .toHaveBeenCalledWith(
+          '[Auth] Could not adopt the Google account language:',
+          jasmine.any(Error)
+        );
     });
   });
 
@@ -808,7 +810,12 @@ describe('AuthService', () => {
       mockAuth.onAuthStateChanged.calls.mostRecent().args
         .find(arg => typeof arg === 'function') as (user: FirebaseUser | null) => Promise<void>;
 
-    /** Let every .then/.catch/.finally in the chain run. */
+    /**
+     * Let every .then/.catch/.finally in the chain run. A case that leaves a
+     * rejecting read behind settles once more before it ends, or the
+     * rejection's handler logs after the console spy is restored, in whichever
+     * case runs next.
+     */
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
     const storedProfile = (uid: string) => ({ id: uid, displayName: 'Stored Name' });
@@ -1076,7 +1083,9 @@ describe('AuthService', () => {
 
       expect(reload).not.toHaveBeenCalled();
       // A pin: the callback ran to its end; a first delivery never returns early.
-      expect(service.isLoading()).toBeFalse();
+      expect(service.isLoading())
+        .withContext('the callback ran to its end: a first delivery never returns early')
+        .toBeFalse();
     });
 
     it('reloads nothing for the first state it is handed, signed in', async () => {

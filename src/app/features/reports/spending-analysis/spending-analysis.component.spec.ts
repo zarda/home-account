@@ -309,7 +309,9 @@ describe('SpendingAnalysisComponent', () => {
       }
       // One edge for both schemes would mean the palette never moved, and the
       // loop above proved nothing about following a flip.
-      expect(drawn.size).withContext('income edges drawn across the schemes').toBe(AUDIT_SCHEMES.length);
+      expect(drawn.size)
+        .withContext('income edges drawn across the schemes; one edge for all of them would mean the palette never moved')
+        .toBe(AUDIT_SCHEMES.length);
     });
   });
 
@@ -719,7 +721,9 @@ describe('SpendingAnalysisComponent', () => {
       const names = Array.from(
         (renderFixture.nativeElement as HTMLElement).querySelectorAll('.category-details .category-name')
       ).map(el => (el.textContent ?? '').trim());
-      expect(names).toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+      expect(names)
+        .withContext('names from a stub that marks what it translates, so a name translated twice would read ‹‹…››')
+        .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
   });
 

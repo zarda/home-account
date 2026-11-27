@@ -523,7 +523,7 @@ describe('TransactionListComponent', () => {
       TestBed.tick();
 
       expect(windowSource.clearScrollTarget)
-        .withContext('the guard must not short-circuit the live path')
+        .withContext('the guard must not short-circuit the live path; the correction is a render hook, run by TestBed.tick, since zone-mode detectChanges runs none and the tick zone stability brings can land after this assertion')
         .toHaveBeenCalled();
     });
 
@@ -538,7 +538,9 @@ describe('TransactionListComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-tx-id="not-in-the-dom"]'))
         .withContext('the premise: that row really is not rendered')
         .toBeNull();
-      expect(windowSource.clearScrollTarget).toHaveBeenCalled();
+      expect(windowSource.clearScrollTarget)
+        .withContext('the target is cleared, or every later page keeps reaching for a row that never arrives')
+        .toHaveBeenCalled();
       expect(component.highlightedId())
         .withContext('nothing was scrolled to, so nothing may be highlighted')
         .toBeNull();
@@ -1212,6 +1214,10 @@ describe('TransactionListComponent desktop receipt doors', () => {
 describe('TransactionListComponent focus after a dialog a row menu opened (real template)', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
 
+  /**
+   * Three rows, so the menu button focus lands on is the opened row's and not merely the first on the
+   * page, and a row that leaves has one row after it and one before it.
+   */
   const txns: Transaction[] = [
     createTransaction({ id: 'a', amount: 30, description: 'Banana' }),
     createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
@@ -1240,7 +1246,12 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         return TestBed.inject(TransactionWindowService) as unknown as ReturnType<typeof createMockWindowSource>;
       }
 
-      /** Hands the list its rows and lets every render hook run, as the page's refresh would. */
+      /**
+       * Hands the list its rows and lets every render hook run, as the page's refresh would. A case
+       * outside 'when the page hides the row the moment its delete is confirmed' calls it a render or
+       * more after a confirm has closed, which the list allows for though the page never does, so each
+       * step of the hand-off shows on its own.
+       */
       function show(rows: readonly Transaction[]): void {
         fixture.componentRef.setInput('transactions', rows);
         fixture.detectChanges();
@@ -2374,6 +2385,10 @@ describe('TransactionListComponent desktop hit boxes', () => {
   const withoutNote = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
   const txns: Transaction[] = [withNote, withoutNote];
 
+  /**
+   * The button's target, read as its rect less its `::after` insets: a pseudo-element has no rect of
+   * its own, and the host is attached to the document since a detached element gets no layout.
+   */
   function hitBox(el: HTMLElement): { width: number; height: number } {
     const rect = el.getBoundingClientRect();
     const after = getComputedStyle(el, '::after');
@@ -2588,6 +2603,11 @@ describe('TransactionListComponent desktop table width floor', () => {
    * large is the one wide enough to wrap in either.
    */
   describe('a Japanese date at the larger font scales', () => {
+    /**
+     * The runner's face, pinned on the host and on the tokens the cells take their face from. A CJK
+     * glyph still falls back to whatever face the machine has, or to a narrower missing-glyph box where
+     * there is none, so the four-digit date at Extra large is the one wide enough to wrap on either.
+     */
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));

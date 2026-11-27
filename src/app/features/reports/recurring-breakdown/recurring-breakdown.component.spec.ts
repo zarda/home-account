@@ -46,6 +46,11 @@ describe('RecurringBreakdownComponent', () => {
   let convertSpy: jasmine.Spy;
   let amountInBaseSpy: jasmine.Spy;
 
+  /**
+   * The row expenseTxn builds: `amountInBaseCurrency` follows an overridden
+   * `amount` unless the override sets it too, so a mock that reads the
+   * snapshot never meets a stale 100.
+   */
   function txn(overrides: Partial<Transaction> = {}): Transaction {
     // See expenseTxn's comment above: the snapshot must track an overridden
     // `amount` by default.

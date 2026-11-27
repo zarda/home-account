@@ -109,7 +109,7 @@ describe('hexToRgba', () => {
  * their classes on <html> from an effect, and the palette is a computed over
  * their signals, so a class swapped by hand moves neither and proves nothing.
  */
-describe('ChartThemeService, on the real theme and accessibility services', () => {
+describe('ChartThemeService, on the real theme and accessibility services, since a class set on <html> by hand moves none of their signals', () => {
   type PaletteColour = Exclude<keyof ChartPalette, 'fontFamily'>;
 
   /** The token each palette colour is read from. */

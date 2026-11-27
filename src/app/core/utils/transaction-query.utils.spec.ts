@@ -467,7 +467,7 @@ describe('applyClientTransactionFilters', () => {
         minAmount: null as unknown as number,
         maxAmount: null as unknown as number,
       });
-      expect(result).toEqual(transactions);
+      expect(result).withContext('`amount <= null` coerces to `<= 0`, which would hide every row').toEqual(transactions);
     });
 
     it('applies maxAmount inclusively', () => {

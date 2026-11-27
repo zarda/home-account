@@ -374,7 +374,9 @@ describe('TransactionRowComponent', () => {
     // reserved corner alive, which the :not(:empty) reserve rules key off.
     const actions = fixture.nativeElement.querySelector('.row-actions') as HTMLElement;
     expect(actions).withContext('slot wrapper is present').not.toBeNull();
-    expect(getComputedStyle(actions).display).toBe('none');
+    expect(getComputedStyle(actions).display)
+      .withContext('an empty slot, not drawn: no pinned box over the amount as a dead hover target, and no reserved corner')
+      .toBe('none');
   });
 
   it('renders no swipe drawer and no reserved corner by default', () => {
@@ -1129,7 +1131,9 @@ describe("TransactionRowComponent's swipe drawer, in three languages", () => {
             .withContext(`"${names[i]}" holds "${shown[i]}" whole`)
             .toBeTrue();
         });
-        expect(names).withContext(`row ${r}, pinned`).toEqual([...drawerNames[locale][r]]);
+        expect(names)
+          .withContext(`row ${r}, pinned: the catalog stub went in before the first render, so the pipe cached no echoed key`)
+          .toEqual([...drawerNames[locale][r]]);
         expect(names).toEqual([
           t('transactions.editNamed', { description: quoted[r] }),
           t('transactions.deleteNamed', { description: quoted[r] }),

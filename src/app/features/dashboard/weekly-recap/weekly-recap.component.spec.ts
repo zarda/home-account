@@ -186,7 +186,9 @@ describe('WeeklyRecapComponent', () => {
     expect(text('.recap-card')).toBe('');
     // Still asked: the gate is the service's, and it needs the composition to
     // decide — a hidden card that never loads never becomes a visible one.
-    expect(recap.load).toHaveBeenCalled();
+    expect(recap.load)
+      .withContext("asked though hidden: the gate is the service's and needs the composition, so a card that never loads never shows")
+      .toHaveBeenCalled();
   });
 
   // The dashboard's h1 heads the page, so the card's title is an h2.
@@ -408,7 +410,9 @@ describe('WeeklyRecapComponent', () => {
     recap.figures.set(figures());
     fixture.detectChanges();
 
-    expect(announcer.announce).toHaveBeenCalledTimes(1);
+    expect(announcer.announce)
+      .withContext('the preference landing after the first paint and the composition re-published each re-run the effect, and neither is a second sighting')
+      .toHaveBeenCalledTimes(1);
     expect(announcer.announce).toHaveBeenCalledWith('recap.announcement');
   });
 
@@ -443,7 +447,9 @@ describe('WeeklyRecapComponent', () => {
     // Order is the whole point: the sweep reads the dismissed week back out of
     // storage, so one running before the write would re-book what it retires.
     expect(reminders.sweep).toHaveBeenCalledTimes(1);
-    expect(recap.dismiss).toHaveBeenCalledBefore(reminders.sweep);
+    expect(recap.dismiss)
+      .withContext('the sweep reads the dismissed week back out of storage, so one run before the write would re-book what it retires')
+      .toHaveBeenCalledBefore(reminders.sweep);
   });
 
   describe('the dismissal, in the words a reader sees', () => {

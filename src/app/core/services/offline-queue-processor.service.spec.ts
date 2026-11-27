@@ -56,6 +56,10 @@ async function waitFor(pred: () => boolean, timeout = 2000): Promise<void> {
  * freezes — nothing ever fires it again, so the poll (and the clock install
  * it never gets to uninstall) hangs forever. This drains the microtask queue
  * instead, which the fake clock leaves alone.
+ *
+ * It runs no task, so a drain that hashes a seeded entry's row ids, which
+ * `crypto.subtle` answers on a task, never ends under it: a frozen-clock case
+ * drains an entry with no seed.
  */
 async function waitForFrozenClock(pred: () => boolean, hops = 200): Promise<void> {
   for (let i = 0; i < hops; i++) {
@@ -115,6 +119,11 @@ describe('OfflineQueueProcessorService', () => {
   let translation: jasmine.SpyObj<TranslationService>;
   let userId: WritableSignal<string | null>;
   let attempts: ReturnType<typeof attemptStub>;
+  /**
+   * The account's catalogue: one entry on each side of the ledger, so a
+   * suggestion can be checked against the side of the row it was read for. A
+   * case empties it to stand for a catalogue whose listener has not answered.
+   */
   let categories: WritableSignal<Category[]>;
 
   beforeEach(() => {
@@ -1078,7 +1087,9 @@ describe('OfflineQueueProcessorService', () => {
       await waitFor(() => queue.updateImageStatus.calls.any());
 
       // Past the first owner check: this is the one after the wait.
-      expect(ai.cloudProvidersReady).toHaveBeenCalledTimes(1);
+      expect(ai.cloudProvidersReady)
+        .withContext('the wait was reached, so the first owner check passed and the pending write is the check after the wait')
+        .toHaveBeenCalledTimes(1);
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
       expect(ai.processReceipt).not.toHaveBeenCalled();
@@ -1221,8 +1232,10 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
   });
 
   /**
-   * The real strategy and the drain over it. Built by each case, so a case
-   * can leave no task between the strategy's start-up and its own first step.
+   * The real strategy and the drain over it, where the suite above hands in a
+   * double: the drain's wait here is the strategy's own chain, over a façade
+   * and a key write held by hand. Built by each case, so a case can leave no
+   * task between the strategy's start-up and its own first step.
    */
   function start(): AIStrategyService {
     const strategy = TestBed.inject(AIStrategyService);
@@ -1285,6 +1298,11 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
     // The real façade's counters (ADR 0179): a bring-up arms only when no
     // newer bring-up or reset started while its read was out. Each read is
     // held, and finds the key once the write has landed.
+    /**
+     * The fake façade's copy of the real one's counter (ADR 0179): a bring-up
+     * arms only when no newer bring-up or reset started while its read was out.
+     * Each read is held in `reads`, and finds the key once the write has landed.
+     */
     let generation = 0;
     const reads: (() => void)[] = [];
     facade.resetProviders.and.callFake(async () => {

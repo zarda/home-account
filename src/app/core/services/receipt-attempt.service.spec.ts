@@ -401,7 +401,9 @@ describe('ReceiptAttemptService', () => {
 
       // The guard was set before the throw, so a later terminal is a no-op.
       attempt.failed(new Error('x'));
-      expect(history.saveImportHistory).not.toHaveBeenCalled();
+      expect(history.saveImportHistory)
+        .withContext('the guard was set before the throw, so a later terminal is a no-op')
+        .not.toHaveBeenCalled();
     });
 
     it('still writes the record when the analytics call throws', async () => {

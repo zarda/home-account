@@ -160,7 +160,9 @@ describe('validateAnalyticsParams', () => {
     expect(validateAnalyticsParams('receipt_import', full)).toEqual(full);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _omitted only names the key the rest leaves out
     const { path: _omitted, ...missingPath } = full;
-    expect(validateAnalyticsParams('receipt_import', missingPath)).toBeNull();
+    expect(validateAnalyticsParams('receipt_import', missingPath))
+      .withContext("dropped whole, which is why a branch that never chose an engine sends 'none'")
+      .toBeNull();
   });
 
   it('accepts a full receipt_confirm payload and rejects one missing a dimension or carrying a raw count', () => {

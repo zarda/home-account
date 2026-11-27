@@ -69,6 +69,11 @@ describe('ReportsComponent', () => {
 
   // Read lazily, so a test can set the params after TestBed is configured but
   // before the component reads them at construction.
+  /**
+   * The query parameters the stubbed route answers with. Its getters read
+   * them lazily, so a case can set them after TestBed is configured and
+   * before the component reads them at construction.
+   */
   let queryParams: Record<string, string> = {};
   const activatedRouteStub = {
     get snapshot() {
@@ -493,7 +498,7 @@ describe('ReportsComponent', () => {
  * lazy-tab case asserts *absence then presence* of a child element, which an
  * unresolved custom element answers exactly as a real one would.
  */
-describe('ReportsComponent, through its own template', () => {
+describe('ReportsComponent, through its own template, its seven feature children and the period selector left unresolved', () => {
   let fixture: ComponentFixture<ReportsComponent>;
   let component: ReportsComponent;
 

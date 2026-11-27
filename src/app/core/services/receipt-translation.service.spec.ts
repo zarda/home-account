@@ -36,6 +36,11 @@ describe('ReceiptTranslationService', () => {
     // returned from spies: `available` is a computed over hasVisionProvider,
     // and a double answering from a captured boolean would never invalidate it.
     translateReceiptImage = jasmine.createSpy('translateReceiptImage').and.resolveTo(japanese);
+    /**
+     * Its two availability members read signals rather than answering from
+     * spies: `available` is a computed over hasVisionProvider, and a double
+     * answering from a captured boolean would never invalidate it.
+     */
     const cloudLLM = {
       translateReceiptImage,
       hasVisionProvider,

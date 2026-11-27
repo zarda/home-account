@@ -44,8 +44,14 @@ describe('ShareStashStore', () => {
   }
 
   /**
-   * Seeds the way the service worker writes: raw rows keyed by id. Opened
-   * versionless so the seed rides whatever version the app created.
+   * Seeds the way the service worker writes: raw rows keyed by id, into the
+   * browser's real IndexedDB, since a mocked one would prove nothing about the
+   * schema the two share. Opened versionless so the seed rides whatever
+   * version the app created.
+   *
+   * No case deletes the database: deleteDB blocks on any connection a suite
+   * still holds open, so each case starts from `clearAll()` instead, and the
+   * upgrade from version 1 is never replayed.
    */
   async function seed(id: string, overrides: Partial<StashedShare> = {}): Promise<void> {
     const db = await openDB(SHARE_STASH_DB);

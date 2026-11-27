@@ -392,7 +392,9 @@ describe('DashboardLayoutService', () => {
         ['dashboardLayout', { hidden: { set: ['chart'] } }],
         ['dashboardLayout', { hidden: { set: ['budgets'] } }],
       ]);
-      expect(service.layout()).toEqual({ order: defaultOrder, hidden: ['budgets'] });
+      expect(service.layout())
+        .withContext('the hide made from the first rejection survives the second: the layout falls back once, not once per caller')
+        .toEqual({ order: defaultOrder, hidden: ['budgets'] });
 
       pendingWrites[1].land();
       await afterFailure;

@@ -135,6 +135,11 @@ describe('translation files', () => {
           // No carve-out in this direction: a call site builds its params from
           // the English string, so a slot only a translation has can never be
           // filled and renders with its braces showing.
+          /**
+           * The slots a translation has and English lacks, with no carve-out:
+           * a call site builds its params from the English string, so such a
+           * slot is never filled and renders with its braces showing.
+           */
           const extra = [...got].filter(p => !wanted.has(p));
           return missing.length || extra.length
             ? `${key} (missing ${missing.join('/') || 'none'}, extra ${extra.join('/') || 'none'})`
@@ -215,6 +220,9 @@ function quotesDescription(value: unknown): boolean {
  * An allow-list rather than a looser rule: each of these is a judgement call
  * about one string, and the whole value of the check is that adding a slot to
  * English and forgetting the other two files fails loudly.
+ *
+ * An entry whose slot English no longer interpolates fails its own case: it
+ * excuses nothing, and would go on excusing the next string worded the same way.
  */
 const OPTIONAL_PLACEHOLDERS: Record<string, string[]> = {
   // The English ordinal suffix. Japanese and Chinese write the day as 15日 /

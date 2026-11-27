@@ -75,18 +75,38 @@ function attemptStub() {
 describe('ImportWizardComponent', () => {
   let component: ImportWizardComponent;
   let fixture: ComponentFixture<ImportWizardComponent>;
+  /**
+   * Its tagVocabulary resolves rather than answering bare: the wizard calls
+   * `.then` on it without awaiting, and a bare spy's undefined has none.
+   */
   let mockImportService: jasmine.SpyObj<AIImportService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let mockCategoryService: jasmine.SpyObj<CategoryService>;
   let mockTranslationService: jasmine.SpyObj<TranslationService>;
   let mockSnackBar: jasmine.SpyObj<MatSnackBar>;
   let mockAnnouncer: jasmine.SpyObj<AnnouncerService>;
+  /**
+   * Its navigate resolves rather than answering bare: every exit after a
+   * confirm leaves without awaiting the navigation and catches a failed one,
+   * and a bare spy's undefined has no `.catch`.
+   */
   let mockRouter: jasmine.SpyObj<Router>;
+  /**
+   * Its checkDuplicates resolves to no checks rather than answering bare, an
+   * undefined the wizard reads as a failed re-check and says so. No checks
+   * apply to no row and return before the within-batch pass, so a case that
+   * needs the pass answers one check per row, as the service does.
+   */
   let mockDuplicateService: jasmine.SpyObj<DuplicateDetectionService>;
   let mockShareIntake: jasmine.SpyObj<ShareIntakeService>;
   let attempts: ReturnType<typeof attemptStub>;
   let analytics: jasmine.SpyObj<AnalyticsService>;
   let params$: BehaviorSubject<ParamMap>;
+  /**
+   * Its stream and its snapshot read the one `params$` subject, as the
+   * router's own two do, so a case moves the URL with `params$.next` and never
+   * swaps either.
+   */
   let routeStub: { queryParamMap: BehaviorSubject<ParamMap>; snapshot: { readonly queryParamMap: ParamMap } };
 
   const mockCategories: Category[] = [
@@ -346,7 +366,7 @@ describe('ImportWizardComponent', () => {
     // template here renders no zone, so the shared files are selected
     // straight. Mutation run and seen failing: that branch returning without
     // selecting them.
-    it('consumes shared files when arriving from a share', fakeAsync(() => {
+    it('consumes shared files when arriving from a share, selecting them straight where no upload area renders', fakeAsync(() => {
       const shared = [photo('shared.png')];
       mockShareIntake.consumeAll.and.resolveTo({ accepted: shared, refused: [] });
 
@@ -813,7 +833,9 @@ describe('ImportWizardComponent', () => {
       expect(component.extractedTransactions().map(t => t.id)).toEqual(['failed', 'deselected']);
       // The saved row left the batch and the set with it; the failed row and
       // the deselected one — never submitted — both stay named.
-      expect(component.receiptRowIds()).toEqual(new Set(['failed', 'deselected']));
+      expect(component.receiptRowIds())
+        .withContext('the saved row leaves the set; the failed row and the deselected one, never submitted, stay named')
+        .toEqual(new Set(['failed', 'deselected']));
       expect(component.unansweredDates()).withContext('already answered, so not asked again').toBe(0);
       // The set still names the row: stripped of its answer, it is asked again.
       component.onTransactionsUpdated([{ ...mockTransactions[0], id: 'failed', date: yesterday() }]);
@@ -1081,8 +1103,12 @@ describe('ImportWizardComponent', () => {
       component.processFiles();
       tick();
 
-      expect(component.queuedOfflineCount()).toBe(1);
-      expect(component.processingError()).toBeNull();
+      expect(component.queuedOfflineCount())
+        .withContext('the queued count, which keeps the empty card down')
+        .toBe(1);
+      expect(component.processingError())
+        .withContext('no error card: the template is the stub, so the signal it branches on is read')
+        .toBeNull();
       expect(component.processingErrorKey()).toBeNull();
     }));
 
@@ -1176,7 +1202,9 @@ describe('ImportWizardComponent', () => {
       expect(component.imagePreviewUrls()).toEqual([]);
       // Not the dialog's wording: that one asks for the retry this card
       // must not offer.
-      expect(component.processingErrorKey()).toBe('import.errorQueueWritePartial');
+      expect(component.processingErrorKey())
+        .withContext('not the camera dialog\'s wording, which asks for the retry this card must not offer')
+        .toBe('import.errorQueueWritePartial');
       expect(component.processingErrorRetryable()).toBeFalse();
       expect(component.queuedOfflineCount()).toBe(0);
     }));
@@ -1643,7 +1671,9 @@ describe('ImportWizardComponent', () => {
 
       // The notice still went out, so the missing navigation is the guard's
       // doing and not an import that never reached its success branch.
-      expect(notifications.success).toHaveBeenCalledWith('import.importComplete', { durationMs: 3000 });
+      expect(notifications.success)
+        .withContext('the success branch ran, so the missing navigation is the destroyed-wizard guard\'s doing')
+        .toHaveBeenCalledWith('import.importComplete', { durationMs: 3000 });
       expect(mockRouter.navigate).not.toHaveBeenCalled();
     }));
 
@@ -1911,7 +1941,9 @@ describe('ImportWizardComponent', () => {
 
           // Read inside the navigation: a drop that came after it would
           // leave the rows up for as long as the route takes to load.
-          expect(seen).toEqual({ count: 0, mirror: 0 });
+          expect(seen)
+            .withContext('read inside the navigation, so a drop after it would leave the rows up while the route loads')
+            .toEqual({ count: 0, mirror: 0 });
           expect(mockRouter.navigate).toHaveBeenCalledOnceWith(
             ['/import/history'],
             jasmine.objectContaining({ replaceUrl: true })
@@ -1965,7 +1997,9 @@ describe('ImportWizardComponent', () => {
 
           // The notice and the drop still ran, so the missing navigation is
           // the guard's doing and not a refusal that never reached the branch.
-          expect(notifications.error).toHaveBeenCalledOnceWith('import.wholeFailedConnection', { durationMs: 5000 });
+          expect(notifications.error)
+            .withContext('the refusal\'s branch ran, so the missing navigation is the destroyed-wizard guard\'s doing')
+            .toHaveBeenCalledOnceWith('import.wholeFailedConnection', { durationMs: 5000 });
           expect(component.selectedCount()).toBe(0);
           expect(mockRouter.navigate).not.toHaveBeenCalled();
         });
@@ -2076,7 +2110,9 @@ describe('ImportWizardComponent', () => {
 
           // Read inside the navigation: a drop that came after it would leave
           // the rows up for as long as the route takes to load.
-          expect(seen).toEqual({ count: 0, mirror: 0 });
+          expect(seen)
+            .withContext('read inside the navigation, so a drop after it would leave the rows up while the route loads')
+            .toEqual({ count: 0, mirror: 0 });
           expect(mockRouter.navigate).toHaveBeenCalledOnceWith(
             ['/transactions'],
             jasmine.objectContaining({ replaceUrl: true, queryParams: { showAll: 'true' } })
@@ -2628,7 +2664,9 @@ describe('ImportWizardComponent', () => {
       // scheduler's own tick run the render hook first and the assertion
       // would pass whatever the order.
       expect(component.isImporting()).toBeFalse();
-      expect(stepper.selectedIndex).toBe(3);
+      expect(stepper.selectedIndex)
+        .withContext('still on Confirm in the same task, read with no await between, which would let the render hook run first')
+        .toBe(3);
 
       fixture.detectChanges();
 
@@ -2746,7 +2784,9 @@ describe('ImportWizardComponent', () => {
 
       // One call, after both files are concatenated — a per-file pass could
       // never see a duplicate that spans them.
-      expect(mockDuplicateService.findWithinBatchDuplicates).toHaveBeenCalledTimes(1);
+      expect(mockDuplicateService.findWithinBatchDuplicates)
+        .withContext('one pass over both files\' rows, since a per-file pass never sees a duplicate that spans them')
+        .toHaveBeenCalledTimes(1);
       const rows = mockDuplicateService.findWithinBatchDuplicates.calls.mostRecent().args[0];
       expect(rows.length).toBe(4);
     });
@@ -2785,6 +2825,11 @@ describe('ImportWizardComponent', () => {
     const row = (id: string) => component.extractedTransactions().find(t => t.id === id)!;
     const checkedIds = (call: number) =>
       mockDuplicateService.checkDuplicates.calls.argsFor(call)[0].map(t => t.id);
+    /**
+     * A promise the case settles by hand, so the in-flight re-checks can be
+     * answered out of order: the only way a per-row stamp is told from a single
+     * token for the call.
+     */
     function deferred<T>() {
       let resolve!: (value: T) => void;
       let reject!: (reason?: unknown) => void;
@@ -3440,6 +3485,11 @@ describe('ImportWizardComponent', () => {
   // what a batch that queued a photo and then failed on a later file gets
   // wrong, so one case renders the real thing.
   describe('the processing step as the user sees it', () => {
+    /**
+     * The wizard on its real template, so its providers are wider than the
+     * outer suite's: the review card builds its whole currency picker in a
+     * field initializer, and its currency memory reaches AuthService.
+     */
     let realFixture: ComponentFixture<ImportWizardComponent>;
 
     beforeEach(async () => {
@@ -5231,7 +5281,12 @@ describe('ImportWizardComponent', () => {
         '.step-actions button:not(.action-button) .mdc-button__label',
       ] as const;
 
-      /** The review step with both notices, the warning and both hints on it, selected. */
+      /**
+       * The review step with both notices, the warning and both hints on it,
+       * selected. Material hides a step that is not selected, and the linear
+       * stepper refuses a move past an incomplete step without a word, so the
+       * signals are rendered before the move and the move is checked.
+       */
       function landReviewStep(): HTMLElement | null {
         standOnThePage(realFixture.nativeElement as HTMLElement);
         const real = realFixture.componentInstance;

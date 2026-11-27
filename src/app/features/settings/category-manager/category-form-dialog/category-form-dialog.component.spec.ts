@@ -450,10 +450,12 @@ describe('CategoryFormDialogComponent', () => {
           const style = getComputedStyle(chosen);
           const [gap, halo] = shadowColours(style.boxShadow);
 
-          expect(gap).withContext(`${theme} gap`).toBe(tokenValue('--mat-sys-surface'));
+          expect(gap)
+            .withContext(`${theme} gap, the M3 dialog container's surface the form sits on, so it reads as space and not as a third colour`)
+            .toBe(tokenValue('--mat-sys-surface'));
           expect(halo).withContext(`${theme} halo`).toBe(tokenValue('--text-primary'));
           expect(ratio(channels(halo).rgb, dialog))
-            .withContext(`${theme} halo on the dialog`)
+            .withContext(`${theme} halo on the dialog, which with the edge tells the chosen colour from the others (WCAG 1.4.11)`)
             .toBeGreaterThanOrEqual(3);
           expect(style.borderTopColor).withContext(`${theme} edge`).toBe(tokenValue('--text-primary'));
           expect(ratio(channels(style.borderTopColor).rgb, dialog))

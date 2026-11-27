@@ -221,7 +221,7 @@ describe('ConfirmDialogComponent', () => {
             // circle at all. --color-primary-light measures 1.06 on the
             // light dialog, which is why the default circle mixes its own.
             expect(ratio(paintedBackground(circle), paintedBackground(host)))
-              .withContext(`${theme} ${variant.name} circle on the dialog`)
+              .withContext(`${theme} ${variant.name} circle on the dialog, past the floor a tint must clear to show as a circle at all, not a contrast bar (--color-primary-light measures 1.06 on the light dialog)`)
               .toBeGreaterThanOrEqual(1.1);
           });
         }

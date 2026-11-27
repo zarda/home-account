@@ -71,7 +71,12 @@ describe('overflow guard: the theme toggle', () => {
     },
   };
 
-  /** locale is fixed per test via TranslationService.currentLocale below. */
+  /**
+   * locale is fixed per test via TranslationService.currentLocale below. The
+   * three theme keys read their real words, which are what this probe
+   * measures, and every other key reads as itself, since no other text
+   * competes for the toggle's width.
+   */
   async function setUp(locale: SupportedLocale): Promise<void> {
     const mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences', 'updateUserProfile'], {
       currentUser: signal(mockUser),

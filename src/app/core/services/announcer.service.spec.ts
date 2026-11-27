@@ -209,6 +209,7 @@ describe('AnnouncerService', () => {
 describe('AnnouncerService through the CDK announcer', () => {
   let service: AnnouncerService;
 
+  /** What a screen reader reads: the CDK's own live region, rather than the calls made to it. */
   const liveRegionText = (): string | null =>
     document.querySelector('.cdk-live-announcer-element')?.textContent ?? null;
 

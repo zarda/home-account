@@ -9,7 +9,9 @@ describe('mapLocaleTag', () => {
     // Lower-cased and Simplified: the only Chinese catalog we ship is tc, and
     // the match must not depend on the casing the tag arrives in — a browser
     // says `zh-TW`, a Google profile says `zh-CN`.
-    expect(mapLocaleTag('zh-cn')).toBe('tc');
+    expect(mapLocaleTag('zh-cn'))
+      .withContext('lower-cased and Simplified: tc is the only Chinese catalog, whatever the casing of the tag')
+      .toBe('tc');
   });
 
   it('maps Japanese tags with and without a region', () => {

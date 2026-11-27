@@ -663,7 +663,9 @@ describe('armLedgerSweep', () => {
     armed.online.set(false);
     await runIdle(armed);
 
-    expect(armed.load).not.toHaveBeenCalled();
+    expect(armed.load)
+      .withContext('the change is not ticked, so the effect never hears it and only the idle task\'s own check can drop the sweep')
+      .not.toHaveBeenCalled();
   });
 
   it('logs a sweep that does not load or run, and lets nothing reach the error handler', async () => {

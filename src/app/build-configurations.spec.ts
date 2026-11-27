@@ -155,8 +155,12 @@ describe('angular.json build configurations', () => {
     // output path before writing.
     expect(emulators?.outputPath).toBeDefined();
     const outputPath = emulators?.outputPath ?? '';
-    expect(within(outputBase(outputPath), HOSTING_ROOT)).withContext(outputBase(outputPath)).toBeFalse();
-    expect(within(browserOutputDir(outputPath), HOSTING_PUBLIC)).withContext(browserOutputDir(outputPath)).toBeFalse();
+    expect(within(outputBase(outputPath), HOSTING_ROOT))
+      .withContext(`${outputBase(outputPath)}, a base the builder deletes before writing, which at or under the production output would empty it`)
+      .toBeFalse();
+    expect(within(browserOutputDir(outputPath), HOSTING_PUBLIC))
+      .withContext(`${browserOutputDir(outputPath)}, whose files under the hosting directory would be one firebase deploy away from the live site`)
+      .toBeFalse();
   });
 
   it('serves the emulators build through its own serve configuration on port 4300', () => {

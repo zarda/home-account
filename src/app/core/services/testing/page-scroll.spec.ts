@@ -18,7 +18,9 @@ describe('keepThePageWhereFound', () => {
 
   // Runs after the helper's own afterEach, which an inner describe's comes before.
   afterEach(() => {
-    expect([page().scrollTop, page().scrollLeft]).withContext('the scroll the case found, top and left').toEqual([700, 300]);
+    expect([page().scrollTop, page().scrollLeft])
+      .withContext("the scroll the case found, top and left, read after the helper's own afterEach, which an inner describe's comes before")
+      .toEqual([700, 300]);
     room.remove();
     page().scrollTo(outside);
   });

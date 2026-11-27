@@ -51,6 +51,11 @@ describe('WeeklyRecapService', () => {
   let currentUser: ReturnType<typeof signal<User | null>>;
   let categories: ReturnType<typeof signal<Category[]>>;
   let locale: ReturnType<typeof signal<SupportedLocale>>;
+  /**
+   * A signal rather than a spy: the service reads it through
+   * `narrativeAvailable`, a computed that a double answering from a captured
+   * boolean would never invalidate.
+   */
   let hasProvider: ReturnType<typeof signal<boolean>>;
   let provider: ReturnType<typeof signal<LLMProvider | null>>;
   let transactions: jasmine.SpyObj<TransactionService>;

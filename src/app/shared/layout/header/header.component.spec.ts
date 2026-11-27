@@ -329,7 +329,9 @@ describe('HeaderComponent, through its own template', () => {
     avatar.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    expect(el().querySelector('img.user-avatar')).toBeNull();
+    expect(el().querySelector('img.user-avatar'))
+      .withContext('the avatar <img>, gone after a real error event on it: the one way its fallback is reached')
+      .toBeNull();
     expect(text('.user-menu-button mat-icon')).toBe('account_circle');
   });
 
@@ -409,7 +411,9 @@ describe('HeaderComponent, through its own template', () => {
     // After the flush of any waiting transaction delete, which is a promise.
     for (let i = 0; i < 5; i++) await Promise.resolve();
 
-    expect(auth.signOut).toHaveBeenCalled();
+    expect(auth.signOut)
+      .withContext("signOut, reached once the waiting transaction delete's flush, a promise, has settled")
+      .toHaveBeenCalled();
   });
 });
 

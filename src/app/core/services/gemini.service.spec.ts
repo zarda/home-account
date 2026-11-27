@@ -161,7 +161,9 @@ describe('GeminiService', () => {
   });
 
   it('says nothing at construction without a key', () => {
-    expect(consoleWarnSpy).not.toHaveBeenCalled();
+    expect(consoleWarnSpy)
+      .withContext('the spy is attached before inject: the no-key check runs synchronously in the constructor')
+      .not.toHaveBeenCalled();
   });
 
   // ----------------------------------------------------------------
@@ -453,7 +455,9 @@ describe('GeminiService', () => {
       // give the import's continuation a turn.
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(loadSdkSpy).toHaveBeenCalledTimes(1);
+      expect(loadSdkSpy)
+        .withContext("a fresh instance's constructor arm: the suite's own was built with the key blanked, its arm long finished")
+        .toHaveBeenCalledTimes(1);
       expect(fresh.isAvailable()).toBeFalse();
       expect(fresh.isAvailableSignal()).toBeFalse();
       expect(fresh.capabilities.vision).toBeFalse();
@@ -497,7 +501,9 @@ describe('GeminiService', () => {
       expect(service.isProcessing()).toBeFalse();
       // The data: prefix must be stripped before sending.
       const sent = textModel.generateContent.calls.mostRecent().args[0];
-      expect(sent.contents[0].parts[1].inlineData.data).toBe('abc123');
+      expect(sent.contents[0].parts[1].inlineData.data)
+        .withContext('the data: prefix stripped before sending')
+        .toBe('abc123');
     });
 
     it('strips an octet-stream data URL prefix before sending', async () => {
@@ -511,7 +517,9 @@ describe('GeminiService', () => {
       await service.parseReceipt('data:application/octet-stream;base64,abc123');
 
       const sent = textModel.generateContent.calls.mostRecent().args[0];
-      expect(sent.contents[0].parts[1].inlineData.data).toBe('abc123');
+      expect(sent.contents[0].parts[1].inlineData.data)
+        .withContext('a prefix of any media type stripped: one anchored on data:image/ would send the whole URL as the payload')
+        .toBe('abc123');
     });
 
     it('applies defaults for missing fields and lower confidence', async () => {

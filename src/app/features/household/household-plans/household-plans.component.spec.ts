@@ -489,7 +489,9 @@ describe('HouseholdPlansComponent', () => {
     expect(element().querySelector('app-budget-progress-card, app-goal-progress-card')).toBeNull();
     // Material's progress bar carries tabindex="-1": reachable from script, never by Tab.
     const reachable = all('button, a, input, [tabindex]:not([tabindex="-1"])');
-    expect(reachable.map(node => node.outerHTML.slice(0, 120))).toEqual([]);
+    expect(reachable.map(node => node.outerHTML.slice(0, 120)))
+      .withContext('what Tab reaches; a progress bar\'s tabindex="-1" is reachable from script only')
+      .toEqual([]);
   });
 
   describe("a live member's controls", () => {
@@ -1084,7 +1086,7 @@ describe('HouseholdPlansComponent', () => {
           shown.set(next());
           await ref.componentInstance.submit();
 
-          expect(writes.createBudget).not.toHaveBeenCalled();
+          expect(writes.createBudget).withContext('saved before the section has looked again').not.toHaveBeenCalled();
           expect(notification.error).toHaveBeenCalledOnceWith('household.errors.refused');
           expect(notification.success).not.toHaveBeenCalled();
           expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
@@ -1117,7 +1119,7 @@ describe('HouseholdPlansComponent', () => {
     });
   });
 
-  describe('while the plans load', () => {
+  describe('while the plans load, the section made after the page has handed them the household', () => {
     beforeEach(() => {
       // As the page shows it: the household is handed to the plans before
       // the section is made, so its lists have not answered yet.

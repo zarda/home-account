@@ -210,6 +210,11 @@ describe('DashboardComponent', () => {
   // Each call hands out a fresh never-completing Subject, the shape of the
   // real Firestore wrappers: the only way a listener is released is an
   // explicit unsubscribe, so `observed` tells the truth about leaks.
+  /**
+   * Makes each call of `spy` hand out a fresh Subject that never completes, the shape of the real
+   * Firestore wrappers, and returns every Subject made. A listener is released only by an explicit
+   * unsubscribe, so a Subject's `observed` tells whether one leaked.
+   */
   function trackSubjects(spy: jasmine.Spy): Subject<unknown>[] {
     const created: Subject<unknown>[] = [];
     spy.and.callFake(() => {
@@ -2686,7 +2691,9 @@ describe('DashboardComponent', () => {
       await new Promise(resolve => setTimeout(resolve));
 
       expect(stub.focusRuleId()).toBeNull();
-      expect(navigate).toHaveBeenCalledOnceWith(['/budgets'], { queryParams: { tab: 'recurring' }, replaceUrl: true });
+      expect(navigate)
+        .withContext('the redirect, once the server, whose double lists nothing, has been asked')
+        .toHaveBeenCalledOnceWith(['/budgets'], { queryParams: { tab: 'recurring' }, replaceUrl: true });
     });
 
     it('binds the alerts, the upcoming window, base currency and categories to app-weekly-recap', () => {
@@ -2731,7 +2738,7 @@ describe('DashboardComponent', () => {
         .map((el) => (el as Element).tagName.toLowerCase());
       // No active budget in this suite's default fixture, so the fifth card
       // never joins the arrangement — see the "card arrangement" describe.
-      expect(tags).toEqual([
+      expect(tags).withContext("no active budget in this suite's default fixture, so Budget Progress is not arranged").toEqual([
         'app-recent-transactions',
         'app-upcoming-bills',
         'app-spending-chart',
@@ -3168,7 +3175,9 @@ describe('DashboardComponent', () => {
 
           press(fixture, 'app-upcoming-bills', 'hide');
 
-          expect(document.activeElement).toBe(triggerIn(fixture, 'app-spending-chart'));
+          expect(document.activeElement)
+            .withContext('Spending by Category, next in page order; Budget Progress is next in the column')
+            .toBe(triggerIn(fixture, 'app-spending-chart'));
         });
 
         // A card's place in its column is not its place in the focus order.

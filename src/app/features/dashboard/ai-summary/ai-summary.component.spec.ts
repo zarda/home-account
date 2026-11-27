@@ -185,7 +185,9 @@ describe('AiSummaryComponent', () => {
       fixture.componentRef.setInput('transactions', [...shared, createTransaction({ id: 'tail-b' })]);
       const keyB = it.cacheKey();
 
-      expect(keyA).not.toBe(keyB);
+      expect(keyA)
+        .withContext('five shared ids longer than 100 characters together, so a key cut at 100 characters never reaches the sixth')
+        .not.toBe(keyB);
     });
 
     it('changes the key when a transaction is edited, even though its id set is unchanged', () => {
@@ -967,7 +969,9 @@ describe('AiSummaryComponent, through its own template', () => {
 
           for (const heading of headings) {
             const style = getComputedStyle(heading);
-            expect(style.color).withContext(`${theme} heading colour`).toBe(primary);
+            expect(style.color)
+              .withContext(`${theme} heading colour, on markup bound through [innerHTML], which carries no encapsulation attribute for a plain component rule to match`)
+              .toBe(primary);
             expect(parseFloat(style.fontSize)).withContext(`${theme} heading size over body ${bodySize}px`)
               .toBeGreaterThan(bodySize);
             expect(Number(style.fontWeight)).withContext(`${theme} heading weight`).toBeGreaterThanOrEqual(600);

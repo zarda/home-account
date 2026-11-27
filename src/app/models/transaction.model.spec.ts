@@ -43,7 +43,9 @@ describe('receiptImageCount', () => {
   it('prefers an explicit zero over the presence of a url', () => {
     // removeReceiptAt writes the count to 0 and deletes the url in one
     // update; a reader that saw a stale url must still count nothing.
-    expect(receiptImageCount({ receiptCount: 0, receiptUrl: 'u' })).toBe(0);
+    expect(receiptImageCount({ receiptCount: 0, receiptUrl: 'u' }))
+      .withContext('removeReceiptAt writes the count to 0 and deletes the url in one update, so a stale url beside it counts nothing')
+      .toBe(0);
   });
 });
 

@@ -448,7 +448,9 @@ describe('provider prompt parity', () => {
       // written here, so a model added later is held to the same answer until
       // it is flagged, and the default is among them.
       const rejecting = CLAUDE_MODELS.filter(model => !acceptsSampling(model.id));
-      expect(rejecting.map(model => model.id)).toContain(DEFAULT_CLAUDE_MODEL);
+      expect(rejecting.map(model => model.id))
+        .withContext('read from the catalog, so a model added later is held to this until it is flagged, and the default is among them')
+        .toContain(DEFAULT_CLAUDE_MODEL);
 
       for (const { id } of rejecting) {
         claudeClient.messages.create.calls.reset();

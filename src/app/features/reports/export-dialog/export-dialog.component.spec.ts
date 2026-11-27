@@ -439,7 +439,9 @@ describe('ExportDialogComponent', () => {
 
       expect(snapshotCurrencyService.amountInBase).toHaveBeenCalledWith(snapshotTransactions[0], 'USD');
       const reportData = snapshotExportService.exportToPDF.calls.mostRecent().args[0];
-      expect(reportData.summary.expense).toBe(150);
+      expect(reportData.summary.expense)
+        .withContext('the stub doubles in convert(), so only the stamped snapshot gives 150')
+        .toBe(150);
       expect(reportData.summary.byCategory).toEqual([{ categoryId: 'cat1', total: 150 }]);
     });
 

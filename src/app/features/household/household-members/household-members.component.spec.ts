@@ -1613,7 +1613,9 @@ describe('HouseholdMembersComponent', () => {
       // A form field's own region speaks only its inline error, never a notification.
       const regions = Array.from(element().querySelectorAll('[aria-live], [role="status"], [role="alert"]'))
         .filter(region => !region.closest('mat-form-field'));
-      expect(regions.length).toBe(0);
+      expect(regions.length)
+        .withContext("live regions outside a form field, whose own speaks only its inline error, never a notification")
+        .toBe(0);
     });
   });
 

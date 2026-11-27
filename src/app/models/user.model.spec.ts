@@ -477,6 +477,8 @@ describe('default LLM provider preferences', () => {
     // A stored preferences object saved before a feature existed has no key
     // for it, and both read sites spread these defaults over what was stored —
     // so a feature missing here routes to undefined rather than to a provider.
-    expect(DEFAULT_LLM_PROVIDER_PREFERENCES.translation).toBe('gemini');
+    expect(DEFAULT_LLM_PROVIDER_PREFERENCES.translation)
+      .withContext('preferences stored before a feature existed lack its key, and both read sites spread these defaults over them')
+      .toBe('gemini');
   });
 });

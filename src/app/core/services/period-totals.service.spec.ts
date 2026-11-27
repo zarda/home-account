@@ -333,9 +333,13 @@ describe('PeriodTotalsService', () => {
       // The retry's count lands late: it must neither restart a sweep under
       // the abandoned filters nor claim the settled line as its own.
       resolveRetryCount(1);
-      await expectAsync(retried).toBeResolvedTo(false);
+      await expectAsync(retried)
+        .withContext('a retry whose count lands late does not claim the settled line as its own')
+        .toBeResolvedTo(false);
       expect(service.status().kind).toBe('ready');
-      expect(service.totals()).toBe(settled);
+      expect(service.totals())
+        .withContext('a retry whose count lands late does not restart a sweep under the abandoned filters')
+        .toBe(settled);
     });
   });
 
@@ -359,7 +363,9 @@ describe('PeriodTotalsService', () => {
     resolveFirstCount(1);
     await first;
     expect(service.status().kind).toBe('ready');
-    expect(service.totals()).toBe(settled);
+    expect(service.totals())
+      .withContext('the guard drops the late count of the first reset rather than let it restart a sweep under the abandoned filters')
+      .toBe(settled);
   });
 
   it('never pages before the rates have settled', async () => {

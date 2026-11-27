@@ -153,6 +153,10 @@ describe('HouseholdOverviewComponent', () => {
       createUser({ id: 'alex', preferences: { baseCurrency: 'USD' } as User['preferences'] })
     );
 
+    /**
+     * Formats as Intl signs, the minus leading before the currency, which is
+     * the sign the member lines and the cards pin to their figure.
+     */
     const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
     // Signed the way Intl signs: the minus leads, before the currency.
     currency.formatCurrency.and.callFake(

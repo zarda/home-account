@@ -212,6 +212,13 @@ describe('StatCardComponent real layout: an amount narrower than its box', () =>
     // Optional: a regression that drops appFitText from the template leaves
     // nothing to mark, and the assertions below still fail on their own —
     // the dedicated directive-presence case is what names that failure.
+    /**
+     * Marked and flushed by hand: the directive's observers fire from browser
+     * callbacks outside the zone that no plain spec waits for, the same fix
+     * transaction-preview-table.overflow.spec.ts makes. Optional, since a
+     * template without appFitText leaves nothing to mark and the
+     * directive-presence case names that failure.
+     */
     const directive = fixture.debugElement
       .query(By.directive(FitTextDirective))
       ?.injector.get(FitTextDirective);

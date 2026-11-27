@@ -9,6 +9,12 @@
 // sharing is the point: it is what proves the two gates answer the same
 // question. transactions.component.spec.ts covers the class with an empty
 // template and cannot see any of this.
+/**
+ * The transactions header's add FAB and the bottom nav's "+" rendered together
+ * and driven from one fake BreakpointObserver: that sharing is what proves the
+ * two gates answer the same question, which transactions.component.spec.ts,
+ * with its empty template, cannot see.
+ */
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
@@ -259,7 +265,7 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
       at(width);
 
       const present = [headerFab() !== null, bottomNavVisible()].filter(Boolean).length;
-      expect(present).withContext(`${width}: exactly one add affordance`).toBe(1);
+      expect(present).withContext(`${width}: exactly one add affordance, with a phone user agent at every width`).toBe(1);
     }
   });
 

@@ -169,7 +169,9 @@ describe('HouseholdGoalDialogComponent', () => {
         fixture.detectChanges();
 
         expect(element.querySelector('.plan-dialog-clear-date')).withContext('the clear button goes').toBeNull();
-        expect(document.activeElement).toBe(element.querySelector('input[formcontrolname=targetDate]'));
+        expect(document.activeElement)
+          .withContext("a key press on the clear is a click too, which reaches its form field, and the field focuses its input before the button goes")
+          .toBe(element.querySelector('input[formcontrolname=targetDate]'));
       } finally {
         element.remove();
       }

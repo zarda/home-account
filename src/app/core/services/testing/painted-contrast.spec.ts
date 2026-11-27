@@ -732,7 +732,9 @@ describe('painted-contrast', () => {
       const ripple = classed('pc-ripple', classed('pc-button'));
       expect(hoverValue(ripple, '.pc-button', 'opacity', '::before')).toBe('0.08');
       // Written `:after`, the legacy form, which the CSSOM serialises as `::after`.
-      expect(hoverValue(ripple, '.pc-button', 'opacity', '::after')).toBe('0.12');
+      expect(hoverValue(ripple, '.pc-button', 'opacity', '::after'))
+        .withContext('the rule written :after, the legacy form, which the CSSOM serialises as ::after')
+        .toBe('0.12');
 
       const item = classed('', classed('pc-list'));
       expect(() => hoverValue(item, '.pc-list', 'color', '::before')).toThrowError(

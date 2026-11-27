@@ -83,6 +83,8 @@ describe('GroundingHistoryService', () => {
     transactionService.getTransactionsOnce.and.resolveTo(rows);
 
     await expectAsync(service.recent()).toBeResolvedTo(rows);
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn)
+      .withContext('a read through the listener would land in the catch and warn, the same shape as a real failure')
+      .not.toHaveBeenCalled();
   });
 });

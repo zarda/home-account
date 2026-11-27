@@ -263,7 +263,9 @@ describe('DataManagementComponent', () => {
       page.detectChanges();
       // Positive proof first: without it the release below would pass for a
       // page that never subscribed at all.
-      expect(catalog$.observed).toBeTrue();
+      expect(catalog$.observed)
+        .withContext('subscribed while open, or the release below would pass for a page that never subscribed')
+        .toBeTrue();
 
       page.destroy();
 
@@ -1373,7 +1375,12 @@ describe('DataManagementComponent, through its own template', () => {
       }));
     }
 
-    /** Where the laid-out text ends, which a box that does not wrap can overrun. */
+    /**
+     * Where the laid-out text ends, which a box that does not wrap can overrun.
+     * Verdana's digits are wider than the app's PT Sans and a CJK glyph falls
+     * back to whatever face the machine has, so the Japanese case holds only
+     * that its date ends before the description.
+     */
     function textEnd(element: Element): number {
       const range = document.createRange();
       range.selectNodeContents(element);
@@ -1432,6 +1439,12 @@ describe('DataManagementComponent, through its own template', () => {
      * still ends the row.
      */
     describe('the row at a 320 px phone', () => {
+      /**
+       * The description's floor in the stylesheet. A 320 px phone leaves the
+       * preview 256 px and each row 224 px with 200 of content, too little at
+       * any font scale for the date, this floor and -USD 12345.67 on one line,
+       * so the case holds a row that wraps.
+       */
       const DESCRIPTION_FLOOR_PX = 56;
 
       it('keeps every part inside the row at every font scale, the description at its floor or wider', () => {
@@ -1585,6 +1598,11 @@ describe('DataManagementComponent, through its own template', () => {
       const section = el().querySelector('.smart-import-section') as HTMLElement;
       const features = Array.from(section.querySelectorAll('.feature-item')) as HTMLElement[];
       expect(features.length).withContext('the four features').toBe(4);
+      /**
+       * The tint's two ends. The painted helpers do not see a gradient, so each
+       * end is laid under the section in turn as a flat fill and the copy is
+       * measured on both.
+       */
       const ends = {
         start: 'color-mix(in srgb, var(--color-accent) 10%, var(--surface-background))',
         end: 'color-mix(in srgb, var(--color-ai) 10%, var(--surface-background))',
