@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AccessibilityService } from '../../../core/services/accessibility.service';
@@ -112,8 +112,22 @@ export class AccessibilitySettingsComponent {
     this.analytics.trackSettingsChange({ setting: 'character_shortcuts' });
   }
 
-  async onUndoWindowChange(seconds: number): Promise<void> {
-    await this.persist({ undoWindowSeconds: seconds });
+  /**
+   * Nothing acts on the length until the account has saved it, since
+   * PendingDeleteService reads it off the account as each delete is asked
+   * for. A save that fails puts the select back to the length the account
+   * holds and reports no change, so the select never claims a length the
+   * account did not take.
+   *
+   * As with the single-key switch, `[value]` cannot set it back on its own:
+   * the pick moved the select without moving the bound length, so change
+   * detection finds it equal to the value it last wrote and skips the select.
+   */
+  async onUndoWindowChange(event: MatSelectChange): Promise<void> {
+    if (!(await this.persist({ undoWindowSeconds: event.value }))) {
+      event.source.value = this.undoWindowSeconds();
+      return;
+    }
     this.analytics.trackSettingsChange({ setting: 'undo_window' });
   }
 

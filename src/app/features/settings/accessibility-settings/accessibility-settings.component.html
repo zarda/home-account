@@ -55,7 +55,7 @@
     <mat-label>{{ 'settings.undoWindow' | translate }}</mat-label>
     <mat-select
       [value]="undoWindowSeconds()"
-      (selectionChange)="onUndoWindowChange($event.value)"
+      (selectionChange)="onUndoWindowChange($event)"
     >
       @for (seconds of undoWindowOptions; track seconds) {
         <mat-option [value]="seconds">{{ undoWindowOptionLabel(seconds) }}</mat-option>
