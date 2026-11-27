@@ -18,6 +18,7 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSliderModule } from '@angular/material/slider';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
@@ -399,8 +400,8 @@ class FocusStubPageComponent {}
 
 /**
  * Every other Material control the app holds, on the surface each stands on:
- * a card for the chips, tabs, switches, checkboxes, radios, button toggles,
- * the stepper and the expansion panels; the shell's own sidebar for its
+ * a card for the chips, tabs, switches, the slider, checkboxes, radios, button
+ * toggles, the stepper and the expansion panels; the shell's own sidebar for its
  * links; a menu's, a select's and a datepicker's own panel for their items,
  * options and day, month and year cells. Each in the states that change the
  * colour its indicator is drawn in or what it is drawn over: picked or not,
@@ -428,7 +429,11 @@ class FocusStubPageComponent {}
  * track of a switch that is on, no one colour reads 3:1 there and on the page
  * alike (the line read 2.42:1 on the track, dark 1.27:1, tint or none), so a
  * band in --mat-sys-on-primary, the colour Material sets on primary, is laid
- * inside the line: the line reads on the page, the band on the track.
+ * inside the line: the line reads on the page, the band on the track. The
+ * slider is discrete, as the budget's alert is, and its round indicator about
+ * the thumb crosses the primary track before the thumb and the tip of the
+ * primary value bubble it shows on focus (the line read 2.34:1 there, dark
+ * 1.54), so the same band is laid inside it.
  */
 @Component({
   selector: 'app-focus-controls-host',
@@ -447,6 +452,7 @@ class FocusStubPageComponent {}
     MatRadioModule,
     MatSelectModule,
     MatSlideToggleModule,
+    MatSliderModule,
     MatStepperModule,
     MatTabsModule,
     SidebarComponent,
@@ -463,6 +469,9 @@ class FocusStubPageComponent {}
       </mat-tab-group>
       <mat-slide-toggle data-case="switch-on" [checked]="true">Remind me</mat-slide-toggle>
       <mat-slide-toggle data-case="switch-off">Weekly recap</mat-slide-toggle>
+      <mat-slider min="50" max="100" step="5" discrete data-case="slider">
+        <input matSliderThumb value="80" aria-label="Alert at">
+      </mat-slider>
       <mat-checkbox data-case="checkbox-on" [checked]="true">Include receipts</mat-checkbox>
       <mat-checkbox data-case="checkbox-off">Include notes</mat-checkbox>
       <mat-radio-group aria-label="Format" value="csv">
@@ -531,6 +540,7 @@ const CONTROL_SELECTORS: readonly (readonly [selector: string, label: string])[]
   ['.mat-mdc-menu-item', 'a menu item'],
   ['.mat-mdc-tab', 'a tab'],
   ['.mat-mdc-slide-toggle', 'a switch'],
+  ['.mat-mdc-slider', 'a slider'],
   ['.mat-mdc-checkbox', 'a checkbox'],
   ['.mat-mdc-radio-button', 'a radio button'],
   ['.mat-button-toggle', 'a button toggle'],
@@ -712,23 +722,30 @@ describe('the focus indicator of other Material controls', () => {
       picker.close();
     });
 
-    it('a switch that is on: a band in on-primary inside its indicator, as wide as the line, at (0,2,1), where Material lays no shadow of its own', () => {
-      const ours = '.mdc-switch--selected .mat-focus-indicator::before';
-      const rules = declaring(ours, 'box-shadow');
-      expectOneRule(rules);
-      expect(rules[0]?.style.getPropertyValue('box-shadow').trim())
-        .withContext('inset, no offset or blur, the width of the line, in on-primary')
-        .toBe('inset 0 0 0 var(--mat-focus-indicator-border-width) var(--mat-sys-on-primary)');
-      expect(specificityOf(ours)).toEqual([0, 2, 1]);
-      const theirs = styleRules().flatMap(({ rule }) =>
-        rule.style.getPropertyValue('box-shadow') === ''
-          ? []
-          : selectorsOf(rule.selectorText).filter(
-              selector => selector !== ours && selector.endsWith('.mat-focus-indicator::before')
-            )
-      );
-      expect(theirs).withContext('another shadow on a focus indicator, whichever sheet comes first').toEqual([]);
-    });
+    /** The indicators that lay an on-primary band inside their line, and what a failure calls each. */
+    const BANDED: readonly (readonly [selector: string, label: string])[] = [
+      ['.mdc-switch--selected .mat-focus-indicator::before', 'a switch that is on'],
+      ['.mdc-slider__thumb .mat-focus-indicator::before', "a slider's thumb"],
+    ];
+
+    for (const [ours, label] of BANDED) {
+      it(`${label}: a band in on-primary inside its indicator, as wide as the line, at (0,2,1), where Material lays no shadow of its own`, () => {
+        const rules = declaring(ours, 'box-shadow');
+        expectOneRule(rules);
+        expect(rules[0]?.style.getPropertyValue('box-shadow').trim())
+          .withContext('inset, no offset or blur, the width of the line, in on-primary')
+          .toBe('inset 0 0 0 var(--mat-focus-indicator-border-width) var(--mat-sys-on-primary)');
+        expect(specificityOf(ours)).toEqual([0, 2, 1]);
+        const theirs = styleRules().flatMap(({ rule }) =>
+          rule.style.getPropertyValue('box-shadow') === ''
+            ? []
+            : selectorsOf(rule.selectorText).filter(
+                selector => !BANDED.some(([band]) => band === selector) && selector.endsWith('.mat-focus-indicator::before')
+              )
+        );
+        expect(theirs).withContext('another shadow on a focus indicator, whichever sheet comes first').toEqual([]);
+      });
+    }
 
     it("a chip with a trailing action, a tag with its remove: its label places no indicator at (0,4,0), over Material's own (0,3,0), so the chip holds it whichever sheet comes first", () => {
       const ours = '.mat-mdc-chip.mdc-evolution-chip.mdc-evolution-chip--with-trailing-action .mat-mdc-chip-action-label';
@@ -851,6 +868,73 @@ describe('the focus indicator of other Material controls', () => {
           expect(track?.band).withContext(`${at}: the band, on the track under the tint`).toBeGreaterThanOrEqual(3);
         });
       }
+    });
+
+    /**
+     * A slider thumb's parts: the round indicator about its knob, under the
+     * focus tint Material lays over it, and the boxes it is drawn across:
+     * the inactive track past the thumb, and the value bubble a discrete
+     * slider shows on focus, whose tip reaches down over the indicator's top.
+     * The active track before the thumb is painted by its top border, which
+     * a cross does not read, in the bubble's own primary, so the bubble's
+     * reading stands for it.
+     */
+    const sliderParts = (control: HTMLElement): IndicatorParts => {
+      const thumb = part(control, '.mdc-slider__thumb');
+      return {
+        indicator: part(thumb, ':scope > .mat-focus-indicator'),
+        layer: part(thumb, '.mat-mdc-slider-focus-ripple'),
+        layerPart: '',
+        crosses: [
+          { element: part(control, '.mdc-slider__track--inactive'), part: '' },
+          { element: part(thumb, '.mdc-slider__value-indicator'), part: '' },
+        ],
+      };
+    };
+
+    it("a slider's thumb, discrete as the budget's alert is: shown, in its own text colour, 3:1 on the page round the thumb and on the inactive track by its line, and on the primary track and value bubble by the on-primary band inside it", () => {
+      const slider = byCase('slider');
+      focusByKeyboard(slider?.querySelector<HTMLElement>('input.mdc-slider__input') ?? null);
+      expectShown(slider, "a slider's thumb", sliderParts);
+      if (!slider) return;
+      const parts = sliderParts(slider);
+      const bubble = part(slider, '.mdc-slider__value-indicator');
+      const line = parts.indicator.getBoundingClientRect();
+      expect(bubble.getBoundingClientRect().bottom)
+        .withContext("the value bubble's tip, px, against the indicator's top: drawn across it")
+        .toBeGreaterThan(line.top + 4);
+      for (const palette of PALETTES) {
+        inPalette(palette.classes, () => {
+          const at = `a slider's thumb, ${palette.name}`;
+          expect(getComputedStyle(part(slider, '.mdc-slider__track--active_fill')).borderTopColor)
+            .withContext(`${at}: the active track, in the bubble's fill`)
+            .toBe(getComputedStyle(bubble).backgroundColor);
+          const reading = readIndicator(slider, parts);
+          expect(reading.band).withContext(`${at}: the band, in on-primary`).toBe(tokenValue('--mat-sys-on-primary'));
+          expect(reading.bandWidth).withContext(`${at}: the band, as wide as the line`).toBe(reading.width);
+          const [page, track, tip] = reading.scores;
+          expect(reading.scores.length).withContext(`${at}: the page round the thumb, the inactive track and the bubble`).toBe(3);
+          expect(page?.line).withContext(`${at}: the line, on the page`).toBeGreaterThanOrEqual(3);
+          expect(track?.line).withContext(`${at}: the line, on the inactive track`).toBeGreaterThanOrEqual(3);
+          expect(tip?.band).withContext(`${at}: the band, on the bubble and the active track under the tint`).toBeGreaterThanOrEqual(3);
+        });
+      }
+    });
+
+    it("a slider's thumb shows it after a mouse click too, as Material marks the thumb focused whatever moved focus there", () => {
+      const slider = byCase('slider');
+      const input = slider?.querySelector<HTMLElement>('input.mdc-slider__input') ?? null;
+      expect(input).withContext("the slider's input").not.toBeNull();
+      if (!slider || !input) return;
+      TestBed.inject(FocusMonitor).focusVia(input, 'mouse');
+      fixture.detectChanges();
+      expect(document.activeElement).withContext('focus, on the input the mouse moved it to').toBe(input);
+      expect(part(slider, '.mdc-slider__thumb').classList)
+        .withContext("the thumb, marked focused by Material's own focus listener, which reads no origin")
+        .toContain('mdc-slider__thumb--focused');
+      const reading = readIndicator(slider, sliderParts(slider));
+      expect(reading.content).withContext("the indicator's show rule holds").toBe('""');
+      expect(reading.display).withContext('shown').toBe('block');
     });
 
     it('a checkbox, checked or not: shown, in its own text colour, 3:1 on its surface', () => {
