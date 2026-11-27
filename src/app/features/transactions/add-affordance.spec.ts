@@ -1,14 +1,3 @@
-// The add affordance must exist at every width. The transactions header FAB
-// and the bottom-nav "+" are two halves of one promise — each hides itself
-// where the other is supposed to take over — and they used to disagree about
-// what "mobile" means: the header asked the user agent, the bottom nav asked
-// the viewport. A phone turned sideways satisfied neither, and the app had no
-// way to add a transaction until it was turned back.
-//
-// So both halves are driven here from ONE fake BreakpointObserver. That
-// sharing is the point: it is what proves the two gates answer the same
-// question. transactions.component.spec.ts covers the class with an empty
-// template and cannot see any of this.
 /**
  * The transactions header's add FAB and the bottom nav's "+" rendered together
  * and driven from one fake BreakpointObserver: that sharing is what proves the
@@ -143,9 +132,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
       providers: [
         provideNoMotion(),
         { provide: BreakpointObserver, useValue: { observe: () => viewport$.asObservable() } },
-        // A phone: the user agent says mobile at every width. Kept
-        // deliberately — the page must never consult it again, and this is
-        // what fails if it does.
         {
           provide: DeviceService,
           useValue: { isMobile: () => true, supportsCameraCapture: () => true },
@@ -172,9 +158,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
         {
           provide: AuthService,
           useValue: {
-            // An established, undegraded account: this spec mounts the real
-            // MainLayoutComponent, whose onboarding effect would otherwise
-            // open the first-run welcome over the affordances being measured.
             currentUser: signal<User | null>({
               preferences: { baseCurrency: 'USD', onboardingCompleted: true },
             } as User),
@@ -184,8 +167,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
         {
           provide: CurrencyService,
           useValue: {
-            // Long enough to crowd the row, unlike the `USD 300` used
-            // elsewhere: the squeeze only exists when the figures are wide.
             formatCurrency: (value: number, code: string) =>
               `${code} ${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
           },
@@ -212,9 +193,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
-      // `set` merges per key, so the real templateUrl/styleUrl survive — that
-      // is the whole point here. Only the child imports are narrowed to what
-      // this file measures; the list, filters and chips stay unknown elements.
       .overrideComponent(TransactionsComponent, {
         set: {
           imports: [
@@ -226,7 +204,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
             TranslatePipe,
           ],
           schemas: [NO_ERRORS_SCHEMA],
-          // This override replaces the component's own providers array.
           providers: [
             { provide: TransactionWindowService, useValue: windowSource },
             { provide: PeriodTotalsService, useValue: periodTotals },
@@ -241,9 +218,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     page = TestBed.createComponent(TransactionsComponent);
     layout = TestBed.createComponent(MainLayoutComponent);
 
-    // Creating a fixture evicts the previous one's root element, and a
-    // detached tree has no computed style — these assertions measure real
-    // layout, so both hosts go back into the document explicitly.
     document.body.appendChild(page.nativeElement);
     document.body.appendChild(layout.nativeElement);
 
@@ -257,9 +231,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     localStorage.removeItem('homeaccount.sidebar-collapsed');
   });
 
-  // The bug, stated once. Before the fix this is 0 at tablet and desktop: the
-  // header FAB is gated away by the user agent while the bottom nav is
-  // display:none at the same width.
   it('puts the add affordance in exactly one place at every width', () => {
     for (const width of ['mobile', 'tablet', 'desktop'] as const) {
       at(width);
@@ -269,9 +240,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     }
   });
 
-  // A phone rotating into landscape — the reported symptom. The bottom bar
-  // goes away at that width, so the header must pick the "+" up in the same
-  // change detection pass.
   it('hands the add button from the bottom nav to the header when a phone turns sideways', () => {
     at('mobile');
     expect(bottomNavVisible()).withContext('portrait: bottom nav').toBeTrue();
@@ -282,8 +250,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     expect(headerFab()).withContext('landscape: header FAB takes over').not.toBeNull();
   });
 
-  // The two gates live in different projection slots and cannot be one
-  // @else, so this is what keeps them exact negations of each other.
   it('shows the period totals in exactly one place, on the same gate as the FAB', () => {
     periodTotals.totals.set({ income: 500, expense: 300, balance: 200 } as TypeTotals);
     periodTotals.status.set({ kind: 'ready' } as PeriodTotalsStatus);
@@ -297,12 +263,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     expect(page.nativeElement.querySelector('.page-header-actions .period-totals')).toBeNull();
   });
 
-  // An invariant, not a regression: Material's own .mat-mdc-fab-base already
-  // sets flex-shrink: 0, so this passes with or without the .add-fab rule
-  // beside it. It is here because `!min-w-0` on the host strips the button's
-  // automatic minimum size, leaving that one Material declaration as all that
-  // keeps the only route to Add from collapsing into a sliver — so the day an
-  // upgrade or an override takes it away, this is what says so.
   it('keeps the add button whole when the totals crowd the row', () => {
     periodTotals.totals.set({
       income: 12345678.9,
@@ -312,7 +272,6 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
     periodTotals.status.set({ kind: 'ready' } as PeriodTotalsStatus);
     at('desktop');
 
-    // A hostile width: the arithmetic is what generalizes, not the number.
     page.nativeElement.style.display = 'block';
     page.nativeElement.style.width = '320px';
     page.detectChanges();

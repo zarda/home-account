@@ -61,7 +61,6 @@ describe('KeyboardShortcutService', () => {
       open: jasmine.createSpy('open').and.callFake(() => {
         const ref = makeRef();
         openedRefs.push(ref);
-        // The real MatDialog registers the dialog before returning.
         dialog.openDialogs = [...dialog.openDialogs, ref];
         return ref;
       }),
@@ -173,11 +172,6 @@ describe('KeyboardShortcutService', () => {
     expect(quickAdd.openAddTransaction).not.toHaveBeenCalled();
   });
 
-  // Material drives mat-select, mat-menu and the selection lists with
-  // first-letter typeahead, and none of those is a MatDialog — so the
-  // open-dialog guard never sees them and the letter would jump the list
-  // *and* open the add form. They are recognised by their ARIA roles and by
-  // the overlay pane the open ones render into.
   it('does nothing when the target is inside an overlay listbox', () => {
     const listbox = document.createElement('div');
     listbox.setAttribute('role', 'listbox');
@@ -191,8 +185,6 @@ describe('KeyboardShortcutService', () => {
     expect(quickAdd.openAddTransaction).not.toHaveBeenCalled();
   });
 
-  // A focused but closed mat-select trigger: the panel is not open, so there
-  // is no overlay pane to find, and the host is a combobox.
   it('does nothing when the target is a closed select trigger', () => {
     const combobox = document.createElement('div');
     combobox.setAttribute('role', 'combobox');
@@ -251,8 +243,6 @@ describe('KeyboardShortcutService', () => {
       });
     });
 
-    // Unlike the 'n' hotkey: a palette has to be summonable from a search
-    // box, so a text-entry target is not a reason to stand down.
     it('opens even while the user is typing in a text field', () => {
       const input = document.createElement('input');
 
@@ -285,9 +275,6 @@ describe('KeyboardShortcutService', () => {
 
       service.handlePaletteHotkey(event);
 
-      // The whole point of the binding is that the browser's own Ctrl/Cmd+K
-      // never fires while the app is focused — including in the branch where
-      // the app itself does nothing.
       expect(event.preventDefault).toHaveBeenCalled();
       expect(dialog.open).not.toHaveBeenCalled();
     });
@@ -305,7 +292,6 @@ describe('KeyboardShortcutService', () => {
     });
 
     it('does not fold the palette into the add-hotkey guard chain', () => {
-      // A palette open means a dialog is open: 'n' must stand down.
       service.handlePaletteHotkey(keydownK(document.body));
 
       service.handleAddHotkey(keydownN(document.body));
@@ -316,10 +302,6 @@ describe('KeyboardShortcutService', () => {
     });
   });
 
-  // '?' is a printable character like 'n', so it takes the 'n' hotkey's
-  // three guards rather than the palette chord's: somebody typing a question
-  // mark into a field, or steering a typeahead with it, is not asking for
-  // help.
   describe('shortcuts hotkey (?)', () => {
     function keydownQuestion(
       target: EventTarget,
@@ -388,7 +370,6 @@ describe('KeyboardShortcutService', () => {
       service.handleHelpHotkey(keydownQuestion(document.body));
       service.handleHelpHotkey(keydownQuestion(document.body));
 
-      // Over a palette Ctrl/Cmd+K opened, too.
       service.handlePaletteHotkey(keydownK(document.body));
       settleClose(openedRefs[0]);
       service.handlePaletteHotkey(keydownK(document.body));
@@ -419,8 +400,6 @@ describe('KeyboardShortcutService', () => {
     });
   });
 
-  // The header's button is the palette's only door on a touch screen. It
-  // opens the palette Ctrl/Cmd+K opens, and that is one tracked palette.
   describe('palette button (#446)', () => {
     it('opens the plain palette at the shared dialog width', () => {
       service.openPalette();
@@ -451,8 +430,6 @@ describe('KeyboardShortcutService', () => {
     });
   });
 
-  // What the header's one-time '?' hint reads: once any door has opened the
-  // palette, its Shortcuts section has been on screen.
   describe('paletteOpened (#446)', () => {
     const question = (): KeyboardEvent => {
       const event = new KeyboardEvent('keydown', { key: '?', shiftKey: true, cancelable: true });

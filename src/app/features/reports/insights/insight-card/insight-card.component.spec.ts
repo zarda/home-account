@@ -101,14 +101,10 @@ describe('InsightCardComponent', () => {
   describe('rendering', () => {
     it('resolves the category name into the body params', () => {
       build(card());
-      // The card stores an id; the renderer injects the localised name, so the
-      // stored form stays locale-free.
       expect(component.body()).toContain('categoryNames.groceries');
     });
 
     it('names a category the catalog lacks in the reader\'s language, not by its id', () => {
-      // A deleted category, or an id written on another device, must not print
-      // its raw id in the card's sentence.
       build(card({ categoryIds: ['gone'] }));
       expect(component.body()).toContain('"category":"common.unknownCategory"');
       expect(component.body()).not.toContain('"category":"gone"');
@@ -143,8 +139,6 @@ describe('InsightCardComponent', () => {
 
   describe('unknown kinds', () => {
     it('falls back to a generic rendering rather than a blank card', () => {
-      // A snapshot written by a newer build can name a kind this version has
-      // never heard of; it must still render.
       build(card({
         kind: 'somethingNew' as InsightCard['kind'],
         titleKey: 'insights.futureTitle',
@@ -181,10 +175,6 @@ describe('InsightCardComponent', () => {
       expect(filters.categoryId).toBe('food_groceries');
     });
 
-    // Day keys mean local calendar days. Revived as UTC midnight they skew
-    // by the zone offset: west of UTC the window loses its whole last day,
-    // east of UTC it swallows the previous evening. Green only at offset 0,
-    // which is why this file runs under both offsets in CI (test:dates).
     it('revives day-key bounds as local dates covering the whole window', () => {
       build(card());
       component.openFilters();
@@ -247,13 +237,6 @@ describe('InsightCardComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so they prove the
- * computeds and leave the card's five gates unproven: the unknown-kind
- * fallback that stops old history rendering blank, the headline stat card,
- * the category line, the inline row list, and the actions bar that only
- * exists when at least one of its two buttons does.
- */
 describe('InsightCardComponent, through its own template', () => {
   let fixture: ComponentFixture<InsightCardComponent>;
   let pendingFilters: jasmine.SpyObj<PendingFiltersService>;
@@ -387,8 +370,6 @@ describe('InsightCardComponent, through its own template', () => {
     expect(el().querySelector('app-stat-card')).toBeNull();
   });
 
-  // No body sentence names its category, and up to three trend cards share a
-  // title, so the card names the category it is about, one or several.
   it('names the category the card is about, and each of several', () => {
     render(insight());
     expect(text('.card-categories')).toBe('categoryNames.groceries');
@@ -576,8 +557,6 @@ describe('InsightCardComponent, through its own template', () => {
         expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
         return name;
       };
-      // A new fixture takes the previous one out of the document, so each
-      // card is read while it is the one on the page.
       const read: string[] = [];
       const readCard = (input: InsightCard, shownKey: string) => {
         const card = stamp(input);

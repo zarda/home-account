@@ -22,8 +22,6 @@ describe('style-rules', () => {
 
   afterEach(() => made.splice(0).forEach(el => el.remove()));
 
-  // The same selector at top level, under the 480px query and under a wider
-  // one, beside a selector that only starts the same.
   const PROBE = `
     .sr-probe { color: rgb(1, 1, 1); }
     @media (max-width: 480px) {
@@ -52,8 +50,6 @@ describe('style-rules', () => {
     });
 
     it('reads a global pattern the same on every rule', () => {
-      // Back to back, so a pattern whose `lastIndex` carried over from the
-      // first match would start past the second selector's end.
       sheet(`@media (${PHONE}) { .sr-probe { color: rgb(2, 2, 2); } .sr-probe { color: rgb(6, 6, 6); } }`);
 
       expect(colours(rulesUnder(PHONE, /\.sr-probe(?![\w-])/g))).toEqual(['rgb(2, 2, 2)', 'rgb(6, 6, 6)']);

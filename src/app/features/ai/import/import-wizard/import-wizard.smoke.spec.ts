@@ -1,64 +1,3 @@
-// Wizard review smoke test: proves that a camera/scan handoff arriving via
-// router state renders the review step with per-receipt labels — the full
-// wizard template, real Material stepper, and real Firestore-backed
-// category loading against the emulators. No AI provider exists here; the
-// handoff payload is built directly, exactly as the capture dialog and the
-// form's multi-receipt chooser hand it over. The case after it renders the
-// same hand-off in English, so each card's Add location, Add tag and Notes
-// are heard naming their own row.
-//
-// A second case stubs one seam deeper — CloudLLMProviderService, the only
-// thing with no local emulator — so the real AIImportService runs its actual
-// consolidation, categorization fallback and confirmImport against the
-// emulators. That is the only path that can show a receipt's printed total
-// surviving all the way from extraction into the stored transaction, rather
-// than the item sum a naive merge would have written instead.
-//
-// The last case runs the same seam over the fields the review step now
-// suggests — a printed location, tags drawn from the account's own
-// vocabulary, and the recurring rule a row looks like. The unit suites mock
-// addTransaction, so only this one can say the rules accept those fields, or
-// that the tag memory the confirm writes passes tagMemoryValid.
-//
-// The last three cases combine both arrangements for the first time: the
-// provider stub runs the real extraction, its result is handed over through
-// router state, and the review step that renders it is the real card. That is
-// the only place a correction made on the card — a kept date, a retyped
-// amount or description, an overruled duplicate verdict — can be followed
-// through the wizard's own confirmImport into the document the rules accepted,
-// or a re-check watched against a ledger that actually holds the row it finds.
-//
-// One case reads its receipt on the device instead: the Vision and Apple
-// Intelligence bridges stand in for the iPhone, the strategy's
-// processMultipleImages is stepped over to the device reader it routes to on
-// iOS, and the rows are handed over as the capture dialog hands them, so the
-// on-device reader's verdict on which way the money moved is followed from
-// the OCR text to the document. The case after it scans a priced line the
-// same way and stops at the card, so the price read as the amount, with no
-// flag on it, is seen on the real card. The next scans a total printed over
-// a regular price in parentheses, so the flag on the amount read past it is
-// seen there too. The one after that hands the card rows whose type the
-// device doubted, built the same way, so the flag on the type toggle is seen
-// on the real card, and a flip there is followed into the documents it
-// writes. The next hands over a row filed before the categories loaded, so
-// its move to its side when the wizard's catalogue arrives, said once, is
-// followed through the camera's hand-off. The one after it folds a refund
-// the device doubted into its purchase on the card, so the side the net
-// points, and the doubt it settles, are followed the same way. The two after
-// it read a refund in the cloud instead, through the provider stub's
-// multi-photo answer: once through the wizard's own file picker, once through
-// the strategy the camera calls. Each follows the reader's income verdict,
-// and the doubt it carries, from the extraction to the toggle and into the
-// document.
-//
-// The last three cases drop files on the real upload area, as a drag from the
-// desktop does. A CSV dropped on the empty zone is followed into the ledger.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
 /**
  * The import wizard against the emulators, with only what has no local
  * emulator stood in, the cloud provider and the device's Vision and Apple
@@ -320,7 +259,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // The wizard loads categories through the real CategoryService
     await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
       name: 'Groceries',
@@ -337,8 +275,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     await deleteApp(app).catch(() => undefined);
   });
 
-  // The record a confirm wrote, found by the transactions it landed: earlier
-  // cases in this file leave records of their own.
   const recordOf = async (landedIds: string[]): Promise<ImportHistory | undefined> => {
     const records = await getDocs(collection(firestore, `users/${uid}/imports`));
     return records.docs
@@ -367,8 +303,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'renders the review step with one labeled row per detected receipt',
     async () => {
-      // The exact payload shape handleImportResult / the form chooser pass:
-      // one photo, two receipt groups → two transactions.
       const importResult: ImportResult = {
         source: 'image',
         fileType: 'receipt_image',
@@ -425,7 +359,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const fixture = TestBed.createComponent(ImportWizardComponent);
       fixture.detectChanges();
 
-      // ngAfterViewInit defers the handoff population by a macrotask
       await new Promise(resolve => setTimeout(resolve, 100));
       fixture.detectChanges();
 
@@ -449,17 +382,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     "names each card's Add location, Add tag and Notes by its own row",
     async () => {
-      // Karma loads no catalog, so each name would be the bare key, alike on
-      // every row; the English catalog, read as the app reads it, puts the
-      // words in. It is spied before the wizard renders: the pipe keeps the
-      // first answer it rendered for a key and its params. The card's suite
-      // reads these names against a stubbed parent; here they are read on the
-      // real wizard, over rows that came through the camera's hand-off.
       stubReceiptSeams();
       spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
 
-      // Dated today, so neither row asks about its date; no location, no tag
-      // and no notes, so each card shows all three buttons.
       const receipt = (id: string, description: string, amount: number, receiptId: number) => ({
         id,
         description,
@@ -490,7 +415,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const cards = () => Array.from(host.querySelectorAll<HTMLElement>('.transaction-card'));
-      // The hand-off lands a macrotask after the view.
       await until(fixture, () => cards().length === 2);
 
       const adds = ['.location-add', '.tag-add', '.add-notes-btn'];
@@ -525,13 +449,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'holds Continue and Import until a receipt dated before today is answered',
     async () => {
-      // The gate's whole user-visible surface. The unit spec overrides the
-      // template with a bare div, so this is the only place that can say the
-      // two buttons are held, that the hint and the confirm card reach a
-      // screen, and that answering the date releases both. Confirm is
-      // reachable with the question still open because a camera handoff runs
-      // the stepper non-linear — which is why Import carries a guard of its
-      // own rather than leaning on the review step being incomplete.
       const importResult: ImportResult = {
         source: 'image',
         fileType: 'receipt_image',
@@ -574,7 +491,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(continueButton().getAttribute('aria-disabled')).toBe('true');
       expect(host.querySelector('.dates-hint')).not.toBeNull();
 
-      // The stepper header reaches Confirm from here with the question open.
       component.stepper.selectedIndex = 3;
       fixture.detectChanges();
       expect(
@@ -605,10 +521,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'says on the review step when the reader ran out of room mid-answer',
     async () => {
-      // The rows are real and reviewable; what is missing is whatever came
-      // after the break. Only this suite renders the actual review step —
-      // the unit spec overrides the template with a bare div — so this is
-      // the one place that can say the notice reaches a screen (#331).
       const importResult: ImportResult = {
         source: 'image',
         fileType: 'receipt_image',
@@ -643,7 +555,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
       expect(host.querySelector('.incomplete-notice')).not.toBeNull();
-      // And the row it did read is still there to review.
       expect(host.textContent ?? '').toContain('Corner Store');
 
       history.replaceState({}, '');
@@ -656,13 +567,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'says on the review step when a PDF was read only in part',
     async () => {
-      // The file site of processFiles, where a PDF's result arrives. The
-      // service suite proves importFromPDF pushes the figures past the page
-      // cap; this is where they reach a rendered review step. The door is
-      // spied to answer that shape, since no provider runs here.
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       const translation = TestBed.inject(TranslationService);
@@ -702,7 +608,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 1);
 
-      // The stepper is linear with no hand-off; steps 0 and 1 are complete.
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
       expect(component.stepper.selectedIndex).toBe(2);
@@ -711,14 +616,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const notice = host.querySelector('.review-step .truncated-notice');
       expect(notice).withContext('the notice reaches the review step').not.toBeNull();
       expect(notice!.getAttribute('role')).toBe('status');
-      // Karma loads no catalog, so the line is the bare key on both sides of
-      // the comparison: what this pins is which key the step renders.
       expect(notice!.textContent).toContain(translation.t('import.pdfPagesTruncated', { read: 15, total: 40 }));
       expect(notice!.querySelectorAll('p').length)
         .withContext('one PDF, so no line counting others')
         .toBe(1);
       expect(host.querySelector('.incomplete-notice')).toBeNull();
-      // And the rows the read pages held are there to review.
       expect(host.textContent ?? '').toContain('Corner Store');
 
       fixture.destroy();
@@ -730,9 +632,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'imports a receipt at its printed total, not its item sum, into Firestore',
     async () => {
-      // Two line items from the same receipt; only the printed grand total
-      // (on the last item, matching the AI's own reporting convention) is the
-      // number that must land — not 10 + 5.
       const extractedRows: MultiImageExtractedTransaction[] = [
         {
           date: '2026-07-01',
@@ -803,10 +702,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           { provide: CloudLLMProviderService, useValue: cloudLLMProvider },
           { provide: PwaService, useValue: pwa },
           { provide: AnalyticsService, useValue: analytics },
-          // Only the exchange-rate fetch is stubbed out — everything else the
-          // import touches (consolidation, categorization fallback, the
-          // Firestore writes) runs for real. USD-to-USD never converts, so
-          // this cannot mask the amount under test.
           {
             provide: CurrencyService,
             useValue: { getExchangeRate: () => 1, ensureRatesLoaded: () => Promise.resolve() }
@@ -847,12 +742,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'names where a cloud row\'s category and its doubted amount came from on the card, and writes neither mark',
     async () => {
-      // Two lines of one receipt and no printed total: consolidation sums
-      // them and grades the amount 0.5 so the flag fires. The merchant is one
-      // the account filed before, so the category is answered from memory at
-      // 0.95, with no model asked. The card used to read "only 50% sure" of
-      // the amount and "High confidence (95%)" of the category, figures no
-      // model reported (#535).
       const extractedRows: MultiImageExtractedTransaction[] = [
         {
           date: '2026-07-02',
@@ -878,13 +767,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         }
       ];
 
-      // The file's own seams: the multi-photo reader answers these rows, and
-      // the categorizer would answer a row with its side's catch-all.
       stubReceiptSeams(undefined, extractedRows);
       const cloudLLMProvider = TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>;
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-      // The memory, written the way a confirmed import writes it.
       await TestBed.inject(CategoryMemoryService).remember('Smoke Sourced Cafe', 'food');
 
       const importService = TestBed.inject(AIImportService);
@@ -921,7 +807,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(dot()?.getAttribute('aria-label')).toBe(t.t('import.categoryFromMemory'));
       expect(dot()?.getAttribute('aria-label')).not.toMatch(/[0-9%]/);
 
-      // A pick on the card is the reviewer's own answer, and says so.
       const card = fixture.debugElement.query(By.directive(TransactionPreviewTableComponent))
         .componentInstance as TransactionPreviewTableComponent;
       card.updateCategory(card.transactions[0], 'transport');
@@ -931,8 +816,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       expect(dot()?.getAttribute('aria-label')).toBe(t.t('import.categoryByYou'));
       expect(card.transactions[0].categorySource).toBe('reviewer');
-      // The precondition the pin below needs: without the marks on the row,
-      // "never written" would hold on any tree.
       expect(card.transactions[0].fieldDoubt)
         .withContext('the mark is on the row, so its absence from the stored document below is the write\'s doing')
         .toEqual({ amount: 'itemSum' });
@@ -949,8 +832,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(landed.length).toBe(1);
       const stored = landed[0].data();
       expect([stored['amount'], stored['categoryId']]).toEqual([15, 'transport']);
-      // Pins. Mutation: add either mark to ImportRowFields, so that
-      // toCreateTransactionDTO forwards it.
       expect('categorySource' in stored).withContext('the source of the grade is not written').toBeFalse();
       expect('fieldDoubt' in stored).withContext('nor is the reason for the flag').toBeFalse();
       expect('fieldConfidence' in stored).toBeFalse();
@@ -1071,10 +952,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'stores a confirmed receipt with its photo and its widened fields under the real rules',
     async () => {
-      // The unit suite mocks addTransaction, so nothing there proves the
-      // Firestore rules accept a transaction carrying tags, a location map
-      // and a period alongside receipt URLs, or that the storage upload
-      // actually runs. This does, against the emulators.
       const extractedRows: MultiImageExtractedTransaction[] = [
         {
           date: '2026-07-02',
@@ -1137,8 +1014,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
             provide: CurrencyService,
             useValue: { getExchangeRate: () => 1, ensureRatesLoaded: () => Promise.resolve() }
           },
-          // The quota check reads Remote Config, which has no emulator; the
-          // storage upload and the rules are what this case is about.
           {
             provide: ReceiptQuotaService,
             useValue: { canAddImages: async () => true, noteImagesAdded: () => undefined }
@@ -1153,7 +1028,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(result.transactions.length).toBe(1);
       expect(result.sourceFiles?.length).toBe(1);
 
-      // What the review step lets the user leave on the row.
       const reviewed = {
         ...result.transactions[0],
         tags: ['coffee'],
@@ -1171,8 +1045,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       );
 
       expect(importHistory.successCount).toBe(1);
-      // The read-back is the landed imports document, so this is the record
-      // the history page will render.
       expect(importHistory.source).toBe('image');
       expect(importHistory.fileType).toBe('receipt_image');
       expect(importHistory.receiptsSkipped).toBeUndefined();
@@ -1194,26 +1066,14 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     "stores a row's printed location, vocabulary-checked tags and accepted rule link under the real rules",
     async () => {
-      // The three fields the review step now suggests, each proved by the
-      // stored document rather than by what the service returned: a location
-      // the receipt printed, tags checked against this account's vocabulary,
-      // and a link to the recurring rule the row was offered and the user
-      // accepted. The unit suites mock addTransaction, so none of them can
-      // tell an accepted field from one the rules reject.
       const ruleId = 'smoke-suggested-rule';
 
-      // RAG on, so GroundingHistoryService reads the recent window and the
-      // model rung of the tag ladder is reachable at all. Base currency stays
-      // USD, so no conversion sits between the receipt and the document.
       mockAuth.setMockUser(
         createMockUser(uid, {
           preferences: { ...DEFAULT_USER_PREFERENCES, ragInsightsLevel: 'standard' }
         })
       );
 
-      // The vocabulary a suggestion has to come from: one transaction this
-      // account already tagged. Dated well outside the duplicate window, and
-      // at an amount no row here shares, so it can never read as a match.
       /**
        * The day of the one transaction this account already tagged, the
        * vocabulary a suggestion has to come from: thirty days back, well outside
@@ -1238,9 +1098,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         tags: ['coffee']
       });
 
-      // The active rule the row should be offered. listAll() enumerates the
-      // collection, so seeding it with the raw SDK is all RecurringService
-      // needs — no service call, and no scheduler run behind it.
       await setDoc(doc(firestore, `users/${uid}/recurring/${ruleId}`), {
         userId: uid,
         name: 'Beans',
@@ -1255,9 +1112,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         isActive: true
       });
 
-      // The case above confirmed a row for this same merchant, which left its
-      // tags in the memory. Memory answers before the model does, so the rung
-      // under test is only reachable from an empty entry.
       await deleteDoc(doc(firestore, `users/${uid}/tagMemory/beans`));
 
       const extractedRows: MultiImageExtractedTransaction[] = [
@@ -1268,8 +1122,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           amount: 9.4,
           type: 'expense',
           currency: 'USD',
-          // The post-parse slot: the printed address is read into a location
-          // inside the provider, which is what is stubbed out here.
           location: { name: '渋谷店 1-2-3' },
           imageIndex: 0,
           confidence: 0.9,
@@ -1300,9 +1152,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
         raws.map(r => ({ ...r, suggestedCategoryId: 'other_expense', confidence: 0.9 }))
       );
-      // One tag this account uses and one the model invented. The adapter's
-      // own vocabulary check is stubbed out along with the provider, so the
-      // filter that has to drop 'invented' is the service's own.
       cloudLLMProvider.suggestTags.and.resolveTo([['coffee', 'invented']]);
       cloudLLMProvider.initializeProviders.and.resolveTo({ keyReadFailed: false });
       cloudLLMProvider.resetProviders.and.resolveTo(undefined);
@@ -1336,9 +1185,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // The rows already stored — earlier cases wrote some, and one of them
-      // wrote a 'Beans' too — so the confirm's own document can be told apart
-      // from them by id rather than by a field this case is here to check.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
@@ -1355,12 +1201,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .toHaveBeenCalled();
       expect(offered.tags).toEqual(['coffee']);
       expect(offered.recurringMatch?.name).toBe('Beans');
-      // Offered, never assumed: linking a row to a rule is a write, and the
-      // review card leaves that decision to the user.
       expect(offered.recurringId).toBeUndefined();
       expect(offered.selected).toBeTrue();
 
-      // The row as the review card hands it back once the link is accepted.
       const reviewed = {
         ...offered,
         recurringId: offered.recurringMatch!.id,
@@ -1386,8 +1229,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(stored['recurringId']).toBe(ruleId);
       expect(stored['isRecurring']).toBeTrue();
 
-      // What the confirm remembered about the merchant, read back through the
-      // rules that had to accept it: tagMemoryValid pins every key and type.
       const memory =
         (await getDoc(doc(firestore, `users/${uid}/tagMemory/beans`))).data() ?? {};
       expect(memory['tags']).toEqual(['coffee']);
@@ -1400,11 +1241,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a doubted scan date reaches the review step marked and is stored dated today',
     async () => {
-      // The single-receipt door: importFromImage routes through
-      // AIStrategyService, which has no native engine on this platform, so
-      // it lands on parseReceipt — the one producer that already reports a
-      // dateConfidence today (readFieldConfidence). Task 3, not this one,
-      // teaches a producer to zero it out on a date it had to invent.
       const parsedReceipt: ParsedReceipt = {
         merchant: 'Doubtful Diner',
         amount: 12.5,
@@ -1464,14 +1300,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // Earlier cases in this file already wrote rows of their own, so the
-      // confirm below is told apart by id rather than by count or field.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
 
-      // Real clock: mocking it here would desync the Firebase SDK's own
-      // timers, so "today" is read back against the wall clock instead.
       const testStart = Date.now();
 
       const result = await importService.importFromImage(
@@ -1502,13 +1334,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a confidently graded absurd date reaches the review step marked and is stored dated today',
     async () => {
-      // Same single-receipt door as the doubted-date case above, but graded
-      // 0.9 — clear of the verify threshold, so needsVerification would stay
-      // quiet. The plausibility window, not the confidence check, is what
-      // has to catch this one. The amount is deliberately unlike any other
-      // fixture in this file: both this row and the doubted-date row above
-      // land dated "today" against the real wall clock, and a shared amount
-      // would trip duplicate detection's same-day-same-amount match.
       const today = new Date();
       const farFutureDate = new Date(today.getFullYear() + 2, today.getMonth(), today.getDate());
       const parsedReceipt: ParsedReceipt = {
@@ -1570,14 +1395,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // Earlier cases in this file already wrote rows of their own, so the
-      // confirm below is told apart by id rather than by count or field.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
 
-      // Real clock: mocking it here would desync the Firebase SDK's own
-      // timers, so "today" is read back against the wall clock instead.
       const testStart = Date.now();
 
       const result = await importService.importFromImage(
@@ -1609,10 +1430,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'the completed record names the transactions it created',
     async () => {
-      // Only the real confirmImport path can prove this: the unit suite
-      // mocks addTransaction and can only assert what the service *passes*
-      // to it, never the id a real write returns or that the rules accept
-      // it back on the completed record.
       const extractedRows: MultiImageExtractedTransaction[] = [
         {
           date: '2026-07-03',
@@ -1680,8 +1497,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // Earlier cases in this file already wrote rows of their own, so the
-      // ids this confirm creates are told apart by set difference.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
@@ -1712,13 +1527,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a receipt dated before today waits for its own answer, and the kept date is what is stored',
     async () => {
-      // The gate case above hands over a result built by hand, answers the
-      // batch with the header's bulk Keep and never confirms. This one runs
-      // the real extraction, answers the one row on its own chip, and presses
-      // the wizard's own Import: what it adds is the per-row half of the
-      // question — the marked date button, the chip whose Keep settles a
-      // single receipt — and the document that comes out the far end still
-      // dated the day the receipt was printed, not the day it was scanned.
       stubReceiptSeams({
         merchant: 'セブン-イレブン',
         amount: 538,
@@ -1731,12 +1539,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // The wizard's own confirm ends in router.navigate, and provideRouter([])
-      // has nowhere to send it.
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-      // Earlier cases in this file already wrote rows of their own, so this
-      // confirm's document is told apart by id.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
@@ -1746,8 +1550,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       );
 
       expect(result.transactions.length).toBe(1);
-      // Read clearly, off a real day: nothing was assumed, and the merchant is
-      // what the row is called — parseReceipt reports no description of its own.
       expect(result.transactions[0].dateAssumed).toBeUndefined();
       expect(result.transactions[0].description).toBe('セブン-イレブン');
 
@@ -1785,7 +1587,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .toBe(parseDateInput('2026-08-14')!.getTime());
       expect(stored['amount']).toBe(538);
       expect(stored['currency']).toBe('JPY');
-      // The review's own bookkeeping stays on the review step.
       expect('dateReviewed' in stored).toBeFalse();
       expect('dateAssumed' in stored).toBeFalse();
       expect('fieldConfidence' in stored).toBeFalse();
@@ -1800,22 +1601,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan of a refund slip reaches the review card as income under other_income, and is written so',
     async () => {
-      // The camera's door on an iPhone with no Apple Intelligence, which
-      // hands every scan to the regex lane. On top of the shared receipt
-      // seams, the two Capacitor bridges stand in for the iPhone. The capture
-      // dialog sends any number of photos to the strategy's
-      // processMultipleImages, which is stepped over to the device reader it
-      // routes to on iOS: its routing (iOS only, unit-tested), the engine
-      // diagnostics and timing it stamps for the Import History record, and
-      // the base-currency fallback at its exit, which does nothing for a
-      // receipt that prints its currency. What the dialog then does with the
-      // answer is done here as it does it: its converter, its duplicate check
-      // against the real ledger, its router state. The photo is left out of
-      // the hand-off, as the next two cases leave it, so Import attaches
-      // nothing, and so are the engine diagnostics, so its history record
-      // names only the door. The rest is real: the minus read on the total,
-      // the type grade carried to the card, the category held to the income
-      // side, and the document the rules accept.
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
@@ -1826,8 +1611,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const [row] = rows;
       expect(row.type).toBe('income');
       expect(row.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
-      // Nothing on this lane categorizes, so the row lands on the floor of
-      // the side its type puts it on.
       expect({
         suggestedCategoryId: row.suggestedCategoryId,
         categoryConfidence: row.categoryConfidence
@@ -1841,7 +1624,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(component.stepper.selectedIndex).toBe(2);
       expect(component.extractedTransactions()[0].type).toBe('income');
 
-      // Printed in January, so the row asks about its date before Import.
       const keep = host.querySelector<HTMLButtonElement>('.extra-chip.date-check .extra-accept');
       expect(keep)
         .withContext('the date question, asked since the receipt was printed in January')
@@ -1943,9 +1725,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan of a priced line with its sign before the price reaches the review card with the price as its amount and no flag on it',
     async () => {
-      // A priced line whose sign stands before its price is money, never a
-      // date: the price is read at the tier's grade and the date printed
-      // under it is kept (ADR 0186).
       const { rows, fixture } = await reviewOnDevice(
         'Harbour Supplies\nRope 1 $10.00\nTotal: $10.00\n01/15/2026'
       );
@@ -1966,13 +1745,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan whose total sits over a regular price in parentheses reaches the review card with its amount flagged',
     async () => {
-      // The total is read past the labelled aside and graded under the bar
-      // (ADR 0186), so the card asks about the figure.
       const { rows, fixture } = await reviewOnDevice(
         'Harbour Supplies\n2026-01-15\nTotal: $120.50\n(Reg $150.00)'
       );
       expect(rows[0].amount).toBe(120.5);
-      // A reading that passed an aside asks about its type as well (ADR 0189).
       expect(rows[0].fieldConfidence).toEqual({ amount: 0.6, date: 0.9, type: 0.3 });
 
       const host = fixture.nativeElement as HTMLElement;
@@ -1980,9 +1756,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(120.5);
       expect(host.querySelector('.amount-section .verify-flag'))
         .withContext('the total was read past a labelled aside, under the bar').not.toBeNull();
-      // The grade is the parser's policy for a total read past an aside, and
-      // no model read this receipt: the flag names the scan, with no
-      // percentage.
       expect(host.querySelector('.amount-section .verify-flag')?.getAttribute('aria-label'))
         .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
 
@@ -1994,9 +1767,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan whose total sits under a coupon and a larger item reaches the review card as that total, with its amount flagged',
     async () => {
-      // The item above the coupon is the largest figure beside a currency
-      // mark; the total the coupon leaves is read, under the bar, so the card
-      // shows the total and asks about it (ADR 0188).
       const { rows, fixture } = await reviewOnDevice(
         'Harbour Supplies\n2026-01-15\nRope 1 $3.00\nCoupon -$1.00\nTotal: $2.00'
       );
@@ -2019,9 +1789,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan of cash over a round total reaches the review card as the total, with its amount flagged',
     async () => {
-      // 15 and 5 add up to the 20 handed over, and the 20 stands between
-      // them: the total printed before the cash is read, graded as cash
-      // tendered (ADR 0188).
       const { rows, fixture } = await reviewOnDevice(
         'Harbour Supplies\n2026-01-15\nTotal: $15.00\nCash $20.00\nChange $5.00'
       );
@@ -2042,9 +1809,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan whose total prints no currency mark under marked lines reaches the review card as that total, with its amount flagged',
     async () => {
-      // The item and the tax are the figures the receipt marks as money; the
-      // total they add up to is read, under the bar, so the card shows the
-      // total and asks about it (ADR 0189).
       const { rows, fixture } = await reviewOnDevice(
         'Harbour Supplies\n2026-01-15\nEggs $10.86\nTax $0.87\nTotal 11.73'
       );
@@ -2067,8 +1831,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan of a refund whose total is printed as a labelled aside reaches the review card as an expense, with its type flagged',
     async () => {
-      // Labelled parentheses mark no credit, so the slip reads as a purchase;
-      // the type is graded under the bar and the toggle asks (ADR 0189).
       const { rows, fixture } = await reviewOnDevice('REFUND\n2026-01-15\n(Total $64.79)', 'refund-aside.jpg');
       expect(rows[0].amount).toBe(64.79);
       expect(rows[0].type).toBe('expense');
@@ -2089,8 +1851,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device scan whose date wrapped onto two lines reaches the review card dated, with no flag on the amount',
     async () => {
-      // The year OCR wrapped is read with its day and month, so neither half
-      // is left in the amount hunt as money (ADR 0189).
       const { rows, fixture } = await reviewOnDevice('Harbour Supplies\n15.01.\n2026\nTotal: $12.50');
       expect(rows[0].amount).toBe(12.5);
       expect(rows[0].fieldConfidence).toEqual({ amount: 0.8, date: 0.9 });
@@ -2109,22 +1869,12 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an on-device refund and a doubted purchase reach review flagged on the toggle, and a flip files the category on the new side',
     async () => {
-      // Two photos the camera read on the device, handed over the way the
-      // capture dialog hands them: its converter, its duplicate check against
-      // the real ledger, its router state. One is a refund the regex lane
-      // read off a total printed as a negative; nothing on that lane
-      // categorizes. The other is a purchase the model named a category for
-      // over a total that printed as a credit, so its type is doubted too.
-      // The card's suite renders the flag against a stubbed parent; only here
-      // does a graded row travel the camera's own hand-off onto the card, and
-      // only here is a flip on it followed into the document it writes.
       stubReceiptSeams();
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
       );
 
-      // Dated today, so neither row asks about its date.
       const today = new Date();
       const rows = TestBed.inject(AIImportService).convertStrategyResultToCategories({
         source: 'native',
@@ -2178,8 +1928,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const toggle = (index: number) => cards()[index].querySelector<HTMLButtonElement>('.type-toggle')!;
       const card = () => fixture.debugElement.query(By.directive(TransactionPreviewTableComponent))
         .componentInstance as TransactionPreviewTableComponent;
-      // The hand-off lands a macrotask after the view, and the catalogue the
-      // card's category menu offers arrives on its own Firestore round trip.
       await until(
         fixture,
         () => TestBed.inject(CategoryService).categories().length > 0 && cards().length === 2
@@ -2194,8 +1942,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the purchase keeps the category the model named, its type doubted')
         .toEqual({ type: 'expense', category: 'food', grade: 0.3 });
 
-      // The flag sits on the toggle a reviewer answers it with, and its
-      // sentence leads the toggle's name in the reviewer's own language.
       const sentence = TestBed.inject(TranslationService).t('import.verifyType');
       for (const index of [0, 1]) {
         expect(toggle(index).querySelector('.verify-flag'))
@@ -2209,8 +1955,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext("the category the device named is the scan's, by the device's own sentence")
         .toBe(TestBed.inject(TranslationService).t('import.categoryFromDevice'));
 
-      // The purchase's category menu, over the merged catalogue the account
-      // actually holds: the defaults beside the Groceries this suite seeded.
       const menu = (index: number) =>
         (fixture.debugElement.queryAll(By.css('.transaction-card'))[index]
           .query(By.directive(CategorySuggestionComponent)).componentInstance as CategorySuggestionComponent)
@@ -2219,9 +1963,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(offeredBefore).withContext('an expense row is offered food').toContain('food');
       expect(offeredBefore).withContext('and not the income side').not.toContain('other_income');
 
-      // The reviewer answers the purchase's flag by flipping it. The food the
-      // model named cannot ride onto an income row, so it moves to the income
-      // side's catch-all, graded as an answer that resolved to nothing.
       toggle(1).click();
       fixture.detectChanges();
       const flipped = card().transactions[1];
@@ -2230,20 +1971,13 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .toEqual({ type: 'income', category: 'other_income', grade: UNRESOLVED_CATEGORY_CONFIDENCE });
       expect(toggle(1).querySelector('.verify-flag')).withContext('the flip answers the flag').toBeNull();
 
-      // And its menu follows it there, so food cannot be picked straight back
-      // onto an income row.
       const offeredAfter = menu(1);
       expect(offeredAfter.filter(c => c.type === 'expense').map(c => c.id))
         .withContext('the flipped purchase is offered no expense category')
         .toEqual([]);
       expect(offeredAfter.map(c => c.id)).withContext('the catch-all it was filed on').toContain('other_income');
 
-      // A type change re-runs the duplicate check. Import waits on it; so does
-      // this, because confirmImport() called directly would not.
       await until(fixture, () => component.rechecksInFlight() === 0);
-      // The precondition the pin below needs: without the mark on both rows,
-      // "never written" would hold on any tree. Red before the converter
-      // marked a device row.
       expect(card().transactions.map(row => row.readOnDevice))
         .withContext('both rows reach the confirm marked as read on the device, so the mark\'s absence from the documents below is the write\'s doing')
         .toEqual([true, true]);
@@ -2265,16 +1999,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         { description: 'Smoke refund slip', type: 'income', categoryId: 'other_income', graded: false }
       ]);
 
-      // Both rows had their type doubted and the reviewer flipped one of
-      // them, so the record counts two flags and one flip. The verdict that
-      // makes the flip countable is a review-step mark and never reaches a
-      // document.
       expect(landedDocs.map(d => 'typeFlaggedAs' in d.data()))
         .withContext('the reader\'s verdict is not written onto either transaction')
         .toEqual([false, false]);
-      // So is the mark that the device read both rows, which names the scan
-      // on their flags. A pin. Mutation: forward the mark through
-      // toCreateTransactionDTO and TransactionService.composeRow.
       expect(landedDocs.map(d => 'readOnDevice' in d.data()))
         .withContext('the device mark is not written onto either transaction')
         .toEqual([false, false]);
@@ -2283,8 +2010,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect({ typesFlagged: record?.typesFlagged, typesFlipped: record?.typesFlipped })
         .withContext('two flags raised, one overturned')
         .toEqual({ typesFlagged: 2, typesFlipped: 1 });
-      // The confirm reports the same counts, bucketed, and the engine as none:
-      // the capture handed over no diagnostics to time.
       expect(TestBed.inject(AnalyticsService).trackReceiptConfirm)
         .withContext('the confirm reports what the record counted')
         .toHaveBeenCalledOnceWith({ path: 'camera', engine: 'none', type_flagged: 'several', type_flipped: 'one' });
@@ -2299,13 +2024,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a hand-off row filed before the categories loaded moves to its side when the wizard\'s catalogue arrives, and says so once',
     async () => {
-      // The capture dialog converts its rows against whatever catalogue the
-      // app holds, and on a cold start that is none: an income row naming
-      // food keeps it, since nothing yet shows food is an expense category.
-      // The wizard reads the catalogue on its own round trip, which is held
-      // here until the rows have painted, so the card's suite's host is not
-      // the only place the late arrival is followed: here it travels the
-      // camera's hand-off, the wizard's own read and its own binding.
       stubReceiptSeams();
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const categoryService = TestBed.inject(CategoryService);
@@ -2313,7 +2031,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const gate = new Subject<void>();
       spyOn(categoryService, 'loadCategories').and.returnValue(gate.pipe(take(1), switchMap(() => load())));
 
-      // Dated today, so neither row asks about its date.
       const today = new Date();
       const rows = TestBed.inject(AIImportService).convertStrategyResultToCategories({
         source: 'native',
@@ -2407,18 +2124,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a refund merged into its purchase writes the net on the side it points, without the reader\'s doubt about the type',
     async () => {
-      // Two pairs of photos the camera read on the device, each a purchase
-      // the model named food for and a refund against it, both doubted on
-      // their type, handed over the way the capture dialog hands them. The
-      // reviewer folds each refund into its purchase from the refund's own
-      // merge menu. The two sat on opposite sides, so the net decides the
-      // type and the reader's doubt goes with it: the first nets to an
-      // expense that keeps its food, the second to income, where food cannot
-      // follow. The card's suite and the pure merge say what the survivor
-      // carries; only here is it followed through the wizard's re-check and
-      // confirm into the document it writes. The second pair is imported
-      // after the first is written, at figures the first's stored row cannot
-      // match as a duplicate.
       stubReceiptSeams();
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const duplicateService = TestBed.inject(DuplicateDetectionService);
@@ -2430,7 +2135,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         const before = new Set(
           (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
         );
-        // Dated today, so neither row asks about its date.
         const today = new Date();
         const rows = TestBed.inject(AIImportService).convertStrategyResultToCategories({
           source: 'native',
@@ -2511,9 +2215,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           flagged: flagged(cards()[0])
         };
 
-        // The survivor's amount changed, which is a detection input, so a
-        // re-check is in flight behind the merge. Import waits on it; so does
-        // this, because confirmImport() called directly would not.
         await until(fixture, () => component.rechecksInFlight() === 0);
         await component.confirmImport();
 
@@ -2535,8 +2236,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         return { reviewed, landed, landedIds: landedDocs.map(d => d.id) };
       };
 
-      // The merge ended each pair's doubt, so nothing is left to count: the
-      // record carries neither figure, rather than a zero for each.
       const typeCountKeys = async (landedIds: string[]) => {
         const record = await recordOf(landedIds);
         expect(record).withContext('the import wrote a record naming the row it landed').not.toBeUndefined();
@@ -2591,13 +2290,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a refund photo the cloud itemized reaches review as income, flagged on its toggle, and is written on the income catch-all',
     async () => {
-      // The wizard's own file picker, which sends receipt photos of any count
-      // through the multi-photo reader. Only the reader is stubbed: it
-      // itemized one line, a refund, with its printed total. Consolidation
-      // decides a lone line's type and grades the income it finds, and the
-      // categorizer keeps the row on that side. A pin written after the fix:
-      // without consolidation's grade the row still reaches review as
-      // income, but nothing on the card asks about it.
       stubReceiptSeams(undefined, [
         {
           date: '2026-08-21',
@@ -2612,8 +2304,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           receiptTotal: 1280
         }
       ]);
-      // Import attaches the photo picked, and the quota check reads Remote
-      // Config, which has no emulator.
       TestBed.configureTestingModule({
         providers: [
           {
@@ -2625,7 +2315,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
       const before = new Set(
         (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
@@ -2649,7 +2338,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(TestBed.inject(AnalyticsService).trackReceiptImport)
         .toHaveBeenCalledOnceWith(jasmine.objectContaining({ outcome: 'ok', path: 'wizard' }));
 
-      // The stepper is linear with no hand-off; steps 0 and 1 are complete.
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
       await until(
@@ -2661,7 +2349,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the refund\'s toggle is flagged')
         .not.toBeNull();
 
-      // Printed in August, so the row asks about its date before Import.
       const keep = host.querySelector<HTMLButtonElement>('.extra-chip.date-check .extra-accept');
       expect(keep)
         .withContext('the date question, asked since the receipt was printed in August')
@@ -2692,16 +2379,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a refund the cloud read through the camera reaches review as income, flagged, and is written on the income catch-all',
     async () => {
-      // The camera's door where the scan goes to the cloud. The capture
-      // dialog sends its photos to the strategy's processMultipleImages,
-      // which runs for real here over the stubbed reader: one refund line
-      // with its printed total. What the dialog then does with the answer is
-      // done here as it does it: its converter, its duplicate check against
-      // the real ledger, its router state. The photo is left out of the
-      // hand-off, as the on-device case above leaves it. A pin written after
-      // the fix: the strategy's own copy of the grades carried the amount and
-      // the date only, so the refund reached the card as income with nothing
-      // asking about it.
       stubReceiptSeams(undefined, [
         {
           date: '2026-08-22',
@@ -2764,7 +2441,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the refund\'s toggle is flagged')
         .not.toBeNull();
 
-      // Printed in August, so the row asks about its date before Import.
       const keep = host.querySelector<HTMLButtonElement>('.extra-chip.date-check .extra-accept');
       expect(keep)
         .withContext('the date question, asked since the receipt was printed in August')
@@ -2795,11 +2471,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a date, an amount and a description corrected on the review card are what the import writes',
     async () => {
-      // The row arrives with nothing readable where the date was and a graded
-      // amount — the state a reviewer corrects from. The card's own suite
-      // drives these three editors against a stubbed parent and can only say
-      // what the card emitted; only here do the corrections travel through the
-      // wizard's confirm into a document written under the real rules.
       stubReceiptSeams({
         merchant: 'セブン-イレブン',
         amount: 539,
@@ -2837,8 +2508,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const component = fixture.componentInstance;
       const card = fixture.debugElement.query(By.directive(TransactionPreviewTableComponent))
         .componentInstance as TransactionPreviewTableComponent;
-      // Every editor replaces the row it edits, so the object to hand the next
-      // one is read again each time.
       const row = () => card.transactions[0];
 
       expect(host.querySelector('.amount-section .verify-flag'))
@@ -2867,9 +2536,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       amount.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
 
-      // All three are detection inputs, so re-checks are in flight behind
-      // these assertions. Import waits on them; so does this, because a
-      // verdict landing mid-confirm would rewrite the rows being submitted.
       await until(fixture, () => component.rechecksInFlight() === 0);
 
       const reviewed = component.extractedTransactions()[0];
@@ -2905,20 +2571,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a corrected date is checked against the ledger again, and a verdict can be overruled',
     async () => {
-      // The re-check with a real ledger behind it. The wizard's unit suite
-      // stubs DuplicateDetectionService, so nothing there can say that a
-      // corrected date finds a document the first check's window never
-      // covered, that the badge and the panel follow the verdict onto a
-      // screen, or that an overrule survives the re-check the next correction
-      // starts. Nothing is confirmed here — the seeded row is the ledger, and
-      // it is removed again at the end.
       const seeded = await addDoc(collection(firestore, `users/${uid}/transactions`), {
         userId: uid,
         type: 'expense',
         amount: 541,
         currency: 'JPY',
-        // The rules require both. Nothing here converts, so the base figure is
-        // the printed one.
         amountInBaseCurrency: 541,
         exchangeRate: 1,
         categoryId: 'other_expense',
@@ -2941,9 +2598,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       const importService = TestBed.inject(AIImportService);
-      // The real service, watched rather than replaced: its call count is how
-      // the waits below know a re-check ran at all — including the last one,
-      // whose answer is "no longer a duplicate" and changes nothing on screen.
       const checkDuplicates = spyOn(
         TestBed.inject(DuplicateDetectionService), 'checkDuplicates'
       ).and.callThrough();
@@ -2969,8 +2623,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .componentInstance as TransactionPreviewTableComponent;
       const row = () => card.transactions[0];
 
-      // Assumed onto today, the row was checked against a window the seeded
-      // document sits weeks outside of.
       expect(component.duplicateInfos().length).toBe(0);
       expect(host.querySelector('.duplicate-badge')).toBeNull();
 
@@ -3003,8 +2655,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         () => checkDuplicates.calls.count() > checksBefore && component.rechecksInFlight() === 0
       );
 
-      // Nothing in the ledger is dated that day at that figure, so the row the
-      // reviewer cleared is not put back under the badge by their own edit.
       expect(row().amount).toBe(542);
       expect(component.duplicateInfos().length).toBe(0);
       expect(host.querySelector('.duplicate-badge')).toBeNull();
@@ -3022,22 +2672,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a tag added and a location edited on the review card are what the import writes, and the tag is remembered',
     async () => {
-      // The card's own suite drives these two controls against a stubbed
-      // parent and can only say what the card emitted. This is the rest of
-      // the path: the wizard's `[tagVocabulary]` binding, which only this
-      // case pins — the card's suite sets that input by hand and the wizard's
-      // own spec blanks its template — reaching the field the reviewer types
-      // into, and the tag and the corrected place travelling through the
-      // wizard's own confirm into a document written under the real rules,
-      // and into the memory the next import answers from.
-      //
-      // Nothing is extracted here: the payload is built exactly as the
-      // capture dialog hands one over.
       stubReceiptSeams();
 
-      // The vocabulary offered is what this account already files by, and
-      // only a RAG level above 'off' lets the grounding read the window it
-      // comes from.
       mockAuth.setMockUser(
         createMockUser(uid, {
           preferences: { ...DEFAULT_USER_PREFERENCES, ragInsightsLevel: 'standard' }
@@ -3045,8 +2681,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       );
 
       const localeFormat = TestBed.inject(LocaleFormatService);
-      // The wizard's own confirm ends in router.navigate, and provideRouter([])
-      // has nowhere to send it.
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
       const before = new Set(
@@ -3067,8 +2701,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
             description: 'セブン-イレブン',
             amount: 542,
             currency: 'JPY',
-            // Today and read clearly, so no date answer is owed and the gate
-            // the earlier case covers is out of this one's way.
             date: new Date(),
             type: 'expense',
             suggestedCategoryId: 'other_expense',
@@ -3093,8 +2725,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .componentInstance as TransactionPreviewTableComponent;
       expect(component.stepper.selectedIndex).toBe(2);
 
-      // The vocabulary read is not awaited by the wizard — the field takes a
-      // hand-typed tag before it answers — so the list fills a moment later.
       await until(fixture, () => component.tagVocabulary().length > 0);
       const list = host.querySelector<HTMLDataListElement>('datalist')!;
       expect(Array.from(list.options).map(option => option.value))
@@ -3151,12 +2781,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(stored['amount']).toBe(542);
       expect(stored['tags']).toEqual(['lunch']);
       expect(stored['location']).toEqual({ name: 'Seven-Eleven Dogenzaka', country: 'KR' });
-      // The concluded-country mark is review bookkeeping and the picked
-      // country replaced it; the document carries the answer, not the working.
       expect('receiptCountry' in stored).toBeFalse();
 
-      // What the confirm remembered about the merchant, read back through the
-      // rules that had to accept it (tagMemoryValid).
       const memory = await getDocs(collection(firestore, `users/${uid}/tagMemory`));
       const remembered = memory.docs
         .map(d => d.data())
@@ -3173,21 +2799,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a row added by hand holds Continue until it is filled in, and is written once it is',
     async () => {
-      // The unfilled-row gate's whole user-visible surface, which only this
-      // suite can reach: the wizard's unit spec overrides the template with a
-      // bare div, so `.rows-hint`, `.rows-card` and the two [disabled]
-      // expressions are pinned by nothing else. Confirm is reachable with the
-      // row still empty because a camera handoff runs the stepper non-linear —
-      // which is why Import carries a guard of its own rather than leaning on
-      // the review step being incomplete.
-      //
-      // The photo is what tells the two rows apart at the write: the plan
-      // attaches it to the row that came from it, and a hand-added row has no
-      // imageMetadata for the planner to match.
       stubReceiptSeams();
       TestBed.configureTestingModule({
         providers: [
-          // The quota check reads Remote Config, which has no emulator.
           {
             provide: ReceiptQuotaService,
             useValue: { canAddImages: async () => true, noteImagesAdded: () => undefined }
@@ -3266,9 +2880,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(host.querySelector('.rows-hint')).not.toBeNull();
       expect(continueButton().getAttribute('aria-disabled')).toBe('true');
 
-      // disabledInteractive keeps the button clickable at aria-disabled, so
-      // the press below reaches onReviewContinue rather than being eaten —
-      // and lands on the row that is still holding it (#430).
       (document.activeElement as HTMLElement).blur();
       continueButton().click();
       fixture.detectChanges();
@@ -3279,13 +2890,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the amount is the field the row is missing')
         .toBe(revealedAmount);
 
-      // Escape rather than leaving 0 in the field: a blur on an unreadable
-      // amount holds the editor open (commitAmount's own refusal), which
-      // would otherwise survive the trip to Confirm and back below.
       revealedAmount.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
 
-      // The stepper header reaches Confirm from here with the row still empty.
       component.stepper.selectedIndex = 3;
       fixture.detectChanges();
       expect(
@@ -3296,9 +2903,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
 
-      // The trip to Confirm took focus off the field, and a departing editor
-      // commits what is in it — nothing — so the row is back to its
-      // placeholder and the reviewer opens it again to type.
       expect(cards()[1].querySelector('.inline-input'))
         .withContext('the editor closed behind the reviewer')
         .toBeNull();
@@ -3317,9 +2921,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       amount.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
 
-      // Both are detection inputs, so a re-check is in flight behind them.
-      // Import waits on it; so does this, because a verdict landing
-      // mid-confirm would rewrite the rows being submitted.
       await until(fixture, () => component.rechecksInFlight() === 0);
 
       expect(component.unfilledRows()).toBe(0);
@@ -3341,8 +2942,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const added = landed.find(d => d['amount'] === 544)!;
       const scanned = landed.find(d => d['amount'] === 543)!;
       expect(added['description']).toBe('Bottled water');
-      // It takes the day and the currency of the row it follows, which is the
-      // scan's — the account's base is USD.
       expect(added['currency']).toBe('JPY');
       expect(dayKey((added['date'] as Timestamp).toDate())).toBe(dayKey(scannedOn));
       expect('receiptUrl' in added).withContext('no photo of a row nobody scanned').toBeFalse();
@@ -3362,12 +2961,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'the stepper header cannot leave Confirm while the import writes, and the wizard returns to Review when a row fails',
     async () => {
-      // The seal, against the real Material stepper. The wizard's unit spec
-      // blanks the template, so it can only prove the order the unlock and
-      // the move back happen in — no header exists there to refuse a press.
-      // Both ways in are pressed here, because they are not the same code
-      // path: a click calls the step's own select, while Enter selects the
-      // key manager's active item.
       stubReceiptSeams();
 
       const importResult: ImportResult = {
@@ -3412,9 +3005,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       component.stepper.selectedIndex = 3;
       fixture.detectChanges();
 
-      // Held open by hand, so the whole seal can be pressed on while the
-      // write is genuinely in flight. Nothing is written: the case is about
-      // what the wizard does with the record it gets back.
       let settle!: (record: ImportHistory) => void;
       const pending = new Promise<ImportHistory>(resolve => { settle = resolve; });
       spyOn(TestBed.inject(AIImportService), 'confirmImport').and.returnValue(pending);
@@ -3427,8 +3017,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('every step is sealed, not just the one behind')
         .toBeTrue();
 
-      // The seal is visible, not just enforced: every step header carries a
-      // named lock icon while the write is in flight.
       expect(lockIcons().every(icon => icon !== null))
         .withContext('every header shows the lock while the import writes')
         .toBeTrue();
@@ -3442,10 +3030,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the header refuses the move onto a sealed step')
         .toBe(3);
 
-      // The keyboard is a second path, not the same one: the CDK selects the
-      // key manager's *active* item on Enter and reads `event.keyCode`, and a
-      // refused click never moves that item — so a bare Enter here would
-      // re-select the step already showing and pass with the seal gone.
       headers()[3].focus();
       headers()[3].dispatchEvent(new KeyboardEvent('keydown', { keyCode: 37, bubbles: true }));
       fixture.detectChanges();
@@ -3459,8 +3043,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('Enter on Review, the active item once the arrow moved it, is refused too: a bare Enter would re-select the step showing and pass with the seal gone')
         .toBe(3);
 
-      // The one row submitted, refused: the record the confirm hands back on
-      // a partial write, in the shape the wizard reads it in.
       settle({
         id: 'sealed-partial',
         userId: uid,
@@ -3480,9 +3062,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         duplicatesSkipped: 0
       });
 
-      // The move back is deferred past the unlock's own render, because the
-      // stepper would refuse it in the same task — which is exactly what the
-      // presses above just demonstrated.
       await until(fixture, () => component.stepper.selectedIndex === 2);
 
       expect(component.isImporting()).toBeFalse();
@@ -3507,10 +3086,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a row the rules refuse twice comes back deselected with its reason rendered',
     async () => {
-      // The same handoff shape as the sealed-step case above, and the same
-      // stubbed confirmImport: what is under test is what the wizard and the
-      // real card do with the record they get back on a second refusal, not
-      // the write itself.
       stubReceiptSeams();
 
       const importResult: ImportResult = {
@@ -3565,9 +3140,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         totalIncome: 0,
         totalExpenses: 0,
         status: 'partial',
-        // A rules denial, the way a security-rules refusal actually reaches
-        // this app: a stable code, kept apart from the message, which is
-        // prose the card could not put on screen as-is.
         errors: [{
           transactionId: rowId,
           code: 'permission-denied', message: 'Missing or insufficient permissions.',
@@ -3581,15 +3153,12 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.confirmImport();
       await until(fixture, () => component.stepper.selectedIndex === 2);
 
-      // Re-offered once, still ticked, and now says why — Karma loads no
-      // catalog, so the reason's own reading is the bare key on both sides.
       expect(component.extractedTransactions()[0].selected).toBeTrue();
       expect(component.extractedTransactions()[0].importAttempts).toBe(1);
       let reason = host.querySelector('.import-failure-reason span');
       expect(reason).withContext('a failed row explains itself on the card').not.toBeNull();
       expect(reason?.textContent?.trim()).toBe(translation.t('import.rowFailedConnection'));
 
-      // Ticked again by the wizard's own re-offer, refused a second time.
       component.stepper.selectedIndex = 3;
       fixture.detectChanges();
       confirmSpy.and.resolveTo(refusal());
@@ -3603,8 +3172,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       reason = host.querySelector('.import-failure-reason span');
       expect(reason).withContext('still explains itself once deselected').not.toBeNull();
       expect(reason?.textContent?.trim()).toBe(translation.t('import.rowFailedConnection'));
-      // Deselected, so the checkbox on the card reads unchecked too — the
-      // reason line is not the only surface that must agree with the model.
       const checkbox = host.querySelector('.transaction-card input[type="checkbox"]') as HTMLInputElement;
       expect(checkbox.checked)
         .withContext('the card\'s checkbox agrees with the deselected row, not only its reason line')
@@ -3620,19 +3187,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a backup row without a readable date reaches the review step marked, and a dated one keeps its day',
     async () => {
-      // The JSON door through the wizard, with the real checkDuplicates
-      // behind it. The service's own suite reads the rows it returns; this is
-      // the review step those rows land on — the question chip on the row the
-      // backup dated nothing, and no chip on the row it dated, which is the
-      // half a silent `.seconds` read used to get wrong in the other
-      // direction.
-      //
-      // The picker takes a backup now, but this case still hands the file
-      // straight to onFilesSelected: whether the dropzone itself accepts a
-      // .json is that component's own spec's concern, not this one's.
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       const localeFormat = TestBed.inject(LocaleFormatService);
@@ -3647,8 +3203,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       const component = fixture.componentInstance;
 
-      // 2024-08-14 in UTC. Asserted through dayKey against the same instant,
-      // so the case does not depend on the runner's zone.
       const printedSeconds = 1723593600;
       const printed = new Date(printedSeconds * 1000);
       component.onFilesSelected([
@@ -3666,9 +3220,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
-      // The stepper is linear with no handoff and nothing has moved it, and
-      // Material renders every unselected step inert. Steps 0 and 1 are
-      // complete by now — files were selected, rows exist.
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
       expect(component.stepper.selectedIndex).toBe(2);
@@ -3679,10 +3230,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(rows[0].description).toBe('Rent');
       expect(rows[1].description).toBe('Deposit');
 
-      // Neither row names a categoryId, so both are the defaulted category —
-      // graded the way every other door grades a default, which is what puts
-      // the low-confidence dot on the chip instead of the shine a backup's
-      // own category earns.
       expect(cards[0].querySelector('.confidence-dot.low-confidence'))
         .withContext('Rent carries no categoryId')
         .not.toBeNull();
@@ -3702,20 +3249,14 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(dayKey(rows[1].date)).toBe(dayKey(new Date()));
       const chip = cards[1].querySelector('.extra-chip.date-check');
       expect(chip).withContext('the row dated nothing is asked about').not.toBeNull();
-      // The assumed wording, which is what tells this chip from the one a
-      // receipt dated on another day carries.
       expect(chip!.querySelector('.extra-text')?.textContent?.trim())
         .toBe(translation.t('import.dateAssumedKeep'));
-      // Its Change opens the same touch dialog the date button does, and
-      // says so before the press.
       expect(chip!.querySelector('.extra-change')?.getAttribute('aria-haspopup'))
         .withContext('the question\'s Change announces its dialog')
         .toBe('dialog');
       expect(cards[1].querySelector('.date-chip')?.textContent)
         .toContain(localeFormat.formatDate(new Date()));
 
-      // Asked, never gated: the date question holds Continue for receipt rows
-      // only, and a backup's rows are not receipts.
       expect(component.unansweredDates()).toBe(0);
       expect(host.querySelector('.dates-hint')).toBeNull();
       expect(
@@ -3736,16 +3277,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a backup row naming a category the account lacks reaches review on its catch-all, and a stamped rate is the one written',
     async () => {
-      // The JSON door against the catalog the wizard itself loads and the
-      // write the rules accept. The service's suite stubs the catalog and
-      // mocks addTransaction, so only this case can say the category check
-      // reads the real signal and the snapshot built from the file's rate
-      // reaches the document. The stubbed CurrencyService answers 1 for every
-      // pair: a row converted at today's rate would store 1 and 2000, so the
-      // file's rate is the only way 0.0075 lands.
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -3761,9 +3294,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       const component = fixture.componentInstance;
 
-      // The wizard subscribes to the catalog when it is created; a file read
-      // before the first snapshot lands is graded against an empty list,
-      // which is the unit suite's own case.
       await until(fixture, () => categoryService.categories().length > 0);
 
       component.onFilesSelected([
@@ -3823,18 +3353,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a split part is written as its own transaction with its own copy of the photo',
     async () => {
-      // The card's suite proves the split emits two rows, and the planner's
-      // that a part is keyed apart from its original's receipt group. What
-      // neither can reach is the upload: one File in sourceFiles landing on
-      // the storage emulator twice, under two transaction ids, so each half
-      // carries a receiptUrl of its own rather than the part borrowing the
-      // original's. The re-check the split fires is real here too, against
-      // a ledger the cases above left holding this merchant on this day at
-      // other figures.
       stubReceiptSeams();
       TestBed.configureTestingModule({
         providers: [
-          // The quota check reads Remote Config, which has no emulator.
           {
             provide: ReceiptQuotaService,
             useValue: { canAddImages: async () => true, noteImagesAdded: () => undefined }
@@ -3871,8 +3392,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
             categoryConfidence: 0.9,
             isDuplicate: false,
             selected: true,
-            // The item list the reader writes into the note: about the whole
-            // receipt, so the original keeps it and the part must not.
             notes: 'おにぎり, お茶',
             imageMetadata: {
               imageIndex: 0,
@@ -3910,22 +3429,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       fixture.detectChanges();
 
       expect(cards().length).toBe(2);
-      // The part's editor is focused by an afterNextRender hook, and in this
-      // zone-run suite those hooks run in the zone's own tick, not inside
-      // detectChanges(): addRow's lands within the same call because nothing
-      // is pending when the zone settles, but the split's emission starts a
-      // re-check whose promise chain holds the zone unstable until this task
-      // yields once.
       await new Promise(resolve => setTimeout(resolve, 0));
       fixture.detectChanges();
       expect(document.activeElement)
         .withContext('the part opens straight into its own description editor')
         .toBe(cards()[1].querySelector('.description-input'));
-      // Nothing here loads a catalog — init() runs only under the app's
-      // initializer, and the Karma target serves public/, not src/assets —
-      // so the translate pipe echoes keys and a badge's text says nothing
-      // about the receipt or its photos. What the badge binds is read
-      // instead: the receipt id and receiptPhotos, per row.
       const card = fixture.debugElement.query(By.directive(TransactionPreviewTableComponent))
         .componentInstance as TransactionPreviewTableComponent;
       expect(cards().map(c => c.querySelector('.receipt-badge') !== null)).toEqual([true, true]);
@@ -3936,16 +3444,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the part is born filled, so nothing holds Continue')
         .toBeNull();
 
-      // Enter with the original's description left standing: the editor
-      // closes and the row keeps what it was born with.
       cards()[1].querySelector<HTMLInputElement>('.description-input')!
         .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
       expect(cards()[1].querySelector('.description-input')).toBeNull();
 
-      // Both halves are detection inputs the split just changed — one a new
-      // amount, the other a new row — so a re-check is in flight behind
-      // them, and Import waits on it.
       await until(fixture, () => component.rechecksInFlight() === 0);
       expect(component.extractedTransactions().map(t => t.isDuplicate))
         .withContext('the re-check flagged neither half')
@@ -3969,8 +3472,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         expect((stored['receiptUrls'] as string[]).length).withContext(name).toBe(1);
         expect(stored['receiptCount']).withContext(name).toBe(1);
       }
-      // The object is keyed per transaction id (storage.service.ts,
-      // receiptPath), so one File became two objects, not one URL shared.
       expect(part['receiptUrl']).not.toBe(kept['receiptUrl']);
       expect(part['description']).toBe('セブン-イレブン');
       expect(part['currency']).toBe('JPY');
@@ -3989,17 +3490,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a merged row keeps both receipts\' photos and is checked again before it is written',
     async () => {
-      // The card's suite proves the merge emits one row wearing the union
-      // badge, and the wizard's spec, over a mocked detector, that the gone
-      // row's verdict is pruned. Only here does the real checkDuplicates run
-      // behind the merge — a Firestore round trip over the survivor alone,
-      // not a resolved stub — and only here can the union in
-      // mergedFromImages be followed through planReceiptAttachments into
-      // two objects on the storage emulator under one transaction id.
       stubReceiptSeams();
       TestBed.configureTestingModule({
         providers: [
-          // The quota check reads Remote Config, which has no emulator.
           {
             provide: ReceiptQuotaService,
             useValue: { canAddImages: async () => true, noteImagesAdded: () => undefined }
@@ -4024,9 +3517,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         fileSize: seven.size + lawson.size,
         confidence: 0.9,
         warnings: [],
-        // The capture dialog hands over the verdict checkDuplicates gave
-        // every row, clean rows included — which is what the merge has to
-        // prune for the row it removes.
         duplicates: [
           { transactionId: 'r1', isDuplicate: false, matchType: 'none', confidence: 0 },
           { transactionId: 'r2', isDuplicate: false, matchType: 'none', confidence: 0 }
@@ -4094,9 +3584,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const checkDuplicates = spyOn(TestBed.inject(DuplicateDetectionService), 'checkDuplicates')
         .and.callThrough();
 
-      // The item's label echoes its key here, for the reason the split case
-      // gives, so the row it names is proven by the count on offer and by
-      // the id that survives the click.
       cards()[1].querySelector<HTMLButtonElement>('.merge-trigger')!.click();
       fixture.detectChanges();
       const items = Array.from(
@@ -4118,8 +3605,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(survivor.imageMetadata?.mergedFromImages).toEqual([0, 1]);
       expect(card.receiptPhotos(survivor)).withContext('the badge names both photos').toBe('1–2');
 
-      // The survivor's amount changed, which is a detection input, so a
-      // re-check is in flight behind the merge; Import waits on it.
       await until(fixture, () => component.rechecksInFlight() === 0);
 
       expect(checkDuplicates).toHaveBeenCalledTimes(1);
@@ -4157,20 +3642,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an edited row asks before it leaves, is never written once it has, and leaves no verdict behind',
     async () => {
-      // The card's own suite proves removeRow takes the row off the card
-      // and moves focus to its neighbour, and asks first over a spied
-      // dialog; the wizard's spec, over a mocked detector, that a gone row's
-      // verdict is pruned. Only here does the real confirm dialog stand
-      // between the edited row and its removal, and a real re-check run for
-      // the edit first, so there is a genuine verdict to prune rather than
-      // one asserted into place; and only here does confirmImport follow the
-      // removal all the way to storage: the row's photo, still sitting in
-      // sourceFiles under the batch's own imageIndex, must never reach the
-      // emulator.
       stubReceiptSeams();
       TestBed.configureTestingModule({
         providers: [
-          // The quota check reads Remote Config, which has no emulator.
           {
             provide: ReceiptQuotaService,
             useValue: { canAddImages: async () => true, noteImagesAdded: () => undefined }
@@ -4196,9 +3670,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         fileSize: seven.size + lawson.size,
         confidence: 0.9,
         warnings: [],
-        // Empty, unlike the merge case's: the entry this test asserts on
-        // has to come from the edit's own re-check, not ride in already
-        // hydrated from the capture dialog's payload.
         duplicates: [],
         sourceFiles: [seven, lawson],
         transactions: [
@@ -4266,16 +3737,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       amount.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       fixture.detectChanges();
 
-      // The amount just changed, a detection input, so a real re-check is
-      // in flight behind it — a Firestore round trip, not a resolved stub.
       await until(fixture, () => component.rechecksInFlight() === 0);
       expect(component.duplicateChecks().some(c => c.transactionId === secondId))
         .withContext('the edit earned the row a genuine verdict to prune')
         .toBeTrue();
 
-      // The edit is the reviewer's own work, so Remove asks first. The real
-      // dialog renders in the CDK overlay, outside the fixture, and nothing
-      // here loads a catalog, so its buttons read as the keys they were given.
       const dialogButton = (label: string) =>
         Array.from(document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button'))
           .find(b => b.textContent?.trim() === label);
@@ -4294,9 +3760,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       dialogButton('common.remove')!.click();
       await until(fixture, () => cards().length === 1 && !document.querySelector('app-confirm-dialog'));
 
-      // Focus after a removal is set by the same afterNextRender hook, and
-      // in this zone-run suite it runs in the zone's own tick, not inside
-      // detectChanges() — case 5's own reason, above.
       await new Promise(resolve => setTimeout(resolve, 0));
       fixture.detectChanges();
       expect(document.activeElement)
@@ -4332,26 +3795,12 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'the confirm step\'s bar and line are the service\'s own, and they move once per row written',
     async () => {
-      // Read while the write is running, which is the only time either one
-      // says anything. The wizard's unit suite renders a bare div over a
-      // service whose two signals are stubs, so nothing there can say the
-      // confirm step binds the real ones, and the service's own suite has no
-      // template to bind them to. The readings are taken from inside the
-      // loop: the row is set before the Firestore write is awaited, so the
-      // macrotask scheduled at that moment runs while the write is in flight.
-      //
-      // The backup door, because it writes a known number of rows and
-      // uploads nothing between them: the row loop is the only thing that
-      // can move either figure.
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       const translation = TestBed.inject(TranslationService);
       const service = TestBed.inject(AIImportService);
-      // The wizard's own confirm ends in router.navigate, and provideRouter([])
-      // has nowhere to send it.
       const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
       const before = new Set(
@@ -4379,8 +3828,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
-      // Both rows are priced and selected and neither is a receipt, so the
-      // review step is complete and the linear stepper takes Confirm.
       component.stepper.selectedIndex = 3;
       fixture.detectChanges();
       expect(component.stepper.selectedIndex).toBe(3);
@@ -4390,8 +3837,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const readings: (string | boolean | null | undefined)[][] = [];
 
       const progressSpy = spyOn(service.processingProgress, 'set').and.callThrough();
-      // Captured before the spy stands in for it: the fake has to write the
-      // signal it replaced, or the template it feeds would render nothing.
       /**
        * The signal's own set, taken before the spy stands in for it: the fake
        * writes through it, or the template it feeds would render nothing.
@@ -4424,22 +3869,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const landed = after.docs.filter(d => !before.has(d.id)).map(d => d.data());
       expect(landed.map(d => d['amount'] as number).sort((a, b) => a - b)).toEqual([554, 555]);
 
-      // Every row saved, so the wizard leaves for the list and replaces the
-      // review in history: Back from the list must not land on a Confirm
-      // whose Import would write both rows a second time.
       expect(navigate).toHaveBeenCalledOnceWith(
         ['/transactions'],
         jasmine.objectContaining({ replaceUrl: true, queryParams: { showAll: 'true' } })
       );
 
-      // Material binds aria-valuenow to value in determinate mode, so the
-      // attribute is the bar's own figure rather than a class the test picked.
-      //
-      // Karma loads no catalog, so the line's second reading is the bare key
-      // on both sides of the comparison: what this pins is which key the
-      // confirm step renders and that the line is on screen while the write
-      // runs, never the interpolated sentence. The placeholders inside it are
-      // translation-keys.spec.ts's to guard.
       expect(readings)
         .withContext('a step already passed does not un-complete while the rows are written')
         .toEqual([
@@ -4466,15 +3900,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a partial write\'s record names the failed row by its id, and the wizard re-offers exactly that row',
     async () => {
-      // The refusal comes from the write itself here — the service's suite
-      // mocks addTransaction and the wizard's mocks the service — and the
-      // two lists are deliberately out of step: the deselected row above the
-      // failing one means it is third on the card and second in what was
-      // submitted, so a record read back by position would re-offer the
-      // wrong row. The record names it by id instead.
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -4512,17 +3939,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const rows = component.extractedTransactions();
       const second = rows[1];
       const zeroRow = rows[2];
-      // The write filters on the row's own flag, which is what puts the
-      // failing row at a different position in each list.
       component.onTransactionsUpdated(
         rows.map(r => (r.id === second.id ? { ...r, selected: false } : r))
       );
       fixture.detectChanges();
 
-      // Called from the review step, not from Confirm: the unpriced row holds
-      // unfilledRows, so the linear stepper refuses index 3 and the Import
-      // button is disabled. What is under test is the write's own refusal,
-      // which the guard exists to keep a reviewer away from.
       await component.confirmImport();
 
       const after = await getDocs(collection(firestore, `users/${uid}/transactions`));
@@ -4535,9 +3956,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(component.extractedTransactions().map(t => [t.id, t.selected]))
         .withContext('the refused row is back and ticked; the deselected one never left and is still unticked')
         .toEqual([[second.id, false], [zeroRow.id, true]]);
-      // The failed and succeeded rows' checks leave with them; the
-      // deselected row was never touched, so its own verdict — a fresh row,
-      // no match — stands as it was.
       expect(component.duplicateChecks())
         .withContext('the failed and saved rows\' checks left with them; the deselected row\'s own verdict stands')
         .toEqual([
@@ -4555,15 +3973,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect('row' in errors![0])
         .withContext('a failed row is named by its id; no position is recorded')
         .toBeFalse();
-      // Refused before any write reaches Firestore; were that guard ever to
-      // go, the rules would refuse it and the message would be a denial.
       expect(errors?.[0].message)
         .withContext('the service\'s own refusal, before any write: without that guard the rules would refuse the row and the message would be a denial')
         .toBe(INVALID_AMOUNT_ERROR);
-      // The two rows the write took, and neither the deselected one nor the
-      // refused one. The file names no currency, so every row is the
-      // account's base — and reading the field back at all is the proof the
-      // deployed rules accept it.
       expect(record?.['totalsByCurrency'])
         .withContext('what landed, per currency')
         .toEqual([{ currency: 'USD', income: 0, expenses: 1114 }]);
@@ -4577,11 +3989,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an import the rules refuse before its record opens says nothing was written',
     async () => {
-      // The refusal is the emulator's own. importCreateValid takes only the
-      // four sources it lists, so a record opened under any other is turned
-      // away by the first write confirmImport makes, before a single row is
-      // attempted. The unit suite can only reject a mock; this is the code
-      // the wizard will read off the cause.
       stubReceiptSeams();
 
       const importService = TestBed.inject(AIImportService);
@@ -4612,8 +4019,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .confirmImport([row], 'not-started.csv', 1, 'xml' as ImportSource, 'generic_csv')
         .then(() => undefined, (error: Error) => error);
 
-      // The rejection is the positive proof the two reads below lean on: an
-      // empty result would also hold if the call had never reached Firestore.
       expect(rejection?.message).toBe(IMPORT_NOT_STARTED);
       expect(errorCode(rejection?.cause))
         .withContext('the emulator\'s refusal, which the two empty reads below lean on: they would hold too had the call never reached Firestore')
@@ -4635,10 +4040,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'an import whose completion the rules refuse reads in the catalog, lands once, and leaves for its record',
     async () => {
-      // The rows are written for real; what is refused is the completion
-      // that closes the record, the one step a unit suite can only mock.
-      // failImport stays real under the real rules, so the record the
-      // wizard sends the reader to is the one the refusal left.
       stubReceiptSeams();
       history.replaceState({}, '');
 
@@ -4688,9 +4089,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           .toBeFalse();
 
         importButton().click();
-        // The press seals the wizard in the same task it is made in, and the
-        // seal lifts only when the confirm has run to its end, whichever way
-        // it ended: the reads below mean nothing before that.
         expect(component.isImporting())
           .withContext('sealed in the press\'s own task, and lifted only once the confirm has run to its end, which the reads below wait for')
           .toBeTrue();
@@ -4709,14 +4107,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         expect(errors?.length).toBe(1);
         expect(errors?.[0].code).toBe('permission-denied');
 
-        // Karma loads no catalog, so the notice is the bare key on both
-        // sides: what this pins is which key the refusal is read through,
-        // never the sentence the catalogs carry.
         const notice = (): string => document.querySelector('.snackbar-error')?.textContent ?? '';
         const wanted = translation.t('import.wholeFailedConnection');
         expect(wanted).withContext('an empty key would match any notice').not.toBe('');
-        // The last notice read, since the snackbar is gone after its five
-        // seconds and a failure should name what was on screen instead.
         /**
          * The last notice read, kept once the snackbar has gone after its five
          * seconds, so a failure names what was on screen.
@@ -4734,13 +4127,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           ['/import/history'],
           jasmine.objectContaining({ replaceUrl: true })
         );
-        // The rows the write took are gone from Confirm, so Import has
-        // nothing to press on a second time.
         expect(component.selectedCount()).toBe(0);
         expect(importButton().disabled).toBeTrue();
       } finally {
-        // The case's own rows, found again rather than remembered, so a
-        // failure half-way through still leaves the ledger as it was.
         TestBed.inject(MatSnackBar).dismiss();
         const [transactions, imports] = await Promise.all([
           getDocs(collection(firestore, `users/${uid}/transactions`)),
@@ -4764,10 +4153,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a scanned fraction is whole on the card and in the ledger',
     async () => {
-      // A reader that reports fractional yen. The rounding happens where the
-      // review row is built, so the card shows the figure the ledger will
-      // hold — including the split trigger, which is offered on the rounded
-      // amount rather than on the reading behind it.
       stubReceiptSeams({
         merchant: 'セブン-イレブン',
         amount: 559.4,
@@ -4805,9 +4190,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const card = host.querySelector<HTMLElement>('.transaction-card')!;
       expect(component.extractedTransactions()[0].amount).toBe(559);
       const amountText = card.querySelector('.amount-text')?.textContent ?? '';
-      // The model figure above is the discriminator: JPY formats with no
-      // decimals, so the card would read ¥559 over an unrounded 559.4 too —
-      // the currency's own formatting never exposes a sub-unit reading.
       expect(amountText)
         .withContext('on the card; the row\'s 559 above is what tells it apart, since JPY formats an unrounded 559.4 as 559 too')
         .toContain('559');
@@ -4815,8 +4197,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the rounded figure clears the two-minor-unit floor')
         .not.toBeNull();
 
-      // The receipt was printed on another day, and the row answers for
-      // itself before Import is released.
       card.querySelector<HTMLButtonElement>('.extra-chip.date-check .extra-accept')!.click();
       fixture.detectChanges();
 
@@ -4846,7 +4226,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     async () => {
       stubReceiptSeams();
 
-      // No hand-off here, and the wizard reads whatever state stands.
       history.replaceState({}, '');
 
       const translation = TestBed.inject(TranslationService);
@@ -4857,17 +4236,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       const host = fixture.nativeElement as HTMLElement;
 
-      // Every mat-step body is eager — none uses matStepContent — so the
-      // processing card is in the DOM without navigating to it, and the two
-      // signals the real service would write are written here directly
-      // instead of running a door to reach one step of it.
       service.processingStep.set({ name: 'categorizing' });
       service.isProcessing.set(true);
       fixture.detectChanges();
 
-      // Karma loads no catalog, so the line is the bare key on both sides of
-      // the comparison: what this pins is which key the step renders and that
-      // it is on screen, never the sentence the catalogs carry.
       expect(host.querySelector('.processing-status')?.textContent?.trim())
         .toBe(translation.t('import.categorizingTransactions'));
 
@@ -4878,12 +4250,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     30000
   );
 
-  // The web share path as the share-target worker leaves it: rows in the
-  // real IndexedDB stash, stamped for this account, and the wizard opened at
-  // the URL the worker redirects to. Karma is not a native platform, so the
-  // real ShareIntakeService drains the real stash into the real zone. The
-  // stash hands its rows back in id order, and the banner's sentences follow
-  // it.
   const stashShares = async (
     ...rows: { id: string; name: string; type: string; blob: Blob }[]
   ): Promise<void> => {
@@ -4907,11 +4273,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       row => row.textContent?.trim() ?? ''
     );
 
-  // Steps until `rowCount` rows show and the share flags are off the URL.
-  // Both halves are needed: the sign-in effect's count() runs before the
-  // wizard's consume(), sees the seeded rows and navigates to ?source=share
-  // again, and the listening wizard strips that too and drains nothing. A
-  // wait on the URL alone would end at the first strip.
   /**
    * Steps until `rowCount` rows show and the share flags are off the URL. Both
    * are waited on: the sign-in effect's count runs before the wizard's consume,
@@ -4933,15 +4294,13 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     }
   };
 
-  // Three shares, one of each kind: a photo the gate lets through, an empty
-  // PDF and a backup it refuses. Then the wizard, opened on them.
   const openOnShares = async () => {
     stubReceiptSeams();
     history.replaceState({}, '');
 
     TestBed.inject(Router).resetConfig([{ path: 'import/file', component: ImportWizardComponent }]);
     const stash = TestBed.inject(ShareStashStore);
-    await stash.clearAll(); // opens the stash at v2
+    await stash.clearAll();
     await stashShares(
       {
         id: 'share-smoke-1',
@@ -4971,26 +4330,18 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'puts a stashed share on the dropzone and in the selection, and names the ones the gate refused',
     async () => {
-      // A pin written after the fix: with the zone left out, the drain only
-      // calling `this.onFilesSelected(accepted)`, no row reaches the zone and
-      // the share never settles.
       const { stash, consumeAll, harness, wizard } = await openOnShares();
       const translation = TestBed.inject(TranslationService);
       const host = harness.fixture.nativeElement as HTMLElement;
 
       expect(shareRows()).toEqual(['shared-receipt.png']);
-      // The selection is written from the zone's list: the same File, not a
-      // second copy of it.
       expect(wizard.selectedFiles().length).withContext('the selection').toBe(1);
       expect(wizard.selectedFiles()[0]).toBe(wizard.dropzone()!.selectedFiles()[0]);
-      // Karma loads no catalog: the sentences and the separator are the bare keys on both sides.
       expect(host.querySelector('app-file-dropzone .error-message')?.textContent?.trim()).toBe(
         translation.t('import.fileEmpty', { name: 'empty.pdf' }) +
           translation.t('common.sentenceSeparator') +
           translation.t('import.shareBackup', { name: 'backup.json' })
       );
-      // So the banner proves the reasons and their order, and the names are
-      // proved here, from the gate's own answer, and in the unit specs.
       const first = await consumeAll.calls.first().returnValue;
       expect({
         accepted: first.accepted.map(f => f.name),
@@ -5006,8 +4357,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .toBeFalse();
       expect(TestBed.inject(Router).url).toBe('/import/file');
       expect(await stash.count()).toBe(0);
-      // The effect's own ?source=share is drained too, and finds the stash
-      // the first drain emptied.
       expect(consumeAll.calls.count()).toBe(2);
       expect(await consumeAll.calls.mostRecent().returnValue).toEqual({
         accepted: [],
@@ -5023,14 +4372,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'drains a second share into the wizard already open, beside the first',
     async () => {
-      // A pin written after the fix: with one read of route.snapshot in place
-      // of the queryParamMap stream it fails at the wait it shares with the
-      // case above, and with the drain returning while the selection holds a
-      // file it fails at its second wait.
       const { harness, wizard } = await openOnShares();
 
-      // A share made while the wizard is open: the router reuses it, as it
-      // does on iOS, so the share reaches it only as new params.
       await stashShares({
         id: 'share-smoke-4',
         name: 'second.png',
@@ -5053,11 +4396,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     "says a lost share and takes the worker's flags off the URL",
     async () => {
-      // The URL the share-target worker redirects to when stashing the POST
-      // threw. Karma is not a native platform, so the real ShareIntakeService
-      // drains the real IndexedDB stash: the web share path end to end, with
-      // the real snackbar and the real router. Only the cloud provider and
-      // the rate fetch are stubbed, to keep the page off the network.
       stubReceiptSeams();
       history.replaceState({}, '');
 
@@ -5081,15 +4419,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         harness.detectChanges();
       }
 
-      // Karma loads no catalog: the line is the bare key on both sides.
       expect(notice()).toContain(translation.t('import.shareLost'));
       expect(document.querySelectorAll('.snackbar-error').length)
         .withContext('one notice for one lost share')
         .toBe(1);
       expect(router.url).toBe('/import/file');
-      // The strip changes query params only, so the same wizard stays. The
-      // params it leaves carry no `source`, so the listening wizard does not
-      // drain again.
       expect(harness.routeDebugElement?.componentInstance).toBe(wizard);
 
       TestBed.inject(MatSnackBar).dismiss();
@@ -5100,10 +4434,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     30000
   );
 
-  // A drop from the desktop onto the real upload area. The zone is no
-  // control of its own, and the frame around it holds the drag listeners, so
-  // the event is dispatched on the zone and bubbles out to them, as a drop
-  // on the zone does.
   const dropOnTheZone = (host: HTMLElement, files: readonly File[]): void => {
     const zone = host.querySelector('app-file-dropzone .dropzone');
     expect(zone).withContext('the upload area').not.toBeNull();
@@ -5115,12 +4445,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a CSV dropped on the empty upload area imports into the ledger',
     async () => {
-      // A pin written after the fix: with the frame's (drop) binding removed,
-      // the drop reaches no handler, since the host answers a click and never
-      // a drop, and nothing is selected.
       stubReceiptSeams();
-      // No provider: a CSV needs no reader, and its rows fall to their own
-      // side's catch-all without a model asked.
       (TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>)
         .hasAnyCloudProvider.and.returnValue(false);
       spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -5156,7 +4481,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
-      // The stepper is linear with no hand-off; steps 0 and 1 are complete.
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
       await until(
@@ -5188,7 +4512,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   it(
     'a mixed pick confirms its photos in the order their badges show',
     async () => {
-      // Dated today, so neither receipt asks about its date before Import.
       /** The day both receipts are dated, so neither asks about its date before Import. */
       const today = dayKey(new Date());
       stubReceiptSeams(undefined, [
@@ -5217,8 +4540,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           receiptTotal: 520
         }
       ]);
-      // Import attaches the photos picked, and the quota check reads Remote
-      // Config, which has no emulator.
       TestBed.configureTestingModule({
         providers: [
           {
@@ -5242,8 +4563,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       const component = fixture.componentInstance;
 
-      // Each photo's bytes are its own, so a stored photo can be told from
-      // its neighbour.
       const a = new File([new Uint8Array([0xff, 0xd8, 0x61, 0xd9])], 'smoke-badge-a.jpg', { type: 'image/jpeg' });
       const csv = new File(
         ['Date,Description,Amount,Type\n2026-10-30,Smoke mixed pick row,3456,expense\n'],
@@ -5268,7 +4587,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           .find(item => item.querySelector('.file-name')?.textContent?.trim() === name);
       const up = rowOf(b.name)?.querySelector<HTMLButtonElement>('.reorder-btn') ?? null;
       expect(up).withContext("photo 2's up arrow").not.toBeNull();
-      // Karma loads no catalog: the name is the bare key on both sides.
       expect(up!.getAttribute('aria-label'))
         .toBe(translation.t('import.movePhotoUpLabel', { position: 2, name: b.name }));
       expect(up!.disabled).withContext("photo 2's up arrow is live").toBeFalse();
@@ -5282,14 +4600,11 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);
 
-      // Jasmine's equality finds two Files equal whatever they hold, so the
-      // photos are told apart by name.
       expect(read).toHaveBeenCalledTimes(1);
       expect(read.calls.mostRecent().args[0].map(f => f.name))
         .withContext('the photos read, in badge order')
         .toEqual([b.name, a.name]);
 
-      // The stepper is linear with no hand-off; steps 0 and 1 are complete.
       component.stepper.selectedIndex = 2;
       fixture.detectChanges();
       await until(
@@ -5309,8 +4624,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         [...new Uint8Array(await getBytes(ref(storage, `users/${uid}/receipts/${id}`)))];
       const bytesOf = async (file: File): Promise<number[]> => [...new Uint8Array(await file.arrayBuffer())];
 
-      // Receipt 1 was read from photo 1, which is b once moved up, and it
-      // keeps b's bytes; receipt 2 keeps a's.
       const first = storedAs('Smoke badge photo one');
       const second = storedAs('Smoke badge photo two');
       expect(first?.data()['receiptCount']).withContext('receipt 1 keeps one photo').toBe(1);
@@ -5421,9 +4734,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
             .toBeFalse();
         }
 
-        // The slot b will land in is an empty dashed outline in the primary's
-        // text step. The colour is read off the token under whichever scheme
-        // this browser renders, so it holds on a dark machine and a light CI.
         const slot = list?.querySelector<HTMLElement>(':scope > .cdk-drag-placeholder');
         expect(slot).withContext("the dragged photo's slot").not.toBeNull();
         if (slot) {
@@ -5431,8 +4741,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           expect(getComputedStyle(slot).borderStyle).withContext("the slot's edge").toBe('dashed');
           expect(getComputedStyle(slot).borderColor).withContext("the slot's edge colour").toBe(edge);
         }
-        // The lifted row is drawn inside the list, where the list's width
-        // query lays it out as it lay.
         expect(document.querySelector('.cdk-drag-preview')?.parentElement)
           .withContext("the lifted row's parent")
           .toBe(list);
@@ -5445,8 +4753,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);
 
-      // Jasmine's equality finds two Files equal whatever they hold, so the
-      // photos are told apart by name.
       expect(read).toHaveBeenCalledTimes(1);
       expect(read.calls.mostRecent().args[0].map(f => f.name))
         .withContext('the photos read, in badge order once b is dropped on a; the mixed pick\'s case above follows that order into the stored photos')

@@ -21,12 +21,6 @@ import {
   ReceiptProcessingError,
 } from '../utils/ai-error.utils';
 
-/**
- * The one producer of receipt_import and the one writer of a failed-attempt
- * record. The payload builder is pure and pinned branch by branch; the
- * handle is pinned for the property the camera dialog's old flag gave it —
- * exactly one event per attempt, whichever branch settles it.
- */
 describe('ReceiptAttemptService', () => {
   const cloud: ReceiptAttemptDiagnostics = { engine: 'cloud', provider: 'gemini', durationMs: 3200 };
 
@@ -91,13 +85,11 @@ describe('ReceiptAttemptService', () => {
         const payload = buildReceiptConfirmPayload('camera', cloud, { typesFlagged: count, typesFlipped: count });
         return [payload.type_flagged, payload.type_flipped];
       };
-      // A record leaves a zero count out, so absent and zero read alike.
       expect(at(undefined)).toEqual(['none', 'none']);
       expect(at(0)).toEqual(['none', 'none']);
       expect(at(1)).toEqual(['one', 'one']);
       expect(at(2)).toEqual(['several', 'several']);
       expect(at(17)).toEqual(['several', 'several']);
-      // Each count takes its own bucket.
       expect(buildReceiptConfirmPayload('wizard', cloud, { typesFlagged: 3, typesFlipped: 1 })).toEqual({
         path: 'wizard', engine: 'cloud', type_flagged: 'several', type_flipped: 'one',
       });
@@ -147,22 +139,15 @@ describe('ReceiptAttemptService', () => {
     });
 
     it('does not take a prototype property as a pipeline reason', () => {
-      // 'constructor', 'toString' and friends are `in` any object literal —
-      // a `value in REASON_MESSAGES` test would have taken this string as
-      // reason 'constructor' rather than falling through to parseAIError.
       expect(classifyReceiptFailure('constructor').failure).toBe('unknown');
       expect(classifyReceiptFailure('toString').failure).toBe('unknown');
     });
 
     it('files the no-provider sentinel under no_provider, not auth', () => {
-      // parseAIError says 'auth' so the wizard can show the key hint; for
-      // the record the honest class is that nothing was configured.
       expect(classifyReceiptFailure(new Error(AI_NO_PROVIDER)).failure).toBe('no_provider');
     });
 
     it('files the cloud sentinel under no_provider, with no diagnostics, when no provider is known to be set', () => {
-      // A drain that ran online with no key: the cloud pass it reports never
-      // reached a provider, so nothing about it belongs on the record.
       for (const error of [new Error(AI_CLOUD_UNAVAILABLE), cloudUnavailable()]) {
         expect(classifyReceiptFailure(error, { providerAbsent: true }))
           .withContext(error.name)
@@ -202,8 +187,6 @@ describe('ReceiptAttemptService', () => {
     let service: ReceiptAttemptService;
     let analytics: jasmine.SpyObj<AnalyticsService>;
     let history: jasmine.SpyObj<ImportHistoryService>;
-    // Online, with the keys read and none of them set: the one state in which
-    // a provider's absence is known rather than guessed.
     let pwa: { isOnline: WritableSignal<boolean> };
     let providerKeys: { keys: WritableSignal<ProviderSecrets | null>; loadFailed: WritableSignal<boolean> };
     const files = [
@@ -255,10 +238,6 @@ describe('ReceiptAttemptService', () => {
     });
 
     it('reads the keys when the attempt fails, not when it begins', async () => {
-      // The keys are read when the attempt fails, so a load that lands while
-      // the attempt runs is seen. The drain itself waits for the account's
-      // providers, whose bring-up reads the keys first, before it opens its
-      // attempt, so for a drain they stay unknown only when that read failed.
       providerKeys.keys.set(null);
       const attempt = service.begin('queue', 'receipt_image', files);
       providerKeys.keys.set({});
@@ -365,7 +344,6 @@ describe('ReceiptAttemptService', () => {
       );
       expect(history.saveImportHistory).not.toHaveBeenCalled();
 
-      // Still settles the handle — a later terminal is a no-op.
       attempt.succeeded({ diagnostics: cloud });
       expect(analytics.trackReceiptImport).toHaveBeenCalledTimes(1);
     });
@@ -399,7 +377,6 @@ describe('ReceiptAttemptService', () => {
       expect(() => attempt.succeeded({ diagnostics: cloud })).not.toThrow();
       expect(analytics.trackReceiptImport).toHaveBeenCalledTimes(1);
 
-      // The guard was set before the throw, so a later terminal is a no-op.
       attempt.failed(new Error('x'));
       expect(history.saveImportHistory)
         .withContext('the guard was set before the throw, so a later terminal is a no-op')
@@ -437,7 +414,6 @@ describe('ReceiptAttemptService', () => {
       TestBed.inject(ReceiptAttemptService).begin('form', 'receipt_image', files).failed(new Error('x'));
       await Promise.resolve();
       expect(history.saveImportHistory).not.toHaveBeenCalled();
-      // The terminal ran to its end: the event follows the record on the form door.
       expect(analytics.trackReceiptImport).toHaveBeenCalledTimes(1);
     });
   });

@@ -51,8 +51,6 @@ function invite(overrides: Partial<HouseholdInvite> = {}): HouseholdInvite {
   };
 }
 
-// Rendered throughout (ADR 0144): the form's refusal, the invite lines and
-// the buttons that act on them are all template facts.
 describe('HouseholdSetupComponent', () => {
   let fixture: ComponentFixture<HouseholdSetupComponent>;
   let receivedInvites: ReturnType<typeof signal<HouseholdInvite[]>>;
@@ -126,7 +124,6 @@ describe('HouseholdSetupComponent', () => {
             ...household,
             receivedInvites,
             memberships,
-            // As the service derives it.
             liveMemberships: computed(() => memberships().filter(membership => !membership.ended))
           }
         },
@@ -255,7 +252,6 @@ describe('HouseholdSetupComponent', () => {
       createButton().click();
       render();
 
-      // Held, not disabled: a disabled button would drop focus on the document.
       expect(held(createButton())).toBe(true);
       expect(createButton().disabled).toBe(false);
       createButton().click();
@@ -486,13 +482,6 @@ describe('HouseholdSetupComponent', () => {
         expect(notification.error).toHaveBeenCalledOnceWith('household.errors.offline');
       });
 
-      /**
-       * The disclosure is the one place a joiner learns what the others will
-       * read: only the rows they share, and of each only the fields a ledger
-       * copy carries. The key is asserted above; the copy under it is
-       * asserted here, in the catalog every other locale is kept at parity
-       * with.
-       */
       describe('the disclosure copy', () => {
         /**
          * The disclosure in English, the catalog every other locale is kept at

@@ -15,9 +15,6 @@ describe('buildTransactionWhere', () => {
   });
 
   it('sends a goal filter to the server as an equality', () => {
-    // Server-side, not client-side: the windowed pager filters client-only
-    // fields per fetched page, which would leave sparse pages and cost the
-    // header its exact count.
     expect(buildTransactionWhere({ goalId: 'g1' })).toEqual([
       { field: 'goalId', op: '==', value: 'g1' }
     ]);
@@ -36,9 +33,6 @@ describe('buildTransactionWhere', () => {
   });
 
   it('constrains the query by country server-side, reading inside the location map', () => {
-    // Dot notation, and server-side for the same reason as goalId: country is
-    // the sparsest filter the app has, so a client-side pass over each fetched
-    // page would render near-empty pages.
     expect(buildTransactionWhere({ country: 'KR' })).toEqual([
       { field: 'location.country', op: '==', value: 'KR' }
     ]);
@@ -54,8 +48,6 @@ describe('buildTransactionWhere', () => {
     });
 
     expect(conditions).toContain({ field: 'location.country', op: '==', value: 'KR' });
-    // Five equality fields is what check-firestore-indexes.mjs computes the
-    // required index set from; the count is the contract it greps for.
     expect(conditions?.length).toBe(5);
   });
 
@@ -65,14 +57,10 @@ describe('buildTransactionWhere', () => {
       createTransaction({ id: 'b', location: { country: 'JP' } }),
     ];
 
-    // The server already narrowed; re-filtering here would be a second,
-    // page-local pass that the pager's counts do not expect.
     expect(applyClientTransactionFilters(rows, { country: 'KR' }).length).toBe(2);
   });
 
   it('leaves client-only fields out of the query', () => {
-    // Amount bounds, tags and search are applied after fetch; sending them
-    // here would demand composite indexes that do not exist.
     expect(buildTransactionWhere({
       minAmount: 10,
       maxAmount: 20,
@@ -294,7 +282,6 @@ describe('applyClientTransactionFilters', () => {
     });
 
     it('requires every selected tag', () => {
-      // Filter chips narrow: two chips mean both, not either.
       const result = applyClientTransactionFilters(transactions, {
         tags: ['travel', 'reimbursable']
       });
@@ -389,7 +376,6 @@ describe('applyClientTransactionFilters', () => {
     });
 
     it('never runs when any exact match exists', () => {
-      // "toffee" is within one edit of "coffee", but the exact hit wins alone.
       const result = applyClientTransactionFilters(transactions, { searchQuery: 'coffee' });
       expect(result.map(t => t.id)).toEqual(['t1']);
     });
@@ -430,7 +416,6 @@ describe('applyClientTransactionFilters', () => {
         }),
         createTransaction({ id: 't2', description: 'Coffee at Starbucks' })
       ];
-      // "starbcks" lands on the description, "helth" only on t1's tag.
       const result = applyClientTransactionFilters(rows, { searchQuery: 'starbcks helth' });
       expect(result.map(t => t.id)).toEqual(['t1']);
     });
@@ -461,8 +446,6 @@ describe('applyClientTransactionFilters', () => {
     });
 
     it('ignores null bounds, which a cleared number input produces', () => {
-      // `amount <= null` coerces to `<= 0` and would hide every row; a
-      // cleared box must behave like an absent filter on both bounds.
       const result = applyClientTransactionFilters(transactions, {
         minAmount: null as unknown as number,
         maxAmount: null as unknown as number,

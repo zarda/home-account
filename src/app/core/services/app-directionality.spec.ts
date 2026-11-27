@@ -13,8 +13,6 @@ describe('AppDirectionality', () => {
     dirWrites = [];
     let dir = '';
 
-    // Records every write so a no-op call can be told apart from a call that
-    // rewrites the same value.
     const documentElement = {
       get dir(): string {
         return dir;
@@ -26,22 +24,14 @@ describe('AppDirectionality', () => {
     };
 
     fakeDocument = {
-      // CDK's Directionality constructor reads `body.dir` first and falls back
-      // to `documentElement.dir` when it is empty, so both have to answer.
       body: { dir: '' },
       documentElement,
-      // Nothing under test queries the document, but TestBed teardown does
-      // (see accessibility.service.spec.ts for the same fallback).
       querySelectorAll: jasmine.createSpy('querySelectorAll').and.returnValue([]),
     } as unknown as Document;
 
     TestBed.configureTestingModule({
       providers: [
         AppDirectionality,
-        // DIR_DOCUMENT is what the CDK constructor reads; DOCUMENT is what the
-        // subclass writes. Faking both keeps the real page's `dir` untouched —
-        // flipping it makes geometry-based tests fail in some browsers, which
-        // is why the CDK owns a separate document token in the first place.
         { provide: DIR_DOCUMENT, useValue: fakeDocument },
         { provide: DOCUMENT, useValue: fakeDocument },
       ],

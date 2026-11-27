@@ -97,9 +97,6 @@ describe('SearchAnswerHistoryComponent', () => {
       afterClosed: () => of(true),
     } as MatDialogRef<unknown>);
 
-    // As the real service: the signal stays empty until a subscription to
-    // loadCategories delivers the catalog, which no other page has done on a
-    // direct load of this one.
     categories = signal<Category[]>([]);
     catalogFeed = new BehaviorSubject<Category[]>([
       createCategory({ id: 'food', name: 'Food & Drinks', type: 'expense' }),
@@ -290,8 +287,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(answerHistory.refreshAnswer).toHaveBeenCalledWith('a-1', fresh);
   });
 
-  // A refresh whose figures happen to come back unchanged is otherwise
-  // indistinguishable from a button that did nothing at all.
   it('confirms a completed refresh', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -308,8 +303,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(notifications.error).not.toHaveBeenCalled();
   });
 
-  // Both legs used to reject into nothing: the spinner cleared and the user
-  // was told neither that it worked nor that it had not.
   it('reports a failed replay and releases the button', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -389,11 +382,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
   });
 
-  /**
-   * Each row's pin and delete name the question they act on and the day it
-   * was answered, the two things the row shows. The pin keeps one name
-   * whether it is pressed or not; aria-pressed says which.
-   */
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each row's pin and delete by its question and day in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
@@ -488,8 +476,6 @@ describe('SearchAnswerHistoryComponent', () => {
     const filterRec = (id: string, millis: number) =>
       ({ ...rec(id, millis), kind: 'filter', query: 'coffee last month' }) as never;
 
-    // No figures were stored, so there is nothing to expand into: applying the
-    // scope is what the interpretation meant in the first place.
     it('opening one applies its scope and leaves for the transactions list', () => {
       storedAnswers.set([filterRec('f-1', 1_000)]);
       fixture.detectChanges();
@@ -539,7 +525,6 @@ describe('SearchAnswerHistoryComponent', () => {
       expect(analytics.trackSearchHistoryUsed).toHaveBeenCalledWith({ action: 'reopen' });
     });
 
-    // Putting a record away is not a use of it.
     it('reports nothing when the row is collapsed again', () => {
       storedAnswers.set([rec('a-1', 2_000)]);
       fixture.detectChanges();
@@ -567,10 +552,6 @@ describe('SearchAnswerHistoryComponent', () => {
     });
   });
 
-  // A direct load of this page is the only reader of the catalog: the card
-  // names each group from it, and a Refresh rolls a child category up into
-  // its parent from it. Without it every group read "Other" and a Refresh
-  // stored the children apart from their parents.
   describe('the category catalog', () => {
     it('is subscribed when the page starts', () => {
       expect(catalogFeed.observed).toBeTrue();
@@ -601,8 +582,6 @@ describe('SearchAnswerHistoryComponent', () => {
     });
   });
 
-  // The meta line sits on the page under a closed row and on --surface-muted
-  // under an open one, the harder of the two in light.
   it('reads the meta line in --text-muted at AA on the page and on an open row, in both themes', () => {
     storedAnswers.set([rec('a-1', 2_000), rec('a-2', 1_000)]);
     fixture.detectChanges();
@@ -629,10 +608,6 @@ describe('SearchAnswerHistoryComponent', () => {
     }
   });
 
-  // The focus indicator styles.scss has every Material button draw inside
-  // itself, in its own text colour: on an open row the pin stands on
-  // --surface-muted, and a pinned one is drawn in --color-primary, which in
-  // dark is the pair closest to 3:1 of any the indicator is drawn over.
   it("shows the focus indicator of an open row's pinned pin inside it, 3:1 or better on the row, in the four palettes", () => {
     storedAnswers.set([rec('a-1', 2_000, { pinned: true })]);
     fixture.detectChanges();

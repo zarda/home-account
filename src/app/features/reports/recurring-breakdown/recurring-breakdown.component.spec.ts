@@ -17,10 +17,6 @@ import {
 } from '../../../core/services/testing';
 
 function expenseTxn(overrides: Partial<Transaction> = {}): Transaction {
-  // The snapshot tracks an overridden `amount` by default — a fixture that
-  // set only `amount` used to leave a stale `amountInBaseCurrency: 100`
-  // behind it, invisible while every mock read `amount` directly through
-  // `convert`, and wrong the moment a mock reads the snapshot field instead.
   const amount = overrides.amount ?? 100;
   return {
     id: 't1',
@@ -52,8 +48,6 @@ describe('RecurringBreakdownComponent', () => {
    * snapshot never meets a stale 100.
    */
   function txn(overrides: Partial<Transaction> = {}): Transaction {
-    // See expenseTxn's comment above: the snapshot must track an overridden
-    // `amount` by default.
     const amount = overrides.amount ?? 100;
     return {
       id: 't1',
@@ -181,9 +175,6 @@ describe('RecurringBreakdownComponent', () => {
     });
   });
 
-  // #429 P1: this card used to convert every past transaction at whatever
-  // rate was loaded, so its totals could disagree with the same period's
-  // report totals.
   describe('currency conversion', () => {
     it('reads the base-currency snapshot through CurrencyService.amountInBase', () => {
       amountInBaseSpy.and.callFake((t: Transaction) => t.amountInBaseCurrency * 2);
@@ -199,13 +190,6 @@ describe('RecurringBreakdownComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the card's three
- * gates are unproven by them: `hasExpenses()` hides the whole card, and
- * `hasRecurring()` swaps the share bar and the recurring row for an empty
- * state. The share bar is also the one place the two percentages are used —
- * as inline widths — and nothing checks they add up on screen.
- */
 describe('RecurringBreakdownComponent, through its own template', () => {
   let fixture: ComponentFixture<RecurringBreakdownComponent>;
 
@@ -275,7 +259,6 @@ describe('RecurringBreakdownComponent, through its own template', () => {
     const oneOffBar = el().querySelector('.share-bar-oneoff') as HTMLElement;
     expect(recurringBar.style.width).toBe('75%');
     expect(oneOffBar.style.width).toBe('25%');
-    // Decorative: the figures beside it are what a screen reader reads.
     expect(el().querySelector('.share-bar')?.getAttribute('aria-hidden')).toBe('true');
   });
 
@@ -291,8 +274,6 @@ describe('RecurringBreakdownComponent, through its own template', () => {
     expect(cell(rows()[0], '.row-amount')).toBe('USD 100.00');
   });
 
-  // The card is one of the Reports page's own sections, so its title is an h2
-  // under the page's h1 and the empty state inside it an h3 under the title.
   it("titles the card one level under the page's own heading, and its empty state one under the title", () => {
     render([expenseTxn({ id: 'b', amount: 100 })]);
 

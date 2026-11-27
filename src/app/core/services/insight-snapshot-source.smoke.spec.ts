@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import {
@@ -43,36 +39,6 @@ import { stripProviderKeys } from './testing/provider-keys';
 silenceFirebaseWarnings();
 stripProviderKeys();
 
-/**
- * Where a frozen month's numbers come from, settled against the emulator.
- *
- * The unit spec mocks TransactionService away, so the most it can say is
- * which method buildAndWrite called. It cannot say what that method answers
- * while a live listener over a narrower window is holding part of the month
- * in the local cache — and that is the whole of #427. A Firestore listener
- * raises its first snapshot from the cache as soon as the cached result is
- * non-empty, so `firstValueFrom` over one used to hand back whichever rows
- * this device happened to have, and the generator wrote that subset down as
- * the month's total.
- *
- * Two clients, because one cannot state the problem. A client's own
- * acknowledged writes land in its own cache, so a suite that seeds its
- * fixtures through the client under test has a complete cache before it
- * starts and no listener can be caught short. The writer therefore seeds
- * and stays out of the way; the reader arrives cold, and the only rows it
- * caches are the three the warm listener holds — a real partial cache, the
- * state a phone is in after browsing one category.
- *
- * Both clients sign in as the same account by email and password rather than
- * anonymously, which would mint a second uid and fail isOwner.
- *
- * The stored expense total is compared against a getDocsFromServer sum of
- * the same window: the one figure in the file that cannot have been served
- * from a cache.
- *
- * Runs only under the emulators:
- *   npm run smoke
- */
 describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -93,17 +59,12 @@ describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
   let snapshotService: InsightSnapshotService;
   let warmListener: Subscription | null = null;
 
-  // Anchored to the real clock, never jasmine.clock(): generateClosedMonths
-  // walks back from the month before `now`, and the seeded rows have to fall
-  // inside the month it decides to freeze.
   const now = new Date();
   const lastClosed = startOfMonth(addMonths(now, -1));
   const MONTH_START = lastClosed;
   const MONTH_END = endOfMonth(lastClosed);
   const MONTH_KEY = monthKey(lastClosed);
 
-  // Integers, so the expected total is exact and a rounding difference can
-  // never be mistaken for a short read.
   /**
    * Whole amounts, here and in coldRows, so the expected total is exact and a
    * rounding difference cannot pass for a short read.
@@ -185,8 +146,6 @@ describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
         deleteDoc(doc(writerFirestore, `users/${uid}/transactions/${id}`)).catch(() => undefined)
       )
     );
-    // The generator backfills every empty month it walks, so the collection
-    // is emptied by enumeration rather than by the one month under test.
     const snapshots = await getDocs(collection(writerFirestore, `users/${uid}/insightSnapshots`));
     await Promise.all(
       snapshots.docs.map(snapshot => deleteDoc(snapshot.ref).catch(() => undefined))
@@ -206,16 +165,11 @@ describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
           provide: AuthService,
           useValue: {
             userId: () => uid,
-            // generateClosedMonths refuses to run for a session still loading
-            // or on the in-memory fallback profile, and the build reads the
-            // profile's base currency.
             isLoading: () => false,
             profileDegraded: () => false,
             currentUser: () => ({ preferences: { baseCurrency: 'USD' } })
           }
         },
-        // A loaded 1:1 table: every seeded row already carries its base-currency
-        // amount, so nothing here needs the real fetch-backed service.
         {
           provide: CurrencyService,
           useValue: {
@@ -236,9 +190,6 @@ describe('InsightSnapshotService source of truth (emulator smoke test)', () => {
   });
 
   it('freezes the account\'s month, not the window a listener had cached', async () => {
-    // The premise: one open listener over one category is enough to put a
-    // strict subset of the month in this client's cache and keep it there.
-    // Whatever is read next, this is what a cache can answer with.
     const warmed = await new Promise<Transaction[]>(resolve => {
       warmListener = transactionService
         .getExpensesInRange(MONTH_START, MONTH_END, WARM_CATEGORY)

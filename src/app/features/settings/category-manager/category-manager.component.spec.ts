@@ -193,8 +193,6 @@ describe('CategoryManagerComponent', () => {
       component.onDrop({ previousIndex: 0, currentIndex: 1 } as never);
       tick();
 
-      // The held onSnapshot stream carries every refresh; re-subscribing per
-      // mutation used to stack a fresh listener on each action.
       expect(mockCategoryService.loadCategories).toHaveBeenCalledTimes(1);
     }));
 
@@ -294,8 +292,6 @@ describe('CategoryManagerComponent', () => {
       expect(notifications.success).toHaveBeenCalledWith('Category created');
     }));
 
-    // A rejected write used to vanish: no catch, so the dialog just closed and
-    // the category never appeared.
     it('reports a failed create instead of closing silently', fakeAsync(() => {
       const result = { name: 'New Category', icon: 'star', color: '#FF0000' };
       mockDialog.open.and.returnValue({ afterClosed: () => of(result) } as never);
@@ -326,7 +322,6 @@ describe('CategoryManagerComponent', () => {
       const data = (mockDialog.open.calls.mostRecent().args[1] as {
         data: { category: Category };
       }).data;
-      // The user edits what they read on screen, not the raw i18n key.
       expect(data.category.name).toBe('Groceries');
     });
 
@@ -427,14 +422,6 @@ describe('CategoryManagerComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>` and drive the
- * component by calling its methods, so the manager's own chrome is unproven
- * by them: the type toggle that decides which categories the list shows, the
- * per-row overflow menu (where edit and delete actually live), the
- * default-category badge that also hides delete, and the empty state that
- * only appears once loading has finished.
- */
 describe('CategoryManagerComponent, through its own template', () => {
   let fixture: ComponentFixture<CategoryManagerComponent>;
   let categories: jasmine.SpyObj<CategoryService>;
@@ -513,12 +500,6 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(names()).toEqual(['Salary']);
   });
 
-  /**
-   * A single-select toggle group is a radiogroup, and a reader moving into one
-   * hears its name before its first choice. The Theme and Font size groups on
-   * the same page are named; without a name of its own, this one announced
-   * only "Total Expenses, 1 of 2" with nothing to say what is being chosen.
-   */
   describe('its Expenses / Income group', () => {
     const pinned = { en: 'Category type', ja: 'カテゴリの種類', tc: '類別類型' } as const;
     const group = () => el().querySelector('.manager-header mat-button-toggle-group') as HTMLElement;
@@ -533,9 +514,6 @@ describe('CategoryManagerComponent, through its own template', () => {
       });
     }
 
-    // A general check of the header, not the guard for the group's name: axe
-    // reads no radiogroup's name, and passes with this one unnamed. The cases
-    // above hold this group's name, and icon-labels:check every group's.
     it('leaves the header with nothing for axe to report', async () => {
       Object.assign(translation, catalogTranslationStub('en'));
       setUp(mockCategoryList);
@@ -573,8 +551,6 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(dialog.open).toHaveBeenCalledTimes(2);
   });
 
-  // Settings' panels are titled by no heading, so the empty state sits
-  // directly under the page's h1.
   it("heads the empty state one level under the page's own heading", () => {
     setUp([]);
 
@@ -643,9 +619,6 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(dialog.open).toHaveBeenCalled();
   });
 
-  // One menu per row, and the row around it is not a named control, so a
-  // menu button named only "More actions" repeats down the list with
-  // nothing to say which category it edits or deletes.
   it('names each row\'s menu button after its category', () => {
     setUp(mockCategoryList);
 
@@ -838,7 +811,6 @@ describe('CategoryManagerComponent, through its own template', () => {
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
-    // A glyph is a graphic, so the drag handle's floor is 3:1 (WCAG 1.4.11).
     it('paints a row\'s name, its Default badge and its drag handle in the text tokens, at rest and hovered, in both themes', () => {
       setUp([
         mockCategoryList[0],
@@ -869,10 +841,6 @@ describe('CategoryManagerComponent, through its own template', () => {
       }
     });
 
-    /**
-     * Material paints a menu item's label and icon from its own tokens, so
-     * both are read where they are painted, in the overlay.
-     */
     it('paints the delete item of a row menu red, label and icon, at AA or better on the menu, in both themes', () => {
       setUp(mockCategoryList);
       const panel = openMenu(0);

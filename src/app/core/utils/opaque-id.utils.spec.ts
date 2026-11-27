@@ -1,8 +1,6 @@
 import { isSeed, newSeed, opaqueRowId, toHex } from './opaque-id.utils';
 
 describe('opaque-id.utils', () => {
-  // A Firestore-style rule id (20 characters) and a 13-digit millisecond stamp:
-  // the two inputs a recurring posting id used to spell out.
   const ruleId = 'q7Lx2mPaVn9RtB4cKd1Z';
   const ms = 1_760_000_000_123;
 
@@ -67,16 +65,12 @@ describe('opaque-id.utils', () => {
   });
 
   it('contains no hex-only input id either, the only kind that could appear in a hex id', async () => {
-    // The rule id above is not hex, so it could never appear in a hex output
-    // and its check proves little. A hex-only id is the input that could.
     const hexSeed = '0123456789abcdef0123456789abcdef';
     const hexRule = 'deadbeef00112233';
 
     const [scan, rec, salted] = await Promise.all([
       opaqueRowId('scan', hexSeed, 0),
       opaqueRowId('rec', hexRule, ms),
-      // A recurring posting's id is keyed by its rule's salt, which is hex
-      // too, and the salt is the one input a household copy must not carry.
       opaqueRowId('rec', hexSeed, hexRule, ms),
     ]);
 
@@ -100,9 +94,6 @@ describe('opaque-id.utils', () => {
     expect(new Set(prefixes).size).toBe(ids.length);
   });
 
-  // #486: the salt is what a member holding a rule id and a copy's date lacks,
-  // so each salt has to give its own id, and a salted id must not be the
-  // unsalted digest the same rule and time give.
   it('gives two salts two ids, and neither is the unsalted id', async () => {
     const [unsalted, first, second] = await Promise.all([
       opaqueRowId('rec', ruleId, ms),
@@ -123,15 +114,12 @@ describe('opaque-id.utils', () => {
   });
 
   it('keeps part boundaries and part types in the preimage', async () => {
-    // A separator inside a part must not slide a boundary: ('a:b', 'c') and
-    // ('a', 'b:c') are different inputs.
     const [left, right] = await Promise.all([
       opaqueRowId('rec', 'a:b', 'c'),
       opaqueRowId('rec', 'a', 'b:c'),
     ]);
     expect(left).not.toBe(right);
 
-    // The string '5' and the number 5 are different inputs too.
     const [text, num] = await Promise.all([
       opaqueRowId('scan', 'x', '5'),
       opaqueRowId('scan', 'x', 5),
@@ -139,12 +127,6 @@ describe('opaque-id.utils', () => {
     expect(text).not.toBe(num);
   });
 
-  // PIN, not a behaviour check: these exact ids are what persisted rows carry
-  // and a retry recomputes. A changed preimage, prefix or cut would silently
-  // re-id them, and a retried write would then duplicate the row it had
-  // already created. If this fails, the helper changed; do not just update
-  // the literals. The salted id was computed outside the helper, with Node:
-  //   node -e "const c=require('crypto');console.log(c.createHash('sha256').update(JSON.stringify(['rec','00112233445566778899aabbccddeeff','rule1',1])).digest('hex').slice(0,32))"
   it('pins the exact ids for known inputs', async () => {
     expect(await opaqueRowId('rec', 'rule1', 1))
       .withContext('persisted rows carry this id: a failure means the helper changed, not the literal')

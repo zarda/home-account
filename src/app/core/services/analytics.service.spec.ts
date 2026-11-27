@@ -101,7 +101,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // Signed out is indistinguishable from opted out, and both must be off.
       expect(service.collectionEnabled()).toBeFalse();
       expect(transport.enabledCalls).toEqual([false]);
     }));
@@ -112,7 +111,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // Premium is where the choice lives, so an unanswered choice is off.
       expect(transport.enabledCalls).toEqual([false]);
     }));
 
@@ -122,8 +120,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // Usage statistics are part of the free tier, so there is nothing to opt
-      // in to and no preference to read.
       expect(transport.enabledCalls).toEqual([true]);
     }));
 
@@ -136,8 +132,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // A false left behind by a lapsed premium account must not disable
-      // collection the free tier includes.
       expect(transport.enabledCalls).toEqual([true]);
     }));
 
@@ -173,9 +167,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // Native collection persists across launches, so a speculative push at
-      // boot would either restart a consenting user's session or briefly
-      // contradict the stored preference.
       expect(transport.enabledCalls).toEqual([]);
 
       isLoading.set(false);
@@ -197,8 +188,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // The enable is suspended inside the transport, exactly where
-      // isSupported() or the plugin import would suspend in production.
       expect(transport.enabledCalls).toEqual([]);
 
       currentUser.set(premiumUser(false));
@@ -208,15 +197,8 @@ describe('AnalyticsService', () => {
       releaseEnable();
       tick();
 
-      // The enable was already under way when consent was withdrawn, so it
-      // runs to completion — but the operations are serialised, so the
-      // withdrawal lands after it and collection ends up off. Without that
-      // ordering the stale enable resolved last and left analytics running
-      // against a preference that said otherwise.
       expect(service.collectionEnabled()).toBeFalse();
       expect(transport.enabledCalls.at(-1)).toBeFalse();
-      // And the stale enable must not have started reporting screens on its
-      // way past — that is what the generation check covers.
       expect(transport.screens).toEqual([]);
     }));
   });
@@ -240,8 +222,6 @@ describe('AnalyticsService', () => {
       ]);
     }));
 
-    // The whole reason the event exists: it measures replays, which
-    // ai_assist_used deliberately does not fire for because they cost nothing.
     it('carries no trace of the question itself', fakeAsync(() => {
       currentUser.set(premiumUser(true));
       const service = build();
@@ -273,8 +253,6 @@ describe('AnalyticsService', () => {
       }]);
     }));
 
-    // Buckets, never the counts behind them, and nothing about the rows the
-    // reviewer answered: not an amount, not a merchant, not a category.
     it('carries the four dimensions alone', fakeAsync(() => {
       currentUser.set(premiumUser(true));
       const service = build();
@@ -308,8 +286,6 @@ describe('AnalyticsService', () => {
       expect(transport.events).toEqual(ACTIONS.map(action => ({ name: 'household_action', params: { action } })));
     }));
 
-    // Which action, and nothing about the household it was taken in: not its
-    // name, not an address, not who it concerned.
     it('carries the action alone', fakeAsync(() => {
       currentUser.set(premiumUser(true));
       const service = build();
@@ -437,8 +413,6 @@ describe('AnalyticsService', () => {
       service.track('settings_change', { setting: 'note: bought coffee at Blue Bottle' });
       tick();
 
-      // The warning exists so a developer notices the mistake; repeating the
-      // value in it would put the very thing that must not be sent into a log.
       const logged = warn.calls.allArgs().flat().join(' ');
       expect(logged)
         .withContext('a value that must not be sent stays out of the log too')
@@ -488,8 +462,6 @@ describe('AnalyticsService', () => {
       spyOn(console, 'warn');
       spyOn(transport, 'logEvent').and.rejectWith(new Error('blocked'));
 
-      // Usage statistics are never a precondition for anything the user asked
-      // for; a blocked script must not surface.
       expect(() => {
         service.track('budget_create');
         tick();
@@ -521,8 +493,6 @@ describe('AnalyticsService', () => {
       TestBed.tick();
       tick();
 
-      // The Router fake reports navigated with no activated child, which is
-      // the state at the moment the auth guard releases the first navigation.
       expect(transport.screens).toEqual([]);
     }));
   });

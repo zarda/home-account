@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -42,21 +39,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for goal-linked transactions against the emulators.
- *
- * The unit specs stub runTransaction, so they prove the arithmetic but not
- * that the paired writes clear txCreateValid/txUpdateValid and
- * goalUpdateValid in firestore.rules — a link transition that drops or
- * mistypes one field is invisible to a spy and a permission error in
- * production. What matters here is the invariant the feature sells: after
- * any sequence of link, edit, switch, unlink and delete, the goal's
- * linkedAmount equals the sum of the stored figures on its rows.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('Goal-linked transactions (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -114,10 +96,6 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // A deliberately asymmetric cross-rate (×2) so a conversion that
-        // silently degraded to 1:1 fails the assertions below. Both rates
-        // are readable through `market`, so a spec can move them between a
-        // write and a later edit and see which figures follow.
         {
           provide: CurrencyService,
           useValue: {
@@ -128,8 +106,6 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
               from === to ? amount : amount * market.cross
           }
         },
-        // Receipts and quota are exercised in transaction-receipts.smoke.spec.ts;
-        // no receipt files travel through these writes.
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } }
       ]
@@ -173,33 +149,27 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
     const eurGoal = await makeGoal('EUR goal', 'EUR');
     const usdGoal = await makeGoal('USD goal', 'USD');
 
-    // Link on add: 100 USD into a EUR goal converts through the ×2 stub.
     const rowId = await transactionService.addTransaction(dto(eurGoal));
     createdTransactions.push(rowId);
     expect((await readRow(rowId))?.goalId).toBe(eurGoal);
     expect((await readRow(rowId))?.goalAmount).toBe(200);
     expect((await readGoal(eurGoal)).linkedAmount).toBe(200);
 
-    // An amount edit re-snapshots the stored figure and moves the counter.
     await transactionService.updateTransaction(rowId, { amount: 50 });
     expect((await readRow(rowId))?.goalAmount).toBe(100);
     expect((await readGoal(eurGoal)).linkedAmount).toBe(100);
 
-    // A switch backs the old goal out and charges the new one in its own
-    // currency (same currency here, so the raw amount).
     await transactionService.updateTransaction(rowId, { goalId: usdGoal });
     expect((await readRow(rowId))?.goalAmount).toBe(50);
     expect((await readGoal(eurGoal)).linkedAmount).toBe(0);
     expect((await readGoal(usdGoal)).linkedAmount).toBe(50);
 
-    // Unlink clears the pair off the document entirely.
     await transactionService.updateTransaction(rowId, { goalId: undefined });
     const unlinked = await readRow(rowId);
     expect(unlinked && 'goalId' in unlinked).toBeFalse();
     expect(unlinked && 'goalAmount' in unlinked).toBeFalse();
     expect((await readGoal(usdGoal)).linkedAmount).toBe(0);
 
-    // Relink, then delete: the delete backs the figure out again.
     await transactionService.updateTransaction(rowId, { goalId: usdGoal });
     expect((await readGoal(usdGoal)).linkedAmount).toBe(50);
     await transactionService.deleteTransaction(rowId);
@@ -217,8 +187,6 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
   }, 30000);
 
   it('restores links verbatim and recompute settles the counter from the ledger', async () => {
-    // Restore order writes rows before their goals exist: the verbatim path
-    // must clear the rules with the goal document absent.
     const rowId = `goal-link-restore-${Date.now()}`;
     await transactionService.addTransaction(dto(), {
       id: rowId,
@@ -232,11 +200,8 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
       { id: 'goal-link-restored-goal', contributedAmount: 5 }
     );
     createdGoals.push(goalId);
-    // createGoal never trusts a backup's counter…
     expect((await readGoal(goalId)).linkedAmount).toBe(0);
 
-    // …the recompute pass is what makes it agree with the ledger, and
-    // running it twice must not double-count.
     await goalService.recomputeLinkedAmount(goalId);
     expect((await readGoal(goalId)).linkedAmount).toBe(77);
     await goalService.recomputeLinkedAmount(goalId);
@@ -266,8 +231,6 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
     expect(written?.goalAmount).toBe(200);
     expect((await readGoal(goalId)).linkedAmount).toBe(200);
 
-    // The market moves between the write and the edit, so anything that
-    // re-converts shows up rather than reproducing the stored figure.
     market.base = 1.25;
     market.cross = 3;
 
@@ -278,8 +241,6 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
 
     const edited = await readRow(rowId);
     expect(edited?.description).toBe('Transfer to savings, June');
-    // Everything the edit had no business touching, checked against the
-    // deployed rules rather than against a spy.
     expect(edited?.exchangeRate).toBe(written?.exchangeRate);
     expect(edited?.amountInBaseCurrency).toBe(written?.amountInBaseCurrency);
     expect(edited?.goalAmount).toBe(200);
@@ -296,12 +257,8 @@ describe('Goal-linked transactions (emulator smoke test)', () => {
 
     const goal = await readGoal(goalId);
     expect(goal.currency).toBe('JPY');
-    // Dropped, not rejected: the rest of the edit still landed.
     expect(goal.name).toBe('Kyoto trip');
 
-    // The damage this prevents only appears on the next linked write, and it
-    // hides behind the counter's floor — so assert the value, not that the
-    // write survived.
     await transactionService.updateTransaction(rowId, { amount: 50 });
 
     const row = await readRow(rowId);

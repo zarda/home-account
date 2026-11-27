@@ -118,7 +118,6 @@ describe('InsightNarrativeComponent', () => {
 
   describe('gating', () => {
     it('renders nothing with no provider configured', async () => {
-      // The rule-based cards are the feature; this only ever sits on top.
       hasProvider.set(false);
       build(facts());
       await settled();
@@ -128,8 +127,6 @@ describe('InsightNarrativeComponent', () => {
     });
 
     it('renders nothing when grounding is switched off', async () => {
-      // ragInsightsLevel is the user's existing control over how much of their
-      // data reaches a provider; detector output is grounding data.
       currentUser.set(createUser({
         preferences: { ...createUser().preferences, ragInsightsLevel: 'off' },
       }));
@@ -285,14 +282,6 @@ describe('InsightNarrativeComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the card's four
- * mutually exclusive body states — loading, error, unchanged, narrative — are
- * proven only as signals. Which one renders is a template decision, and
- * `formatted()` (the markdown-to-HTML step, and the sanitizer fallback behind
- * it) only ever reaches a user through `[innerHTML]`, which nothing until
- * here has rendered.
- */
 describe('InsightNarrativeComponent, through its own template', () => {
   let fixture: ComponentFixture<InsightNarrativeComponent>;
   let component: InsightNarrativeComponent;
@@ -379,8 +368,6 @@ describe('InsightNarrativeComponent, through its own template', () => {
 
     const body = el().querySelector('.narrative-body') as HTMLElement;
     expect(body).not.toBeNull();
-    // `formatted()` runs the text through markdownToHtml, so the emphasis
-    // arrives as real markup rather than as asterisks.
     expect(body.querySelector('strong')?.textContent).toBe('groceries');
     expect(text('.narrative-note')).toBe('insights.narrativeNote');
     expect(el().querySelector('app-loading-spinner')).toBeNull();

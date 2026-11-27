@@ -78,9 +78,6 @@ describe('TransactionPreviewTableComponent', () => {
   let component: TransactionPreviewTableComponent;
   let fixture: ComponentFixture<TransactionPreviewTableComponent>;
 
-  // Built fresh for every test: several tests mutate the transaction objects
-  // in place (selected, type, category), so a shared array makes results
-  // depend on execution order under Jasmine's random ordering.
   const createMockTransactions = (): CategorizedImportTransaction[] => [
     {
       id: 'txn1',
@@ -133,15 +130,10 @@ describe('TransactionPreviewTableComponent', () => {
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         {
-          // Echoes the key and its params so tooltip assertions can check the
-          // interpolated value without depending on the English wording.
           provide: TranslationService,
           useValue: { t: echoTranslation },
         },
         {
-          // Two codes are enough to prove the picker curates: one the row
-          // already carries and one to switch to. MXN answers the case the
-          // curated list does not carry but the ISO table does.
           provide: CurrencyService,
           useValue: {
             getSupportedCurrencies: () => [
@@ -167,8 +159,6 @@ describe('TransactionPreviewTableComponent', () => {
     component = fixture.componentInstance;
   });
 
-  // The template is overridden above, so the badge markup itself is covered
-  // by the import-wizard smoke test; these pin the label's photo numbering.
   describe('receiptPhotos', () => {
     it('lists 1-based merge sources for a merged row', () => {
       const row = {
@@ -214,7 +204,6 @@ describe('TransactionPreviewTableComponent', () => {
 
   describe('selection logic', () => {
     it('should correctly count selected transactions', () => {
-      // Create fresh test data
       const testTransactions = [
         { ...mockTransactions[0], selected: true },
         { ...mockTransactions[1], selected: true },
@@ -225,7 +214,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('should compute allSelected correctly for non-duplicates', () => {
-      // Create fresh test data with known state
       const testTransactions = [
         { ...mockTransactions[0], isDuplicate: false, selected: true },
         { ...mockTransactions[1], isDuplicate: false, selected: true },
@@ -271,7 +259,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('should select all non-duplicate transactions when checked', () => {
-      // Deselect all first
       component.transactions = component.transactions.map(t => ({ ...t, selected: false }));
 
       component.toggleSelectAll(true);
@@ -375,8 +362,6 @@ describe('TransactionPreviewTableComponent', () => {
       expect(component.transactionsUpdated.emit).toHaveBeenCalled();
     });
 
-    // Flips the first mock row, reshaped, against the catalogue, and hands
-    // back the row that replaced it.
     const flip = (overrides: Partial<CategorizedImportTransaction>): CategorizedImportTransaction => {
       component.categories = flipCatalogue();
       component.transactions = [{ ...createMockTransactions()[0], ...overrides }];
@@ -387,8 +372,6 @@ describe('TransactionPreviewTableComponent', () => {
       ({ type: row.type, category: row.suggestedCategoryId, grade: row.categoryConfidence });
 
     it('drops the type grade and keeps the others', () => {
-      // The flip answers the question the type's flag asked, and nothing
-      // else: the amount and the date are still as doubted as they were.
       expect(flip({ fieldConfidence: { amount: 0.4, date: 0.9, type: 0.5 } }).fieldConfidence)
         .toEqual({ amount: 0.4, date: 0.9 });
       expect(flip({ fieldConfidence: { type: 0.5 } }).fieldConfidence)
@@ -397,8 +380,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the type the reader flagged when a flip answers the flag', () => {
-      // The flip drops the grade, the only record the reader doubted the row;
-      // the mark keeps the side it was flagged on, whichever side that was.
       expect(flip({ type: 'expense', fieldConfidence: { amount: 0.8, type: 0.4 } }))
         .withContext('a purchase whose total printed as a credit')
         .toEqual(jasmine.objectContaining({ type: 'income', typeFlaggedAs: 'expense' }));
@@ -409,8 +390,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the reader\'s verdict through a second flip', () => {
-      // The first answer is the one on record: flipping back does not turn
-      // the verdict into the side the row now stands on.
       const away = flip({ fieldConfidence: { amount: 0.8, type: 0.4 } });
       expect(away.typeFlaggedAs).withContext('precondition: the first flip filed the verdict').toBe('expense');
 
@@ -427,10 +406,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('marks nothing when the flipped type was never flagged', () => {
-      // A pin: a flip on a row nobody doubted is the reviewer's own change,
-      // not an answer, so no verdict is filed for the count to read.
-      // Mutation: `answerTypeFlag` sets `typeFlaggedAs: row.type` whatever
-      // the grade.
       expect(flip({}).typeFlaggedAs).withContext('no grade at all').toBeUndefined();
       expect(flip({ fieldConfidence: { amount: 0.4, date: 0.3 } }).typeFlaggedAs)
         .withContext('other fields doubted, the type not')
@@ -441,35 +416,26 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('moves a category the new side cannot hold to that side\'s catch-all, graded as an answer that resolved to nothing', () => {
-      // Left where it was, the expense category would be written onto an
-      // income row by confirm.
       expect(filed(flip({ suggestedCategoryId: 'food', categoryConfidence: 0.9 })))
         .toEqual({ type: 'income', category: 'other_income', grade: UNRESOLVED_CATEGORY_CONFIDENCE });
     });
 
     it('never grades a moved category above what it had', () => {
-      // A catch-all nobody categorized is no better known on the other side.
       expect(filed(flip({ type: 'income', suggestedCategoryId: 'other_income', categoryConfidence: 0.1 })))
         .toEqual({ type: 'expense', category: 'other_expense', grade: 0.1 });
     });
 
     it('keeps a category that fits both sides, and its grade', () => {
-      // A pin: a category the new side can also hold has nothing to be moved
-      // from, so it stays with its grade.
       expect(filed(flip({ suggestedCategoryId: 'shared', categoryConfidence: 0.9 })))
         .toEqual({ type: 'income', category: 'shared', grade: 0.9 });
     });
 
     it('keeps a category the catalogue does not hold, since nothing can show it is on the wrong side', () => {
-      // A pin: an id the catalogue does not hold cannot be shown to sit on the
-      // wrong side, so the flip leaves it alone.
       expect(filed(flip({ suggestedCategoryId: 'retired', categoryConfidence: 0.7 })))
         .toEqual({ type: 'income', category: 'retired', grade: 0.7 });
     });
 
     it('brings the category a flip moved back, at its grade, when the row is flipped back', () => {
-      // The catch-all the first flip filed the row on was a stand-in, not an
-      // answer: a reviewer who flips and flips again is undoing the flip.
       const away = flip({ suggestedCategoryId: 'food', categoryConfidence: 0.9 });
       expect(away.movedCategory)
         .withContext('the flip remembers what it moved')
@@ -483,9 +449,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('takes the source of the grade off a row a flip files on the catch-all, and brings it back with the category', () => {
-      // The chip names the source: a catch-all nobody chose must not go on
-      // saying the reviewer filed this merchant here before.
-      // Mutation: drop `categorySource: undefined` from the third branch.
       const away = flip({ suggestedCategoryId: 'food', categoryConfidence: 0.95, categorySource: 'memory' });
       expect(away.suggestedCategoryId).withContext('precondition: on the catch-all').toBe('other_income');
       expect(away.categorySource)
@@ -518,9 +481,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('forgets the moved category once the reviewer picks one', () => {
-      // A pin: a pick is an answer of the reviewer's own, so the category a
-      // flip once moved is not what a flip back should bring back over it.
-      // Mutation: drop `movedCategory: undefined` from updateCategory.
       const away = flip({ suggestedCategoryId: 'food', categoryConfidence: 0.9 });
       expect(away.movedCategory).withContext('precondition: the flip marked the row').toBeDefined();
 
@@ -535,9 +495,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the mark when the reviewer picks the category the row already holds', () => {
-      // A pin: choosing what the chip already shows changes nothing, so it
-      // forgets nothing either. Mutation: delete updateCategory's early
-      // return, so the same-category pick clears the mark.
       const away = flip({ suggestedCategoryId: 'food', categoryConfidence: 0.9 });
       expect(away.suggestedCategoryId).withContext('precondition: on the catch-all').toBe('other_income');
 
@@ -606,8 +563,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('does not flag a field the source could not report on', () => {
-      // CSV and JSON imports have no model to ask. Flagging every one of their
-      // rows would train the user to ignore the marker.
       expect(component.needsVerification(row(), 'amount')).toBeFalse();
       expect(component.needsVerification(row({ fieldConfidence: {} }), 'date')).toBeFalse();
     });
@@ -624,8 +579,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('names why the app doubts a cloud amount, and quotes no percentage for a grade it stamped itself', () => {
-      // Consolidation grades an item sum, and a total far from it, 0.5 so
-      // the flag fires. "Only 50% sure" was that policy read as a confidence.
       const summed = row({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'itemSum' } });
       const strayed = row({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'totalDisagrees' } });
 
@@ -635,10 +588,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('flags a type the reader doubted, and leaves an ungraded type alone', () => {
-      // A missing type grade says more than a missing amount grade: the
-      // device leaves it out for a purchase nothing on the receipt
-      // contradicted, so a row doubted on its other fields is still not asked
-      // about its type.
       expect(component.needsVerification(row({ fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } }), 'type'))
         .toBeTrue();
       expect(component.needsVerification(row({ fieldConfidence: { amount: 0.4, date: 0.3 } }), 'type')).toBeFalse();
@@ -646,20 +595,11 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('names the type flag with its own sentence and no percentage, since the grade is the reader\'s policy rather than a reading', () => {
-      // Every income verdict the device reaches is graded under the bar so
-      // that the reviewer is asked; the grade is policy, not a reading, so a
-      // percentage would report a reading nothing took.
       const t = row({ fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } });
       expect(component.verificationTooltip(t, 'type')).toBe('import.verifyType');
     });
 
     it('names the doubted amount and date of a device reading by the scan, with no percentage, since their grades are the reader\'s policy', () => {
-      // The device grades an amount and a date by policy: the text parser's
-      // evidence tiers and demotions, the cross-check's agreement and dispute
-      // grades. No model reported them, and on the regex lane no model ran at
-      // all. A percentage would report a reading nothing took, the type's
-      // reason (ADR 0162). The resolver assumes every doubted date, so the
-      // date's line guards a row that reached the card some other way.
       const t = row({ readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.3 } });
       expect(component.verificationTooltip(t, 'amount')).toBe('import.verifyAmountOnDevice');
       expect(component.verificationTooltip(t, 'date'))
@@ -668,14 +608,11 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the type sentence on a row the device read', () => {
-      // A pin. Mutation: test readOnDevice ahead of the type's branch.
       const t = row({ readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.9, type: 0.5 } });
       expect(component.verificationTooltip(t, 'type')).toBe('import.verifyType');
     });
 
     it('keeps the assumed wording on a device row whose date was replaced with today', () => {
-      // A pin. Mutation: test readOnDevice ahead of the assumed date's branch.
-      // The date shown is now, not a reading of any kind.
       const t = row({ readOnDevice: true, dateAssumed: true, fieldConfidence: { date: 0 } });
       expect(component.verificationTooltip(t, 'date')).toBe('import.dateAssumedTooltip');
     });
@@ -690,8 +627,6 @@ describe('TransactionPreviewTableComponent', () => {
       TestBed.inject(LocaleFormatService).formatDate(row.date);
 
     it('says only how to change the date on a row nobody doubts', () => {
-      // Same shape as currencyChipLabel: the mark leads the name only when
-      // there is one, so a plain CSV row is not announced as suspect.
       const row = makeRow();
       expect(component.dateChipLabel(row)).toBe(`import.changeDate:{"date":"${formatted(row)}"}`);
     });
@@ -711,9 +646,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the percent wording for a low grade that was not assumed', () => {
-      // The resolver assumes every grade under the bar, so this row cannot
-      // come out of it — but a row that got here some other way must not
-      // wear a blank name.
       const row = makeRow({ fieldConfidence: { date: 0.3 } });
       expect(component.dateTooltip(row))
         .withContext('a low grade the resolver did not assume, which only a row reaching the card some other way carries, is still named')
@@ -727,15 +659,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('drops the reason\'s own stop before the join adds one, and adds none after a question', () => {
-      // The three date tooltips are sentences with a terminator of their
-      // own — "." in en, "。" in ja and tc — and the join puts the reader's
-      // stop between the reason and the action, so a flagged row's name
-      // would end its reason "here.. Change" or "。。日付". dateReviewed and
-      // the percent wording carry no stop and keep the plain ". " join the
-      // cases above pin; the echoing stub returns bare keys, so these are
-      // stood in for with real sentences, and the ja ones with ja's own
-      // marks. The keep button's name opens with its chip's question, which
-      // keeps its own ？, and ja's stop leaves nothing to add after it.
       const sentences: Record<string, string> = {
         'import.dateAssumedTooltip': 'This row is dated today — keep it or change it here.',
         'import.dateNotTodayTooltip': 'このレシートの日付は今日ではありません。',
@@ -769,17 +692,11 @@ describe('TransactionPreviewTableComponent', () => {
   });
 
   describe('the bulk date answer', () => {
-    // A trip's worth of receipts are all dated on their own days, and the
-    // dates are usually right: one Keep for every row still asked, settled
-    // exactly the way the single Keep settles a row.
     const yesterday = () => {
       const day = new Date();
       day.setDate(day.getDate() - 1);
       return day;
     };
-    // Every row is dated deliberately: the fixture's own dates are half of
-    // what the count means, and rows that all inherit one stale day would
-    // read the same whether the predicate looked at the date or not.
     const rows = (): CategorizedImportTransaction[] => [
       { ...createMockTransactions()[0], id: 'asked', date: yesterday(), fieldConfidence: { amount: 0.5, date: 0.9 } },
       { ...createMockTransactions()[0], id: 'assumed', date: new Date(), dateAssumed: true, dateImplausible: true, fieldConfidence: { date: 0.3 } },
@@ -795,14 +712,10 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('counts the selected rows under attention still owing an answer', () => {
-      // Two of the three attention rows that are selected and unanswered:
-      // the one dated yesterday and the assumed one. The third is dated
-      // today and was read, so nobody is being asked about it.
       expect(component.unansweredCount()).toBe(2);
     });
 
     it('counts nothing outside the attention set', () => {
-      // A CSV batch is never asked, so its header offers no bulk Keep.
       component.dateAttentionIds = new Set();
       expect(component.unansweredCount())
         .withContext("nothing asked outside the attention set, so a CSV batch's header offers no bulk Keep")
@@ -829,8 +742,6 @@ describe('TransactionPreviewTableComponent', () => {
       expect(assumed.dateAssumed).toBeUndefined();
       expect(assumed.dateImplausible).toBeUndefined();
       expect(assumed.fieldConfidence).withContext('the date was the only grade').toBeUndefined();
-      // Untouched by identity: dated today, not selected, already answered,
-      // outside attention.
       expect(byId.get('today')).toBe(before[2]);
       expect(byId.get('unselected')).toBe(before[3]);
       expect(byId.get('answered')).toBe(before[4]);
@@ -885,8 +796,6 @@ describe('TransactionPreviewTableComponent', () => {
     ];
 
     it('does not mutate the row objects it was given', () => {
-      // Edits used to assign onto the @Input objects, which the parent also
-      // holds — so a computed() over them would never see the change.
       const original = rows();
       const snapshot = { ...original[0] };
       component.transactions = original;
@@ -919,7 +828,6 @@ describe('TransactionPreviewTableComponent', () => {
       const failed = { importFailure: 'import.rowFailedAmount', importAttempts: 1 };
       component.transactions = rows().map(r => ({ ...r, ...failed }));
 
-      // Ticking a row back in is not a change to what failed.
       component.toggleSelection(component.transactions[0], true);
       expect(component.transactions[0].importFailure).toBe('import.rowFailedAmount');
 
@@ -948,7 +856,7 @@ describe('TransactionPreviewTableComponent', () => {
       expect(emitted[0][0].currency).toBe('JPY');
       expect(emitted[0][0].currencyFellBack).toBeFalse();
       expect(emitted[0][0]).not.toBe(row);
-      expect(row.currency).toBe('USD'); // the input object is untouched
+      expect(row.currency).toBe('USD');
     });
 
     it('applies a currency to the selected rows only', () => {
@@ -992,9 +900,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('leads the chip\'s name with the mark when nobody read the currency', () => {
-      // The chip's aria-label replaces whatever its contents would have said,
-      // so a marker icon inside it is announced to no one. Only a row that
-      // actually fell back gets the prefix.
       expect(component.currencyChipLabel(makeRow({ currency: 'USD', currencyFellBack: true })))
         .toBe('import.currencyFellBack. import.setCurrency:{"currency":"USD"}');
       expect(component.currencyChipLabel(makeRow({ currency: 'JPY' })))
@@ -1021,14 +926,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps remembering a hand-correction after the marker that first earned it has cleared, so the session holds the final answer — not the first (#156)', () => {
-      // Mirrors the form's own fix (see transaction-form.component.ts):
-      // the visible fell-back marker and the row's eligibility to record a
-      // choice are two different things. The first correction clears the
-      // marker — the row really is settled, the icon should go — but a
-      // second, third, however-many-th hand-correction to the same row has
-      // to keep landing in the session, because that is the whole point of
-      // remembering a fallen-back row's choice: the next receipt this
-      // session should see what the user meant, not what they mis-picked.
       const row = makeRow({ currency: 'USD', currencyFellBack: true });
       component.transactions = [row];
 
@@ -1075,10 +972,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('remembers a bulk choice for a row already settled by hand this session, even though its own marker is gone', () => {
-      // The bulk path has to consult the same persisted eligibility as the
-      // per-row edit — gating it on the row's live currencyFellBack flag
-      // alone would reproduce the first-answer-only bug through this path
-      // the moment a row had already been corrected once by hand (#156).
       const row = makeRow({ id: 'a', currency: 'USD', selected: true, currencyFellBack: true });
       component.transactions = [row];
       component.updateCurrency(row, 'JPY');
@@ -1100,7 +993,7 @@ describe('TransactionPreviewTableComponent', () => {
       expect(emitted[0][0].amount).toBe(12);
 
       component.updateCurrency(emitted[0][0], 'USD');
-      expect(emitted[1][0].amount).withContext('rounding never restores what it dropped').toBe(12); // rounding never restores what it dropped
+      expect(emitted[1][0].amount).withContext('rounding never restores what it dropped').toBe(12);
 
       component.transactions = [makeRow({ currency: 'JPY', amount: 12 })];
       component.updateCurrency(component.transactions[0], 'KWD');
@@ -1211,9 +1104,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('removing a location also forgets the country the receipt claimed', () => {
-      // The mapper rebuilds a location from receiptCountry when the row has
-      // none, so clearing the slot alone would walk the dismissed country
-      // straight back into the document.
       const row = makeRow({ location: { country: 'KR' }, receiptCountry: 'KR' });
       component.transactions = [row];
       const emitted: CategorizedImportTransaction[][] = [];
@@ -1227,8 +1117,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('keeps the currency offer after the location is removed', () => {
-      // The offer is materialised once at row build, so dropping the country
-      // mark afterwards must not take the suggestion with it.
       const row = makeRow({
         location: { country: 'KR' },
         receiptCountry: 'KR',
@@ -1277,7 +1165,7 @@ describe('TransactionPreviewTableComponent', () => {
       expect(emitted[0][0].currencyFellBack).toBeFalse();
       expect(emitted[0][0].currencySuggestion).toBeUndefined();
       expect(currencySession.remember).toHaveBeenCalledWith('KRW');
-      expect(row.currency).toBe('USD'); // the input object is untouched
+      expect(row.currency).toBe('USD');
     });
 
     it('rounds the amount when the offer is accepted', () => {
@@ -1306,8 +1194,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('names the country in the chip and the reason in its accessible name', () => {
-      // The review card and the form share one namespace for these strings
-      // (M7): a chip built here reads the same keys the form's own does.
       const row = makeRow({ currencySuggestion: offer });
       expect(component.currencyOfferText(row)).toBe('import.currencyFromCountry:{"country":"South Korea","currency":"KRW"}');
       expect(component.currencyOfferLabel(row))
@@ -1321,10 +1207,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('gives no reason for a row with no offer, matching currencyOfferText\'s own empty return', () => {
-      // Unreachable through the template, which gates the whole strip on
-      // row.currencySuggestion — but a helper that invents a "receipt"
-      // reason for a row with no offer at all invites a future caller to
-      // trust it.
       expect(component.currencyOfferReason(makeRow({ currencySuggestion: undefined }))).toBe('');
     });
   });
@@ -1350,7 +1232,7 @@ describe('TransactionPreviewTableComponent', () => {
 
       expect(emitted[0][0].recurringId).toBe('rule-1');
       expect(emitted[0][0].isRecurring).toBeTrue();
-      expect(row.recurringId).toBeUndefined(); // the input object is untouched
+      expect(row.recurringId).toBeUndefined();
     });
 
     it('restores what the source said about the row when the link is declined', () => {
@@ -1369,8 +1251,6 @@ describe('TransactionPreviewTableComponent', () => {
     });
 
     it('leaves isRecurring unanswered when the source never said', () => {
-      // The mapper writes isRecurring only when it is present, so undefined
-      // has to survive the undo or a declined link still writes "recurring".
       const row = makeRow({
         recurringMatch: { id: 'rule-1', name: 'Netflix' },
         recurringId: 'rule-1',
@@ -1396,13 +1276,6 @@ describe('TransactionPreviewTableComponent', () => {
   });
 });
 
-/**
- * Every case above overrides the template to `<div></div>`, so none of them
- * would notice a typo'd `(click)` or a broken `@if` gate on the offer chip —
- * they call the methods directly. This is the one place the real template
- * is rendered and its controls actually clicked, the same way a user would
- * reach acceptCurrencySuggestion and dismissCurrencySuggestion.
- */
 describe('TransactionPreviewTableComponent, the offer chip through its own template', () => {
   let fixture: ComponentFixture<TransactionPreviewTableComponent>;
   let component: TransactionPreviewTableComponent;
@@ -1431,8 +1304,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       imports: [TransactionPreviewTableComponent],
       providers: [
         {
-          // Echoes the key and its params, as the first describe does, so a
-          // label that carries the formatted date can be asserted whole.
           provide: TranslationService,
           useValue: { t: echoTranslation },
         },
@@ -1442,16 +1313,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
             getSupportedCurrencies: () => [{ code: 'USD', nameKey: 'currencies.usd', symbol: '$' }],
             getCurrencyInfo: () => undefined,
             formatCurrency: (amount: number, code: string) => `${code} ${amount}`,
-            // What the code dialog asks before it lets a typed code through;
-            // every rate is loaded here, so only the ISO check can refuse.
             /** What the code dialog asks before it lets a typed code through: every rate counts as loaded, so only its ISO check refuses. */
             canRepresentCurrency: () => true,
           },
         },
         { provide: CurrencyChoiceSessionService, useValue: currencySession },
-        // No NotificationService mock here: the "one voice" case below needs
-        // the real service's own announce call to land on this spy, so a
-        // second one from this component's own code would be caught.
         { provide: AnnouncerService, useValue: mockAnnouncer },
         provideNoMotion(),
         provideNativeDateAdapter(),
@@ -1469,11 +1335,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   }
 
   it('renders a country-only location as the country name', () => {
-    // 0064 declined to store a nameless country because "a country alone
-    // renders as nothing anywhere". This is that objection answered. The
-    // country reads off its own picker rather than the chip's text: since
-    // the chip became an editor, `.extra-text` is where the place name goes
-    // and nothing else.
     component.transactions = [makeRow({ location: { country: 'KR' } })];
     component.categories = [];
     fixture.detectChanges();
@@ -1528,8 +1389,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('hands focus to the currency chip when the offer is dismissed', () => {
-    // The offer chip goes with its own remove button; the currency chip
-    // beneath it is unconditional, so no fallback is needed behind it.
     const row = makeRow({
       currencyFellBack: true,
       currencySuggestion: { code: 'KRW', country: 'KR', reason: 'receipt' },
@@ -1545,8 +1404,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('hands focus to the currency chip when the offer is accepted', () => {
-    // Accept goes through updateCurrency, which clears currencySuggestion
-    // the same way dismiss does — the same unmount, so the same landing.
     const row = makeRow({
       currencyFellBack: true,
       currencySuggestion: { code: 'KRW', country: 'KR', reason: 'receipt' },
@@ -1581,11 +1438,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
   for (const l of ['en', 'ja'] as const) {
     it(`shows the offered currency's whole name as its tooltip, so a screen reader reads its reason once, in ${l}`, async () => {
-      // The name is the question the chip shows, then why it is offered; the
-      // order is held under 'a chip that asks is named first by the words it
-      // shows'. A tooltip of the reason alone is not the whole name, so the
-      // CDK described the button by it, and the reason was read again after
-      // the name.
       const words = catalogTranslator(l, { strict: true });
       spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(l));
       component.transactions = [makeRow({ currencySuggestion: { code: 'KRW', country: 'KR', reason: 'receipt' } })];
@@ -1603,13 +1455,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   }
 
-  /**
-   * MatIcon sets aria-hidden="true" on itself at construction unless the
-   * template carries a *literal* aria-hidden attribute — a bound
-   * [attr.aria-hidden] does not count (HostAttributeToken reads the static
-   * attribute). So a flag with role="img" and a bound label was silent: the
-   * only thing telling a screen-reader user the reading needs checking.
-   */
   it('lets a screen reader read the amount verification flag', () => {
     component.transactions = [makeRow({ fieldConfidence: { amount: 0.2 } })];
     component.categories = [];
@@ -1633,9 +1478,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   }
 
   it('puts the amount flag in the tab order and opens its sentence from the keyboard', async () => {
-    // An icon takes focus from nothing, and a tooltip opens for a pointer or
-    // for keyboard focus: the flag's sentence is the whole reason the figure
-    // is marked, so the flag is a tab stop.
     const row = makeRow({ fieldConfidence: { amount: 0.2 } });
     component.transactions = [row];
     component.categories = [];
@@ -1655,9 +1497,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('names the doubted amount of a device reading by the scan on the flag a screen reader hears', () => {
-    // The flag's label is all a screen reader hears of it. A device row's
-    // amount grade is the reader's policy, so the label names the scan and
-    // quotes no percentage.
     component.transactions = [makeRow({ readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.9 } })];
     component.categories = [];
     fixture.detectChanges();
@@ -1668,10 +1507,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('marks a doubted type on its toggle, the mark leading the toggle\'s name and the icon decorative', () => {
-    // The date chip's shape (ADR 0146): a button's aria-label replaces the
-    // name its content would compute, so the flag's sentence rides on the
-    // toggle's own name and the icon is hidden rather than said twice. A
-    // refund the device read, and a purchase whose total printed as a credit.
     component.transactions = [
       makeRow({ id: 'refund', type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } }),
       makeRow({ id: 'purchase', fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } }),
@@ -1688,7 +1523,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const flag = toggle.querySelector('.verify-flag');
       expect(flag).withContext('a doubted type wears the flag').not.toBeNull();
       expect(flag?.getAttribute('aria-hidden')).withContext('but it is decorative').toBe('true');
-      // mat-icon's content is the ligature name, with no font here to draw it.
       expect(Array.from(toggle.querySelectorAll('mat-icon')).map(icon => icon.textContent?.trim()))
         .withContext('in the trend icon\'s place, not beside it')
         .toEqual(['error_outline']);
@@ -1696,8 +1530,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('names an unflagged toggle by what it shows alone', () => {
-    // The second row's amount and date are doubted, its type is not: the
-    // other fields' flags are not the toggle's business.
     component.transactions = [
       makeRow({ id: 'salary', type: 'income', suggestedCategoryId: 'salary' }),
       makeRow({ id: 'purchase', fieldConfidence: { amount: 0.4, date: 0.3 } }),
@@ -1713,8 +1545,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('drops the toggle\'s flag once the reviewer flips the type', () => {
-    // The flip is the reviewer's answer to the question the flag asked, so
-    // the toggle goes back to naming the type it now shows.
     component.transactions = [makeRow({ fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } })];
     component.categories = [];
     fixture.detectChanges();
@@ -1730,9 +1560,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('wears no flag after a flip back, though the row still carries the reader\'s verdict', () => {
-    // A pin: the verdict is the review's record of what was flagged, not a
-    // question still open, so the toggle reads the grade alone.
-    // Mutation: `needsVerification` reads `readerFlaggedType`.
     component.transactions = [makeRow({ fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } })];
     component.categories = [];
     fixture.detectChanges();
@@ -1752,9 +1579,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('hands each card\'s category menu its row\'s side, and moves it with a flip', () => {
-    // The menu is the picker's own; what the card owes it is the row's type.
-    // The @for tracks rows by id, so the flipped row keeps its picker and the
-    // side has to follow on that same instance.
     component.transactions = [
       makeRow({ id: 'salary', type: 'income', suggestedCategoryId: 'salary' }),
       makeRow({ id: 'purchase' }),
@@ -1777,12 +1601,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       .toEqual(['other_income', 'salary', 'shared']);
   });
 
-  /**
-   * ADR 0144: this describe carries the one rendering pass proving a new
-   * template branch — a re-offered row's own reason, resolved through the
-   * catalog key the wizard stamped onto it (importFailureKey) rather than
-   * the raw code or provider text ImportError.message actually carries.
-   */
   it('renders a re-offered row\'s own reason under the card', () => {
     component.transactions = [makeRow({ importFailure: 'import.rowFailedAmount' })];
     component.categories = [];
@@ -1791,8 +1609,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     const reason = fixture.nativeElement.querySelector('.import-failure-reason') as HTMLElement;
     expect(reason).withContext('a failed row explains itself on the card').not.toBeNull();
     expect(reason.getAttribute('role')).toBe('note');
-    // Scoped past the icon: mat-icon's own content is the ligature name
-    // ("error_outline") with no font loaded here to turn it into a glyph.
     const text = reason.querySelector('span') as HTMLElement;
     expect(text.textContent?.trim()).toBe('import.rowFailedAmount');
   });
@@ -1806,9 +1622,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
   });
 
   it('drops the reason once the reviewer edits the row', () => {
-    // The reason describes the row as it was submitted; a row the reviewer
-    // has since fixed is not that row, and saying it could not be saved
-    // would argue against the fix.
     component.transactions = [makeRow({ importFailure: 'import.rowFailedAmount', importAttempts: 1 })];
     component.categories = [];
     fixture.detectChanges();
@@ -1828,11 +1641,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       .toBeNull();
   });
 
-  /**
-   * The touch picker renders in the CDK overlay container, outside the
-   * fixture, so a test that opened it closes it again — or the next test
-   * finds a stray dialog in the document.
-   */
   describe('the date on the card', () => {
     const formatted = (row: CategorizedImportTransaction) =>
       TestBed.inject(LocaleFormatService).formatDate(row.date);
@@ -1863,10 +1671,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('renders the date as a button named by its mark and then by what a tap does', () => {
-      // The ordinary assumed row: resolveImportDate marks dateAssumed for the
-      // same low reading that trips needsVerification. The flag still
-      // renders, but a button's aria-label replaces its content, so the
-      // flag is decorative and the wording rides on the name instead.
       const row = makeRow({ id: 'r1', dateAssumed: true, fieldConfidence: { date: 0.3 } });
       render([row]);
 
@@ -1887,8 +1691,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
       const dialog = openDialog();
       expect(dialog).withContext('the touch dialog is in the document').not.toBeNull();
-      // The dialog takes its name from the anchor input's own aria-labelledby;
-      // a bare input outside a form field has no other label to hand it.
       expect(dialog?.getAttribute('aria-labelledby')).toBe('date-chip-r1');
     });
 
@@ -1956,7 +1758,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('ignores a cleared picker', () => {
-      // The input emits null when its text is cleared; a row cannot be dated nothing.
       const row = makeRow();
       render([row]);
       const emitted = emissions();
@@ -1985,20 +1786,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       render([makeRow({ id: 'assumed', dateAssumed: true }), makeRow({ id: 'old', date: yesterday() })]);
       expect(questionChips().length).withContext('attention off: only the assumed row is asked').toBe(1);
 
-      // Through setInput, the way the wizard's binding reaches it: the
-      // component is OnPush, and a property assigned on the instance does
-      // not mark its view, so detectChanges alone would leave the DOM as is.
       fixture.componentRef.setInput('dateAttentionIds', new Set(['old']));
       fixture.detectChanges();
       expect(questionChips().length).withContext('attention on: the not-today row is asked too').toBe(2);
     });
 
     it('names the keep button and the date chip of a ja row dated another day in ja\'s own marks: nothing after the keep\'s ？, one 。 after the date chip\'s reason', () => {
-      // ja ends a sentence with 。 and puts no space after it. The keep's
-      // question ends in its own ？, after which the join adds nothing. The
-      // date chip's not-today reason ends in its own 。, which the join gives
-      // up before adding the reader's, so the reason and the action read as
-      // two ja sentences.
       const ja = catalogTranslator('ja');
       spyOn(TestBed.inject(TranslationService), 't').and.callFake(ja);
       const row = makeRow({ id: 'old', date: yesterday() });
@@ -2017,12 +1810,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     for (const l of ['en', 'ja'] as const) {
       it(`shows the keep button's whole name as its tooltip, so a screen reader reads its reason once, in ${l}`, async () => {
-        // The name is the question the chip shows, then why the row is
-        // asked; the order is held under 'a chip that asks is named first by
-        // the words it shows'. A tooltip of the reason alone was read again
-        // after the name. Both reasons a row is asked: an assumed date, and
-        // a receipt dated another day, one long past so that no run
-        // straddles today.
         const words = catalogTranslator(l, { strict: true });
         spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(l));
         const assumed = makeRow({ id: 'assumed', dateAssumed: true });
@@ -2058,15 +1845,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       render([row]);
 
       const keep = fixture.nativeElement.querySelector('.extra-chip.date-check .extra-accept') as HTMLElement;
-      // The chip's words, then the reason: two parts of one name, so `toContain` each.
       expect(keep.getAttribute('aria-label')).toContain(component.dateAssumedTooltip(row));
       expect(keep.getAttribute('aria-label')).toContain('import.dateAssumedKeep');
     });
 
     it('an implausible row is asked with the implausible wording and wears no verify flag', () => {
-      // Graded 0.9 — well clear of the verify threshold — because that is
-      // exactly the case the window exists for: needsVerification stays
-      // quiet, so the question chip is the only surface this row gets.
       const row = makeRow({ dateAssumed: true, dateImplausible: true, fieldConfidence: { date: 0.9 } });
       render([row]);
 
@@ -2095,12 +1878,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the date button when Keep takes the question away', () => {
-      // Keep is the most-tapped control in the review and it removes the
-      // chip it sits on. A focused element that leaves the DOM drops focus
-      // at the document root, so a reviewer answering a batch of receipts
-      // from the keyboard is thrown out of the list on every answer — the
-      // same fall closeEdit was fixed for. The date button is where the
-      // answer landed and it names the day as it now stands.
       render([makeRow({ id: 'r1', dateAssumed: true })]);
       const keep = fixture.nativeElement.querySelector('.date-check .extra-accept') as HTMLElement;
       keep.focus();
@@ -2112,9 +1889,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the date button when a day is picked from the question', () => {
-      // The picker restores focus to whatever held it when the dialog
-      // opened — here the question's own calendar button, which the answer
-      // unmounts a moment later, so the restore lands on a detached node.
       render([makeRow({ id: 'r1', date: new Date(2026, 5, 10), dateAssumed: true })]);
       const change = fixture.nativeElement.querySelector('.date-check .extra-change') as HTMLElement;
       change.focus();
@@ -2130,11 +1904,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('marks exactly the asked rows that are dated another day, and no others', () => {
-      // The mark and the question are one predicate: needsDateAnswer, plus
-      // "and not today" for the rows it asks about because the date is
-      // assumed. Spelling the conjuncts out a second time is what let the
-      // `selected` guard go missing from one of them once already, so what
-      // is pinned here is the agreement, not the wording.
       const rows = [
         makeRow({ id: 'asked', date: yesterday() }),
         makeRow({ id: 'unselected', date: yesterday(), selected: false }),
@@ -2173,12 +1942,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('opens the picker on the row\'s own day, and a picked day comes back through dateChange', () => {
-      // The anchor's [value] is what the calendar opens on; without it the
-      // dialog opens on today's month, and a June receipt corrected in
-      // September starts three months from its own day. June 2026 is a
-      // month no later run can be in, so a today cell showing would mean
-      // the calendar ignored the row. The emission is the (dateChange) wire
-      // to updateDate, which every other case here calls directly.
       const row = makeRow({
         id: 'r1',
         date: new Date(2026, 5, 10),
@@ -2217,8 +1980,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('says it opens a dialog rather than wearing a menu caret', () => {
-      // A caret says "menu": the currency chip is one and keeps it, the
-      // date opens a modal dialog and says so on aria-haspopup.
       render([makeRow()]);
 
       expect(dateButton().getAttribute('aria-haspopup')).toBe('dialog');
@@ -2229,11 +1990,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('asks about another day only on a row that will be imported', () => {
-      // An unselected row is not a question: nothing about it reaches the
-      // import, and needsDateAnswer already keeps the chip — the Keep that
-      // answers — off such a row, so an amber mark and its "keep it, or
-      // pick another day" wording would point at a control that is not
-      // there.
       const row = makeRow({ id: 'old', date: yesterday(), selected: false });
       render([row], ['old']);
 
@@ -2257,11 +2013,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * The description and the amount are read where they are written, so these
-   * cases go through the real controls: a trigger that swaps itself for an
-   * input, and the input's own Enter, Escape and blur.
-   */
   describe('editing the description and the amount', () => {
     const trigger = (field: 'description' | 'amount') =>
       fixture.nativeElement.querySelector(
@@ -2316,13 +2067,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('does not commit a second time on the blur that follows Enter', () => {
-      // Enter removes the input, and the blur it takes with it arrives at the
-      // same handler: without the guard the row is replaced twice, and Task
-      // 5's duplicate re-check would run on a row that changed nothing.
-      // replaceRow's own indexOf is the second line of defence here — the row
-      // this listener still closes over is no longer in the list — so the
-      // guard itself is pinned by the Escape and cancel cases below, where
-      // the row is still there for a stray blur to overwrite.
       render(makeRow());
       const emitted = emissions();
 
@@ -2347,9 +2091,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const box = input('description')!;
       box.value = 'Something else';
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      // The departing input blurs into the same commit handler while the row
-      // is still in the list, so nothing but the cleared state stands between
-      // that blur and filing the text the reviewer just abandoned.
       box.dispatchEvent(new FocusEvent('blur'));
       fixture.detectChanges();
 
@@ -2359,8 +2100,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('treats an emptied description as a cancel', () => {
-      // A row with no description reads as nothing at all in the list; the
-      // reviewer who cleared the field meant to start over, not to erase it.
       render(makeRow());
       const emitted = emissions();
 
@@ -2386,9 +2125,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('leaves the Enter that confirms an IME composition to the composition', () => {
-      // ja and tc type through an IME, where the first Enter accepts the
-      // conversion: committing on it would file half of the word the
-      // reviewer was writing. Same guard the saved-search label carries.
       render(makeRow());
       const emitted = emissions();
 
@@ -2411,8 +2147,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('commits a typed amount and stops doubting the figure', () => {
-      // An amount the reviewer typed is nobody's doubt any more — the same
-      // rule the date answer follows.
       const row = makeRow({ amount: 5.5, fieldConfidence: { amount: 0.4, date: 0.3 } });
       render(row);
       expect(fixture.nativeElement.querySelector('.amount-section .verify-flag'))
@@ -2533,9 +2267,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('leaves the Enter that confirms an IME composition alone in the amount too', () => {
-      // A reviewer who left the IME in Japanese mode composes digits through
-      // it as well, and that first Enter is the one that confirms the
-      // conversion — committing on it takes the field away mid-figure.
       render(makeRow({ amount: 5.5 }));
       const emitted = emissions();
 
@@ -2551,9 +2282,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus back to the trigger the editor replaced', () => {
-      // Opening an editor takes focus; closing one has to give it back, or a
-      // keyboard reviewer is dropped at the document root by every correction
-      // and has to walk the whole wizard again to reach the next row.
       render(makeRow());
 
       trigger('description').click();
@@ -2569,10 +2297,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(document.activeElement).withContext('after a cancel').toBe(trigger('amount'));
     });
 
-    // A held Enter's repeats go to the input the press opened, whose Enter
-    // closes it and hands focus back to the trigger, and the next repeat
-    // pressed the trigger: the editor opened and closed for as long as the
-    // key was held.
     it('opens the editor once for an Enter held down on its trigger, and keeps it open', () => {
       render(makeRow());
       const emitted = emissions();
@@ -2595,9 +2319,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('holds the amount editor open and says why when the figure cannot be read', () => {
-      // Closing on an unreadable figure filed the old amount and said
-      // nothing: the reviewer saw the editor shut, assumed the correction
-      // took, and the row went in at the number they had just retyped over.
       render(makeRow({ amount: 5.5 }));
       const emitted = emissions();
 
@@ -2653,8 +2374,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('edits one row at a time', () => {
-      // The state is a map keyed by row id, so an edit opened on one row must
-      // not open an input on every other card in the batch.
       component.transactions = [makeRow({ id: 'a' }), makeRow({ id: 'b', description: 'Bakery' })];
       component.categories = [];
       fixture.detectChanges();
@@ -2668,11 +2387,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('shows a description of nothing but spaces as unfilled, on a box that can be pressed', () => {
-      // A quoted "   " cell survives the CSV reader untrimmed, and the gate
-      // counts such a row as unfilled. A truthiness test here would render
-      // the spaces instead: `.description-text` is fit-content over
-      // collapsed whitespace, so the trigger would be about zero-width and
-      // the reviewer's only escape from the gate would be deselecting.
       render(makeRow({ description: '   ' }));
 
       const box = trigger('description');
@@ -2684,10 +2398,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('shows an amount that is not positive as unfilled, on both the trigger and its name', () => {
-      // Not only a hand-added row: a blank or unreadable CSV cell, a missing
-      // total and a refund that cancels its charge all reach the card as 0,
-      // with no grade for the verify flag to read. Left as a formatted zero
-      // it is an ordinary card the hint's count cannot point at.
       render(makeRow({ amount: 0 }));
 
       const box = trigger('amount');
@@ -2752,9 +2462,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('rounds a typed amount to what the currency stores', () => {
-      // JPY has no fractional yen: 179.33 settles at 179, and the trigger's
-      // own text — driven by the same formatAmount the editor's label uses
-      // — reads the row back rounded, not the fraction that was typed.
       render(makeRow({ amount: 5.5, currency: 'JPY' }));
       const jpyEmitted = emissions();
 
@@ -2766,12 +2473,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(jpyEmitted[0][0].amount).toBe(179);
       expect(trigger('amount').querySelector('.amount-text')?.textContent?.trim()).toBe('-JPY 179');
 
-      // A row already at the whole-yen figure a typed fraction would round
-      // to reads as unchanged even though what was typed is not that
-      // figure: the comparison is against 179.33 rounded to 179, not
-      // against 179.33 itself, so retyping a fraction the row should never
-      // have held commits nothing. The old, unrounded comparison would
-      // have written 179.33 back onto a row that already read as 179.
       render(makeRow({ amount: 179, currency: 'JPY' }));
       const unchangedEmitted = emissions();
 
@@ -2784,8 +2485,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         .withContext('179.33 on a row already at 179 rounds to it, and a figure compared after rounding commits nothing')
         .toBe(0);
 
-      // A currency with three decimals keeps its own precision rather
-      // than being flattened to the cent.
       render(makeRow({ amount: 5.5, currency: 'KWD' }));
       const kwdEmitted = emissions();
 
@@ -2798,14 +2497,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('refuses a figure that rounds to nothing, the same on a filled row and one already empty', () => {
-      // 0.4 clears parseAmountInput's own >0 guard, so this is not the
-      // unreadable-figure path on its face — but JPY has no fractional yen,
-      // and 0.4 rounds to a real currency value's absence: 0. Filing it on
-      // a filled row would overwrite a real figure with one amountIsUnfilled
-      // reads as none at all; filing it on a row already at 0 would close
-      // the editor having shown the reviewer nothing changed on a figure
-      // they had just typed. Both are the same silent loss an unreadable
-      // figure is refused for, so both take that refusal too.
       render(makeRow({ amount: 5.5, currency: 'JPY' }));
       const filledEmitted = emissions();
 
@@ -2822,9 +2513,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(filledEmitted.length).withContext('nothing is filed').toBe(0);
       expect(component.transactions[0].amount).withContext('the old figure stands').toBe(5.5);
 
-      // Escape abandons the refusal (the one deliberate way out, per
-      // commitAmount's own doc) so the second precondition starts from a
-      // closed editor rather than continuing the first one's session.
       filledBox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
 
@@ -2984,14 +2672,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * #430: a native `disabled` Continue eats the click, so the wizard keeps
-   * the button clickable (disabledInteractive) and routes a held press here.
-   * revealFirstBlocking is the one thing that has to find the row and put
-   * the reviewer in it — scrolling and focus are both proven through the
-   * card's own template, the reason this lives in the rendering describe
-   * (ADR 0144) rather than beside the template-blanked cases above.
-   */
   describe('revealFirstBlocking', () => {
     function render(rows: CategorizedImportTransaction[], attention: string[] = []): void {
       component.transactions = rows;
@@ -3052,8 +2732,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('scrolls without animation under prefers-reduced-motion', () => {
-      // Only the motion query is answered: the card's category glyph reads
-      // the theme, whose service listens to the colour-scheme query.
       const matchMedia = window.matchMedia.bind(window);
       spyOn(window, 'matchMedia').and.callFake((query: string) =>
         query.includes('prefers-reduced-motion') ? ({ matches: true } as MediaQueryList) : matchMedia(query)
@@ -3079,15 +2757,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     };
 
     it('appears only with something to answer', () => {
-      // Dated today on purpose: makeRow's own default is a 2024 day, so a row
-      // named for today has to be given one or it is a second not-today row
-      // and proves nothing about the ones that are asked.
       component.transactions = [makeRow({ id: 'old', date: yesterday() }), makeRow({ id: 'today', date: new Date() })];
       component.categories = [];
       fixture.detectChanges();
       expect(keepAll()).withContext('attention off: nothing is asked').toBeNull();
 
-      // setInput, not an instance assignment: the component is OnPush.
       fixture.componentRef.setInput('dateAttentionIds', new Set(['old', 'today']));
       fixture.detectChanges();
       expect(keepAll()).withContext('attention on: the not-today row is asked').not.toBeNull();
@@ -3115,8 +2789,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the first row\'s date button, which it has just answered', () => {
-      // The button answers every question and then removes itself, so it
-      // takes focus down with it unless the answer puts focus somewhere.
       component.transactions = [makeRow({ id: 'old', date: yesterday() }), makeRow({ id: 'older', date: yesterday() })];
       component.categories = [];
       component.dateAttentionIds = new Set(['old', 'older']);
@@ -3131,8 +2803,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('falls back to the select-all checkbox when no row is left to land on', () => {
-      // The header outlives the list, and focus has to have somewhere to go
-      // even when there is no card under it.
       component.transactions = [];
       component.categories = [];
       fixture.detectChanges();
@@ -3144,11 +2814,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         .toBe(fixture.nativeElement.querySelector('.header-left input[type="checkbox"]'));
     });
   });
-  /**
-   * A country the reader concluded without a printed address is written as
-   * the row's location by the mapper, so the card has to show it and let it
-   * go — through the same removal the location chip already has.
-   */
   describe('a country nobody could see', () => {
     const countryChip = () =>
       fixture.nativeElement.querySelector('.extra-chip.country-chip') as HTMLElement | null;
@@ -3175,8 +2840,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(next.location).toBeUndefined();
       expect(next.receiptCountry).toBeUndefined();
       expect(row.receiptCountry).withContext('the input object is untouched').toBe('KR');
-      // The consequence, at the chokepoint: nothing left for locationSlot to
-      // rebuild a location from.
       expect('location' in toCreateTransactionDTO(next, 'USD')).toBeFalse();
       expect(countryChip()).withContext('the chip goes with the marks').toBeNull();
     });
@@ -3191,11 +2854,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * Notes go through the real textarea: the input event ngModel listens to,
-   * then the blur that files the note. The old textarea wrote straight onto
-   * the @Input() object, and could not be opened on a row without a note.
-   */
   describe('notes on the card', () => {
     const addButton = () => fixture.nativeElement.querySelector('.add-notes-btn') as HTMLButtonElement | null;
     const textarea = () => fixture.nativeElement.querySelector('.notes-input') as HTMLTextAreaElement | null;
@@ -3229,10 +2887,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(box).withContext('the textarea replaces the button').not.toBeNull();
       expect(box!.value).toBe('');
       expect(addButton()).toBeNull();
-      // The focus hook runs in the tick the zone fires once it is empty, and
-      // NgModel writes its first value through a microtask of its own — so
-      // unlike the description input, the textarea is focused one microtask
-      // after detectChanges returns rather than inside it.
       await fixture.whenStable();
       expect(document.activeElement)
         .withContext('the tap that opened it starts the typing, focused one microtask after detectChanges, once NgModel has written its first value')
@@ -3273,8 +2927,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const next = emitted[0][0];
       expect(next.notes).toBeUndefined();
       expect(row.notes).withContext('the input object is untouched').toBe('keep the receipt');
-      // The confirm step's own rename, then the chokepoint: an absent note is
-      // no `note` key, where '' would have been a key holding nothing.
       expect('note' in toCreateTransactionDTO({ ...next, note: next.notes }, 'USD')).toBeFalse();
     });
 
@@ -3293,8 +2945,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('files nothing for a blur that changed nothing', () => {
-      // Leaving an untouched editor, or typing the note the row already has:
-      // neither is a change, so neither replaces the row.
       render(makeRow({ notes: 'a' }));
       const emitted = emissions();
 
@@ -3306,9 +2956,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('closes an editor that was opened by accident and never typed into', () => {
-      // Opening one is a single tap on a crowded card. Without this the tap
-      // cannot be taken back: an empty box sits on that row for the rest of
-      // the review, and there is nothing to press to be rid of it.
       render(makeRow());
       addButton()!.click();
       fixture.detectChanges();
@@ -3334,9 +2981,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('Escape drops the draft, closes the editor and hands the button its focus back', async () => {
-      // The same exit the description and amount editors have: a reviewer
-      // who starts a note and thinks better of it leaves nothing behind,
-      // and is not dropped at the document root for changing their mind.
       render(makeRow());
       addButton()!.click();
       fixture.detectChanges();
@@ -3353,8 +2997,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('Escape on a row that came with notes puts its own note back', async () => {
-      // The row's note is what the editor is showing, so there is no
-      // button to go back to and nothing to close — only the draft goes.
       const row = makeRow({ notes: 'keep the receipt' });
       render(row);
       await fixture.whenStable();
@@ -3408,8 +3050,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('Escape in a filed note\'s box drops the draft and leaves the row\'s open description editor alone', async () => {
-      // Not cancelEdit: the row's slot holds 'description' here, not
-      // 'notes', so cancelNotes must not read that slot as its own to close.
       const row = makeRow({ notes: 'a' });
       render(row);
       component.startEdit(row, 'description');
@@ -3419,8 +3059,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       type('scribble');
       textarea()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
-      // NgModel writes the reverted value through its own microtask, the
-      // same fall case 9 above waits out.
       await fixture.whenStable();
 
       expect(component.isEditing(row, 'description')).withContext('the row\'s real editor is untouched').toBeTrue();
@@ -3430,9 +3068,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('opening the notes editor on one row leaves another row\'s open editor alone', () => {
-      // The two-row shape sidesteps depending on what a same-row startEdit
-      // to 'notes' would do here: editing holds one field per row, and every
-      // commit gates on editing.has(row.id), not on which field it names.
       const rowA = makeRow({ id: 'a' });
       const rowB = makeRow({ id: 'b' });
       component.transactions = [rowA, rowB];
@@ -3451,13 +3086,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * The duplicate verdict was decided inside the import doors, on inputs the
-   * reviewer could not change; the badge now carries the overrule. The card's
-   * side of it is one replaced row — the wizard reads the flag's true → false
-   * off the emission — so what is pinned here is the control and the row it
-   * emits.
-   */
   describe('the duplicate verdict on the card', () => {
     const clearButtons = () =>
       fixture.nativeElement.querySelectorAll('.duplicate-clear') as NodeListOf<HTMLButtonElement>;
@@ -3505,9 +3133,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the description trigger the badge sat above', () => {
-      // The button leaves the DOM with the badge it rides on, and a focused
-      // element that is removed drops focus at the document root — the same
-      // fall the editors' exits guard against, answered the same way.
       component.transactions = [makeRow({ isDuplicate: true, duplicateOf: 'stored-1', selected: false })];
       component.categories = [];
       fixture.detectChanges();
@@ -3523,10 +3148,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('falls back to the date button when the description editor holds the row', () => {
-      // The overrule is reachable while the description is being corrected,
-      // and the trigger it usually hands focus to is not on the card then:
-      // a selector that matches nothing leaves focus at the document root
-      // just as surely as no selector at all.
       component.transactions = [makeRow({ isDuplicate: true, duplicateOf: 'stored-1', selected: false })];
       component.categories = [];
       fixture.detectChanges();
@@ -3544,9 +3165,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('says what it is by sight as well as by name', () => {
-      // import.recheckFailed tells the reviewer to use "Not a duplicate",
-      // and this is it: an icon-only × whose name lived only in aria-label,
-      // so the instruction named a control nobody could find by looking.
       component.transactions = [makeRow({ isDuplicate: true, duplicateOf: 'stored-1', selected: false })];
       component.categories = [];
       fixture.detectChanges();
@@ -3559,9 +3177,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('a row that comes back selected joins the date gate if its date needs an answer', () => {
-      // needsDateAnswer reads `selected`: a deselected duplicate dated on
-      // another day was never a question, and the overrule is what makes it
-      // one.
       const row = makeRow({ id: 'old', date: yesterday(), isDuplicate: true, duplicateOf: 'stored-1', selected: false });
       component.transactions = [row];
       component.categories = [];
@@ -3583,14 +3198,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * The rule the keep button and the offer broke, over every tooltip on a
-   * card that a screen reader reaches. The CDK describes a host by any
-   * tooltip that is not its whole aria-label, so a tooltip saying one
-   * sentence of its name had that sentence read twice. A tooltip on an
-   * aria-hidden icon (the date, currency and type flags) is left out: its
-   * button's name carries the sentence, and nothing reads the icon.
-   */
   describe('a tooltip a reader reaches on the card', () => {
     for (const l of ['en', 'ja'] as const) {
       it(`says its control's whole name, so no description repeats the name, in ${l}`, async () => {
@@ -3636,14 +3243,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     }
   });
 
-  /**
-   * A speech-input user says what a control shows (WCAG 2.5.3). The two
-   * chips that ask show their question on the accept half, so each name
-   * opens with it, then says why the row is asked, which the chip does not;
-   * the tooltip stays the whole name, so nothing is read twice. The value
-   * triggers beside them (the date chip, the currency chip) keep their mark
-   * first and their value inside the action.
-   */
   describe('a chip that asks is named first by the words it shows', () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`opens the keep and offer names with the chip's words, then its reason, in ${l}`, async () => {
@@ -3687,19 +3286,8 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     }
   });
 
-  /**
-   * Split, Merge and Remove each show a word beside their icon and are
-   * named by the row they act on. A speech-input user says the word shown
-   * (WCAG 2.5.3), so each name holds it whole, read without regard to case
-   * in the reader's own locale; where in the name it stands is the
-   * language's own order, since a Japanese verb ends its sentence. The
-   * icon's ligature is a glyph, not a word, and Merge's ellipsis says only
-   * that a menu follows, so neither is held. A row with no description is
-   * named by the words its controls show, and is offered no Merge.
-   */
   describe("a row action's name holds the words it shows", () => {
     const actions = ['.split-trigger', '.merge-trigger', '.remove-trigger'] as const;
-    // On the Coffee Shop row: the words each shows, then its name.
     const pinned = {
       en: [['Split', 'Merge…', 'Remove'], ['Split Coffee Shop into two rows', 'Merge Coffee Shop into another row', 'Remove Coffee Shop']],
       ja: [['分割', '結合…', '削除'], ['Coffee Shopを2つの行に分割', 'Coffee Shopを別の行に結合', 'Coffee Shopを削除']],
@@ -3888,14 +3476,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     }
   });
 
-  /**
-   * Every one of these is stamped once per card, so a name that is only what
-   * the control does — "Notes", "Remove suggested location" — reads the same
-   * on every card, and a list of them says nothing about which row each one
-   * changes. Each names its row the way the row's checkbox does: by its
-   * description, or the stand-in for a row that has none. Two rows are open
-   * at once, because the editing state is kept per row.
-   */
   describe('every field and button on a card names its row', () => {
     const carries = {
       isDuplicate: true,
@@ -3954,10 +3534,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // tc quotes a description in 「」 in each of these names, and the stand-in
-    // would read, in quotes, as the row's name: a row with no description is
-    // named by the stand-in bare. The translator is swapped before the first
-    // render, since the pipe memoizes on its key and params.
     describe('in tc', () => {
       for (const blank of ['', '   ']) {
         it(`names a row whose description is ${JSON.stringify(blank)} by the stand-in, unquoted, and a titled row in quotes`, () => {
@@ -4004,13 +3580,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    /**
-     * Add location, Add tag and Notes show words of their own, so each name
-     * names its row beside those words and holds them whole: a voice user
-     * says what the button shows (WCAG 2.5.3), and the name is read without
-     * regard to case in the reader's own locale. They render on a row with no
-     * location, no tag being typed and no notes, and two such rows read apart.
-     */
     describe('the add buttons keep the words they show', () => {
       const adds = [
         ['.location-add', 'import.addLocation', 'import.addLocationTo'],
@@ -4133,8 +3702,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('files nothing for a tag the row already carries', () => {
-      // Normalized on the way in, so the same tag in another case is the
-      // same tag — a second chip saying `coffee` is not an edit.
       render([makeRow({ tags: ['coffee'] })]);
       const emitted = emissions();
 
@@ -4147,10 +3714,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('files nothing for a tag the row arrived carrying in another case', () => {
-      // A JSON backup restores its tags verbatim, so a row can hold `Coffee`
-      // while the vocabulary — normalized — offers `coffee`. Comparing the
-      // typed tag against the raw list files both, and the mapper passes
-      // tags straight through: two chips of one tag on the stored row.
       render([makeRow({ tags: ['Coffee'] })], ['coffee']);
       const emitted = emissions();
 
@@ -4180,9 +3743,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('files one tag for the Enter and the blur it is followed by', () => {
-      // Both handlers reach the same commit, and the second one runs while
-      // the input is still on the card: without the guard the row would take
-      // the tag twice and the second emission would be a no-op edit.
       render([makeRow()]);
       const emitted = emissions();
 
@@ -4199,8 +3759,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('ignores the Enter that confirms an IME conversion', () => {
-      // ja and tc type through an IME, where the first Enter confirms the
-      // conversion rather than finishing the tag.
       render([makeRow()]);
       const emitted = emissions();
 
@@ -4213,8 +3771,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus back to the trigger the input replaced', () => {
-      // A keyboard reviewer adding a tag to each of twenty rows is dropped at
-      // the document root by every one of them otherwise.
       render([makeRow()]);
 
       addTrigger()!.click();
@@ -4225,8 +3781,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the add-tag trigger when a tag is removed', () => {
-      // The chip's own remove button leaves with the chip; the add trigger
-      // is what stands in its place.
       render([makeRow({ tags: ['coffee'] })]);
 
       (fixture.nativeElement.querySelector('.tag-chip .extra-remove') as HTMLElement).click();
@@ -4236,13 +3790,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * 0068 gave the card a country it could render; this is the reviewer
-   * answering it. The place name is typed like a description, the country
-   * picked off the same list the transaction filter offers — and a country
-   * chosen by hand has to clear `receiptCountry`, or the mapper's
-   * `?? row.receiptCountry` fallback rebuilds the one that was replaced.
-   */
   describe('editing the location and its country', () => {
     const chip = () => fixture.nativeElement.querySelector('.extra-chip') as HTMLElement | null;
     const nameTrigger = () => fixture.nativeElement.querySelector('.place-name') as HTMLButtonElement | null;
@@ -4305,8 +3852,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps the country when the name is emptied, and the chip with it', () => {
-      // The country is a separate fact the reviewer did not withdraw —
-      // dropping it here would be the removal button's job, not this one's.
       render(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
       const emitted = emissions();
 
@@ -4320,10 +3865,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps a coordinate the row arrived with when the name is emptied', () => {
-      // The receipt door attaches no coordinate, but it is not the only door:
-      // a restored backup's row is rebuilt through locationSlotFrom, which
-      // carries the location whole. The name is the one fact this edit
-      // withdraws.
       render(makeRow({ location: { name: 'Myeongdong', lat: 37.56, lng: 126.98, country: 'KR' } }));
       const emitted = emissions();
 
@@ -4347,9 +3888,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the add trigger when the commit takes the chip away', () => {
-      // The keyboard path through the case above: the trigger the editor
-      // replaced leaves the card with the chip, and a focus call that finds
-      // nothing drops the reviewer at the document root.
       render(makeRow({ location: { name: 'Myeongdong' } }));
 
       nameTrigger()!.click();
@@ -4361,8 +3899,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus back to the trigger the field replaced', () => {
-      // A keyboard reviewer walking down the batch is dropped at the document
-      // root by every correction otherwise.
       render(makeRow({ location: { name: 'Myeongdong' } }));
 
       nameTrigger()!.click();
@@ -4407,9 +3943,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('replaces a concluded country with the picked one, and drops the conclusion', () => {
-      // The hand is the evidence now. Leaving the mark behind would let the
-      // DTO's `?? row.receiptCountry` rebuild the country just overruled the
-      // moment the location is cleared again.
       const row = makeRow({ receiptCountry: 'KR' });
       render(row);
       const emitted = emissions();
@@ -4452,9 +3985,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the add trigger when the withdrawal takes the chip away', () => {
-      // The country button goes with the chip, so the selector focus was
-      // aimed at is no longer on the card; without the fallback the reviewer
-      // is left at the document root.
       render(makeRow({ receiptCountry: 'KR' }));
 
       openCountryMenu()[0].click();
@@ -4465,8 +3995,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('hands focus to the add trigger when the removal takes the chip away', () => {
-      // The remove button goes with the whole chip, the same drop as the
-      // withdrawal above.
       render(makeRow({ location: { name: 'Myeongdong' } }));
 
       (chip()!.querySelector('.extra-remove') as HTMLElement).click();
@@ -4477,9 +4005,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('withdraws a country-only location the same way, chip and focus alike', () => {
-      // The withdrawal keeps the location only when a name is under it, so a
-      // location that was never more than a country loses its chip exactly as
-      // the concluded mark does — and the country button with it.
       render(makeRow({ location: { country: 'KR' } }));
       const emitted = emissions();
 
@@ -4513,12 +4038,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * The reader that ran out of room leaves items off the end of the list, and
-   * the notice above tells the reviewer to add them. This is the control that
-   * lets them. It sits under the whole list rather than in a row: it adds a
-   * row, it does not edit one.
-   */
   describe('adding a row by hand', () => {
     const addButton = () => fixture.nativeElement.querySelector('.add-row') as HTMLButtonElement | null;
     const descriptionInput = (id: string) =>
@@ -4553,8 +4072,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       addButton()!.click();
 
       expect(emitted.length).toBe(1);
-      // The array the parent still holds, not the card's field, which the
-      // card reassigns: a push onto the input would pass against that one.
       expect(given.length).withContext('never mutates the @Input() array').toBe(1);
       expect(emitted[0]).withContext('a new array, as every other edit emits').not.toBe(given);
       expect(emitted[0].length).toBe(2);
@@ -4568,8 +4085,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('falls back to the currency the wizard passes when there is no row above it', () => {
-      // The card renders its empty state at the same time; the control is
-      // under the list rather than inside it, so it is still there.
       render([], 'JPY');
       const emitted = emissions();
 
@@ -4580,9 +4095,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('opens the new row in its description editor, with the caret already in it', () => {
-      // Seeded before the emission, so the row renders as an input the
-      // moment the parent binds it — the tap that added the row is the tap
-      // that starts typing, exactly as every other editor on this card.
       render([makeRow()]);
       const emitted = emissions();
       bindParent();
@@ -4601,8 +4113,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('reports the new row selected alongside the rows already chosen', () => {
-      // Import counts the selection, not the array: a row added and left out
-      // of it would be typed into and then silently dropped.
       render([makeRow({ id: 'kept' }), makeRow({ id: 'left-out', selected: false })]);
       const emitted = emissions();
       const selected = selections();
@@ -4627,8 +4137,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('shows a blank description as waiting to be filled, and a typed one as itself', () => {
-      // Both halves of a hand-added row say so; the amount's own placeholder
-      // is pinned in the editors' describe, with the whitespace case.
       render([makeRow({ id: 'blank', description: '' }), makeRow({ id: 'filled', description: 'Coffee' })]);
 
       expect(placeholder('blank')?.textContent?.trim()).toBe('import.addDescription');
@@ -4636,11 +4144,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * A receipt whose line items the reader merged into one row, taken apart
-   * before the import (#371). Merge is a separate control (Task 5); this is
-   * the half that moves an amount off a row into a new one.
-   */
   describe('splitting a row', () => {
     const splitTrigger = (id: string) =>
       fixture.nativeElement.querySelector(`[data-row-id="${id}"] .split-trigger`) as HTMLButtonElement | null;
@@ -4681,9 +4184,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it("starts both halves' failed-attempt count afresh", () => {
-      // Neither half is the row that was refused. Carrying its count would
-      // set a half aside on its own first failure, as though it had already
-      // failed once.
       render([makeRow({ id: 'txn1', amount: 10, importFailure: 'import.rowFailedAmount', importAttempts: 1 })]);
 
       splitTrigger('txn1')!.click();
@@ -4703,9 +4203,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('renders on a row worth twice its currency\'s minor unit, and not on one worth exactly one', () => {
-      // ¥1 has no split that leaves a positive whole yen on both halves —
-      // every figure satisfies at most one of splitAmountRefused's two
-      // clauses at once. ¥2 is the least that clears both.
       render([makeRow({ id: 'two', amount: 2, currency: 'JPY' }), makeRow({ id: 'one', amount: 1, currency: 'JPY' })]);
 
       expect(splitTrigger('two')).withContext('¥2 can leave ¥1 on each half').not.toBeNull();
@@ -4805,12 +4302,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('rejects a figure that only rounds to zero or to the whole amount, the same as one that already is', () => {
-      // 19.999 and 0.004 both clear parseAmountInput's own >0 guard and
-      // read as less than a 20 row's amount — splitImportRow is what
-      // catches them, once its rounding puts one at the row's own amount
-      // and the other at zero. A guard here that disagreed with that one
-      // would close the editor on a figure splitImportRow was about to
-      // refuse.
       render([makeRow({ id: 'txn1', amount: 20 })]);
       const emitted = emissions();
 
@@ -4829,11 +4320,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('says why it refused: the input names a message, and the message is an alert', () => {
-      // aria-invalid alone tells a screen reader only that the figure was
-      // refused, and a sighted reviewer only that the editor would not
-      // close. The message is the amount editor's own pair, an alert for
-      // the amount editor's reason: the commit that refused is often a
-      // blur, by which time the reviewer is on the next card.
       render([makeRow({ id: 'txn1', amount: 5400 })]);
 
       splitTrigger('txn1')!.click();
@@ -4938,17 +4424,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(splitInput('txn1')).withContext('still editing').not.toBeNull();
     });
 
-    // The placeholder is the field's only visible hint, and it sits on the
-    // input's one line, so it cannot wrap: wider than the input's content
-    // box, it is cut where the box ends. The field's name carries the full
-    // words, so the hint may say less than the name, never be cut
-    // (docs/ui-overflow.md, a shorter word). The host widths are what each
-    // pane leaves the table: 311 px on a 375 px phone (the shell's and the
-    // wizard's 16 px gutters each side), and 864 px in a 1280 px pane (the
-    // wizard's 960 px cap less its own 24 px padding and the stepper
-    // content's 24 px, each side). The face is pinned as docs/testing.md
-    // *Karma serves no fonts* says. The ja and tc cases are pins: their old
-    // hints already fitted. Mutation: .split-input's inline-size at 4.5em.
     describe("the split field's hint", () => {
       /**
        * What each pane leaves the table: 311 px on a 375 px phone, less the
@@ -5000,11 +4475,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * Two rows that belong to one purchase — a receipt the reader split across
-   * two photos, or a wrong split — joined before the import (#371). This is
-   * the other half of the pair splitting a row started above.
-   */
   describe('merging a row into another', () => {
     const mergeTrigger = (id: string) =>
       fixture.nativeElement.querySelector(`[data-row-id="${id}"] .merge-trigger`) as HTMLButtonElement | null;
@@ -5049,9 +4519,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps a blank row out of a merge on either side: no trigger of its own, not listed on another\'s', () => {
-      // A hand-added row is filled first: merged into, its placeholder
-      // category and copied date would win, and the empty description is
-      // the only part of that the unfilled gate would catch.
       render([
         makeRow({ id: 'a', currency: 'USD', description: 'Coffee' }),
         makeRow({ id: 'b', currency: 'USD', description: 'Lunch' }),
@@ -5067,9 +4534,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps a flagged row out of a merge on either side until the badge\'s own control overrules it', () => {
-      // The verdict is answered by the overrule, never cleared on the way
-      // through a merge — a re-check that then failed would leave a real
-      // duplicate unflagged and selected.
       render([
         makeRow({ id: 'a', currency: 'USD', description: 'Coffee' }),
         makeRow({ id: 'b', currency: 'USD', description: 'Lunch' }),
@@ -5103,9 +4567,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const b = makeRow({ id: 'b', currency: 'USD', description: 'Lunch' });
       const c = makeRow({ id: 'c', currency: 'USD', description: 'Snacks' });
       render([a, b, c]);
-      // The parent puts every emitted array back through the input, which
-      // is what marks this OnPush card for a re-render an instance
-      // assignment would not — and the array the census is keyed on.
       component.transactionsUpdated.subscribe(rows => fixture.componentRef.setInput('transactions', rows));
       const triggers = () => (fixture.nativeElement.querySelectorAll('.merge-trigger') as NodeListOf<HTMLElement>).length;
       expect(triggers()).toBe(3);
@@ -5165,12 +4626,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('merges by id, so a target replaced under the open menu still takes the source', () => {
-      // The menu's items hold the row objects captured at render, and the
-      // wizard replaces a row under the same id whenever a re-check
-      // reconciles its verdict. Resolving by id makes the click independent
-      // of whether a refresh ran between render and click — here it did
-      // not: an instance assignment marks nothing dirty on an OnPush root,
-      // so the items keep naming objects the array no longer holds.
       const a = makeRow({ id: 'a', currency: 'USD', description: 'Coffee', amount: 5.5 });
       const b = makeRow({ id: 'b', currency: 'USD', description: 'Lunch', amount: 12 });
       render([a, b]);
@@ -5188,9 +4643,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('merges by id on a direct call too, given a copy of the target the array never held', () => {
-      // The case above rests on the fixture leaving an OnPush root alone
-      // after an instance assignment; this one does not. Only the id can
-      // resolve a copy, so the pin survives a harness that refreshes.
       const a = makeRow({ id: 'a', currency: 'USD', description: 'Coffee', amount: 5.5 });
       const b = makeRow({ id: 'b', currency: 'USD', description: 'Lunch', amount: 12 });
       render([a, b]);
@@ -5221,8 +4673,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it("starts the survivor's failed-attempt count afresh", () => {
-      // The merged row is not the row that was refused. Carrying the
-      // target's count would set it aside on its own first failure.
       const failed = { importFailure: 'import.rowFailedAmount', importAttempts: 1 };
       const a = makeRow({ id: 'a', currency: 'USD', description: 'Coffee', amount: 5.5, ...failed });
       const b = makeRow({ id: 'b', currency: 'USD', description: 'Lunch', amount: 12, ...failed });
@@ -5235,11 +4685,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(emitted[0].map(t => [t.id, t.importAttempts])).toEqual([['b', undefined]]);
     });
 
-    // A purchase on food with a refund for it, against the catalogue a
-    // flipped row's category is judged by; the refund is merged into the
-    // purchase, and the survivor is read back as the batch now holds it.
-    // The refund sits on a named income entry, not the catch-all, so a
-    // survivor on the catch-all can only have been re-filed there.
     function mergeRefundIntoPurchase(purchaseAmount: number, refundAmount: number): CategorizedImportTransaction {
       const purchase = makeRow({ id: 'purchase', description: 'Coffee Shop', amount: purchaseAmount });
       const refund = makeRow({
@@ -5258,18 +4703,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       ({ type: row.type, amount: row.amount, category: row.suggestedCategoryId, grade: row.categoryConfidence });
 
     it('re-files the survivor\'s category when the net turns it to the other side', () => {
-      // A refund larger than its purchase leaves money coming in. Left where
-      // it was, the purchase's food would be written onto an income row, as
-      // a flip on the toggle would have written it before it moved.
       expect(filed(mergeRefundIntoPurchase(5, 20)))
         .toEqual({ type: 'income', amount: 15, category: 'other_income', grade: UNRESOLVED_CATEGORY_CONFIDENCE });
     });
 
     it('brings the purchase\'s category back when a survivor the net turned is flipped back', () => {
-      // The merge filed the purchase on the catch-all because the net turned
-      // it, and remembered what it moved: flipping the survivor back is
-      // undoing the net's turn, so the purchase's own category returns at
-      // its grade.
       const survivor = mergeRefundIntoPurchase(5, 20);
       expect(survivor.type).withContext('precondition: the net turned the survivor').toBe('income');
 
@@ -5280,20 +4718,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps the survivor\'s category when the net stays on its side', () => {
-      // A pin: a refund smaller than its purchase leaves the row an expense,
-      // and its food still fits, so nothing moves and nothing is said.
       expect(filed(mergeRefundIntoPurchase(20, 5)))
         .toEqual({ type: 'expense', amount: 15, category: 'food', grade: 0.9 });
       expect(mockAnnouncer.announce).not.toHaveBeenCalled();
     });
 
     it('re-files a survivor still holding the other side\'s category when the net stays on its side', () => {
-      // Two income rows, the target still on food, an expense category. The
-      // net stays on income, so the merge turned nothing, but food cannot be
-      // written onto an income row any more than after a turn: the survivor
-      // is held to the side it lands on, whichever side that is. The
-      // catalogue is set before the rows, so nothing has held the target to
-      // its side by the time the merge is asked to.
       const target = makeRow({ id: 'target', description: 'Coffee Shop', amount: 10, type: 'income' });
       const source = makeRow({
         id: 'source', description: 'Coffee Shop refund', amount: 15,
@@ -5314,11 +4744,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('keeps the mark of two flipped rows merged on their side, so a flip back still brings the category back', () => {
-      // Pin. Mutations: (A) drop the fitsSide guard on branch 1; (B) branch 2 returns movedCategory: undefined.
-      // Two purchases on food, each flipped to income and so filed on the
-      // catch-all with food remembered. The merge stays on income: the
-      // remembered food cannot return there, and the catch-all keeps the
-      // mark, which a flip back to expense then reads.
       component.categories = flipCatalogue();
       component.transactions = [makeRow({ id: 'a', amount: 5 }), makeRow({ id: 'b', amount: 7 })];
       fixture.detectChanges();
@@ -5400,12 +4825,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  /**
-   * A row taken off the card outright, on the reviewer's own say — a blank
-   * one added by mistake, or a flagged one they never want to see again.
-   * Deselect already keeps a row off the import and off the gate (0103's
-   * known gap); this is the one that does not come back from either.
-   */
   describe('removing a row', () => {
     const removeTrigger = (id: string) =>
       fixture.nativeElement.querySelector(`[data-row-id="${id}"] .remove-trigger`) as HTMLButtonElement | null;
@@ -5455,11 +4874,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('forgets what the card kept for the row', () => {
-      // notes: 'a' is what makes the box render through row.notes alone
-      // (showsNotes), so typing a draft here needs no startEdit and leaves
-      // the editing slot free for amount — calling startEdit a second time
-      // would clear amountRejected early and make the "before" assertion
-      // below vacuous.
       const row = makeRow({ id: 'x', notes: 'a', amount: 5400 });
       render([row]);
 
@@ -5496,9 +4910,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       fixture.detectChanges();
       expect(document.activeElement).withContext('the next row\'s own control').toBe(removeTrigger('b'));
 
-      // Without this, the assertion below would pass on a broken handler
-      // too: focus is already on b from the step above, and @for's
-      // track row.id keeps that same element across c's removal.
       (document.activeElement as HTMLElement).blur();
       removeTrigger('c')!.click();
       fixture.detectChanges();
@@ -5533,10 +4944,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // The row's checkbox shows no text, and every card has one, so its name is
-  // what says which row it chooses. MatCheckbox puts its `aria-label` input on
-  // the <input> inside it, which is what a screen reader lands on, so that is
-  // where the name is read.
   describe('choosing a row', () => {
     const box = (id: string) =>
       fixture.nativeElement.querySelector(`[data-row-id="${id}"] .card-select input[type="checkbox"]`) as HTMLInputElement | null;
@@ -5554,8 +4961,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         .toBe('import.selectRowLabel:{"description":"import.untitledRow"}');
     });
 
-    // tc quotes the description in 「」, and the stand-in in quotes would read
-    // as the row's name.
     for (const blank of ['', '   ']) {
       it(`names a blank row's checkbox in tc by the stand-in, unquoted, for ${JSON.stringify(blank)}, and a filled row's in quotes`, () => {
         spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('tc'));
@@ -5582,12 +4987,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // #430: Remove asks first on a row carrying the reviewer's own work, and a
-  // bare scanned row still leaves in one press (ADR 0108). The root MatDialog's
-  // open is spied rather than a dialog rendered: what is asserted is the
-  // question asked and what each answer does, and the answer is a Subject so
-  // the moment between asking and answering can be looked at too. The
-  // dialog's own template is its own suite's.
   describe('removing a row the reviewer worked on', () => {
     /**
      * The root MatDialog's open, spied rather than a dialog rendered: the cases
@@ -5609,10 +5008,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => answer } as never);
     });
 
-    // Every emission is handed back as the input, the loop the wizard runs:
-    // it is what re-renders a row after an edit made by a direct call, so a
-    // trigger pressed afterwards carries the row as it now stands rather than
-    // the object the card first rendered.
     /**
      * Hands every emission back as the input, the loop the wizard runs: it
      * re-renders a row after an edit made by a direct call, so a trigger pressed
@@ -5718,8 +5113,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         .toBe('import.removeRowConfirm:{"description":"import.untitledRow"}');
     });
 
-    // The question is on screen. tc quotes the description in 「」, and the
-    // stand-in in quotes would read as the row's name.
     for (const blank of ['', '   ']) {
       it(`asks in tc about a row whose description is ${JSON.stringify(blank)} by the stand-in, unquoted`, () => {
         spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('tc'));
@@ -5748,8 +5141,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const emitted = emissions();
       pressRemove('edited');
 
-      // What the wizard does whenever a re-check reconciles a verdict: the
-      // same ids, new objects. The listener still holds the one it rendered.
       component.transactions = component.transactions.map(t => ({ ...t }));
       reply(true);
 
@@ -5769,10 +5160,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(mockAnnouncer.announce).not.toHaveBeenCalled();
     });
 
-    // One case per handler that records the reviewer's own content. Each
-    // edit runs on the card as rendered, and the row it leaves is pressed
-    // through its own rendered trigger, so what is asked about is the row
-    // the template now holds rather than the one the case started with.
     describe('each edit that asks before its row is removed', () => {
       interface EditCase {
         name: string;
@@ -5820,8 +5207,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // The passes through the shared row replacement that are answers about
-    // the row, not content in it: each is one press to give again.
     describe('each answer that still removes in one press', () => {
       interface AnswerCase {
         name: string;
@@ -5849,8 +5234,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           row: { recurringMatch: { id: 'rule-1', name: 'Rent', sourceIsRecurring: false } },
           act: row => { component.toggleRecurringLink(row, true); component.toggleRecurringLink(current('edited'), false); },
         },
-        // A pick that lands on the value the row already has changes
-        // nothing, so it is exactly as inert as an answer about the row.
         { name: 'given the currency it already has', act: row => component.updateCurrency(row, 'USD') },
         { name: 'given the category it already has', act: row => component.updateCategory(row, 'food') },
         {
@@ -5892,10 +5275,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // #430: several row actions changed a row somewhere the reviewer was not
-  // looking with nothing announced to a screen reader. One case per event,
-  // each firing its handler directly — the DOM path to it is already covered
-  // by the describe above; what is new here is the announcement.
   describe('every row mutation announces itself', () => {
     it('announces a row no longer a duplicate', () => {
       const row = makeRow({ isDuplicate: true, duplicateOf: 'stored-1', selected: false });
@@ -6014,8 +5393,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('announces a category the type flip moved', () => {
-      // The toggle is pressed on one row of the card, while the category it
-      // moved is a chip further along the same row.
       const row = makeRow();
       component.transactions = [row];
       component.categories = flipCatalogue();
@@ -6029,8 +5406,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('announces a category a flip back brings back', () => {
-      // The way back moves the chip as the way there did, so it is said the
-      // same way, with the name of the category it restored.
       const row = makeRow();
       component.transactions = [row];
       component.categories = flipCatalogue();
@@ -6038,8 +5413,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       component.toggleType(row);
       mockAnnouncer.announce.calls.reset();
 
-      // replaceRow matches by identity, so the second flip is handed the row
-      // the first one left on the card.
       component.toggleType(component.transactions[0]);
 
       expect(mockAnnouncer.announce).toHaveBeenCalledOnceWith(
@@ -6048,8 +5421,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('announces a category moved on a blank row by its placeholder, not an empty description', () => {
-      // A hand-added row is born on the expense catch-all, so its first flip
-      // always moves the category.
       const row = blankImportRow('blank', undefined, 'USD');
       component.transactions = [row];
       component.categories = flipCatalogue();
@@ -6063,8 +5434,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('says nothing when the flipped row\'s category still fits', () => {
-      // A pin: only a move is announced; a flip that leaves the category where
-      // it was has nothing to say.
       const row = makeRow({ suggestedCategoryId: 'shared' });
       component.transactions = [row];
       component.categories = flipCatalogue();
@@ -6076,9 +5445,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('announces a category a merge moved to the other side', () => {
-      // The merge is chosen from the refund's own menu, while the category it
-      // moved is a chip on the purchase that survives it. The refund's own
-      // salary is not what is named: the survivor is re-filed, not handed it.
       const purchase = makeRow({ id: 'purchase', amount: 5 });
       const refund = makeRow({ id: 'refund', description: 'Coffee Shop refund', amount: 20, type: 'income', suggestedCategoryId: 'salary' });
       component.transactions = [purchase, refund];
@@ -6093,9 +5459,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('announces a category a same-side merge moved', () => {
-      // The net did not turn the survivor, yet the chip moved all the same:
-      // the target still held an expense category on an income row, and the
-      // merge was chosen from the other row's menu.
       const target = makeRow({ id: 'target', amount: 10, type: 'income' });
       const source = makeRow({
         id: 'source', description: 'Coffee Shop refund', amount: 15,
@@ -6113,10 +5476,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
 
     it('leaves the bulk currency switch\'s own notice as the one voice for a row it blanks', () => {
-      // NotificationService is not mocked in this describe, so its real
-      // announce call lands on this same spy — proving the component does
-      // not also call the announcer directly for the row applyCurrencyToSelected
-      // already raises notifications.info for.
       const row = makeRow({ amount: 0.4, selected: true });
       component.transactions = [row];
       component.categories = [];
@@ -6127,10 +5486,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(mockAnnouncer.announce).toHaveBeenCalledTimes(1);
     });
 
-    // tc quotes a description in 「」 in each of these, and the stand-in in
-    // quotes would read as the row's name: a row with no description is
-    // announced by the stand-in bare, and a titled one by its description in
-    // quotes, once.
     describe('in tc', () => {
       const events: readonly {
         event: string;
@@ -6204,8 +5559,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
         for (const blank of ['', '   ']) {
           it(`announces ${event} on a row whose description is ${JSON.stringify(blank)} by the stand-in, unquoted`, () => {
-            // A hand-added row is born on the expense catch-all, so its first
-            // flip always moves the category.
             const blankRow = flip
               ? { ...blankImportRow('blank', undefined, 'USD'), description: blank }
               : makeRow({ ...row, description: blank });
@@ -6219,12 +5572,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // #430 (P7): both currency menus end with an entry for a code the curated
-  // list does not carry. The root MatDialog's open is spied, as removing a
-  // row spies it: what is asserted here is which dialog is asked, where focus
-  // goes back to, and that its answer takes the path a listed pick takes —
-  // the dialog's own refusals are its own suite's. One case lets the real
-  // dialog open, to prove the two ends meet.
   describe('a currency outside the curated list', () => {
     /**
      * The root MatDialog's open, spied as removing a row spies it: the cases
@@ -6249,7 +5596,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    // Every emission is handed back as the input, the loop the wizard runs.
     function render(rows: CategorizedImportTransaction[]): void {
       component.transactions = rows;
       component.categories = [];
@@ -6302,8 +5648,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(current('a')?.editedOnCard).toBeTrue();
       expect(current('b')?.currency).withContext('another row is not this menu\'s').toBe('USD');
       expect(chip('a').textContent).toContain('ISK');
-      // 0.4 in a currency with no minor unit is nothing. NotificationService
-      // is real in this describe, so its own announce lands on this spy.
       expect(mockAnnouncer.announce)
         .toHaveBeenCalledOnceWith('import.bulkCurrencyBlanked:{"count":1,"currency":"ISK"}', 'polite');
     });
@@ -6342,8 +5686,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     it('applies the answer to the row as the batch holds it when the answer lands', () => {
       render([makeRow({ id: 'a' })]);
       chooseOther(chip('a'));
-      // While the question is open the wizard can hand back a new object
-      // under the same id — a re-check reconciling its verdict.
       fixture.componentRef.setInput('transactions', [makeRow({ id: 'a', duplicateOf: 'stored-1' })]);
       fixture.detectChanges();
 
@@ -6387,9 +5729,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // A category's glyph owes contrast to the surface it sits on, so a checked
-  // or flagged card has to paint a surface the stylesheet declares, not a
-  // tint of whatever happens to be under it.
   describe('the card\'s surface', () => {
     /** A computed colour as the whole channels it is painted in. */
     function rounded(computed: string): Rgb {
@@ -6423,11 +5762,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // The category chip's glyph is corrected for every fill a card takes, so
-    // it reads on each. A checked duplicate is in the set because in dark it
-    // wears the checked card's fill rather than the flagged one's, and only
-    // an unchecked card shows its hover fill: the checked and flagged fills
-    // are declared after it.
     it('draws the category glyph at AA or better on an unchecked, a checked, a hovered and a flagged card, in both themes', () => {
       const probes = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color]) =>
         createCategory({ id: `probe-${scheme}`, name: `Probe ${scheme}`, color, type: 'expense' })
@@ -6478,10 +5812,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // The amber and the green the warning and success families are named for
-  // are fills: under 2:1 and 2.2:1 on the light card and chip. So a flag, a
-  // date the reviewer is asked about and an answered date read in their text
-  // steps.
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
     const card = (id: string) =>
@@ -6499,9 +5829,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       fixture.detectChanges();
     }
 
-    // A flag is a graphic, so its floor is 3:1 (WCAG 1.4.11). The amount's
-    // and the type's sit on the card itself, the date's and the currency's on
-    // their chip.
     it('paints every doubted field\'s flag in --color-warning-text at 3:1 or better, on a plain, a checked and a flagged card, in both themes', () => {
       const doubted = { amount: 0.2, type: 0.2, date: 0.2 };
       render([
@@ -6553,8 +5880,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // A date nobody doubts and a currency that did not fall back are plain
-    // data: muted copy on the chip's own fill, on every card at rest.
     it('paints a resting date and currency chip in --text-muted at AA on the chip, in both themes', () => {
       render([makeRow({ id: 'resting', selected: false })]);
       const chips = ['button.date-chip', 'button.currency-chip'].map(selector => card('resting').querySelector(selector));
@@ -6571,10 +5896,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // The note button tints itself with the primary over whatever card it is
-    // on, and an unchecked card under the pointer is the lightest fill that
-    // tint lands on in dark. Dark raises the tint in a rule of its own, so
-    // each theme's fill is read from the rule that paints it there.
     it('paints a hovered add-notes label in --color-primary-text at AA on a hovered unchecked card, in both themes', () => {
       render([makeRow({ id: 'plain', selected: false })]);
       const host = card('plain');
@@ -6601,8 +5922,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // The add-row button wears the same tint, but in the footer under the
-    // list, so what is under the tint is the table's own card fill.
     it('paints a hovered add-row label and icon in --color-primary-text on the table, in both themes', () => {
       render([makeRow({ id: 'plain', selected: false })]);
       const button = fixture.nativeElement.querySelector('.list-footer .add-row') as HTMLElement;
@@ -6640,9 +5959,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       }
     });
 
-    // The badge's word is 12px copy, not large text, so its floor is AA. A
-    // checked duplicate is in the set because in dark it wears the checked
-    // card's fill rather than the flagged one's.
     it('paints the duplicate badge in --color-warning-text at AA on what it sits on, on an unchecked and a checked flagged card, in both themes', () => {
       render([
         makeRow({ id: 'flagged', selected: false, isDuplicate: true, duplicateOf: 'stored-1' }),
@@ -6660,11 +5976,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   });
 
-  // The smoke walkthrough opens /import/file only with nothing picked, so no
-  // axe pass there meets the review card. Its controls are swept here, over a
-  // card carrying every kind of row the review shows: a plain one with a
-  // place and a tag, one whose amount and date are doubted, a refund whose
-  // type is, a duplicate, and one added by hand, in both schemes.
   describe('under the axe sweep', () => {
     function renderEveryKind(): void {
       component.transactions = [
@@ -6709,9 +6020,6 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       '.duplicate-label',
     ] as const;
 
-    // Each part's pass is read back to its words (expectEachContrastScored):
-    // one pass over the whole card held color-contrast as soon as any one
-    // node there cleared it, whether or not the rest were measured.
     for (const scheme of AUDIT_SCHEMES) {
       it(`scores the words of each part of a card of every kind of row, in the ${scheme} scheme`, async () => {
         renderEveryKind();
@@ -6782,8 +6090,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
       imports: [CatalogueArrivalHostComponent],
       providers: [
         {
-          // Echoes the key and its params, and answers the sentence separator
-          // with en's own stop, as the describes above do.
           provide: TranslationService,
           useValue: { t: echoTranslation },
         },
@@ -6803,9 +6109,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
         { provide: AnnouncerService, useValue: mockAnnouncer },
         provideNoMotion(),
         provideNativeDateAdapter(),
-        // The host and the card are both OnPush, and the pass that follows a
-        // check skips an OnPush view nothing marked. Exhaustive, it checks
-        // every binding again, so one the card's emission left stale throws.
         provideCheckNoChangesConfig({ exhaustive: true }),
       ],
     }).compileComponents();
@@ -6815,11 +6118,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
   });
 
   it('files a row on its own side once the account\'s categories arrive after its rows painted, and says so once', () => {
-    // The wizard's catalogue is a live read of its own, so the rows a camera
-    // hands over can paint before it lands. With nothing to judge food by,
-    // the income row keeps it; once the catalogue shows food is an expense
-    // category, the row is filed on the income side's catch-all, as a flip
-    // onto income would have filed it.
     host.rows.set([makeRow({ type: 'income', suggestedCategoryId: 'food', categoryConfidence: 0.8 })]);
     fixture.detectChanges();
     expect(filed(host.rows()[0]))
@@ -6827,13 +6125,9 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
       .toEqual({ type: 'income', category: 'food', grade: 0.8 });
 
     host.categories.set(flipCatalogue());
-    // The card emits while the host is being checked. fixture.detectChanges
-    // runs dev mode's checkNoChanges pass after the check, so a binding the
-    // emission left stale behind the host would throw NG0100 here.
     expect(() => fixture.detectChanges())
       .withContext("the card emits while the host is checked: a binding its emission left stale throws NG0100 in dev mode's checkNoChanges pass")
       .not.toThrow();
-    // A further check binds the same catalogue again, which says nothing more.
     fixture.detectChanges();
 
     expect(filed(host.rows()[0])).toEqual({ type: 'income', category: 'other_income', grade: UNRESOLVED_CATEGORY_CONFIDENCE });
@@ -6841,8 +6135,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
   });
 
   it('files rows on their sides silently when the categories arrive with the first binding', () => {
-    // Nothing has painted yet, so there is no chip a reviewer saw move and
-    // nothing to say: the card simply opens with each row on its side.
     host.rows.set([
       makeRow({ id: 'refund', type: 'income', suggestedCategoryId: 'food', categoryConfidence: 0.8 }),
       makeRow({ id: 'purchase' }),
@@ -6858,10 +6150,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
   });
 
   it('leaves the rows alone when the loaded catalogue changes again', () => {
-    // A pin. Only the catalogue's arrival files rows: a catalogue that
-    // changes after it has loaded (a category edited in another tab) is a
-    // merge's re-file to guard, not a reason to move a chip under the
-    // reviewer's hands.
     host.rows.set([makeRow({ type: 'income', suggestedCategoryId: 'shared', categoryConfidence: 0.8 })]);
     host.categories.set(flipCatalogue());
     fixture.detectChanges();
@@ -6877,8 +6165,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
   });
 
   it('emits nothing when every row already sits on its side', () => {
-    // A pin: an arrival that moves nothing hands the wizard nothing, so the
-    // batch it holds is the very array it bound.
     host.rows.set([
       makeRow({ id: 'purchase' }),
       makeRow({ id: 'salary', type: 'income', suggestedCategoryId: 'salary', categoryConfidence: 0.95 }),
@@ -6894,10 +6180,6 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
   });
 
   it('brings that row\'s category back when it is flipped to the side the category fits', () => {
-    // A pin. The arrival moved food off an income row the way a flip moves
-    // it, so it remembers food the way a flip does: a reviewer who decides
-    // the row was a purchase after all gets food back at its grade, not the
-    // expense side's catch-all.
     host.rows.set([makeRow({ type: 'income', suggestedCategoryId: 'food', categoryConfidence: 0.8 })]);
     fixture.detectChanges();
     host.categories.set(flipCatalogue());

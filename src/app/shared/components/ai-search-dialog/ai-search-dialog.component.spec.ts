@@ -81,8 +81,6 @@ describe('AiSearchDialogComponent', () => {
       refreshAnswer: jasmine.createSpy('refreshAnswer').and.resolveTo(),
       deleteAnswer: jasmine.createSpy('deleteAnswer').and.resolveTo(),
     };
-    // Cold by default, as on a page that never subscribed to goals; the
-    // goal-chip suite warms the signal or resolves the fallback per test.
     goalService = {
       goals: jasmine.createSpy('goals').and.returnValue([]),
       listAll: jasmine.createSpy('listAll').and.resolveTo([]),
@@ -93,18 +91,12 @@ describe('AiSearchDialogComponent', () => {
       createCategory({ id: 'food', name: 'Food & Drinks', type: 'expense' }),
       createCategory({ id: 'transport', name: 'Transport', type: 'expense' }),
     ]);
-    // Silent: the catalog above stands in for what it would deliver, and the
-    // feed is only watched for being held and released.
     catalogFeed = new Subject<Category[]>();
     categoryService.loadCategories.and.returnValue(catalogFeed);
     const currencyService = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
     currencyService.formatCurrency.and.callFake(
       (amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
-    // Keys the assertions care about resolve to text; everything else echoes,
-    // as the real t() does on a miss. Reverting describeFilters to the phantom
-    // transactions.* keys therefore fails the chip assertion below — the map
-    // has no entry for them, so the chip would render the raw key.
     const translations: Record<string, string> = {
       'common.expense': 'Expense',
       'common.income': 'Income',
@@ -131,9 +123,6 @@ describe('AiSearchDialogComponent', () => {
         provideNoMotion(),
       ],
     })
-      // The component imports MatDialogModule, whose environment provider for
-      // MatDialog shadows a root-level useValue; overrideProvider patches the
-      // token in every injector the TestBed creates.
       .overrideProvider(MatDialog, { useValue: matDialog })
       .compileComponents();
 
@@ -184,10 +173,6 @@ describe('AiSearchDialogComponent', () => {
       expect(chips).toContain('≥ 50');
     });
 
-    // The catalog may not hold the id: a deleted custom category, an id from
-    // another device, a signal that has not warmed. The chip names it by the
-    // transaction list's Unknown key (the stub echoes keys), never a literal
-    // English word and never the catch-all's own name.
     it('names a category chip the catalog lacks by the Unknown key', async () => {
       await searchWith({ kind: 'filter', filters: { categoryId: 'deleted-custom' } });
 
@@ -257,7 +242,6 @@ describe('AiSearchDialogComponent', () => {
         expect(chips).toEqual(['Japan Trip']);
         expect(goalService.listAll).toHaveBeenCalledTimes(1);
 
-        // A second interpretation does not pay for a second read.
         await searchWith({ kind: 'filter', filters: { goalId: 'goal-japan' } });
         expect(goalService.listAll).toHaveBeenCalledTimes(1);
       });
@@ -375,9 +359,6 @@ describe('AiSearchDialogComponent', () => {
     });
   });
 
-  // The dialog opens from the header on any page, and several load no
-  // catalog of their own. Searching there named every group "Other" and
-  // left a category scope without its children.
   describe('the category catalog', () => {
     it('is subscribed when the dialog opens', () => {
       expect(catalogFeed.observed).toBeTrue();
@@ -475,12 +456,9 @@ describe('AiSearchDialogComponent', () => {
       );
       expect(answerHistory.refreshAnswer).toHaveBeenCalledWith('a-1', fresh);
       expect(nlSearch.search).not.toHaveBeenCalled();
-      // Unchanged figures would otherwise look like a button that did nothing.
       expect(notifications.success).toHaveBeenCalledWith('aiSearch.historyRefreshed');
     });
 
-    // The rejection used to escape as an unhandled promise while the spinner
-    // cleared, so a failed refresh looked exactly like a dead button.
     it('reports a failed refresh and releases the button', async () => {
       storedAnswers.set([rec('a-1', 1_000_000)]);
       fixture.detectChanges();
@@ -507,10 +485,6 @@ describe('AiSearchDialogComponent', () => {
       expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
     });
 
-    /**
-     * As on the history page: each row's pin and delete name the question
-     * and the day it was answered, and the pin keeps one name pressed or not.
-     */
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`names each row's pin and delete by its question and day in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
@@ -600,8 +574,6 @@ describe('AiSearchDialogComponent', () => {
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // The dialog container's surface (`dialog-container-color` is
-      // `surface` in M3), which is what this component sits on in the app.
       host.style.display = 'block';
       host.style.background = 'var(--mat-sys-surface)';
     });
@@ -670,7 +642,6 @@ describe('AiSearchDialogComponent', () => {
       fixture.detectChanges();
       const open = host.querySelector('.history-open') as HTMLElement;
       const meta = host.querySelector('.history-meta') as HTMLElement;
-      // Karma cannot hover, so the hover rule is read and applied by hand.
       const hovered = hoverValue(open, '.history-open', 'background');
 
       for (const theme of THEMES) {

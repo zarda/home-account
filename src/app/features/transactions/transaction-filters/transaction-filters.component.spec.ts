@@ -53,7 +53,6 @@ describe('TransactionFiltersComponent', () => {
     getTransactionDatesForMonth: jasmine.Spy;
   };
   let mockTranslationService: jasmine.SpyObj<TranslationService>;
-  // The reader the pickers follow: their language and the account's format.
   let locale: WritableSignal<SupportedLocale>;
   let dateFormat: WritableSignal<string>;
   let mockCurrencyService: jasmine.SpyObj<CurrencyService>;
@@ -192,10 +191,6 @@ describe('TransactionFiltersComponent', () => {
         { provide: SearchHistoryService, useValue: mockSearchHistory },
         { provide: GoalService, useValue: mockGoalService },
         provideNoMotion(),
-        // What the app's root hands every picker: its adapter, over a reader
-        // this spec can turn, and labels this spec can tell apart from
-        // Material's own. A fresh instance per case. The TranslationService
-        // is the helper's, its labels this spec's.
         provideAppDatepickerForTests({ dateFormat, locale, t: mockTranslationService.t }),
         { provide: MatDatepickerIntl, useValue: Object.assign(new MatDatepickerIntl(), { openCalendarLabel: 'root' }) }
       ],
@@ -215,29 +210,26 @@ describe('TransactionFiltersComponent', () => {
     });
 
     it('should default to the current month on init', fakeAsync(() => {
-      // Create a fresh component in fakeAsync zone
       const freshFixture = TestBed.createComponent(TransactionFiltersComponent);
       const freshComponent = freshFixture.componentInstance;
       freshComponent.categories = mockCategories;
       freshComponent.incomeCategories = mockIncomeCategories;
       freshFixture.detectChanges();
-      tick(); // Wait for setTimeout in ngOnInit
+      tick();
 
       const now = new Date();
-      // This Month starts on the 1st (vs the old Today default).
       expect(freshComponent.filters.startDate?.getDate()).toBe(1);
       expect(freshComponent.filters.startDate?.getMonth()).toBe(now.getMonth());
       expect(freshComponent.filters.startDate?.getFullYear()).toBe(now.getFullYear());
     }));
 
     it('should set thisMonth as active quick filter', fakeAsync(() => {
-      // Create a fresh component in fakeAsync zone
       const freshFixture = TestBed.createComponent(TransactionFiltersComponent);
       const freshComponent = freshFixture.componentInstance;
       freshComponent.categories = mockCategories;
       freshComponent.incomeCategories = mockIncomeCategories;
       freshFixture.detectChanges();
-      tick(); // Wait for setTimeout in ngOnInit
+      tick();
 
       expect(freshComponent.isQuickFilterActive('thisMonth')).toBe(true);
     }));
@@ -393,8 +385,6 @@ describe('TransactionFiltersComponent', () => {
     });
 
     it('keeps a since-deactivated goal the filter already names', () => {
-      // A goal card can hand off a filter, then the goal is deactivated: the
-      // select must still render the value so it can be cleared.
       const retired = goal('g9', { isActive: false });
       mockGoalService.goals.set([retired]);
       mockGoalService.activeGoals.set([goal('g1')]);
@@ -426,9 +416,6 @@ describe('TransactionFiltersComponent', () => {
     });
 
     it('arrives from a preset and lands in the panel unwindowed', () => {
-      // The goal-card hand-off passes only { goalId }: replacing the whole
-      // filter set is what clears the default this-month window, so every
-      // linked transaction shows regardless of date.
       const emitted: TransactionFilters[] = [];
       component.filtersChanged.subscribe(filters => emitted.push(filters));
 
@@ -523,10 +510,6 @@ describe('TransactionFiltersComponent', () => {
   });
 
   describe('cleared amount inputs', () => {
-    // A bare type="number" input writes literal null through ngModel when
-    // emptied. That null used to pass the !== undefined guards and reach
-    // applyClientTransactionFilters, where `amount <= null` coerces to
-    // `<= 0` and hides every transaction.
     it('emits neither bound after both boxes are cleared', () => {
       spyOn(component.filtersChanged, 'emit');
       component.filters = {
@@ -573,8 +556,6 @@ describe('TransactionFiltersComponent', () => {
   });
 
   describe('search debounce', () => {
-    // Fresh component inside the fakeAsync zone so the ngOnInit setTimeout
-    // (initial filter emission) is consumed by tick() before spying.
     /**
      * A fresh component made inside the case's fakeAsync zone, so tick() spends
      * ngOnInit's setTimeout, the first filter emission, before anything is spied on.
@@ -620,7 +601,6 @@ describe('TransactionFiltersComponent', () => {
       fresh.flushSearch();
       expect(emitSpy).toHaveBeenCalledTimes(1);
 
-      // The still-pending debounce tick sees the query already emitted.
       tick(300);
       expect(emitSpy).toHaveBeenCalledTimes(1);
     }));
@@ -673,9 +653,6 @@ describe('TransactionFiltersComponent', () => {
   });
 
   describe('amount debounce', () => {
-    // Same shape as the search-debounce block above: the component has to be
-    // created inside the fakeAsync zone so ngOnInit's setTimeout is consumed
-    // by tick() before anything is spied on.
     /**
      * A fresh component made inside the case's fakeAsync zone, so tick() spends
      * ngOnInit's setTimeout, the first filter emission, before anything is spied on.
@@ -694,8 +671,6 @@ describe('TransactionFiltersComponent', () => {
       const fresh = createSettledComponent();
       const emitSpy = spyOn(fresh.filtersChanged, 'emit');
 
-      // Each of these used to be a window reset: a count aggregation, a page
-      // fetch, and a scroll to top, on bounds of 1, 15 and 150.
       for (const value of [1, 15, 150, 1500]) {
         fresh.filters.minAmount = value;
         fresh.onAmountInput();
@@ -718,7 +693,6 @@ describe('TransactionFiltersComponent', () => {
 
       expect(emitSpy).toHaveBeenCalledTimes(1);
 
-      // The debounce tick still pending has nothing left to say.
       flush();
       expect(emitSpy).toHaveBeenCalledTimes(1);
     }));
@@ -730,8 +704,6 @@ describe('TransactionFiltersComponent', () => {
       tick(250);
 
       const emitSpy = spyOn(fresh.filtersChanged, 'emit');
-      // ngModel writes literal null into a cleared number input, which is why
-      // the guard compares a key rather than the raw values.
       fresh.filters.minAmount = null as unknown as undefined;
       fresh.onAmountInput();
       tick(250);
@@ -876,9 +848,6 @@ describe('TransactionFiltersComponent', () => {
     });
 
     it('regains panel visibility when typing resumes after a panel tap', () => {
-      // applySearch drops the focused flag while real DOM focus stays on the
-      // input; the next input event must resync it so clearing the query can
-      // reopen the panel.
       mockSearchHistory.recentSearches.set([savedSearch('r1', 'gym')]);
       component.applySearch(savedSearch('r1', 'gym'));
       expect(component.showSearchPanel()).toBeFalse();
@@ -936,11 +905,6 @@ describe('TransactionFiltersComponent', () => {
       flush();
     }));
 
-    /**
-     * Each suggestion's remove names the search it removes, in the words its
-     * row shows: a saved search by its label, or by its query when it has
-     * none, and a recent search by its query.
-     */
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names each suggestion's remove by its search in ${l}`, fakeAsync(() => {
         const t = catalogTranslator(l, { strict: true });
@@ -968,12 +932,6 @@ describe('TransactionFiltersComponent', () => {
       }));
     }
 
-    /**
-     * A placeholder is a hint, not a name: it goes once the box holds a query,
-     * and a browser need not read it as one. The search box carries a name of
-     * its own, in its placeholder's words without the ellipsis, so it keeps
-     * one with the placeholder taken away.
-     */
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the search box with its placeholder taken away, in ${l}`, () => {
         const t = catalogTranslator(l, { strict: true });
@@ -993,21 +951,6 @@ describe('TransactionFiltersComponent', () => {
       });
     }
 
-    /**
-     * The panel scrolls down once its rows outgrow it, never sideways. A
-     * row's remove is its last item, flush with the panel's end, and
-     * Material centres a 48 px touch target on the 40 px button, 4 px past
-     * it on every side: past the panel's end, which then scrolled 4 px, over
-     * the end of its own row's apply, and up over the bottom of the remove
-     * above it, so a tap there removed the wrong search. Read at the 712 px
-     * host a 1024 px pane gives (a 686 px panel) and at the 336 px a 375 px
-     * phone gives: the 312 px grid the filter-date cases read, and the
-     * filter panel's 12 px padding on each side. A scroll width or height
-     * sees only what reaches past a box's end or bottom, so each touch
-     * target is also read against its row on every side. The headings are
-     * raw keys here, one unbroken word each and part of the panel's scroll
-     * width, so the face is pinned.
-     */
     it('keeps each 40px suggestion remove and its touch target on its own row, and the panel never scrolls sideways', fakeAsync(() => {
       mockSearchHistory.savedSearches.set([
         savedSearch('s1', 'utilities', { label: 'Bills' }),
@@ -1150,12 +1093,10 @@ describe('TransactionFiltersComponent', () => {
 
       mockTransactionService.getTransactionDatesForMonth.and.returnValue(of(transactionDates));
 
-      // First call triggers loading
       const date = new Date(2024, 5, 15);
       component.dateClass(date);
       tick();
 
-      // Second call should return the class
       expect(component.dateClass(date)).toBe('has-income');
     }));
 
@@ -1197,7 +1138,6 @@ describe('TransactionFiltersComponent', () => {
       component.dateClass(date2);
       tick();
 
-      // Should only be called once for the same month
       expect(mockTransactionService.getTransactionDatesForMonth).toHaveBeenCalledTimes(1);
     }));
   });
@@ -1214,12 +1154,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  /**
-   * The filter toggle shows an icon and, while any filter is set, a badge
-   * with how many. Its name says what it opens in the reader's language, and
-   * how many filters are set when any are, so the badge's number is not the
-   * whole name; and it says whether the panel is open.
-   */
   describe('the filter toggle (real template)', () => {
     function toggleIn(root: HTMLElement): HTMLButtonElement {
       const toggle = root.querySelector<HTMLButtonElement>('.filter-toggle');
@@ -1231,8 +1165,6 @@ describe('TransactionFiltersComponent', () => {
       it(`is named by the filters it opens, and how many are set, in ${l}`, () => {
         const t = catalogTranslator(l, { strict: true });
         mockTranslationService.t.and.callFake(catalogTranslator(l));
-        // The translate pipe memoises on the locale and the catalog version;
-        // the bump is what a catalog's arrival does, so en is read again too.
         locale.set(l);
         TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
         fixture.detectChanges();
@@ -1318,19 +1250,11 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  /**
-   * Clear all is a plain button whose box was its words and a 6px padding:
-   * 33px tall, under the 40px floor every target in the app keeps. It ends
-   * the panel, inside a container that clips its corners, and the app's
-   * focus outline is drawn 2px out from it, 2px wide and 3px under high
-   * contrast. A 375px phone gives the host 336px.
-   */
   describe('Clear all at the 40px floor (real template)', () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`is a 40px target on one line, its focus outline inside the clipping container, in ${l}`, () => {
         const t = catalogTranslator(l, { strict: true });
         mockTranslationService.t.and.callFake(catalogTranslator(l));
-        // The translate pipe memoises on the locale and the catalog version.
         locale.set(l);
         TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
         pinFieldFace();
@@ -1339,14 +1263,12 @@ describe('TransactionFiltersComponent', () => {
         root.style.width = '336px';
         component.expanded.set(true);
         fixture.detectChanges();
-        // Today sets a start and an end date: two filters, so Clear all shows.
         root.querySelector<HTMLButtonElement>('.quick-btn')!.click();
         fixture.detectChanges();
 
         const clear = root.querySelector<HTMLButtonElement>('.clear-btn');
         expect(clear).withContext('Clear all, with two filters set').not.toBeNull();
         if (!clear) return;
-        // Its words, beside the icon's ligature, which is text in the DOM too.
         const label = Array.from(clear.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
         expect(label?.textContent?.trim()).withContext("Clear all's words").toBe(t('transactions.clearAll'));
         const box = clear.getBoundingClientRect();
@@ -1370,17 +1292,6 @@ describe('TransactionFiltersComponent', () => {
     }
   });
 
-  /**
-   * Clear all, a suggestion applied from the keyboard and the save-search
-   * box each take the control holding focus off the page, and focus fell to
-   * the page with it. Clear all hands focus to the filter toggle, which
-   * stays, heads the panel and then reads Filters with no count; a
-   * suggestion leaves it in the search box it fills; and the box hands it
-   * back to Save search, which opened it, or to the search box once an
-   * emptied query has taken Save search away too. A press focuses its button
-   * first, as a key or Chrome's pointer does, and focus is read after the
-   * render hooks the press asks for.
-   */
   describe('focus after Clear all, a suggestion or the save-search box takes the pressed control away (real template)', () => {
     const root = () => fixture.nativeElement as HTMLElement;
 
@@ -1406,7 +1317,6 @@ describe('TransactionFiltersComponent', () => {
 
     /** The panel open over `query`, and the Save search beside it. */
     function openOver(query: string): HTMLButtonElement {
-      // filters is a plain object, so it is set before the signal that renders it.
       component.filters.searchQuery = query;
       component.expanded.set(true);
       render();
@@ -1431,7 +1341,6 @@ describe('TransactionFiltersComponent', () => {
     it('hands focus to the filter toggle when Clear all clears the last filter', () => {
       component.expanded.set(true);
       render();
-      // Today sets a start and an end date: two filters, so Clear all shows.
       find<HTMLButtonElement>('.quick-btn', 'Today').click();
       render();
 
@@ -1444,13 +1353,6 @@ describe('TransactionFiltersComponent', () => {
         .toBe(find('.filter-toggle', 'the filter toggle'));
     });
 
-    /**
-     * A held Enter's repeats go to whatever holds focus by then, and a
-     * focused button presses itself on each. Focus handed on from the control
-     * pressed had the next repeat press the control it landed on: the filter
-     * toggle folded and unfolded the panel Clear all left open, and Save
-     * search opened the box a close had just shut.
-     */
     describe('an Enter held down through the hand-off', () => {
       function clearAllByEnter(): HTMLButtonElement {
         component.expanded.set(true);
@@ -1474,8 +1376,6 @@ describe('TransactionFiltersComponent', () => {
           render();
           expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
           expect(root().querySelector('.filter-panel')).withContext(`the panel, after repeat ${n}`).not.toBeNull();
-          // A held Space's repeat presses nothing itself, but it arms the
-          // button it reaches for the keyup that ends the hold.
           expect(pressKey(document.activeElement!, ' ', { repeat: true }).defaultPrevented)
             .withContext(`a held Space's repeat ${n}, cancelled`)
             .toBeTrue();
@@ -1483,8 +1383,6 @@ describe('TransactionFiltersComponent', () => {
         expect(toggle.getAttribute('aria-expanded')).withContext('the toggle, after the repeats').toBe('true');
       });
 
-      // A pin. Mutation: the guard never lets go, so it cancels a fresh Enter
-      // as it does a repeat.
       it('closes the panel on a fresh Enter on the toggle once the Enter held on Clear all is let go (pin)', () => {
         const toggle = clearAllByEnter();
         toggle.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
@@ -1496,8 +1394,6 @@ describe('TransactionFiltersComponent', () => {
         expect(root().querySelector('.filter-panel')).withContext('the panel, after a fresh Enter').toBeNull();
       });
 
-      // A pin. Mutation: the guard stands until the component goes, so every
-      // held key's repeats on the page are lost after one hand-off.
       it('lets a held key repeat again once the Enter held on Clear all is let go (pin)', () => {
         const toggle = clearAllByEnter();
         toggle.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
@@ -1516,7 +1412,7 @@ describe('TransactionFiltersComponent', () => {
         it(`keeps the box shut through the repeats of an Enter held down ${where}`, fakeAsync(() => {
           const bookmark = openOver('utilities');
           press(bookmark);
-          flush(); // NgModel hands the box its value a microtask after it renders
+          flush();
           const held = key(find<HTMLInputElement>('.save-label-input', 'the save-search box'));
           held.focus();
           pressKey(held, 'Enter');
@@ -1538,8 +1434,6 @@ describe('TransactionFiltersComponent', () => {
       }
     });
 
-    // ngOnInit clears the filters itself under showAll, on load, where no
-    // press took focus anywhere and none may move.
     it('leaves focus where it is when the panel clears itself to show every transaction (pin)', fakeAsync(() => {
       const elsewhere = document.body.appendChild(document.createElement('button'));
       try {
@@ -1548,7 +1442,7 @@ describe('TransactionFiltersComponent', () => {
         const clear = spyOn(shown.componentInstance, 'clearFilters').and.callThrough();
         shown.componentInstance.showAll = true;
         shown.detectChanges();
-        tick(); // ngOnInit's start, a timeout
+        tick();
         shown.detectChanges();
         TestBed.tick();
 
@@ -1571,8 +1465,6 @@ describe('TransactionFiltersComponent', () => {
       const apply = find<HTMLButtonElement>('.suggestion-apply', 'the suggestion');
       expect(document.activeElement).withContext('focus, on the suggestion').toBe(apply);
 
-      // Enter on a focused button clicks it. A scripted click fires no
-      // mousedown, so the row's preventDefault keeps nothing, as for Enter.
       apply.click();
       render();
 
@@ -1594,7 +1486,6 @@ describe('TransactionFiltersComponent', () => {
     }[] = [
       { how: 'Enter in the box', typed: 'Bills', close: enter, saved: ['utilities', 'Bills'] },
       { how: 'Enter in the box, its suggested name kept', typed: null, close: enter, saved: ['utilities', 'utilities'] },
-      // An emptied name saves under the query.
       { how: 'Enter in the box, its name emptied', typed: '', close: enter, saved: ['utilities', 'utilities'] },
       { how: "the row's Save", typed: 'Bills', close: () => press(rowButtons()[0]), saved: ['utilities', 'Bills'] },
       { how: "the row's Cancel", typed: 'Bills', close: () => press(rowButtons()[1]), saved: null },
@@ -1604,9 +1495,9 @@ describe('TransactionFiltersComponent', () => {
       it(`gives focus back to Save search once ${how} closes the box`, fakeAsync(() => {
         const bookmark = openOver('utilities');
         press(bookmark);
-        flush(); // NgModel hands the box its value a microtask after it renders
+        flush();
         const box = find<HTMLInputElement>('.save-label-input', 'the save-search box');
-        box.focus(); // where a click into the box leaves focus, so the case reads the close alone
+        box.focus();
         expect(document.activeElement).withContext('the box, focused before the close').toBe(box);
         if (typed === null) {
           expect(box.value).withContext('the box, holding the query as its name').toBe('utilities');
@@ -1625,8 +1516,6 @@ describe('TransactionFiltersComponent', () => {
       }));
     }
 
-    // The search box's focus opens its suggestions under an empty query: the
-    // reader was just in that box, and the suggestions are what it offers.
     it('gives focus to the search box, which opens its suggestions, once Cancel closes the box over an emptied query', fakeAsync(() => {
       mockSearchHistory.recentSearches.set([savedSearch('r1', 'gym')]);
       press(openOver('utilities'));
@@ -1646,12 +1535,9 @@ describe('TransactionFiltersComponent', () => {
       expect(root().querySelector('.search-suggestions'))
         .withContext('the suggestions, under the emptied search box')
         .not.toBeNull();
-      flush(); // the search box's typing debounce
+      flush();
     }));
 
-    // A button presses itself on Enter's keypress, which goes to whatever
-    // holds focus once the keydown is done, unless the keydown was cancelled.
-    // The Enter that saves hands focus to Save search, so it is cancelled.
     it('cancels the Enter that saves, and leaves an Enter that ends a composition to the IME', fakeAsync(() => {
       press(openOver('utilities'));
       flush();
@@ -1667,16 +1553,10 @@ describe('TransactionFiltersComponent', () => {
       flush();
     }));
 
-    /**
-     * Save search opens a box whose one job is the name, so focus goes into
-     * it, with the query it offers as the name selected: a typed name
-     * replaces it, and Enter alone keeps it. Escape closes the box, unless it
-     * ends a composition, which is the IME's.
-     */
     describe('the save-search box, as it opens', () => {
       it('takes focus, its suggested name selected', fakeAsync(() => {
         press(openOver('utilities'));
-        flush(); // NgModel hands the box its value a microtask after it renders
+        flush();
         fixture.detectChanges();
         const box = find<HTMLInputElement>('.save-label-input', 'the save-search box');
 
@@ -1693,7 +1573,6 @@ describe('TransactionFiltersComponent', () => {
         flush();
         const box = find<HTMLInputElement>('.save-label-input', 'the save-search box');
 
-        // The browser's own typing: into whatever holds focus, over whatever is selected there.
         document.execCommand('insertText', false, 'Bills');
         expect(box.value).withContext('the box, after typing').toBe('Bills');
         keydown(box, { key: 'Enter' });
@@ -1718,8 +1597,6 @@ describe('TransactionFiltersComponent', () => {
         flush();
       }));
 
-      // A tap focuses nothing in WebKit, so a second tap on Save search finds
-      // focus still in the box it takes away, as a scripted click does here.
       it('gives focus back to Save search once a second press on it closes the box, focus still in the box', fakeAsync(() => {
         const bookmark = openOver('utilities');
         press(bookmark);
@@ -1736,13 +1613,11 @@ describe('TransactionFiltersComponent', () => {
         flush();
       }));
 
-      // The press that closes the box hands focus to Save search itself, so
-      // a held Enter's next repeat pressed it and opened the box again.
       it('stays shut through the repeats of an Enter held down on Save search to close the box', fakeAsync(() => {
         const bookmark = openOver('utilities');
         press(bookmark);
         flush();
-        bookmark.focus(); // where Shift+Tab from the box lands
+        bookmark.focus();
 
         pressKey(bookmark, 'Enter');
         render();
@@ -1760,8 +1635,6 @@ describe('TransactionFiltersComponent', () => {
         expect(mockSearchHistory.saveSearch).not.toHaveBeenCalled();
       }));
 
-      // A pin. Mutation: a fresh keydown leaves the guard standing, so a key
-      // held in the box after a tap opened it types once and no more.
       it('lets a key held in the box repeat after a tap opened it (pin)', fakeAsync(() => {
         press(openOver('utilities'));
         flush();
@@ -1774,11 +1647,6 @@ describe('TransactionFiltersComponent', () => {
         flush();
       }));
 
-      // A held Enter on Save search opens the box, and its repeats then reach
-      // the box, which holds focus by then. A repeat that saved would hand
-      // focus back to Save search, whose next repeat opens the box again, for
-      // as long as the key is held. focusWhenRendered drops them, since the
-      // press that opened the box handed focus into it.
       it('saves nothing on the repeat of an Enter held down from Save search', fakeAsync(() => {
         press(openOver('utilities'));
         flush();
@@ -1792,19 +1660,13 @@ describe('TransactionFiltersComponent', () => {
       }));
     });
 
-    /**
-     * While the box was open, Save search and the box's own button both read
-     * Save search, and the first closes the box unsaved. Save search keeps
-     * its name and says with aria-expanded whether its box is open, as the
-     * filter toggle says it of the panel; the box's own button reads Save.
-     */
     describe('Save search and the box it opens, told apart', () => {
       it('says whether its box is open, through a press, a second press and the Enter that saves', fakeAsync(() => {
         const bookmark = openOver('utilities');
         expect(bookmark.getAttribute('aria-expanded')).withContext('before a press').toBe('false');
 
         press(bookmark);
-        flush(); // NgModel hands the box its value a microtask after it renders
+        flush();
         expect(root().querySelector('.save-search-row')).withContext('the box a press opens').not.toBeNull();
         expect(bookmark.getAttribute('aria-expanded')).withContext('the box open').toBe('true');
 
@@ -1824,8 +1686,6 @@ describe('TransactionFiltersComponent', () => {
         it(`names the box's Save apart from Save search, which keeps its name open or closed, in ${l}`, fakeAsync(() => {
           const t = catalogTranslator(l, { strict: true });
           mockTranslationService.t.and.callFake(catalogTranslator(l));
-          // The translate pipe memoises on the locale and the catalog version;
-          // the bump is what a catalog's arrival does, so en is read again too.
           locale.set(l);
           TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
           const bookmark = openOver('utilities');
@@ -1910,15 +1770,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  /**
-   * Each text box is a borderless input inside a pill, and its own
-   * outline: none outranked styles.scss's ring, so a focused box showed its
-   * caret alone. The pill is what a reader sees as the box, so the ring goes
-   * round it while its box has keyboard focus, inset, at the 2px of every
-   * other ring (3px under high contrast, which styles.scss widens by
-   * :focus-visible alone). The box's own ring is cleared, so one ring shows.
-   * The rules are read, as a scripted focus is no reliable :focus-visible.
-   */
   describe("the two text boxes' ring (real template)", () => {
     type Pill = 'search-wrapper' | 'save-search-row';
     const BOX: Record<Pill, string> = { 'search-wrapper': 'search-input', 'save-search-row': 'save-label-input' };
@@ -1929,9 +1780,6 @@ describe('TransactionFiltersComponent', () => {
       const rules = styleRules()
         .filter(({ media }) => media === null)
         .map(({ rule }) => rule);
-      // The pill itself, its own attribute and then :has( at once: a ring
-      // on anything inside it goes round that instead. Angular scopes
-      // nothing inside :has(), so the box in it carries no attribute.
       const ring = rules.filter(rule =>
         new RegExp(`(?:^|[\\s,])\\.${pill}\\[_ngcontent-[^\\]]+\\]:has\\(\\.${box}(?:\\[_ngcontent-[^\\]]+\\])?:focus-visible\\)`)
           .test(rule.selectorText));
@@ -1950,7 +1798,6 @@ describe('TransactionFiltersComponent', () => {
       const { plain, wide } = ringRules(pill);
       expectOneRule(plain);
       expectOneRule(wide);
-      // The plain ring is a shorthand whose longhands the CSSOM leaves unread, and its width leads it.
       const width = Math.max(parseFloat(plain[0]?.style.outline ?? ''), parseFloat(wide[0]?.style.outlineWidth ?? ''));
       return Math.max(0, width + parseFloat(plain[0]?.style.outlineOffset ?? ''));
     }
@@ -1976,7 +1823,6 @@ describe('TransactionFiltersComponent', () => {
       expect(found).withContext(`the ${pill}`).not.toBeNull();
       const edge = found!.getBoundingClientRect().bottom + ringReach(pill);
       const labels = Array.from(host.querySelectorAll<HTMLElement>('.filter-grid .mdc-floating-label--float-above'));
-      // Type and Category read All, so theirs float.
       expect(labels.length).withContext('floated labels in the grid').toBeGreaterThanOrEqual(2);
       for (const label of labels) {
         expect(edge)
@@ -1987,14 +1833,12 @@ describe('TransactionFiltersComponent', () => {
 
     it("rings the search pill and the save-search pill while their box has keyboard focus, inset, 3px under high contrast, and clears each box's own ring", () => {
       component.expanded.set(true);
-      fixture.detectChanges(); // the real template, its stylesheet in the document
+      fixture.detectChanges();
       for (const pill of ['search-wrapper', 'save-search-row'] as const) {
         const box = BOX[pill];
         const { plain, wide, own } = ringRules(pill);
 
         expectOneRule(plain);
-        // A shorthand holding a var() leaves its longhands unread in the
-        // CSSOM, so the ring is read whole.
         expect([plain[0]?.style.outline, plain[0]?.style.outlineOffset])
           .withContext(`the ${pill} ring, then its offset`)
           .toEqual(['2px solid var(--color-primary)', '-2px']);
@@ -2005,7 +1849,6 @@ describe('TransactionFiltersComponent', () => {
       }
     });
 
-    // The two cases below read the labels' boxes, which are text, so each pins the runner's face.
     it("ends the search pill, its ring included, above the filter grid's floated labels (pin)", fakeAsync(() => {
       pinFieldFace();
       component.expanded.set(true);
@@ -2056,18 +1899,11 @@ describe('TransactionFiltersComponent', () => {
     expect(box.width).withContext(`${at}: its width, px`).toBeGreaterThan(1);
   }
 
-  /**
-   * The save-search box opens holding the query as the name it offers, so a
-   * placeholder in it showed only once the box was emptied, and was its only
-   * name. A caption stands inside the pill above the box instead, a real
-   * label the box is named by, shown whatever the box holds.
-   */
   describe("the save-search box's caption (real template)", () => {
     const root = () => fixture.nativeElement as HTMLElement;
 
     /** The panel open over `query`, Save search pressed, and the box holding the query. */
     function openOver(query: string): { pill: HTMLElement; caption: HTMLLabelElement; box: HTMLInputElement } {
-      // filters is a plain object, so it is set before the signal that renders it.
       component.filters.searchQuery = query;
       component.expanded.set(true);
       fixture.detectChanges();
@@ -2076,7 +1912,7 @@ describe('TransactionFiltersComponent', () => {
       bookmark!.click();
       fixture.detectChanges();
       TestBed.tick();
-      flush(); // NgModel hands the box its value a microtask after it renders
+      flush();
       fixture.detectChanges();
       settleAnimations(document);
       const pill = root().querySelector<HTMLElement>('.save-search-row');
@@ -2089,7 +1925,6 @@ describe('TransactionFiltersComponent', () => {
 
     function inLocale(l: SupportedLocale): (key: string) => string {
       mockTranslationService.t.and.callFake(catalogTranslator(l));
-      // The translate pipe memoises on the locale and the catalog version.
       locale.set(l);
       TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
       return catalogTranslator(l, { strict: true });
@@ -2126,8 +1961,6 @@ describe('TransactionFiltersComponent', () => {
         expect(accessibleName(box)).withContext("the emptied box's name").toBe(t('transactions.saveNameLabel'));
       }));
 
-      // A 375 px phone gives the host 336 px: the panel's 12 px padding on
-      // each side leaves the pill 312. The caption is text, so the face is pinned.
       it(`keeps the caption whole and Save and Cancel 40px inside the pill at a 336 px host, in ${l}`, fakeAsync(() => {
         inLocale(l);
         pinFieldFace();
@@ -2162,19 +1995,10 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  /**
-   * The focus indicator styles.scss has every Material button draw inside
-   * itself, in its own text colour, read on this template's own surfaces, as
-   * focus-indicator.spec.ts reads it on the rest: Save and Cancel on the
-   * save-search pill's --surface-muted, and each suggestion's remove at the
-   * end of its row, flush with the end of a panel that scrolls and so clips
-   * what reaches past it.
-   */
   describe('the focus indicator of the search pills\' icon buttons (real template)', () => {
     const root = () => fixture.nativeElement as HTMLElement;
 
     it('Save and Cancel in the save-search pill: inside, in their own text colour, 3:1 or better on the pill', fakeAsync(() => {
-      // filters is a plain object, so it is set before the signal that renders it.
       component.filters.searchQuery = 'utilities';
       component.expanded.set(true);
       fixture.detectChanges();
@@ -2395,7 +2219,6 @@ describe('TransactionFiltersComponent', () => {
 
       component.onFilterChange();
 
-      // Should only include defined, non-empty values
       const emittedFilters = (component.filtersChanged.emit as jasmine.Spy).calls.mostRecent().args[0];
       expect(emittedFilters.type).toBe('expense');
       expect(emittedFilters.startDate).toBeDefined();
@@ -2419,7 +2242,6 @@ describe('TransactionFiltersComponent', () => {
   describe('UI rendering', () => {
     it('should display quick filter buttons', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation keys or translated text
       expect(compiled.textContent?.includes('Today') || compiled.textContent?.includes('transactions.today')).toBe(true);
       expect(compiled.textContent?.includes('Week') || compiled.textContent?.includes('transactions.week')).toBe(true);
       expect(compiled.textContent?.includes('Month') || compiled.textContent?.includes('transactions.month')).toBe(true);
@@ -2427,7 +2249,6 @@ describe('TransactionFiltersComponent', () => {
 
     it('should display filter toggle button', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // The filter toggle button should exist
       expect(compiled.querySelector('[mat-icon-button]') || compiled.querySelector('button')).toBeTruthy();
     });
 
@@ -2446,8 +2267,6 @@ describe('TransactionFiltersComponent', () => {
 
       const compiled = fixture.nativeElement as HTMLElement;
       const selects = compiled.querySelectorAll('.filter-grid mat-select');
-      // Type + Category + Currency + Country. The goal select is conditional
-      // on there being goals to link against, so it is absent here.
       expect(selects.length).toBe(4);
     });
 
@@ -2456,8 +2275,6 @@ describe('TransactionFiltersComponent', () => {
       component.expanded.set(true);
       fixture.detectChanges();
 
-      // Currency is the third select in the filter grid (type, category,
-      // currency); MatSelect opens on a click of its inner trigger.
       const compiled = fixture.nativeElement as HTMLElement;
       const triggers = compiled.querySelectorAll<HTMLElement>('.filter-grid mat-select .mat-mdc-select-trigger');
       const currencyTrigger = triggers[2];
@@ -2466,7 +2283,6 @@ describe('TransactionFiltersComponent', () => {
       fixture.detectChanges();
       flush();
 
-      // Options render into the overlay container, outside the fixture.
       const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
       const eurOption = options.find(option => option.textContent?.trim() === 'EUR');
       expect(eurOption).withContext('EUR option from CurrencyService').toBeTruthy();
@@ -2526,11 +2342,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  // Material reads an option whose value is null or undefined as a reset
-  // option unless the select sets `canSelectNullableOptions`: a filter holding
-  // undefined then shows an empty trigger with its label resting where the
-  // value belongs. Each select's first option, All, is bound to undefined, and
-  // it is a real choice: the one every filter starts on.
   describe("a filter's All option", () => {
     /** Renders, then lets ngModel hand each select its value, which it does a microtask later. */
     const render = () => {
@@ -2671,7 +2482,6 @@ describe('TransactionFiltersComponent', () => {
       });
       tick();
 
-      // Only the preset emission — the ngOnInit setTimeout default must not fire.
       expect(emitSpy).toHaveBeenCalledTimes(1);
       expect(emitSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
         categoryId: 'cat1',
@@ -2700,9 +2510,6 @@ describe('TransactionFiltersComponent', () => {
     });
 
     it('keeps a selected country that the table does not cover', () => {
-      // readCountryCode admits any region CLDR names, so a receipt can store
-      // one the bounding-box table has no box for. An arriving filter must
-      // still render its value and stay clearable.
       component.filters.country = 'VA';
 
       expect(component.countryOptions.map(o => o.code)).toContain('VA');
@@ -2730,9 +2537,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  // A compact field's box is 40 px tall. Material rests a label at half the
-  // container-height token and floats it by the same token, so the token has
-  // to say 40 px too, or every empty field's label rests low in its box.
   describe("a compact field's label", () => {
     /** Renders, lets ngModel hand each select its value a microtask later, then settles the label's float. */
     const render = () => {
@@ -2768,8 +2572,6 @@ describe('TransactionFiltersComponent', () => {
         .toBeLessThanOrEqual(2);
     }));
 
-    // Pin: a floated label already sat centred on the box's top edge (0 px
-    // off it, measured before the token moved); the fix must not shift it.
     it('floats a filled field\'s label onto the top edge of its box, where it already sat (pin)', fakeAsync(() => {
       component.expanded.set(true);
       render();
@@ -2782,10 +2584,6 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  // Karma serves none of the app's fonts, so each platform measures in its
-  // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-  // to within a few pixels. Material's fields take their face from the
-  // --mat-sys tokens rather than from the host. The width cases below pin it.
   function pinFieldFace(): void {
     const host = fixture.nativeElement as HTMLElement;
     const face = "Verdana, 'DejaVu Sans', sans-serif";
@@ -2833,20 +2631,10 @@ describe('TransactionFiltersComponent', () => {
     return width;
   }
 
-  // Material caps an outlined select's notch at the field's width less 60 px,
-  // the room a resting label leaves beside the arrow, and lifts the cap only
-  // under a class its form field no longer sets. A floated label sits on the
-  // top border, above the arrow, so the cap cut it short in any field narrower
-  // than the label plus 60 px: the filter grid's selects, 108 px wide at a
-  // 1024 px pane, drew "Categor" and "Currenc". styles.scss lifts the cap on
-  // the class that is set; Karma bundles styles.scss, so the rule is in force
-  // here as it is in the app.
   describe("a select's label in a narrow compact field", () => {
     const FIELD_WIDTH_PX = 108;
 
     beforeEach(() => {
-      // The stub would render the currency label as its raw key, a word far
-      // longer than the field however it is cut.
       const labels: Record<string, string> = {
         'transactions.category': 'Category',
         'settings.currency': 'Currency'
@@ -2893,11 +2681,7 @@ describe('TransactionFiltersComponent', () => {
       }
     }));
 
-    // Pin: a resting label sits beside the arrow and keeps the room Material
-    // set aside for it; the lift is for a floated label only.
     it("keeps the arrow's room for a resting label (pin)", fakeAsync(() => {
-      // Every filter starts on All, which floats its label, so a value that no
-      // option carries empties the trigger instead: the label rests.
       component.filters.currency = 'ZZZ';
       render();
 
@@ -2914,8 +2698,6 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  // The pickers read the root's adapter and the root's labels; no page brings
-  // its own (#500).
   describe("the pickers' adapter and labels", () => {
     it('the From picker reads the root adapter and the root labels', () => {
       component.expanded.set(true);
@@ -2927,9 +2709,6 @@ describe('TransactionFiltersComponent', () => {
         .withContext("the From input's adapter is the root's")
         .toBeTrue();
 
-      // Each calendar button is named for its own field in place of the
-      // shared label, so the labels it reads are checked by where they come
-      // from: the root's, as the calendar it opens reads them.
       const toggles = fixture.debugElement.queryAll(By.css('.filter-grid mat-datepicker-toggle'));
       expect(toggles.length).withContext('the From and To calendar buttons').toBe(2);
       toggles.forEach((toggle, index) =>
@@ -2940,13 +2719,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  /**
-   * The From and To date fields each end in a calendar button, and the two
-   * show side by side in the open panel. Each is named for the field it
-   * fills: the calendar words every other toggle reads, then the field's own
-   * label, so a screen reader hears two names and a voice user can say
-   * either label.
-   */
   describe('the From and To calendar buttons (real template)', () => {
     const pinned = {
       en: ['Open calendar: From', 'Open calendar: To'],
@@ -2958,7 +2730,6 @@ describe('TransactionFiltersComponent', () => {
       it(`names each calendar button for its own date field, in ${l}`, () => {
         const t = catalogTranslator(l);
         mockTranslationService.t.and.callFake(catalogTranslator(l));
-        // The translate pipe memoises on the locale and the catalog version.
         locale.set(l);
         TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
         component.expanded.set(true);
@@ -2987,17 +2758,6 @@ describe('TransactionFiltersComponent', () => {
     }
   });
 
-  // A date field's input gets what is left of the field after its 12 px start
-  // padding and the 44 px calendar button. The grid's fixed tracks, six to a
-  // row at a 1024 px pane, left 40 px of it for a date 86 px wide, and a
-  // 375 px phone's two cut one by 2 px. The widths below are the grid's own,
-  // the panel's inner width, near what three panes leave it rather than each
-  // one measured: 312 px was read on a 375 px phone, 257 px takes that
-  // phone's chrome from a 320 px one, and 702 px is a little wide of the
-  // 696 px at most that a 1024 px pane leaves beside its sidebar. Karma's
-  // window renders no media rule from 1024 px up, so a case below reads the
-  // stylesheet to hold that none sets the tracks: the grid's own width lays
-  // them out at every pane.
   describe('a filter date beside its calendar button', () => {
     /**
      * The panel's inner widths near what three panes leave it, rather than each measured: 312 px
@@ -3007,9 +2767,6 @@ describe('TransactionFiltersComponent', () => {
      */
     const GRID_WIDTHS_PX = [702, 312, 257] as const;
 
-    // 12 October 2026 as each of the reader's settings shows it. A two-digit
-    // month and day, so every one is ten characters: eight digits and two
-    // separators.
     const RENDERINGS: readonly { name: string; language: SupportedLocale; format: string; shown: string }[] = [
       { name: 'auto in English', language: 'en', format: DATE_FORMAT_AUTO, shown: '10/12/2026' },
       { name: 'auto in Japanese', language: 'ja', format: DATE_FORMAT_AUTO, shown: '2026/10/12' },
@@ -3069,11 +2826,6 @@ describe('TransactionFiltersComponent', () => {
       return start + button + tenDigits;
     }
 
-    // The tracks follow the grid's width and nothing else. A rule keyed to the
-    // viewport from 1024 px up is what set six of them at a 1024 px pane, and
-    // Karma's 756 px window renders no such rule, so the stylesheet is read
-    // instead: no media query sets the tracks, and exactly one rule does, the
-    // floored auto-fit list the cases around this one lay out.
     it('sets the tracks in one rule that no media query overrides', () => {
       const unconditional: string[] = [];
       const underMedia: string[] = [];
@@ -3129,8 +2881,6 @@ describe('TransactionFiltersComponent', () => {
       expect(emitted.calls.mostRecent().args[0]?.startDate).withContext('the start date').toEqual(new Date(2026, 7, 19));
     }));
 
-    // The compact grid hides Material's subscript, so text that is no date
-    // showed the error outline and said nothing to a screen reader (#505).
     describe('text that is no date', () => {
       const describedBy = (input: HTMLInputElement): string =>
         (input.getAttribute('aria-describedby') ?? '')
@@ -3171,8 +2921,6 @@ describe('TransactionFiltersComponent', () => {
       }));
 
       it('says nothing while the reader is still typing, as the outline does not show yet', fakeAsync(() => {
-        // Pin. Mutation: drop the touched test. Every first keystroke of a
-        // date is text that is no date.
         render();
         const [from] = dateInputs();
         from.dispatchEvent(new Event('focus'));
@@ -3226,9 +2974,6 @@ describe('TransactionFiltersComponent', () => {
       }));
     });
 
-    // The dates are what each rendering shows; the widths are pins. Bites
-    // when the track's floor drops to calc(56px + 9ch): every rendering
-    // then overflows its input.
     it('shows the whole of a ten-character date beside its calendar button in every rendering, at a 1024 px pane and on both phones', fakeAsync(() => {
       render();
 
@@ -3259,7 +3004,6 @@ describe('TransactionFiltersComponent', () => {
       }
     }));
 
-    // Pin: the compact padding stays on every field without a button.
     it('keeps the end padding of a compact field with no calendar button (pin)', fakeAsync(() => {
       render();
       layOutGrid(GRID_WIDTHS_PX[0]);
@@ -3273,10 +3017,6 @@ describe('TransactionFiltersComponent', () => {
       expect(wrapper.paddingInlineEnd).withContext('Min Amount: end padding').toBe('12px');
     }));
 
-    // Pin: a 1024 px pane's grid still sets fields side by side, and none of
-    // them is narrower than the start padding, the button and ten digits of
-    // the input's own font. Its tracks stretch well past the floor, so this
-    // bounds the floor only from far below; the next case lays one out at it.
     it('lays a 702 px grid out in more than one column, no field narrower than a date needs (pin)', fakeAsync(() => {
       render();
       const grid = layOutGrid(GRID_WIDTHS_PX[0]);
@@ -3292,10 +3032,6 @@ describe('TransactionFiltersComponent', () => {
       }
     }));
 
-    // Pin: the narrowest grid that still sets two fields side by side lays
-    // each track out at its floor, so it is where 56 px and 10ch are put to
-    // the test. Every digit of the pinned face is as wide as any other, so
-    // each rendering is as wide as any date with its two separators.
     it('shows the whole of a date in every rendering in the narrowest grid that holds two columns (pin)', fakeAsync(() => {
       render();
       const width = layOutNarrowestTwoColumnGrid();
@@ -3318,18 +3054,6 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  // The Tags field's hint shows once the field has focus, on an input's one
-  // line, so it cannot wrap: it has to fit the room its input gives it. That
-  // room is the input's content box as far as its field's infix reaches.
-  // Material sets a chip input at 150 px or wider, so in a track under 174 px
-  // the input runs past the infix, over the field's end padding and outline.
-  // The widths are the grid's own, as in the date cases above: 312 px, read on
-  // a 375 px phone, and 944 px, what a 1280 px pane leaves it (1280 less the
-  // docked 256 px sidebar, an 8 px scrollbar, the page's two 24 px gutters and
-  // the panel's two 12 px). Verdana's digits are wider than the app's own
-  // face's, so in the pinned face 312 px holds one column where the phone
-  // showed two; the narrowest grid that holds two is that phone's layout at
-  // its tightest, and no track is narrower.
   describe("the Tags field's hint", () => {
     const GRID_WIDTHS_PX = [312, 944] as const;
     const host = () => fixture.nativeElement as HTMLElement;
@@ -3337,7 +3061,6 @@ describe('TransactionFiltersComponent', () => {
     /** Opens the panel in a language, with the face pinned, and returns the Tags input. */
     function render(l: SupportedLocale): HTMLInputElement {
       mockTranslationService.t.and.callFake(catalogTranslator(l));
-      // The translate pipe memoises on the locale and the catalog version.
       locale.set(l);
       TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
       host().style.display = 'block';
@@ -3523,9 +3246,6 @@ describe('TransactionFiltersComponent', () => {
 
   describe('grid tracks (#450)', () => {
     it('lays the filter grid out in more than one column once expanded', () => {
-      // How many follows the grid's width and the input's font, which the
-      // date cases above pin; what this case holds is that the declaration
-      // parses. A dropped one leaves the grid a single column.
       component.expanded.set(true);
       fixture.detectChanges();
 
@@ -3539,7 +3259,6 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
-  // Not the calendar's income and expense marks, which are the type colours.
   describe('colours', () => {
     function expectAA(el: Element, label: string): void {
       expect(ratio(paintedColor(el), paintedBackground(el)))
@@ -3559,8 +3278,6 @@ describe('TransactionFiltersComponent', () => {
 
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          // The quick filters carry `transition: all`, which would hold the
-          // other theme's colours for as long as the spec runs.
           settleAnimations(document);
           const border = tokenValue('--border-primary');
           expect(getComputedStyle(quick).color).withContext(`${theme} quick filter`).toBe(tokenValue('--text-muted'));

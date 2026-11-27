@@ -25,7 +25,6 @@ describe('applyTagSuggestions', () => {
   });
 
   it('suggests nothing at all for an account with no vocabulary', () => {
-    // Nothing to draw from means nothing to offer — not a free-form tag.
     expect(applyTagSuggestions(1, [{ index: 0, tags: ['coffee'] }], [])).toEqual([[]]);
   });
 });

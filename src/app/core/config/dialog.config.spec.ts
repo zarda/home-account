@@ -70,15 +70,12 @@ async function closeIt(ref: MatDialogRef<unknown>): Promise<void> {
   await closed;
 }
 
-// MatDialog.open spreads these options in place of `new MatDialogConfig()`,
-// so a key they leave out is undefined, not Material's default.
 describe('provideAppDialogs', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideAppDialogs()] }));
 
   it("keeps Material's defaults but the width, the max width and the focus trap's timing", () => {
     const material: MatDialogConfig = { ...new MatDialogConfig() };
     const app = TestBed.inject(MAT_DIALOG_DEFAULT_OPTIONS);
-    // The app's options with its three changes set back to Material's.
     const rest: MatDialogConfig = {
       ...app,
       width: material.width,
@@ -118,11 +115,9 @@ describe("a dialog opened under provideAppDialogs (Material's container)", () =>
     expect(accessibleName(container)).toBe('Rename the account');
   });
 
-  // Pin: proved by deleting `maxWidth` from provideAppDialogs.
   it('lets a per-open width replace the default but not the max width (pin)', async () => {
     const container = await open({ width: '720px' });
     const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
-    // Read back as the browser writes the value, which reorders a calc().
     const gutter = document.createElement('div').style;
     gutter.maxWidth = 'calc(100vw - 32px)';
 
@@ -144,7 +139,6 @@ describe("a dialog opened under provideAppDialogs (Material's container)", () =>
       .toBe(opener);
   });
 
-  // Pin: proved by having the rule focus the trigger whether or not focus had dropped.
   it('leaves focus where a dialog an entry opened was told to return it (pin)', async () => {
     const fixture = TestBed.createComponent(MenuHostComponent);
     fixture.detectChanges();
@@ -157,8 +151,6 @@ describe("a dialog opened under provideAppDialogs (Material's container)", () =>
       .toBe(fixture.nativeElement.querySelector('.elsewhere'));
   });
 
-  // Pin: proved by having the rule take the page's first menu trigger in
-  // place of the one that owns the panel focus was in.
   it("leaves focus a dialog no menu opened dropped on the document, for the page's own recovery (pin)", async () => {
     const fixture = TestBed.createComponent(MenuHostComponent);
     fixture.detectChanges();
@@ -186,9 +178,6 @@ describe('a dialog opened under provideAppDialogs, its entrance animated', () =>
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideAppDialogs()] }));
   afterEach(closeEveryDialog);
 
-  // Pin: proved by deleting `delayFocusTrap: false` from provideAppDialogs.
-  // Read before any await: Material's own trap waits for the entrance to end,
-  // which a synchronous read never gives the chance.
   it('moves focus into the dialog at its first render, before its entrance ends (pin)', () => {
     TestBed.inject(MatDialog).open(DialogBodyComponent);
     TestBed.tick();

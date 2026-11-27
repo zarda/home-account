@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -33,21 +29,6 @@ import { stripProviderKeys } from './testing/provider-keys';
 silenceFirebaseWarnings();
 stripProviderKeys();
 
-/**
- * Integration smoke test for the two split-purchase seams —
- * addSplitTransaction and splitTransaction — against the Firestore emulator
- * and the deployed rules.
- *
- * The unit spec mocks FirestoreService, so it can only assert on the
- * tx.set/tx.update calls the service made — never that the multi-document
- * write actually commits atomically, that a goal-linked row is refused
- * before the rules ever see a write, or that a real recalculation and a
- * real query round-trip the parts' categories through stored documents.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('TransactionService split purchase (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -60,10 +41,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
   let service: TransactionService;
   let budgetService: BudgetService;
 
-  // Anchored to the real clock, never jasmine.clock(): the budget
-  // recalculation windows the current period off `new Date()`, and the
-  // category-totals reader below is asked for the current month — both need
-  // the rows this suite writes to actually fall inside "now".
   /**
    * The real clock, never `jasmine.clock()`: the budget recalculation windows
    * the current period off `new Date()`, and the category totals are asked for
@@ -135,9 +112,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // A loaded 1:1 table: a part's conversion is always the purchase's
-        // own rate (docs/money-snapshots.md's never-re-rate rule), never
-        // resolved again, so nothing here needs the real fetch-backed service.
         {
           provide: CurrencyService,
           useValue: {
@@ -229,9 +203,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
     expect(row.amount).toBe(100);
     expect(row.goalId).toBe('smoke-goal-does-not-need-to-exist');
 
-    // A part copies the purchase's own description; if the refused
-    // transaction had committed anything, a second row carrying it would
-    // exist alongside the original.
     const matches = await getDocs(
       query(
         collection(firestore, `users/${uid}/transactions`),
@@ -241,12 +212,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
     expect(matches.size).toBe(1);
   }, 20000);
 
-  /**
-   * Two budgets seeded the way budget-recalc.smoke.spec.ts seeds them: the
-   * unit spec can only assert against a mocked budget list, never that a
-   * real recalculation persists `spent` for each part's own category while
-   * leaving the signal — which nothing here subscribes to — empty.
-   */
   describe('budgets and the category sum for a split', () => {
     const budgetIds = ['smoke-split-budget-food', 'smoke-split-budget-home'];
     let ids: string[];
@@ -262,10 +227,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
       );
     });
 
-    // Runs the write fresh per test and tears its rows down again: the
-    // recalculation sums the whole category for the period, so a second
-    // test reusing the first test's rows would double the total instead of
-    // proving its own.
     afterEach(async () => {
       await Promise.all(
         ids.map(id => deleteDoc(doc(firestore, `users/${uid}/transactions/${id}`)).catch(() => undefined))
@@ -307,8 +268,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
     });
 
     it('recalculates spent for the purchase\'s category and each part\'s category, the signal never populated', async () => {
-      // Nothing subscribed — the share-target / deep-link session shape
-      // recalculateBudgetsForCategory has to work without.
       expect(budgetService.budgets()).toEqual([]);
 
       expect((await storedBudget('smoke-split-budget-food')).spent).toBe(50);
@@ -319,12 +278,6 @@ describe('TransactionService split purchase (emulator smoke test)', () => {
 
     it('credits each category its own share of the purchase through getPeriodCategoryTotals', async () => {
       const expectedCategories = ['cat-food', 'cat-home', 'cat-transport'];
-      // A listener started right after a three-document commit can settle
-      // in more than one snapshot — the emulator delivering the last of a
-      // transaction's writes a beat behind the rest. A dashboard bound to
-      // this Observable would simply repaint on the later snapshot; the
-      // filter waits for that same settled snapshot instead of asserting on
-      // whichever one happens to arrive first.
       /**
        * The first snapshot that holds all three categories: a listener started
        * right after a three-document commit can settle in more than one

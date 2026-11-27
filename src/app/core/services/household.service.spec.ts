@@ -37,9 +37,6 @@ import {
   User
 } from '../../models';
 
-// deleteField() runs here outside any injector, in the specs and in the
-// service under test, where the zone wrapper would print its advisory into
-// the run's output.
 silenceFirebaseWarnings();
 
 type OwnMember = DocumentWithMetadata<HouseholdMember>;
@@ -59,10 +56,6 @@ const cached = (data: HouseholdMember | null): OwnMember => ({ data, fromCache: 
 /** Any document as the server confirmed it. */
 const fromServer = <T>(data: T | null): DocumentWithMetadata<T> => ({ data, fromCache: false, hasPendingWrites: false });
 
-/**
- * The one name rule the setup's create form, the owner's rename field and the
- * service itself all judge by: the rules' 1–60 characters, after trimming.
- */
 describe('householdNameValid', () => {
   it('accepts one character, and sixty', () => {
     expect(householdNameValid('A')).toBeTrue();
@@ -88,10 +81,6 @@ describe('householdNameValid', () => {
   });
 });
 
-/**
- * The invite form's shape check: normalizeInviteEmail's in
- * functions/src/household-invite.ts, whose test lists the same cases.
- */
 describe('inviteEmailValid', () => {
   it('accepts an address, judged trimmed as invite() sends it', () => {
     expect(inviteEmailValid('sam@example.com')).toBeTrue();
@@ -129,16 +118,12 @@ describe('HouseholdService', () => {
   const OTHER = 'kai';
   const HID = 'h1';
   const HID2 = 'h2';
-  // Microseconds on purpose: a generation compared by the rules keeps them.
   const CREATED = new Timestamp(1_788_000_000, 123_456_000);
   const CREATED2 = new Timestamp(1_788_050_000, 654_321_000);
   const LATER = new Timestamp(1_788_100_000, 0);
   const FUTURE = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  // Minutes left by this device's clock: a clock running slow still sees
-  // time left on an invite the server has already expired.
   const SOON = Timestamp.fromMillis(Date.now() + 10 * 60 * 1000);
   const PAST = Timestamp.fromMillis(Date.now() - 60 * 1000);
-  // The translation stub echoes the key with its params.
   const NAME_ERROR = `household.errors.name:${JSON.stringify({ max: HOUSEHOLD_NAME_MAX_LENGTH })}`;
   const TOO_MANY = `household.errors.tooMany:${JSON.stringify({ max: MAX_HOUSEHOLDS_PER_ACCOUNT })}`;
   const INDEX = `users/${ME}/households`;
@@ -186,8 +171,6 @@ describe('HouseholdService', () => {
     ...overrides
   }) as User;
 
-  // Shown as the profile shows the account, so a live member document here
-  // has nothing for the service to bring into line.
   const member = (overrides: Partial<HouseholdMember> = {}): HouseholdMember => ({
     uid: ME,
     displayName: 'Me',
@@ -295,7 +278,6 @@ describe('HouseholdService', () => {
     const metadataListener = (path: string): Observable<DocumentWithMetadata<unknown>> => {
       if (path === `households/${HID}/members/${ME}`) return own$;
       if (path === `households/${HID2}/members/${ME}`) return own2$;
-      // Read when the listener opens: a case may replace household$ first.
       if (path === `households/${HID}`) return merge(household$.pipe(map(fromServer)), householdCache$);
       if (path === `households/${HID2}`) return household2$.pipe(map(fromServer));
       throw new Error(`unexpected metadata listener: ${path}`);
@@ -482,7 +464,6 @@ describe('HouseholdService', () => {
       expect(listenedTo(`households/${HID}`)).toBe(0);
       expect(service.status()).toBe('loading');
 
-      // A member document whose since is not a Timestamp attaches nothing.
       own$.next(cached(member({ since: null as unknown as Timestamp })));
       expect(listenedTo(`households/${HID}`)).toBe(0);
 
@@ -493,7 +474,6 @@ describe('HouseholdService', () => {
       expect(service.status()).toBe('loading');
 
       household$.next(householdDoc());
-      // The household alone is not the member view: its members are part of it.
       expect(service.status()).toBe('loading');
       expect(service.household()).toBeNull();
 
@@ -504,8 +484,6 @@ describe('HouseholdService', () => {
       expect(service.isOwner()).toBeFalse();
       expect(service.members().map(m => m.uid)).toEqual(['alex', ME]);
 
-      // A metadata-only emission of the same membership re-attaches nothing,
-      // and neither does the index answering again.
       own$.next(cached(member()));
       index$.next([entry()]);
       expect(membersWhere.length).toBe(1);
@@ -645,7 +623,6 @@ describe('HouseholdService', () => {
       expect(household$.observed).toBeFalse();
       expect(service.lostAccess()).toBeFalse();
 
-      // The next own emission attaches afresh and the view recovers.
       household$ = new Subject();
       members$ = new Subject();
       own$.next(cached(member()));
@@ -694,7 +671,6 @@ describe('HouseholdService', () => {
       expect(members$.observed).toBeFalse();
       expectNoConsoleNoise();
 
-      // Seen live again (re-invited and accepted), the notice lifts.
       own$.next(confirmed(member()));
       expect(service.lostAccess()).toBeFalse();
     });
@@ -778,7 +754,6 @@ describe('HouseholdService', () => {
       household$.next(householdDoc());
       expect(service.status()).toBe('member');
 
-      // Only the server says the household is gone.
       householdCache$.next({ data: null, fromCache: true, hasPendingWrites: false });
       expect(service.status()).withContext('a later cache answer decides nothing').toBe('member');
       household$.next(null);
@@ -854,7 +829,6 @@ describe('HouseholdService', () => {
       expect(service.status()).toBe('none');
       expect(index$.observed).toBeFalse();
 
-      // Both connections survived the switch: only the second disconnect closes.
       service.disconnect();
       expect(otherIndex$.observed).toBeTrue();
       service.disconnect();
@@ -875,8 +849,6 @@ describe('HouseholdService', () => {
     });
   });
 
-  // Up to MAX_HOUSEHOLDS_PER_ACCOUNT memberships, listed from the account's
-  // own index; the page shows one of them at a time.
   describe('memberships and the selected household', () => {
     it('lists the index earliest joined first, one still being stamped last, and marks an ended one', () => {
       service.connect();
@@ -977,7 +949,6 @@ describe('HouseholdService', () => {
       own$.next(confirmed(null));
       expect(service.lostAccess()).toBeTrue();
 
-      // The tidy's delete of the lost entry reaches the index listener.
       index$.next([twoEntries()[1]]);
       expect(service.selectedHouseholdId()).toBe(HID2);
       expect(service.lostAccess()).toBeTrue();
@@ -987,8 +958,6 @@ describe('HouseholdService', () => {
       expect(service.lostAccess()).toBeFalse();
     });
 
-    // The usual order: the page moves on, and its tidy lands a few round
-    // trips later. Lifting the notice at the tidy would only flash it.
     it('keeps a loss shown while another membership is seen live through its tidy, until a membership is seen live again', () => {
       goLive();
       index$.next(twoEntries());
@@ -1070,8 +1039,6 @@ describe('HouseholdService', () => {
       return flat;
     }
 
-    // The account's own ending moves the view on, often to the setup, where
-    // no membership is seen live; the notice is not to stay up there.
     const OWN_ENDINGS: [string, HouseholdRole, () => Promise<void>][] = [
       ['leave', 'member', () => service.leave()],
       ['dissolve', 'owner', () => service.dissolve()],
@@ -1113,7 +1080,6 @@ describe('HouseholdService', () => {
       const flat = loseHomeAndShowFlat('owner');
       await service.dissolve();
       index$.next([entry(), { ...flat, endedAt: LATER }]);
-      // Seen live again, then lost again: news the dissolve did not answer.
       own$.next(confirmed(member()));
       own$.next(confirmed(null));
       expect(service.lostHouseholds()).toEqual(new Set([HID]));
@@ -1124,8 +1090,6 @@ describe('HouseholdService', () => {
     });
   });
 
-  // The member document holds how the others see the account, copied from
-  // its profile at joining; the profile can be renamed at any time after.
   describe('how the account is shown to the others', () => {
     const OWN_PATH = `households/${HID}/members/${ME}`;
 
@@ -1388,8 +1352,6 @@ describe('HouseholdService', () => {
       await expectAsync(service.create('n'.repeat(HOUSEHOLD_NAME_MAX_LENGTH))).toBeResolved();
     });
 
-    // Counted by two aggregations: every entry, and those marked ended. At
-    // the limit, each unended entry is judged on the server.
     describe(`the limit of ${MAX_HOUSEHOLDS_PER_ACCOUNT}`, () => {
       const ENDED_FILTER = [{ field: 'endedAt', op: '>', value: new Timestamp(0, 0) }];
 
@@ -1525,7 +1487,6 @@ describe('HouseholdService', () => {
         firestore.setMockDocument(`householdInvites/${HID}_${ME}`, inviteDoc());
 
         await expectAsync(service.accept(HID)).toBeResolved();
-        // Written again whole by the join, the entry is not judged.
         expect(reads).not.toHaveBeenCalledWith(`households/${HID}/members/${ME}`);
       });
 
@@ -1638,7 +1599,6 @@ describe('HouseholdService', () => {
     it('calls an invite that is no longer there withdrawn, refused read or missing', async () => {
       await expectAsync(service.accept(HID)).toBeRejectedWithError(HouseholdError, 'household.errors.inviteGone');
 
-      // A get of a missing invite is refused by the rules rather than empty.
       spyOn(firestore, 'runTransaction').and.callFake((async (update: (tx: unknown) => Promise<unknown>) =>
         update({ get: () => Promise.reject(firebaseError('permission-denied')) })) as never);
       await expectAsync(service.accept(HID)).toBeRejectedWithError(HouseholdError, 'household.errors.inviteGone');
@@ -1653,8 +1613,6 @@ describe('HouseholdService', () => {
       expect(shape(commits)).toEqual([[`delete householdInvites/${HID}_${ME}`]]);
     });
 
-    // A commit that lands and loses its answer is sent again, and the second
-    // delivery is judged against what the first left (ADR 0156).
     describe('sent twice', () => {
       const FRESH = 'fresh';
       const MEMBER_PATH = `households/${HID}/members/${ME}`;
@@ -1705,7 +1663,6 @@ describe('HouseholdService', () => {
       it('resolves an accept whose second delivery finds its invite consumed', async () => {
         const invited = inviteDoc();
         spyOn(firestore, 'runTransaction').and.callFake((async (update: (tx: unknown) => Promise<unknown>) => {
-          // The first delivery lands; its answer is lost, and the same work runs again.
           await update({
             get: () => Promise.resolve({ exists: () => true, data: () => invited }),
             set: () => undefined,
@@ -1864,7 +1821,6 @@ describe('HouseholdService', () => {
       expect(reads.calls.allArgs()).toEqual([
         ['householdInvites', { where: [{ field: 'inviterUid', op: '==', value: ME }] }],
         [`households/${HID}/members`, { where: [{ field: 'since', op: '==', value: CREATED }] }],
-        // The household's plans, none here.
         [`households/${HID}/budgets`, { where: [{ field: 'gen', op: '==', value: CREATED }] }],
         [`households/${HID}/goals`, { where: [{ field: 'gen', op: '==', value: CREATED }] }]
       ]);
@@ -1901,7 +1857,6 @@ describe('HouseholdService', () => {
       serveServerReads({
         'householdInvites?inviterUid': [[inviteDoc({ id: `${HID}_kai` }), inviteDoc({ id: `${HID}_lee` })]]
       });
-      // The kai invite was consumed meanwhile: any commit deleting it is refused.
       const commits = recordCommits(writes =>
         writes.some(w => w.path === `householdInvites/${HID}_kai`) ? firebaseError('permission-denied') : null,
       { [INDEX_PATH]: entry({ role: 'owner' }) });
@@ -1927,12 +1882,9 @@ describe('HouseholdService', () => {
       serveServerReads({ [`households/${HID}/members?since`]: [[member({ role: 'owner' })]] });
       const commits = recordCommits(writes => {
         const refusal = refusesTheHousehold(writes);
-        // The first delivery's deletions reach the listener as the resend
-        // is refused.
         if (refusal) own$.next(confirmed(null));
         return refusal;
       }, GONE);
-      // What a listener still attached to the household last heard.
       const getDocument = spyOn(firestore, 'getDocument').and.resolveTo(householdDoc() as never);
 
       await service.dissolve();
@@ -1952,7 +1904,6 @@ describe('HouseholdService', () => {
         if (path === 'householdInvites') return [];
         throw firebaseError('permission-denied');
       }) as never);
-      // The other tab's index delete landed too: nothing is left to mark.
       const commits = recordCommits(undefined, { ...GONE, [INDEX_PATH]: null });
 
       await service.dissolve();
@@ -1997,7 +1948,6 @@ describe('HouseholdService', () => {
         writes.some(w => w.path === `households/${HID}`) ? firebaseError('unavailable') : null, GONE);
 
       await expectAsync(service.dissolve()).toBeRejectedWithError(HouseholdError, 'household.errors.offline');
-      // The final commit alone: nothing asked whether the household is gone.
       expect(firestore.runTransaction).toHaveBeenCalledTimes(1);
     });
   });
@@ -2027,7 +1977,6 @@ describe('HouseholdService', () => {
       await expectAsync(service.leave()).toBeRejectedWithError(HouseholdCleanupError, 'household.errors.cleanup');
 
       expect(shape(commits)).toEqual([[`delete ${OWN_PATH}`, `update ${INDEX_PATH}`]]);
-      // The member document's delete is this account's own leave, not a loss.
       own$.next(confirmed(null));
       expect(service.lostHouseholds()).toEqual(new Set());
     });
@@ -2206,8 +2155,6 @@ describe('HouseholdService', () => {
       serveServerReads({ [`${INDEX}?`]: [[entry({ endedAt: LATER })]] });
       serverReadsFor({});
       recordCommits(undefined, { [INDEX_PATH]: entry({ endedAt: LATER }) });
-      // What cleanupMembership answers when the server says, just before the
-      // strip, that the account is a member again.
       ledger.cleanupMembership.and.resolveTo(false);
 
       expect(await service.tidyEndedMemberships()).toBeFalse();
@@ -2358,8 +2305,6 @@ describe('HouseholdService', () => {
           .withContext(code)
           .toBeRejectedWithError(HouseholdError, 'errors.generic');
       }
-      // Only the callable's own reasons map to business copy; any other ('elsewhere', an unknown one)
-      // gets the generic line.
       for (const reason of ['something-new', 'elsewhere']) {
         invite.and.rejectWith(firebaseError('functions/failed-precondition', { reason }));
         await expectAsync(service.invite('sam@example.test'))
@@ -2433,9 +2378,6 @@ describe('HouseholdService', () => {
     });
   });
 
-  // A membership that ended without this account's own hand (a removal, a
-  // dissolve, an ending cut off part-way) leaves its index entry behind, and
-  // only the account may delete it.
   describe('tidyEndedMemberships', () => {
     const OWN_PATH = `households/${HID}/members/${ME}`;
 
@@ -2471,9 +2413,6 @@ describe('HouseholdService', () => {
       expect(shape(commits)).toEqual([[`update ${INDEX_PATH}`], [`delete ${INDEX_PATH}`]]);
     });
 
-    // A join of the same household between the judgement and the commit
-    // writes the entry again, joinedAt re-stamped, beside a live member
-    // document of the same generation.
     it('writes nothing to an entry a rejoin wrote again after it was judged gone', async () => {
       serveServerReads({ [`${INDEX}?`]: [[entry()]] });
       serverReadsFor({});
@@ -2534,8 +2473,6 @@ describe('HouseholdService', () => {
       expect(commits).toEqual([]);
     });
 
-    // A leave cut off after its member document went: the entry is marked
-    // ended, and its shared rows and the entry itself are still to go.
     it('leaves an entry this client is ending, until the next connection', async () => {
       goLive('member');
       serveServerReads({ [`${INDEX}?`]: [[entry({ endedAt: LATER })], [entry({ endedAt: LATER })]] });
@@ -2573,7 +2510,6 @@ describe('HouseholdService', () => {
 
       expect(shape(commits)).toEqual([[`update ${INDEX}/${HID2}`], [`delete ${INDEX}/${HID2}`]]);
       expect(ledger.cleanupMembership).toHaveBeenCalledOnceWith(HID2);
-      // The index listener hears each commit in turn.
       index$.next([entry(), { ...flat, endedAt: LATER }]);
       expect(service.liveMemberships().map(m => m.householdId)).toEqual([HID]);
       index$.next([entry()]);
@@ -2667,7 +2603,6 @@ describe('HouseholdService', () => {
       ]);
       expect(reads.calls.allArgs()).toContain(
         ['householdInvites', { where: [{ field: 'inviteeUid', op: '==', value: ME }] }]);
-      // Each membership's shared rows go after it ends and before its entry.
       expect(timeline.filter(line => line.startsWith('cleanup'))).toEqual([
         `cleanup ${OWNED}`,
         `cleanup ${JOINED}`,
@@ -2772,7 +2707,6 @@ describe('HouseholdService', () => {
     it('withdraws each owned household\'s invites with it, and every other sent invite at the end', async () => {
       const kai = inviteDoc({ id: `${OWNED}_kai` });
       const sam = inviteDoc({ id: `${HID2}_sam`, householdId: HID2, householdCreatedAt: CREATED2 });
-      // Into a household the index no longer lists: only the sweep at the end finds it.
       const lee = inviteDoc({ id: 'gone_lee', householdId: 'gone' });
       serveServerReads({
         [`${INDEX}?`]: [[
@@ -2860,7 +2794,6 @@ describe('HouseholdService', () => {
 
       await expectAsync(service.deleteAll()).toBeResolved();
       expect(removeItem).toHaveBeenCalled();
-      // The clean-up after each case removes keys through the same call.
       removeItem.and.callThrough();
     });
 

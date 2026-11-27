@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so instances
-// built from the root packages are incompatible with the service layer.
 import { TestBed } from '@angular/core/testing';
 import { createEnvironmentInjector, EnvironmentInjector, Provider } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
@@ -51,48 +48,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * End-to-end smoke test for the account-deletion cascade against the
- * emulators.
- *
- * The unit spec proves ordering and partial-failure semantics with spies;
- * only a real backend proves that every subcollection actually empties, that
- * the amended rules permit the sweeps (the emulator enforces
- * firestore.rules), that the receipt object leaves Storage, and that the
- * auth user itself is gone at the end.
- *
- * The household cases prove the order: every membership the account's
- * index lists is ended first, whether the account owns the household or
- * joined it. When that step fails, the index entries, a subcollection that
- * outlives the profile, and the auth user both stay for the retry. An invite
- * that arrives while the records are erased is swept before the auth user
- * goes. Every household write goes through the real
- * HouseholdService on both sides, and every share through the real
- * LedgerShareService. The other account gets a service stack of its own
- * through a child EnvironmentInjector (the
- * transaction-receipts.smoke.spec.ts pattern) over a second app. Two full
- * clients is the most one file holds: each keeps a listen stream and a
- * write stream open, Chrome allows six connections per host, and the admin
- * REST reads and writes need the rest. Invites are written past the rules,
- * as the invite callable writes them.
- *
- * Every case signs in an account of its own, since each ends with that
- * account erased or holding a household.
- *
- * The AuthService stub keeps the heavyweight real service out of the DI
- * graph: reauthentication is stubbed as a no-op because the anonymous user
- * signs in freshly here (recent login by construction) and anonymous
- * accounts cannot re-run a Google flow. deleteFirebaseUser only records its
- * call: the profile and every kind are readable by their owner alone, so
- * the emptied collections are only assertable while the session still
- * exists. The real
- * deleteUser runs directly afterwards, once nothing readable is left to
- * check.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('AccountDeletionService (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -458,7 +413,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
           useValue: {
             userId: () => uid,
             currentUser: () => null,
-            // Read by the real AppLockService the deletion clears the PIN through.
             profileDegraded: () => false,
             reauthenticate: async () => undefined,
             deleteFirebaseUser: async () => {
@@ -483,12 +437,7 @@ describe('AccountDeletionService (emulator smoke test)', () => {
   it('erases every subcollection, the receipt, the user document, and the auth user', async () => {
     await seedEverything();
 
-    // The share stash is the one device-local store the cascade used to
-    // skip. Seed it the way the service worker writes — raw rows, one owned
-    // and one ownerless — and let the shareStash step erase both. The
-    // store's session effect never fires here (nothing ticks), so the rows
-    // are stamped explicitly.
-    await TestBed.inject(ShareStashStore).clearAll(); // creates the schema
+    await TestBed.inject(ShareStashStore).clearAll();
     const stashDb = await openDB(SHARE_STASH_DB);
     await stashDb.put(SHARE_STASH_STORE, {
       id: 'smoke-owned',
@@ -507,9 +456,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     });
     stashDb.close();
 
-    // The device state the cascade erases, seeded for this account and for a
-    // second one: erasure is per-uid, so the other account's device state has
-    // to survive a cascade run beside it.
     const OTHER_UID = 'smoke-del-other';
     const mine = deviceKeys(uid);
     const theirs = deviceKeys(OTHER_UID);
@@ -547,7 +493,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     expect(await firestoreService.getDocument(`users/${uid}`)).toBeNull();
     await expectAsync(storageService.downloadReceipt(uid, RECEIPT_TX_ID)).toBeRejected();
 
-    // Erasure is device-scoped: no rows survive, owned or ownerless.
     const stashAfter = await openDB(SHARE_STASH_DB);
     expect(await stashAfter.count(SHARE_STASH_STORE))
       .withContext(
@@ -564,9 +509,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
       localStorage.removeItem(key);
     }
 
-    // The step the cascade invoked above, run for real now that the
-    // owner-only reads are done: the emulator accepts deleting this
-    // recently-signed-in user, and the session ends with it.
     const user = auth.currentUser;
     expect(user).not.toBeNull();
     await deleteUser(user!);
@@ -584,8 +526,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     const own = await household.create('Mine');
     expect(await indexIds()).toEqual([own, theirs].sort());
 
-    // Looked at while the profile and the row are both still there, so the
-    // memberships were ended by the household step, before any record went.
     let afterHousehold: { index: string[]; profile: unknown; row: unknown } | undefined;
     onFirstRecordStep(async () => {
       afterHousehold = {
@@ -610,15 +550,12 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     expect(await getDocumentAsOwner(`households/${own}/members/${uid}`)).toBeNull();
     expect(await getDocumentAsOwner(`householdInvites/${pending}`)).toBeNull();
     expect(await getDocumentAsOwner(`users/${uid}`)).toBeNull();
-    // The joined household is the other account's, and outlives a member leaving it.
     expect(await getDocumentAsOwner(`households/${theirs}`)).not.toBeNull();
     expect(await getDocumentAsOwner(`households/${theirs}/members/${other.uid}`)).not.toBeNull();
   }, 60000);
 
   it('sweeps an invite that arrives while the records are erased', async () => {
     await seedProfile();
-    // The callable admits an invite to an account with no live membership
-    // for as long as its auth user exists, which is to the cascade's end.
     let late: string | undefined;
     onFirstRecordStep(async () => {
       late = await seedInvite(`late${Date.now()}`, timestampField(), 'someone-else', uid);
@@ -660,8 +597,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     await seedTransaction(shared[1], 9, 'shared into both');
     const household = TestBed.inject(HouseholdService);
     const sharing = TestBed.inject(LedgerShareService);
-    // Theirs is the other account's, and this one joins it; mine is this
-    // one's, and the other account joins it.
     const theirs = await otherHousehold.create('Theirs');
     await seedInvite(theirs, await storedGeneration(theirs), other.uid, uid);
     await household.accept(theirs);
@@ -687,7 +622,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     expect(await getDocumentAsOwner(`households/${theirs}/members/${uid}`)).toBeNull();
     expect(await getDocumentAsOwner(`households/${mine}/members/${uid}`)).toBeNull();
     expect(await getDocumentAsOwner(`households/${mine}`)).toBeNull();
-    // The household the account joined is the other account's, and stands.
     expect(await getDocumentAsOwner(`households/${theirs}/members/${other.uid}`)).not.toBeNull();
   }, 60000);
 
@@ -702,8 +636,6 @@ describe('AccountDeletionService (emulator smoke test)', () => {
     expect(report.ok).toBeFalse();
     expect(report.failed.map(f => f.step)).toEqual(['household']);
     expect(deleteFirebaseUserCalls).toBe(0);
-    // The profile names no membership, so it goes; the index is a
-    // subcollection and outlives it.
     expect(await getDocumentAsOwner(`users/${uid}`)).toBeNull();
     expect(await indexIds()).toEqual([householdId]);
     expect(await getDocumentAsOwner(`households/${householdId}`)).not.toBeNull();

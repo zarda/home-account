@@ -228,7 +228,6 @@ describe('LedgerShareService', () => {
 
       service.follow('t1', null, shared);
 
-      // Issued before follow returned, and nothing for the ended h3 or the unlisted h4.
       expect(commits()).toEqual([[setOf('h1', shared, G1)], [setOf('h2', shared, G2)]]);
     });
 
@@ -238,7 +237,6 @@ describe('LedgerShareService', () => {
 
       service.follow('t1', null, withPlace);
 
-      // A copy is written for a row with a place, so the loop below reads real commits.
       expect(commits()).toEqual([[setOf('h1', withPlace, G1)], [setOf('h2', withPlace, G2)]]);
       for (const [op] of commits()) {
         if (op.op !== 'set') throw new Error('expected a set');
@@ -318,7 +316,6 @@ describe('LedgerShareService', () => {
       service.follow('t1', first, { ...first, amount: 30 });
       await settle();
 
-      // The later write was refused, so the copy may be behind its row.
       expect(journal().rows).toEqual([{ hid: 'h1', txId: 't1' }]);
     });
 
@@ -331,7 +328,6 @@ describe('LedgerShareService', () => {
       await settle();
 
       expect(commits()).toEqual([[setOf('h1', shared, G1)], [setOf('h2', shared, G2)]]);
-      // The acknowledged copies are settled; the ended and the unlisted household wait for the repair.
       expect(journal().rows).toEqual([{ hid: 'h3', txId: 't1' }, { hid: 'h4', txId: 't1' }]);
     });
 
@@ -364,7 +360,6 @@ describe('LedgerShareService', () => {
 
       expect(() => service.follow('t1', null, { ...shared, amount: Number.NaN })).not.toThrow();
       expect(() => service.follow('t1', null, { ...shared, date: 'soon' as unknown as Timestamp })).not.toThrow();
-      // An account id holding an underscore has no copy id (ledgerCopyId).
       firestore.setMockCollection('users/bad_uid/households', [indexEntry('h1', G1)]);
       firestore.setMockCollection('users/bad_uid/categories', []);
       userId.set('bad_uid');
@@ -382,14 +377,10 @@ describe('LedgerShareService', () => {
 
       void firestore.updateDocument(rowPath('t1'), { amount: 31 });
       service.follow('t1', both, edited);
-      // follow reads no connection state today; offline here only guards
-      // against a later branch on it that would hold the writes back.
       online.set(false);
       void firestore.updateDocument(rowPath('t1'), { amount: 32 });
       service.follow('t1', edited, { ...edited, amount: 32 });
 
-      // That they also land in this order across an offline period rests on
-      // the SDK's persistent mutation queue, which sends writes as issued.
       expect(methods()).toEqual([
         'updateDocument', 'commitBatch', 'commitBatch',
         'updateDocument', 'commitBatch', 'commitBatch'
@@ -420,7 +411,6 @@ describe('LedgerShareService', () => {
       expect(read).toContain(`users/${OTHER_UID}/categories`);
       expect(read.some(path => path.includes(UID))).toBeFalse();
       expect(commits()).toEqual([]);
-      // One listener, the other account's, is left attached.
       expect(attached).toBe(1);
     });
 
@@ -496,8 +486,6 @@ describe('LedgerShareService', () => {
       answers.release();
       await settle();
 
-      // The h2 write answered was issued before the row stopped naming h2:
-      // its copy is the repair's to take out.
       expect(journal().rows).toEqual([{ hid: 'h2', txId: 't1' }]);
     });
   });
@@ -582,7 +570,6 @@ describe('LedgerShareService', () => {
       answers.release();
       await settle();
 
-      // The answered write carries the row before the change the intent is for.
       expect(journal().rows).toEqual([{ hid: 'h1', txId: 't1' }]);
     });
 
@@ -601,9 +588,6 @@ describe('LedgerShareService', () => {
         service.intend('t1', before, after);
         const intended = touched();
         clearStorage();
-        // follow journals each copy it writes before issuing it, and each it
-        // leaves to the repair at once: its journal, read before any answer,
-        // is every household it touched.
         service.follow('t1', before, after);
         const followed = touched();
         await settle();
@@ -691,7 +675,6 @@ describe('LedgerShareService', () => {
         expect(fieldValue(op, 'sharedWith').isEqual(arrayUnion(shareKey('h1')))).toBeTrue();
         expect(op.stamp).toBe('client');
       }
-      // The rows' keys go first: every copy is judged against a row that names the household.
       expect(all.indexOf(keyed[1])).toBeLessThan(all.indexOf(copies[0]));
       expect(copies.length).toBe(Math.ceil(rows.length / LEDGER_COMMIT_CHUNK));
       expect(copies.every(ops => ops.length <= LEDGER_COMMIT_CHUNK)).toBeTrue();
@@ -723,7 +706,6 @@ describe('LedgerShareService', () => {
       expect(commits().length).toBe(2);
       expect(keyed.map(op => `${op.op} ${op.path}`)).toEqual([`update ${rowPath('t1')}`]);
       expect(fieldValue(keyed[0], 'sharedWith').isEqual(arrayUnion(shareKey('h1')))).toBeTrue();
-      // The copy of the row as the cache holds it, the queued key included.
       expect(copy).toEqual([setOf('h1', { ...source, sharedWith: [shareKey('h2'), shareKey('h1')] }, G1)]);
       expect(journaled()).toEqual({ rows: [{ hid: 'h1', txId: 't1' }], full: [] });
     });
@@ -748,8 +730,6 @@ describe('LedgerShareService', () => {
 
       expect(await service.share(['good', 'zero'], 'h1')).toEqual({ skipped: ['zero'] });
 
-      // The key would name the household with no copy ever written, so the
-      // server's counts of rows and copies would never agree.
       const keyed = commits().filter(ops => ops.every(op => op.op === 'update'));
       expect(keyed.flat().map(op => op.path)).toEqual([rowPath('good')]);
       expect(fieldValue(keyed[0][0], 'sharedWith').isEqual(arrayUnion(shareKey('h1')))).toBeTrue();
@@ -799,7 +779,6 @@ describe('LedgerShareService', () => {
     });
 
     it('reads the rows before keying them at most ten at a time', async () => {
-      // REPAIR_READS_AT_ONCE, the bound every fan-out of reads in the service keeps.
       const readsAtOnce = 10;
       const rows = Array.from({ length: readsAtOnce * 2 + 5 }, (_, i) => row(`t${i}`, []));
       seedRows(rows);
@@ -809,7 +788,6 @@ describe('LedgerShareService', () => {
       spyOn(firestore, 'getDocument').and.callFake((async (path: string) => {
         inFlight++;
         most = Math.max(most, inFlight);
-        // Answered a turn later, so reads issued together are in flight together.
         await Promise.resolve();
         inFlight--;
         return read(path);
@@ -829,7 +807,6 @@ describe('LedgerShareService', () => {
       const read = firestore.getDocument.bind(firestore);
       spyOn(firestore, 'getDocument').and.callFake((async (path: string) => {
         const answer = await read(path);
-        // Deleted on another device just after this one read it.
         if (path === rowPath('t2')) firestore.setMockDocument(path, null);
         return answer;
       }) as never);
@@ -837,7 +814,6 @@ describe('LedgerShareService', () => {
       await service.share(['t1', 't2', 't3'], 'h1');
 
       const all = commits();
-      // The chunk refused for the missing row, then each row alone.
       expect(all.slice(0, 4).map(ops => ops.map(op => op.path))).toEqual([
         [rowPath('t1'), rowPath('t2'), rowPath('t3')],
         [rowPath('t1')],
@@ -865,13 +841,10 @@ describe('LedgerShareService', () => {
       const warn = spyOn(console, 'warn');
       seedRows([row('t1', [])]);
       const read = firestore.getDocument.bind(firestore);
-      // Read before the key is written, and not after.
       spyOn(firestore, 'getDocument').and.callFake((<T>(path: string) => commits().length === 0
         ? read<T>(path)
         : Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }))) as never);
 
-      // A rejection would tell the share controls the key did not land,
-      // while the row already names the household.
       await expectAsync(service.share(['t1'], 'h1')).toBeResolved();
 
       expect(commits().length).withContext('only the key').toBe(1);
@@ -896,9 +869,6 @@ describe('LedgerShareService', () => {
       expect(commits()).toEqual([]);
     });
 
-    // The index read can be answered by a listener already on the index,
-    // from what it last heard, and a household formed or joined through a
-    // transaction reaches that listener only once the server's answer does.
     describe('a household the index read does not list as a live membership', () => {
       it('is shared into when the server holds its entry live: formed just now, not yet heard of', async () => {
         const source = row('t1', []);
@@ -954,8 +924,6 @@ describe('LedgerShareService', () => {
         const failure = Object.assign(new Error('unavailable'), { code: 'unavailable' });
         spyOn(firestore, 'getDocumentFromServer').and.rejectWith(failure);
 
-        // Not a refusal: the account may well be a member, and the share
-        // controls would say it is not.
         await expectAsync(service.share(['t1'], 'h4')).toBeRejectedWith(failure);
 
         expect(commits()).toEqual([]);
@@ -988,7 +956,6 @@ describe('LedgerShareService', () => {
     it('reports no rows done while their commit of copies waits for its answer', async () => {
       const rows = Array.from({ length: LEDGER_COMMIT_CHUNK + 1 }, (_, i) => row(`t${i}`, []));
       seedRows(rows);
-      // The keys are answered at once; each commit of copies only when released.
       const apply = firestore.commitBatch.bind(firestore);
       const held: (() => void)[] = [];
       spyOn(firestore, 'commitBatch').and.callFake((ops: readonly BatchOp[]) => {
@@ -1017,7 +984,6 @@ describe('LedgerShareService', () => {
     });
 
     it('counts a chunk whose rows are all gone as done, since it has nothing to write', async () => {
-      // t5 is chosen but deleted: its chunk writes no copy.
       const rows = Array.from({ length: LEDGER_COMMIT_CHUNK }, (_, i) => row(`t${i}`, []));
       seedRows(rows);
       const progress = jasmine.createSpy('progress');
@@ -1108,7 +1074,6 @@ describe('LedgerShareService', () => {
 
       await service.unshare(rows.map(source => source.id), 'h1', progress);
 
-      // One report per commit, in the order the commits are answered.
       expect(progress.calls.allArgs()).toEqual([
         [LEDGER_UNSHARE_PAIRS_PER_COMMIT, rows.length],
         [rows.length, rows.length]
@@ -1118,7 +1083,6 @@ describe('LedgerShareService', () => {
     it('settles only once every commit is answered, so a refused one reports nothing after it', async () => {
       const rows = Array.from({ length: LEDGER_UNSHARE_PAIRS_PER_COMMIT * 2 + 1 }, (_, i) => row(`t${i}`, ['h1']));
       seedRows(rows);
-      // The first commit is answered, the second refused, the third held.
       const apply = firestore.commitBatch.bind(firestore);
       const refusal = Object.assign(new Error('refused'), { code: 'permission-denied' });
       let releaseLast!: () => void;
@@ -1306,7 +1270,6 @@ describe('LedgerShareService', () => {
       seedCopies('h1', [copyOf(source, G1)]);
       const read = firestore.getDocumentFromServer.bind(firestore);
       spyOn(firestore, 'getDocumentFromServer').and.callFake(((path: string) => {
-        // The row stops naming h1 on this device while its server copy is read.
         if (path === rowPath('t1')) service.follow('t1', source, { ...row('t1', []), amount: 5 });
         return read(path);
       }) as never);
@@ -1348,10 +1311,6 @@ describe('LedgerShareService', () => {
 
       await service.reconcile('h1', 'check');
 
-      // A sum filtered on another field needs a composite of the filter and
-      // the summed field in production (the emulator never asks for one), and
-      // no query shape declares one; a count under one filter is served by
-      // the automatic single-field index.
       expect(aggregate.calls.allArgs()).toEqual(jasmine.arrayWithExactContents([
         [rowsPath(), { where: [{ field: 'sharedWith', op: 'array-contains', value: shareKey('h1') }] }, { count: true }],
         [ledgerPath('h1'), { where: [{ field: 'memberUid', op: '==', value: UID }] }, { count: true }]
@@ -1456,7 +1415,6 @@ describe('LedgerShareService', () => {
       const pass = service.reconcile('h1', 'full');
       for (let i = 0; i < 50 && listings === 0; i++) await new Promise(resolve => setTimeout(resolve));
       expect(listings).withContext('the pass listing').toBeGreaterThan(0);
-      // A category moved in another tab, or a restore's row write landing.
       markFullPass(UID, 'h1');
       release();
       await pass;
@@ -1488,10 +1446,8 @@ describe('LedgerShareService', () => {
       expect(Object.keys(strip.op === 'update' ? strip.data : {})).toEqual(['sharedWith']);
       expect(fieldValue(strip, 'sharedWith').isEqual(arrayRemove(shareKey('h1')))).toBeTrue();
       expect(strip.op === 'update' && strip.stamp).toBe('client');
-      // A copy of a row no copy may hold is an orphan, and taken out.
       expect(commits().flat()).toContain({ op: 'delete', path: copyPath('h1', 'zero') });
 
-      // As the server counts once the key is off.
       firestore.setMockAggregate(rowsPath(), { count: 0 });
       firestore.setMockAggregate(ledgerPath('h1'), { count: 0 });
       firestore.callLog.length = 0;
@@ -1540,8 +1496,6 @@ describe('LedgerShareService', () => {
       release();
       await reconciling;
       await sweeping;
-      // The sweep ran once the reconcile was done: h2, never diffed in full
-      // on this device, is listed in full.
       expect(listed.slice(2))
         .withContext('the sweep ran once the reconcile was done: h2, never diffed in full on this device, is listed in full')
         .toContain(ledgerPath('h2'));
@@ -1582,7 +1536,6 @@ describe('LedgerShareService', () => {
       it('asks the server once, and cleans up a membership that has ended instead of writing on', async () => {
         spyOn(console, 'warn');
         seedRefusedPass();
-        // The owner removed the account; its index entry still reads live.
         firestore.setMockDocument(ownMember, null);
         markFullPass(UID, 'h1');
 
@@ -1590,7 +1543,6 @@ describe('LedgerShareService', () => {
 
         expect(copyCommits().length).withContext('commits of copies').toBe(1);
         const after = commits().slice(commits().indexOf(copyCommits()[0]) + 1);
-        // Its own copies purged, then the key off every row naming the household.
         expect(after.map(ops => ops.map(op => `${op.op} ${op.path}`))).toEqual([
           [`delete ${copyPath('h1', 'kept')}`],
           [rowPath('kept'), ...Array.from({ length: 12 }, (_, i) => rowPath(`t${i}`))].map(path => `update ${path}`)
@@ -1605,7 +1557,6 @@ describe('LedgerShareService', () => {
         const ask = firestore.getDocumentFromServer.bind(firestore);
         spyOn(firestore, 'getDocumentFromServer').and.callFake((async (path: string) => {
           const answer = await ask(path);
-          // Joined again just after the judgement read the member document.
           if (path === ownMember) seedLive('h1', G1);
           return answer;
         }) as never);
@@ -1720,11 +1671,8 @@ describe('LedgerShareService', () => {
     it('falls back on the weekly pass when the journal is lost', async () => {
       const shared = row('t1', ['h2']);
       seedRows([shared]);
-      // The copy's amount matches its row, so the counts agree and only a
-      // full pass sees the description it missed.
       seedCopies('h2', [copyOf({ ...shared, description: 'Before the lost edit' }, G2)]);
       journalRows(UID, [{ hid: 'h2', txId: 't1' }]);
-      // An absent journal is all a sweep can see of a lost one.
       localStorage.removeItem(ledgerJournalKey(UID));
       expect(journaled()).toEqual({ rows: [], full: [] });
 
@@ -1786,8 +1734,6 @@ describe('LedgerShareService', () => {
         return answer;
       }) as never);
 
-      // Asked a varying number of microtasks after the sweep's last server
-      // call, so one of them lands as that sweep ends.
       for (let delay = 0; delay < 24; delay++) {
         for (const hid of ['h1', 'h2']) stampSweep(UID, hid, 'full', recent());
         firestore.callLog.length = 0;
@@ -1847,7 +1793,6 @@ describe('LedgerShareService', () => {
     });
 
     it('purges nothing, strips nothing and keeps the journal while the account is a live member of the household', async () => {
-      // seedLive: the member document and the household of one generation.
       journalRows(UID, [{ hid: 'h1', txId: 't1' }]);
       seedCopies('h1', [copyOf(row('t1', ['h1']), G1)]);
       seedRows([row('t1', ['h1'])]);
@@ -1919,7 +1864,6 @@ describe('LedgerShareService', () => {
 
       expect(await service.cleanupMembership('h1')).toBeTrue();
 
-      // No copies to purge, so every commit is the strip's.
       expect(commits().map(ops => ops.length)).toEqual([LEDGER_OWN_WRITE_CHUNK, 1]);
       for (const op of commits().flat()) {
         expect(op.op).toBe('update');
@@ -1948,7 +1892,6 @@ describe('LedgerShareService', () => {
       expect(commits().map(ops => ops.length)).toEqual([LEDGER_PURGE_CHUNK, LEDGER_PURGE_CHUNK, 1]);
       expect(commits().flat().every(op => op.op === 'delete' && op.path.startsWith(`${ledgerPath('h1')}/removed_m`)))
         .toBeTrue();
-      // The ledgerByMember shape: gen, then memberUid, both by equality.
       expect(firestore.getCollectionFromServerSpy.mostRecent()?.args[1]).toEqual({
         where: [{ field: 'gen', op: '==', value: G1 }, { field: 'memberUid', op: '==', value: 'removed' }]
       });
@@ -1985,8 +1928,6 @@ describe('LedgerShareService', () => {
         let asked = 0;
         spyOn(firestore, 'getDocumentFromServer').and.callFake((async (path: string) => {
           if (path !== removedPath) return null;
-          // Rejoined between the first commit and the second: a copy it
-          // shares again takes the same id as one listed.
           return ++asked === 1 ? null : { uid: 'removed', role: 'member', since: G1, joinedAt: G1 };
         }) as never);
 
@@ -2151,7 +2092,6 @@ describe('LedgerShareService', () => {
       const source = row('t1', ['h1'], { categoryId: 'custom1' });
       seedRows([source]);
       seedCopies('h1', [copyOf(source, G1, {}, [custom('Old name')])]);
-      // The categories were read again after the change and before this call.
       firestore.setMockCollection(categoriesPath, [custom('New name')]);
       await service.prepare();
 

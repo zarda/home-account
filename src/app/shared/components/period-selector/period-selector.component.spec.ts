@@ -56,8 +56,6 @@ describe('PeriodSelectorComponent', () => {
     expect(sel.start.getDate()).toBe(1);
     expect(sel.start.getMonth()).toBe(now.getMonth());
     expect(sel.end.getMonth()).toBe(now.getMonth());
-    // The last millisecond, not 23:59:59 — the bound has to be inclusive of a
-    // transaction posted in the final second of the month.
     expect(sel.end.getTime()).toBe(
       new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999).getTime());
   });
@@ -66,8 +64,6 @@ describe('PeriodSelectorComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  // A radio group is entered by its name, so a reader hears that the quick
-  // ranges choose a period before the first of them.
   it('names its quick-range group (real template)', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector('.period-toggle') as HTMLElement;
 
@@ -122,11 +118,6 @@ describe('PeriodSelectorComponent', () => {
     expect(component.customPeriodLabel()).toBe('');
   });
 
-  /**
-   * A chosen month or year shows as a chip whose button clears it and returns
-   * to the toggle. It closes nothing, so it is named for what it clears: the
-   * chip's own words, whole, inside a name that says it clears them.
-   */
   describe("the chip's clear button (real template)", () => {
     const pinned = {
       en: { month: 'Clear Oct 2026', year: 'Clear 2025' },
@@ -164,12 +155,6 @@ describe('PeriodSelectorComponent', () => {
       });
     }
 
-    /**
-     * The chip leaves with the period it shows, and the clear with it, so
-     * focus on the clear would fall to the page and a keyboard or screen
-     * reader user would start again from the top. It goes to the quick range
-     * the period returns to, This Month, checked.
-     */
     describe('where focus goes once the chip has gone', () => {
       const host = () => fixture.nativeElement as HTMLElement;
       const thisMonth = () => host().querySelector<HTMLButtonElement>('mat-button-toggle[value="thisMonth"] button');
@@ -187,7 +172,6 @@ describe('PeriodSelectorComponent', () => {
 
         clear.click();
         fixture.detectChanges();
-        // The hand-off waits for the render that removes the chip.
         TestBed.tick();
 
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
@@ -468,7 +452,6 @@ describe('PeriodSelectorComponent', () => {
         .queryAll(By.directive(MatDatepickerInput))
         .map(node => node.injector.get(MatDatepickerInput) as MatDatepickerInput<Date>);
 
-    // The year view is a CDK overlay, outside the fixture.
     const yearCell = (value: number) =>
       Array.from(document.querySelectorAll<HTMLElement>('.mat-calendar-body-cell'))
         .find(cell => cell.textContent?.trim() === String(value));
@@ -509,7 +492,6 @@ describe('PeriodSelectorComponent', () => {
       expect(yearCell(year - 2)?.getAttribute('aria-disabled')).toBeNull();
       expect(yearCell(year)?.getAttribute('aria-disabled')).toBeNull();
       expect(yearCell(year + 1)?.getAttribute('aria-disabled')).toBeNull();
-      // The page ends on the cap, and there is no page after it.
       expect(yearCell(year + 2)).toBeUndefined();
       expect(document.querySelector('.mat-calendar-next-button')?.getAttribute('aria-disabled'))
         .toBe('true');

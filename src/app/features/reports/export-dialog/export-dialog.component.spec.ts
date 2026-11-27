@@ -277,8 +277,6 @@ describe('ExportDialogComponent', () => {
       return { chosen: chosen!, other: other! };
     }
 
-    // One format is always chosen, and the chosen one and any one under the
-    // pointer are tinted with --color-primary-light, a mid indigo in dark.
     it("paints the chosen format's description in --text-secondary at AA on its tint, in both themes", async () => {
       const { chosen } = await formats();
 
@@ -321,7 +319,6 @@ describe('ExportDialogComponent', () => {
       }
     });
 
-    // Each icon names what its line counts, so it owes a graphic's 3:1.
     it('paints the summary icons in --text-muted at 3:1 or better on the panel, in both themes', () => {
       const icons = Array.from(fixture.nativeElement.querySelectorAll('.export-info .info-item mat-icon')) as HTMLElement[];
       expect(icons.length).withContext('one icon per summary line').toBe(2);
@@ -364,11 +361,6 @@ describe('ExportDialogComponent', () => {
     });
   });
 
-  // #429 P1: the report PDF used to convert every past transaction at
-  // whatever rate happened to be loaded, so the same period printed a
-  // different total here than on every screen that reads the write-time
-  // snapshot. The stub below makes `convert` and `amountInBase` disagree, so
-  // only reading the snapshot can produce the expected figure.
   describe('the report PDF, built from the base-currency snapshot', () => {
     let snapshotComponent: ExportDialogComponent;
     let snapshotFixture: ComponentFixture<ExportDialogComponent>;
@@ -404,7 +396,6 @@ describe('ExportDialogComponent', () => {
       snapshotExportService.downloadBlobWithPicker = jasmine.createSpy('downloadBlobWithPicker').and.returnValue(Promise.resolve(true));
 
       snapshotCurrencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase']);
-      // A regression that read convert() would double the stamped total.
       snapshotCurrencyService.convert.and.callFake((amount: number) => amount * 2);
       snapshotCurrencyService.amountInBase.and.callFake((t: Transaction) => t.amountInBaseCurrency);
 
@@ -445,9 +436,6 @@ describe('ExportDialogComponent', () => {
       expect(reportData.summary.byCategory).toEqual([{ categoryId: 'cat1', total: 150 }]);
     });
 
-    // #438 P4: the shared category fold, so the PDF orders an exact tie by
-    // category id, as the reports page's top five do; the page's full
-    // breakdown still ranks a tie first-seen (ADR 0171, Remaining folds).
     it('ranks an exact tie in the summary by category id', async () => {
       snapshotData.transactions = [
         { ...snapshotTransactions[0], id: 't3', categoryId: 'cat2', amountInBaseCurrency: 80 },

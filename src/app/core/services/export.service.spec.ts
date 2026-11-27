@@ -31,7 +31,6 @@ class MockTranslationService {
   }
 
   t(key: string): string {
-    // Simulate translation by returning mapped values for known keys
     const translations: Record<string, string> = {
       'categoryNames.food': 'Food & Drinks',
       'categoryNames.restaurants': 'Restaurants',
@@ -60,13 +59,8 @@ describe('ExportService', () => {
     [jasmine.stringMatching(/^Error loading font from https:\/\/fonts\.gstatic\.com\/\S+\.ttf:$/), offline];
 
   beforeEach(() => {
-    // The real CurrencyService starts a rates refresh in its constructor; on
-    // CI runners the fetch can succeed and write cached rates through the
-    // Firestore mock mid-test. Reject it so specs stay deterministic.
     offline = new Error('network disabled in specs');
     fetchSpy = spyOn(window, 'fetch').and.rejectWith(offline);
-    // One spy for every describe below: each PDF case expects the warning
-    // its missing font prints, and any other line still prints.
     consoleWarn = quietConsole('warn', [FONT_FAILED]);
 
     TestBed.configureTestingModule({
@@ -84,24 +78,16 @@ describe('ExportService', () => {
     categoryService = TestBed.inject(CategoryService);
     currencyService = TestBed.inject(CurrencyService);
 
-    // CategoryService clears its own signal the moment it sees no signed-in
-    // user (its signed-out reset effect), which fires on the microtask queue
-    // rather than synchronously — so a category set below survives a
-    // synchronous read (export's) but is gone by the time an awaited one
-    // (import's) runs, unless a user is signed in first.
     (TestBed.inject(AuthService) as unknown as MockAuthService).setMockUser(createMockUser());
 
-    // Set up test categories
     categoryService.categories.set(createCategoryHierarchy());
 
-    // Set up exchange rates
     currencyService.exchangeRates.set(new Map([
       ['USD', 1],
       ['EUR', 0.92]
     ]));
   });
 
-  // A font warning is held back in every case, so one the case never read fails it.
   afterEach(() => expectEveryHeldLineRead(consoleWarn));
 
   describe('exportToCSV', () => {
@@ -161,10 +147,6 @@ describe('ExportService', () => {
       reader.readAsText(blob);
     });
 
-    // The Date column is a local calendar day: it must match what the app
-    // displays in every zone, not the UTC rendering of the same instant.
-    // Each of these is red in one hemisphere only, which is why this file
-    // runs under both offsets in CI (test:dates).
     it('writes the calendar day the user picked, not its UTC rendering', async () => {
       const transaction = createTransaction({
         date: Timestamp.fromDate(new Date(2026, 7, 1))
@@ -201,9 +183,6 @@ describe('ExportService', () => {
     });
 
     it('emits the location name in its own cell and an empty one without it', async () => {
-      // Distinct pinned dates: the export sorts rows date-descending, and two
-      // now() fixtures only keep their insertion order when both land in the
-      // same millisecond — a coin-flip that made this spec flaky.
       const transactions = [
         createTransaction({
           description: 'With location',
@@ -217,12 +196,9 @@ describe('ExportService', () => {
       ];
       const blob = service.exportToCSV(transactions);
 
-      // Asserted on the cell, not the end of the line: pinning the tail is
-      // what made this break when Period and Recurring were appended.
       const rows = parseCsvRows(await blob.text());
       const locationCol = rows[0].indexOf('Location');
 
-      // Name only — the coordinates stay out of the CSV.
       expect(rows[1][locationCol]).toBe('Aoyama, Market');
       expect(rows[1].join(',')).not.toContain('35.66');
       expect(rows[2][locationCol]).toBe('');
@@ -245,7 +221,6 @@ describe('ExportService', () => {
         dateRange: { start: startDate, end: endDate }
       });
 
-      // The blob should only contain the recent transaction
       expect(blob.size).toBeGreaterThan(0);
     });
 
@@ -254,19 +229,15 @@ describe('ExportService', () => {
 
       const headerLine = (await blob.text()).split('\n')[0];
 
-      // Summary is the at-a-glance format and is lossy on purpose: it already
-      // drops description, note, tags and location, so carrying Period would
-      // not make it round-trip — it would only cost it its shape.
-      expect(headerLine.split(',').length).toBe(5); // Date, Type, Category, Amount, Currency
+      expect(headerLine.split(',').length).toBe(5);
       expect(headerLine).not.toContain('Period');
       expect(headerLine).not.toContain('Recurring');
     });
 
     it('should translate category names using translation keys', (done) => {
-      // Create a category with a translation key as name
       const categoryWithTranslationKey = createCategory({
         id: 'food_test',
-        name: 'categoryNames.food', // Translation key
+        name: 'categoryNames.food',
         type: 'expense'
       });
       categoryService.categories.set([categoryWithTranslationKey]);
@@ -279,7 +250,6 @@ describe('ExportService', () => {
       const reader = new FileReader();
       reader.onload = () => {
         const content = reader.result as string;
-        // Should contain translated name, not the translation key
         expect(content).toContain('Food & Drinks');
         expect(content).not.toContain('categoryNames.food');
         done();
@@ -349,8 +319,6 @@ describe('ExportService', () => {
 
       const rows = parseCsvRows(await blob.text());
 
-      // The row keeps its column count: an unescaped comma here shifted every
-      // later cell, and Location fell off the end.
       expect(rows[1].length).toBe(rows[0].length);
       expect(rows[1][rows[0].indexOf('Category')]).toBe('Food, Drinks & More');
     });
@@ -384,7 +352,6 @@ describe('ExportService', () => {
 
       const content = await blob.text();
 
-      // A spreadsheet opening this must see text, not a live formula.
       expect(content).toContain('\'=HYPERLINK');
       expect(content).not.toContain(',=HYPERLINK');
     });
@@ -421,10 +388,6 @@ describe('ExportService', () => {
   });
 
   describe('exportToPDF', () => {
-    // The renderer is loaded at the call site rather than imported at module
-    // scope, so this is the spec that proves the load actually happens. The
-    // suite-wide fetch rejection also stands in for an offline user: the CJK
-    // font never arrives and the report must still render on helvetica.
     function createReport() {
       const categories = createCategoryHierarchy();
       return {
@@ -452,8 +415,6 @@ describe('ExportService', () => {
       expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
     });
 
-    // #438 P4: the PDF ranks a copy of the summary, so the caller's array
-    // keeps the order it was handed in.
     it("does not sort the caller's summary in place", async () => {
       const report = createReport();
       report.summary.byCategory = [
@@ -467,8 +428,6 @@ describe('ExportService', () => {
       expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
     });
 
-    // The table promises the ten largest, so the PDF ranks a copy itself
-    // rather than trusting every caller to hand it a ranked summary.
     it('prints the ten largest of an unranked summary in order, ties by id', async () => {
       const report = createReport();
       report.transactions = [];
@@ -484,8 +443,6 @@ describe('ExportService', () => {
 
       const blob = await service.exportToPDF(report);
 
-      // On helvetica (the font fetch is rejected suite-wide) jsPDF writes each
-      // cell as a literal string, so the content stream reads in table order.
       const printed = [...(await blob.text()).matchAll(/\((Row\d\d)\) Tj/g)].map(m => m[1]);
       expect(printed).toEqual([
         'Row01', 'Row02', 'Row03', 'Row04', 'Row05',
@@ -516,8 +473,6 @@ describe('ExportService', () => {
      * deleted from it.
      */
     function legacyRow(overrides: Partial<Transaction>): Transaction {
-      // The model types the snapshot as required, so a row without one can
-      // only be built by removing it after construction.
       const row: Partial<Transaction> = createTransaction(overrides);
       delete row.amountInBaseCurrency;
       delete row.exchangeRate;
@@ -552,8 +507,6 @@ describe('ExportService', () => {
         const amount = rows[0].indexOf('Amount');
         const count = rows[0].indexOf('Transactions');
 
-        // Income has no grouping of its own anywhere else in the app, so its
-        // absence here would be invisible in every other suite.
         expect(rows.length).toBe(4);
         expect(rows.slice(1).map(r => [r[type], r[category], r[amount], r[count]])).toEqual([
           ['expense', 'Groceries', '80.00', '1'],
@@ -582,8 +535,6 @@ describe('ExportService', () => {
 
         const rows = await summaryRows(transactions);
 
-        // The report PDF slices its category table to ten; this export must
-        // not inherit that.
         expect(rows.length).toBe(13);
       });
 
@@ -614,8 +565,6 @@ describe('ExportService', () => {
           currency: 'EUR', amount: 100, amountInBaseCurrency: 150, exchangeRate: 1.5,
         })]);
 
-        // Neither the seeded live figure (200.00) nor the compiled-in default's
-        // (108.70): only the stored snapshot produces this.
         expect(rows[1][rows[0].indexOf('Amount')]).toBe('150.00');
       });
 
@@ -640,7 +589,6 @@ describe('ExportService', () => {
         const rows = parseCsvRows(text);
 
         expect(text).toContain('\'=HYPERLINK');
-        // The comma in that name must not shift the two columns behind it.
         expect(rows[1].length).withContext('the comma in the name shifts no column behind it').toBe(rows[0].length);
       });
 
@@ -666,8 +614,6 @@ describe('ExportService', () => {
           createTransaction({ type: 'income', amount: 900, categoryId: 'employment_salary' }),
         ], 'USD', 'July 2026');
 
-        // The suite-wide fetch rejection stands in for an offline user: the
-        // font load must have been attempted and the report render anyway.
         expect(fetchSpy)
           .withContext('the CJK font was asked for before the report fell back to helvetica')
           .toHaveBeenCalledWith(jasmine.stringContaining('fonts.gstatic.com'));
@@ -679,15 +625,12 @@ describe('ExportService', () => {
       it('renders a pdf for a period with no transactions', async () => {
         const blob = await service.exportCategorySummaryPDF([], 'USD', 'July 2026');
 
-        // Neither table has a body and neither percentage has a denominator.
         const head = new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 5));
         expect(head).toBe('%PDF-');
         expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
       });
 
       it('leaves the caller\'s array in the order it was given', async () => {
-        // This builder is handed the reports tab's own list and must not
-        // reorder it.
         const transactions = [
           createTransaction({ type: 'expense', amount: 10, categoryId: 'food_restaurants' }),
           createTransaction({ type: 'expense', amount: 90, categoryId: 'food_groceries' }),
@@ -704,10 +647,6 @@ describe('ExportService', () => {
       });
     });
 
-    // #429 P1: the export dialog's report PDF used to convert every past
-    // transaction at whatever rate was loaded (a live `convert()`), while this
-    // summary already read the write-time snapshot through `amountInBase` —
-    // so the two PDFs of the same period could print different totals.
     describe('parity with the report PDF', () => {
       it('the report PDF and the summary PDF of one fixture print the same totals', async () => {
         seedDivergentRates();
@@ -723,10 +662,6 @@ describe('ExportService', () => {
           }),
         ];
 
-        // The dialog's own totals, computed exactly as export-dialog.component.ts
-        // computes them: through amountInBase, never a live convert(). Proven
-        // directly against the real CurrencyService rather than through the
-        // dialog component, which this suite does not depend on.
         /**
          * The dialog's expense total, summed as ExportDialogComponent sums it,
          * through amountInBase; computed here against the real CurrencyService
@@ -739,8 +674,6 @@ describe('ExportService', () => {
           .filter(t => t.type === 'income')
           .reduce((sum, t) => sum + currencyService.amountInBase(t, 'USD'), 0);
 
-        // Neither the seeded live rate (200/400) nor the compiled-in default's
-        // approximation: only the stamped snapshot produces these.
         expect(dialogExpense).toBe(150);
         expect(dialogIncome).toBe(300);
 
@@ -753,9 +686,6 @@ describe('ExportService', () => {
         expect(summaryExpense).toBe(dialogExpense);
         expect(summaryIncome).toBe(dialogIncome);
 
-        // Both builders render without error over the same fixture —
-        // exportCategorySummaryPDF's totals come from the identical
-        // categorySummaryTotals() the CSV above was read through.
         const reportData: ReportData = {
           title: 'Report',
           period: 'July 2026',
@@ -775,7 +705,6 @@ describe('ExportService', () => {
 
         expect(reportBlob.size).toBeGreaterThan(0);
         expect(summaryBlob.size).toBeGreaterThan(0);
-        // Each builder asks for the font on its own, and each is told it is missing.
         expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived(), fontNeverArrived()]);
       });
     });
@@ -799,12 +728,7 @@ describe('ExportService', () => {
         const parsed = JSON.parse(content);
         expect(parsed.transactions).toBeDefined();
         expect(parsed.categories).toBeDefined();
-        // Bumped when insight snapshots joined the backup. The version had
-        // never moved as sections were added, so a schema change was shipping
-        // under the same number each time.
         expect(parsed.version).toBe(BACKUP_SCHEMA_VERSION);
-        // Last bumped when saved searches, stored answers, the two merchant
-        // memories and the import history joined the file.
         expect(parsed.version).toBe('1.5');
         done();
       };
@@ -812,9 +736,6 @@ describe('ExportService', () => {
     });
 
     it('carries the five collections erasure removes that 1.4 left behind', (done) => {
-      // The deletion cascade takes fourteen stored kinds; before 1.5 the file
-      // held six of them, so accepting the backup offer and then deleting the
-      // account still lost these five for good.
       const blob = service.exportToJSON({
         transactions: [],
         categories: [],
@@ -841,8 +762,6 @@ describe('ExportService', () => {
     });
 
     it('carries no row\'s share keys, and every other field as it was', async () => {
-      // A key names a household of this account: meaningless in any other,
-      // and a list of the account's memberships in a file meant to be kept.
       const shared = createTransaction({
         id: 'tx-shared',
         note: 'kept',
@@ -865,14 +784,9 @@ describe('ExportService', () => {
       delete expected.sharedWith;
       expect(parsed.transactions[0]).toEqual(JSON.parse(JSON.stringify(expected)));
       expect(parsed.transactions[1]).toEqual(JSON.parse(JSON.stringify(privateRow)));
-      // A file without share keys is a complete 1.5 file: a restore reads nothing from them.
       expect(parsed.version).toBe('1.5');
     });
 
-    // PIN (passes before the change): the file is the only copy of a rule's
-    // salt a restore can read back, and the export strips a key only where it
-    // says so, as it does for share keys above. A rule without one stays
-    // without one.
     it('carries a rule\'s salt as read', async () => {
       const salted = createRecurring({ id: 'r-salted', salt: 'fedcba9876543210fedcba9876543210' });
       const unsalted = createRecurring({ id: 'r-unsalted' });
@@ -925,7 +839,6 @@ describe('ExportService', () => {
   });
 
   describe('CSV parsing (private methods via importFromCSV)', () => {
-    // Test parseAmount through the public interface
     it('should parse positive numbers', async () => {
       const csvContent = 'Date,Description,Amount\n2024-01-15,Test,100.50';
       const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
@@ -941,7 +854,6 @@ describe('ExportService', () => {
 
       const result = await service.importFromCSV(file);
       expect(result.length).toBe(1);
-      // Service stores absolute value, type indicates direction
       expect(result[0].amount).toBe(50);
       expect(result[0].type).toBe('expense');
     });
@@ -952,15 +864,10 @@ describe('ExportService', () => {
 
       const result = await service.importFromCSV(file);
       expect(result.length).toBe(1);
-      // Service stores absolute value, type indicates direction
       expect(result[0].amount).toBe(75);
       expect(result[0].type).toBe('expense');
     });
 
-    // These read a *local* calendar day off the row. They were already correct
-    // assertions and already zone-dependent — this one failed under
-    // TZ=America/New_York, where `new Date('2024-06-15')` is 14 June — which is
-    // why CI runs this file either side of UTC.
     it('should parse YYYY-MM-DD date format', async () => {
       const csvContent = 'Date,Description,Amount\n2024-06-15,Test,100';
       const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
@@ -968,7 +875,7 @@ describe('ExportService', () => {
       const result = await service.importFromCSV(file);
       expect(result.length).toBe(1);
       expect(result[0].date.getFullYear()).toBe(2024);
-      expect(result[0].date.getMonth()).toBe(5); // June is month 5
+      expect(result[0].date.getMonth()).toBe(5);
       expect(result[0].date.getDate()).toBe(15);
     });
 
@@ -978,17 +885,12 @@ describe('ExportService', () => {
 
       const result = await service.importFromCSV(file);
       expect(result.length).toBe(1);
-      // Month and day too: this branch is deliberately left to the platform,
-      // and asserting only the year would not notice if it stopped being.
       expect(result[0].date.getFullYear()).toBe(2024);
       expect(result[0].date.getMonth()).toBe(5);
       expect(result[0].date.getDate()).toBe(15);
     });
 
     it('leaves a full ISO instant with its time rather than truncating it', async () => {
-      // The date patterns are unanchored, so the YYYY-MM-DD one matches inside
-      // this string too. The date-only check has to be anchored or it steals
-      // the case and drops the time.
       const csvContent = 'Date,Description,Amount\n2024-06-15T10:30:00Z,Test,100';
       const file = new File([csvContent], 'test.csv', { type: 'text/csv' });
 
@@ -1011,7 +913,6 @@ describe('ExportService', () => {
 
       const result = await service.importFromCSV(file);
       expect(result.length).toBe(2);
-      // Service stores absolute values, type indicates direction
       expect(result[0].amount).toBe(50);
       expect(result[0].type).toBe('expense');
       expect(result[1].amount).toBe(100);
@@ -1038,8 +939,6 @@ describe('ExportService', () => {
       expect(result.length).toBe(1);
       expect(result[0].type).toBe('expense');
       expect(result[0].amount).toBe(100);
-      // A bank CSV row carries no currency, so it lands in the account's own
-      // rather than a hardcoded USD.
       expect(result[0].currency).toBe('THB');
       expect(result[0].categoryId).toBe('other_expense');
     });
@@ -1061,9 +960,6 @@ describe('ExportService', () => {
 
       const result = service.parseImportedData(raw, 'USD');
 
-      // Nothing the backup carried is flattened back to a default. Amount is
-      // the one exception: re-import still corrects it to the currency's own
-      // minor unit rather than writing the figure back as typed.
       expect(result[0].currency).toBe('JPY');
       expect(result[0].categoryId).toBe('food_groceries');
       expect(result[0].note).toBe('weekly shop');
@@ -1111,9 +1007,6 @@ describe('ExportService', () => {
       return new File([text], 'transactions.csv', { type: 'text/csv' });
     }
 
-    // exportToCSV has always written a Currency column that parseCSV never
-    // read, so the app could not re-import its own export: a THB dinner came
-    // back as USD at the same numeric amount.
     it('reads the Currency column that exportToCSV writes', async () => {
       const text = 'Date,Type,Category,Amount,Currency\n2026-06-01,expense,Food,1200,THB\n';
 
@@ -1162,8 +1055,6 @@ describe('ExportService', () => {
     });
 
     it('reads a category the account no longer has back onto its type\'s catch-all', async () => {
-      // The exported word is the reader's own, which no shipped category is
-      // named, so the exact-name probe refuses it and the row is counted.
       const result = await reimport([createTransaction({ categoryId: 'gone' })]);
 
       expect(result[0].category).toBe('不明');
@@ -1206,8 +1097,6 @@ describe('ExportService', () => {
 
       expect(result[0].note).toBe('client dinner');
       expect(result[0].tags).toEqual(['work', 'tax 2026']);
-      // The export writes the name only, so the name is all that may come
-      // back — a coordinate the file never carried must not be invented.
       expect(result[0].location).toEqual({ name: 'Berlin Mitte' });
 
       const dto = service.parseImportedData(result, 'USD')[0];
@@ -1217,7 +1106,6 @@ describe('ExportService', () => {
     });
 
     it('round-trips a tag containing a comma', async () => {
-      // The escaper quotes the joined cell; only the '; ' join separates tags.
       const result = await reimport([createTransaction({ tags: ['a,b', 'c'] })]);
 
       expect(result[0].tags).toEqual(['a,b', 'c']);
@@ -1244,9 +1132,6 @@ describe('ExportService', () => {
     });
 
     it('normalizes the tags a hand-edited file spells twice', async () => {
-      // The card keys its chips by tag value and the filter only ever looks
-      // for the normalized spelling, so two casings of one tag would show as
-      // two chips and store a row the filter cannot find.
       const text = 'Date,Description,Amount,Tags\n2026-06-01,Coffee,4.50,Coffee; coffee\n';
 
       const result = await service.importFromCSV(csvFile(text));
@@ -1270,8 +1155,6 @@ describe('ExportService', () => {
 
       const result = await service.importFromCSV(csvFile(text));
 
-      // An empty Location cell must produce no key at all: `{ name: '' }`
-      // would pass the Firestore rules while meaning nothing.
       expect('note' in result[0]).toBeFalse();
       expect('tags' in result[0]).toBeFalse();
       expect('location' in result[0]).toBeFalse();
@@ -1298,8 +1181,6 @@ describe('ExportService', () => {
     });
 
     it('ignores a Statement Period column a bank CSV carries', async () => {
-      // findColumn matches by substring, so a bank's own Period column lands
-      // on ours. Validation is what keeps that harmless.
       const text = 'Date,Description,Amount,Statement Period\n2026-06-01,Coffee,4.50,2024-01 to 2024-02\n';
 
       const result = await service.importFromCSV(csvFile(text));
@@ -1316,9 +1197,6 @@ describe('ExportService', () => {
 
       const expenseRow = result.find(r => r.type === 'expense');
       const incomeRow = result.find(r => r.type === 'income');
-      // createTransaction's own defaults: 'food_restaurants' for expense,
-      // 'employment_salary' for income — both real entries in the
-      // createCategoryHierarchy fixture this suite's CategoryService holds.
       expect(expenseRow?.categoryId).toBe('food_restaurants');
       expect(incomeRow?.categoryId).toBe('employment_salary');
     });
@@ -1349,7 +1227,6 @@ describe('ExportService', () => {
     it('should create download link', () => {
       const blob = new Blob(['test'], { type: 'text/plain' });
 
-      // Spy on document methods
       const createElementSpy = spyOn(document, 'createElement').and.callThrough();
       const appendChildSpy = spyOn(document.body, 'appendChild').and.callThrough();
       const removeChildSpy = spyOn(document.body, 'removeChild').and.callThrough();
@@ -1363,14 +1240,6 @@ describe('ExportService', () => {
   });
 });
 
-/**
- * The backup against the deletion cascade.
- *
- * `stored-data.service.spec.ts` already fails the build when a cascade step is
- * neither catalogued nor excused. Nothing did the same between the cascade and
- * the backup, which is exactly how the file came to cover six of the fourteen
- * stored kinds while the deletion dialog offered it as a full one.
- */
 describe('the backup and the deletion cascade', () => {
   const steps = new Set<string>(DELETION_STEPS);
   const storedKinds = DELETION_STEPS.filter(step => !(step in NOT_A_RECORD_KIND));
@@ -1409,8 +1278,6 @@ describe('the backup and the deletion cascade', () => {
   });
 
   it('carries no section the cascade does not erase', () => {
-    // A section nothing removes is a section that is not a stored kind, which
-    // means the file is carrying something it has no account of.
     const unknown = BACKUP_SECTIONS.filter(section => !steps.has(section));
 
     expect(unknown).toEqual([]);
@@ -1421,9 +1288,6 @@ describe('the backup and the deletion cascade', () => {
   });
 
   it('covers eleven of the fourteen stored kinds at 1.5', () => {
-    // The arithmetic behind the dialogs: fourteen kinds erased, eleven in the
-    // file, three named exclusions. A change to any of the three numbers is a
-    // change the deletion warning has to say out loud.
     expect(storedKinds.length).toBe(14);
     expect(BACKUP_SECTIONS.length).toBe(11);
     expect(Object.keys(NOT_IN_BACKUP).length).toBe(3);

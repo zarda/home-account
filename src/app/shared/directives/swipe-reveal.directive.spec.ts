@@ -53,8 +53,6 @@ import { SwipeRevealDirective } from './swipe-reveal.directive';
         width: 343px;
         overflow: hidden;
       }
-      /* Off-canvas at rest from the stylesheet, exactly as the row component
-         does it; the directive only writes inline transforms on top. */
       .drawer {
         position: absolute;
         top: 0;
@@ -120,23 +118,6 @@ class SwipeProbeComponent {
   openedFlags: Record<number, boolean> = {};
 }
 
-/**
- * The gesture is geometric, so these drive it with synthetic PointerEvents
- * and assert on the transforms it writes and the state it settles into. Same
- * shape as the other layout specs: the probe is attached to the document,
- * because only an attached element has a layout box, and the sticky-chip test
- * needs real geometry.
- *
- * Synthetic PointerEvents have no active pointer, so `setPointerCapture`
- * throws `NotFoundError` in here — the directive try/catches it, which is
- * what makes this spec possible at all. Capture only matters on a real
- * device, where the listeners sit on the surface anyway.
- *
- * Velocity is sampled only across gaps of at least 15ms — a real frame — so
- * the back-to-back dispatches below always measure as velocity 0 and settle
- * purely by the half-width rule. The one fling test waits real time between
- * moves instead.
- */
 describe('SwipeRevealDirective', () => {
   let fixture: ComponentFixture<SwipeProbeComponent>;
   let component: SwipeProbeComponent;
@@ -234,7 +215,6 @@ describe('SwipeRevealDirective', () => {
     pointer(surface(0), 'pointermove', 240, 20);
     pointer(surface(0), 'pointerup', 240, 20);
 
-    // 60px of travel is well short of the 72px half — the speed is what opens it.
     expect(surface(0).style.transform).withContext('fling opened the drawer').toBe('translateX(-144px)');
   });
 
@@ -273,9 +253,6 @@ describe('SwipeRevealDirective', () => {
     dragOpen(0);
     expect(row(0).classList).toContain('swipe-open');
 
-    // A deliberate second tap is its own pointerdown/up pair before the
-    // click — which is also what clears the drag's click-suppression flag,
-    // exactly as the browser-synthesized click would have upstream.
     pointer(content(0), 'pointerdown', 300, 20);
     pointer(surface(0), 'pointerup', 300, 20);
     content(0).click();
@@ -303,7 +280,6 @@ describe('SwipeRevealDirective', () => {
     content(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
     pointer(surface(0), 'pointermove', 140, 22);
     pointer(surface(0), 'pointerup', 140, 22);
-    // The click a mouse drag is followed by, in the same task as its pointerup.
     content(0).click();
 
     expect(row(0).classList).withContext('the drag left the drawer open').toContain('swipe-open');
@@ -363,10 +339,6 @@ describe('SwipeRevealDirective', () => {
   });
 
   it('keeps the sticky chip pinned inside the strip while the surface is translated', () => {
-    // position: sticky resolves against its scrollport, and the scrollport
-    // translates with the surface — a transform changes containing blocks for
-    // fixed, not for sticky. This is the assertion that pins that down for
-    // the row's +N indicator.
     const strip = surface(0).querySelector('.strip-like') as HTMLElement;
     expect(strip.scrollWidth)
       .withContext('strip genuinely overflows, which takes a layout box: the probe is attached to the document')

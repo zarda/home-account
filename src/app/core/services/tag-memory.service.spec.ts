@@ -64,8 +64,6 @@ describe('TagMemoryService', () => {
       userId.set(null);
       await service.ensureLoaded();
 
-      // One account's merchants must never surface for the next sign-in on a
-      // shared device.
       expect(service.rememberedCount()).toBe(0);
       expect(service.lookup('Starbucks')).toBeNull();
     });
@@ -139,8 +137,6 @@ describe('TagMemoryService', () => {
     });
 
     it('replaces the kept tags rather than merging them', async () => {
-      // The last confirm is the user's current opinion, so a tag they dropped
-      // this time must not survive from the previous one.
       firestore.getCollection.and.resolveTo([
         entry({ merchantKey: 'starbucks', tags: ['coffee', 'work'] }),
       ]);
@@ -169,8 +165,6 @@ describe('TagMemoryService', () => {
     });
 
     it('updates the map before the write resolves', async () => {
-      // The review list should show the decision even while the write is
-      // still in flight or the device is offline.
       let release!: () => void;
       firestore.setDocument.and.returnValue(
         new Promise<void>(resolve => {
@@ -195,8 +189,6 @@ describe('TagMemoryService', () => {
     });
 
     it('writes nothing when nothing was kept and nothing removed', async () => {
-      // No tags at all is not a decision: an untagged row must not blank an
-      // entry or count as a confirmation.
       firestore.getCollection.and.resolveTo([
         entry({ merchantKey: 'starbucks', tags: ['coffee'], suppressed: ['lunch'], count: 4 }),
       ]);
@@ -218,8 +210,6 @@ describe('TagMemoryService', () => {
     });
 
     it('never writes an empty document id', async () => {
-      // An empty path segment addresses the collection rather than a document
-      // in it, so this has to be refused before the write.
       await service.remember('***', ['coffee'], []);
       await service.remember('', ['coffee'], []);
       expect(firestore.setDocument).not.toHaveBeenCalled();
@@ -249,8 +239,6 @@ describe('TagMemoryService', () => {
     });
 
     it('records neither side of a tag both kept and removed in one batch', async () => {
-      // One row keeping what another dropped is not a preference; recording
-      // either side would invent one and reuse it on every later import.
       await service.rememberAll([
         { description: 'STARBUCKS', kept: ['coffee'], removed: ['lunch'] },
         { description: 'Starbucks', kept: [], removed: ['coffee'] },
@@ -314,8 +302,6 @@ describe('TagMemoryService', () => {
 
   describe('deleteAll', () => {
     it('enumerates the collection rather than the loaded entries', async () => {
-      // Loaded first, so the count assertion below is about deleteAll
-      // emptying the cache rather than about a cache that was never filled.
       firestore.getCollection.and.resolveTo([
         entry({ merchantKey: 'starbucks' }),
         entry({ merchantKey: 'costa' }),
@@ -346,9 +332,6 @@ describe('TagMemoryService', () => {
   });
 
   describe('restore', () => {
-    // What a backup actually hands a restore: the read that produced the file
-    // injected the document id as a field, and both lists are the decision as
-    // it stood when the file was taken.
     const fromBackup = (overrides: Record<string, unknown> = {}): TagMemoryEntry => ({
       id: 'starbucks',
       merchantKey: 'starbucks',
@@ -363,8 +346,6 @@ describe('TagMemoryService', () => {
       firestore.setDocument.calls.mostRecent().args[1] as Record<string, unknown>;
 
     it('writes the entry at its merchant key, preserving the count', async () => {
-      // remember() would increment; a restore records what was decided, not a
-      // fresh confirmation.
       await service.restore(fromBackup());
 
       expect(firestore.setDocument.calls.mostRecent().args[0])
@@ -375,8 +356,6 @@ describe('TagMemoryService', () => {
     });
 
     it('replaces the refusals rather than merging them', async () => {
-      // remember() accumulates `suppressed`; restoring the same file twice
-      // through that door would grow a list the user never grew.
       await service.ensureLoaded();
       await service.remember('STARBUCKS #123', [], ['brunch']);
       firestore.setDocument.calls.reset();
@@ -387,8 +366,6 @@ describe('TagMemoryService', () => {
     });
 
     it('strips the id the read injected and writes no userId', async () => {
-      // tagMemoryValid hasOnly() merchantKey, tags, suppressed,
-      // sampleDescription, count and updatedAt — either extra field is denied.
       await service.restore(fromBackup());
 
       expect('id' in written()).toBeFalse();
@@ -396,9 +373,6 @@ describe('TagMemoryService', () => {
     });
 
     it('shows the restored entry without a reload', async () => {
-      // ensureLoaded is idempotent per user, so a restore that only wrote
-      // would leave the settings screen showing the pre-restore map until the
-      // next sign-in.
       await service.ensureLoaded();
 
       await service.restore(fromBackup());

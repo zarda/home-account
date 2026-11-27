@@ -1,29 +1,3 @@
-// Delete, Undo and focus smoke test: a row deleted from the transactions
-// page through its own menu and the real confirm, with the real deferred
-// delete behind it and the Firebase emulators under both.
-//
-// The unit specs hold each part on stand-ins: the list's hand-off of focus,
-// the page's hidden rows, the pending delete's window and its single flush.
-// What they cannot show is the parts together on the real route: the row
-// leaving the moment the confirm closes, focus going to the row now in its
-// place while the row's document is still stored, Undo bringing the row and
-// focus back, and the delete, once made real, taking the household's copy
-// with the row and the list refreshed without it.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys and seeded data, never copy.
-// - The case brings its own client online, and afterEach deletes it once
-//   any delete still waiting has been made real: a waiting delete's timer
-//   firing into a deleted app would fail under a later case, and a client
-//   left online holds connections every later case needs (docs/testing.md,
-//   Six connections to the emulator).
 import { EnvironmentInjector, NgZone, Provider, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -422,15 +396,8 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     pendingDelete = undefined;
     caseAccount = undefined;
     try {
-      // A delete a failed case left waiting is made real here, while the
-      // client it writes through is still online: its window's timer must
-      // not outlive the client. Waited for as a sign-out waits, for
-      // SIGN_OUT_WAIT_MS at most: a delete made with no connection never
-      // settles, and the client must still be deleted.
       await deletes?.flushBeforeSignOut();
       if (page) {
-        // Teardown order: settle the rate load, then the view, whose
-        // listeners close with it, then the app — see app.smoke.spec.ts.
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         await new Promise(resolve => setTimeout(resolve, 500));
         page.fixture.destroy();
@@ -441,8 +408,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       if (account) localStorage.removeItem(keptDeletesKey(account));
       await new Promise(resolve => setTimeout(resolve));
     }
-    // Room for the capped flush, the rate load, the two pauses and the
-    // client's delete, past Jasmine's 5 s default.
   }, 20000);
 
   it(
@@ -465,8 +430,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       connectStorageEmulator(storage, '127.0.0.1', 9199);
       const uid = (await signInAnonymously(auth)).user.uid;
 
-      // The mock user's id is the emulator uid, so users/{uid}/… reads pass
-      // the isOwner rules.
       const mockAuth = new MockAuthService();
       mockAuth.setMockUser(createMockUser(uid));
       TestBed.configureTestingModule({
@@ -476,25 +439,16 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
           provideHttpClient(),
           provideAppDatepicker(),
           provideAppCharts(),
-          // The app's own dialog options, as app.config provides them: the
-          // confirm is the real one, and focus comes back from it the way
-          // it does in the app.
           provideAppDialogs(),
           { provide: Firestore, useValue: firestore },
           { provide: Auth, useValue: auth },
           { provide: Storage, useValue: storage },
           { provide: AuthService, useValue: mockAuth }
         ],
-        // Kept alive after the case (the fixture is destroyed by hand): a
-        // Firestore timer that fires into a torn-down injector crashes with
-        // NG0205.
         teardown: { destroyAfterEach: false }
       });
       pendingDelete = TestBed.inject(PendingDeleteService);
 
-      // Three rows a minute apart, shapes as TransactionService.addTransaction
-      // writes them: the row of the case's own between two others, so the
-      // row that takes its place is the one after it, not the one before.
       const now = Timestamp.now();
       const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
         userId: uid,
@@ -530,10 +484,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       const ownId = await addRow('Corner Bakery', 2);
       const olderId = await addRow('Tokyo Dinner', 3);
 
-      // The row is shared into a household the way the app shares one, so
-      // its delete has a copy to take with it. share() resolves once the row
-      // names the household, whether or not the copy was written, so the
-      // copy is read until it is there.
       await setDoc(doc(firestore, `users/${uid}`), {
         email: 'test@example.com',
         displayName: 'Test User',
@@ -558,9 +508,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
         15000
       );
 
-      // Deleted: the row leaves as the confirm closes, and focus, which the
-      // row took with it, goes to the menu button of the row now second.
-      // Nothing is touched yet: the delete waits out its Undo window.
       await deleteByKeyboard(ownId);
       await waitFor('the row gone', () => !rowIds().includes(ownId), rows);
       expect(rowIds()).withContext('the rows once the confirm has closed').toEqual([newerId, olderId]);
@@ -572,11 +519,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored while Undo is offered').not.toBeNull();
       expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, still stored').not.toBeNull();
 
-      // Undo, pressed in the notice by keyboard: the row comes back, and
-      // focus with it, off the notice as it leaves. Nothing is deleted, even
-      // once whatever still waits is made real: a delete Undo had left
-      // waiting would be carried out by that flush, and the reads would find
-      // the row and its copy gone.
       await waitFor("the notice's Undo", () => !!undoButton());
       const undo = undoButton()!;
       expect(undo.textContent?.trim()).withContext("the notice's Undo").toBe('common.undo');
@@ -606,8 +548,6 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       expect(await getDocumentAsOwner(rowPath)).withContext('the row, once its delete is real').toBeNull();
       expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, gone with it').toBeNull();
       await waitFor('the notice, taken down by the flush', () => !undoButton());
-      // The page's own PeriodTotalsService (TransactionsComponent provides
-      // it): its exclude set is the ids the page hides.
       const hidden = routed.fixture.debugElement
         .query(By.css('app-transactions'))
         .injector.get(PeriodTotalsService).exclude;

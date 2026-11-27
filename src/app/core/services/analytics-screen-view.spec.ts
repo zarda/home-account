@@ -31,8 +31,6 @@ function routerWith(
     pathFromRoot: chain,
     firstChild: null,
   };
-  // Only the root needs a firstChild for the walk; the intermediate links are
-  // reached through pathFromRoot.
   const root = { firstChild: chain.length > 1 ? deepest : null, pathFromRoot: [chain[0]] };
 
   return {
@@ -45,8 +43,6 @@ describe('currentScreenView', () => {
   it('should name the screen after the route path chain', () => {
     const screen = currentScreenView(routerWith([undefined, '', 'dashboard']));
 
-    // Paths, not class names: they survive minification and are the closed set
-    // docs/analytics.md enumerates and the registry check verifies.
     expect(screen?.screenName).toBe('dashboard');
   });
 
@@ -57,8 +53,6 @@ describe('currentScreenView', () => {
   });
 
   it('should drop the empty layout path from the name', () => {
-    // The '' MainLayoutComponent route wraps every page; if it survived the
-    // join every screen name would start with a slash.
     const screen = currentScreenView(routerWith([undefined, '', 'settings']));
 
     expect(screen?.screenName).toBe('settings');
@@ -67,15 +61,10 @@ describe('currentScreenView', () => {
   it('should report the deepest component selector as the screen class', () => {
     const screen = currentScreenView(routerWith([undefined, '', 'dashboard']));
 
-    // @angular/fire reads the *top-level* activated route here, which in this
-    // app is always MainLayoutComponent — one value for eight screens. Reading
-    // the deepest route instead is the one deliberate divergence.
     expect(screen?.screenClass).toBe('app-dashboard-stub');
   });
 
   it("should report the nearest component's selector for a route that renders nothing of its own", () => {
-    // /household/{hid}: the :hid child names the household shown and renders
-    // nothing; the page on screen is its parent's.
     const screen = currentScreenView(
       routerWith([undefined, '', 'household', ':hid'], null, true, { 2: HouseholdStubComponent })
     );
@@ -91,10 +80,6 @@ describe('currentScreenView', () => {
   });
 
   it('should report nothing before the first navigation completes', () => {
-    // Consent resolves at the moment the auth guard releases the first
-    // navigation, so a subscription primed right then can run with nothing
-    // activated. Returning a screen here would put a phantom '/' at the top of
-    // most sessions.
     expect(currentScreenView(routerWith([undefined], null, false))).toBeNull();
   });
 

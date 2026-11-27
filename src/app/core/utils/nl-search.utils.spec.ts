@@ -202,8 +202,6 @@ describe('nl-search.utils', () => {
 
   describe('budget scope', () => {
     it('resolves a budget to its category and current window', () => {
-      // Monthly budget anchored on the 10th, asked on 2026-07-24: the live
-      // period runs 10 July – 9 August.
       const intent = parseSearchIntent({
         kind: 'aggregate',
         operation: 'sum',
@@ -226,8 +224,6 @@ describe('nl-search.utils', () => {
     });
 
     it('keeps the dates the question supplied over the budget window', () => {
-      // "against my groceries budget last year" must narrow to last year,
-      // not snap back to the current period.
       const intent = parseSearchIntent({
         kind: 'aggregate',
         operation: 'sum',

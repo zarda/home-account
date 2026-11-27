@@ -99,8 +99,6 @@ describe('painted-contrast', () => {
       const parent = box('background-color: #ffffff');
       const child = box('background-color: color-mix(in srgb, #3f51b5 6%, transparent)', parent);
 
-      // Chrome keeps the mix in its own space: the computed value is not an
-      // rgba() a naive parser would read.
       expect(getComputedStyle(child).backgroundColor.startsWith('color(srgb')).toBeTrue();
       expect(paintedBackground(child)).toEqual([243, 245, 251]);
     });
@@ -116,7 +114,6 @@ describe('painted-contrast', () => {
       const faded = box('background-color: #3f51b5; opacity: 0.7', outer);
       const child = box('', faded);
 
-      // 0.7 × #3f51b5 + 0.3 × #fafafa, whole channels.
       expect(paintedBackground(child)).toEqual([119, 132, 202]);
     });
 
@@ -471,8 +468,6 @@ describe('painted-contrast', () => {
       });
     });
 
-    // A node the page does not draw still computes a colour and a background,
-    // so its words would read as painted in the token, at AA.
     it('refuses a node the page does not draw, rather than giving it a verdict', () => {
       const card = box('background-color: #ffffff');
       const unrendered = box('color: var(--text-primary); display: none', card);
@@ -679,11 +674,6 @@ describe('painted-contrast', () => {
     });
   });
 
-  /**
-   * Global and Material stylesheets are not rewritten by encapsulation, so a
-   * `:hover` can stand alone as a compound, and a state layer is a rule on a
-   * pseudo-element.
-   */
   describe('hoverValue on unencapsulated selectors', () => {
     let sheet: HTMLStyleElement;
 
@@ -712,7 +702,6 @@ describe('painted-contrast', () => {
       const item = classed('', list);
 
       expect(hoverValue(item, '.pc-list', 'color')).toBe('rgb(4, 5, 6)');
-      // The rule styles what is hovered inside the list, not the list itself.
       expect(() => hoverValue(list, '.pc-list', 'color')).toThrowError(/no :hover rule/);
     });
 
@@ -731,7 +720,6 @@ describe('painted-contrast', () => {
     it('reads a rule that paints a pseudo-element when asked for that pseudo-element', () => {
       const ripple = classed('pc-ripple', classed('pc-button'));
       expect(hoverValue(ripple, '.pc-button', 'opacity', '::before')).toBe('0.08');
-      // Written `:after`, the legacy form, which the CSSOM serialises as `::after`.
       expect(hoverValue(ripple, '.pc-button', 'opacity', '::after'))
         .withContext('the rule written :after, the legacy form, which the CSSOM serialises as ::after')
         .toBe('0.12');

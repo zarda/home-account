@@ -40,7 +40,6 @@ import { styleRules } from '../core/services/testing';
         width: 600px;
       }
 
-      // Mirrors main-layout.component.scss / header.component.scss.
       .content-wrapper {
         padding: 24px;
         padding-left: max(24px, var(--safe-left));
@@ -76,8 +75,6 @@ describe('safe-area insets', () => {
   }
 
   it('declares all four inset variables', () => {
-    // --safe-left and --safe-right were missing while viewport-fit=cover was
-    // already set, so nothing in the app cleared the landscape cutout.
     const root = getComputedStyle(document.documentElement);
     for (const name of ['--safe-top', '--safe-bottom', '--safe-left', '--safe-right']) {
       expect(root.getPropertyValue(name).trim())
@@ -87,8 +84,6 @@ describe('safe-area insets', () => {
   });
 
   it('takes the larger of gutter and inset, never their sum', () => {
-    // 44 of cutout against a 24 gutter gives 44, not 68. Adding them would
-    // indent the content twice and leave a visible step beside the notch.
     expect(padding('.content-wrapper', 'Left')).toBeCloseTo(44, 0);
     expect(padding('.content-wrapper', 'Right')).toBeCloseTo(44, 0);
   });
@@ -98,29 +93,16 @@ describe('safe-area insets', () => {
     wide.style.setProperty('--safe-left', '8px');
     wide.style.setProperty('--safe-right', '8px');
 
-    // 8px of inset behind a 24px gutter costs nothing: the content is already
-    // clear of it, so the layout must not change at all.
     expect(padding('.content-wrapper', 'Left')).toBeCloseTo(24, 0);
     expect(padding('.header-toolbar', 'Right')).toBeCloseTo(16, 0);
   });
 
   it('gives the home-indicator inset exactly one owner', () => {
-    // The scroller reserves the space only when there is no bottom nav.
-    // Where there is one, the nav's container already paints the inset into
-    // its own height, and reserving it twice would leave 34px of dead space
-    // above the nav. Expressed with :not() so the two cases cannot both
-    // apply — a rule plus a cancelling rule would drift the first time one
-    // was edited without the other.
     expect(padding('.main-container:not(.with-bottom-nav)', 'Bottom')).toBeCloseTo(34, 0);
     expect(padding('.main-container.with-bottom-nav', 'Bottom')).toBeCloseTo(0, 0);
   });
 
   it('leaves the iOS web view no inset of its own to add', () => {
-    // With 'automatic' WKWebView kept the home-indicator inset out of the page
-    // while env() still reported it, so the nav's container painted its 34px
-    // above the 34px the web view had already taken and the bar floated a band
-    // above the screen's edge. 'never' hands the page the whole screen and
-    // leaves the variables as each inset's one owner.
     expect(capacitorConfig.ios?.contentInset).toBe('never');
   });
 
@@ -128,15 +110,6 @@ describe('safe-area insets', () => {
     rule.selectorText.split(',').map((s) => s.trim());
 
   it('sizes the Home Screen app to the whole screen, so the bottom nav sits on its edge', () => {
-    // Launched from the Home Screen (viewport-fit=cover, black-translucent),
-    // iOS lays the page out 62 pt short of an iPhone 17 Pro's 874 — screen
-    // minus the status bar — and 100%, dvh and svh all resolve to that. The
-    // bar is fixed to bottom: 0 of a viewport no taller than the page, so it
-    // floated 62 pt above the edge until a pull on the page let iOS grow the
-    // viewport, and dropped back after the keyboard closed. lvh is the whole
-    // screen there (no toolbar to collapse); a page that tall gives iOS the
-    // room. Karma cannot be a Home Screen app, so this pins the rule; the
-    // geometry was measured on the iPhone 17 Pro simulator, iOS 26.2.
     const standalone = styleRules().filter(
       ({ media, rule }) =>
         media?.includes('display-mode: standalone') && rule.style.minHeight === '100lvh'
@@ -147,9 +120,6 @@ describe('safe-area insets', () => {
   });
 
   it('leaves a Safari tab its dynamic height', () => {
-    // In a tab, lvh is the height with the toolbar collapsed: 40 pt taller
-    // than what is on screen while it shows. A page that tall would scroll
-    // under the toolbar, so the floor belongs to the Home Screen app alone.
     const unscoped = styleRules().filter(
       ({ media, rule }) =>
         !media?.includes('display-mode: standalone') &&

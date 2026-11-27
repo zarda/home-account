@@ -53,10 +53,6 @@ describe('HouseholdContributionDialogComponent', () => {
     }).compileComponents();
   });
 
-  // Each case that renders the dialog on its own creates it. One that opens it
-  // as the plans section does must not: the page injects Material's dialog
-  // styles before the dialog's own, and a component created first reverses
-  // that order.
   /**
    * Renders the dialog on its own, for the cases that call it. A case that
    * opens the dialog as the plans section does never calls it, since a
@@ -107,8 +103,6 @@ describe('HouseholdContributionDialogComponent', () => {
     const errors = (): (string | undefined)[] =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-error'), error => error.textContent?.trim());
 
-    // The control then holds null, so the required error is there too: the
-    // parse error has to take precedence over it.
     it('says a date it cannot read is not one, in the date field alone', () => {
       create();
       expect(errors()).toEqual([]);
@@ -142,11 +136,8 @@ describe('HouseholdContributionDialogComponent', () => {
     element.querySelector<HTMLButtonElement>('.dialog-header-close')!.click();
     component.cancel();
     expect(dialogRef.close).not.toHaveBeenCalled();
-    // Said, not native: focus on either stays inside the dialog.
     expect(element.querySelector('.plan-dialog-cancel')?.getAttribute('aria-disabled')).toBe('true');
     expect(element.querySelector('.plan-dialog-save')?.getAttribute('aria-disabled')).toBe('true');
-    // Both still take a press, so submit() and cancel() are what refuse it;
-    // requestSubmit stands in for Enter in a field.
     element.querySelector<HTMLButtonElement>('.plan-dialog-save')!.click();
     element.querySelector<HTMLButtonElement>('.plan-dialog-cancel')!.click();
     element.querySelector('form')!.requestSubmit();

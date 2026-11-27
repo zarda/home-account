@@ -59,8 +59,6 @@ describe('BudgetsComponent', () => {
   };
   let dialog: jasmine.SpyObj<MatDialog>;
 
-  // Read lazily, so a test can set the params after TestBed is configured but
-  // before the component reads them at construction.
   /**
    * The query params the route stub's `snapshot` getter hands the page as it is
    * built, read then and not before, so a case can set them after the TestBed
@@ -71,8 +69,6 @@ describe('BudgetsComponent', () => {
     get snapshot() {
       return { queryParamMap: convertToParamMap(queryParams) };
     },
-    // What a link followed while the page is open arrives on. None is
-    // followed in this block, which reads the tab the page opens on.
     get queryParamMap() {
       return of(convertToParamMap({}));
     }
@@ -212,22 +208,9 @@ describe('BudgetsComponent', () => {
 
       expect(build().componentInstance.selectedTabIndex).toBe(0);
     });
-
-    // That BUDGET_TABS still describes the strip it names is asserted in
-    // app.smoke.spec.ts, which is the only place the real template renders —
-    // this spec stubs it out.
   });
 });
 
-/**
- * Every case above compiles the page with `{ imports: [], template: '' }`, so
- * the three-tab strip, the count badge, the three-way budget gate and the
- * add-budget control have never rendered. The badge in particular is a
- * template-only `@if` that nothing else evaluates.
- *
- * Partial render: the three feature children are left unresolved. Each has
- * its own spec, and none is asserted about here beyond existing.
- */
 describe('BudgetsComponent, through its own template, its three feature children left unrendered', () => {
   let fixture: ComponentFixture<BudgetsComponent>;
   let component: BudgetsComponent;
@@ -296,18 +279,12 @@ describe('BudgetsComponent, through its own template, its three feature children
             EmptyStateComponent,
             TranslatePipe,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's. The budget overview, the recurring list and
-          // the goals page each have their own spec and stay unrendered here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
       .compileComponents();
   });
 
-  // A budget alert's link is /budgets?tab=budgets. The page read the
-  // parameter once, as it was built, so the link did nothing when the page
-  // was already open on another tab (ADR 0167's Known gaps).
   describe('a ?tab= link followed while the page is open', () => {
     const activeTab = () => tabHeaders().findIndex(header => header.classList.contains('mdc-tab--active'));
     let navigate: jasmine.Spy;
@@ -342,9 +319,6 @@ describe('BudgetsComponent, through its own template, its three feature children
     });
 
     it('switches even when the link arrives before the strip has reported the reader\'s own choice', () => {
-      // The strip reports a chosen tab a turn after it moves. Inside that
-      // turn the page still holds the tab the last link named, and a binding
-      // alone would write nothing. No await between the click and the link.
       render();
       tabHeaders()[2].click();
       fixture.detectChanges();
@@ -358,8 +332,6 @@ describe('BudgetsComponent, through its own template, its three feature children
     });
 
     it('switches again for the same link, since each one is taken off the URL once it is read', async () => {
-      // The router ignores a navigation to the URL it is on, so a parameter
-      // left there would make the second tap of one alert do nothing.
       render();
       await follow('recurring');
       expect(activeTab()).toBe(1);
@@ -375,7 +347,6 @@ describe('BudgetsComponent, through its own template, its three feature children
     });
 
     it('leaves the reader on their tab when the parameters change without naming one', async () => {
-      // Pin. Mutation: read every emission as the first tab.
       render();
       await choose(2);
 
@@ -418,13 +389,6 @@ describe('BudgetsComponent, through its own template, its three feature children
     expect(el().querySelector('.tab-badge')).toBeNull();
   });
 
-  // The count is text, so it owes 4.5:1 to the tint it is painted on. The
-  // tint is opaque, mixed into the page the strip sits on, so that ratio is a
-  // property of two declared colours, not of whatever shows through. The pill
-  // itself is not a boundary the badge is recognised by: the digits carry it,
-  // so WCAG 1.4.11's 3:1 asks nothing of the tint against the strip, and the
-  // badge draws no edge that would owe it. It still has to read as a pill,
-  // which a tint within a few hundredths of the page does not.
   it('paints the budgets tab badge in --color-primary-text on an opaque primary tint of the page, a visible pill at 4.5:1 or better with no edge, in both themes', () => {
     render();
     const badge = el().querySelector<HTMLElement>('.tab-badge')!;
@@ -474,7 +438,6 @@ describe('BudgetsComponent, through its own template, its three feature children
     expect(dialogSpy.open).toHaveBeenCalled();
   });
 
-  // No heading sits between the page's h1 and the tab's empty state.
   it("heads the empty state one level under the page's own heading", () => {
     render();
     component.isLoading.set(false);

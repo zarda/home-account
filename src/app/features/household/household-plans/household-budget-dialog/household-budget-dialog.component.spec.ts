@@ -178,8 +178,6 @@ describe('HouseholdBudgetDialogComponent', () => {
     });
 
     it('says an empty threshold warns at the default the section applies, 80%', () => {
-      // The section warns at 80% for a budget that names no threshold
-      // (household-plans.component.spec, "from the default threshold").
       const hints = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-hint'))
         .map(each => each.textContent?.trim());
       expect(hints).toContain('household.planForm.thresholdHint:{"default":80}');
@@ -214,8 +212,6 @@ describe('HouseholdBudgetDialogComponent', () => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    // The viewValue is what typeahead matches in the open list; an icon nested
-    // in a wrapper put its ligature in front of every name.
     it('names each option by its category alone', () => {
       const options = categorySelect().options.toArray();
       expect(options.length).toBe(EXPENSE_IDS.length);
@@ -224,7 +220,6 @@ describe('HouseholdBudgetDialogComponent', () => {
     });
 
     it('sets a group in bold and its categories in the regular weight', () => {
-      // A pin: `.category-group` still bolds the name now that it sits on the option, not the wrapper.
       openPanel();
       const option = (id: string): HTMLElement =>
         categorySelect().options.find(each => each.value === id)!._getHostElement();
@@ -235,10 +230,6 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(getComputedStyle(category).fontWeight).not.toBe('600');
     });
 
-    // Every built-in expense category is offered, so every glyph is measured
-    // at rest and active, and is corrected for both. Education wears the
-    // darkest colour a category can take; it is chosen, though a multiple
-    // select paints no selected fill under a chosen option.
     it("draws each category's glyph at AA or better on its option at rest, active and chosen, in both themes", () => {
       const select = categorySelect();
       const flush = () => fixture.detectChanges();
@@ -261,7 +252,6 @@ describe('HouseholdBudgetDialogComponent', () => {
     });
 
     it('sizes each option icon at --text-lg, a square of it', () => {
-      // A pin: `mat-option > mat-icon` keeps the size the icon had inside its old wrapper.
       openPanel();
       const expected = tokenValue('--text-lg', 'font-size');
 
@@ -289,11 +279,8 @@ describe('HouseholdBudgetDialogComponent', () => {
     element.querySelector<HTMLButtonElement>('.dialog-header-close')!.click();
     component.cancel();
     expect(dialogRef.close).not.toHaveBeenCalled();
-    // Said, not native: focus on either stays inside the dialog.
     expect(element.querySelector('.plan-dialog-cancel')?.getAttribute('aria-disabled')).toBe('true');
     expect(element.querySelector('.plan-dialog-save')?.getAttribute('aria-disabled')).toBe('true');
-    // Both still take a press, so submit() and cancel() are what refuse it;
-    // requestSubmit stands in for Enter in a field.
     element.querySelector<HTMLButtonElement>('.plan-dialog-save')!.click();
     element.querySelector<HTMLButtonElement>('.plan-dialog-cancel')!.click();
     element.querySelector('form')!.requestSubmit();
@@ -319,7 +306,6 @@ describe('HouseholdBudgetDialogComponent', () => {
 
       const saving = component.submit();
       fixture.detectChanges();
-      // Focus fixup runs as the page next renders.
       await afterTwoFrames();
       expect(document.activeElement).withContext('while the save is on its way').toBe(saveButton);
 
@@ -354,8 +340,6 @@ describe('HouseholdBudgetDialogComponent', () => {
     try {
       const clear = element.querySelector<HTMLButtonElement>('.plan-dialog-clear-date')!;
       clear.focus();
-      // A key press on it is a click too, and the click reaches its form
-      // field, which focuses the field's input before the button goes.
       clear.click();
       fixture.detectChanges();
 
@@ -416,7 +400,6 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(endDate.hasError('endBeforeStart')).toBeTrue();
       endDate.setValue(new Date(2026, 8, 10));
       expect(endDate.valid).toBeTrue();
-      // A later start judges the end again.
       startDate.setValue(new Date(2026, 8, 11));
       expect(endDate.hasError('endBeforeStart')).toBeTrue();
 
@@ -452,8 +435,6 @@ describe('HouseholdBudgetDialogComponent', () => {
       fixture.detectChanges();
     }
 
-    // Typed text that names no day leaves null in the control, so the start
-    // date's required error is there too: the parse error takes precedence.
     it('says a start date it cannot read is not one, in place of the required sentence', () => {
       expect(errors()).toEqual([]);
 
@@ -485,12 +466,6 @@ describe('HouseholdBudgetDialogComponent', () => {
     });
   });
 
-  /**
-   * The start and end date fields each end in a calendar button, and the two
-   * always show together. Each is named for the field it fills: the calendar
-   * words every toggle reads, then the field's own label, so a screen reader
-   * hears two names and a voice user can say either label.
-   */
   describe('its two calendar buttons', () => {
     const pinned = {
       en: ['Open calendar: Starts on', 'Open calendar: Ends on (optional)'],
@@ -587,8 +562,6 @@ describe('HouseholdBudgetDialogComponent', () => {
   });
 
   it("keeps every field inside the dialog at a phone's width, the chosen categories wrapping", async () => {
-    // 375px less the page's 16px gutters. Karma serves none of the app's
-    // fonts, so the face is pinned to the runner's (docs/testing.md).
     const ref = TestBed.inject(MatDialog).open(HouseholdBudgetDialogComponent, {
       ...PLAN_DIALOG_CONFIG,
       maxWidth: '343px',
@@ -655,12 +628,10 @@ describe('HouseholdBudgetDialogComponent', () => {
     const data = { currency: 'USD', save };
     const errors = (container: HTMLElement) => readSubscripts(container).filter(subscript => subscript.kind === 'error');
     const readings = [
-      // Every field with a check of its own wrong at once, the end before the start.
       ...(await readAtEveryScale(HouseholdBudgetDialogComponent, data, errors, budget => {
         budget.form.patchValue({ name: '', categoryIds: [], amount: 0, endDate: new Date(2000, 0, 1), alertThreshold: 150 });
         budget.form.markAllAsTouched();
       })),
-      // What the first cannot show beside it: no start, and a category no budget counts.
       ...(await readAtEveryScale(HouseholdBudgetDialogComponent, data, errors, budget => {
         budget.form.patchValue({ categoryIds: [INCOME_ID], startDate: null });
         budget.form.markAllAsTouched();
@@ -725,8 +696,6 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(Math.abs(row.amountOutline - row.currencyOutline))
         .withContext(`the limit's outline (${row.amountOutline}px) against the currency's (${row.currencyOutline}px)`)
         .toBeLessThanOrEqual(0.5);
-      // The row's own height holds this whether or not the currency stretches
-      // with it; checked so the period stays below the error.
       expect(error?.bottom).withContext('the error ends above the period').toBeLessThanOrEqual(row.nextFieldTop + 0.5);
     } finally {
       dialog.close();

@@ -94,8 +94,6 @@ function row(memberUid: string, id: string, overrides: Partial<LedgerRow> = {}):
   };
 }
 
-// Rendered throughout (ADR 0144), the period selector and the rows included:
-// what the page shows for each state of the ledger is the thing under test.
 describe('HouseholdOverviewComponent', () => {
   let fixture: ComponentFixture<HouseholdOverviewComponent>;
   let ledger: FakeLedger;
@@ -158,11 +156,9 @@ describe('HouseholdOverviewComponent', () => {
      * the sign the member lines and the cards pin to their figure.
      */
     const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
-    // Signed the way Intl signs: the minus leads, before the currency.
     currency.formatCurrency.and.callFake(
       (amount: number, code: string) => `${amount < 0 ? '-' : ''}${code} ${Math.abs(amount).toFixed(2)}`
     );
-    // What a row counts as in the base: the figure it was handed.
     currency.amountInBase.and.callFake((t: { amount: number; amountInBaseCurrency?: number }) =>
       t.amountInBaseCurrency ?? t.amount);
     announce = jasmine.createSpy('announce');
@@ -185,7 +181,6 @@ describe('HouseholdOverviewComponent', () => {
         { provide: PwaService, useValue: { isOnline: online } },
         {
           provide: TranslationService,
-          // One built-in's key in the viewer's language; every other key echoed.
           useValue: createTranslationStub({
             t: (key, params) =>
               key === GROCERIES.name ? 'Groceries' : params ? `${key}:${JSON.stringify(params)}` : key
@@ -259,7 +254,6 @@ describe('HouseholdOverviewComponent', () => {
         { label: 'common.expense', value: 'USD 250.50' },
         { label: 'common.balance', value: 'USD 749.50' }
       ]);
-      // A negative net keeps its sign on the figure: a word joiner holds it there.
       expect(figures(second)[2]).toEqual({ label: 'common.balance', value: '-\u2060USD 1200.00' });
       expect(second.querySelectorAll('.member-figure dd')[2].classList).toContain('negative');
     });
@@ -311,7 +305,6 @@ describe('HouseholdOverviewComponent', () => {
       expect(described).toEqual(['Matcha', 'Pay', 'Bouldering']);
     });
 
-    // The one control a row can carry, its goal menu, has its own cases below.
     it('shows them read-only: no row opens or swipes', () => {
       for (const debug of rowsShown()) {
         const shown = debug.componentInstance as TransactionRowComponent;
@@ -325,7 +318,6 @@ describe('HouseholdOverviewComponent', () => {
 
       expect(pay.nativeElement.querySelector('.row-category')?.textContent?.trim()).toBe('Groceries');
       expect(matcha.nativeElement.querySelector('.row-category')?.textContent?.trim()).toBe('Tea shop');
-      // The snapshot's icon and colour, with no category of the viewer's read.
       expect(pay.nativeElement.querySelector('app-category-chip mat-icon')?.textContent?.trim())
         .toBe(GROCERIES.icon);
       expect(matcha.nativeElement.querySelector('app-category-chip mat-icon')?.textContent?.trim())
@@ -372,11 +364,8 @@ describe('HouseholdOverviewComponent', () => {
     });
   });
 
-  // Eight members at the ledger's cap is thousands of rows, each a row
-  // component with fitted text, so the list is rendered a page at a time.
   describe('its rows, a page at a time', () => {
     const PAGE = HOUSEHOLD_OVERVIEW_ROW_PAGE;
-    // Two and a half pages: three of every five rows are Alex's.
     const TOTAL = PAGE * 2.5;
     const ALEXS = TOTAL * 3 / 5;
     const SAMS = TOTAL - ALEXS;
@@ -579,8 +568,6 @@ describe('HouseholdOverviewComponent', () => {
       const more = moreButton() as HTMLButtonElement;
       more.focus();
 
-      // Chromium fires blur on a focused element as it leaves the page, and
-      // may do so before anything here has seen the rows change.
       ledger.rows.set(many(PAGE));
       more.blur();
       await settle();
@@ -707,7 +694,6 @@ describe('HouseholdOverviewComponent', () => {
       expect(element().querySelector('mat-spinner')).toBeNull();
       expect(rowsShown().length).toBe(3);
       expect(element().querySelectorAll('app-stat-card').length).toBe(3);
-      // Online, and nothing more is coming: no call to connect, and no zeros.
       const kaiLine = memberLine('Kai');
       expect(kaiLine?.querySelector('.member-figures')).toBeNull();
       expect(kaiLine?.textContent).toContain('household.overview.memberFailed');
@@ -724,12 +710,7 @@ describe('HouseholdOverviewComponent', () => {
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // 375px less the app shell's 16px gutters and the page's 16px gutters.
       host.style.width = '311px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels. Material's buttons and toggles take their face
-      // from the --mat-sys tokens rather than from the host.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -741,8 +722,6 @@ describe('HouseholdOverviewComponent', () => {
     afterEach(() => host.remove());
 
     it('fits the period toggle in its strip, so the strip neither scrolls nor draws a scrollbar', () => {
-      // The strip's width depends on the labels, so it is measured with the
-      // short ones a phone shows (en.json) rather than the echoed keys.
       const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
       const echo = translation.t;
       translation.t = (key, params) => PHONE_PERIOD_LABELS[key] ?? echo(key, params);
@@ -751,8 +730,6 @@ describe('HouseholdOverviewComponent', () => {
       render();
 
       const strip = element().querySelector('.period-toggle-scroller') as HTMLElement;
-      // An echoed key is wider than any label, so a strip still showing one
-      // measures the wrong copy.
       expect(strip.textContent).withContext('an echoed key in the strip').not.toContain('dashboard.');
       expect(strip.textContent).toContain(PHONE_PERIOD_LABELS['dashboard.lastMonthShort']);
       expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
@@ -777,14 +754,9 @@ describe('HouseholdOverviewComponent', () => {
       TestBed.inject(FitTextRegistry).flush();
 
       const section = (element().querySelector('.overview') as HTMLElement).getBoundingClientRect();
-      // The rows are measured in the padded card they really sit in, one of
-      // them naming the long-named member. A row clips its own content, so
-      // its line 3, where the name sits, is measured as well as its box.
       const parts = Array.from(element().querySelectorAll<HTMLElement>(
         '.overview-head, .member-line, .rate-caption, .overview-row, .overview-row .row-meta'
       ));
-      // The head; two member lines and their one caption; the household's
-      // caption; four rows, each with its line 3; the converted row's caption.
       expect(parts.length).toBe(1 + 2 + 1 + 1 + 4 * 2 + 1);
       for (const part of parts) {
         const label = part.className;
@@ -807,9 +779,6 @@ describe('HouseholdOverviewComponent', () => {
       const box = more.getBoundingClientRect();
       expect(box.left).withContext('the button starts inside').toBeGreaterThanOrEqual(section.left - 0.5);
       expect(box.right).withContext('the button ends inside').toBeLessThanOrEqual(section.right + 0.5);
-      // Measured at the label: the outlined button's own ripple layer sits a
-      // pixel out over its border, so the button's scroll size always leads
-      // its client size by one.
       const label = more.querySelector('.mdc-button__label') as HTMLElement;
       expect(label.scrollWidth).withContext('the label wraps within itself').toBeLessThanOrEqual(label.clientWidth);
       const text = label.getBoundingClientRect();
@@ -1007,7 +976,6 @@ describe('HouseholdOverviewComponent', () => {
 
     beforeEach(() => {
       answered();
-      // Bouldering, the viewer's, already counts toward the holiday.
       ledger.rows.update(rows => rows.map(each => (each.sourceId === 'tx-a2' ? { ...each, goalId: 'g1' } : each)));
       goals.set([goal('g1', 'Holiday'), goal('g2', 'Sofa')]);
       render();
@@ -1025,12 +993,6 @@ describe('HouseholdOverviewComponent', () => {
       expect(rowOf('Matcha').querySelector('button, a, [tabindex]')).toBeNull();
     });
 
-    // A row whose description is empty once trimmed is named by the
-    // catalog's words for an untitled transaction, as the list names it, not
-    // by its spaces; a titled row (Bouldering) keeps its own description.
-    // The stub's t reads its locale signal, as the service's reads its
-    // catalog signal, and the language is switched with the page open, so
-    // the name is read as it re-renders.
     for (const blank of ['', '   ']) {
       for (const locale of ['en', 'ja', 'tc'] as const) {
         it(`names a row whose description is ${JSON.stringify(blank)} as an untitled transaction in ${locale}`, () => {
@@ -1142,7 +1104,6 @@ describe('HouseholdOverviewComponent', () => {
       expect(rowOf('Bouldering').querySelector('.row-goal')?.textContent?.trim())
         .toBe('household.overview.countsToward:{"name":"Holiday"}');
       expect(rowOf('Pay').querySelector('.row-goal')).toBeNull();
-      // A goal no longer active counts nothing, and is not named.
       goals.set([goal('g2', 'Sofa')]);
       render();
       expect(rowOf('Bouldering').querySelector('.row-goal')).toBeNull();

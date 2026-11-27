@@ -77,8 +77,6 @@ class PreviewOverflowProbeComponent {
       date: new Date('2026-06-01'),
       dateAssumed: true,
       type: 'expense',
-      // A type the reader doubted, so the toggle wears its flag at this width,
-      // and an amount it doubted, so the longest amount here wears one too.
       fieldConfidence: { type: 0.5, amount: 0.6 },
       suggestedCategoryId: 'food',
       categoryConfidence: 0.8,
@@ -89,10 +87,6 @@ class PreviewOverflowProbeComponent {
       recurringMatch: { id: 'rule-1', name: 'Netflix' },
       currencySuggestion: { code: 'KRW', country: 'KR', reason: 'receipt' },
     },
-    // The session and locale rungs offer a code with no country — "Use
-    // {{currency}}?" — which is one line at any width, unlike r1's
-    // with-country sentence above. The accept button's hit area has to
-    // reach 40px in this shape too, not only the one where the label wraps.
     {
       id: 'r2',
       description: 'Coffee',
@@ -103,15 +97,9 @@ class PreviewOverflowProbeComponent {
       type: 'expense',
       suggestedCategoryId: 'food',
       categoryConfidence: 0.8,
-      // Flagged, so the overrule renders on this row: the badge and its
-      // button sit on the top row above the description trigger, and the
-      // two are measured apart.
       isDuplicate: true,
       selected: true,
       currencySuggestion: { code: 'EUR', reason: 'session' },
-      // A country the reader concluded with no printed address renders as a
-      // chip of its own, and r2 is the row with no location to stand in front
-      // of it.
       receiptCountry: 'KR',
     },
   ];
@@ -174,32 +162,6 @@ describe('overflow guard: the import review card', () => {
     await TestBed.configureTestingModule({
       imports: [PreviewOverflowProbeComponent],
       providers: [
-        // t() alone: TranslatePipe, LocaleDatePipe, LocaleFormatService and
-        // CategorySuggestionComponent all guard their signal reads for exactly
-        // this mock. A key with no params renders bare, still longer than the
-        // English it stands for and still one unbreakable word. A key called
-        // with params — the offer chip's own case — appends the real values
-        // (a real country name off Intl.DisplayNames, a real currency code)
-        // rather than dropping them, because a bare key under-measures a
-        // chip that interpolates: the rendered sentence runs about a third
-        // longer than the key alone, which is exactly the width this probe
-        // exists to catch.
-        //
-        // `import.currencySuggested` is the one key this pessimism would
-        // mislead on: r2's whole point is the shape where the label never
-        // wraps, and the bare key "import.currencySuggested" is one long
-        // unbroken token that would wrap regardless of what r2 is actually
-        // testing. Standing in its real, short translation ("Use
-        // {{currency}}?") is what makes r2 the one-line case it needs to be.
-        //
-        // `common.unknownCategory` stands in its English too: the rows here
-        // have no categories, so every chip names the unknown one, and the
-        // caret cases below read it as a short word appFitText never engages
-        // on.
-        //
-        // A bare key goes through `echoKey`, which answers the sentence
-        // separator with en's own stop, so a name joined of two sentences
-        // reads as en rather than as one glued token.
         {
           provide: TranslationService,
           useValue: {
@@ -234,9 +196,6 @@ describe('overflow guard: the import review card', () => {
             ],
             getCurrencyInfo: (code: string) =>
               code === 'MXN' ? { code, nameKey: 'currencies.mxn', symbol: '$' } : undefined,
-            // Symbol and grouping, because the width of the amount is what
-            // decides how much room the description gets — a bare
-            // "JPY 1234567" stand-in measures a number no user ever sees.
             formatCurrency: (amount: number, code: string) =>
               new Intl.NumberFormat('en', { style: 'currency', currency: code }).format(amount),
           },
@@ -307,8 +266,6 @@ describe('overflow guard: the import review card', () => {
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i];
         const b = boxes[j];
-        // Two boxes overlap only when they overlap on both axes, so the
-        // smaller of the two spans is what has to come out non-positive.
         const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
         const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
         expect(Math.min(overlapX, overlapY)).withContext(label(i, j)).toBeLessThanOrEqual(0.5);
@@ -473,16 +430,12 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('shows the amount in full rather than a shortened version of it', () => {
-    // A clipped amount is not a shortened number, it is a different one:
-    // nothing on screen distinguishes ¥1,234 from ¥1,234,567.
     const amount = el('.amount-text');
     expect(amount.textContent?.trim()).toBe('-¥1,234,567');
     expect(withinWidthOf(clip, amount)).withContext('amount inside the clip').toBeTrue();
   });
 
   it('stands the amount\'s flag clear of the amount it asks about, inside the card', () => {
-    // The flag leads the figure on its line. Flush against it, the icon
-    // reads as part of the number: its ring runs into the minus sign.
     const flag = el('.amount-section .verify-flag');
     const amount = el('.amount-text');
     const gap = amount.getBoundingClientRect().left - flag.getBoundingClientRect().right;
@@ -494,8 +447,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps the currency chip and its fallen-back marker on the card', () => {
-    // The chip is a control, so being inside the card is the whole point:
-    // a currency the source never read is corrected from here or nowhere.
     const chip = el('.currency-chip');
     expect(chip.querySelector('.verify-flag'))
       .withContext('a fallen-back currency wears the marker')
@@ -507,10 +458,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('says the currency was not read in the chip\'s own accessible name', () => {
-    // The label on a button replaces the name its content would compute, so
-    // the marker icon cannot carry the news itself — it would never be
-    // announced. The mark leads the chip's name instead, and the icon is
-    // hidden so it adds nothing twice.
     const chip = el('.currency-chip');
     expect(chip.getAttribute('aria-label'))
       .withContext('the marker leads the chip name')
@@ -524,10 +471,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('says the type was doubted in the toggle\'s own accessible name, inside the table\'s width', () => {
-    // The currency chip's shape again: the sentence leads the toggle's name
-    // and the icon adds nothing twice. The flag takes the trend icon's place
-    // rather than a place beside it, so r1's toggle is no wider than r2's,
-    // which shows the same type unflagged.
     const [flagged, plain] = Array.from(host.querySelectorAll<HTMLElement>('.type-toggle'));
     expect(flagged.getAttribute('aria-label'))
       .withContext('the flag leads the toggle name')
@@ -562,18 +505,11 @@ describe('overflow guard: the import review card', () => {
       expect(withinWidthOf(clip, remove))
         .withContext(`remove button for ${chip.textContent?.trim()} reachable`)
         .toBeTrue();
-      // Per chip rather than the strip's scrollWidth, which reads 1px over:
-      // the remove button's tap target is a pseudo-element that overhangs its
-      // 20px glyph on purpose, and a transparent hit area sticking out is not
-      // a chip hiding past the edge.
       expect(withinWidthOf(extras, chip))
         .withContext(`${chip.textContent?.trim()} inside the strip`)
         .toBeTrue();
     }
 
-    // The offer is the one chip with two controls; both must be reachable.
-    // The accept button is chip-sized (no ≥26px floor — the chip must not
-    // fatten); its 40px hit area is the ::after overhang, measured below.
     const accept = el('.currency-offer .extra-accept');
     expect(withinWidthOf(clip, accept)).withContext('accept inside the clip').toBeTrue();
     const hit = getComputedStyle(accept, '::after');
@@ -581,10 +517,6 @@ describe('overflow guard: the import review card', () => {
       .withContext('accept hit area, glyph plus overhang: the offer\'s second control, on a chip kept chip-sized')
       .toBeGreaterThanOrEqual(40);
 
-    // r2's offer carries no country — "Use {{currency}}?" — which never
-    // wraps, at any width. That is the shape a fixed overhang derived from
-    // r1's two-line label gets wrong: the button renders far shorter here,
-    // so the hit area has to reach 40px from a much smaller starting height.
     const shortAccept = host.querySelectorAll<HTMLElement>('.currency-offer .extra-accept')[1];
     expect(withinWidthOf(clip, shortAccept)).withContext('country-less accept inside the clip').toBeTrue();
     const shortHit = getComputedStyle(shortAccept, '::after');
@@ -592,20 +524,6 @@ describe('overflow guard: the import review card', () => {
       .withContext('country-less accept hit area, glyph plus overhang: the one-line offer a fixed overhang taken from r1\'s two-line label would leave short')
       .toBeGreaterThanOrEqual(40);
 
-    // Every check above measures element *boxes*, which shrink to fit —
-    // `.transaction-card` shrinks the accept button rather than growing past
-    // its row, and an overflowing label paints straight through that shrunk
-    // box. That does not escape uncounted: `scrollWidth` reports an
-    // element's full rendered extent whether or not the element itself
-    // establishes a scroll container, so `card.scrollWidth`, asserted
-    // earlier in this file, already catches it geometrically — this file's
-    // own red run once measured it at 360 against a 257 clientWidth, from a
-    // label that had gone back to overflowing. What that number does not
-    // say is whether the escape becomes a *visible* problem: the first
-    // ancestor whose `overflow` actually computes to a scrolling value is
-    // `.transactions-list` (`overflow-y: auto` computes its `overflow-x` to
-    // `auto` too), which is where an overflow would show up as a real
-    // scrollbar on the review list.
     const list = host.querySelector('.transactions-list') as HTMLElement;
     expect(list.scrollWidth)
       .withContext('review list does not scroll sideways for the offer chip\'s label')
@@ -613,11 +531,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('wraps a long rule name rather than carrying it past the card', () => {
-    // Material's form field is inline-flex, so it is shrink-to-fit and floors
-    // at its label's min-content — and the rule name in that label is whatever
-    // the user called the rule. The label here is one unbroken token, the
-    // shape that used to hang over the card's edge and hide in its padding
-    // where only a narrower font could expose it.
     const field = el('.recurring-link .mdc-form-field');
     const box = card.getBoundingClientRect();
     const contentRight = box.right - parseFloat(getComputedStyle(card).paddingRight);
@@ -627,30 +540,16 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('gives every new control a 40px tap target without fattening the chips', () => {
-    // The repo has been here before: .type-toggle carries a comment recording
-    // that it shipped at 26px, below the accessible minimum. The two menu
-    // triggers reach the minimum with their own height. The remove button
-    // cannot — the chip has to stay chip-sized — so it lays a 40x40 hit area
-    // over its 20px-tall box instead, and that is the thing worth pinning.
     expect(el('.currency-chip').getBoundingClientRect().height)
       .withContext('currency chip tap target')
       .toBeGreaterThanOrEqual(40);
     expect(el('.bulk-currency').getBoundingClientRect().height)
       .withContext('bulk currency button tap target')
       .toBeGreaterThanOrEqual(40);
-    // Rendered because r2 is a selected receipt row dated another day.
     expect(el('.keep-dates').getBoundingClientRect().height)
       .withContext('keep all dates button tap target')
       .toBeGreaterThanOrEqual(40);
 
-    // Every `.extra-remove` on the strip: the tags', the location's and the
-    // currency offer's removals, and the date question's change button,
-    // which carries both classes and so wears exactly this box. Each takes
-    // 40 both ways. The height is the overhang's; the width is the box's own
-    // 28px with the same 6px overhang a side, because the overhang cannot
-    // grow sideways: it would reach into the control before it on the chip,
-    // and past `.card-extras`'s 6px column gap into the next chip. The 32px
-    // this was is what the audit found under the 40px floor.
     const removes = Array.from(host.querySelectorAll<HTMLElement>('.extra-remove'));
     expect(removes.length)
       .withContext('two date questions, two currency offers, the location and the receipt country, and three tags')
@@ -659,10 +558,6 @@ describe('overflow guard: the import review card', () => {
       const box = remove.getBoundingClientRect();
       const hit = getComputedStyle(remove, '::after');
       const where = `${remove.getAttribute('aria-label')} (${i + 1})`;
-      // The insets read back from the rule whether or not it draws a box: a
-      // pseudo-element with no content is never generated, and a static one
-      // ignores its insets, yet both still compute -10px and -6px. So the
-      // overhang is first held to be drawn, and laid out against the button.
       expect(hit.content).withContext(`${where}: the hit area is generated`).not.toBe('none');
       expect(hit.position).withContext(`${where}: the hit area is placed by its insets`).toBe('absolute');
       expect(getComputedStyle(remove).position)
@@ -676,9 +571,6 @@ describe('overflow guard: the import review card', () => {
         .toBeGreaterThanOrEqual(40);
     }
 
-    // And the tag chip is still one line of --text-xs: the hit area grew
-    // outside the box precisely so this number would not move. By class, not
-    // index: the strip's order moves whenever a chip is added ahead of it.
     expect(el('.extra-chip.tag-chip').getBoundingClientRect().height)
       .withContext('tag chip stays chip-sized')
       .toBeLessThanOrEqual(28);
@@ -694,11 +586,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('gives Notes a 40px target, with room for its focus outline inside the card', () => {
-    // The empty notes slot is drawn dashed, as the strip's add triggers and
-    // Add row are, and takes the 40px they take in its own box; it stood
-    // 36px. Nothing around it gave way for the 4px: the outline the app
-    // draws round it, 2px off the box and 3px wide under high contrast,
-    // still lands inside the card, inside the list that clips.
     const notes = Array.from(host.querySelectorAll<HTMLElement>('.add-notes-btn'));
     expect(notes.length).withContext('one per row, neither row has notes').toBe(2);
     for (const [i, button] of notes.entries()) {
@@ -717,11 +604,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps both of the location chip\'s controls reachable, and its editor inside the card', () => {
-    // The chip carries three controls now — the name, the country and the
-    // removal — where it used to carry one, and it is the widest chip on the
-    // card. Each of the two new ones has to reach 40px through an overhang
-    // rather than by fattening the chip, exactly as the removal beside them
-    // does; the disjointness of those overhangs is measured below.
     const hitHeight = (control: HTMLElement) => {
       const after = getComputedStyle(control, '::after');
       return control.getBoundingClientRect().height - parseFloat(after.top) - parseFloat(after.bottom);
@@ -736,8 +618,6 @@ describe('overflow guard: the import review card', () => {
         .withContext(`${control.className} hit area, glyph plus overhang`)
         .toBeGreaterThanOrEqual(40);
     }
-    // r2 has no printed address, so its chip is the nameless shape — the one
-    // the card spec finds by this class and clears through the removal.
     expect(host.querySelector('[data-row-id="r2"] .extra-chip.country-chip'))
       .withContext('a country with no name is still a chip of its own')
       .not.toBeNull();
@@ -798,14 +678,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('carries the add trigger on every row, and its editor, inside the table\'s width', () => {
-    // The trigger is on every card now — a row with nothing suggested still
-    // has a tag to add — so it is what the strip is measured with. It is a
-    // control rather than a chip, so it takes the 40px floor in its own box
-    // instead of an overhang, and the chips beside it must not fatten to
-    // match: the tag chip's own height is pinned above. Split joined it as a
-    // second trigger once both fixture rows carry an amount to take off, and
-    // remove is the third — unconditional, the same as add tag, so a flagged
-    // row carries it too.
     const adds = Array.from(host.querySelectorAll<HTMLElement>('.extra-add'));
     expect(adds.length).withContext('three per row: add tag, split and remove').toBe(6);
     for (const add of adds) {
@@ -814,8 +686,6 @@ describe('overflow guard: the import review card', () => {
         .toBeGreaterThanOrEqual(40);
       expect(withinWidthOf(clip, add)).withContext('add trigger inside the clip').toBeTrue();
     }
-    // r2 is flagged (isDuplicate), and unlike merge and split, remove is
-    // offered whether or not the badge's own control has overruled it.
     expect(host.querySelector('[data-row-id="r1"] .remove-trigger')).not.toBeNull();
     expect(host.querySelector('[data-row-id="r2"] .remove-trigger')).withContext('flagged too').not.toBeNull();
 
@@ -860,9 +730,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('the caret trails the name under RTL too', () => {
-    // Same reading as above, flipped: the caret fix relies on Material's
-    // own trailing-icon rule under [dir=rtl], and this is the one place
-    // that direction is exercised.
     clip.style.width = '2400px';
     clip.setAttribute('dir', 'rtl');
     fixture.detectChanges();
@@ -871,8 +738,6 @@ describe('overflow guard: the import review card', () => {
     const caret = host.querySelector('[data-row-id="r1"] .dropdown-icon') as HTMLElement;
     const labelRect = label.getBoundingClientRect();
     const caretRect = caret.getBoundingClientRect();
-    // Finite first, the way the hit-box RTL case above guards it: a missing
-    // inset reads as NaN, and NaN comparisons fail without naming a side.
     expect([labelRect.left, caretRect.right].every(Number.isFinite))
       .withContext('label and caret both resolve to real edges under rtl')
       .toBeTrue();
@@ -882,13 +747,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('puts the date on a control of its own without wedging the picker between the chips', () => {
-    // The date was a span; as a button it has to meet the 40px floor the
-    // currency chip meets, stay inside the clip, and leave the meta row
-    // wrapping rather than widening. The picker it opens from is a hidden
-    // input and an empty host, and both stay out of the row: unhidden, an
-    // empty host inside a `gap: 6px` flex row is a zero-width item that
-    // still costs a gap, which would read as 12px between the date and the
-    // currency.
     const dates = Array.from(host.querySelectorAll<HTMLElement>('.date-chip'));
     expect(dates.map(date => date.tagName)).withContext('one button per row').toEqual(['BUTTON', 'BUTTON']);
     expect(dates[0].classList.contains('not-today')).withContext('r1 is outside the attention set').toBeFalse();
@@ -908,10 +766,6 @@ describe('overflow guard: the import review card', () => {
       .withContext('the meta row wraps rather than overflowing')
       .toBeLessThanOrEqual(meta.clientWidth + 1);
 
-    // The pair is guarded directly rather than through the gap alone: a
-    // hidden host generates no box and costs no gap (the same way the
-    // `mat-menu` host in this row already gets away with it), so what has
-    // to hold is that the pair stays hidden and stays out of the row.
     expect(meta.querySelector('.picker-anchor, mat-datepicker'))
       .withContext('the picker pair sits after the meta row, not in it')
       .toBeNull();
@@ -929,10 +783,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('puts the description and the amount on controls without widening the card', () => {
-    // Both were spans; as triggers they have to meet the same 40px floor the
-    // chips meet and stay inside the clip — the description while wrapped to
-    // several lines, the amount while `appFitText` is still holding every
-    // digit of ¥1,234,567 on one.
     const description = el('.description-section .inline-edit');
     const amount = el('.amount-section .inline-edit');
     for (const [name, trigger] of [['description', description], ['amount', amount]] as const) {
@@ -945,21 +795,11 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('puts the overrule on the badge as a 40px control that stays clear of the description', () => {
-    // The badge is on the top row, where the height exists, so the button
-    // reaches 40px with a box of its own. It is the one control on the card
-    // without an ::after overhang, and on purpose: a hit area hanging 10px
-    // below a 20px glyph here would land on the description trigger beneath
-    // the badge — which is why the two boxes are measured apart directly.
-    // The strip's row-below probe never sees this button; it is not in
-    // `.card-extras`.
     const clear = host.querySelector('[data-row-id="r2"] .duplicate-clear') as HTMLElement;
     expect(clear).withContext('r2 is the flagged row').not.toBeNull();
     expect(getComputedStyle(clear, '::after').content)
       .withContext('the box is the whole hit area: an overhang below the glyph would land on the description trigger beneath the badge')
       .toBe('none');
-    // The badge sizes its own glyph, and the overrule's rule is nested under
-    // it on purpose: at equal specificity a reorder alone would hand this
-    // glyph the badge's size.
     expect(getComputedStyle(clear.querySelector('mat-icon')!).fontSize)
       .withContext('the overrule\'s glyph keeps its own size, its rule nested under the badge\'s: at equal specificity a reorder alone would hand it the badge\'s')
       .toBe('16px');
@@ -977,11 +817,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('marks both triggers as controls without waiting for a pointer', () => {
-    // Receipt import is the touch-first flow — the camera hands straight over
-    // to this card — and a touch device has neither :hover nor
-    // :focus-visible. Revealing the underline on those alone left the two
-    // fields pixel-identical to the spans they replaced on the very device
-    // the card is used on, while the chips beside them read as chips.
     for (const selector of ['.description-section .inline-edit', '.amount-section .inline-edit']) {
       const style = getComputedStyle(el(selector));
       expect(style.borderBlockEndStyle).withContext(`${selector} underline`).toBe('dotted');
@@ -992,11 +827,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps the card inside its width with either editor open', () => {
-    // The description editor is a full-width input and the amount editor a
-    // fixed 7em one on the row that already carries the widest figure this
-    // fixture has; either could push the top row past the card's edge.
-    // Split is a fixed 7em field too, opened on r1 — the first of each
-    // selector's matches, this probe's own widest row.
     for (const selector of ['.description-section .inline-edit', '.amount-section .inline-edit', '.split-trigger']) {
       el(selector).click();
       fixture.detectChanges();
@@ -1008,18 +838,12 @@ describe('overflow guard: the import review card', () => {
         .withContext(`nothing hiding past the card's right edge while editing via ${selector}`)
         .toBeLessThanOrEqual(card.clientWidth + 1);
 
-      // Escape rather than leaving it open: the next pass needs the other
-      // trigger back, and one row edits one field at a time.
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
     }
   });
 
   it('keeps the refusal under the split editor inside the table\'s width', () => {
-    // A refused figure holds the split editor open and writes why next to
-    // it — inside the strip that wraps chips, not the amount section the
-    // message's rule was written for. Measured as the bare key: one
-    // unbreakable token, longer than the English it stands for.
     el('.split-trigger').click();
     fixture.detectChanges();
     const box = host.querySelector('.transaction-card .split-input') as HTMLInputElement;
@@ -1047,14 +871,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps the add-tag and split triggers clear of the chip row below them', () => {
-    // .extra-add has no ::after overhang — its own box is the whole 40px hit
-    // area, pinned above — so it cannot join the pass above over
-    // .extra-remove/.extra-accept/.extra-country: getComputedStyle(button,
-    // '::after').top on an element with no such pseudo-element is 'auto',
-    // and parseFloat('auto') is NaN, which every comparison below would
-    // fail on with a bare "Expected NaN to be less than or equal to 0.5"
-    // that names no control. This measures the same collision the way the
-    // trigger, not the chip, sees it: its own full box.
     const chipHits = chipHitBoxes();
     const triggers = Array.from(host.querySelectorAll<HTMLElement>('.extra-add')).map(add => add.getBoundingClientRect());
     expect(chipHits.length).withContext('there are chips here to stay clear of').toBeGreaterThan(0);
@@ -1064,10 +880,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps every hit box apart under RTL too', () => {
-    // Everything above is measured in LTR, where the card actually ships —
-    // this is the one case that flips the fixture instead, since the
-    // stylesheet's logical properties are what is under test here, not the
-    // card's own layout.
     clip.setAttribute('dir', 'rtl');
     fixture.detectChanges();
     const registry = TestBed.inject(FitTextRegistry);
@@ -1077,13 +889,6 @@ describe('overflow guard: the import review card', () => {
     registry.flush();
 
     const hits = chipHitBoxes();
-    // chipHitBoxes() reads back whichever spelling the stylesheet used, as a
-    // physical top/bottom/left/right — so a control missing the inset the
-    // reconstruction needs on a given side reads 'auto' there just as
-    // `.extra-add` would above, and parseFloat('auto') is NaN. Finite first,
-    // so that failure names the box it is about instead of surfacing as a
-    // bare "Expected NaN to be less than or equal to 0.5" from whichever
-    // comparison below meets it first.
     for (const hit of hits) {
       expect([hit.top, hit.bottom, hit.left, hit.right].every(Number.isFinite))
         .withContext('every hit box inset resolves to a real value under rtl too')
@@ -1094,12 +899,6 @@ describe('overflow guard: the import review card', () => {
     const triggers = Array.from(host.querySelectorAll<HTMLElement>('.extra-add')).map(add => add.getBoundingClientRect());
     expectClearOf(triggers, hits);
 
-    // The location chip's own three controls are where this matters
-    // concretely: .place-name's big overhang faces away from
-    // .extra-country under LTR, and stays that way under RTL only because
-    // the inset is logical now — a physical spelling would leave it facing
-    // .extra-country instead, the 9 + 6 across the chip's 4px gap the
-    // stylesheet's own comment measures as an 11px overlap.
     const hitBox = (control: HTMLElement) => {
       const r = control.getBoundingClientRect();
       const after = getComputedStyle(control, '::after');
@@ -1116,17 +915,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('carries a merge trigger on every row once they share a currency, inside the table\'s width', () => {
-    // r1 and r2 are JPY and USD everywhere else in this file, so canMerge is
-    // false on both and nothing above ever sees a `.merge-trigger` — the
-    // `.extra-add` count pinned above stays three per row. Correcting
-    // r2's own currency to JPY through its own menu (the same click this
-    // file's currency-menu case above already drives) is what gives the two
-    // a shared currency here, a real edit rather than a fixture rewrite, so
-    // every other case's r2 — and the offer chips whose count and shape they
-    // pin — stays exactly as it was. r2 is flagged as well, and a flagged
-    // row takes no part in a merge until the badge's own control overrules
-    // it (mergeableRow), so that click comes first, the same real edit the
-    // overrule case above measures.
     (host.querySelector('[data-row-id="r2"] .duplicate-clear') as HTMLElement).click();
     fixture.detectChanges();
     (host.querySelector('[data-row-id="r2"] .currency-chip') as HTMLElement).click();
@@ -1154,20 +942,12 @@ describe('overflow guard: the import review card', () => {
       }
     }
 
-    // The menu is a CDK overlay outside the card, like the country menu —
-    // closed here, so this is the card's own width with nothing borrowed
-    // from an overlay that would not count against it anyway.
     expect(card.scrollWidth)
       .withContext('nothing hiding past the card\'s right edge with the merge trigger showing')
       .toBeLessThanOrEqual(card.clientWidth + 1);
   });
 
   it('marks the code the row is already on in the currency menu', () => {
-    // The mark is why the menu is worth opening: without it the list gives no
-    // sign of what the row is changing from. It has to sit on an element of
-    // ours, because MatMenuItem projects the label into its own
-    // .mat-mdc-menu-item-text and that span declares its own font-weight —
-    // a weight on the button inherits down and loses.
     (el('.currency-chip')).click();
     fixture.detectChanges();
 
@@ -1185,9 +965,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('carries the add-a-row control under the list, inside the table\'s width', () => {
-    // One control for the whole card rather than one per row: it adds a row,
-    // it does not edit one, so it is not in `.card-extras` and takes its 40px
-    // in its own box the way the strip's triggers do.
     const add = el('.add-row');
     expect(host.querySelectorAll('.add-row').length).withContext('one for the list').toBe(1);
     expect(add.getBoundingClientRect().height)
@@ -1195,9 +972,6 @@ describe('overflow guard: the import review card', () => {
       .toBeGreaterThanOrEqual(40);
     expect(withinWidthOf(clip, add)).withContext('add a row inside the clip').toBeTrue();
 
-    // Under the list, and outside the scroller the rows sit in: the list caps
-    // at 70dvh, so a control inside it is one a reviewer with twenty rows has
-    // to scroll to find — and the truncation notice points straight at it.
     const list = host.querySelector('.transactions-list') as HTMLElement;
     expect(list.contains(add)).withContext('not inside the rows\' scroller').toBeFalse();
     expect(add.getBoundingClientRect().top)
@@ -1206,10 +980,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('caps the list at its fold only where there is more than one card to scroll past', () => {
-    // The fold keeps twenty rows from pushing Continue out of reach. With
-    // one row there is nothing to scroll past, and the fold only cut the
-    // end off the one card and made it scroll inside its own list: at 375px
-    // a lone card with a date question stood 618px tall in a 568px list.
     const list = host.querySelector('.transactions-list') as HTMLElement;
     expect(getComputedStyle(list).maxHeight).withContext('two rows keep the fold').not.toBe('none');
 
@@ -1231,9 +1001,6 @@ describe('overflow guard: the import review card', () => {
   });
 
   it('keeps the bulk currency button and the count badge on the header', () => {
-    // The button only appears once something is selected, which is exactly
-    // when the header line is at its longest. Unwrapped, it shoved the count
-    // badge 150px past the right edge of the table.
     const header = el('.table-header');
     expect(header.scrollWidth)
       .withContext('nothing hiding past the header\'s right edge')
@@ -1263,12 +1030,6 @@ describe('overflow guard: the import review card', () => {
         isDefault: true,
       },
     ]);
-    // The wizard hands this input down as a signal read
-    // (import-wizard.component.html, [categories]="categories()"), and this
-    // probe's host does the same: a component that declares no
-    // changeDetection strategy is OnPush by default in this Angular, so a
-    // plain field reassignment would never re-run the host's own template
-    // to re-evaluate the [categories] binding below.
     fixture.detectChanges();
     const registry = TestBed.inject(FitTextRegistry);
     fixture.debugElement
@@ -1341,18 +1102,11 @@ describe('overflow guard: the currency offer label\'s ink, not just its box', ()
         categoryConfidence: 0.8,
         isDuplicate: false,
         selected: true,
-        // No country: the same country-less shape as r2 above, which keeps
-        // this fixture to the one chip the test cares about.
         currencySuggestion: { code: 'EUR', reason: 'session' },
       },
     ];
   }
 
-  // 88 characters, no spaces or hyphens anywhere in it — the same technique
-  // 05a235d's own diagnosis used. Unbroken, this is hundreds of pixels wide
-  // in any font, far past the ~250px the card's content box leaves once
-  // padding and the chip's own furniture are accounted for, so `normal`
-  // fails by a wide margin rather than by the one pixel that let it hide.
   const UNBREAKABLE_LABEL = 'unbreakable'.repeat(8);
 
   let fixture: ComponentFixture<InkOverflowProbeComponent>;
@@ -1363,9 +1117,6 @@ describe('overflow guard: the currency offer label\'s ink, not just its box', ()
     await TestBed.configureTestingModule({
       imports: [InkOverflowProbeComponent],
       providers: [
-        // Same shape as the mock above, with one substitution: the
-        // country-less offer key renders the unbreakable token in place of
-        // its usual short "Use {{currency}}?" stand-in.
         {
           provide: TranslationService,
           useValue: {
@@ -1410,9 +1161,6 @@ describe('overflow guard: the currency offer label\'s ink, not just its box', ()
       .withContext('the unbreakable token actually rendered, so a failure below is the wrap setting and nothing else')
       .toBe(UNBREAKABLE_LABEL);
 
-    // Range.getClientRects() over the text node is the painted extent,
-    // independent of whatever box the element around it reports — the box
-    // can and did shrink to fit while the ink kept going.
     const textNode = textEl.firstChild as Text;
     const range = document.createRange();
     range.selectNodeContents(textNode);

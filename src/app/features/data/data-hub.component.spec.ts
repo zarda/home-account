@@ -74,8 +74,6 @@ describe('DataHubComponent', () => {
     fixture.detectChanges();
   });
 
-  // A kind's glyph is a graphic beside its label, so its floor is 3:1 (WCAG
-  // 1.4.11), on the row at rest and as hovering repaints the row under it.
   it('paints each kind glyph at 3:1 or better at rest and on hover, in both themes', () => {
     const link = fixture.nativeElement.querySelector('.kind-link') as HTMLElement;
     const icon = link.querySelector('.kind-icon mat-icon') as HTMLElement;
@@ -178,8 +176,6 @@ describe('DataHubComponent', () => {
       expect(countCellFor(countable[1].id)?.classList).toContain('is-loading');
     });
 
-    // A kind with nothing countable behind it must not sit on a placeholder
-    // forever, which is what a single number-or-null model would have done.
     it('shows nothing at all for a kind that has no count', () => {
       expect(uncountable.length).withContext('secrets is the uncountable kind').toBeGreaterThan(0);
       expect(countCellFor(uncountable[0].id)).toBeNull();
@@ -191,12 +187,6 @@ describe('DataHubComponent', () => {
   });
 });
 
-/**
- * The index in each catalog's own words, measured: the face is pinned as
- * docs/testing.md *Karma serves no fonts* says, and the host is the page a
- * screen lays out, less the main container's 8px scrollbar and the layout's
- * 16px gutter a side.
- */
 describe('DataHubComponent, in the words a reader sees', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   /** The page a 320px screen lays out, less the main container's 8px scrollbar and the layout's 16px gutter a side. */
@@ -254,9 +244,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   }
 
-  // At 320px the label, the count and the chevron took their room beside
-  // the description, which was left a column of 51 to 62px: a word or two a
-  // line, and longer words ("Transactions", "Categories") ran out of it.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`gives each row's description at least half the row at a 320px page, nothing running out of its box, in ${locale}`, async () => {
       const host = await render(locale, PHONE_PAGE_PX, allCounted());
@@ -301,8 +288,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     });
   }
 
-  // Pin: where the row has the room, the count stays at its end beside the
-  // chevron, level with the row's middle, and the description beside the icon.
   it('keeps the count at the row\'s end, level with its middle, at a tablet\'s page (pin)', async () => {
     const host = await render('en', WIDE_PAGE_PX, allCounted());
     for (const row of rowsIn(host)) {
@@ -320,9 +305,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     }
   });
 
-  // A count that could not be fetched shows a dash. Its reason was a title
-  // on the dash: shown to a pointer that rests there, to no keyboard and to
-  // no screen reader, the dash itself read out as a bare symbol.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`explains an unavailable count on the page, and to the row's link as its description, in ${locale}`, async () => {
       const t = catalogTranslator(locale, { strict: true });

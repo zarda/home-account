@@ -332,21 +332,16 @@ describe('usageAnalyticsEnabled', () => {
     ({ id: 'u1', preferences: { ...DEFAULT_USER_PREFERENCES }, ...overrides }) as User;
 
   it('should be off with no account', () => {
-    // A signed-out session and the window before the user document arrives both
-    // land here. Neither can be attributed to a tier, so both stay silent.
     expect(usageAnalyticsEnabled(undefined)).toBeFalse();
     expect(usageAnalyticsEnabled(null)).toBeFalse();
   });
 
   it('should be on for a free-tier account', () => {
-    // No subscription record means free tier, which includes collection.
     expect(usageAnalyticsEnabled(user())).toBeTrue();
     expect(usageAnalyticsEnabled(user({ subscription: { tier: 'free' } }))).toBeTrue();
   });
 
   it('should ignore a stored opt-out on the free tier', () => {
-    // A false left behind by a lapsed premium account must not disable
-    // collection the free tier includes.
     const optedOut = user({
       preferences: { ...DEFAULT_USER_PREFERENCES, enableUsageAnalytics: false },
     });
@@ -370,7 +365,6 @@ describe('usageAnalyticsEnabled', () => {
   });
 
   it('should default premium to off when the preference is absent', () => {
-    // Premium is where the choice lives, so an unanswered choice is off.
     expect(usageAnalyticsEnabled(user({ subscription: { tier: 'premium' } }))).toBeFalse();
   });
 
@@ -405,9 +399,6 @@ describe('baseCurrencyOf', () => {
   });
 
   it('falls back to USD for a preference saved empty', () => {
-    // The reason this is one function now: the seventeen files that used to
-    // spell it out disagreed, and the `??` half kept '' — yielding a
-    // transaction with no currency at all.
     expect(baseCurrencyOf(user(''))).toBe('USD');
   });
 
@@ -474,9 +465,6 @@ describe('RAG tier configs', () => {
 
 describe('default LLM provider preferences', () => {
   it('should name a provider for every routed feature', () => {
-    // A stored preferences object saved before a feature existed has no key
-    // for it, and both read sites spread these defaults over what was stored —
-    // so a feature missing here routes to undefined rather than to a provider.
     expect(DEFAULT_LLM_PROVIDER_PREFERENCES.translation)
       .withContext('preferences stored before a feature existed lack its key, and both read sites spread these defaults over them')
       .toBe('gemini');

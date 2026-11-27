@@ -91,14 +91,11 @@ describe('focusWhenRendered', () => {
   });
 
   afterEach(() => {
-    // Lets go of any guard a case left standing before the next case presses keys.
     keyup('Enter');
     elsewhere.remove();
   });
 
   describe('where focus lands', () => {
-    // The landing does not exist when the swap asks for it: only the render
-    // that follows makes it.
     it('focuses the first of its selectors once the next render has made it', () => {
       find('.pressed').focus();
       focusWhenRendered(probe.context, ['.landing', '.fallback']);
@@ -144,9 +141,6 @@ describe('focusWhenRendered', () => {
       expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after no hand-off').toBeFalse();
     });
 
-    // Unless asked to, the hand-off does not ask where focus is: a photo's
-    // arrow that a move disables can keep focus in Chrome, and focus is
-    // meant to leave it.
     it('moves focus from wherever it is by then', () => {
       elsewhere.focus();
       focusWhenRendered(probe.context, '.fallback');
@@ -156,9 +150,6 @@ describe('focusWhenRendered', () => {
     });
   });
 
-  // Where focus is is asked once the render has run, not when the hand-off
-  // is: the press asking for it still holds focus then, and only the render
-  // that takes its control away drops it.
   describe('only if dropped', () => {
     it('leaves focus the viewer has put elsewhere by then, and stands no guard', () => {
       find('.pressed').focus();
@@ -215,9 +206,6 @@ describe('focusWhenRendered', () => {
     });
   });
 
-  // Chrome and WebKit press a focused button on the keypress that follows
-  // each Enter keydown, a held key's repeats included, so the control a
-  // press handed focus to was pressed by every repeat after.
   describe('a key held through the hand-off', () => {
     it('cancels the repeats of an Enter or a Space, ahead of the control\'s own listeners', () => {
       const fallback = handOff();
@@ -268,7 +256,6 @@ describe('focusWhenRendered', () => {
       handOff();
       handOff();
 
-      // A capture listener is one whichever way its options say so.
       const capturing = (options: unknown): boolean =>
         options === true || (typeof options === 'object' && (options as AddEventListenerOptions | null)?.capture === true);
       const listening = (spy: jasmine.Spy, type: string): number =>

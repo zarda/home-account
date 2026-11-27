@@ -18,8 +18,6 @@ describe('SearchHistoryService', () => {
   let mockFirestoreService: jasmine.SpyObj<FirestoreService>;
   let userIdSpy: jasmine.Spy;
 
-  // Entries come back from the query ordered lastUsedAt desc; hoursAgo keeps
-  // fixtures in that order.
   const entry = (
     id: string,
     query: string,
@@ -75,9 +73,6 @@ describe('SearchHistoryService', () => {
 
   describe('sign-out reset', () => {
     it('clears the search history on the signed-out edge', () => {
-      // Fresh injector with a signal-backed auth stub: the reset effect
-      // tracks userId() reactively, which a jasmine spy cannot express.
-      // History is per user and must not surface on a shared device.
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
       TestBed.configureTestingModule({
@@ -320,9 +315,6 @@ describe('SearchHistoryService', () => {
     });
 
     it('does not over-prune when the live snapshot already delivered the new doc', async () => {
-      // In production a persistent subscription is active, and the local
-      // write's latency-compensated snapshot lands before addDocument's
-      // promise resolves — so the signal already contains the new entry.
       const full = Array.from({ length: MAX_RECENT_SEARCHES }, (_, i) =>
         entry(`r${i}`, `query ${i}`, {}, i)
       );
@@ -426,9 +418,6 @@ describe('SearchHistoryService', () => {
   });
 
   describe('restore', () => {
-    // What a backup actually hands a restore: JSON.stringify leaves a stored
-    // Timestamp as { seconds, nanoseconds }, and the read that produced the
-    // file injected the document id as a field.
     const fromBackup = (overrides: Record<string, unknown> = {}): SavedSearch => ({
       id: 's1',
       userId: 'the-account-the-file-came-from',
@@ -455,8 +444,6 @@ describe('SearchHistoryService', () => {
     });
 
     it('strips the id the read injected', async () => {
-      // firestore.service maps { id: doc.id, ...doc.data() } on every read, so
-      // the file carries a field the document never stored.
       await service.restore(fromBackup());
 
       expect('id' in written()).toBeFalse();

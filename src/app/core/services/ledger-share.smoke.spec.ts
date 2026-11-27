@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { ErrorHandler } from '@angular/core';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -29,38 +26,6 @@ import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
 silenceFirebaseWarnings();
 
-/**
- * LedgerShareService against the emulators, with firestore.rules live: each
- * passing case proves the service's commits are the ones the rules admit,
- * and that a peer reading the household's ledger as the page does (filtered
- * to the live generation) sees what the owner shared and nothing more. The
- * TransactionService cases drive the app's own write paths, whose copies
- * follow each row write.
- *
- * The owner runs the real service on a full client. Its second device, the
- * stale one, is a Lite client on the same app and account; the peer is a
- * Lite client of its own. One full client in the file keeps well inside the
- * connections Chrome allows one host. The household is formed and joined
- * with the commits HouseholdService makes, through the rules; only the
- * invite, which the callable writes, goes past them over REST.
- *
- * No case takes a client offline. A full client that disables its network
- * with a write queued stalls every other full client's traffic to the
- * emulator for tens of seconds (firestore.service.smoke.spec.ts, on
- * waitForPendingWrites), and the whole smoke run with it, so the offline
- * add, share and edit journey is not run here. ledger-share.service.spec.ts
- * shows from the mock's call-order log only that follow issues each copy
- * commit before it returns, behind the personal write issued before it, and
- * transaction.service.spec.ts ('issue, then follow, then await') that each
- * plain write path issues its row write, then follows it in the same step,
- * the copy commit issued while the row write is held unanswered, as offline.
- * That the commits then land in that order across an offline period rests
- * on the SDK's persistent mutation queue, which this suite does not prove.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('LedgerShareService (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -297,8 +262,6 @@ describe('LedgerShareService (emulator smoke test)', () => {
         { provide: AuthService, useValue: { userId: () => owner.uid, currentUser: () => null } },
         { provide: PwaService, useValue: { isOnline: () => true } },
         { provide: ErrorHandler, useValue: errorHandler },
-        // What TransactionService needs besides: a loaded 1:1 table, and no
-        // receipt or budget work, none of which a copy reveals.
         {
           provide: CurrencyService,
           useValue: {
@@ -345,7 +308,6 @@ describe('LedgerShareService (emulator smoke test)', () => {
     expect(shared?.['memberUid']).toBe(owner.uid);
     expect(shared?.['category']).toEqual({ name: 'categoryNames.groceries', icon: jasmine.any(String), color: jasmine.any(String) });
 
-    // The edit as the app makes it: the personal write issued, then followed, then awaited.
     const before = { ...data, sharedWith: [shareKey(householdId)] };
     const change = { amount: 40, description: 'Edited', note: 'still private' };
     const write = rows.updateDocument(rowPath(id), change);
@@ -358,10 +320,8 @@ describe('LedgerShareService (emulator smoke test)', () => {
     expect((await peerView()).has(copyId(id))).withContext('the unshared copy').toBeFalse();
     expect((await rows.getDocument<Transaction>(rowPath(id)))?.sharedWith).toEqual([]);
 
-    // A delete is one commit: the account's copy in every household it holds, and the row.
     await service.share([id], householdId);
     expect((await peerView()).has(copyId(id))).toBeTrue();
-    // Every household the account's index lists, ended memberships included.
     const memberships = await rows.getCollection<{ id: string }>(`users/${owner.uid}/households`);
     await rows.commitBatch([
       ...memberships.map(membership => ({
@@ -414,7 +374,6 @@ describe('LedgerShareService (emulator smoke test)', () => {
     await lite.updateDoc(rowRef(unshared.id), { sharedWith: lite.arrayRemove(key) });
     await lite.deleteDoc(rowRef(deleted.id));
     const missing = await writeRowPastHooks({ sharedWith: [key] });
-    // A row whose copy is of a generation the household no longer has.
     const otherGeneration = await writeRowPastHooks({ sharedWith: [key] });
     await setDocumentAsOwner(copyPath(otherGeneration), {
       memberUid: stringField(owner.uid),
@@ -441,13 +400,9 @@ describe('LedgerShareService (emulator smoke test)', () => {
     await service.share([first.id, second.id], householdId);
     expect(await service.reconcile(householdId, 'check')).toEqual({ pass: 'check', written: 0, deleted: 0 });
 
-    // An amount changed past the hooks leaves the counts alike: the check
-    // settles, and the drift waits for the journal or the weekly full pass.
     await lite.updateDoc(lite.doc(owner.lite, rowPath(first.id)), { amount: 99 });
     expect(await service.reconcile(householdId, 'check')).toEqual({ pass: 'check', written: 0, deleted: 0 });
 
-    // A row shared past the hooks has no copy: the counts differ, and the
-    // full pass writes that copy and the drifted one.
     const missing = await writeRowPastHooks({ sharedWith: [shareKey(householdId)] });
     expect(await service.reconcile(householdId, 'check')).toEqual({ pass: 'full', written: 2, deleted: 0 });
     const view = await peerView();

@@ -3,17 +3,6 @@ import { Timestamp } from '@angular/fire/firestore';
 import { LocaleFormatService } from './locale-format.service';
 import { TranslationService } from './translation.service';
 
-/**
- * The one place user-facing dates and numbers are formatted. The point of
- * every case here is that the output follows the *chosen language*, not the
- * browser's locale and not a hardcoded en-US pattern — the three ways the app
- * used to disagree with itself (#84).
- *
- * These assertions read the runtime's own CLDR data rather than hardcoding
- * expected strings, because the exact glyphs shift between ICU versions. What
- * is pinned is that the service agrees with Intl for the active locale, and
- * that two locales genuinely differ.
- */
 describe('LocaleFormatService', () => {
   let service: LocaleFormatService;
   let translation: jasmine.SpyObj<TranslationService>;
@@ -46,7 +35,6 @@ describe('LocaleFormatService', () => {
           .format(day));
     });
 
-    // The whole defect: one binding, two languages, two different renderings.
     it('renders the same day differently in different languages', () => {
       useLocale('en-US');
       const english = service.formatDate(day, 'long');
@@ -65,7 +53,6 @@ describe('LocaleFormatService', () => {
       expect(service.formatDate(day)).toBe(service.formatDate(day, 'medium'));
     });
 
-    // A binding is not the place to surface bad data as "Invalid Date".
     it('returns an empty string for a missing or unparseable value', () => {
       expect(service.formatDate(null)).toBe('');
       expect(service.formatDate(undefined)).toBe('');
@@ -73,9 +60,6 @@ describe('LocaleFormatService', () => {
     });
   });
 
-  // The order a reader writes the day's fields in, read off the same `short`
-  // style `formatDate` prints on auto. The typed-date reader takes it, so what
-  // a picker shows and what it accepts are one convention (#500).
   describe('fieldOrder', () => {
     it('is month, day, year in en-US', () => {
       useLocale('en-US');
@@ -108,8 +92,6 @@ describe('LocaleFormatService', () => {
     });
 
     it('agrees with the text formatDate prints on the short style', () => {
-      // 2026-08-19 has no field that reads the same as another, so the first
-      // number of the printed date names the first field of the order.
       const day = new Date(2026, 7, 19);
       const first: Record<string, string> = { ymd: '2026', mdy: '8', dmy: '19' };
 
@@ -122,8 +104,6 @@ describe('LocaleFormatService', () => {
       }
     });
 
-    // Reached on every keystroke of a typed date, so the Intl read happens once
-    // per locale.
     it('reads the locale once and answers from memory after', () => {
       const spy = spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').and.callThrough();
 
@@ -174,9 +154,6 @@ describe('LocaleFormatService', () => {
     const from = new Date(2026, 7, 1);
     const to = new Date(2026, 7, 19);
 
-    // Same contract as the dates block: agree with the runtime's own CLDR
-    // for the active locale rather than pinning glyphs that shift between
-    // ICU versions.
     const expected = (locale: string, a: Date, b: Date) =>
       new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
         .formatRange(a, b);
@@ -231,8 +208,6 @@ describe('LocaleFormatService', () => {
       expect(service.formatNumber(2, '1.2-2')).toBe('2.00');
     });
 
-    // Grouping and decimal separators are locale properties even where the
-    // digits are identical.
     it('groups in the active locale', () => {
       useLocale('de-DE');
 
@@ -269,8 +244,6 @@ describe('LocaleFormatService', () => {
         params ? `${key}:${JSON.stringify(params)}` : key);
     });
 
-    // Red by mutation, as main has no formatFileSize.
-    // Mutation: unitDisplay 'long' ("10 megabytes").
     it('writes the dropzone\'s 10 MB limit as Intl writes it in each language', () => {
       expect(service.formatFileSize(10 * 1024 * 1024)).withContext('en').toBe('10 MB');
       for (const tag of ['ja-JP', 'zh-Hant-TW']) {
@@ -279,8 +252,6 @@ describe('LocaleFormatService', () => {
       }
     });
 
-    // Red by mutation, as main has no formatFileSize.
-    // Mutation: steps of 1000, or two fraction digits.
     it('steps by 1024 and keeps one decimal place', () => {
       expect(service.formatFileSize(1024)).toBe(unitIn('en-US', 'kilobyte', 1));
       expect(service.formatFileSize(1_000_000)).toBe(unitIn('en-US', 'kilobyte', 976.6));
@@ -289,32 +260,24 @@ describe('LocaleFormatService', () => {
       expect(service.formatFileSize(1024 ** 4)).toBe(unitIn('en-US', 'gigabyte', 1024));
     });
 
-    // Mutation: the loop steps on the raw value, and 1,048,525 B reads 1,024 kB.
     it('steps up where the figure would be written as 1,024 of its unit', () => {
       expect(service.formatFileSize(1_048_524)).withContext('below the boundary').toBe(unitIn('en-US', 'kilobyte', 1023.9));
       expect(service.formatFileSize(1_048_525)).withContext('kB to MB').toBe(unitIn('en-US', 'megabyte', 1));
       expect(service.formatFileSize(1024 ** 3 - 50_000)).withContext('MB to GB').toBe(unitIn('en-US', 'gigabyte', 1));
     });
 
-    // CLDR writes the byte in English for zh-Hant, and "281 byte" in short en.
-    // Red by mutation, as main has no formatFileSize.
-    // Mutation: the byte step through Intl's 'byte' unit.
     it('reads the byte step from the catalog, its figure grouped in the active locale', () => {
       expect(service.formatFileSize(0)).toBe('common.fileSizeBytes:{"size":"0"}');
       expect(service.formatFileSize(281)).toBe('common.fileSizeBytes:{"size":"281"}');
       expect(service.formatFileSize(1023)).toBe('common.fileSizeBytes:{"size":"1,023"}');
     });
 
-    // Red by mutation, as main has no formatFileSize.
-    // Mutation: the absent-value guard removed.
     it('writes nothing for an absent or non-finite size', () => {
       expect(service.formatFileSize(null)).toBe('');
       expect(service.formatFileSize(undefined)).toBe('');
       expect(service.formatFileSize(Number.NaN)).toBe('');
     });
 
-    // Red by mutation, as main has no formatFileSize.
-    // Mutation: the unit formatter's memo keyed on the unit alone.
     it('follows a locale switch', () => {
       expect(service.formatFileSize(1536)).withContext('en').toBe(unitIn('en-US', 'kilobyte', 1.5));
       useLocale('ja-JP');
@@ -323,9 +286,6 @@ describe('LocaleFormatService', () => {
   });
 
   describe('collation', () => {
-    // A bare localeCompare orders by the device's language. A list the
-    // account reads in Japanese on an English phone was then sorted as
-    // English sorts it, kana first and the kanji by code point (#505).
     const sorted = (words: string[]) => [...words].sort((a, b) => service.compare(a, b));
 
     it('orders Latin text as the account\'s language does, case beside case', () => {
@@ -366,8 +326,6 @@ describe('LocaleFormatService', () => {
   });
 
   describe('formatter reuse', () => {
-    // These are reached from impure pipes, so a fresh Intl formatter per
-    // binding per change-detection cycle is the cost being avoided.
     it('reuses one formatter per locale and option set', () => {
       const spy = spyOn(Intl, 'DateTimeFormat').and.callThrough();
 
@@ -399,8 +357,6 @@ describe('LocaleFormatService', () => {
     });
   });
 
-  // Many specs stub TranslationService with t() alone; a formatter reached
-  // through a shared template must not be what makes them fail.
   it('falls back to the default locale when the mock has no resolver', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

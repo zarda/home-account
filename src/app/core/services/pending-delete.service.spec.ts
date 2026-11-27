@@ -196,8 +196,6 @@ describe('PendingDeleteService', () => {
         }),
       }
     );
-    // The snack bar's own live region, which would read the button out with
-    // the message, is quiet: what a screen reader hears must name the action.
     const [, action, { announcement }] = withAction.calls.mostRecent().args;
     expect(announcement).withContext('the spoken text names the action').toContain(action);
 
@@ -300,8 +298,6 @@ describe('PendingDeleteService', () => {
 
     const first = service.flush();
     const second = service.flush();
-    // The window's end and the notice's own dismissal, arriving after the
-    // flush, find nothing left to delete.
     jasmine.clock().tick(UNDO_WINDOW_MS);
     notices[0].left();
 
@@ -373,8 +369,6 @@ describe('PendingDeleteService', () => {
     const second = deferred(rent);
     expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
 
-    // The first notice reports that it has left only now, after the second
-    // has opened, as Material does; then its action, pressed late.
     notices[0].left();
     notices[0].press();
     notices[0].hold(true);
@@ -386,7 +380,6 @@ describe('PendingDeleteService', () => {
     expect(second.landed()).toBeNull();
     expect(announce).not.toHaveBeenCalled();
 
-    // Nor did the first notice's hold stop the second's window.
     jasmine.clock().tick(UNDO_WINDOW_MS);
     expect(deleteTransaction).toHaveBeenCalledWith('txn-rent');
     await expectAsync(second.outcome).toBeResolvedTo('deleted');
@@ -396,7 +389,6 @@ describe('PendingDeleteService', () => {
     const { outcome } = deferred();
     jasmine.clock().tick(2000);
 
-    // Another notice took its place: Undo cannot be reached any more.
     notices[0].left(false);
 
     expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
@@ -415,7 +407,6 @@ describe('PendingDeleteService', () => {
     jasmine.clock().tick(UNDO_WINDOW_MS - 4000 - 1);
     expect(deleteTransaction).not.toHaveBeenCalled();
 
-    // Held again with a moment left, and released again.
     notices[0].hold(true);
     jasmine.clock().tick(30_000);
     expect(deleteTransaction).not.toHaveBeenCalled();
@@ -795,14 +786,11 @@ describe('PendingDeleteService', () => {
 
     beforeEach(() => {
       spyOn(console, 'error');
-      // The first row's delete is still out when the second row is deferred.
       deleteTransaction.and.callFake((id: string) =>
         id === coffee.id ? new Promise<void>((_, reject) => (fail = reject)) : Promise.resolve()
       );
     });
 
-    // Opened over the second notice, the error would take it down, and a
-    // notice that leaves for any reason but its Undo makes its delete real.
     it('leaves that notice up and its delete waiting, and names the failed row once its window has run out', async () => {
       const first = deferred(coffee);
       const second = deferred(rent);

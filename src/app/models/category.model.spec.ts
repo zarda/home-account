@@ -42,9 +42,6 @@ describe('default category catalog', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  // Ids are `${group.id}_${keyName}`, so a repeated key inside one group would
-  // collide; the same key in two different groups is fine and already relied on
-  // (`miscellaneous` appears under both other_expense and other_income).
   it('does not repeat a nameKey within a group', () => {
     for (const group of ALL_GROUPS) {
       const names = group.categories.map(c => keyName(c.nameKey));

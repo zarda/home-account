@@ -1,28 +1,3 @@
-// Route-level UI smoke test: boots the real router configuration and page
-// components against the Firebase emulators and asserts that each main page
-// renders its landmark heading (and live Firestore data) without errors.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so instances
-// built from root `firebase/*` are incompatible with the ones the app's
-// services receive via DI — they must come from the same copy.
-//
-// Runs only under the emulators:
-//   npm run smoke
-// (CI wraps `npm run test:smoke` with `firebase emulators:exec --only auth,storage,firestore`.)
-//
-// Notes:
-// - `app.config.ts` / `src/environments/environment` are NOT imported: the
-//   local environment file is gitignored, and the app's persistent-cache
-//   Firestore factory stalls Karma teardown (see app.config.spec.ts). The
-//   emulator-connected instances are provided directly via the DI tokens.
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys and seeded data, never copy.
-// - All authenticated pages are visited inside ONE spec: @angular/fire routes
-//   Firestore's async callbacks through the injector that was active at call
-//   time, so the SDK must be terminated (deleteApp) while that spec's
-//   injector is still alive — otherwise pending stream timers fire into a
-//   destroyed injector and crash the run with NG0205 after the specs pass.
 /**
  * Firebase is imported through @angular/fire, not the root `firebase/*`
  * packages, whose separate copy builds instances the app's services cannot
@@ -108,8 +83,6 @@ import { REPORT_TABS } from './features/reports/reports.component';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
-// Declaration order matters here: the final spec shuts the shared Firebase
-// app down, so no spec may run after it. Random ordering would break that.
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
 stripProviderKeys();
@@ -122,14 +95,6 @@ describe('App routes (emulator smoke test)', () => {
   const STORAGE_HOST = '127.0.0.1';
   const STORAGE_PORT = 9199;
   const AUTH_URL = 'http://127.0.0.1:9099';
-  // Raised from 60s when the axe pass joined expectPage: nine routes plus
-  // the tab variants, and `color-contrast` — the rule with the most to say
-  // here, and the slowest — costs a few seconds on a page the size of the
-  // dashboard. Raised again when /household's member view joined: a second
-  // household page, with the rows, cards and members of a formed household.
-  // Raised to 300s when every pass began running once per scheme, and the
-  // cards below the fold and the recurring rules joined: from 11 passes to
-  // 36.
   const WALKTHROUGH_TIMEOUT = 300000;
 
   let app: FirebaseApp;
@@ -137,10 +102,7 @@ describe('App routes (emulator smoke test)', () => {
   let firestore: Firestore;
   let storage: ReturnType<typeof getStorage>;
   let uid: string;
-  // The seeded row the walkthrough shares into its household.
   let blueBottleId: string;
-  // The seeded orange category. The recurring rules sit in it, so the
-  // tiles that draw their glyph on its colour are swept in both schemes.
   let groceriesId: string;
   let mockAuth: MockAuthService;
   let harness: RouterTestingHarness;
@@ -161,9 +123,6 @@ describe('App routes (emulator smoke test)', () => {
    */
   let themeService: ThemeService | undefined;
 
-  // Polls until the rendered DOM satisfies the predicate; flushes change
-  // detection between polls because Firestore listener callbacks arrive
-  // outside the harness's knowledge.
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
@@ -198,9 +157,6 @@ describe('App routes (emulator smoke test)', () => {
     if (data) {
       await waitForDom(`${url} data "${data}"`, () => pageText().includes(data));
     }
-    // A pass audits whatever has rendered, and a landmark can render above
-    // a section still loading: /settings' categories and sign-in activity
-    // load after its profile, and /reports' tabs after its title.
     await waitForDom(
       `${url} loaded`,
       () => !harness.routeNativeElement?.querySelector('app-loading-spinner')
@@ -268,10 +224,6 @@ describe('App routes (emulator smoke test)', () => {
 
     for (const scheme of AUDIT_SCHEMES) {
       await withScheme(requireThemeService(), scheme, async () => {
-        // runAxe finishes the transitions already running, but not one that
-        // has yet to start: the quick filters bind "This month" from a
-        // zero-delay timer, and a class landing during the pass would move
-        // mid-audit. Let such timers land first.
         await new Promise(resolve => setTimeout(resolve));
         harness.detectChanges();
 
@@ -450,20 +402,10 @@ describe('App routes (emulator smoke test)', () => {
 
     expect(screen?.screenName).withContext(`screen_name for ${url}`).toBe(expected);
     if (screenClass) {
-      // screen_class reads the activated snapshot's component, which the
-      // router fills in from the loaded component only after a lazy route
-      // resolves. Asserting it on a real navigation is what proves a page
-      // still reports its own selector rather than 'unknown' now that every
-      // child route loads on demand.
       expect(screen?.screenClass).withContext(`screen_class for ${url}`).toBe(screenClass);
     }
   }
 
-  // beforeAll takes an explicit 30 s rather than Jasmine's 5000 ms default: a
-  // cold emulator's first anonymous sign-in and the seed writes can take
-  // longer than that on a loaded machine. A timed-out beforeAll is reported
-  // as a suite error, and Karma ends the run there: every smoke case not yet
-  // run is lost, not only this file's.
   beforeAll(async () => {
     app = initializeApp(
       {
@@ -486,9 +428,6 @@ describe('App routes (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Seed a category, two transactions (one foreign-currency) and a budget so
-    // the pages exercise their real Firestore read paths, mirroring the shapes
-    // TransactionService.addTransaction / BudgetService write.
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
@@ -545,8 +484,6 @@ describe('App routes (emulator smoke test)', () => {
   }, 30000);
 
   afterAll(async () => {
-    // Normally already done at the end of the walkthrough spec; this is the
-    // safety net if a spec failed before reaching it.
     themeService = undefined;
     await deleteApp(app).catch(() => undefined);
   });
@@ -565,28 +502,16 @@ describe('App routes (emulator smoke test)', () => {
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: mockAuth }
       ],
-      // Keep the module (and its injector) alive after the spec: Firestore
-      // timers scheduled through @angular/fire's zone wrapper re-enter the
-      // capturing injector when they fire, and a destroyed injector turns
-      // those late no-op callbacks into NG0205 crashes in afterAll.
       teardown: { destroyAfterEach: false }
     });
     harness = await RouterTestingHarness.create();
   });
 
-  // No Firestore API is exercised on this path (mocked AuthService + login
-  // page only), so it is safe to run under its own short-lived injector.
   it('redirects unauthenticated visitors to the login page', async () => {
     await harness.navigateByUrl('/dashboard');
     expect(TestBed.inject(Router).url).toBe('/login');
     await waitForDom('login landmark', () => pageText().includes('app.title'));
 
-    // The page's lead line wears a role alias, which ships because a
-    // template names it: on the real route it paints the token the alias
-    // stands for, in each scheme. The Karma page's stylesheet comes from
-    // the same Tailwind config as the shipped one, whose content leaves
-    // specs out, so a utility only a spec names ships no rule: `.ring`,
-    // the bare focus halo, among them.
     const lead = harness.routeNativeElement?.querySelector<HTMLElement>('p.text-fg-secondary');
     expect(lead).withContext("the login page's lead line").toBeTruthy();
     if (lead) {
@@ -618,9 +543,6 @@ describe('App routes (emulator smoke test)', () => {
   it(
     'renders every main page with its landmark and seeded data',
     async () => {
-      // The mock user's id must match the emulator uid so the services'
-      // users/{uid}/… reads pass the isOwner Firestore rules. It stored the
-      // ISO date format, which a picker shows only through the app's adapter.
       /**
        * The emulator's own uid, so the services' `users/{uid}/…` reads pass
        * the isOwner rules, with the ISO date format stored, which a picker
@@ -629,24 +551,12 @@ describe('App routes (emulator smoke test)', () => {
       const user = createMockUser(uid);
       mockAuth.setMockUser({ ...user, preferences: { ...user.preferences, dateFormat: 'YYYY-MM-DD' } });
 
-      // Forced before the first page rather than left on 'system', which
-      // follows the host (dark on a dark Mac, light on CI): between its
-      // passes the walkthrough renders the same scheme on every host.
       takeThemeService().setTheme(AUDIT_SCHEMES[0]);
 
       try {
         await expectPage('/dashboard', 'dashboard.title', 'Blue Bottle Coffee', 'app-dashboard');
         await expectLandmarksNamed();
 
-        // Every component checks with OnPush (ADR 0024), so a view only
-        // repaints when something marks it dirty. Both seeded transactions are
-        // dated today, so the period totals must fall to zero on last month and
-        // come back on this month. The recent-transactions list is deliberately
-        // not the probe: it shows the last five regardless of period.
-        //
-        // A stale view here is the failure mode OnPush introduces, and no
-        // TestBed spec catches it — fixture.detectChanges() checks the view
-        // whether or not anything marked it.
         /**
          * The dashboard's figures, the OnPush probe (ADR 0024): both seeded rows
          * are dated today, so the totals fall to zero on last month and come
@@ -678,8 +588,6 @@ describe('App routes (emulator smoke test)', () => {
           statValues().some(v => /[1-9]/.test(v))
         );
 
-        // The cards below the fold, where the category glyphs are: the
-        // spending legend's tiles and the budget widget's icons.
         await waitForDom(
           'the spending legend and the budget widget, each with its item',
           () =>
@@ -689,12 +597,6 @@ describe('App routes (emulator smoke test)', () => {
         await expectNoAxeViolationsInView('/dashboard', 'app-spending-chart .legend-list');
         await expectNoAxeViolationsInView('/dashboard', 'app-budget-progress');
 
-        // #497: an expense whose category the catalog lacks (one deleted, or
-        // written on another device) names its legend row with the catalog's
-        // word for one, in the reader's language. No catalog is served here,
-        // so the row reads the key, where the English literal it replaced
-        // read "Unknown". Above every seeded total, so it ranks in the
-        // legend's top six; deleted before any other page can read it.
         const legendNames = (): string[] =>
           Array.from(harness.routeNativeElement?.querySelectorAll('app-spending-chart .legend-name') ?? [])
             .map(el => el.textContent?.trim() ?? '');
@@ -732,11 +634,6 @@ describe('App routes (emulator smoke test)', () => {
         );
 
         await expectPage('/transactions', 'transactions.title', 'Blue Bottle Coffee');
-        // #497: each filter's All option is bound to undefined, which Material
-        // reads as a reset unless the select can select it: the trigger then
-        // showed nothing and the field its resting label. With no filter set,
-        // every select reads All, the key here, as no catalog is served. No
-        // goal is seeded, so the goal select is absent and four render.
         /**
          * What each filter select's trigger shows, read a turn after the first
          * pass, since ngModel hands each select its value a microtask after it.
@@ -748,7 +645,6 @@ describe('App routes (emulator smoke test)', () => {
         await waitForDom('the filter grid with its selects', () =>
           !!harness.routeNativeElement?.querySelector('.filter-grid mat-select')
         );
-        // ngModel hands each select its value a microtask after the first pass.
         await new Promise(resolve => setTimeout(resolve));
         harness.detectChanges();
         expect(filterTriggers())
@@ -757,22 +653,14 @@ describe('App routes (emulator smoke test)', () => {
               'an All bound to undefined is a reset Material shows as nothing unless the select can select it (#497)'
           )
           .toEqual(Array<string>(4).fill('transactions.all'));
-        // #500: a routed page's picker reads the root's adapter, not one its
-        // own imports brought.
         const fromInput = harness.fixture.debugElement.query(By.css('.filter-grid input.mat-datepicker-input'));
         expect(fromInput).withContext('the From input').not.toBeNull();
         expect(fromInput.injector.get(DateAdapter) === TestBed.inject(DateAdapter))
           .withContext("the From input's adapter is the root's, not one the routed page's own imports brought (#500)")
           .toBeTrue();
-        // The root's adapter shows the account's own format, here the ISO
-        // date the mock user stored.
         expect((fromInput.nativeElement as HTMLInputElement).value)
           .withContext("the From date, in the account's YYYY-MM-DD")
           .toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        // Each toggle is named from the catalog by the one slotted name,
-        // filled with its own field's label. With no catalog served both read
-        // the slotted key; the unit spec reads the filled words in each
-        // language...
         const toggleNames = (): string[] =>
           Array.from(
             harness.routeNativeElement?.querySelectorAll('.filter-grid mat-datepicker-toggle button') ?? []
@@ -795,9 +683,6 @@ describe('App routes (emulator smoke test)', () => {
             'the From and To toggles once the echo is lifted, both the slotted key again as no catalog is served, which every later read of the walkthrough expects'
           )
           .toEqual(['datepicker.openCalendarFor', 'datepicker.openCalendarFor']);
-        // ...and the labels its calendar reads are still the root's, where
-        // Material's English default stood: an intl a routed parent provided
-        // would put the calendar's previous, next and close back in English.
         const fromToggle = harness.fixture.debugElement.query(By.css('.filter-grid mat-datepicker-toggle'));
         expect(fromToggle).withContext('the From toggle').not.toBeNull();
         const toggleIntl = fromToggle.injector.get(MatDatepickerIntl);
@@ -806,10 +691,6 @@ describe('App routes (emulator smoke test)', () => {
           .toBeTrue();
         expect(toggleIntl.openCalendarLabel).withContext("the root's label, the key here").toBe('datepicker.openCalendar');
         await expectNoAxeViolationsInView('/transactions', '.filter-grid');
-        // #505: the grid hides Material's subscript, so text that is no date
-        // in From showed the error outline and told a screen reader nothing.
-        // The reason is the field's description, off the screen, once the
-        // reader leaves the field. No catalog is served, so it is the key.
         const from = fromInput.nativeElement as HTMLInputElement;
         /**
          * The words of what describes `input`. The grid takes Material's
@@ -848,15 +729,9 @@ describe('App routes (emulator smoke test)', () => {
         withDateFormat('YYYY-MM-DD');
         typeIntoFrom(fromDate);
         await waitForDom('From described by nothing once it reads as a date', () => describedBy(from) === '');
-        // The description sort is not walked here: at the harness's width the
-        // list is cards, which have no header to sort by. Its collation is
-        // held by the list's own spec and by journey 120.
 
         await expectPage('/budgets', 'budget.title', 'Groceries Budget');
         await expectNoAxeViolationsInView('/budgets', 'app-budget-overview');
-        // #446: a link to a tab is followed while the page is open, from a
-        // tab the reader chose, and the parameter leaves the URL once read,
-        // so the same link taps through a second time.
         /**
          * The budgets page's tabs, walked twice (#446): a link to a tab is
          * followed while the page is open, from a tab the reader chose, and its
@@ -873,8 +748,6 @@ describe('App routes (emulator smoke test)', () => {
           budgetTabs()[goalsTab].click();
           harness.detectChanges();
           await waitForDom(`the Goals tab chosen, ${visit} visit`, () => activeBudgetTab() === goalsTab);
-          // At once, with no turn between: the link must not depend on the
-          // strip having reported the reader's own choice back to the page.
           await harness.navigateByUrl('/budgets?tab=budgets');
           await waitForDom(`the Budgets tab its link names, ${visit} visit`, () => activeBudgetTab() === 0);
           await waitForDom(
@@ -882,24 +755,15 @@ describe('App routes (emulator smoke test)', () => {
             () => !TestBed.inject(Router).url.includes('tab=')
           );
         }
-        // BUDGET_TABS and REPORT_TABS are what the data hub's ?tab= links are
-        // checked against, and this is the only place the real strips render.
-        // A tab added to a template without a name added to the list would
-        // otherwise leave the hub silently linking at the wrong section.
         expect(
           harness.routeNativeElement?.ownerDocument.querySelectorAll('.mdc-tab').length
         ).withContext('budget tabs').toBe(BUDGET_TABS.length);
 
-        // The title renders above the page's loading gate, so the landmark
-        // alone would audit the spinner; a tab label exists only past it.
         await expectPage('/reports', 'reports.title', 'reports.spendingAnalysis');
         await waitForDom(
           'reports chart canvas',
           () => !!harness.routeNativeElement?.ownerDocument.querySelector('canvas')
         );
-        // After the canvas, not before: the reports tab strip sits behind the
-        // page's loading gate, so it does not exist at the moment the landmark
-        // resolves.
         expect(
           harness.routeNativeElement?.ownerDocument.querySelectorAll('.mdc-tab').length
         ).withContext("report tabs, counted once the chart's canvas is drawn, since the strip sits behind the page's loading gate").toBe(REPORT_TABS.length);
@@ -975,9 +839,6 @@ describe('App routes (emulator smoke test)', () => {
           () => monthlyShows('.monthly-comparison')
         );
 
-        // Drive the lazily created Forecast tab: its recurring listener only
-        // opens on selection, and with no seeded rules it must land on the
-        // empty state rather than a broken chart.
         /**
          * The reports tabs, whose last, Forecast, is built on selection: its
          * recurring listener opens only then, and with no rule seeded it has to
@@ -995,11 +856,6 @@ describe('App routes (emulator smoke test)', () => {
         );
         await expectPageHeadingsInOrder(harness.routeNativeElement!, '/reports forecast, before its first rule');
 
-        // Seeded live, after the empty state is proven rather than instead of
-        // it: the tab's listener is already open, so a new rule has to reach
-        // it without a reload. This is the only place the forecast chart is
-        // actually built — the empty state above never constructs a series, so
-        // nothing else here exercises the bucketing (issue #268).
         /**
          * When the rules seeded live fall due. The first is seeded once the
          * empty state is proven, so it has to reach the tab's open listener with
@@ -1025,15 +881,9 @@ describe('App routes (emulator smoke test)', () => {
           'forecast chart once a rule arrives',
           () => pageText().includes('reports.forecastProjectedNet')
         );
-        // The report period is the current month, comfortably inside the point
-        // ceiling, so the chart stays at one point per day and says nothing
-        // about bucket width.
         expect(pageText())
           .withContext('bucket caption at one point per day')
           .not.toContain('reports.forecastBucketNote');
-        // The forecast's words, each part scrolled into the band axe can
-        // score: the header's note and horizon toggles, and the summary's
-        // projected net and rate caption.
         await expectNoAxeViolationsInView('/reports', 'app-forecast .forecast-header');
         await expectNoAxeViolationsInView('/reports', 'app-forecast .forecast-summary');
         await waitForDom('/reports forecast, its chart drawn: its tab chosen, its body alone', () =>
@@ -1058,9 +908,6 @@ describe('App routes (emulator smoke test)', () => {
           );
         }
 
-        // A paused rule beside the active one, in the same orange category:
-        // the Recurring tab draws each rule's glyph on a tile of that colour,
-        // and a paused card has to hold its glyph at 4.5:1 too, not fade it.
         await addDoc(collection(firestore, `users/${uid}/recurring`), {
           userId: uid,
           name: 'Magazine',
@@ -1083,8 +930,6 @@ describe('App routes (emulator smoke test)', () => {
         });
         await expectNoAxeViolationsInView('/budgets?tab=recurring', 'app-recurring-transactions .recurring-grid');
 
-        // Upcoming lists the active rule, on its tile, once a rule exists; the
-        // dashboard's first visit had none.
         await expectPage('/dashboard', 'dashboard.title', 'Gym', 'app-dashboard');
         await waitForDom(
           'Upcoming with the active rule',
@@ -1092,15 +937,6 @@ describe('App routes (emulator smoke test)', () => {
         );
         await expectNoAxeViolationsInView('/dashboard', 'app-upcoming-bills');
 
-        // A goal with every part its card draws, written through the client so
-        // the rules check its shape: a target date, linked money beside the
-        // manual contributions, two items with one done, and a note. The
-        // linked money puts View transactions beside Contribute in the card's
-        // actions. Each part of the card, its actions too, is swept in view.
-        // Opened from the dashboard rather than from the Recurring tab: the
-        // budgets page reads its ?tab= once, as it is built, so a second visit
-        // that reuses it stays on the tab it was on. Deleted once swept, so the
-        // pages after this one read what they read before it.
         /**
          * A goal with every part its card draws, written through the client so
          * the rules check its shape; its linked money puts View transactions
@@ -1142,11 +978,6 @@ describe('App routes (emulator smoke test)', () => {
         }
 
         await expectPage('/settings', 'settings.title', 'Test User');
-        // The Preferences panel opens expanded, so its four switches were in
-        // the pass above, which runs `button-name` without the check that let
-        // a switch nobody named pass (axeOptions). Each is named by the words
-        // it shows, the key here as no catalog is served, and the section's
-        // label names the group around it, not the switch.
         const switchNames = Array.from(
           harness.routeNativeElement?.querySelectorAll(
             'app-security-settings, app-reminder-settings, app-weekly-recap-settings, app-analytics-settings'
@@ -1179,9 +1010,6 @@ describe('App routes (emulator smoke test)', () => {
             'h2 analytics.settingsTitle',
             'h2 settings.securityActivity'
           ]);
-        // The hub counts each stored kind through a server-side aggregate. The
-        // seeded categories prove the counts land as numbers rather than as the
-        // dash a failed aggregate would leave behind.
         await expectPage('/data', 'data.title', undefined, 'app-data-hub');
         await waitForDom(
           'a stored-kind count',
@@ -1192,30 +1020,14 @@ describe('App routes (emulator smoke test)', () => {
               ) ?? []
             ).some(cell => /^\d+$/.test(cell.textContent?.trim() ?? ''))
         );
-        // The upload step at rest, nothing picked: the route has no guard. The
-        // upload area starts below the frame's fold, so its contents are swept
-        // in view as well as by the page's pass. The zone around them is
-        // taller than the band axe can score, by its padding.
         await expectPage('/import/file', 'import.title', undefined, 'app-import-wizard');
         await expectNoAxeViolationsInView('/import/file', 'app-file-dropzone .dropzone-content');
         const importBack = harness.routeNativeElement?.querySelector('.wizard-header .back-button');
         expect(importBack ? accessibleName(importBack) : null)
           .withContext("the import header's Back, named by the key that says where it goes, as no catalog is served there")
           .toBe('import.backToTransactions');
-        // A signed-in account with no household lands on the setup. The
-        // household listeners the page opens close when it is left, and it is
-        // left here, well before the app is deleted below: a listener still
-        // streaming into deleteApp surfaces as an unhandled error.
         await expectPage('/household', 'household.title', 'household.setup.createTitle', 'app-household');
 
-        // The member view, swept too: it holds most of the page's markup. The
-        // account forms two households through the service's own commits,
-        // which the rules check, so the header's switcher lists two
-        // memberships; the page shows the one formed last. One invite written
-        // the way the callable writes it puts the mail-status copy on the
-        // page. One seeded row is shared into the household shown the way the
-        // app shares one, so the view has a shared row to show; the other
-        // stays private and must not show.
         await setDoc(doc(firestore, `users/${uid}`), {
           email: 'test@example.com',
           displayName: 'Test User',
@@ -1226,9 +1038,6 @@ describe('App routes (emulator smoke test)', () => {
         const householdService = TestBed.inject(HouseholdService);
         await householdService.create('Away');
         const householdId = await householdService.create('Home');
-        // share() resolves once the row names the household, whether or not
-        // its copy was written (a refused copy is left to the sweep), so the
-        // row showing below is what proves the rules took the copy.
         await TestBed.inject(LedgerShareService).share([blueBottleId], householdId);
         const stored = await getDocumentAsOwner(`households/${householdId}`);
         await setDocumentAsOwner(`householdInvites/${householdId}_walkthrough-invitee`, {
@@ -1245,8 +1054,6 @@ describe('App routes (emulator smoke test)', () => {
           expiresAt: timestampField(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
           mail: stringField('held')
         });
-        // Still on /household: the page swaps to the member view as the
-        // listeners hear the household, with no navigation to wait on.
         await waitForDom('the member view, with its shared row, its plans section, its members and its pending invite', () => {
           const text = pageText();
           return ['Blue Bottle Coffee', 'household.plans.empty', 'household.members.dissolveHeading',
@@ -1254,9 +1061,6 @@ describe('App routes (emulator smoke test)', () => {
         });
         expect(pageText()).withContext('a row not shared stays private').not.toContain('Tokyo Dinner');
         await expectNoAxeViolations('/household');
-        // The household's own budget and goal, with a contribution, made
-        // through the plans service the page provides and feeds, so the
-        // section's cards are swept as well as its empty state.
         const plans = harness.fixture.debugElement.query(By.css('app-household')).injector.get(HouseholdPlansService);
         const today = new Date();
         await plans.createBudget({
@@ -1269,8 +1073,6 @@ describe('App routes (emulator smoke test)', () => {
         });
         const goalId = await plans.createGoal({ name: 'Walkthrough goal', targetAmount: 500, currency: 'USD' });
         await plans.addContribution(goalId, 25, today);
-        // Counted, not counting: a card still waiting on a feed replaces its
-        // figures, progress bar and contributions list with one line.
         await waitForDom('the plans section with its budget, its goal and its contribution', () => {
           const text = pageText();
           const section = harness.routeNativeElement?.querySelector('app-household-plans');
@@ -1290,9 +1092,6 @@ describe('App routes (emulator smoke test)', () => {
         expect(householdNameOf('app-household-plans button.plan-contribute'))
           .withContext("the Walkthrough goal's Add contribution, named by the key that slots its goal in")
           .toBe('household.plans.addContributionTo');
-        // The switcher's panel renders in the overlay container, outside the
-        // routed element the page-level pass audits, so it is swept on its own
-        // and closed before that pass.
         const page = harness.routeNativeElement?.ownerDocument;
         harness.routeNativeElement
           ?.querySelector<HTMLElement>('.household-switcher-select .mat-mdc-select-trigger')
@@ -1339,39 +1138,19 @@ describe('App routes (emulator smoke test)', () => {
         expectScreenName('/household', 'app-household');
         expectCurrentRouteMarked('/household');
         await expectNoAxeViolations('/household');
-        // The household's own address reaches the same page through a child
-        // with no component of its own: named by its template, never the id,
-        // and classed as the page.
         await harness.navigateByUrl(`/household/${householdId}`);
         expectScreenName(`/household/${householdId}`, 'app-household', 'household/:hid');
-        // The about page has no seeded data of its own, so the landmark is the
-        // whole assertion: what it proves is that the route resolves its
-        // component at all, which is the part that changed when the layout's
-        // children stopped being imported eagerly.
         await expectPage('/about', 'about.title', undefined, 'app-about');
         expect(TestBed.inject(Router).url).toBe('/about');
 
-        // The household page is closed, and its listeners with it; the
-        // erasure path dissolves with one-shot reads and needs none.
         await householdService.deleteAll();
 
-        // Drain in-flight async work before shutting Firebase down, so nothing
-        // races the teardown into the afterAll window: the exchange-rate
-        // initialization chain (Firestore cache read + external fetch) is the
-        // long pole, plus a grace tick for fire-and-forget emulator writes.
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Destroy the routed components first (teardown is disabled, so nothing
-        // else will): their ngOnDestroy hooks close the Firestore listeners,
-        // which must not still be streaming when the app is deleted below —
-        // terminated streams reject asynchronously and would surface as
-        // unhandled errors in afterAll.
         harness.fixture.destroy();
         await new Promise(resolve => setTimeout(resolve, 300));
 
-        // Stop all remaining Firestore streams/timers while this spec's
-        // injector is still alive (see header comment).
         await deleteApp(app);
         await new Promise(resolve => setTimeout(resolve, 300));
       } finally {

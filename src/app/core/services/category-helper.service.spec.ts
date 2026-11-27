@@ -63,8 +63,6 @@ describe('CategoryHelperService', () => {
         expect(service.getCategoryName('cat3', categoriesMap)).toBe('Salary');
       });
 
-      // No catalog is loaded here, so the translation answers with its key:
-      // the fallback is the reader's word for unknown, not English.
       it('names an unknown id in the reader\'s language', () => {
         expect(service.getCategoryName('invalid', categoriesMap)).toBe('common.unknownCategory');
       });

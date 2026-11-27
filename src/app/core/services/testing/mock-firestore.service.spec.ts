@@ -9,15 +9,9 @@ import {
 } from '@angular/fire/firestore';
 import { MockFirestoreService } from './mock-firestore.service';
 
-/**
- * The mock's batch recorder, call-order log and aggregate stub: the helpers
- * other specs pin write order and reconcile figures with.
- */
 describe('MockFirestoreService', () => {
   let mock: MockFirestoreService;
 
-  // deleteField and increment go through the zone wrapper, which warns
-  // outside an injector.
   const inInjector = <T>(make: () => T): T => TestBed.runInInjectionContext(make);
 
   beforeEach(() => {
@@ -49,7 +43,6 @@ describe('MockFirestoreService', () => {
 
     it('refuses the whole batch with not-found when an update names a missing document', async () => {
       mock.setMockDocument('a/1', { x: 1 });
-      // A row seeded only as part of a collection is not a document here.
       mock.setMockCollection('a', [{ id: '4', x: 4 }]);
 
       await expectAsync(mock.commitBatch([
@@ -344,7 +337,6 @@ describe('MockFirestoreService', () => {
     expect(mock.commitBatchSpy.calls).toEqual([]);
     expect(mock.commitOnlineSpy.calls).toEqual([]);
     expect(await mock.aggregateFromServer('a', undefined, { count: true })).toEqual({ count: 0 });
-    // Last, since it logs a call and records a batch of its own.
     await expectAsync(mock.commitBatch([])).toBeResolved();
   });
 });

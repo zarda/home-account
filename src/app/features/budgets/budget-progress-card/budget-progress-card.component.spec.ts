@@ -83,8 +83,6 @@ describe('BudgetProgressCardComponent', () => {
       return translations[key] || key;
     });
     mockTranslationService.getIntlLocale.and.returnValue('en-US');
-    // Mirrors CurrencyService.formatCurrency's decimal rules (two decimals
-    // for USD-like currencies) so rendering assertions stay realistic.
     mockCurrencyService = {
       formatCurrency: jasmine
         .createSpy('formatCurrency')
@@ -257,14 +255,10 @@ describe('BudgetProgressCardComponent', () => {
       fixture.detectChanges();
     }
 
-    // The menu renders in the CDK overlay, outside the fixture.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    // Each severity at a spend that reaches it under the budget's 80%
-    // threshold. Critical shares the warning colour, as the bar does: there
-    // is no orange token, and the alert's own words name the severity.
     const SEVERITIES = [
       { name: 'within budget', spent: 40, token: '--color-success-text', alert: false },
       { name: 'warning', spent: 85, token: '--color-warning-text', alert: true },
@@ -300,9 +294,6 @@ describe('BudgetProgressCardComponent', () => {
       }
     });
 
-    // Material paints the indicator as the inner bar's top border. It is a
-    // graphic, so its floor is 3:1 (WCAG 1.4.11), against the track it runs
-    // along and the card around it.
     it("draws each severity's bar in the colour its percentage reads in, at 3:1 or better on its track and the card, in both themes", () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
@@ -354,7 +345,6 @@ describe('BudgetProgressCardComponent', () => {
       }
     });
 
-    // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
     it('paints the menu button in --text-muted, its glyph at 3:1 or better, in both themes', () => {
       render();
       for (const theme of THEMES) {
@@ -375,11 +365,6 @@ describe('BudgetProgressCardComponent', () => {
       }
     });
 
-    /**
-     * The menu renders in the overlay, outside the card, so nothing scoped to
-     * the card reaches it; and Material paints an item's label and icon from
-     * its own tokens. Both are read where they are painted.
-     */
     it('paints the delete item of its menu red, label and icon, at AA or better on the menu, in both themes', () => {
       render();
       part('.menu-btn').click();
@@ -573,9 +558,6 @@ describe('BudgetProgressCardComponent', () => {
       expect(menuButton).toBeTruthy();
     });
 
-    // The Budgets page renders one card per budget, so a menu button named
-    // only "More actions" would repeat down the grid with nothing to tell
-    // one card's menu from the next.
     it("names its menu button after its own budget, so two cards' menus differ", () => {
       const other = TestBed.createComponent(BudgetProgressCardComponent);
       other.componentRef.setInput('budget', createMockBudget({ id: 'budget2', name: 'Rent Budget' }));
@@ -588,8 +570,6 @@ describe('BudgetProgressCardComponent', () => {
     });
   });
 
-  // The Budgets page lists the cards under the page's own h1, with no heading
-  // between, so each card's name is an h2 and the card holds no other.
   describe('its heading', () => {
     beforeEach(() => fixture.componentRef.setInput('budget', createMockBudget()));
 
@@ -626,8 +606,6 @@ describe('BudgetProgressCardComponent', () => {
     });
   });
 
-  // A glyph fills its box only when its line box is its font size, so the
-  // row that centres the box centres the glyph.
   describe('icon sizes', () => {
     const icon = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
 
@@ -638,9 +616,6 @@ describe('BudgetProgressCardComponent', () => {
       expect(iconBox(icon('.menu-btn mat-icon'))).toEqual(iconSquare(token));
     });
 
-    // The measurement sees only the branch the Karma window falls in, so
-    // both branches are read from the stylesheet: the declarations of every
-    // rule naming `.menu-btn` that matches the glyph, by media condition.
     it('declares the menu glyph --text-base below 640px and --text-lg from it, its box and line box in em', () => {
       fixture.componentRef.setInput('budget', createMockBudget());
       fixture.detectChanges();
@@ -666,14 +641,11 @@ describe('BudgetProgressCardComponent', () => {
     });
   });
 
-  // G3 (docs/ui-overflow.md): nothing is cut. A name is its owner's own
-  // words and may be one unbreakable run; a figure keeps every digit.
   describe('at a phone width', () => {
     let host: HTMLElement;
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // 375px less the app shell's 16px gutters and the page's 16px gutters.
       host.style.display = 'block';
       host.style.width = '311px';
       document.body.appendChild(host);
@@ -703,8 +675,6 @@ describe('BudgetProgressCardComponent', () => {
         .withContext('the name runs onto more lines')
         .toBeGreaterThan(parseFloat(style.lineHeight) * 1.5);
 
-      // Its box only: Material's own 48px touch target inside it widens its
-      // scrollWidth by design.
       const menu = (host.querySelector('.menu-btn') as HTMLElement).getBoundingClientRect();
       expect(menu.width).toBeGreaterThanOrEqual(40);
       expect(menu.height).toBeGreaterThanOrEqual(40);

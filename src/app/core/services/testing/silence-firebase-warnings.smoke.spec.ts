@@ -1,15 +1,3 @@
-// Regression net for the noise silenceFirebaseWarnings() removes (#355).
-// @angular/fire's zone wrapper warns whenever a call happens outside an
-// Angular injection context — the normal case for every raw SDK call this
-// suite's beforeAll/afterAll hooks and spec bodies make. See
-// silence-firebase-warnings.ts for the full mechanism; this spec exists so
-// that if a future @angular/fire changes the advisory wording or the
-// log-level gating, the drift shows up here as a red build instead of the
-// noise silently coming back into every smoke run.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts's header for why the two are
-// incompatible instances.
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator } from '@angular/fire/firestore';
@@ -35,8 +23,6 @@ describe('silenceFirebaseWarnings (emulator smoke test)', () => {
   it('keeps the injection-context quartet silent against the emulators', async () => {
     const warnSpy = spyOn(console, 'warn').and.callThrough();
 
-    // The same out-of-context shape every existing smoke file's beforeAll
-    // uses: no TestBed, no injector, called straight from the spec body.
     const app: FirebaseApp = initializeApp(
       {
         apiKey: 'fake-api-key',

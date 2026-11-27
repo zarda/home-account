@@ -76,8 +76,6 @@ describe('notification routes', () => {
     });
 
     it('refuses a control character, which a URL parser strips', () => {
-      // A tab or newline between the slashes is removed before parsing, so
-      // `/\t/evil.example` would open as `//evil.example`.
       expect(safeAppRoute('/\t/evil.example/')).toBeNull();
       expect(safeAppRoute('/\n/evil.example/')).toBeNull();
       expect(safeAppRoute('/\r/evil.example/')).toBeNull();

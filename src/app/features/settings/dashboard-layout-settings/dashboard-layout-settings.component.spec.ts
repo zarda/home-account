@@ -17,8 +17,6 @@ describe('DashboardLayoutSettingsComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let announcer: jasmine.SpyObj<AnnouncerService>;
 
-  // With holdWrites on, each write waits in pendingWrites until the case lands
-  // or fails it, so a case can overlap one save with the next change.
   let holdWrites: boolean;
   let pendingWrites: { land: () => void; fail: (error: Error) => void }[];
 
@@ -31,8 +29,6 @@ describe('DashboardLayoutSettingsComponent', () => {
   const userWith = (preferences: Partial<UserPreferences>): User =>
     ({ id: 'user-1', preferences }) as User;
 
-  // Params are folded into the output, so an assertion on a string also pins
-  // what it was filled with.
   const t = (key: string, params?: Record<string, string | number>): string =>
     params ? `${key}|${JSON.stringify(params)}` : key;
 
@@ -72,15 +68,11 @@ describe('DashboardLayoutSettingsComponent', () => {
         ? new Promise((land, fail) => pendingWrites.push({ land: () => land(), fail }))
         : Promise.resolve();
 
-    // As AuthService does: the nested write lands, then its fields are merged
-    // one level deep into the user as it stands by then.
     auth.updatePreferenceFields.and.callFake(async (key, fields) => {
       await landing();
       const latest = currentUser()!;
       currentUser.set({ ...latest, preferences: withPreferenceFields(latest.preferences, key, fields) });
     });
-    // As AuthService does: the write lands, then its change is folded into
-    // the user as it stands by then.
     auth.updateUserPreferences.and.callFake(async prefs => {
       await landing();
       const latest = currentUser()!;
@@ -177,9 +169,6 @@ describe('DashboardLayoutSettingsComponent', () => {
   });
 
   describe('a failed toggle', () => {
-    // The rejection lands before change detection renders the hidden state, so
-    // the binding never reads a changed value and only the component turning
-    // the switch back makes it agree with the account again.
     it('says so, and turns the switch back on', async () => {
       auth.updatePreferenceFields.and.rejectWith(new Error('offline'));
       render();
@@ -207,8 +196,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       fixture.detectChanges();
 
       expect(notifications.error).toHaveBeenCalledOnceWith('settings.dashboardLayoutSaveFailed');
-      // The failed save is an event, so the correction queues behind the
-      // position it corrects rather than replacing it.
       expect(announcer.announce.calls.allArgs()).toEqual([
         [
           t('settings.dashboardCardMoved', {
@@ -242,8 +229,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(auth.updatePreferenceFields).toHaveBeenCalledOnceWith('dashboardLayout', {
         order: { set: ['upcoming', 'recent', 'chart', 'insights', 'budgets'] },
       });
-      // A position is current state: a later move makes it stale, so it
-      // replaces any position still waiting to be spoken.
       expect(announcer.announce).toHaveBeenCalledOnceWith(
         t('settings.dashboardCardMoved', { card: 'dashboard.recentTransactions', position: 2, total: 5 }),
         'polite',
@@ -271,8 +256,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(moveButton('budgets', 'up').disabled).toBe(false);
     });
 
-    // Move up is disabled once the card reaches the first row, and a disabled
-    // button cannot hold focus.
     it('hands focus to Move down when a card reaches the first row', async () => {
       render();
 
@@ -306,9 +289,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(document.activeElement).toBe(moveButton('insights', 'up'));
     });
 
-    // A held Enter's repeats go to whatever holds focus by then, and focus
-    // stays on Move down while the card can still go down: each repeat moved
-    // the card one row further, down to the last.
     it('moves a card one row for an Enter held down on Move down', async () => {
       const moved: DashboardCardId[] = ['upcoming', 'recent', 'chart', 'insights', 'budgets'];
       render();
@@ -352,7 +332,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(resetButton().disabled).toBe(true);
     });
 
-    // A switch turned off and on again leaves the map with neither field.
     it('is disabled while the stored layout holds neither field', () => {
       render({ dashboardLayout: {} });
 
@@ -405,8 +384,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(rows()).toEqual(stored.order);
     });
 
-    // A preference write from anywhere replaces the whole user object, so a
-    // layout derived by identity would snap back to the account's mid-save.
     it('keeps a pending move when an unrelated preference changes', async () => {
       let settle!: () => void;
       auth.updatePreferenceFields.and.returnValue(new Promise<void>(resolve => (settle = resolve)));
@@ -506,8 +483,6 @@ describe('DashboardLayoutSettingsComponent', () => {
       expect(rows()).toEqual(defaultOrder);
     });
 
-    // One failed save, two things to undo: the switch pressed and the move
-    // announced, each once, behind the one snackbar.
     it('undoes a toggle and a move that shared a failed save', async () => {
       holdWrites = true;
       render();

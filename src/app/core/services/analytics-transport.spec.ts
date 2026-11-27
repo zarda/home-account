@@ -37,11 +37,6 @@ class TestWebAnalyticsTransport extends WebAnalyticsTransport {
 }
 
 describe('WebAnalyticsTransport', () => {
-  // A child of the TestBed injector so destroying it for one spec cannot
-  // reach the root injector the rest of the suite depends on. No Analytics
-  // token is provided: injector.get(Analytics, null) must fall through to
-  // the null default, since these specs have no Firebase app to back a real
-  // one and must never hand the SDK a fake.
   /**
    * A child of the TestBed injector, so destroying it in one case cannot reach
    * the root injector the rest of the suite uses. It provides no Analytics
@@ -52,10 +47,6 @@ describe('WebAnalyticsTransport', () => {
     return createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
   }
 
-  // The regression this task fixes: before the disposal guards existed, the
-  // resumed resolve() ran straight into runInInjectionContext / injector.get
-  // on a destroyed injector and rejected with NG0205 — a warning every
-  // caller here can only console.warn, not act on.
   it('a logEvent parked on isSupported resolves quietly when the injector is destroyed', async () => {
     let resolveSupported!: (value: boolean) => void;
     const supported = new Promise<boolean>(resolve => {
@@ -64,9 +55,6 @@ describe('WebAnalyticsTransport', () => {
     const injector = testInjector();
     const transport = new TestWebAnalyticsTransport(injector, supported);
 
-    // Both calls run synchronously up to the parked await before anything
-    // else happens, landing in the same in-flight state a real caller would
-    // be in between an enable and isSupported() settling.
     const enabling = expectAsync(transport.setEnabled(true))
       .withContext('called, not awaited: it runs up to the parked isSupported() before the injector goes')
       .toBeResolved();
@@ -84,9 +72,6 @@ describe('WebAnalyticsTransport', () => {
     const supported = new Promise<boolean>(resolve => {
       resolveSupported = resolve;
     });
-    // Resolved up front: a hang here would mean disposal stopped being
-    // checked before ever reaching checkSupported(), not that it was never
-    // reached at all.
     resolveSupported(true);
     const injector = testInjector();
     const transport = new TestWebAnalyticsTransport(injector, supported);
@@ -104,9 +89,6 @@ describe('WebAnalyticsTransport', () => {
   });
 
   it('switches off without ever resolving the token', async () => {
-    // Resolving the Analytics instance purely to disable it would create the
-    // very gtag load the toggle exists to prevent, so a disable before any
-    // enable must not reach checkSupported() at all.
     const transport = new TestWebAnalyticsTransport(testInjector(), Promise.resolve(true));
 
     await expectAsync(transport.setEnabled(false)).toBeResolved();
@@ -115,8 +97,6 @@ describe('WebAnalyticsTransport', () => {
   });
 
   it('short-circuits before the risky await when no measurement id is configured', async () => {
-    // CI's stub measurement id lands here. The memo still has to close, or
-    // every later call would re-enter the same dead path.
     const transport = new TestWebAnalyticsTransport(testInjector(), Promise.resolve(true));
     transport.configured = false;
 
@@ -127,8 +107,6 @@ describe('WebAnalyticsTransport', () => {
   });
 
   it('abandons an enable that was switched back off while isSupported was parked', async () => {
-    // The await inside resolve() is exactly where a toggle-off lands. The
-    // re-check after it is what stops a stale enable arming analytics.
     let resolveSupported!: (value: boolean) => void;
     const supported = new Promise<boolean>(resolve => { resolveSupported = resolve; });
     const transport = new TestWebAnalyticsTransport(testInjector(), supported);
@@ -150,8 +128,6 @@ describe('WebAnalyticsTransport', () => {
   });
 
   it('stands down immediately when handed an already-destroyed injector', async () => {
-    // injector.get throws once the injector is gone, so onDestroy would never
-    // fire and the disposal flag would stay false forever.
     const injector = testInjector();
     injector.destroy();
 
@@ -178,17 +154,11 @@ describe('WebAnalyticsTransport', () => {
     await first;
     await second;
 
-    // The resolved memo holds: only the very first resolve() call — here,
-    // setEnabled's — ever reaches checkSupported().
     expect(transport.checkSupportedCalls).toBe(1);
   });
 });
 
 describe('WebAnalyticsTransport page fields on the hits gtag logs by itself', () => {
-  // session_start and user_engagement are logged by gtag, not by this app, so
-  // the per-event merge in logEvent never sees them; left alone they carry
-  // document.location, household id included. Only gtag's `set` command
-  // reaches them.
   const hid = 'abc123';
   const templated = () => ({
     page_location: `${window.location.origin}/household/:hid`,
@@ -201,9 +171,6 @@ describe('WebAnalyticsTransport page fields on the hits gtag logs by itself', ()
     setAnalyticsCollectionEnabled: jasmine.Spy;
     setDefaultEventParameters: jasmine.Spy;
   };
-  // setDefaultEventParameters' call count each time the Analytics token is
-  // read: reading it is what runs provideAnalytics' factory, and only a
-  // default set before that read is held and replayed behind gtag's config.
   /**
    * setDefaultEventParameters' call count at each read of the Analytics token,
    * the read that runs provideAnalytics' factory.
@@ -214,8 +181,6 @@ describe('WebAnalyticsTransport page fields on the hits gtag logs by itself', ()
     history.replaceState(history.state, '', path);
   }
 
-  // The instance is a bare object only the stubbed SDK functions ever
-  // receive, so the real SDK is never handed something it cannot use.
   function transportWithInstance(): TestWebAnalyticsTransport {
     const analytics = {} as Analytics;
     const injector = createEnvironmentInjector(
@@ -387,7 +352,6 @@ describe('NativeAnalyticsTransport', () => {
 
     await transport.setEnabled(true);
 
-    // Re-pushing would restart the measurement session for no reason.
     expect(nativeCall).not.toHaveBeenCalled();
   });
 

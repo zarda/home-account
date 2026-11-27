@@ -139,8 +139,6 @@ describe('InsightsService', () => {
       service.load(selection(new Date(2026, 0, 1), new Date(2026, 5, 30)));
 
       expect(transactionService.getTransactionsInRange).toHaveBeenCalledTimes(1);
-      // These two both overwrite the shared transactions signal that the other
-      // three report tabs render from, so the insights tab must never call them.
       expect(transactionService.getByDateRange).not.toHaveBeenCalled();
       expect(transactionService.getTransactions).not.toHaveBeenCalled();
     });
@@ -264,7 +262,6 @@ describe('InsightsService', () => {
 
       service.load(period, now);
       expect(service.fingerprint()).toBe(first);
-      // A cache hit skips the detectors entirely, so no conversion happens.
       expect(currencyService.amountInBase).not.toHaveBeenCalled();
     });
 
@@ -284,8 +281,6 @@ describe('InsightsService', () => {
     });
 
     it('keys the cached computation on the active rule set', () => {
-      // The cache has no TTL, so a rule change outside the key would be served
-      // the pre-conversion figures for the rest of the session.
       const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
       const now = new Date(2026, 6, 15);
       transactionService.getTransactionsInRange.and.returnValue(of(history()));
@@ -319,13 +314,10 @@ describe('InsightsService', () => {
       TestBed.tick();
 
       expect(service.facts()?.recurring.totalMonthlyEquivalent).toBeLessThan(before);
-      // Recomputed from the rows already in memory, not by re-opening the
-      // six-month listener.
       expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
     });
 
     it('recomputes when the base currency changes', () => {
-      // The transactions are untouched, but every money figure would differ.
       const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
       const now = new Date(2026, 6, 15);
       transactionService.getTransactionsInRange.and.returnValue(of(history()));

@@ -1,24 +1,3 @@
-// Shortcuts smoke test (#446): '?' pressed on a desktop-width shell opens the
-// command palette on its Shortcuts section, in the real overlay, through the
-// real host binding, service and dialog; the open panel passes the axe sweep
-// in both schemes; and Escape closes it.
-//
-// Unit specs prove each link alone: the layout spec dispatches '?' against a
-// spy, the service spec opens a fake MatDialog, and the palette spec renders
-// outside any dialog. Only the shell shows them joined, with Material's
-// dialog chrome around the section the pass scores.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The spec deletes the Firebase app while its injector is alive (teardown
-//   is disabled) — no spec may run after it, hence random: false.
 /**
  * '?' and Ctrl+K on a desktop-width shell, through the real host binding, service and dialog: the unit
  * specs prove each link alone, against a spy, a fake MatDialog or a palette outside any dialog, so only
@@ -130,8 +109,6 @@ describe('Shortcuts (emulator smoke test)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // The OS-level matcher is faked, never BreakpointObserver itself, so
-        // the shell's own breakpoint logic decides it is on a desktop.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(1440)) },
         provideNoMotion(),
         provideHttpClient(),
@@ -219,8 +196,6 @@ describe('Shortcuts (emulator smoke test)', () => {
   it(
     "opens the palette on its Shortcuts section from '?', passes the axe sweep, and closes on Escape",
     async () => {
-      // The mock user's id must match the emulator uid so users/{uid}/… reads
-      // pass the isOwner Firestore rules.
       mockAuth.setMockUser(createMockUser(uid));
       const harness = await RouterTestingHarness.create();
 
@@ -233,8 +208,6 @@ describe('Shortcuts (emulator smoke test)', () => {
       );
       expect(palette()).withContext('no palette before the key').toBeNull();
 
-      // US layout: '?' is Shift+/. Dispatched on the body, as a key pressed
-      // with nothing focused reaches the document.
       const question = new KeyboardEvent('keydown', {
         key: '?',
         shiftKey: true,
@@ -329,15 +302,12 @@ describe('Shortcuts (emulator smoke test)', () => {
       }
       expect(content.scrollTop).withContext('the content area, back where the palette opened it').toBe(openedAt);
 
-      // The CDK dialog reads keyCode for Escape.
       const target = (document.activeElement as HTMLElement | null) ?? document.body;
       target.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true })
       );
       await waitFor('the palette closed', () => !palette(), () => harness.detectChanges());
 
-      // Drain the exchange-rate initialization chain before teardown (see
-      // app.smoke.spec.ts), then shut down while this spec's injector is alive.
       await TestBed.inject(CurrencyService).ensureRatesLoaded();
       await new Promise(resolve => setTimeout(resolve, 500));
       harness.fixture.destroy();

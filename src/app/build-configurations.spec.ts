@@ -116,8 +116,6 @@ describe('angular.json build configurations', () => {
 
   for (const name of ['production', 'production-local', 'development']) {
     it(`keeps the emulator files out of '${name}'`, () => {
-      // Named rather than only looped over, so a renamed configuration
-      // fails here instead of dropping out of the check.
       expect(buildConfigurations[name]).withContext(name).toBeDefined();
       expect(touchesEmulatorFiles(buildConfigurations[name])).toEqual([]);
     });
@@ -149,10 +147,6 @@ describe('angular.json build configurations', () => {
     expect(emulators?.namedChunks).toBeTrue();
     expect(emulators?.serviceWorker).toBeUndefined();
 
-    // Browser files written under the hosting directory would be one
-    // `firebase deploy` away from the live site; a base at or under the
-    // production output would also empty it, since the builder deletes its
-    // output path before writing.
     expect(emulators?.outputPath).toBeDefined();
     const outputPath = emulators?.outputPath ?? '';
     expect(within(outputBase(outputPath), HOSTING_ROOT))
@@ -175,9 +169,6 @@ describe('angular.json build budgets', () => {
   const initialBudget = (name: string) => buildConfigurations[name]?.budgets?.find(b => b.type === 'initial');
 
   it('holds the same initial budget in both deployable configurations', () => {
-    // `production` and `production-local` build the same bundle. A warning
-    // lowered in one and not the other leaves that build measured against the
-    // old ceiling.
     expect(initialBudget('production')).toBeDefined();
     expect(initialBudget('production-local')).toEqual(initialBudget('production'));
   });
@@ -185,10 +176,6 @@ describe('angular.json build budgets', () => {
 
 describe('angular.json build output', () => {
   it('asks no build for an Angular service worker', () => {
-    // The only worker the app registers is public/share-target-sw.js, which
-    // share-intake.service.ts registers itself. A second worker script
-    // emitted beside it by the build would be one that nothing ever
-    // registers.
     expect(buildConfigurations['production']).toBeDefined();
     expect(architect['build'].options?.serviceWorker).withContext('options').toBeUndefined();
     for (const [name, options] of Object.entries(buildConfigurations)) {
@@ -214,9 +201,6 @@ describe('the shipped dependencies', () => {
   });
 
   it('ships without the deprecated animations runtime', () => {
-    // Angular Material and the CDK animate with CSS; provideAnimations() only
-    // added the runtime to the initial bundle. Specs turn motion off with
-    // provideNoMotion() instead.
     const { dependencies } = packageJson as { dependencies: Record<string, string> };
 
     expect(Object.keys(dependencies)).not.toContain('@angular/animations');
@@ -273,17 +257,12 @@ describe('emulator hosts', () => {
   });
 
   it('points the emulator build at a demo project, which the emulators never forward', () => {
-    // A demo- project has no live counterpart, so a missed connect fails
-    // loudly instead of reaching real data; the session records the seed
-    // writes are keyed by this api key.
     expect(emulatorEnvironment.firebase.projectId).toBe('demo-home-account');
     expect(emulatorEnvironment.firebase.apiKey).toBe('demo-api-key');
     expect(emulatorEnvironment.production).toBeFalse();
   });
 
   it('leaves analytics unconfigured in the emulator build', () => {
-    // A GA4 id would register the Analytics providers, and an opted-in demo
-    // account would then report to the live property.
     expect(isConfiguredMeasurementId(emulatorEnvironment.firebase.measurementId)).toBeFalse();
   });
 });

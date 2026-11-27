@@ -29,9 +29,6 @@ import {
   UpcomingSchedule
 } from '../../models';
 
-// deleteField() runs here outside any injector, in the specs and in the
-// service under test, where the zone wrapper would print its advisory into
-// the run's output.
 silenceFirebaseWarnings();
 
 describe('RecurringService', () => {
@@ -44,8 +41,6 @@ describe('RecurringService', () => {
   const DAY = 24 * 60 * 60 * 1000;
 
   const monthly: RecurringFrequency = { type: 'monthly', interval: 1 };
-  // 32 lower-case hex characters, a salt the claim keeps. Anything else it
-  // replaces with a fresh draw, and no spec could name the ids that follow.
   const FIXTURE_SALT = '00112233445566778899aabbccddeeff';
 
   /**
@@ -66,18 +61,9 @@ describe('RecurringService', () => {
       categoryId: 'employment_salary',
       description: 'Salary',
       frequency: monthly,
-      // A rule's first occurrence is its start date, and the monthly and
-      // yearly walks take their target day from that start. A fixture that
-      // moved the pointer while leaving a fixed start behind would describe a
-      // rule anchored on a day none of these specs is about — and one whose
-      // schedule shifts with the calendar date the suite happens to run on.
-      // Specs that need the two to differ, a rule resumed mid-schedule, say so
-      // by passing startDate.
       startDate: nextOccurrence,
       nextOccurrence,
       isActive: true,
-      // Before the overrides, so { salt: undefined } is a rule written before
-      // rules held a salt.
       salt: FIXTURE_SALT,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
@@ -85,17 +71,9 @@ describe('RecurringService', () => {
     };
   };
 
-  // Firestore-transaction stub: getDocRef returns path-carrying refs and
-  // runTransaction hands the callback a tx whose get() serves docs from
-  // serverDocs, mirroring the fresh server read of a real transaction. Like
-  // the SDK's, that tx refuses a read once it has written.
   interface FakeDocRef { path: string }
   let serverDocs: Map<string, RecurringTransaction>;
-  // Every other document a claim may read: a posted occurrence, a history
-  // line. serverDocs keeps the rules, typed as rules, so a spec that reads a
-  // rule back needs no cast.
   let serverRows: Map<string, unknown>;
-  // The path of every read a transaction was served, across all of them.
   let txGetPaths: string[];
   let txSet: jasmine.Spy;
   let txUpdate: jasmine.Spy;
@@ -246,7 +224,6 @@ describe('RecurringService', () => {
     mockFirestoreService.dateToTimestamp.and.callFake((date: Date) => Timestamp.fromDate(date));
     installTransactionStub();
 
-    // Minimal English translation stub so getFrequencyText resolves keys.
     const enFrequency: Record<string, string> = {
       'frequency.daily': 'Daily',
       'frequency.weekly': 'Weekly',
@@ -290,8 +267,6 @@ describe('RecurringService', () => {
 
   describe('sign-out reset', () => {
     it('clears the cached rules on the signed-out edge', () => {
-      // Fresh injector with a signal-backed auth stub: the reset effect
-      // tracks userId() reactively, which a jasmine spy cannot express.
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
       TestBed.configureTestingModule({
@@ -565,14 +540,10 @@ describe('RecurringService', () => {
       expect((data as Record<string, unknown>)['endDate']).toBeUndefined();
     });
 
-    // toBeUndefined() above passes whether the key is absent or present with
-    // an undefined value, and Firestore rejects only the second. A rule with
-    // no end date is the common case, so that write always failed.
     it('writes no undefined values when no end date is set', async () => {
       await service.createRecurring(dto);
 
       const [, data] = mockFirestoreService.addDocument.calls.mostRecent().args;
-      // Timestamp fields are legitimate here, so only the undefined issues matter.
       const undefinedFields = findSerializationIssues(data)
         .filter(issue => issue.reason.startsWith('undefined'));
       expect(undefinedFields).toEqual([]);
@@ -593,9 +564,6 @@ describe('RecurringService', () => {
       expect('remindDaysBefore' in (data as Record<string, unknown>)).toBeFalse();
     });
 
-    // Zero is "remind me on the day", not "no reminder". The truthiness
-    // spread the end date uses reads it as the second and drops it, which is
-    // exactly the lead time a bill due today needs.
     it('stores a zero reminder lead time', async () => {
       await service.createRecurring({ ...dto, remindDaysBefore: 0 });
 
@@ -608,8 +576,6 @@ describe('RecurringService', () => {
       expect(service.isLoading()).toBeFalse();
     });
 
-    // #486: the salt keys the ids a rule's postings take, so every new rule
-    // holds one from its first write, on whichever path writes it.
     describe('the salt', () => {
       const HANDED = '0123456789abcdef0123456789abcdef';
 
@@ -778,9 +744,6 @@ describe('RecurringService', () => {
     });
 
     it('should preserve a past-due next occurrence on an amount-only edit', async () => {
-      // The edit dialog always submits frequency and startDate; when they are
-      // unchanged the pointer must stay put so due-but-unposted occurrences
-      // are not silently skipped.
       const pastDue = createRecurring({
         nextOccurrence: Timestamp.fromDate(new Date(Date.now() - 10 * DAY))
       });
@@ -801,8 +764,6 @@ describe('RecurringService', () => {
       const current = createRecurring();
       mockFirestoreService.getDocument.and.returnValue(Promise.resolve(current));
 
-      // The start date submitted is the stored one, so the day-of-month is the
-      // only thing that moved and the recalculation can only be its doing.
       await service.updateRecurring('rec1', {
         frequency: { type: 'monthly', interval: 1, dayOfMonth: 15 },
         startDate: current.startDate.toDate()
@@ -833,8 +794,6 @@ describe('RecurringService', () => {
         const [, data] = mockFirestoreService.updateDocument.calls.mostRecent().args;
         const record = data as Record<string, unknown>;
         expect(record['frequency']).toEqual({ type: 'monthly', interval: 1 });
-        // The dropped dayOfMonth must not linger: the recompute lands on the
-        // start's own day (the 20th), not the discarded 15th.
         expect((record['nextOccurrence'] as Timestamp).toDate())
           .withContext("the start's own day, the 20th, not the dropped 15th")
           .toEqual(new Date(2026, 8, 20));
@@ -844,8 +803,6 @@ describe('RecurringService', () => {
     });
 
     it('recalculates from a submitted start date on a rule whose stored start cannot be read', async () => {
-      // A submitted startDate is the repair itself, so it must not be
-      // refused for the unreadable value it is about to overwrite.
       spyOn(console, 'warn');
       const unreadable = { toDate: () => new Date(NaN) } as unknown as Timestamp;
       mockFirestoreService.getDocument.and.returnValue(Promise.resolve(
@@ -875,14 +832,7 @@ describe('RecurringService', () => {
     });
   });
 
-  // A frequency that cannot advance is the interval-0 hang in its stored
-  // form: every walk over a rule's occurrences asks for the next date, gets
-  // the same one back, and never terminates. The entry points refuse it so it
-  // cannot reach storage in the first place.
   describe('frequency validation', () => {
-    // The start date is deliberately in the future: createRecurring then
-    // returns it unchanged instead of walking towards today, so a pre-fix run
-    // fails on the missing rejection rather than hanging on the walk.
     const futureDto = (frequency: RecurringFrequency): CreateRecurringDTO => ({
       name: 'Rent',
       type: 'expense',
@@ -926,13 +876,6 @@ describe('RecurringService', () => {
       expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
     });
 
-    // The three ranges the model documents beside the fields: a day of month
-    // in 1-31, a month of the year in 1-12 and a day of the week in 0-6. Each
-    // rejection is paired with the write it must not make, and each of the
-    // three doors a frequency enters by is asked: a create, the restore's
-    // create under a given id, and an update. The non-numbers are the shapes a
-    // restored or hand-edited document can carry, and the rules refuse them
-    // too.
     const asNumber = (value: unknown): number => value as number;
     const outOfRange: readonly [string, RecurringFrequency][] = [
       ['dayOfMonth 0', { type: 'monthly', interval: 1, dayOfMonth: 0 }],
@@ -975,8 +918,6 @@ describe('RecurringService', () => {
       });
     }
 
-    // Pins: every bound is inclusive, and a key that is not there is not a
-    // value out of range. Each accepted frequency is stored as given.
     const inRange: readonly [string, RecurringFrequency][] = [
       ['dayOfMonth 1', { type: 'monthly', interval: 1, dayOfMonth: 1 }],
       ['dayOfMonth 31', { type: 'monthly', interval: 1, dayOfMonth: 31 }],
@@ -1004,9 +945,6 @@ describe('RecurringService', () => {
     }
 
     it('refuses to resume a rule stored with a day of month of -60', async () => {
-      // Pin: the resume's step test caught this before the ranges did, and
-      // the refusal now comes from validateFrequency ahead of it. Either way
-      // nothing is written.
       jasmine.clock().install();
       try {
         jasmine.clock().mockDate(new Date(2026, 8, 19));
@@ -1026,10 +964,6 @@ describe('RecurringService', () => {
       }
     });
 
-    // Pins: a day of 32 and a weekday of 9 still advance, so the resume's step
-    // test lets them through and only the ranges refuse them. Without these,
-    // a resume that stopped checking the ranges would pass every case above,
-    // since the step test refuses -60 on its own.
     const advancing: readonly [string, RecurringFrequency][] = [
       ['a day of month of 32', { type: 'monthly', interval: 1, dayOfMonth: 32 }],
       ['a weekday of 9', { type: 'weekly', interval: 1, dayOfWeek: 9 }]
@@ -1122,9 +1056,6 @@ describe('RecurringService', () => {
     });
 
     it('refuses to resume a rule whose frequency type cannot advance', async () => {
-      // validateFrequency checks the interval and the three ranges; a type
-      // outside the four known kinds is the other way a stored frequency can
-      // never advance, and it slips past that guard.
       jasmine.clock().install();
       try {
         jasmine.clock().mockDate(new Date(2026, 8, 19));
@@ -1272,8 +1203,6 @@ describe('RecurringService', () => {
     });
   });
 
-  // #486: the id a posting takes. The known answer is the salted pin in
-  // opaque-id.utils.spec.ts, so the argument order is checked here too.
   describe('recurringPostingId', () => {
     it('keys the digest by the rule\'s salt, a key no call site can leave out', async () => {
       expect(await recurringPostingId({ id: 'rule1', salt: FIXTURE_SALT }, 1))
@@ -1283,10 +1212,6 @@ describe('RecurringService', () => {
     });
   });
 
-  // The real SDK rejects a read issued after a write in the same transaction.
-  // A fake that allowed it would let a claim read in the wrong place and still
-  // pass every unit case, so the fakes enforce the order themselves. These
-  // cases drive the stub directly, with no claim in between.
   describe('the claim transaction stub', () => {
     const READ_AFTER_WRITE =
       'Firestore transactions require all reads to be executed before all writes.';
@@ -1303,8 +1228,6 @@ describe('RecurringService', () => {
         })
       ).toBeRejectedWithError(READ_AFTER_WRITE);
 
-      // The write did go through the stub and the refused read was not served,
-      // so the rejection came from the ordering and from nothing else.
       expect(txSet).toHaveBeenCalledTimes(1);
       expect(txGetPaths).toEqual([]);
     });
@@ -1320,9 +1243,6 @@ describe('RecurringService', () => {
         })
       ).toBeRejectedWithError(READ_AFTER_WRITE);
 
-      // txSet has been called by now. The order is a property of one
-      // transaction and not of the shared spies, or this read would be
-      // refused and a multi-claim drain would swallow it as offline.
       const seen = await mockFirestoreService.runTransaction(async tx => (await tx.get(ref)).exists());
 
       expect(seen).toBeTrue();
@@ -1377,7 +1297,6 @@ describe('RecurringService', () => {
 
       await service.processRecurringTransactions([rule]);
 
-      // The occurrence at `due` came due BEFORE the end date: it must post.
       expect(txSetPaths()).toEqual([await occurrencePath('ended', due)]);
       const [ref, data] = txUpdate.calls.mostRecent().args;
       expect((ref as FakeDocRef).path).toBe('users/user123/recurring/ended');
@@ -1388,8 +1307,6 @@ describe('RecurringService', () => {
     });
 
     it('should post every occurrence up to the end date before pausing', async () => {
-      // Weekly rule reopened long after its end date: the three occurrences
-      // that fell before the end date must all post, then the rule pauses.
       const addDays = (date: Date, days: number): Date => {
         const next = new Date(date);
         next.setDate(next.getDate() + days);
@@ -1421,12 +1338,6 @@ describe('RecurringService', () => {
       expect(record.nextOccurrence.toDate()).toEqual(fourth);
     });
 
-    // The default stub never commits tx.update back to serverDocs, which is
-    // fine for single-claim tests but would make a drain loop re-read the
-    // unadvanced pointer forever. This variant commits updates and counts
-    // occurrence writes per transaction, like the real server would. Updates
-    // are buffered and committed only when the callback resolves: like the
-    // SDK, a rejected callback commits nothing.
     /**
      * The stub a drain needs: the default one never writes `tx.update` back to
      * serverDocs, so a drain would re-read the unadvanced pointer forever.
@@ -1470,9 +1381,6 @@ describe('RecurringService', () => {
         'Firestore transactions require all reads to be executed before all writes.'
       );
 
-      // The update reached the stub, but the rejected transaction committed
-      // nothing: the next transaction reads the rule unchanged, and its read
-      // succeeds, so the flag is per transaction here as well.
       expect(txUpdate).toHaveBeenCalledTimes(1);
       const seen = await mockFirestoreService.runTransaction(async tx => (await tx.get(ref)).data());
       expect((seen as RecurringTransaction).isActive).toBeTrue();
@@ -1491,23 +1399,16 @@ describe('RecurringService', () => {
 
       await service.processRecurringTransactions([rule]);
 
-      // No single transaction exceeded the write cap, and the backlog fully
-      // drained in one catch-up run across successive claims.
       expect(setsPerClaim.every(n => n <= MAX_OCCURRENCES_PER_CLAIM)).toBeTrue();
       const total = txSetPaths().length;
       expect(total).toBeGreaterThanOrEqual(1500);
       expect(setsPerClaim.length).toBe(Math.ceil(total / MAX_OCCURRENCES_PER_CLAIM));
 
-      // Deterministic ids and a monotonically advancing pointer: no
-      // occurrence was posted twice across the claims.
       expect(new Set(txSetPaths()).size).toBe(total);
 
-      // Pin: the cap ends each walk on its count and not on a stall, so no claim
-      // looked up an earlier row; every read was the rule's.
       expect(txGetPaths.length).toBe(setsPerClaim.length);
       expect(txGetPaths.every(path => path === 'users/user123/recurring/dormant')).toBeTrue();
 
-      // The committed pointer ends past now, so the next catch-up no-ops.
       const finalRule = serverDocs.get('users/user123/recurring/dormant')!;
       expect(finalRule.nextOccurrence.toDate().getTime()).toBeGreaterThan(Date.now());
       expect(finalRule.isActive).toBeTrue();
@@ -1527,9 +1428,6 @@ describe('RecurringService', () => {
 
       await service.processRecurringTransactions([rule]);
 
-      // Deactivating on a capped batch would strand the rest of the backlog,
-      // because catch-up only claims active rules: only the final, draining
-      // claim may pause the rule.
       const deactivations = txUpdate.calls.allArgs()
         .filter(([, data]) => (data as Record<string, unknown>)['isActive'] === false);
       expect(setsPerClaim.length).toBeGreaterThan(1);
@@ -1572,18 +1470,15 @@ describe('RecurringService', () => {
       const doc = txSet.calls.mostRecent().args[1] as Record<string, unknown>;
       expect(doc['isRecurring']).toBeTrue();
       expect(doc['recurringId']).toBe('due1');
-      // The recurring doc is updated with new nextOccurrence + lastProcessed
       const [ref, data] = txUpdate.calls.mostRecent().args;
       expect((ref as FakeDocRef).path).toBe('users/user123/recurring/due1');
       expect((data as Record<string, unknown>)['nextOccurrence']).toBeDefined();
       expect((data as Record<string, unknown>)['lastProcessed']).toBeDefined();
-      // The created transaction is fetched back and returned
       expect(mockFirestoreService.getDocument).toHaveBeenCalledWith(
         await occurrencePath('due1', due)
       );
       expect(result.length).toBe(1);
       expect(result[0]).toBe(createdTxn);
-      // A readable pointer is claimed on the server, never repaired.
       expect(mockFirestoreService.updateDocument)
         .withContext('a readable pointer is claimed on the server, never repaired')
         .not.toHaveBeenCalled();
@@ -1694,10 +1589,6 @@ describe('RecurringService', () => {
       expect(record.lastProcessed).toBeDefined();
     });
 
-    // A shared row's household copy carries the row's id, so the id must not
-    // tell a member which rule posted it or when it fell due (#466), nor be
-    // one a member who has seen the rule's id can rebuild from the copy's date
-    // (#486).
     it('posts at an opaque id that names neither the rule nor the due time, the same on every claim', async () => {
       installCommittingTransactionStub();
       const due = new Date(Date.now() - 3 * DAY);
@@ -1711,13 +1602,9 @@ describe('RecurringService', () => {
 
       await service.processRecurringTransactions([rule]);
 
-      // The first claim drew the rule a salt and committed it with the pointer.
       const committed = serverDocs.get(rulePath)!.salt as string;
       expect(isSeed(committed)).toBeTrue();
 
-      // Put the pointer back and keep the salt, as a retried or racing claim
-      // finds the rule. Without this the second claim reads the advanced
-      // pointer and answers null.
       serverDocs.set(rulePath, {
         ...serverDocs.get(rulePath)!,
         nextOccurrence: Timestamp.fromDate(due)
@@ -1730,7 +1617,6 @@ describe('RecurringService', () => {
       expect(new Set(ids).size).toBe(1);
       expect(ids[0]).toBe(await recurringPostingId({ id: 'rent-rule', salt: committed }, due.getTime()));
       expect(ids[0]).not.toBe(await opaqueRowId('rec', 'rent-rule', due.getTime()));
-      // The salt is written once, by the claim that drew it.
       const updates = txUpdate.calls.allArgs().map(args => args[1] as Record<string, unknown>);
       expect(updates.length).toBe(2);
       expect(updates[0]['salt']).toBe(committed);
@@ -1757,7 +1643,6 @@ describe('RecurringService', () => {
 
       const result = await service.processRecurringTransactions([rule]);
 
-      // 2.5 days late on a daily rule => the 3 occurrences at due, due+1d, due+2d
       expect(txSetPaths()).toEqual([
         await occurrencePath('daily1', due),
         await occurrencePath('daily1', second),
@@ -1765,8 +1650,6 @@ describe('RecurringService', () => {
       ]);
       expect(result.length).toBe(3);
 
-      // Posts and pointer advance happen in ONE server transaction: the same
-      // transaction object receives all sets and the single rule update.
       expect(mockFirestoreService.runTransaction).toHaveBeenCalledTimes(1);
       expect(txUpdate).toHaveBeenCalledTimes(1);
       const [ref, data] = txUpdate.calls.mostRecent().args;
@@ -1775,10 +1658,6 @@ describe('RecurringService', () => {
       expect(next.getTime()).toBeGreaterThan(Date.now());
     });
 
-    // Catch-up walks the backlog with the same routine the preview does, so it
-    // needs the same anchor. The rule below resumes from an occurrence that is
-    // not on its start day, which is the only shape that tells a claim passing
-    // the rule's start date apart from one passing the occurrence it stands on.
     it('claims a monthly rule with no target day back onto the 31st after February', async () => {
       jasmine.clock().install();
       try {
@@ -1817,8 +1696,6 @@ describe('RecurringService', () => {
 
       expect(txSet).toHaveBeenCalledTimes(1);
       expect(result).toEqual([]);
-      // The stuck date is looked up at every id it may already stand under,
-      // after the rule is read and before anything is written.
       expect(txGetPaths).toEqual(await stalledReads('stuck', due, FIXTURE_SALT));
     });
 
@@ -1834,10 +1711,6 @@ describe('RecurringService', () => {
           ...overrides
         });
 
-      // A rule stalled on its second step: the walk posts 1 March, steps to 21
-      // March, and finds the step after that lands on 21 March again. Interval
-      // 1 and a now past 21 March are what end the walk on the break and not on
-      // the date it is posting until.
       const march = new Date(2026, 2, 1, 9);
       const twentyFirst = new Date(2026, 2, 21, 9);
       /**
@@ -1871,9 +1744,6 @@ describe('RecurringService', () => {
 
         const result = await service.processRecurringTransactions([rule]);
 
-        // A skip behind the claim's swallowing catch looks the same as a claim
-        // that threw, so the claim's own answer and the reads it was served
-        // prove it ran and found the row.
         await expectAsync(lastClaim()).toBeResolvedTo(jasmine.objectContaining({ postedIds: [] }));
         expect(txGetPaths).toEqual(await stalledReads('stuck', due, FIXTURE_SALT));
         expect(txSet).not.toHaveBeenCalled();
@@ -1896,8 +1766,6 @@ describe('RecurringService', () => {
         expect(result).toEqual([]);
       });
 
-      // #486: a rule holding a salt posted its stuck date under the salted id,
-      // so that is a third place the date may already stand.
       it('skips an occurrence already posted at its salted id, after three distinct lookups', async () => {
         const due = new Date(Date.now() - 3 * DAY);
         const rule = stuckRule('stuck', due);
@@ -1914,8 +1782,6 @@ describe('RecurringService', () => {
         expect(result).toEqual([]);
       });
 
-      // Pin: a claim that posts nothing writes nothing, a drawn salt included.
-      // A saltless rule keeps no salt until something posts under one.
       it('writes no salt to a saltless rule whose stuck date is already posted', async () => {
         const due = new Date(Date.now() - 3 * DAY);
         const rule = stuckRule('stuck', due, { salt: undefined });
@@ -1930,8 +1796,6 @@ describe('RecurringService', () => {
         expect(txUpdate).not.toHaveBeenCalled();
       });
 
-      // Pin: a malformed salt keys nothing, so it adds no lookup, and it is not
-      // replaced by a claim that posts nothing.
       it('writes no salt over a malformed one when the stuck date is already posted', async () => {
         const due = new Date(Date.now() - 3 * DAY);
         const rule = stuckRule('stuck', due, { salt: 'NOT-HEX' });
@@ -1946,8 +1810,6 @@ describe('RecurringService', () => {
         expect(txUpdate).not.toHaveBeenCalled();
       });
 
-      // Pin: nothing stands under any of its ids, so the stuck date posts once,
-      // as it did before the lookup existed.
       it('posts a stalled occurrence once when no earlier row exists', async () => {
         const due = new Date(Date.now() - 3 * DAY);
         const rule = stuckRule('stuck', due);
@@ -1980,8 +1842,6 @@ describe('RecurringService', () => {
           );
           expect(txGetPaths).toEqual(await stalledReads('adv', twentyFirst, FIXTURE_SALT));
           expect(txSetPaths()).toEqual([await occurrencePath('adv', march)]);
-          // The pointer still lands on the stuck date, which is where the next
-          // claim finds the walk stalled again.
           const [, data] = txUpdate.calls.mostRecent().args;
           expect((data as { nextOccurrence: Timestamp }).nextOccurrence.toDate())
             .toEqual(twentyFirst);
@@ -2019,14 +1879,10 @@ describe('RecurringService', () => {
         expect(txUpdate).toHaveBeenCalledTimes(1);
         const [ref, data] = txUpdate.calls.mostRecent().args;
         expect((ref as FakeDocRef).path).toBe(rulePath('stuck'));
-        // Nothing posted, so the pointer and the processed stamp stay where
-        // they were; the pause is the one change the claim makes.
         expect(Object.keys(data as object).sort()).toEqual(['isActive', 'updatedAt']);
         expect((data as { isActive: boolean }).isActive).toBeFalse();
       });
 
-      // Pin: a walk that ends on the date it posts until reads the rule and
-      // nothing else, so only a stalled walk pays for the lookups.
       it('reads only the rule when the walk advances', async () => {
         const rule = createRecurring({
           id: 'daily',
@@ -2042,9 +1898,6 @@ describe('RecurringService', () => {
       });
     });
 
-    // #486: a posting's id is keyed by a salt only its rule holds. The claim
-    // settles the salt from its own read of the rule, and writes one only in
-    // the update that moves the pointer, so only when something posts.
     describe('the salt a posting is keyed by', () => {
       const OTHER_SEED = 'ffeeddccbbaa99887766554433221100';
 
@@ -2107,9 +1960,6 @@ describe('RecurringService', () => {
         );
       });
 
-      // The work list can be older than the rule: another device may have
-      // posted under a salt it drew since. The claim's own read is the copy
-      // the salt comes from, whatever the work list held.
       ([
         ['no salt', { salt: undefined }],
         ['the fixture salt', {}]
@@ -2137,10 +1987,6 @@ describe('RecurringService', () => {
       });
     });
 
-    // The interval never reaches the walk as a plain number here: it reaches
-    // it as an Invalid Date, which loses every comparison it is given. The
-    // pointer that comes out of that walk is the one the next run starts from,
-    // so it has to be a date and not a hole.
     it('commits a real pointer when a stored frequency yields an invalid date', async () => {
       const due = new Date(Date.now() - 3 * DAY);
       const rule = createRecurring({
@@ -2161,8 +2007,6 @@ describe('RecurringService', () => {
 
     it('should no-op when a racing device already advanced the rule on the server', async () => {
       const due = new Date(Date.now() - 3 * DAY);
-      // The locally cached rule looks due, but the fresh server read inside
-      // the claim transaction shows another device already processed it.
       const rules = [
         createRecurring({ id: 'raced', nextOccurrence: Timestamp.fromDate(due) })
       ];
@@ -2202,7 +2046,6 @@ describe('RecurringService', () => {
       const rules = [
         createRecurring({ id: 'gone', nextOccurrence: Timestamp.fromDate(due) })
       ];
-      // Nothing seeded: the server copy no longer exists.
 
       const result = await service.processRecurringTransactions(rules);
 
@@ -2232,11 +2075,6 @@ describe('RecurringService', () => {
       expect(service.isLoading()).toBeFalse();
     });
 
-    // A stored rule need not honour its declared type. A restore, an older
-    // build or a hand edit can leave either date holding something `.toDate()`
-    // is not a method on, and the engine read both of them straight: one such
-    // document took the whole catch-up down, so every other rule the user owns
-    // stopped posting too.
     describe('a rule whose stored dates cannot be read', () => {
       /** The shape a `Timestamp` field takes when what it holds is not a date. */
       const unreadable = { toDate: () => new Date(NaN) } as unknown as Timestamp;
@@ -2257,14 +2095,11 @@ describe('RecurringService', () => {
 
         await service.processRecurringTransactions([bad, ok]);
 
-        // The bad rule never reaches a claim: it used to pass the due filter
-        // and spend a whole server transaction discovering nothing to do.
         expect(mockFirestoreService.runTransaction)
           .withContext('the rule with no readable start is skipped before any claim, so only the healthy one opens a transaction')
           .toHaveBeenCalledTimes(1);
         expect(txSetPaths()).toEqual([await occurrencePath('ok', due)]);
         expect(warn).toHaveBeenCalledWith(jasmine.stringContaining('[Recurring]'), 'bad');
-        // The anchor is never invented (ADR 0014), so nothing is written.
         expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
       });
 
@@ -2300,14 +2135,10 @@ describe('RecurringService', () => {
           expect(mockFirestoreService.updateDocument).toHaveBeenCalledTimes(1);
           const [path, data] = mockFirestoreService.updateDocument.calls.mostRecent().args;
           expect(path).toBe('users/user123/recurring/stale');
-          // `updatedAt` is FirestoreService's to stamp, and the repair says
-          // nothing about whether the rule has run: only the pointer moves.
           const record = data as Record<string, Timestamp>;
           expect(Object.keys(record)).toEqual(['nextOccurrence']);
           expect(record['nextOccurrence'].toDate()).toEqual(new Date(2026, 9, 15));
 
-          // The repaired pointer is in the future by construction, so this run
-          // posts nothing from the rule — the next one finds it healthy.
           expect(mockFirestoreService.runTransaction).not.toHaveBeenCalled();
           expect(result).toEqual([]);
         } finally {
@@ -2315,10 +2146,6 @@ describe('RecurringService', () => {
         }
       });
 
-      // Every other case here anchors in the past, where a computed date that
-      // does not move past the start means a frequency that cannot advance. A
-      // start still ahead of today comes back unmoved because nothing was
-      // skipped, and it is the rule's real next occurrence.
       it('repairs the pointer of a healthy rule whose start date has not arrived', async () => {
         jasmine.clock().install();
         try {
@@ -2353,8 +2180,6 @@ describe('RecurringService', () => {
 
         await service.processRecurringTransactions([rule]);
 
-        // Recomputing from a frequency that cannot advance answers the start
-        // date itself: storing it would make the rule due forever.
         expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.calls.mostRecent().args.slice(0, 2))
@@ -2372,9 +2197,6 @@ describe('RecurringService', () => {
 
         await service.processRecurringTransactions([rule]);
 
-        // A day below 1 builds a date on or before the start, so the rule
-        // would be due forever: the range refusal stops the repair before
-        // any step is taken, and the warning names it.
         expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.calls.mostRecent().args.slice(0, 2))
@@ -2392,10 +2214,6 @@ describe('RecurringService', () => {
 
         await service.processRecurringTransactions([rule]);
 
-        // validateFrequency names the interval and the three ranges (day,
-        // weekday, month); an unknown `type` passes it and falls through
-        // calculateNextOccurrenceFromDate's switch unchanged, so the computed
-        // result has to be checked too.
         expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.calls.mostRecent().args.slice(0, 2))
@@ -2416,9 +2234,6 @@ describe('RecurringService', () => {
 
           await service.processRecurringTransactions([rule]);
 
-          // The start is a date the rule really does fall due on, but it is
-          // also the only one it will ever reach: storing it buys one
-          // occurrence and leaves the rule due forever after it.
           expect(mockFirestoreService.updateDocument).not.toHaveBeenCalled();
           expect(warn).toHaveBeenCalledTimes(1);
           expect(warn.calls.mostRecent().args.slice(0, 2))
@@ -2451,9 +2266,6 @@ describe('RecurringService', () => {
         }
       });
 
-      // The claim reads `endDate` through the same seam as the walk above,
-      // but on the fresh server document rather than the enumerated copy —
-      // an unreadable bound there must not stop the backlog from posting.
       it('posts the backlog through a claim whose end date cannot be read', async () => {
         spyOn(console, 'warn');
         const due = new Date(Date.now() - 3 * DAY);
@@ -2493,10 +2305,6 @@ describe('RecurringService', () => {
           .toEqual([jasmine.stringContaining('[Recurring]'), 'bad']);
       });
 
-      // The claim re-reads the rule fresh from the server, so it meets shapes
-      // the enumerated copy never showed. A rejection out of that callback is
-      // indistinguishable from being offline — the caller breaks out of the
-      // drain loop either way — so the claim has to answer null instead.
       it('the claim answers null, not a rejection, for a fresh document it cannot read', async () => {
         const warn = spyOn(console, 'warn');
         const due = new Date(Date.now() - 3 * DAY);
@@ -2539,8 +2347,6 @@ describe('RecurringService', () => {
       await service.catchUpRecurringTransactions();
 
       expect(mockCurrencyService.ensureRatesLoaded).toHaveBeenCalled();
-      // The recalculation enumerates the budgets collection itself, so the
-      // catch-up no longer subscribes just to populate the signal for it.
       expect(mockBudgetService.getBudgets).not.toHaveBeenCalled();
       expect(mockFirestoreService.getCollectionFromServer).toHaveBeenCalledWith(
         'users/user123/recurring',
@@ -2573,8 +2379,6 @@ describe('RecurringService', () => {
       await service.catchUpRecurringTransactions();
       expect(txSet).toHaveBeenCalledTimes(1);
 
-      // A fresh enumeration now returns the advanced (future) nextOccurrence,
-      // exactly as Firestore would after the first run persisted it.
       const advanced = createRecurring({
         id: 'due1',
         nextOccurrence: Timestamp.fromDate(new Date(Date.now() + 27 * DAY))
@@ -2589,8 +2393,6 @@ describe('RecurringService', () => {
     });
 
     it('should not post from a stale work list when the server copy has advanced', async () => {
-      // Another device claims the rule between this device's enumeration and
-      // its claim: the claim's own fresh server read is still the guard.
       const due = new Date(Date.now() - 3 * DAY);
       mockFirestoreService.getCollectionFromServer.and.returnValue(
         Promise.resolve([createRecurring({ id: 'due1', nextOccurrence: Timestamp.fromDate(due) })])
@@ -2607,9 +2409,6 @@ describe('RecurringService', () => {
       expect(txUpdate).not.toHaveBeenCalled();
     });
 
-    // Prove the source, not just the result (docs/one-shot-reads.md): the
-    // work list comes from the collection enumeration, and the signal —
-    // which a listener's first emission used to feed — plays no part.
     it('posts a due rule from the enumeration with the signal left empty', async () => {
       const due = new Date(Date.now() - 3 * DAY);
       const rule = createRecurring({ id: 'cold1', nextOccurrence: Timestamp.fromDate(due) });
@@ -2618,11 +2417,9 @@ describe('RecurringService', () => {
 
       const result = await service.catchUpRecurringTransactions();
 
-      // The signal was empty before the run — the cold-start shape that
-      // used to make the engine decide there was nothing to do.
       expect(service.recurringTransactions()).toEqual([]);
       expect(txSetPaths()).toEqual([await occurrencePath('cold1', due)]);
-      expect(result.length).toBe(0); // getDocument default resolves null
+      expect(result.length).toBe(0);
     });
 
     it('never opens a listener and leaves the signal alone', async () => {
@@ -2639,8 +2436,6 @@ describe('RecurringService', () => {
 
       await service.catchUpRecurringTransactions();
 
-      // The engine neither reads the signal (the due rule posted anyway)
-      // nor writes it (the page-owned value survives by reference).
       expect(mockFirestoreService.subscribeToCollection).not.toHaveBeenCalled();
       expect(service.recurringTransactions()).toBe(marker);
       expect(txSet).toHaveBeenCalledTimes(1);
@@ -2651,14 +2446,10 @@ describe('RecurringService', () => {
         new Error('unavailable')
       );
 
-      // Offline the read is answered by the server or not at all: the run
-      // rejects instead of resolving as an empty success.
       await expectAsync(service.catchUpRecurringTransactions())
         .toBeRejectedWithError('unavailable');
       expect(mockFirestoreService.runTransaction).not.toHaveBeenCalled();
 
-      // The failed run is not cached as the shared in-flight promise: the
-      // next trigger runs the engine again.
       const due = new Date(Date.now() - 3 * DAY);
       const rule = createRecurring({ id: 'retry1', nextOccurrence: Timestamp.fromDate(due) });
       mockFirestoreService.getCollectionFromServer.and.returnValue(Promise.resolve([rule]));
@@ -2702,9 +2493,6 @@ describe('RecurringService', () => {
       });
     });
 
-    // The occurrence carries the rule's lead so a consumer can decide when to
-    // warn without joining back to the rule collection. Zero is a lead like
-    // any other and must survive the trip.
     it('carries the rule reminder lead time onto every occurrence', (done) => {
       mockFirestoreService.subscribeToCollection.and.returnValue(of([
         createRecurring({
@@ -2763,12 +2551,6 @@ describe('RecurringService', () => {
       });
     });
 
-    /**
-     * The walk used to start at the stored pointer with no lower bound, so a
-     * rule that stopped paying years ago handed the card one row per day from
-     * then to the horizon. The floor mirrors the horizon: as many whole local
-     * days behind today as the window draws ahead of it.
-     */
     describe('window floor', () => {
       const TODAY = new Date(2027, 4, 20, 9, 30);
 
@@ -2811,16 +2593,12 @@ describe('RecurringService', () => {
       it('counts the occurrences older than the floor instead of returning them', () => {
         const { schedule } = walk(20, 14);
 
-        // Days -20 to -15 are below the floor; -14 to +14 are the 29 rows
-        // the card draws.
         expect(schedule.olderCount).toBe(6);
         expect(schedule.occurrences.length).toBe(29);
         expect(dayKey(schedule.occurrences[0].date)).toBe(keyAt(-14));
         expect(dayKey(schedule.occurrences[28].date)).toBe(keyAt(14));
       });
 
-      // A few days overdue is the ordinary failed-catch-up case the card
-      // exists to surface, so the floor must not swallow it (ADR 0091).
       it('still returns an overdue occurrence inside the floor', () => {
         const { schedule } = walk(3, 14);
 
@@ -2834,8 +2612,6 @@ describe('RecurringService', () => {
         expect(occurrences).toEqual(schedule.occurrences);
       });
 
-      // A bill link sends the user away on the card's answer, once, so its
-      // check is the same walk over what the server holds, never the cache.
       it('getUpcomingScheduleFromServer walks what the server holds, the same way', async () => {
         const { schedule } = walk(20, 14);
         const pointer = addDays(startOfDay(TODAY), -20);
@@ -2876,8 +2652,6 @@ describe('RecurringService', () => {
         await expectAsync(service.getUpcomingScheduleFromServer(14)).toBeRejectedWithError('offline');
       });
 
-      // The count is exact and uncapped: a cap that stopped the walk would
-      // leave the pointer below the floor and drop the in-window rows too.
       it('counts exactly, however far back the pointer is', () => {
         const { schedule } = walk(800, 14);
 
@@ -2886,13 +2660,6 @@ describe('RecurringService', () => {
         expect(dayKey(schedule.occurrences[0].date)).toBe(keyAt(-14));
       });
 
-      // The walk-break cases below `getNextOccurrences` (`stops collecting
-      // occurrences when the frequency cannot advance`, `stops collecting
-      // when a negative interval walks backwards`) all pin a pointer ahead of
-      // today, so they exercise the break in the collecting loop only. This
-      // one starts the pointer behind the floor so the count loop hits the
-      // same break: it counts the pointer once, cannot advance, and stops —
-      // never reaching the collecting loop at all.
       it('stops the count loop when the frequency cannot advance', () => {
         const { schedule } = walk(800, 14, {
           frequency: { type: 'daily', interval: 0 }
@@ -2913,11 +2680,6 @@ describe('RecurringService', () => {
         expect(schedule.occurrences).toEqual([]);
       });
 
-      // An end date is read through the same seam as the rest of the rule's
-      // dates, so a malformed one leaves the rule running rather than
-      // throwing out of the walk. `toDate` returns null for a shape that has
-      // no `toDate` method at all — the old direct `.toDate()` call threw on
-      // exactly this shape, taking the whole walk down with it.
       it('walks a rule whose end date cannot be read as one with no end', () => {
         const { schedule } = walk(3, 14, {
           endDate: { seconds: 1, nanoseconds: 0 } as unknown as Timestamp
@@ -2928,9 +2690,6 @@ describe('RecurringService', () => {
       });
     });
 
-    // The forecast walks whatever the listener hands it. One rule stored in a
-    // state its own writes could never produce used to error the stream, so
-    // the chart went blank for every rule the user owns.
     it('the schedule walker skips an unreadable rule instead of erroring the stream', (done) => {
       const warn = spyOn(console, 'warn');
       const soon = new Date(Date.now() + 1 * DAY);
@@ -2963,22 +2722,6 @@ describe('RecurringService', () => {
       });
     });
 
-    /**
-     * The window used to close `days × 24h` from the current instant, while the
-     * chart draws `days` whole calendar days. Everything from the current time
-     * of day to the end of the final day fell in the gap, so an occurrence
-     * stamped later in the day than "now" was dropped: the last tick rendered
-     * flat and projectedNet understated the horizon by that rule's amount.
-     * Open the same page after that time of day and it reappeared.
-     *
-     * Non-midnight stamps are ordinary. The recurring form defaults its start
-     * date to the current instant, and resumeRecurring recomputes the pointer
-     * from `new Date()`, so a rule resumed at 15:00 carries 15:00 forever.
-     *
-     * None of the specs below this could see it: `occurrencesFrom` pins today
-     * to midnight, the one moment of the day at which a raw-millisecond window
-     * and a whole-day window coincide.
-     */
     describe('horizon boundary', () => {
       const HORIZON = 30;
 
@@ -3027,14 +2770,6 @@ describe('RecurringService', () => {
         expect(morning).toEqual(afternoon);
       });
 
-      /**
-       * Worse variant, and it needs no non-midnight stamp: across a DST
-       * fall-back `now + N × 24h` lands an hour earlier in local wall clock
-       * than N calendar days later, so opening the tab between 00:00 and 01:00
-       * excluded the entire final day. Asia/Tokyo has no DST, so there the
-       * same assertion is simply the ordinary midnight case — true in both
-       * zones, only reachable through the fall-back in America/New_York.
-       */
       it('returns a midnight occurrence on the final day when the horizon spans a DST change', () => {
         const now = new Date(2026, 9, 20, 0, 30);
         const occurrence = addDays(startOfDay(now), HORIZON);
@@ -3073,11 +2808,6 @@ describe('RecurringService', () => {
           createRecurring({
             id: 'anchored',
             frequency,
-            // A rule's first occurrence is its start date, and the monthly and
-            // yearly walks read their target day off that start. This helper
-            // sets startDate to the same value as nextOccurrence explicitly,
-            // so these specs pin that relationship themselves rather than
-            // depending on how the fixture derives its own default.
             startDate: Timestamp.fromDate(first),
             nextOccurrence: Timestamp.fromDate(first)
           })
@@ -3094,8 +2824,6 @@ describe('RecurringService', () => {
     };
 
     it('posts a monthly rule on the 31st in the short months too', () => {
-      // Advancing the month before clamping the day sent 31 Jan to 3 Mar, and
-      // the clamp then read March's length: February was never scheduled.
       expect(occurrencesFrom(
         new Date(2027, 0, 31, 9),
         { type: 'monthly', interval: 1, dayOfMonth: 31 },
@@ -3105,8 +2833,6 @@ describe('RecurringService', () => {
     });
 
     it('reaches 29 February in a leap year', () => {
-      // 70 days runs to 11 March, so the window holds February's occurrence
-      // and stops before March's.
       expect(occurrencesFrom(
         new Date(2028, 0, 31, 9),
         { type: 'monthly', interval: 1, dayOfMonth: 31 },
@@ -3116,9 +2842,6 @@ describe('RecurringService', () => {
     });
 
     it('returns a monthly rule with no target day to the 31st after a short month', () => {
-      // With no dayOfMonth the target day comes from the rule's start date, not
-      // from whichever occurrence the walk is standing on. February's clamp is
-      // therefore a detour rather than a new home: March is back on the 31st.
       expect(occurrencesFrom(
         new Date(2027, 0, 31, 9),
         { type: 'monthly', interval: 1 },
@@ -3128,10 +2851,6 @@ describe('RecurringService', () => {
     });
 
     it('walks twelve months from 31 January without drifting', () => {
-      // A full year of a rule that pays on the last day of the month: four
-      // short months clamp on the way through and every 31-day month after
-      // them recovers the 31st. A single clamped step never becomes the day
-      // the rest of the year is measured from.
       expect(occurrencesFrom(
         new Date(2027, 0, 31, 9),
         { type: 'monthly', interval: 1 },
@@ -3144,9 +2863,6 @@ describe('RecurringService', () => {
       ]);
     });
 
-    // The preview walks a rule forward one occurrence at a time until it
-    // leaves the window. A frequency that hands back the date it was given
-    // never leaves it, so the walk has to stop itself.
     it('stops collecting occurrences when the frequency cannot advance', () => {
       expect(occurrencesFrom(
         new Date(2027, 0, 10, 9),
@@ -3166,11 +2882,6 @@ describe('RecurringService', () => {
     });
 
     it('returns a yearly rule to 29 February once the leap year comes round', () => {
-      // monthOfYear is deliberately unset: with it, the yearly branch happened
-      // to re-land in the target month before clamping and looked correct.
-      // The window runs to 2032 because the clamped 28ths in between prove
-      // nothing on their own — only the return to the 29th shows each step is
-      // measured from the rule's start date and not from its predecessor.
       expect(occurrencesFrom(
         new Date(2028, 1, 29, 9),
         { type: 'yearly', interval: 1 },
@@ -3255,7 +2966,6 @@ describe('RecurringService', () => {
     });
 
     it('should clamp a monthly day-of-month that exceeds the month length', async () => {
-      // Start in late January, ask for the 31st → February clamps to 28/29.
       const past = new Date(2020, 0, 31);
       await service.createRecurring({
         ...baseDto,
@@ -3265,10 +2975,6 @@ describe('RecurringService', () => {
 
       const next = captureNextOccurrence();
       expect(next.getTime()).toBeGreaterThan(Date.now());
-      // The day this lands on is the last day of whatever month it lands in,
-      // never a day that month does not have. The assertion this replaces was
-      // `getDate() <= 31`, which is true of every Date there is and so passed
-      // for the whole time the rule was skipping five months a year.
       const lastDayOfItsMonth = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
       expect(next.getDate()).toBe(Math.min(31, lastDayOfItsMonth));
     });
@@ -3283,7 +2989,7 @@ describe('RecurringService', () => {
 
       const next = captureNextOccurrence();
       expect(next.getTime()).toBeGreaterThan(Date.now());
-      expect(next.getMonth()).toBe(5); // June (0-based)
+      expect(next.getMonth()).toBe(5);
       expect(next.getDate()).toBe(10);
     });
 

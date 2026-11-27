@@ -270,7 +270,6 @@ describe('TabStripScrollDirective', () => {
   it('brings a newly selected tab into view', async () => {
     probe.index.set(TAB_LABELS.length - 1);
     fixture.detectChanges();
-    // selectedIndexChange is emitted from a microtask in ngAfterContentChecked.
     await fixture.whenStable();
 
     expectStripOverflows();
@@ -325,12 +324,6 @@ describe('TabStripScrollDirective', () => {
   });
 });
 
-/**
- * The landing reveal measures the labels as the first render left them, and
- * a count, a late font or a turned phone moves them after it. Each case here
- * changes a size after the strip has opened and its observer's first report
- * has landed, then waits two frames for the next report.
- */
 describe('TabStripScrollDirective, when the labels change after the strip opens', () => {
   let fixture: ComponentFixture<TabStripLateLabelProbeComponent>;
   let probe: TabStripLateLabelProbeComponent;
@@ -338,7 +331,6 @@ describe('TabStripScrollDirective, when the labels change after the strip opens'
   const last = TAB_LABELS.length - 1;
 
   beforeEach(async () => {
-    // Before anything is built, so the directive's own observer is among the calls.
     observe = spyOn(ResizeObserver.prototype, 'observe').and.callThrough();
 
     await TestBed.configureTestingModule({
@@ -351,10 +343,8 @@ describe('TabStripScrollDirective, when the labels change after the strip opens'
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
     fixture.detectChanges();
-    // The landing reveal is a render hook, which zone-mode detectChanges never runs.
     TestBed.tick();
     await fixture.whenStable();
-    // Every observe() delivers a first report; let it land before a case moves anything.
     await afterTwoFrames();
 
     expectStripOverflows();
@@ -420,11 +410,9 @@ describe('TabStripScrollDirective, when the labels change after the strip opens'
   });
 
   it('keeps a tab the reader picked whole when a label before it widens', async () => {
-    // The reader scrolls back to the start and picks the second tab before the count lands.
     container().scrollLeft = 0;
     probe.index.set(1);
     fixture.detectChanges();
-    // selectedIndexChange is emitted from a microtask in ngAfterContentChecked.
     await fixture.whenStable();
     expectStripScrolledTo(1, ', once picked');
 

@@ -15,9 +15,6 @@ describe('llm-json.utils', () => {
     });
 
     it('reads an empty array as an empty answer rather than a broken one', () => {
-      // The prompts say so explicitly: "If no transactions can be extracted,
-      // return an empty array". Nothing to salvage is not the same as nothing
-      // to read.
       expect(parseModelJsonArray('[]')).toEqual({ rows: [], salvaged: false });
     });
 
@@ -34,9 +31,6 @@ describe('llm-json.utils', () => {
     });
 
     it('keeps the rows before a break inside a string', () => {
-      // The case that made this necessary: receiptDetails reproduces the whole
-      // receipt, so the last `}` in a cut-off answer often sits inside it and a
-      // greedy bracket match hands back something worse than nothing.
       const { rows, salvaged } = parseModelJsonArray(
         `[${row('Milk', 2.5)},{"description":"Bread","receiptDetails":"Milk x1 2.50\\nBread x1 3.1`
       );
@@ -55,7 +49,6 @@ describe('llm-json.utils', () => {
     });
 
     it('keeps a lone complete row that never got its closing bracket', () => {
-      // No separator to prove the row ended — the closing brace is the proof.
       const { rows, salvaged } = parseModelJsonArray(`[${row('Milk', 2.5)}`);
 
       expect(rows.length).toBe(1);
@@ -86,8 +79,6 @@ describe('llm-json.utils', () => {
     });
 
     it('gives up when the answer was never a list', () => {
-      // A prompt-following failure rather than a truncation, but the same
-      // thing from the caller's side: no rows, and no sentence worth showing.
       expect(() => parseModelJsonArray('{"merchant":"Cafe","amount":4}')).toThrowError(
         AI_ANSWER_INCOMPLETE
       );

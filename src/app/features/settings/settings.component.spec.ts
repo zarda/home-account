@@ -225,8 +225,6 @@ describe('SettingsComponent', () => {
             RouterLink,
             TranslatePipe
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's, so the child feature elements need excusing here.
           schemas: [NO_ERRORS_SCHEMA]
         }
       })
@@ -235,14 +233,12 @@ describe('SettingsComponent', () => {
     return TestBed.createComponent(SettingsComponent);
   }
 
-  // The real template, so the sections the page actually offers can be asserted.
   describe('sections', () => {
     beforeEach(async () => {
       fixture = await createWithRealTemplate();
       fixture.detectChanges();
     });
 
-    // Panel titles carry their icon's ligature text, so match on substring.
     const panelTitles = (): string[] =>
       Array.from(fixture.nativeElement.querySelectorAll('mat-panel-title')).map(el =>
         (el as HTMLElement).textContent?.trim() ?? ''
@@ -300,14 +296,6 @@ describe('SettingsComponent', () => {
     });
   });
 
-  // #531: below 480px the user card keeps Sign out as its icon alone, and the
-  // label beside the icon is the button's only name. The rule is a viewport
-  // query and Karma's window is 756px, so these cases read its declarations
-  // from the stylesheet and lay them on the rendered label, as the wizard's
-  // step-label cases do, then read the name and measure the room it leaves.
-  // Laid inline, the declarations skip the cascade, so these cases prove what
-  // the rule declares; a phone-width window is what proves the cascade. Each
-  // locale renders its catalog's words.
   describe('Sign out under the phone rule', () => {
     const PHONE = 'max-width: 480px';
 
@@ -376,8 +364,6 @@ describe('SettingsComponent', () => {
     }
   });
 
-  // Same real-template rationale as 'sections' above: the avatar swap has to
-  // be observed in the DOM, which the blank-template default fixture cannot host.
   describe('avatar', () => {
     beforeEach(async () => {
       fixture = await createWithRealTemplate();
@@ -404,9 +390,6 @@ describe('SettingsComponent', () => {
       expect(avatarPlaceholder()).withContext('placeholder after a new photo URL arrives').toBeFalsy();
     });
 
-    // axe scores the glyph as text, and the empty states' icons are held to
-    // 4.5:1 the same way; in --text-disabled it measured 2.43:1 in light and
-    // 2.25:1 in dark on its circle.
     it('paints the placeholder icon at 4.5:1 or better on its circle, in both themes', () => {
       avatarImg()!.dispatchEvent(new Event('error'));
       fixture.detectChanges();
@@ -422,12 +405,8 @@ describe('SettingsComponent', () => {
     });
   });
 
-  // #500: an account with no name reads a word the catalog writes, not a
-  // string the code carries, so it follows the language. Rendered, because
-  // the word lands in the card and only the card can show what is printed.
   describe('the account name on the card', () => {
     const lang = signal('en');
-    // The words differ by language, as the catalogs' do, so a switch shows.
     const say = (key: string) => `${lang()}|${key}`;
 
     beforeEach(async () => {
@@ -435,7 +414,6 @@ describe('SettingsComponent', () => {
       fixture = await createWithRealTemplate({ t: say });
     });
 
-    // Not trimmed here: edge space in the card is what a trimmed name must not have.
     /** The name the card prints, read untrimmed: edge space in it is what a trimmed name must not have. */
     const cardName = (): string => fixture.nativeElement.querySelector('.user-card .user-name').textContent;
 
@@ -513,8 +491,6 @@ describe('SettingsComponent', () => {
       expect(component.categoriesExpanded).toBe(true);
     });
 
-    // multi accordion, so leaving Preferences open would push the requested
-    // panel below the fold and the link would not have answered anything.
     it('closes preferences so the requested panel lands near the top', async () => {
       const component = await build('categories');
 

@@ -188,8 +188,6 @@ describe('InsightsTabComponent', () => {
   it('creates and loads exactly once on init', async () => {
     await build(history());
     expect(component).toBeTruthy();
-    // The constructor effect owns the initial load; ngOnInit loading as well
-    // used to open a second six-month listener on every first render.
     expect(transactionService.getTransactionsInRange).toHaveBeenCalledTimes(1);
   });
 
@@ -236,7 +234,6 @@ describe('InsightsTabComponent', () => {
   });
 
   it('names what is missing rather than looking empty', async () => {
-    // Three transactions: below the habit gate and short of three full months.
     await build([
       expense(new Date(2026, 5, 2), 10),
       expense(new Date(2026, 5, 3), 10),
@@ -318,8 +315,6 @@ describe('InsightsTabComponent', () => {
     });
 
     it('shows the currency the month was computed in, not today\'s', async () => {
-      // Every money field in that document is in JPY; rendering it as USD would
-      // be a silently wrong number.
       await build(history());
       component.onMonthSelected('2026-03');
       expect(component.displayCurrency()).toBe('JPY');
@@ -350,7 +345,6 @@ describe('InsightsTabComponent', () => {
       expect(dialog.open).toHaveBeenCalled();
       expect(snapshotService.regenerate).toHaveBeenCalledWith('2026-03');
 
-      // The confirm handler is async: regenerate, then re-read staleness.
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
@@ -378,20 +372,6 @@ describe('InsightsTabComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the tab's
- * governing structure — a four-arm `@if` chain at the top and a four-arm one
- * inside it — is proven only as signals. Which arm renders is the template's
- * decision, and the arm that matters most is the third: an offline cold cache
- * returns an empty window, and showing "no patterns" there would tell the
- * user they have no transactions, which would be a lie
- * (`insights-tab.component.html:13-21`).
- *
- * Partial render: the five feature children are left unresolved. Each has its
- * own spec; none is asserted about here beyond being present or absent, which
- * is exactly what the gates decide and what an unresolved element answers the
- * same way a real one would.
- */
 describe('InsightsTabComponent, through its own template, its five feature children left unresolved', () => {
   let fixture: ComponentFixture<InsightsTabComponent>;
   let component: InsightsTabComponent;
@@ -475,8 +455,6 @@ describe('InsightsTabComponent, through its own template, its five feature child
             LoadingSpinnerComponent,
             TranslatePipe,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's, so the five feature children need excusing here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -513,8 +491,6 @@ describe('InsightsTabComponent, through its own template, its five feature child
   });
 
   it('says offline rather than "no data" on a cold cache', () => {
-    // The single most important gate in this template: an empty window
-    // offline is not the same statement as an empty account.
     online.set(false);
     render([]);
 
@@ -559,9 +535,6 @@ describe('InsightsTabComponent, through its own template, its five feature child
   });
 
   it('keeps the narrative off a frozen month and on the live view', () => {
-    // Describing a frozen month would need the prose stored, and model output
-    // is not deterministic enough to belong in a record that must regenerate
-    // identically (`insights-tab.component.html:46-48`).
     const frozen = storedSnapshotFixture('2026-05');
     stored.set([frozen]);
     snapshots.get.and.returnValue(frozen);
@@ -585,16 +558,12 @@ describe('InsightsTabComponent, through its own template, its five feature child
     component.onMonthSelected('2026-05');
     fixture.detectChanges();
 
-    // The frozen month carries no cards of its own.
     expect(component.hasCards()).toBeFalse();
     expect(el().textContent).toContain('insights.archiveEmptyTitle');
     expect(el().textContent).not.toContain('insights.gettingStartedTitle');
     expect(el().textContent).not.toContain('insights.noPatternsTitle');
   });
 
-  // The tab sits directly under the Reports page's h1, with no heading
-  // between, so whichever empty state it shows is an h2. The cards, the
-  // narrative and the recurring list are not rendered here.
   describe('its headings', () => {
     const outline = () => headingOutline(el());
 
@@ -623,9 +592,6 @@ describe('InsightsTabComponent, through its own template, its five feature child
       expect(outline()).withContext('empty archive').toEqual(['h2 insights.archiveEmptyTitle']);
     });
 
-    // No detector found anything in a window that met every gate: reached
-    // through the tab's own service, as no fixture short of the detectors'
-    // thresholds can promise to stay below every one of them.
     it("heads the no-patterns state one level under the page's own heading", () => {
       TestBed.overrideProvider(InsightsService, {
         useValue: {

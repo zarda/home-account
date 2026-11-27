@@ -55,8 +55,6 @@ describe('AmountDisplayComponent', () => {
   });
 
   describe('input reactivity (regression)', () => {
-    // With plain @Input fields the computeds captured no signal dependencies,
-    // memoized their first value and never updated again.
     it('recomputes the formatted amount when amount or currency change', () => {
       const fixture = createComponent({ amount: 100, currency: 'USD' });
       expect(fixture.componentInstance.formattedAmount()).toBe('USD 100.00');

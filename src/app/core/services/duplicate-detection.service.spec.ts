@@ -55,8 +55,6 @@ describe('DuplicateDetectionService', () => {
   });
 
   it('reads with no live listener to fall back to', async () => {
-    // The mock stubs only the one-shot method; a regression to the listener
-    // would call an undefined spy and throw before this resolves.
     const result = await service.checkDuplicates([importTxn({ date: new Date(2024, 5, 15) })]);
     expect(result.length).toBe(1);
   });
@@ -69,8 +67,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('one unreadable date does not fail or poison the batch', async () => {
-      // NaN used to win Math.min/Math.max, ride into the Firestore filter,
-      // and reject every row with "Invalid time value" on serialisation.
       mockTransactionService.getTransactionsOnce.and.resolveTo([existing()]);
 
       const result = await service.checkDuplicates([
@@ -82,12 +78,9 @@ describe('DuplicateDetectionService', () => {
         startDate: Date;
         endDate: Date;
       };
-      // The range comes from the valid rows alone.
       expect(Number.isFinite(filters.startDate.getTime())).toBeTrue();
       expect(Number.isFinite(filters.endDate.getTime())).toBeTrue();
 
-      // The dated row still gets a real verdict; the undated row passes
-      // through as a non-duplicate instead of sinking the import.
       expect(result.length).toBe(2);
       expect(result.find(c => c.transactionId === 'good')?.isDuplicate).toBeTrue();
       const bad = result.find(c => c.transactionId === 'bad');
@@ -113,7 +106,6 @@ describe('DuplicateDetectionService', () => {
         startDate: Date;
         endDate: Date;
       };
-      // Range is min-2 days .. max+2 days
       expect(filters.startDate.getTime()).toBeLessThan(new Date(2024, 5, 15).getTime());
       expect(filters.endDate.getTime()).toBeGreaterThan(new Date(2024, 5, 15).getTime());
     });
@@ -146,9 +138,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('never marks a refund a duplicate of the purchase it returns, though the day, the amount and the description match', async () => {
-      // A purchase bought and returned the same day: the refund slip names the
-      // same merchant and the same total, and a transaction and its refund are
-      // never the same transaction.
       mockTransactionService.getTransactionsOnce.and.resolveTo([
         existing({ id: 'purchase', type: 'expense', amount: 14.03, description: 'Harbour Supplies' })
       ]);
@@ -264,14 +253,6 @@ describe('DuplicateDetectionService', () => {
 
     describe('CJK merchant names', () => {
       it('stops calling two different CJK merchants an exact match', async () => {
-        // Behaviour change: the old normalizer stripped everything outside
-        // [a-z0-9], so every CJK description normalized to '' and compared
-        // equal — two unrelated merchants on the same day for the same amount
-        // were reported as an *exact* duplicate at full confidence.
-        //
-        // They still match as 'likely', which is the same-day/same-amount rule
-        // and is description-independent by design. What changes is that the
-        // descriptions no longer claim to be the same.
         mockTransactionService.getTransactionsOnce.and.resolveTo([existing({ description: 'セブンイレブン' })]);
 
         const results = await service.checkDuplicates([
@@ -309,9 +290,6 @@ describe('DuplicateDetectionService', () => {
         existing({ id: 'posted-1', amount: 99, description: 'Netflix', recurringId: 'rule-1', ...overrides });
 
       it('flags a row against the rule it was offered, whatever the amount says', async () => {
-        // The subscription price on the receipt and the figure the rule posts
-        // routinely differ — a price rise, a proration, a partial refund. The
-        // rule is the identity here, so the amount ladder must not get a veto.
         mockTransactionService.getTransactionsOnce.and.resolveTo([
           posted({ date: Timestamp.fromDate(new Date(2024, 5, 14)) })
         ]);
@@ -327,8 +305,6 @@ describe('DuplicateDetectionService', () => {
       });
 
       it('says nothing about a row that was offered no rule', async () => {
-        // Same pair of rows, minus the offer: the amount ladder answers alone,
-        // and 5 against 99 is not a duplicate by any of its rungs.
         mockTransactionService.getTransactionsOnce.and.resolveTo([
           posted({ date: Timestamp.fromDate(new Date(2024, 5, 14)) })
         ]);
@@ -340,8 +316,6 @@ describe('DuplicateDetectionService', () => {
       });
 
       it('does not reach past the window the check already loads', async () => {
-        // Three days out is outside the ±1 day the candidate index covers, so
-        // the rule's occurrence that month is not this row's occurrence.
         mockTransactionService.getTransactionsOnce.and.resolveTo([
           posted({ date: Timestamp.fromDate(new Date(2024, 5, 12)) })
         ]);
@@ -405,7 +379,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('keeps the first occurrence and flags the later one', () => {
-      // Overlapping exports are the usual cause: the same charge in two files.
       const checks = service.findWithinBatchDuplicates([
         row({ id: 'a', description: 'Coffee Shop', amount: 5 }),
         row({ id: 'b', description: 'Coffee Shop', amount: 5 }),
@@ -438,8 +411,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('does not match across different days', () => {
-      // Within one import a neighbouring date is far likelier to be two real
-      // transactions than one duplicated row, so there is no ±1 day window.
       const checks = service.findWithinBatchDuplicates([
         row({ id: 'a', description: 'Coffee Shop', amount: 5, date: new Date(2024, 5, 15) }),
         row({ id: 'b', description: 'Coffee Shop', amount: 5, date: new Date(2024, 5, 16) }),
@@ -458,10 +429,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('does not flag an even split as its original\'s twin', () => {
-      // A split leaves both halves with the same day, type and description
-      // by construction, and an even split the same amount too — exactly
-      // what isSameRow looks for. Without the exemption the re-check the
-      // split itself fires would flag the part and deselect it on the spot.
       const checks = service.findWithinBatchDuplicates([
         row({ id: 'a', description: 'Coffee Shop', amount: 50 }),
         row({ id: 'b', description: 'Coffee Shop', amount: 50, splitFrom: 'a' }),
@@ -480,9 +447,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('still flags the same pair when neither carries the split mark', () => {
-      // Pinned beside the case above: same day, type, description and
-      // amount, and the only difference is the mark — so the exemption is
-      // provably doing the work, not some other reading of the two rows.
       const checks = service.findWithinBatchDuplicates([
         row({ id: 'a', description: 'Coffee Shop', amount: 50 }),
         row({ id: 'b', description: 'Coffee Shop', amount: 50 }),
@@ -493,8 +457,6 @@ describe('DuplicateDetectionService', () => {
     });
 
     it('leaves a row already flagged against stored history alone', () => {
-      // That verdict is more specific; saying it twice would double-count the
-      // row in the duplicate panel.
       const checks = service.findWithinBatchDuplicates(
         [
           row({ id: 'a', description: 'Coffee Shop', amount: 5 }),

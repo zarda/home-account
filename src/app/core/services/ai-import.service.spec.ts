@@ -126,8 +126,6 @@ describe('AIImportService', () => {
     ragContext = jasmine.createSpyObj<RagContextService>('RagContextService', [
       'buildCategorizationGrounding',
     ]);
-    // GroundingHistoryService is deliberately real here: its two dependencies
-    // are already mocked, so the RAG gate is exercised rather than stubbed.
     tagSuggestions = jasmine.createSpyObj<TagSuggestionService>('TagSuggestionService', ['suggest', 'vocabularyFrom']);
     tagMemory = jasmine.createSpyObj<TagMemoryService>('TagMemoryService', ['rememberAll', 'ensureLoaded']);
     recurringService = jasmine.createSpyObj<RecurringService>('RecurringService', ['listAll']);
@@ -136,11 +134,6 @@ describe('AIImportService', () => {
     analytics = jasmine.createSpyObj<AnalyticsService>('AnalyticsService', [
       'trackAiAssistUsed',
     ]);
-    // What the account holds, as the loaded signal holds it. Every path here
-    // that files a typed row reads it for a category's side — the backup
-    // door's id, category memory's answer, the category a statement, PDF or
-    // receipt-photo extraction named, and the camera's cloud read — and the
-    // backup door also for whether the id is held and active.
     categories = signal<Category[]>([
       createCategory({ id: 'food', type: 'expense' }),
       createCategory({ id: 'housing', type: 'expense' }),
@@ -150,7 +143,6 @@ describe('AIImportService', () => {
       createCategory({ id: 'other_income', type: 'income' }),
     ]);
 
-    // Sensible defaults
         cloudLLMProvider.hasAnyCloudProvider.and.returnValue(true);
     cloudLLMProvider.categorizeTransactions.and.callFake(async (raws) =>
       raws.map(r => ({ ...r, suggestedCategoryId: 'food', confidence: 0.8 }))
@@ -166,7 +158,6 @@ describe('AIImportService', () => {
     transactionService.getTransactionsOnce.and.resolveTo([]);
     ragContext.buildCategorizationGrounding.and.returnValue('');
     tagSuggestions.suggest.and.callFake(async (rows: readonly unknown[]) => rows.map(() => []));
-    // A bare spy answers undefined, and tagVocabulary spreads what it gets.
     tagSuggestions.vocabularyFrom.and.returnValue([]);
     tagMemory.rememberAll.and.resolveTo(undefined);
     tagMemory.ensureLoaded.and.resolveTo(undefined);
@@ -197,7 +188,6 @@ describe('AIImportService', () => {
     });
 
     service = TestBed.inject(AIImportService);
-    // The pdfjs import is behind a protected seam so specs never need a canvas.
     rasterize = spyOn(
       service as unknown as { rasterizePdf: (d: ArrayBuffer) => Promise<unknown> },
       'rasterizePdf'
@@ -286,8 +276,6 @@ describe('AIImportService', () => {
     });
 
     it('reads offline on a device that reads locally, rather than queueing', async () => {
-      // The one door that runs through the strategy service, so the
-      // on-device reader it names is one this door actually reaches.
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(true);
       isOnlineSignal.set(false);
@@ -357,8 +345,6 @@ describe('AIImportService', () => {
 
       expect(result.transactions[0].currency).toBe('EUR');
       expect(result.transactions[0].suggestedCategoryId).toBe('other_expense');
-      // Coerced to the catch-all for display, but graded for review rather
-      // than wearing the 0.4 the extraction reported about something else.
       expect(result.transactions[0].categoryConfidence).toBe(UNRESOLVED_CATEGORY_CONFIDENCE);
       expect(result.diagnostics?.engine).toBe('native');
     });
@@ -387,7 +373,6 @@ describe('AIImportService', () => {
     });
 
     it('grades a row nothing attempted to categorize at the floor, not the review grade', async () => {
-      // The regex reader's shape: no category, and it says so of itself.
       strategyService.processReceipt.and.returnValue(Promise.resolve({
         source: 'native',
         confidence: 0.77,
@@ -439,9 +424,6 @@ describe('AIImportService', () => {
     });
 
     it("carries the single-shot read's type grade to the review row", async () => {
-      // The façade stands in for gemini.service.ts here: it answers with the
-      // one income row the summary reader files for a refund (ADR 0162), and
-      // this door has to hand that row's grade on rather than re-derive it.
       const warn = spyOn(console, 'warn');
       strategyService.processReceipt.and.returnValue(Promise.reject(new Error('503 service unavailable')));
       cloudLLMProvider.extractTransactionsFromImage.and.returnValue(Promise.resolve([{
@@ -502,9 +484,6 @@ describe('AIImportService', () => {
     });
 
     it('marks a row the strategy service flagged as fallen back', async () => {
-      // The row arrives on EUR against the account's USD base, so the
-      // currency assertion below can tell the base substitution from a
-      // value that was simply passed through.
       strategyService.processReceipt.and.returnValue(Promise.resolve({
         source: 'cloud',
         confidence: 0.9,
@@ -596,7 +575,6 @@ describe('AIImportService', () => {
       expect(rows[1].imageMetadata?.mergedFromImages).toEqual([0, 1]);
       expect(rows[2].imageMetadata?.receiptId).toBeUndefined();
       expect(rows[2].imageMetadata?.imageIndex).toBe(0);
-      // No photo mapping at all (the single-image door): no metadata block.
       expect(rows[3].imageMetadata).toBeUndefined();
     });
 
@@ -611,7 +589,6 @@ describe('AIImportService', () => {
       expect(row.currencyFellBack).toBeTrue();
       expect(row.location).toEqual({ name: 'Seoul', country: 'KR' });
       expect(row.receiptCountry).toBe('KR');
-      // The item-sum fallback flag, which the camera spec used to pin on its own converter.
       expect(row.fieldConfidence).toEqual({ amount: 0.5 });
     });
 
@@ -625,12 +602,6 @@ describe('AIImportService', () => {
       expect('currencySuggestion' in rows[1]).toBeFalse();
     });
 
-    // No "never a position" clause here: ProcessedTransaction carries no
-    // positionCountry field for a rung to read, so there is no evidence a
-    // case here could supply and assert was ignored — the ladder's position
-    // rung only exists on the transaction form's own call into
-    // suggestCurrency, built from the device's own coordinates, and that is
-    // where a case belongs pinning it never reaches the import review path.
     it('offers the session choice, then the locale', () => {
       currencySession.current.and.returnValue('THB');
       expect(service.convertStrategyResultToCategories(processed([
@@ -687,11 +658,6 @@ describe('AIImportService', () => {
     });
 
     it('shows a negative reading as its absolute, with the row\'s type kept', () => {
-      // The write flipped the sign anyway; the card now shows the figure the
-      // ledger will hold. Type is income here, opposite of what a
-      // sign-derived type would call it, so the assertion below only passes
-      // if the row's own type survives rather than being recomputed from
-      // the (now-positive) sign.
       const [row] = service.convertStrategyResultToCategories(processed([
         { amount: -12.5, currency: 'USD', type: 'income' },
       ]));
@@ -701,9 +667,6 @@ describe('AIImportService', () => {
     });
 
     it('files a typed row only under its own side of the ledger', () => {
-      // The camera's cloud read names a category per row. A refund it named
-      // an expense category, or left unnamed, still belongs on the income
-      // side; a name that fits the row keeps its own grade.
       const rows = service.convertStrategyResultToCategories(processed([
         { type: 'income', suggestedCategoryId: 'food', confidence: 0.9 },
         { type: 'income', suggestedCategoryId: undefined, confidence: 0.9 },
@@ -720,10 +683,6 @@ describe('AIImportService', () => {
     });
 
     it('carries an on-device type grade to the review card beside the other grades', () => {
-      // A pin: the converter builds the row field by field and already copies
-      // the grades whole, and this keeps the type grade the card flags among
-      // them. An on-device read, one receipt per photo: a refund slip the
-      // regex lane filed as income, nothing categorized.
       const [row] = service.convertStrategyResultToCategories(processed([
         {
           source: 'native', type: 'income', categoryAttempted: false,
@@ -738,8 +697,6 @@ describe('AIImportService', () => {
     });
 
     it('marks a row the device read, whose grades are the reader\'s policy', () => {
-      // The card and the form name the scan for such a row's doubted amount
-      // and date, rather than quote a percentage no model reported.
       const [row] = service.convertStrategyResultToCategories(processed([
         { source: 'native', fieldConfidence: { amount: 0.6, date: 0.9 } },
       ]));
@@ -748,7 +705,6 @@ describe('AIImportService', () => {
     });
 
     it('leaves a row the cloud read unmarked, its grades the ones its model reported', () => {
-      // A pin. Mutation: mark every strategy row. Absent, not undefined.
       const [row] = service.convertStrategyResultToCategories(processed([
         { source: 'cloud', fieldConfidence: { amount: 0.6, date: 0.9 } },
       ]));
@@ -757,9 +713,6 @@ describe('AIImportService', () => {
     });
 
     it('names the lane that suggested a kept category, and nothing for a fallback', () => {
-      // The grade a kept category wears is the row's own confidence: the
-      // device's measures the text and a cloud reader's the whole answer.
-      // The chip names the lane and quotes neither as a category confidence.
       const rows = service.convertStrategyResultToCategories(processed([
         { source: 'native', type: 'expense', suggestedCategoryId: 'food', confidence: 0.9 },
         { source: 'cloud', type: 'expense', suggestedCategoryId: 'food', confidence: 0.85 },
@@ -789,8 +742,6 @@ describe('AIImportService', () => {
     ];
 
     it('uses a remembered category without asking the model', async () => {
-      // The whole point: a merchant the user has already corrected costs no
-      // tokens and gets the same answer every time.
       categoryMemory.lookup.and.returnValue('food_coffee');
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
 
@@ -801,9 +752,6 @@ describe('AIImportService', () => {
     });
 
     it('warns on the result when the answer was cut short', async () => {
-      // The rows are real; what is missing is whatever came after the break,
-      // so the review step has to be told rather than shown a short receipt
-      // that looks complete (#331).
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
       cloudLLMProvider.answerWasIncomplete.and.returnValue(true);
 
@@ -822,9 +770,6 @@ describe('AIImportService', () => {
     });
 
     it('stamps a remembered category just below certainty', async () => {
-      // 1.0 means "the user confirmed this row". A remembered category is
-      // strong evidence about the merchant, not agreement about this row, so a
-      // wrong memory still reads as a suggestion worth scanning.
       categoryMemory.lookup.and.returnValue('food_coffee');
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
 
@@ -850,12 +795,9 @@ describe('AIImportService', () => {
       const asked = cloudLLMProvider.categorizeTransactions.calls.mostRecent().args[0];
       expect(asked.length).toBe(1);
       expect(asked[0].description).toBe('NEW PLACE');
-      // The row's own direction reaches the categoriser, which narrows its
-      // catalogue and checks its answer by it; the sign alone never does.
       expect(asked[0].type)
         .withContext('the categoriser gets the row\'s own direction to narrow and check by, never the sign alone')
         .toBe('expense');
-      // The model's answers must land back on the rows it was asked about.
       const starbucks = result.transactions.find(t => t.description === 'STARBUCKS');
       const newPlace = result.transactions.find(t => t.description === 'NEW PLACE');
       expect(starbucks?.suggestedCategoryId).toBe('food_coffee');
@@ -869,7 +811,6 @@ describe('AIImportService', () => {
       ragContext.buildCategorizationGrounding.and.returnValue(
         'How this user usually categorizes these merchants:\n- STARBUCKS → Coffee (food_coffee)'
       );
-      // An empty history is, by design, nothing to ground in.
       transactionService.getTransactionsOnce.and.resolveTo([createTransaction()]);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
 
@@ -880,8 +821,6 @@ describe('AIImportService', () => {
     });
 
     it('sends no grounding when RAG is off', async () => {
-      // Off must leave the prompt exactly as it was before grounding existed,
-      // and no transaction history leaves the device.
       authService.currentUser.and.returnValue({
         preferences: { baseCurrency: 'JPY', ragInsightsLevel: 'off' },
       } as never);
@@ -948,9 +887,6 @@ describe('AIImportService', () => {
     }];
 
     it('stamps the offered tags on the row and keeps a copy of the offer', async () => {
-      // `tags` is what the card shows and the user edits; `suggestedTags` is
-      // what was offered, so the confirm step can tell a removal from a row
-      // that never had any.
       tagSuggestions.suggest.and.resolveTo([['coffee', 'work']]);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
 
@@ -961,8 +897,6 @@ describe('AIImportService', () => {
     });
 
     it('never offers tags for a row the source already tagged', async () => {
-      // The source read them off the document; a suggestion would argue with
-      // what is actually printed there.
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo([
         ...oneItem({ tags: ['groceries'] }),
         ...oneItem({ description: 'NEW PLACE', receiptId: 2 }),
@@ -1001,7 +935,6 @@ describe('AIImportService', () => {
       await service.importFromMultipleImages([makeFile('a.png', 'image/png')]);
 
       expect(tagSuggestions.suggest.calls.mostRecent().args[1]).toEqual(history);
-      // One read for both groundings, not one each.
       expect(transactionService.getTransactionsOnce).toHaveBeenCalledTimes(1);
     });
 
@@ -1023,8 +956,6 @@ describe('AIImportService', () => {
     });
 
     it('offers tags on the single-shot fallback too', async () => {
-      // The two branches of importFromImage build their rows differently, so
-      // wiring one and not the other is exactly the mistake to pin.
       tagSuggestions.suggest.and.resolveTo([['coffee']]);
       strategyService.processReceipt.and.returnValue(Promise.resolve({
         source: 'cloud', confidence: 0, processingTimeMs: 1, transactions: [],
@@ -1062,7 +993,6 @@ describe('AIImportService', () => {
     });
 
     it('never asks for suggestions on a backup restore', async () => {
-      // A backup row already carries whatever tags its transaction had.
       const backup = JSON.stringify({
         transactions: [{ description: 'STARBUCKS', amount: 5, type: 'expense', currency: 'JPY' }],
       });
@@ -1075,9 +1005,6 @@ describe('AIImportService', () => {
 
   describe('the account\'s base currency', () => {
     it('reports what the account files in', () => {
-      // The review card's hand-added rows need a currency before any row
-      // exists to copy one from, and the expression the import doors already
-      // read is the one that answers it.
       authService.currentUser.and.returnValue({ preferences: { baseCurrency: 'KRW' } } as never);
 
       expect(service.baseCurrency()).toBe('KRW');
@@ -1108,9 +1035,6 @@ describe('AIImportService', () => {
       }));
 
     it('waits for the memory before reading what it remembers', async () => {
-      // The JSON door and a CSV that carried its own tags never run
-      // `suggest`, so memory can still be cold when the card asks. Reading it
-      // mid-load answers a vocabulary short of everything this user files by.
       let release!: () => void;
       tagMemory.ensureLoaded.and.returnValue(new Promise<void>(resolve => (release = resolve)));
       tagSuggestions.vocabularyFrom.and.returnValue(['museum']);
@@ -1137,14 +1061,10 @@ describe('AIImportService', () => {
       expect(tagSuggestions.vocabularyFrom)
         .withContext('the same recent window the suggester is grounded on')
         .toHaveBeenCalledWith(history);
-      // 'Coffee ' is the row's own spelling of a tag already in the account:
-      // normalized it is the same entry, and the list offers it once.
       expect(vocabulary).toEqual(['coffee', 'work', 'reimbursable']);
     });
 
     it('still answers what it could gather when the memory read fails', async () => {
-      // The list is an offer, never a gate: the input takes a hand-typed tag
-      // whichever door failed, so a throw here would only break the card.
       spyOn(console, 'warn');
       tagMemory.ensureLoaded.and.rejectWith(new Error('offline'));
 
@@ -1162,8 +1082,6 @@ describe('AIImportService', () => {
     }];
 
     it('offers the active rule a row looks like, unchecked', async () => {
-      // The offer is a suggestion, not a link: `recurringMatch` is what the
-      // card shows, and `recurringId` stays absent until somebody accepts.
       const netflix = createRecurring({ name: 'Netflix', amount: 15.99, currency: 'USD' });
       recurringService.listAll.and.resolveTo([netflix]);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
@@ -1172,16 +1090,11 @@ describe('AIImportService', () => {
 
       expect(result.transactions[0].recurringMatch).toEqual({ id: netflix.id, name: 'Netflix' });
       expect(result.transactions[0].recurringId).toBeUndefined();
-      // The recurring_occurrence verdict reads `recurringMatch`, so the offer
-      // has to be on the row before duplicate detection ever sees it.
       expect(duplicateService.checkDuplicates.calls.mostRecent().args[0][0].recurringMatch?.id)
         .toBe(netflix.id);
     });
 
     it('checks the printed figure of a row whose currency nobody read', async () => {
-      // The row has no currency of its own, so it reaches the matcher on the
-      // base with the fallen-back mark, and the figure is compared against
-      // the rule's whatever currency the rule keeps.
       const netflixJpy = createRecurring({ name: 'Netflix', amount: 1500, currency: 'JPY' });
       recurringService.listAll.and.resolveTo([netflixJpy]);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(
@@ -1226,8 +1139,6 @@ describe('AIImportService', () => {
     });
 
     it('offers a rule on a statement, a PDF and a CSV too', async () => {
-      // Five doors run this step and the two branches of importFromImage make
-      // six; wiring some and not others is exactly the mistake to pin.
       const netflix = createRecurring({ name: 'Netflix', amount: 15.99, currency: 'USD' });
       recurringService.listAll.and.resolveTo([netflix]);
       cloudLLMProvider.extractStatementTransactions.and.resolveTo([
@@ -1292,7 +1203,6 @@ describe('AIImportService', () => {
     });
 
     it('never offers a rule on a backup restore', async () => {
-      // A backup row already carries whatever link its transaction had.
       const backup = JSON.stringify({
         transactions: [{ description: 'NETFLIX.COM', amount: 15.99, type: 'expense', currency: 'USD' }],
       });
@@ -1315,8 +1225,6 @@ describe('AIImportService', () => {
     });
 
     it('keeps one transaction per statement row', async () => {
-      // The receipt pipeline would have merged all three into one: rows the
-      // model does not group share a receiptId and get consolidated.
       const result = await service.importFromStatementImages([makeFile('stmt.png', 'image/png')]);
 
       expect(result.transactions.length).toBe(3);
@@ -1342,8 +1250,6 @@ describe('AIImportService', () => {
     });
 
     it('never runs receipt consolidation', async () => {
-      // Consolidation is what collapses a statement; the statement path must
-      // not reach it at all.
       const result = await service.importFromStatementImages([makeFile('stmt.png', 'image/png')]);
       expect(result.transactions.every(t => t.imageMetadata === undefined)).toBeTrue();
     });
@@ -1354,10 +1260,6 @@ describe('AIImportService', () => {
     });
 
     it('refuses offline rather than queueing pages the drain would read as receipts', async () => {
-      // The queue runs every stored image through the receipt pipeline, the
-      // one pipeline this door exists to avoid — so a statement is refused
-      // and stays in the picker rather than being promised a drain that
-      // would lump a page of unrelated charges into one transaction.
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(false);
       isOnlineSignal.set(false);
@@ -1371,9 +1273,6 @@ describe('AIImportService', () => {
     });
 
     it('refuses offline on a device whose only reader is the local one', async () => {
-      // canUseNative is a platform answer, and this door never calls the
-      // on-device reader — crediting it would send an offline iPhone into a
-      // cloud request with nowhere to go.
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(true);
       isOnlineSignal.set(false);
@@ -1396,10 +1295,6 @@ describe('AIImportService', () => {
     });
 
     it('reports no provider for a failure before any request was issued', async () => {
-      // fileToBase64 fails before extractStatementTransactions is ever
-      // called — the provider must stay unresolved rather than naming
-      // whichever one happens to be configured (the bug ADR 0065 fixed in
-      // AIStrategyService.runProcessing).
       spyOn(FileReader.prototype, 'readAsDataURL').and.callFake(function (this: FileReader) {
         this.onerror?.(new ProgressEvent('error') as unknown as ProgressEvent<FileReader>);
       });
@@ -1414,8 +1309,6 @@ describe('AIImportService', () => {
     });
 
     it('records a statement batch as a screenshot, not a receipt', async () => {
-      // fileType exists precisely to tell these apart; both used to say
-      // receipt_image, so Import History could not distinguish them.
       const result = await service.importFromStatementImages([makeFile('stmt.png', 'image/png')]);
 
       expect(result.source).toBe('image');
@@ -1433,11 +1326,6 @@ describe('AIImportService', () => {
     });
 
     it('never offers a currency suggestion, even for a fallen-back row carrying a country', async () => {
-      // A bank statement is not a receipt (ADR 0064): the ladder stays a
-      // receipt affordance, so a statement row that fell back and happens
-      // to carry a printed country still gets no chip — only
-      // convertStrategyResultToCategories and categorizeMultiImageTransactions
-      // apply the ladder.
       spyOnProperty(navigator, 'language', 'get').and.returnValue('en-US');
       cloudLLMProvider.extractStatementTransactions.and.callFake(async () => [
         { ...statementRows()[0], currency: '', receiptCountry: 'JP' },
@@ -1454,9 +1342,6 @@ describe('AIImportService', () => {
     });
 
     it('queues every photo and refuses when offline with nothing on the device', async () => {
-      // Answers ahead of the hasAnyCloudProvider guard: a key being
-      // configured says nothing about a connection reaching it, and the
-      // photo has to be kept either way.
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(false);
       isOnlineSignal.set(false);
@@ -1467,7 +1352,6 @@ describe('AIImportService', () => {
 
       expect(offlineQueue.queueImage.calls.allArgs()).toEqual([[photos[0]], [photos[1]]]);
       expect(cloudLLMProvider.extractTransactionsFromMultipleImages).not.toHaveBeenCalled();
-      // The run never started, so nothing is left looking like work in flight.
       expect(service.isProcessing())
         .withContext('the run never started, so nothing looks like work in flight')
         .toBeFalse();
@@ -1477,9 +1361,6 @@ describe('AIImportService', () => {
     });
 
     it('keeps the photos on a device whose only reader is the local one', async () => {
-      // This door is cloud-only; the platform saying an on-device reader
-      // exists does not mean this door can reach it, and an offline iPhone
-      // is exactly where a capture cannot be taken again.
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(true);
       isOnlineSignal.set(false);
@@ -1507,15 +1388,10 @@ describe('AIImportService', () => {
       await expectAsync(service.importFromMultipleImages(photos))
         .toBeRejectedWithError(AI_QUEUE_WRITE_PARTIAL);
 
-      // The second photo is still attempted, and the raw storage error never
-      // reaches a caller that would read it as a retryable unknown failure.
       expect(offlineQueue.queueImage.calls.allArgs()).toEqual([[photos[0]], [photos[1]]]);
     });
 
     it('does not claim any page was kept when the queue refused them all', async () => {
-      // The caller strips a partly stored capture out of the picker so it
-      // cannot be queued twice; told that here, it would throw away photos
-      // nothing is holding.
       spyOn(console, 'warn');
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(false);
@@ -1590,9 +1466,6 @@ describe('AIImportService', () => {
         makeFile('b.png', 'image/png')
       ]);
 
-      // This is the only step that carries figures, and it carries them as
-      // figures: the wizard interpolates them into the catalog's line, which
-      // a counter the service had already written into a sentence could not.
       const reads = setSpy.calls.allArgs()
         .map(([step]) => step)
         .filter(step => step?.name === 'readingImage');
@@ -1610,11 +1483,6 @@ describe('AIImportService', () => {
     });
 
     it('reports no provider for a failure before any request was issued', async () => {
-      // fileToBase64 fails before extractTransactionsFromMultipleImages is
-      // ever called. The same bug ADR 0065 found and fixed in
-      // AIStrategyService.runProcessing — a provider stamped for a request
-      // that never left the process — applies here: the provider must stay
-      // unresolved rather than naming whichever one happens to be configured.
       spyOn(FileReader.prototype, 'readAsDataURL').and.callFake(function (this: FileReader) {
         this.onerror?.(new ProgressEvent('error') as unknown as ProgressEvent<FileReader>);
       });
@@ -1657,8 +1525,6 @@ describe('AIImportService', () => {
       const result = await service.importFromMultipleImages([makeFile('a.png', 'image/png')]);
 
       expect(result.transactions[0].type).toBe('income');
-      // The printed total corroborates the amount, so the type is the only
-      // thing graded on the review row.
       expect(result.transactions[0].fieldConfidence).toEqual({ type: MODEL_INCOME_GRADE });
     });
 
@@ -1674,7 +1540,6 @@ describe('AIImportService', () => {
         makeFile('a.png', 'image/png'), makeFile('b.png', 'image/png')
       ]);
 
-      // Two items merged into a single receipt transaction (300 total)
       expect(result.transactions.length).toBe(1);
       expect(result.transactions[0].amount).toBe(300);
       expect(result.transactions[0].fieldConfidence?.amount).toBe(REVIEW_AMOUNT_CONFIDENCE);
@@ -1709,8 +1574,6 @@ describe('AIImportService', () => {
       ]);
 
       expect(result.transactions.length).toBe(1);
-      // Consolidation prefers the printed total and rounds nothing itself;
-      // the builder is what makes the figure whole.
       expect(result.transactions[0].amount)
         .withContext('the door rounds the reported total to whole yen')
         .toBe(331);
@@ -1729,8 +1592,6 @@ describe('AIImportService', () => {
         makeFile('a.png', 'image/png'), makeFile('b.png', 'image/png')
       ]);
 
-      // With no printed total to prefer, consolidation sums the items and
-      // leaves 300.8 alone; a yen row has nowhere to keep the fraction.
       expect(result.transactions.length).toBe(1);
       expect(result.transactions[0].amount).toBe(301);
     });
@@ -1779,7 +1640,6 @@ describe('AIImportService', () => {
         makeFile('a.png', 'image/png'), makeFile('b.png', 'image/png')
       ]);
 
-      // Two distinct receiptIds → two standalone transactions, categorization defaulted
       expect(result.transactions.length).toBe(2);
       expect(result.transactions.every(t => t.categoryConfidence < 0.5))
         .withContext('each defaulted row carries the grade the review card flags')
@@ -1788,15 +1648,6 @@ describe('AIImportService', () => {
     });
 
     it('lets a resolved extraction category override the ladder', async () => {
-      // Providers emit `category` only when the model's name resolved to a
-      // catalog id; that id wins over the ladder's answer (the documented
-      // precedence), while an unresolved name arrives as undefined and the
-      // ladder's answer stands.
-      //
-      // The ladder's own grade is pinned away from 0.8 here so a row that
-      // wrongly reached the ladder would show it: the extraction-carried id
-      // must come with its own grade, not whatever the ladder happened to
-      // answer for the batch it was sent.
       cloudLLMProvider.categorizeTransactions.and.callFake(async (raws) =>
         raws.map(r => ({ ...r, suggestedCategoryId: 'food', confidence: 0.6 }))
       );
@@ -1853,9 +1704,6 @@ describe('AIImportService', () => {
     });
 
     it("takes the ladder's pair for a row the extraction left uncategorised", async () => {
-      // Keyed by the ladder call's own position rather than by content, so a
-      // categorised neighbour smuggled into the same batch would shift which
-      // pair this row receives.
       cloudLLMProvider.categorizeTransactions.and.callFake(async (raws) =>
         raws.map((r, i) => ({ ...r, suggestedCategoryId: `ladder_${i}`, confidence: 0.5 + i * 0.1 }))
       );
@@ -1878,8 +1726,6 @@ describe('AIImportService', () => {
     });
 
     it("sends a row whose extraction named the other side's category to the ladder", async () => {
-      // A model can read a refund line as income and still name the
-      // receipt's expense category for it.
       cloudLLMProvider.categorizeTransactions.and.callFake(async (raws) =>
         raws.map(r => ({ ...r, suggestedCategoryId: 'other_income', confidence: 0.6 }))
       );
@@ -1954,9 +1800,6 @@ describe('AIImportService', () => {
       jasmine.clock().install();
       jasmine.clock().mockDate(now);
       try {
-        // A day that does not exist: parseDateInput rejects it, and this lane
-        // has no model confidence to grade a date with — only the parse
-        // failure marks the row.
         cloudLLMProvider.extractTransactionsFromMultipleImages.and.returnValue(Promise.resolve([
           { date: '2024-06-31', description: 'Ghost item', amount: 5, type: 'expense', currency: 'JPY',
             imageIndex: 0, confidence: 0.9, receiptId: 1 }
@@ -1966,14 +1809,8 @@ describe('AIImportService', () => {
 
         expect(+result.transactions[0].date).toBe(+now);
         expect(result.transactions[0].dateAssumed).toBeTrue();
-        // The single-item group has no receiptTotal to corroborate its item
-        // sum, so consolidation adds its own REVIEW_AMOUNT_CONFIDENCE amount
-        // grade alongside the fabricated date one — pin both keys, not just
-        // the date, so a regression in either one is caught here.
         expect(result.transactions[0].fieldConfidence).toEqual({ amount: REVIEW_AMOUNT_CONFIDENCE, date: 0 });
 
-        // The same resolved date reached the categorization ladder, not the
-        // unparseable string or a second, independently-computed "now".
         const fed = cloudLLMProvider.categorizeTransactions.calls.argsFor(0)[0][0];
         expect(+fed.date).toBe(+now);
       } finally {
@@ -1986,9 +1823,6 @@ describe('AIImportService', () => {
       jasmine.clock().install();
       jasmine.clock().mockDate(now);
       try {
-        // A real, parseable date the model itself graded as doubtful —
-        // distinct from the unparseable-date sibling above, which has no
-        // model grade to go on at all.
         cloudLLMProvider.extractTransactionsFromMultipleImages.and.returnValue(Promise.resolve([
           { date: '2024-06-01', description: 'Faded receipt', amount: 5, type: 'expense', currency: 'JPY',
             imageIndex: 0, confidence: 0.9, receiptId: 1, dateConfidence: 0.4 }
@@ -2008,7 +1842,6 @@ describe('AIImportService', () => {
   describe('importFromPDF', () => {
     const pdfFile = () => {
       const file = makeFile('s.pdf', 'application/pdf');
-      // jsdom's File has no arrayBuffer in this harness.
       (file as unknown as { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer =
         () => Promise.resolve(new ArrayBuffer(8));
       return file;
@@ -2027,8 +1860,6 @@ describe('AIImportService', () => {
     });
 
     it('reads a PDF without Gemini configured', async () => {
-      // The whole point of #55: this used to refuse outright, naming a
-      // provider the user may never have chosen.
       cloudLLMProvider.hasAnyCloudProvider.and.returnValue(false);
 
       const result = await service.importFromPDF(pdfFile());
@@ -2057,14 +1888,10 @@ describe('AIImportService', () => {
 
       const result = await service.importFromPDF(pdfFile());
 
-      // Figures, not a sentence: the review step words it in the reader's
-      // own language (ADR 0036).
       expect(result.warnings).toEqual([{ type: 'pages_truncated', read: 2, total: 40 }]);
     });
 
     it('reports one analytics event, not two', async () => {
-      // Routing through the sibling image import would tag receipt_scan as
-      // well, and one PDF import would report twice.
       await service.importFromPDF(pdfFile());
 
       expect(analytics.trackAiAssistUsed).toHaveBeenCalledOnceWith({ feature: 'pdf_import' });
@@ -2088,9 +1915,6 @@ describe('AIImportService', () => {
     });
 
     it('never offers a currency suggestion, even for a fallen-back row carrying a country', async () => {
-      // A rasterized page reads through the same prompt a statement image
-      // does, so it can carry a receiptCountry — but a bank PDF is not a
-      // receipt (ADR 0064), and the ladder stays a receipt affordance.
       spyOnProperty(navigator, 'language', 'get').and.returnValue('en-US');
       cloudLLMProvider.extractStatementTransactions.and.resolveTo([
         { date: '2024-06-01', description: 'Withdrawal', amount: 50, type: 'expense', currency: '',
@@ -2104,12 +1928,6 @@ describe('AIImportService', () => {
     });
   });
 
-  /**
-   * Driven through the PDF path because it is the one extraction route that
-   * reaches the timeout without a FileReader in the way: the rasterized pages
-   * arrive on promises alone, so the request exists after a few microtasks and
-   * the clock can be moved past it.
-   */
   describe('extraction timeout', () => {
     /**
      * The PDF door, because it is the one extraction route that reaches the
@@ -2124,7 +1942,6 @@ describe('AIImportService', () => {
       return file;
     };
 
-    /** Yield until the provider has been called, without needing a timer. */
     /**
      * Spin the microtask queue until the request has actually been issued.
      *
@@ -2145,9 +1962,6 @@ describe('AIImportService', () => {
     });
 
     it('aborts the request it has stopped waiting for', async () => {
-      // The failure this exists for: the UI reported a timeout while the
-      // upload and download ran on to completion in the background, spending
-      // the user's data on a result nobody was waiting for any more.
       let seen: AbortSignal | undefined;
       cloudLLMProvider.extractStatementTransactions.and.callFake((_page, options) => {
         seen = options?.signal;
@@ -2188,9 +2002,6 @@ describe('AIImportService', () => {
 
   describe('importFromCSV', () => {
     it('should parse, categorize and build a csv result', async () => {
-      // Parser-real rows: parseCSV emits absolute amounts with the type
-      // resolved separately. Signed fixtures here hid the mapper re-deriving
-      // the type from a sign that is always positive.
       exportService.importFromCSV.and.returnValue(Promise.resolve([
         { description: 'Coffee', amount: 5, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD' },
         { description: 'Refund', amount: 20, date: new Date(2024, 5, 2), type: 'income', currency: 'USD' }
@@ -2213,18 +2024,12 @@ describe('AIImportService', () => {
       expect(result.transactions.length).toBe(1);
     });
 
-    // The CSV path climbs the same ladder the image paths do: memory, then
-    // the model, then the review-flagged floor. A CSV row never carries an
-    // extraction category, so every suggestion below is the ladder's.
     const csvRows = () => Promise.resolve([
       { description: 'Coffee', amount: 5, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD' },
       { description: 'Refund', amount: 20, date: new Date(2024, 5, 2), type: 'income', currency: 'USD' }
     ] as never);
 
     it('keeps a parsed expense an expense', async () => {
-      // parseCSV pushes Math.abs(amount) alongside the resolved type, so a
-      // mapper that re-derives the type from the sign turns every real CSV
-      // row into income.
       exportService.importFromCSV.and.returnValue(csvRows());
 
       const result = await service.importFromCSV(makeFile('data.csv', 'text/csv'));
@@ -2243,8 +2048,6 @@ describe('AIImportService', () => {
     });
 
     it('carries period, recurrence, tags, location and note onto the reviewed rows', async () => {
-      // The same file imported through the data hub keeps all five; the
-      // wizard used to drop them at this mapper.
       exportService.importFromCSV.and.returnValue(Promise.resolve([
         { description: 'Rent', amount: 1200, date: new Date(2024, 5, 1), type: 'expense', currency: 'USD',
           period: 'monthly', isRecurring: true, tags: ['home'], location: { name: 'Berlin' }, note: 'June' }
@@ -2261,9 +2064,6 @@ describe('AIImportService', () => {
     });
 
     it('imports a CSV Recurring column as isRecurring through the wizard', async () => {
-      // The export writes a Recurring column and the parser reads it back;
-      // the wizard's own mapper is the hop that used to drop it, so the row
-      // reaching the review step is where the round trip has to be pinned.
       exportService.importFromCSV.and.returnValue(Promise.resolve([
         { description: 'Rent', amount: 1200, date: new Date(2024, 5, 1), type: 'expense',
           currency: 'USD', isRecurring: true },
@@ -2273,7 +2073,6 @@ describe('AIImportService', () => {
 
       const result = await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
-      // false is an answer the column gave, not a missing one.
       expect(result.transactions.map(t => t.isRecurring)).toEqual([true, false]);
     });
 
@@ -2284,7 +2083,6 @@ describe('AIImportService', () => {
       ragContext.buildCategorizationGrounding.and.returnValue(
         'How this user usually categorizes these merchants:\n- Coffee → Coffee (food_coffee)'
       );
-      // An empty history is, by design, nothing to ground in.
       transactionService.getTransactionsOnce.and.resolveTo([createTransaction()]);
       exportService.importFromCSV.and.returnValue(csvRows());
 
@@ -2292,10 +2090,8 @@ describe('AIImportService', () => {
 
       const [asked, grounding] = cloudLLMProvider.categorizeTransactions.calls.mostRecent().args;
       expect(asked.map(r => r.description)).toEqual(['Coffee', 'Refund']);
-      // Signed the way the multi-image ladder signs: expenses negative.
       expect(asked.map(r => r.amount)).toEqual([-5, 20]);
       expect(grounding).toContain('food_coffee');
-      // The model's answers land on the rows with their real confidences.
       expect(result.transactions.map(t => t.suggestedCategoryId)).toEqual(['food', 'food']);
       expect(result.transactions.map(t => t.categoryConfidence)).toEqual([0.8, 0.8]);
     });
@@ -2307,8 +2103,6 @@ describe('AIImportService', () => {
       const result = await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
       expect(cloudLLMProvider.categorizeTransactions).not.toHaveBeenCalled();
-      // Coffee is an expense, Refund is income: each row's own floor, not one
-      // shared catch-all.
       expect(result.transactions.map(t => t.suggestedCategoryId)).toEqual(['other_expense', 'other_income']);
       expect(result.transactions.every(t => t.categoryConfidence === 0.1)).toBeTrue();
       expect(result.warnings).withContext('no tally repeats the grades').toEqual([]);
@@ -2362,8 +2156,6 @@ describe('AIImportService', () => {
     });
 
     it('does not file a refund under the expense category its merchant is remembered by', async () => {
-      // Memory is keyed by merchant alone, and one merchant sits on both
-      // sides of the ledger: the shop's purchases and its refunds.
       categories.update(list => [...list, createCategory({ id: 'shopping', type: 'expense' })]);
       categoryMemory.lookup.and.returnValue('shopping');
       cloudLLMProvider.categorizeTransactions.and.callFake(async (raws) =>
@@ -2381,8 +2173,6 @@ describe('AIImportService', () => {
       expect(purchase.categoryConfidence).toBe(0.95);
       expect(purchase.categorySource).toBe('memory');
       expect(refund.suggestedCategoryId).not.toBe('shopping');
-      // The remembered answer is no answer for the refund, so it falls to the
-      // next rung: the model is asked about it, and only about it.
       const asked = cloudLLMProvider.categorizeTransactions.calls.mostRecent().args[0];
       expect(asked.map(r => r.type)).toEqual(['income']);
       expect(refund.suggestedCategoryId).toBe('other_income');
@@ -2407,7 +2197,6 @@ describe('AIImportService', () => {
 
       const result = await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
-      // The file's own exact name never reaches the model at all.
       const asked = cloudLLMProvider.categorizeTransactions.calls.mostRecent().args[0];
       expect(asked.map(r => r.description)).toEqual(['Mystery']);
 
@@ -2416,7 +2205,6 @@ describe('AIImportService', () => {
       expect(ramen?.categoryConfidence).toBe(1);
       expect(ramen?.categorySource).toBe('file');
 
-      // What the ladder answers for the row that did need it is untouched.
       const mystery = result.transactions.find(t => t.description === 'Mystery');
       expect(mystery?.suggestedCategoryId).toBe('food');
       expect(mystery?.categoryConfidence).toBe(0.8);
@@ -2429,9 +2217,6 @@ describe('AIImportService', () => {
       await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
       const names = setSpy.calls.allArgs().map(([step]) => step?.name);
-      // Whichever rung answers — memory, model or the flagged floor — the
-      // step is categorization; the string this replaced claimed an AI call
-      // the path never made.
       expect(names).toContain('categorizing');
       expect(names.indexOf('duplicates'))
         .withContext('the duplicate check follows the categorization it grades')
@@ -2439,10 +2224,6 @@ describe('AIImportService', () => {
     });
 
     it('sets no step that cannot reach the screen', async () => {
-      // Exhaustive, not toContain: a converting step used to sit between
-      // reading and categorizing, set and overwritten with no await between
-      // them, so it never painted (ADR 0118's known gap). A loose assertion
-      // would not notice if a step like that came back.
       const setSpy = spyOn(service.processingStep, 'set').and.callThrough();
       exportService.importFromCSV.and.returnValue(csvRows());
 
@@ -2457,17 +2238,10 @@ describe('AIImportService', () => {
 
       await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
-      // The step names what a door is doing; once the door has closed there
-      // is nothing to name, and the wizard's line goes with it.
       expect(service.processingStep()).toBeNull();
     });
 
     it('never offers a currency suggestion for a fallen-back row', async () => {
-      // A CSV row never carries a receiptCountry — there is no receipt to
-      // read one off — so only the locale rung could fire here (base
-      // currency stays the default USD; the device reports Japan), and the
-      // ladder stays a receipt affordance (ADR 0064): a bank export with no
-      // currency column must not have every row guess the device's region.
       spyOnProperty(navigator, 'language', 'get').and.returnValue('ja-JP');
       exportService.importFromCSV.and.returnValue(Promise.resolve([
         { description: 'Mystery charge', amount: 12, date: new Date(2024, 5, 1), type: 'expense', currency: '' }
@@ -2503,10 +2277,6 @@ describe('AIImportService', () => {
 
       await service.importFromCSV(makeFile('data.csv', 'text/csv'));
 
-      // The middle is unpinned on purpose: it belongs to the door and moves
-      // with it. Only the ends are the contract — a fresh render can never
-      // catch the previous run's 100, because the run that left it takes it
-      // back to zero.
       const args = progressSpy.calls.allArgs().map(([value]) => value);
       expect(args[0]).toBe(10);
       expect(args[args.length - 1]).toBe(0);
@@ -2541,9 +2311,6 @@ describe('AIImportService', () => {
       expect(result.transactions[1].categoryConfidence).toBe(UNRESOLVED_CATEGORY_CONFIDENCE);
       expect(result.transactions[0].categorySource).toBe('backup');
       expect('categorySource' in result.transactions[1]).toBeFalse();
-      // The stored Timestamp a stringified backup carries, read as the instant
-      // it names and left unmarked; the row that carries no date at all lands
-      // on today wearing the mark that lets the card ask about it.
       expect(result.transactions[0].date.getTime()).toBe(1700000000000);
       expect('dateAssumed' in result.transactions[0]).toBeFalse();
       expect(datedToday(result.transactions[1].date)).toBeTrue();
@@ -2554,9 +2321,6 @@ describe('AIImportService', () => {
     });
 
     it('types a backup row an expense unless its type is exactly "income"', async () => {
-      // The strict reader (ADR 0162, ADR 0147): a hand-edited file's "Income"
-      // is not a word the app reads as a refund, and the old `|| 'expense'`
-      // carried it through as a type no category row can sit under.
       const backup = {
         transactions: [
           { description: 'Reworded', amount: 9, type: 'Income' },
@@ -2586,9 +2350,6 @@ describe('AIImportService', () => {
     });
 
     it('treats a non-string category id as absent', async () => {
-      // A hand-edited or half-migrated backup can hold anything here. The
-      // typeof guard is what keeps a number or a null out of the id slot,
-      // where it would be written as the row's category.
       const backup = {
         transactions: [
           { description: 'Numeric', amount: -5, type: 'expense', categoryId: 42 },
@@ -2621,10 +2382,6 @@ describe('AIImportService', () => {
     });
 
     it('grades a category the account does not have as unresolved and files it under its type\'s catch-all', async () => {
-      // A backup outlives the categories it names — one deleted or archived
-      // since, or one from another account's file. Filed under the catch-all
-      // instead of the id as written, because nothing here can vouch for a
-      // category the account does not hold.
       const backup = {
         transactions: [
           { description: 'Gadget', amount: -40, type: 'expense', categoryId: 'deleted_hobby' },
@@ -2647,8 +2404,6 @@ describe('AIImportService', () => {
     });
 
     it('refuses a category of the other type', async () => {
-      // The id exists, but on the income side: an expense filed there would
-      // count as earnings in every total that reads the category.
       const backup = {
         transactions: [
           { description: 'Payroll fee', amount: -12, type: 'expense', categoryId: 'employment_salary' }
@@ -2673,8 +2428,6 @@ describe('AIImportService', () => {
     });
 
     it('keeps the id at the unresolved grade when the account\'s categories have not loaded', async () => {
-      // An empty list says nothing about the id: nothing can vouch for it, and
-      // nothing shows it is wrong, so it stays for the reviewer to look at.
       categories.set([]);
       const backup = {
         transactions: [
@@ -2705,8 +2458,6 @@ describe('AIImportService', () => {
     });
 
     it('drops one that names no rule', async () => {
-      // A dangling link is worse than none: the rule's own list and the
-      // subscription detector both read the field, and neither can resolve it.
       recurringService.listAll.and.resolveTo([createRecurring({ id: 'rule-rent', name: 'Rent' })]);
       const backup = {
         transactions: [
@@ -2748,9 +2499,6 @@ describe('AIImportService', () => {
         transactions: [
           { description: 'ISO', amount: -5, type: 'expense', date: '2024-03-05' },
           { description: 'Junk', amount: -6, type: 'expense', date: 'not a date' },
-          // Older than the resolver's ten-year window, which is confidence
-          // gated: nobody graded a backup's own dates, so an ancient file
-          // re-imports as itself instead of collapsing onto today.
           { description: 'Ancient', amount: -7, type: 'expense', date: { seconds: 1400000000 } }
         ]
       };
@@ -2792,9 +2540,6 @@ describe('AIImportService', () => {
     });
 
     it('keeps a location that carries only a country', async () => {
-      // The row shape a backup holds for a receipt that named its country and
-      // printed no address. This path gated on a name until 0068, so such a
-      // location round-tripped out of the file and silently vanished.
       const backup = {
         transactions: [
           { description: 'Cafe', amount: -5, type: 'expense',
@@ -2809,8 +2554,6 @@ describe('AIImportService', () => {
     });
 
     it('drops a location shape the rules would refuse rather than failing the row', async () => {
-      // A hand-edited or truncated backup. One malformed field must not cost
-      // the transaction it sits on.
       const backup = {
         transactions: [
           { description: 'A', amount: -5, type: 'expense',
@@ -2846,11 +2589,6 @@ describe('AIImportService', () => {
     });
 
     it('sets no step that cannot reach the screen', async () => {
-      // Exhaustive, not toContain: a converting step used to sit between
-      // reading and duplicates, set and overwritten by a synchronous
-      // Array.map with no await in sight, so it never painted (ADR 0118's
-      // known gap). A loose assertion would not notice if a step like that
-      // came back.
       const setSpy = spyOn(service.processingStep, 'set').and.callThrough();
       const backup = { transactions: [{ description: 'Rent', amount: -1200, type: 'expense' }] };
       const file = makeFile('backup.json', 'application/json', JSON.stringify(backup));
@@ -2887,10 +2625,6 @@ describe('AIImportService', () => {
 
       await service.importFromJSON(file);
 
-      // The middle is unpinned on purpose: it belongs to the door and moves
-      // with it. Only the ends are the contract — a fresh render can never
-      // catch the previous run's 100, because the run that left it takes it
-      // back to zero.
       const args = progressSpy.calls.allArgs().map(([value]) => value);
       expect(args[0]).toBe(20);
       expect(args[args.length - 1]).toBe(0);
@@ -2898,9 +2632,6 @@ describe('AIImportService', () => {
   });
 
   describe('a backup row\'s historical rate', () => {
-    // 2000 yen, stamped at 0.0075 to the dollar when the file was written.
-    // The file's own converted figure is deliberately not 2000 × 0.0075: it
-    // is never read, so a case that copied it would fail here.
     /**
      * 2000 yen, stamped at 0.0075 to the dollar when the file was written. Its
      * `amountInBaseCurrency` is deliberately not 2000 × 0.0075: the write never
@@ -2933,14 +2664,10 @@ describe('AIImportService', () => {
     it('writes the file\'s historical rate', async () => {
       const [row] = await read([stamped]);
 
-      // The rate travels on the row, never a converted figure a card edit
-      // could leave stale.
       expect(row.fileRate).toEqual({ exchangeRate: 0.0075, baseCurrency: 'USD', currency: 'JPY' });
 
       await confirm([row]);
 
-      // The product addTransaction stamps a live row with, over the row's
-      // amount at the moment it is written.
       expect(writeOptions()).toEqual([{
         skipBudgetRecalc: true,
         snapshot: { exchangeRate: 0.0075, baseCurrency: 'USD', amountInBaseCurrency: 2000 * 0.0075 },
@@ -2960,8 +2687,6 @@ describe('AIImportService', () => {
     });
 
     it('a split part is stamped from its own amount', async () => {
-      // splitImportRow spreads the row into both halves, so a whole-row figure
-      // carried on it would land on each half in full.
       const [row] = await read([stamped]);
       const [kept, part] = splitImportRow(row, 500, 'part-1')!;
 
@@ -2974,8 +2699,6 @@ describe('AIImportService', () => {
     });
 
     it('a merged row is stamped from its combined amount at the rate of the row it keeps', async () => {
-      // mergeImportRows spreads the target: its date is the merged row's date,
-      // so its rate is the one that day's figure is converted at.
       const [target, source] = await read([
         stamped,
         { ...stamped, description: 'Gyoza', amount: -600, exchangeRate: 0.0071 }
@@ -2990,9 +2713,6 @@ describe('AIImportService', () => {
     });
 
     it('a currency changed on the card, or a file stamped in another base currency, drops the rate', async () => {
-      // A yen rate says nothing about won, and a rate into euros says nothing
-      // about this account's dollars: both rows convert at today's rate, the
-      // way any row without a snapshot does.
       const [yen, euroBased] = await read([
         stamped,
         { ...stamped, description: 'Croissant', baseCurrency: 'EUR' }
@@ -3016,12 +2736,6 @@ describe('AIImportService', () => {
     });
 
     it('carries no rate that overflowed to Infinity', async () => {
-      // JSON.stringify turns Infinity into null before it ever reaches a
-      // file, so the only way this shape exists is a number literal wide
-      // enough to overflow on parse — JSON.parse('{"x":1e999}').x is
-      // Infinity. Written by hand rather than through read(), which would
-      // stringify the row and lose the overflow before importFromJSON ever
-      // sees it.
       const file = makeFile(
         'backup.json',
         'application/json',
@@ -3043,10 +2757,6 @@ describe('AIImportService', () => {
   });
 
   describe('a backup row\'s share keys', () => {
-    // A key names a household of the account the file came from. The door
-    // lists what it reads off a row, so a key never reaches the review card
-    // or the write: an imported row starts private, and is shared only by
-    // its owner, afterwards.
     const shared = {
       description: 'Groceries', amount: -42, currency: 'USD', type: 'expense',
       categoryId: 'food_groceries', date: { seconds: 1700000000 },
@@ -3096,9 +2806,6 @@ describe('AIImportService', () => {
         { date: '2024-06-01', description: 'Mystery', amount: 4, type: 'expense', currency: 'USD' }
       ]);
 
-      // The grade follows the evidence: 0.8 is reserved for a row whose
-      // extraction actually named a category; a defaulted row sits under the
-      // 0.5 review band instead of wearing a high chip it never earned.
       expect(result[0].categoryConfidence).toBe(0.8);
       expect(result[1].suggestedCategoryId).toBe('other_expense');
       expect(result[1].categoryConfidence).toBe(0.3);
@@ -3106,9 +2813,6 @@ describe('AIImportService', () => {
     });
 
     it("files a named category on the other side of the row's ledger as unresolved", async () => {
-      // A statement's "Other" resolves to other_expense whichever side the
-      // row is on; an income row is filed under its own catch-all instead,
-      // at the grade of an answer nobody could place.
       const result = await service.categorizeTransactions([
         { date: '2024-06-01', description: 'Interest', amount: 3, type: 'income', currency: 'USD', category: 'other_expense' },
         { date: '2024-06-02', description: 'Payroll', amount: 900, type: 'income', currency: 'USD', category: 'employment_salary' },
@@ -3117,7 +2821,6 @@ describe('AIImportService', () => {
       expect(result[0].suggestedCategoryId).toBe('other_income');
       expect(result[0].categoryConfidence).toBe(0.3);
       expect('categorySource' in result[0]).toBeFalse();
-      // One on the row's own side keeps the extraction's grade.
       expect(result[1].suggestedCategoryId).toBe('employment_salary');
       expect(result[1].categoryConfidence).toBe(0.8);
     });
@@ -3131,15 +2834,12 @@ describe('AIImportService', () => {
 
       expect(result[0].suggestedCategoryId).toBe('other_expense');
       expect(result[0].categoryConfidence).toBe(0.3);
-      expect(result[0].currency).toBe('USD'); // fallback base currency
+      expect(result[0].currency).toBe('USD');
       expect(result[0].type).toBe('expense');
       expect(result[0].date instanceof Date).toBeTrue();
     });
 
     it('types a row an expense unless its type is exactly "income"', async () => {
-      // The strict reader (ADR 0162, ADR 0147): a model's "Income" is not an
-      // answer the app reads as income, and the old `|| 'expense'` carried it
-      // through as a type no category row can sit under.
       const result = await service.categorizeTransactions([
         { date: '2024-06-01', description: 'Reworded', amount: 9, type: 'Income' as never, currency: 'USD' },
         { date: '2024-06-02', description: 'Payroll', amount: 900, type: 'income', currency: 'USD' },
@@ -3158,7 +2858,6 @@ describe('AIImportService', () => {
       ]);
 
       expect(result[0].fieldConfidence).toEqual({ type: MODEL_INCOME_GRADE });
-      // A statement's or a file's income carries no grade: nothing read it off a receipt.
       expect(result[1].fieldConfidence).toBeUndefined();
       expect(result[2].fieldConfidence).toBeUndefined();
     });
@@ -3169,22 +2868,15 @@ describe('AIImportService', () => {
       jasmine.clock().mockDate(now);
       try {
         const result = await service.categorizeTransactions([
-          // A day that does not exist: parseDateInput rejects it rather than
-          // letting V8 roll it into 3 March.
           { date: '2024-06-31', description: 'Ghost', amount: 5, type: 'expense', currency: 'USD',
             dateConfidence: 0.95 },
           { date: '2024-06-01', description: 'Real', amount: 5, type: 'expense', currency: 'USD',
             dateConfidence: 0.95 },
         ]);
 
-        // Landed on "now" so the row surfaces at the top of today's list...
         expect(+result[0].date).toBe(+now);
-        // ...but flagged for verification, overriding the model's own optimism.
-        // The whole shape, not just the date key: this row's extraction never
-        // reported an amountConfidence, so fieldConfidence must not carry one.
         expect(result[0].fieldConfidence).toEqual({ date: 0 });
         expect(result[0].dateAssumed).toBeTrue();
-        // The confident, well-formed row is untouched and unmarked.
         expect(+result[1].date).toBe(+new Date(2024, 5, 1));
         expect(result[1].fieldConfidence?.date).toBe(0.95);
         expect('dateAssumed' in result[1]).toBeFalse();
@@ -3217,8 +2909,6 @@ describe('AIImportService', () => {
       ]);
 
       expect(+result[0].date).toBe(+parseDateInput('2024-06-01')!);
-      // The real contract is the whole object being absent, not just its date
-      // key — an unreported amountConfidence must not manufacture one either.
       expect(result[0].fieldConfidence).toBeUndefined();
       expect('dateAssumed' in result[0]).toBeFalse();
     });
@@ -3254,8 +2944,6 @@ describe('AIImportService', () => {
         { date: '2024-06-01', description: 'Mystery', amount: 4, type: 'expense', currency: 'USD' }
       ]);
 
-      // The slot was declared and never assigned; the value reached this
-      // method and stopped there, in a string nothing could query.
       expect(result[0].merchant).toBe('Diner');
       expect('merchant' in result[1]).toBeFalse();
     });
@@ -3271,8 +2959,6 @@ describe('AIImportService', () => {
       expect(result[0].location).toEqual({ name: 'Berlin' });
       expect(result[0].period).toBe('monthly');
       expect(result[0].isRecurring).toBeTrue();
-      // Absent must keep meaning "nobody looked" — no empty arrays, no
-      // defaulted flags.
       expect('tags' in result[1]).toBeFalse();
       expect('location' in result[1]).toBeFalse();
       expect('period' in result[1]).toBeFalse();
@@ -3285,8 +2971,6 @@ describe('AIImportService', () => {
           note: 'June, paid early', details: 'a, b' }
       ]);
 
-      // A CSV note is content, not an item list — formatItemNotes would
-      // split its commas into newlines.
       expect(result[0].notes).toBe('June, paid early');
     });
 
@@ -3314,8 +2998,6 @@ describe('AIImportService', () => {
         { date: '2026-01-01', description: 'Coffee', amount: 4.126, type: 'expense', currency: 'USD' }
       ]);
 
-      // A yen row holds no fraction and a dollar row holds two places, so
-      // the same door writes two different roundings.
       expect(result[0].amount).toBe(179);
       expect(result[1].amount).toBe(4.13);
     });
@@ -3535,11 +3217,8 @@ describe('AIImportService', () => {
         .confirmImport([selected()], 'r.png', 10, 'image', 'receipt_image')
         .then(() => undefined, (error: Error) => error);
 
-      // The rejection is the positive proof: the two "not called" lines below
-      // would also hold if the call had failed some other way.
       expect(rejection?.message).toBe(IMPORT_NOT_STARTED);
       expect(rejection?.cause).toBe(denied);
-      // No record opened, so there is none to stamp failed and no row written.
       expect(importHistoryService.failImport).not.toHaveBeenCalled();
       expect(transactionService.addTransaction).not.toHaveBeenCalled();
     });
@@ -3588,12 +3267,8 @@ describe('AIImportService', () => {
       release('txn-id');
       await pending;
 
-      // Standing regression guard: the row outlives no write.
       expect(service.processingRow()).toBeNull();
 
-      // Nothing resets the bar at the end of a write, so it sits at 100
-      // here. A second write must not inherit that — only its own head
-      // reset stands between it and a stale full bar.
       transactionService.addTransaction.and.returnValue(new Promise<string>(resolve => (release = resolve)));
       const second = service.confirmImport([selected()], 'r.png', 10, 'image', 'receipt_image');
       expect(service.processingProgress()).toBe(0);
@@ -3604,8 +3279,6 @@ describe('AIImportService', () => {
 
     describe('history read-back', () => {
       it('skips a null first emission and resolves on the record', async () => {
-        // subscribeToDocument emits null while the write is still landing;
-        // the read-back must wait for the document, not resolve on nothing.
         importHistoryService.getImportById.and.returnValue(of(null, completedHistory));
 
         const history = await service.confirmImport([selected()], 'r.png', 10, 'image', 'receipt_image');
@@ -3621,8 +3294,6 @@ describe('AIImportService', () => {
           service.confirmImport([selected()], 'r.png', 10, 'image', 'receipt_image')
         ).toBeRejectedWithError(IMPORT_READBACK_FAILED);
 
-        // Every row was written and completeImport ran; a failing read must
-        // not stamp the completed import as failed.
         expect(importHistoryService.completeImport).toHaveBeenCalled();
         expect(importHistoryService.failImport).not.toHaveBeenCalled();
         expect(service.isProcessing()).toBeFalse();
@@ -3673,14 +3344,10 @@ describe('AIImportService', () => {
       );
 
       const stats = importHistoryService.completeImport.calls.mostRecent().args[1] as Record<string, unknown>;
-      // The refused row is in neither figure: both are accumulated past the
-      // write, so a row that never landed is nowhere in the record.
       expect(stats['totalsByCurrency']).toEqual([
         { currency: 'JPY', income: 0, expenses: 179 },
         { currency: 'USD', income: 0, expenses: 4.13 }
       ]);
-      // The scalar pair is untouched — a raw sum across both currencies, kept
-      // for the one-currency records that read it.
       expect(stats['totalIncome']).toBe(0);
       expect(stats['totalExpenses']).toBe(183.13);
     });
@@ -3706,11 +3373,9 @@ describe('AIImportService', () => {
           'r.png', 10, 'image', 'receipt_image'
         );
 
-        // Every row defers the recalculation to the deduped pass below.
         for (const args of transactionService.addTransaction.calls.allArgs()) {
           expect(args[1]).toEqual({ skipBudgetRecalc: true });
         }
-        // One recalculation per distinct expense category, after every save.
         expect(order).toEqual(['save', 'save', 'save', 'save', 'recalc:food', 'recalc:transport']);
       });
 
@@ -3741,8 +3406,6 @@ describe('AIImportService', () => {
       });
 
       it('completes the import even when a recalculation fails', async () => {
-        // The rows are saved; a lagging spent counter is recovered by the
-        // next recalculation, so it must not stamp the import as failed.
         spyOn(console, 'warn');
         budgetService.recalculateBudgetsForCategory.and.rejectWith(new Error('offline'));
 
@@ -3789,9 +3452,6 @@ describe('AIImportService', () => {
     });
 
     it("records the caught error's own code alongside its message", async () => {
-      // A FirestoreError keeps a stable code apart from its prose message —
-      // the shape a real rules denial or an offline write actually throws,
-      // as opposed to a plain Error, which has none.
       const denied = Object.assign(new Error('Missing or insufficient permissions.'), {
         code: 'permission-denied',
       });
@@ -3808,8 +3468,6 @@ describe('AIImportService', () => {
     });
 
     it('omits code entirely when the caught error carried none', async () => {
-      // completeImport writes this straight to Firestore, which rejects an
-      // undefined field — the key must be absent, not present and empty.
       transactionService.addTransaction.and.returnValue(Promise.reject(new Error('save failed')));
 
       await service.confirmImport([selected({ id: 'a' })], 'r.png', 10, 'image', 'receipt_image');
@@ -3853,9 +3511,6 @@ describe('AIImportService', () => {
     });
 
     it('passes every supported field through to addTransaction', async () => {
-      // The spec #313 demands: a row carrying the optional fields is stored
-      // with all of them. The old hand-written DTO named six fields, so a
-      // field added upstream was dropped here without failing anything.
       await service.confirmImport(
         [selected({
           notes: 'team lunch',
@@ -3884,8 +3539,6 @@ describe('AIImportService', () => {
     });
 
     it('sends a bare row as exactly the six required keys', async () => {
-      // No undefined-valued key may ride toward Firestore, and no optional
-      // may be invented for a row nobody answered.
       await service.confirmImport([selected()], 'r.png', 10, 'image', 'receipt_image');
 
       const dto = transactionService.addTransaction.calls.mostRecent().args[0];
@@ -3920,8 +3573,6 @@ describe('AIImportService', () => {
       );
 
       const dtos = transactionService.addTransaction.calls.all().map(c => c.args[0]);
-      // The merged receipt keeps every photo it was read from, in photo
-      // order; the second receipt gets its own and nobody else's.
       expect(dtos[0].receiptFiles).toEqual([fileA, fileB]);
       expect(dtos[1].receiptFiles).toEqual([fileC]);
     });
@@ -3944,8 +3595,6 @@ describe('AIImportService', () => {
     });
 
     it('records what each merchant kept and what it refused', async () => {
-      // A suggestion the user took off is the stronger signal: it is the one
-      // decision the next import must not argue with.
       await service.confirmImport(
         [
           selected({ description: 'STARBUCKS', tags: ['coffee'], suggestedTags: ['coffee', 'work'] }),
@@ -3969,8 +3618,6 @@ describe('AIImportService', () => {
     });
 
     it('attaches nothing to rows without image metadata even when files ride along', async () => {
-      // A CSV, PDF or JSON row has no idea which photo it came from, because
-      // it came from none.
       await service.confirmImport(
         [selected()],
         'r.png', 10, 'image', 'receipt_image',
@@ -3995,15 +3642,11 @@ describe('AIImportService', () => {
         [fileA]
       );
 
-      // Retried without the photo: the transaction is still worth saving,
-      // and the quota refusal happens before any upload or write.
       const dtos = transactionService.addTransaction.calls.all().map(c => c.args[0]);
       expect(dtos.length).toBe(2);
       expect(dtos[0].receiptFiles).toEqual([fileA]);
       expect('receiptFiles' in dtos[1]).toBeFalse();
 
-      // A skipped photo is not a failed row. Routing it through the error
-      // list would re-offer a saved row for a second import.
       const stats = importHistoryService.completeImport.calls.mostRecent().args[1] as Record<string, unknown>;
       expect(stats['successCount']).toBe(1);
       expect(stats['errorCount']).toBe(0);
@@ -4012,10 +3655,6 @@ describe('AIImportService', () => {
     });
 
     it('saves the row without its photo when the upload fails, counted apart from a quota skip', async () => {
-      // This used to fail the whole row, to avoid dropping photos silently on
-      // a flaky network. It is not silent — the count is reported and
-      // recorded — and losing a receipt's amount, date and category to protect
-      // its photograph is the wrong way round (#334).
       const fileA = new File(['a'], 'a.png', { type: 'image/png' });
       transactionService.addTransaction.and.callFake(dto =>
         dto.receiptFiles?.length
@@ -4033,8 +3672,6 @@ describe('AIImportService', () => {
       expect(dtos.length).toBe(2);
       expect(dtos[0].receiptFiles).toEqual([fileA]);
       expect('receiptFiles' in dtos[1]).toBeFalse();
-      // The money survives the photo: what the user came for is intact on the
-      // row that actually landed.
       expect(dtos[1].amount).toBe(10503);
       expect(dtos[1].description).toBe('COSTCO WHOLESALE');
 
@@ -4042,7 +3679,6 @@ describe('AIImportService', () => {
       expect(stats['successCount']).toBe(1);
       expect(stats['errorCount']).toBe(0);
       expect(stats['receiptsFailed']).toBe(1);
-      // Two figures, because the two need different things from the user.
       expect('receiptsSkipped' in stats).toBeFalse();
     });
 
@@ -4065,9 +3701,6 @@ describe('AIImportService', () => {
     });
 
     it('still fails a row whose write fails for a reason that is not the photo', async () => {
-      // The bare retry is for image failures only. A rules refusal on the row
-      // itself must stay a failed row, or the user is told a row saved when
-      // nothing did.
       transactionService.addTransaction.and.returnValue(
         Promise.reject(new Error('PERMISSION_DENIED'))
       );
@@ -4085,9 +3718,6 @@ describe('AIImportService', () => {
     });
 
     describe('the reader\'s type flags', () => {
-      // A standing flag is a low type grade; a flip files the flagged side as
-      // `typeFlaggedAs` and drops the grade, so a flipped row is flagged and
-      // stands on the other side.
       const standing = (overrides: Partial<CategorizedImportTransaction> = {}) =>
         selected({ type: 'income', fieldConfidence: { type: 0.4 }, ...overrides });
       const flipped = (overrides: Partial<CategorizedImportTransaction> = {}) =>
@@ -4107,8 +3737,6 @@ describe('AIImportService', () => {
       });
 
       it('counts a flagged row only once the write took it', async () => {
-        // The middle row fails its write: of the three flagged rows only the
-        // first and the last landed, and one of those two was flipped.
         transactionService.addTransaction.and.returnValues(
           Promise.resolve('id-1'),
           Promise.reject(new Error('save failed')),
@@ -4125,8 +3753,6 @@ describe('AIImportService', () => {
         expect(completion()['typesFlipped']).toBe(1);
       });
 
-      // Pin: an unflagged record carries neither figure, since an absent count
-      // and a zero mean the same thing.
       it('leaves both type counts off a record nobody flagged', async () => {
         await service.confirmImport(
           [selected({ id: 'a' }), selected({ id: 'b', type: 'income' })],
@@ -4137,8 +3763,6 @@ describe('AIImportService', () => {
         expect('typesFlipped' in completion()).toBeFalse();
       });
 
-      // Pin: a flag that kept its side is a flag and not a flip, so the flip
-      // count has a guard of its own.
       it('leaves the flip count off when every flagged row kept its side', async () => {
         await service.confirmImport(
           [standing({ id: 'a' }), selected({ id: 'b', type: 'expense', typeFlaggedAs: 'expense' })],
@@ -4148,8 +3772,6 @@ describe('AIImportService', () => {
         expect('typesFlipped' in completion()).toBeFalse();
       });
 
-      // Pin: the counts read the rows the write took, not the rows the review
-      // step held.
       it('does not count a flagged row the reviewer left out', async () => {
         await service.confirmImport(
           [flipped({ id: 'a', selected: false }), selected({ id: 'b' })],
@@ -4160,8 +3782,6 @@ describe('AIImportService', () => {
         expect('typesFlipped' in completion()).toBeFalse();
       });
 
-      // Pin: the verdict is a review-step mark, and the DTO builder names the
-      // fields it writes, so it never reaches the document.
       it('never writes the reader\'s verdict onto the transaction', async () => {
         await service.confirmImport([flipped()], 'r.png', 10, 'image', 'receipt_image');
 
@@ -4218,9 +3838,6 @@ describe('AIImportService', () => {
           [fileA]
         );
 
-        // Two calls happen (primary rejected, retry saved), but only the
-        // retry's id is worth recording — the two writes are mutually
-        // exclusive over the same row.
         const stats = importHistoryService.completeImport.calls.mostRecent().args[1] as Record<string, unknown>;
         expect(stats['transactionIds']).toEqual(['retry-id']);
       });
@@ -4239,9 +3856,6 @@ describe('AIImportService', () => {
     });
 
     it('should fail the import and rethrow when completion throws', async () => {
-      // PIN: a plain Error carries no code, so the entry is the message alone
-      // and the key is absent (failImport writes it straight to Firestore,
-      // which rejects an undefined field). This passes before the code read.
       importHistoryService.completeImport.and.returnValue(Promise.reject(new Error('complete boom')));
 
       await expectAsync(
@@ -4254,8 +3868,6 @@ describe('AIImportService', () => {
     });
 
     it("keeps the code a refused completion carried on the failed import's entry", async () => {
-      // A rules refusal keeps a stable code apart from its prose message, and
-      // the history page reads the code to speak in the reader's language.
       const denied = Object.assign(new Error('Missing or insufficient permissions.'), {
         code: 'permission-denied',
       });
@@ -4293,9 +3905,6 @@ describe('AIImportService', () => {
     });
 
     it('should read a cancelled request as the timeout that caused it', () => {
-      // Our own timeout is what fires the abort, but the SDKs report it in
-      // whatever words they like — 'AI processing failed: …' would tell the
-      // user nothing about the minute they had just spent waiting.
       const cancelled = new Error('The operation was cancelled');
       cancelled.name = 'AbortError';
 
@@ -4306,8 +3915,6 @@ describe('AIImportService', () => {
     });
 
     it('hands our own throws to the screen as a key, not as English', () => {
-      // These used to be matched by substring against English prose, so they
-      // could never be translated and rewording one silently reclassified it.
       const parsed = service.parseAIError(new Error(AI_NO_PROVIDER));
       expect(parsed.type).toBe('auth');
       expect(parsed.retryable).toBeFalse();

@@ -163,8 +163,6 @@ describe('HouseholdGoalDialogComponent', () => {
       try {
         const clear = element.querySelector<HTMLButtonElement>('.plan-dialog-clear-date')!;
         clear.focus();
-        // A key press on it is a click too, and the click reaches its form
-        // field, which focuses the field's input before the button goes.
         clear.click();
         fixture.detectChanges();
 
@@ -211,11 +209,8 @@ describe('HouseholdGoalDialogComponent', () => {
     element.querySelector<HTMLButtonElement>('.dialog-header-close')!.click();
     component.cancel();
     expect(dialogRef.close).not.toHaveBeenCalled();
-    // Said, not native: focus on either stays inside the dialog.
     expect(element.querySelector('.plan-dialog-cancel')?.getAttribute('aria-disabled')).toBe('true');
     expect(element.querySelector('.plan-dialog-save')?.getAttribute('aria-disabled')).toBe('true');
-    // Both still take a press, so submit() and cancel() are what refuse it;
-    // requestSubmit stands in for Enter in a field.
     element.querySelector<HTMLButtonElement>('.plan-dialog-save')!.click();
     element.querySelector<HTMLButtonElement>('.plan-dialog-cancel')!.click();
     element.querySelector('form')!.requestSubmit();
@@ -305,8 +300,6 @@ describe('HouseholdGoalDialogComponent', () => {
       expect(Math.abs(row.amountOutline - row.currencyOutline))
         .withContext(`the target's outline (${row.amountOutline}px) against the currency's (${row.currencyOutline}px)`)
         .toBeLessThanOrEqual(0.5);
-      // The row's own height holds this whether or not the currency stretches
-      // with it; checked so the target date stays below the error.
       expect(error?.bottom).withContext('the error ends above the target date').toBeLessThanOrEqual(row.nextFieldTop + 0.5);
     } finally {
       dialog.close();
@@ -356,8 +349,6 @@ describe('HouseholdGoalDialogComponent', () => {
   }
 });
 
-// The app's own adapter, reading a typed date in the order the account's
-// format names its fields. A second graph, so a describe of its own.
 describe("HouseholdGoalDialogComponent's target date, typed day first", () => {
   let fixture: ComponentFixture<HouseholdGoalDialogComponent>;
 
@@ -395,8 +386,6 @@ describe("HouseholdGoalDialogComponent's target date, typed day first", () => {
     expect(errors).withContext('the errors shown').toEqual([]);
   });
 
-  // Pin: Material's own reading refuses this text too. Bites when the typed
-  // date skips the round trip in localDateFromParts, which reads it as 3 March.
   it('refuses 31/02/2026, saying the date is not one (pin)', () => {
     const { value, errors } = enter('31/02/2026');
 

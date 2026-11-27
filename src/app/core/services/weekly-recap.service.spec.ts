@@ -153,8 +153,6 @@ describe('WeeklyRecapService', () => {
       Promise.resolve(rowsByWeek.get(dayKey(start)) ?? [])
     );
 
-    // Answers from the row's own amount, so a spent figure is the sum of what
-    // was seeded; the base currency it was asked for is asserted separately.
     amountInBase = jasmine.createSpy('amountInBase').and.callFake((tx: Transaction) => tx.amount);
 
     generateNarrative = jasmine.createSpy('generatePatternNarrative').and.resolveTo('A quiet week.');
@@ -167,8 +165,6 @@ describe('WeeklyRecapService', () => {
           provide: AuthService,
           useValue: {
             currentUser,
-            // Derived the way the real computed is, so a test that signs an
-            // account in cannot leave the two disagreeing.
             userId: computed(() => currentUser()?.id ?? null),
           },
         },
@@ -179,9 +175,6 @@ describe('WeeklyRecapService', () => {
         {
           provide: CloudLLMProviderService,
           useValue: {
-            // Signals rather than spies: availability is read through a
-            // computed, which a double answering from a captured boolean
-            // would never invalidate.
             hasAnyCloudProvider: hasProvider,
             resolveProvider: (feature: string) => (feature === 'insights' ? provider() : null),
             generatePatternNarrative: generateNarrative,
@@ -217,8 +210,6 @@ describe('WeeklyRecapService', () => {
         '2026-08-24..2026-08-30',
         '2026-08-17..2026-08-23',
       ]);
-      // The live listener publishes the dashboard's shared signal; a recap
-      // that used it would rewrite what the page is already showing.
       expect(transactions.getByDateRange).not.toHaveBeenCalled();
     });
 
@@ -452,8 +443,6 @@ describe('WeeklyRecapService', () => {
       await tick();
       expect(generateNarrative).toHaveBeenCalledTimes(1);
 
-      // The rest of the category list landing re-runs the effect. Nothing the
-      // context says has changed, so the request already out is the answer.
       categories.set([category(), category({ id: 'cat-rent', name: 'categoryNames.rent' })]);
       await tick();
 

@@ -39,13 +39,6 @@ describe('AnnouncerService', () => {
     expect(mockLiveAnnouncer.announce).not.toHaveBeenCalled();
   });
 
-  /**
-   * The CDK announcer clears a message still waiting out its own delay when
-   * the next one arrives, and it writes a message and resolves its promise in
-   * the same timer task — so a next message sent on that promise alone would
-   * clear the first before any rendering update exposed it. Each one here is
-   * held until the one before it has been placed and has stood for the gap.
-   */
   describe('back-to-back announcements', () => {
     let pending: (() => void)[];
 
@@ -139,12 +132,6 @@ describe('AnnouncerService', () => {
     }));
   });
 
-  /**
-   * A count that changes on every keystroke would otherwise play out one
-   * figure after another once the typing stops; only the latest is worth
-   * hearing, and the one already in the live region still finishes its turn.
-   * A later count makes an earlier one stale, but never a queued event.
-   */
   describe('replace mode', () => {
     let pending: (() => void)[];
 
@@ -175,8 +162,6 @@ describe('AnnouncerService', () => {
       expect(mockLiveAnnouncer.announce).toHaveBeenCalledTimes(2);
     }));
 
-    // A waiting alert or error reports something that happened, and no count
-    // typed after it makes it stale.
     it('never drops a message that was queued, only an earlier count', fakeAsync(() => {
       service.announce('Coffee removed');
       service.announce('Import failed', 'assertive');
@@ -202,10 +187,6 @@ describe('AnnouncerService', () => {
   });
 });
 
-/**
- * The real CDK announcer, so the spec reads the live region a screen reader
- * reads rather than the calls made to it.
- */
 describe('AnnouncerService through the CDK announcer', () => {
   let service: AnnouncerService;
 
@@ -222,7 +203,6 @@ describe('AnnouncerService through the CDK announcer', () => {
     service.announce('Coffee removed');
     service.announce('Lunch removed');
 
-    // The CDK writes the first message and resolves in this one timer task.
     tick(100);
     flushMicrotasks();
 

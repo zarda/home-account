@@ -141,7 +141,6 @@ describe('AppLockComponent', () => {
     expect(component.errorKey()).toBe('appLock.tooManyAttempts');
   });
 
-  // The lock must never become a state the user cannot leave.
   it('always offers a way out via sign-out', async () => {
     await component.signOut();
 
@@ -149,17 +148,12 @@ describe('AppLockComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
-  // Signing out is the only recovery reachable from here — the settings screen
-  // that removes a PIN is behind the lock. Without clearing the credential the
-  // user signs back in and lands straight back on this screen.
   it('clears the device credential when signing out', async () => {
     await component.signOut();
 
     expect(appLock.clearCredential).toHaveBeenCalled();
   });
 
-  // A rejected sign-out must not strand the user on the lock screen, and the
-  // credential is cleared first so the device stays recoverable regardless.
   it('still clears the credential and leaves when sign-out fails', async () => {
     spyOn(console, 'error');
     auth.signOut.and.rejectWith(new Error('offline'));
@@ -170,14 +164,11 @@ describe('AppLockComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
-  // A transaction delete still inside its Undo window is made real first, and
-  // the sign-out waits for it to settle, so it is not cut off half done.
   it('signs out only once a waiting transaction delete is made real and has settled', async () => {
     let settled!: () => void;
     pendingDelete.flushBeforeSignOut.and.returnValue(new Promise<void>(resolve => (settled = resolve)));
 
     const done = component.signOut();
-    // Promise callbacks only: the countdown's interval keeps the page from ever being stable.
     for (let i = 0; i < 5; i++) await Promise.resolve();
     expect(appLock.clearCredential).withContext('cleared first, whatever follows').toHaveBeenCalled();
     expect(pendingDelete.flushBeforeSignOut).toHaveBeenCalledTimes(1);
@@ -512,8 +503,6 @@ describe('AppLockComponent', () => {
       method.set('biometric');
       fixture.detectChanges();
       await flushBiometricPrompt();
-      // The auto-prompt's own isChecking(false) landed mid-microtask, off any
-      // zone-triggered tick this detached fixture would pick up on its own.
       fixture.detectChanges();
       appLock.unlockWithBiometrics.calls.reset();
 

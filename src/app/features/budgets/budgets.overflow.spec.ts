@@ -81,8 +81,6 @@ describe('overflow guard: the budgets tab strip', () => {
       providers: [
         {
           provide: ActivatedRoute,
-          // The tab the strip opens on is the snapshot's; the stream is what
-          // a link followed later would arrive on, and none is followed here.
           useValue: {
             snapshot: { queryParamMap: convertToParamMap(tab ? { tab } : {}) },
             queryParamMap: of(convertToParamMap({})),
@@ -106,8 +104,6 @@ describe('overflow guard: the budgets tab strip', () => {
           imports: [BudgetOverviewComponent, RecurringTransactionsComponent, GoalsComponent],
         },
       })
-      // A standalone component carries its own schemas; the testing module's
-      // never reach it, and the three tab bodies are unknown elements now.
       .overrideComponent(BudgetsComponent, { set: { schemas: [NO_ERRORS_SCHEMA] } })
       .compileComponents();
 
@@ -195,7 +191,6 @@ describe('overflow guard: the budgets tab strip', () => {
 
   it('keeps the tab a ?tab= link names in view when the Budgets count arrives after the strip opened', async () => {
     const budgets = await setUp('goals', []);
-    // The landing reveal and the strip's observer are render hooks.
     TestBed.tick();
     await afterTwoFrames();
     expect(host.querySelector('.tab-badge'))

@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -26,23 +22,6 @@ import { Budget, Transaction } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for BudgetService.recalculateBudgetsForCategory
- * against the Firestore emulator.
- *
- * The unit spec can only assert against a mocked budget list. What broke in
- * production was the *work list*: the method filtered the in-memory
- * `budgets()` signal, which only a dashboard or budgets-page subscription
- * populates. In any session that never mounted either, the recalculation ran
- * against [] and silently skipped the spent update. The emulator cannot
- * reproduce a warm IndexedDB cache — what this suite proves is the fix's
- * contract: the recalculation enumerates the budgets collection and persists
- * `spent`, with the signal deliberately never populated.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -54,8 +33,6 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
   let uid: string;
   let service: BudgetService;
 
-  // Anchored to the real clock: the recalculation windows the current budget
-  // period off `new Date()`, so the seeds must live in the current month.
   const now = new Date();
   const periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15, 12);
@@ -98,9 +75,7 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
   const EXPENSES = [
     expenseRow('smoke-recalc-t1', 40),
     expenseRow('smoke-recalc-t2', 25),
-    // Outside the period window: must not count toward this period's spent.
     expenseRow('smoke-recalc-t3', 500, { date: Timestamp.fromDate(lastMonth) }),
-    // Another category: invisible to the cat-food recalculation.
     expenseRow('smoke-recalc-t4', 999, { categoryId: 'cat-transport' })
   ];
 
@@ -149,7 +124,6 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
     });
     service = TestBed.inject(BudgetService);
 
-    // Seeded per test: the second test removes a row.
     await Promise.all([
       ...BUDGETS.map(({ id, ...data }) =>
         setDoc(doc(firestore, `users/${uid}/budgets/${id}`), { ...data, userId: uid })
@@ -164,26 +138,21 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
     (await getDoc(doc(firestore, `users/${uid}/budgets/${id}`))).data() as Budget;
 
   it('writes spent for every active budget in the category with the signal never populated', async () => {
-    // Nothing subscribed — the share-target / deep-link session shape.
     expect(service.budgets()).toEqual([]);
 
     await service.recalculateBudgetsForCategory('cat-food');
 
-    // Both active cat-food budgets carry this period's 40 + 25.
     const food1 = await storedBudget('smoke-recalc-food-1');
     const food2 = await storedBudget('smoke-recalc-food-2');
     expect(food1.spent)
       .withContext("this period's 40 + 25, last month's 500 outside the window: the seeds sit in the current month because the period is windowed off the real clock")
       .toBe(65);
     expect(food2.spent).toBe(65);
-    // The stamp records which period the figure belongs to.
     expect(food1.spentPeriod).toBeDefined();
 
-    // The other category and the inactive budget are untouched.
     expect((await storedBudget('smoke-recalc-other')).spent).toBe(123);
     expect((await storedBudget('smoke-recalc-food-off')).spent).toBe(77);
 
-    // The recalculation reads the collection; it never populates the signal.
     expect(service.budgets()).toEqual([]);
   }, 30000);
 

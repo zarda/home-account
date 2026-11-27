@@ -29,7 +29,6 @@ describe('TransactionWindowService', () => {
   let mockFirestore: MockFirestoreService;
   let mockAuth: MockAuthService;
 
-  // Seeded newest-first (the query order of the default date-desc window).
   function seedTransactions(count: number): Transaction[] {
     const base = new Date(2026, 5, 30, 12).getTime();
     const transactions = Array.from({ length: count }, (_, i) =>
@@ -44,7 +43,6 @@ describe('TransactionWindowService', () => {
     return transactions;
   }
 
-  // Category names resolve through translation; keys map like the real tables.
   const TRANSLATIONS: Record<string, string> = {
     'categoryNames.coffee': 'Coffee & Tea',
     'categoryNames.transport': 'Transportation'
@@ -112,7 +110,6 @@ describe('TransactionWindowService', () => {
       expect(service.window().length).toBe(MAX_WINDOW);
       expect(service.reachedStart()).toBeTrue();
 
-      // Third batch overflows to 125: direction confirmed, head trimmed.
       expect(await service.fetchNext()).toBe(BATCH_SIZE);
       expect(service.window().length).toBe(MAX_WINDOW);
       expect(service.reachedStart()).toBeFalse();
@@ -161,7 +158,7 @@ describe('TransactionWindowService', () => {
       await service.reset();
       await service.fetchNext();
       await service.fetchNext();
-      await service.fetchNext(); // window now rows 25..124, reachedStart false
+      await service.fetchNext();
       return seeded;
     }
 
@@ -177,7 +174,7 @@ describe('TransactionWindowService', () => {
 
     it('marks the start reached on an empty page', async () => {
       await scrollPastTrim();
-      await service.fetchPrev(); // back to rows 0..99
+      await service.fetchPrev();
 
       expect(await service.fetchPrev()).toBe(0);
       expect(service.reachedStart()).toBeTrue();
@@ -285,10 +282,8 @@ describe('TransactionWindowService', () => {
       await service.reset();
       await service.fetchNext();
       await service.fetchNext();
-      await service.fetchNext(); // rows 25..124
+      await service.fetchNext();
 
-      // Delete a row inside the window; the window re-fetches around its
-      // previous top by date value, not by the (possibly deleted) document.
       const remaining = seeded.filter(t => t.id !== seeded[30].id);
       mockFirestore.setMockCollection(PATH, remaining);
 
@@ -600,14 +595,13 @@ describe('TransactionWindowService', () => {
   describe('jumpTo', () => {
     it('re-seeds the window around an out-of-range date with context above', async () => {
       const seeded = seedTransactions(300);
-      await service.reset(); // rows 0..49 loaded
+      await service.reset();
 
       const target = seeded[200];
       await service.jumpTo(target.date);
 
       const ids = service.window().map(t => t.id);
       expect(ids).toContain(target.id);
-      // BATCH_SIZE rows of context precede the target.
       expect(ids[0]).toBe(seeded[200 - BATCH_SIZE].id);
       expect(ids[BATCH_SIZE]).toBe(target.id);
       expect(service.reachedStart()).toBeFalse();
@@ -618,7 +612,6 @@ describe('TransactionWindowService', () => {
       seedTransactions(40);
       await service.reset();
 
-      // Older than every seeded row: the "below" page comes back empty.
       await service.jumpTo(Timestamp.fromMillis(0));
       expect(service.window().length).toBe(40);
       expect(service.reachedStart()).toBeTrue();
@@ -632,7 +625,7 @@ describe('TransactionWindowService', () => {
       await service.reset();
       await service.fetchNext();
       await service.fetchNext();
-      await service.fetchNext(); // rows 25..124, reachedStart false
+      await service.fetchNext();
 
       const inside = seeded[60].date;
       const newerThanWindow = seeded[0].date;
@@ -645,12 +638,12 @@ describe('TransactionWindowService', () => {
 
     it('treats a reached boundary as in range', async () => {
       const seeded = seedTransactions(60);
-      await service.reset(); // reachedStart true
+      await service.reset();
 
       const newer = Timestamp.fromMillis(seeded[0].date.toMillis() + 5000);
       expect(service.isInLoadedRange(newer)).toBeTrue();
 
-      await service.fetchNext(); // reachedEnd true
+      await service.fetchNext();
       const older = Timestamp.fromMillis(seeded[59].date.toMillis() - 5000);
       expect(service.isInLoadedRange(older)).toBeTrue();
     });
@@ -717,14 +710,13 @@ describe('TransactionWindowService', () => {
 
   describe('visibleWindow', () => {
     it('applies client-only filters to the view but keeps raw rows for paging', async () => {
-      seedTransactions(300); // amounts are 10 + index
+      seedTransactions(300);
       await service.reset({ minAmount: 30 });
 
       expect(service.window().length).toBe(INITIAL_BATCH);
       expect(service.visibleWindow().length).toBe(30);
       expect(service.visibleWindow().every(t => t.amount >= 30)).toBeTrue();
 
-      // Paging continues from the raw window edge, unaffected by the filter.
       expect(await service.fetchNext()).toBe(BATCH_SIZE);
       expect(service.visibleWindow().length).toBe(55);
     });

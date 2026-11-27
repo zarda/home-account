@@ -1,26 +1,3 @@
-// App lock biometric door smoke test: proves the real BiometricAuthService,
-// AppLockService, route guards and lock screen agree end to end under the
-// Firebase emulators. Only the native bridge is fake — everything above it
-// (the probe, the opt-in storage, the PIN fallback, the guard redirects) is
-// the genuine implementation.
-//
-// Unit specs mount AppLockComponent against a spied AppLockService and a
-// spied BiometricAuthService (app-lock.component.spec.ts), so none of them
-// can see whether the real service graph actually agrees on when the
-// biometric button should appear, or whether a device-only opt-in ever
-// reaches the account's Firestore document. That is what this covers.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
 /**
  * The real BiometricAuthService, AppLockService, route guards and lock screen
  * against the emulators, with only the native bridge faked: the unit specs spy
@@ -123,9 +100,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
    * follows (the probe settles before the first guarded navigation).
    */
   async function openLockedScreen(): Promise<RouterTestingHarness> {
-    // onboardingCompleted is restated because the override below replaces the
-    // whole preferences object rather than merging into it — omitting it
-    // would reopen the onboarding dialog over the /dashboard this navigates to.
     mockAuth.setMockUser(
       createMockUser(uid, {
         preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableAppLock: true }
@@ -133,10 +107,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
     );
 
     await TestBed.inject(BiometricAuthService).detectAvailability();
-    // The probe is the only thing here that needs a native platform: several
-    // other providedIn:'root' services the wider app constructs past /lock
-    // (AnalyticsService among them) branch on this same flag and reach a
-    // real Capacitor plugin that has no web implementation.
     isNativeSpy.and.returnValue(false);
     const appLock = TestBed.inject(AppLockService);
     await appLock.setPin(PIN);
@@ -164,15 +134,12 @@ describe('App lock biometric door (emulator smoke test)', () => {
   async function openUnlockedOn(
     path: string
   ): Promise<{ appLock: AppLockService; router: Router; harness: RouterTestingHarness }> {
-    // onboardingCompleted restated for the same reason as openLockedScreen.
     mockAuth.setMockUser(
       createMockUser(uid, {
         preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableAppLock: true }
       })
     );
     const appLock = TestBed.inject(AppLockService);
-    // The account effect clears the unlocked state; run it before setPin
-    // marks the device unlocked, so the first navigation is let through.
     TestBed.tick();
     await appLock.setPin(PIN);
 
@@ -230,9 +197,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Seeded once so the last case has a real document to prove untouched —
-    // the opt-in it exercises never reaches Firestore, so nothing else in
-    // this file needs to know this document exists.
     const now = Timestamp.now();
     await setDoc(doc(firestore, 'users', uid), {
       email: 'test@example.com',
@@ -244,8 +208,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
   });
 
   afterAll(async () => {
-    // Normally already deleted at the end of the last spec; this is the
-    // safety net if a spec failed before reaching it.
     await deleteApp(app).catch(() => undefined);
   });
 
@@ -258,9 +220,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
       authenticate: authenticateSpy
     };
 
-    // Must be true before the probe runs (openLockedScreen calls it first
-    // thing) so the real BiometricAuthService reads a native platform;
-    // openLockedScreen flips it back once the probe has settled.
     isNativeSpy = spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
 
     TestBed.configureTestingModule({
@@ -276,16 +235,11 @@ describe('App lock biometric door (emulator smoke test)', () => {
         { provide: AuthService, useValue: mockAuth },
         { provide: BIOMETRIC_AUTH_PLUGIN, useValue: fakePlugin }
       ],
-      // Keep the module alive after each spec (see app.smoke.spec.ts's
-      // header): a destroyed injector turns late Firestore timers into
-      // NG0205 crashes.
       teardown: { destroyAfterEach: false }
     });
   });
 
   afterEach(() => {
-    // The opt-in and PIN records are device-local; a device fingerprinted
-    // by userId would otherwise leak into the next case in this file.
     Object.keys(localStorage)
       .filter(key => key.startsWith(APP_LOCK_STORAGE_PREFIX))
       .forEach(key => localStorage.removeItem(key));
@@ -351,9 +305,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
 
       const harness = await openLockedScreen();
 
-      // isChecking() releases once the rejected prompt is reduced to an
-      // outcome; the biometric button's own [disabled] binding is the signal
-      // (canSubmit also depends on an as-yet-empty PIN, so it can't be used).
       await waitFor(
         'the cancelled prompt to settle',
         () => !isDisabled('button.biometric-button'),
@@ -391,16 +342,12 @@ describe('App lock biometric door (emulator smoke test)', () => {
       };
       TestBed.overrideProvider(WIDGET_SNAPSHOT_PLUGIN, { useValue: widget });
 
-      // No initializer runs under TestBed, so the service is armed by hand,
-      // while the platform still reads as native (armNotificationTaps).
       await TestBed.inject(NotificationTapService).arm();
       expect(widget.addListener).toHaveBeenCalledOnceWith('tapped', jasmine.any(Function));
-      // Native only for arming, as openLockedScreen does for its probe.
       isNativeSpy.and.returnValue(false);
 
       const { appLock, router, harness } = await openUnlockedOn('/transactions');
 
-      // The relock remembers the page it left.
       appLock.lockNow();
       await waitFor('the relock to open /lock', () => router.url === '/lock', () => harness.detectChanges());
 
@@ -417,20 +364,16 @@ describe('App lock biometric door (emulator smoke test)', () => {
   it(
     'resumes to the page a tap was opening when the app relocked, not the page it left',
     async () => {
-      // Nothing is probed or armed here, so the platform reads as web from the start.
       isNativeSpy.and.returnValue(false);
 
       const { appLock, router, harness } = await openUnlockedOn('/transactions');
 
-      // The tap starts a navigation and is not awaited: the router is still
-      // on the page it started from, with the target parsed but not committed.
       const tap = router.navigateByUrl('/budgets?from=tap');
       expect(router.url).withContext('the tap has not committed').toBe('/transactions');
       expect(router.currentNavigation()?.extractedUrl.toString())
         .withContext('the tap is the navigation in flight')
         .toBe('/budgets?from=tap');
 
-      // The relock lands in the same task, before the tap's guards run.
       appLock.lockNow();
       TestBed.tick();
       await waitFor('the relock to open /lock', () => router.url === '/lock', () => harness.detectChanges());
@@ -451,8 +394,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
   it(
     'leaves the Firestore user document unchanged by the biometric opt-in',
     async () => {
-      // onboardingCompleted restated for the same reason as openLockedScreen
-      // (the override replaces preferences wholesale).
       mockAuth.setMockUser(
         createMockUser(uid, {
           preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableAppLock: true }
@@ -464,8 +405,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
       const userRef = doc(firestore, 'users', uid);
       const before = (await getDoc(userRef)).data();
 
-      // The flag this writes is device-only (app-lock.utils.ts); the
-      // document is read here only to prove the write never reaches it.
       appLock.setBiometricOptIn(true);
 
       const after = (await getDoc(userRef)).data();
@@ -473,8 +412,6 @@ describe('App lock biometric door (emulator smoke test)', () => {
         .withContext('the user document beforeAll seeded, which the device-only opt-in never reaches')
         .toBe(JSON.stringify(before));
 
-      // Stop remaining Firestore streams/timers while this spec's injector
-      // is still alive (see app.smoke.spec.ts's header).
       await deleteApp(app);
       await new Promise(resolve => setTimeout(resolve, 300));
     },

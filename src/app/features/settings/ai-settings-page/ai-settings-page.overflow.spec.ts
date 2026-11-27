@@ -72,14 +72,9 @@ function pageProviders(): Provider[] {
     'clearAll',
   ]);
   offlineQueueServiceMock.pendingCount.and.returnValue(0);
-  // The page's own template reads these, so the probe has to answer them
-  // even though the queue is not what it measures.
   offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
   offlineQueueServiceMock.isSyncing.and.returnValue(false);
 
-  // Gated true for Gemini alone: it is the only card this probe needs
-  // rendered, and the fix under test applies to every `.model-field`
-  // regardless of which provider it belongs to.
   const cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
     'isProviderAvailable',
     'updateProviderApiKey',
@@ -188,10 +183,6 @@ describe('overflow guard: the AI settings model selects', () => {
       document.documentElement.style.setProperty('--app-font-scale', scale);
       await setUp();
 
-      // MatSelect resolves its initial displayed value in a microtask
-      // (_initializeSelection), so the first paint always shows the
-      // placeholder — a stable round trip is needed before the trigger text
-      // reflects a value at all, and again after changing it.
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -221,30 +212,6 @@ describe('overflow guard: the AI settings model selects', () => {
   }
 });
 
-/**
- * The action rows of a provider card (Get API Key, Test Key) and of the
- * Offline Queue card (Sync Now, Clear Queue) at a phone's width. A card's
- * actions are a flex row that did not wrap, so its buttons shrank to share
- * it and a label took two lines: Test Key and Sync Now at 320 px in English,
- * both provider actions at 375 px in Japanese. The rows wrap, so a label that
- * fits a row on one line gets one, on a line of its own if need be.
- *
- * The widths are the page's own. The browser run's 375 px window gave the
- * page 335 px: less the main container's 8 px styled scrollbar (styles.scss)
- * and the layout's 16 px phone gutter a side (`.content-wrapper`,
- * main-layout.component.scss). A phone's overlay scrollbar takes no width and
- * would leave 343 px, so 335 is the stricter case. The run measured a
- * provider card's actions at 301 px there, which is that page less the main
- * content's 16 px a side and the card's 1 px outline a side; 320 px takes
- * 55 px off each. The Offline Queue card stands in a grid that holds two
- * columns from 600 px, and Karma's window is 756 px wide, so for that card
- * the page is sized for each column to be the one card a phone shows.
- *
- * The labels are the English catalog's, since the real translation service
- * has none loaded here, and the face is pinned as docs/testing.md *Karma
- * serves no fonts* says: on the host, and on the three tokens Material's
- * fields and buttons take their faces from.
- */
 describe('overflow guard: the AI settings card actions at phone width', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   /**
@@ -364,8 +331,6 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     expectStackedApart(row, lines, '320 px Offline Queue');
   });
 
-  // Pins: at 375 px the English labels fit the rows side by side, so the rows
-  // that wrap at 320 px must not wrap here.
   it('keeps the provider actions side by side on one line each at 375 px, in English (pin)', async () => {
     const lines = expectOneLineEach(await providerActions(375), ['Get API Key', 'Test Key'], '375 px provider card');
     expect(new Set(lines).size).withContext('lines the two actions stand on').toBe(1);
@@ -377,17 +342,6 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
   });
 });
 
-/**
- * Each provider card's key field is labelled with its provider, by the short
- * name (`settings.apiKeyFor`: "Gemini API key"), and so is the model select
- * the OpenAI card and the Claude card show once their provider is configured
- * (`settings.modelFor`: "OpenAI model"). Material cuts a label longer than
- * its field with an ellipsis, at rest inside the field and floated into the
- * outline's notch once the field holds a value, as a model select always
- * does. At 320 px, on the page the card actions' guard above sizes for that
- * screen and in its face, every label fits whole in each locale, in each
- * place it stands.
- */
 describe('overflow guard: the AI settings provider field labels at 320 px', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
@@ -409,7 +363,6 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
   let host: HTMLElement;
 
   async function render(locale: 'en' | 'ja' | 'tc'): Promise<AiSettingsPageComponent> {
-    // Every provider configured, so the OpenAI and Claude cards show their model selects.
     const cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
       'isProviderAvailable',
       'updateProviderApiKey',
@@ -474,7 +427,6 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
       page.geminiApiKey.set('g-key');
       page.openaiApiKey.set('o-key');
       page.claudeApiKey.set('c-key');
-      // NgModel writes the field's value a microtask after the change.
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -483,8 +435,6 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
 
     it(`fits the OpenAI and Claude model selects' labels whole, floated over the model each holds, in ${locale}`, async () => {
       await render(locale);
-      // The Gemini card's two model selects stand in a group of their own,
-      // so the one select a card holds is its content's own child.
       const words = expectLabelsFit('mat-card-content > .model-field', MODEL_LABELS[locale], true, `${locale} model selects`);
       const t = catalogTranslator(locale, { strict: true });
       expect(words).withContext(`${locale}: the model labels`).toEqual(MODEL_PROVIDERS.map(provider => t('settings.modelFor', { provider })));
@@ -492,14 +442,6 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
   }
 });
 
-/**
- * The Gemini card's Recommended chip, shown while no Gemini key is set. It
- * was laid over the header's right end, out of the row, and at 320 px the
- * title reaches that far: the chip sat on "Google Gemini". In the row, it
- * stands beside the title where the two fit and on a line of its own where
- * they do not, never over the avatar, the title or the status under it.
- * The page and face are the provider field labels' guard's above.
- */
 describe("overflow guard: the AI settings Recommended chip beside the provider's title", () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
@@ -509,7 +451,6 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
   let host: HTMLElement;
 
   async function render(locale: 'en' | 'ja' | 'tc', width: number): Promise<void> {
-    // No provider configured, so the Gemini card recommends itself.
     const cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
       'isProviderAvailable',
       'updateProviderApiKey',
@@ -589,9 +530,6 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
     });
   }
 
-  // Where the title and the chip fit one row, the chip keeps its place at the
-  // row's end, level with the avatar, and now inside the header's padding,
-  // where the content under it ends, not flush with the card's edge.
   it('stands the chip at the end of the title row, inside the padding, where the two fit, in English', async () => {
     await render('en', WIDE_PAGE_PX);
     const { header, chip, parts } = geminiHeader('en');
@@ -606,11 +544,6 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
       .toBeCloseTo(edges.right - parseFloat(getComputedStyle(header).paddingRight), 0);
   });
 
-  // Every provider's header row wraps, for the chip's sake, and a title block
-  // wider than the room beside the avatar went onto a line of its own under
-  // it: at 320 px "OpenAI (ChatGPT)" and "Anthropic Claude" did, in every
-  // locale, as the titles are not translated, and Gemini's did at the largest
-  // text size. Whatever the chip does, each title stays beside its avatar.
   const PROVIDERS = ['gemini', 'openai', 'claude'] as const;
 
   function expectTitleBesideAvatar(provider: (typeof PROVIDERS)[number], where: string): void {
@@ -636,9 +569,6 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
     expectChipClear(header, chip, parts, 'en at 320 px, scale 1.3');
   });
 
-  // Material stands the avatar at the top of its header, beside the title's
-  // first line. Centring the row for the chip's sake moved every provider's
-  // avatar down beside a wrapped title's second line.
   for (const scale of ['1', '1.3'] as const) {
     it(`keeps each provider's avatar at the top of its header at 320 px and scale ${scale}, in English`, async () => {
       document.documentElement.style.setProperty('--app-font-scale', scale);

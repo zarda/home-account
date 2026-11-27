@@ -171,14 +171,9 @@ describe('ShareIntakeService', () => {
   });
 
   it('refuses a file for the reason the dropzone would give before calling it empty', () => {
-    // The dropzone asks the size, then the type; a file both refuse is
-    // refused for the reason it would give.
     expect(shareRefusal(new File([], 'blank.exe', { type: '' }))).toBe('type');
     const huge = new File([new Uint8Array(IMPORT_FILE_MAX_BYTES + 1)], 'huge.exe', { type: '' });
     expect(shareRefusal(huge)).toBe('tooLarge');
-    // A pin: the size is asked before the backup, so an oversized backup is
-    // refused for its size, as the dropzone would refuse it. Mutation: the
-    // JSON check above the size check.
     const hugeBackup = new File([new Uint8Array(IMPORT_FILE_MAX_BYTES + 1)], 'huge.json', {
       type: 'application/json'
     });
@@ -188,8 +183,6 @@ describe('ShareIntakeService', () => {
   it('calls a JSON backup a backup, by its type or by its extension', () => {
     expect(shareRefusal(new File(['{}'], 'backup.json', { type: '' }))).toBe('backup');
     expect(shareRefusal(new File(['{}'], 'export', { type: 'application/json' }))).toBe('backup');
-    // A pin: the backup is named before the emptiness, so an empty one is
-    // still a backup. Mutation: the empty check above the JSON check.
     expect(shareRefusal(new File([], 'empty.json', { type: 'application/json' }))).toBe('backup');
   });
 
@@ -241,14 +234,10 @@ describe('ShareIntakeService', () => {
 
       await service.consumeAll();
 
-      // A claimed share is consumed now; an expired one is deleted
-      // unconsumed — either way the container must not re-offer it.
       expect(nativeShare.completePendingShares).toHaveBeenCalledWith({ ids: ['e1', 'stale'] });
     });
 
     it('treats a share with no receivedAt as expired', async () => {
-      // A sidecar written before the field existed, mirroring the web
-      // stash's drop of pre-ownership rows.
       nativeShare.consumePendingShares.and.resolveTo({
         files: [sidecarFile({ receivedAt: '' })]
       });
@@ -272,8 +261,6 @@ describe('ShareIntakeService', () => {
     });
 
     it('names no share past the claim window among the refused', async () => {
-      // An expired share may be another account's: its name is not this
-      // session's to read, so it is in neither list.
       nativeShare.consumePendingShares.and.resolveTo({
         files: [sidecarFile({
           id: 'old',

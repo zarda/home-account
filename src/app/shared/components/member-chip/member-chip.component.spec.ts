@@ -25,8 +25,6 @@ function readableText(node: Node): string {
   return Array.from(node.childNodes).map(readableText).join('');
 }
 
-// Rendered throughout (ADR 0144): what the chip shows and what it says are
-// the whole of it.
 describe('MemberChipComponent', () => {
   let fixture: ComponentFixture<MemberChipComponent>;
 
@@ -65,8 +63,6 @@ describe('MemberChipComponent', () => {
   });
 
   it("loads no picture from any other address, showing the name's initial instead", () => {
-    // Whoever serves the picture learns each viewer's address and when they
-    // look: only the sign-in provider's picture hosts are trusted with that.
     for (const photoURL of [
       'https://example.test/pixel.png',
       'https://lh3.googleusercontent.com.example.test/a/x',

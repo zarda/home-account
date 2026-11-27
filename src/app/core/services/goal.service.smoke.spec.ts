@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -24,19 +21,6 @@ import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
 import { deleteDocumentAsOwner } from './testing/emulator-admin';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for GoalService against the emulators.
- *
- * The unit spec stubs runTransaction, so it proves the arithmetic but not
- * that the writes clear goalCreateValid/goalUpdateValid in firestore.rules —
- * a transactional update that drops or mistypes one field is invisible to a
- * spy and a permission error in production. Only the emulator enforces the
- * real rules.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('GoalService (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;

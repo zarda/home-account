@@ -53,8 +53,6 @@ describe('SecuritySettingsComponent', () => {
       { isEnabled, method }
     );
     appLock.setPin.and.resolveTo(true);
-    // Mirrors the real service: clearing the credential leaves no PIN record,
-    // so method() recomputes to 'none' and the biometric gate closes with it.
     appLock.clearCredential.and.callFake(() => method.set('none'));
 
     authService = jasmine.createSpyObj<AuthService>('AuthService', ['updateUserPreferences'], {
@@ -318,15 +316,6 @@ describe('SecuritySettingsComponent', () => {
     });
   });
 
-  /**
-   * Material hands a toggle's aria-labelledby to its role="switch" button in
-   * place of its own label, which holds the words shown beside the switch.
-   * Pointed at the section's label, the lock's switch was named by the
-   * section and not by what it shows, so a voice user saying those words
-   * reached nothing (WCAG 2.5.3). The section names the group the switch
-   * stands in instead. Read with the real words, in a component of its own:
-   * the ids are the template's own, so the echo-worded one goes first.
-   */
   describe("the switches' names (real template)", () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the lock's switch by the words it shows, in a group named by the section, in ${l}`, async () => {
@@ -348,7 +337,6 @@ describe('SecuritySettingsComponent', () => {
         expect(group).withContext('the group the switch stands in').not.toBeNull();
         expect(accessibleName(group!)).withContext("the group's name").toBe(t('appLock.settingsTitle'));
 
-        // Pin: the biometric switch was always named by its own words.
         const biometric = biometricToggleEl()!.querySelector('button[role="switch"]') as HTMLButtonElement;
         expect(accessibleName(biometric))
           .withContext("the biometric switch's name")

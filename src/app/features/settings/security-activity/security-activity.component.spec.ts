@@ -69,8 +69,6 @@ describe('SecurityActivityComponent', () => {
     mockDateFormat.formatRelativeDate.and.returnValue('Yesterday');
     mockDateFormat.formatDate.and.returnValue('07/20/2026');
 
-    // A marker no Intl formatter would produce, so a row can only show it by
-    // having asked the service.
     mockLocaleFormat = jasmine.createSpyObj('LocaleFormatService', ['formatTime']);
     mockLocaleFormat.formatTime.and.returnValue('TIME-FROM-FORMATTER');
 

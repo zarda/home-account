@@ -1,26 +1,3 @@
-// Note-translation smoke test: proves every door onto a transaction's note
-// opens — the desktop icon in the description cell, the desktop actions menu,
-// the phone's trailing menu, and the edit form — with the real router, the
-// real Material overlays, the real provider graph, and the Firebase emulators
-// behind the page's Firestore reads.
-//
-// Unit specs mount each door against a MatDialog spy, so none of them can see
-// whether the dialog it names actually opens, or whether the lens inside it
-// works out that nothing can answer. That is what this covers.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - No AI provider is configured in this environment, so the lens is only
-//   ever asked whether it could translate; nothing here reaches a model.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
 /**
  * Every door onto a transaction's note, opened on the real route with the real overlays and
  * providers and the emulators behind the page: the unit specs mount each door against a MatDialog
@@ -68,9 +45,6 @@ describe('Note translation doors (emulator smoke test)', () => {
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 
-  // Three lines, because a receipt is written as lines and the dialog exists
-  // to show them as lines. A single-line note would pass a version of this
-  // page that folded every break away.
   const NOTE_LINES = ['おにぎり 2個 ¥300', 'お茶 ¥120', '合計 ¥420'];
   const NOTE = NOTE_LINES.join('\n');
   const DESCRIPTION = 'Family Mart Shibuya';
@@ -113,8 +87,6 @@ describe('Note translation doors (emulator smoke test)', () => {
    * emulator uid, so users/{uid}/… reads pass the isOwner rules.
    */
   async function openTransactions(): Promise<RouterTestingHarness> {
-    // The mock user's id must match the emulator uid so users/{uid}/… reads
-    // pass the isOwner Firestore rules.
     mockAuth.setMockUser(createMockUser(uid));
     const harness = await RouterTestingHarness.create();
 
@@ -147,8 +119,6 @@ describe('Note translation doors (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // One category + one noted transaction so /transactions exercises its real
-    // Firestore read path (shapes mirror TransactionService.addTransaction).
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
@@ -188,8 +158,6 @@ describe('Note translation doors (emulator smoke test)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // Fake the OS-level matcher, never BreakpointObserver itself: the
-        // observer's own logic is part of what these specs are checking.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(width$) },
         provideNoMotion(),
         provideHttpClient(),
@@ -222,15 +190,9 @@ describe('Note translation doors (emulator smoke test)', () => {
       for (const line of NOTE_LINES) {
         expect(note.textContent).toContain(line);
       }
-      // The real stylesheet, not the unit spec's: a note folded into one
-      // paragraph is not the note that was written.
       expect(getComputedStyle(note).whiteSpace).toBe('pre-wrap');
       expect(document.querySelector('.note-subtitle')?.textContent).toContain(DESCRIPTION);
 
-      // The lens is real, and so is the provider registry behind it: nothing
-      // in this environment holds a key, so the only honest answer is a
-      // held button that says where a key would go. Held, not natively
-      // disabled, so the keyboard still reaches it and its reason.
       const translate = document.querySelector<HTMLButtonElement>('.translate-button');
       expect(translate).withContext('the lens rendered its button').not.toBeNull();
       expect(translate!.getAttribute('aria-disabled')).withContext('no provider can answer').toBe('true');
@@ -279,8 +241,6 @@ describe('Note translation doors (emulator smoke test)', () => {
     async () => {
       const harness = await openTransactions();
 
-      // The row, not the icon inside it: the icon stops the click, and this is
-      // the behaviour that stop must not have taken away.
       document.querySelector<HTMLElement>('tr.table-row')!.click();
       await waitFor(
         'edit form',
@@ -344,16 +304,9 @@ describe('Note translation doors (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
 
-      // Drain the exchange-rate initialization chain (Firestore cache read +
-      // external fetch) before teardown — its in-flight work would otherwise
-      // outlive the app and stall the browser (same rationale as
-      // app.smoke.spec.ts).
       await TestBed.inject(CurrencyService).ensureRatesLoaded();
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      // Shut down while this spec's injector is alive (see header comment):
-      // close the routed components' Firestore listeners, drop the seeded row,
-      // then the SDK.
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
       await deleteDoc(doc(firestore, `users/${uid}/transactions/${transactionId}`));

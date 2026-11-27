@@ -51,7 +51,6 @@ describe('TranslatePipe', () => {
   it('re-resolves when params change', () => {
     expect(pipe.transform('greeting', { name: 'Ada' })).toBe('en:greeting:{"name":"Ada"}');
     expect(pipe.transform('greeting', { name: 'Grace' })).toBe('en:greeting:{"name":"Grace"}');
-    // Same params object shape → cache hit, no extra call.
     pipe.transform('greeting', { name: 'Grace' });
     expect(tSpy).toHaveBeenCalledTimes(2);
   });
@@ -91,16 +90,12 @@ describe('TranslatePipe with the real TranslationService', () => {
   });
 
   it('re-resolves a raw key memoized before the catalog finished loading', async () => {
-    // A view instantiated before the async catalog arrives misses in t()
-    // and memoizes the raw key under the already-active locale.
     expect(pipe.transform('nav.dashboard')).toBe('nav.dashboard');
 
     const load = service.setLocale('en');
     httpMock.expectOne('/assets/i18n/en.json').flush({ nav: { dashboard: 'Dashboard' } });
     await load;
 
-    // 'en' → 'en': the locale never changed, so the catalog arrival itself
-    // must invalidate the memo.
     expect(pipe.transform('nav.dashboard')).toBe('Dashboard');
   });
 });

@@ -85,9 +85,6 @@ describe('AppDateAdapter', () => {
       expect(adapter().getMonthNames('long')[7]).withContext('August').toBe('8月');
     });
 
-    // Pin: the adapter follows the reader from its constructor, so its effect's
-    // first run finds the language and format it already has. Bites when the
-    // last-key guard in follow() is dropped: the first run re-emits.
     it('emits nothing on its first run, which finds the reader it was built for (pin)', () => {
       const changes = countLocaleChanges();
 
@@ -165,9 +162,6 @@ describe('AppDateAdapter', () => {
       expect(isInvalidDate(adapter().deserialize('2026-02-31'))).toBeTrue();
     });
 
-    // Pin: an instant is not date-only and keeps Material's reading. Bites when
-    // the date-only test in deserialize() is left unanchored at its end, which
-    // takes the instant for a day and refuses it.
     it('reads an ISO instant as the instant it names (pin)', () => {
       expect(adapter().deserialize('2026-08-19T10:30:00Z')?.getTime()).toBe(Date.UTC(2026, 7, 19, 10, 30));
     });
@@ -177,9 +171,6 @@ describe('AppDateAdapter', () => {
     });
   });
 
-  // The picker builds the adapter inside the Angular zone, so its effect is
-  // flushed there: fixture.detectChanges() does so. TestBed.tick() from the
-  // spec body would enter the zone mid-tick and report NG0101.
   describe('an input it formats and reads', () => {
     function render(): { fixture: ComponentFixture<PickerHostComponent>; host: PickerHostComponent; input: HTMLInputElement } {
       const fixture = TestBed.createComponent(PickerHostComponent);

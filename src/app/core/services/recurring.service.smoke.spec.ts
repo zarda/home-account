@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -40,23 +36,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the recurring catch-up loop against the Firestore
- * emulator.
- *
- * The unit suite stubs `runTransaction`, so it can prove which occurrence dates
- * the loop computes but not that each one becomes its own document. The
- * idempotency key is a digest of the rule's salt, the rule and the occurrence
- * date (`recurringPostingId`), which means a date bug and a duplicate-posting
- * bug are the same bug: two occurrences that collapse onto one date collapse
- * onto one document, and the month in between is simply never written. Only a
- * real commit shows that. The id names neither, so these cases find a rule's
- * rows by the `recurringId` each one stores.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('RecurringService catch-up (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -106,9 +85,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     await deleteApp(app).catch(() => undefined);
   });
 
-  // A rule due on the 31st of every month, first occurrence 31 January of the
-  // year before last, so a single catch-up has to walk it through two Februarys
-  // and every other short month on the way to today.
   /**
    * The first occurrence of the rule on the 31st, 31 January of the year
    * before last, so one catch-up walks it through at least two Februarys and
@@ -139,8 +115,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // Rates and budgets are loaded before the claim runs but play no part
-        // in which occurrences it posts; stubs keep the suite hermetic.
         {
           provide: CurrencyService,
           useValue: {
@@ -186,9 +160,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
 
     const days = await postedDayKeys();
 
-    // Two full years of a monthly rule, so every month must appear exactly
-    // once. February, April, June, September and November were all missing
-    // while the month was shifted before the day was clamped.
     const months = days.map(d => d.slice(0, 7));
     expect(new Set(months).size).toBe(months.length);
 
@@ -210,9 +181,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
 
   it('drains a daily backlog past the per-claim cap without exceeding the write limit', async () => {
     const DRAIN_ID = 'smoke-daily-dormant';
-    // One full claim plus a remainder, so the drain loop must commit at
-    // least two real transactions — the case the unbounded claim could
-    // never commit at all.
     /**
      * One full claim and a remainder, so the drain has to commit at least two
      * real transactions.
@@ -244,11 +212,9 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       const snapshot = await getDocs(collection(firestore, `users/${uid}/transactions`));
       const posted = snapshot.docs.filter(d => d.data()['recurringId'] === DRAIN_ID);
 
-      // Every due day posted exactly once across the claims.
       expect(posted.length).toBeGreaterThanOrEqual(daysBack);
       expect(new Set(posted.map(d => d.id)).size).toBe(posted.length);
 
-      // The rule ends drained: pointer past now, still active.
       const rule = await getDoc(doc(firestore, `users/${uid}/recurring/${DRAIN_ID}`));
       const next = (rule.data()!['nextOccurrence'] as Timestamp).toDate();
       expect(next.getTime()).toBeGreaterThan(Date.now() - 60_000);
@@ -264,21 +230,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     }
   }, 120000);
 
-  /**
-   * The horizon the Forecast tab asks for, against a real stored Timestamp.
-   *
-   * The unit spec proves which bound `getNextOccurrences` computes, but it
-   * compares a Date the test built to a Date the service built — the
-   * comparison that cannot fail. What decides whether an occurrence is inside
-   * the horizon in production is a `Timestamp` that went through Firestore and
-   * came back through `.toDate()`, which is what this seeds.
-   *
-   * The clock is not mocked here: `jasmine.clock()` replaces setTimeout, and
-   * the Firestore SDK needs real timers. Instead the occurrence is stamped
-   * late in the day, so it is later than "now" for every run except one inside
-   * the final minute of the day — which is exactly the band the raw
-   * millisecond window used to drop.
-   */
   it('returns an occurrence late on the last day of the horizon', async () => {
     const EDGE_ID = 'smoke-horizon-edge';
     const HORIZON = 30;
@@ -303,8 +254,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
         currency: 'USD',
         categoryId: 'food_coffee',
         description: 'Edge',
-        // Yearly, so exactly one occurrence can land inside a 30-day horizon
-        // and the boundary is the only thing under test.
         frequency: { type: 'yearly', interval: 1 },
         startDate: Timestamp.fromDate(when),
         nextOccurrence: Timestamp.fromDate(when),
@@ -337,14 +286,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     expect(await postedDayKeys()).toEqual(first);
   }, 60000);
 
-  /**
-   * Two claims of one occurrence: the pointer is put back on a date already
-   * posted, as a racing device or a retried claim would find it. The id is a
-   * digest of the rule's salt, the rule and the date, so the second claim
-   * lands on the document the first one wrote. That id names neither the rule
-   * nor the date (#466), and is not the digest a member holding the rule's id
-   * could rebuild from the date alone (#486).
-   */
   it('a second claim of one occurrence leaves one row, at an opaque id', async () => {
     const due = new Date();
     due.setHours(9, 0, 0, 0);
@@ -358,7 +299,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       currency: 'USD',
       categoryId: 'food_coffee',
       description: 'Double claim',
-      // Yearly, so exactly one occurrence is due and the next is a year out.
       frequency: { type: 'yearly', interval: 1 },
       startDate: Timestamp.fromDate(due),
       nextOccurrence: Timestamp.fromDate(due),
@@ -371,12 +311,8 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     await updateDoc(doc(firestore, rulePath), { nextOccurrence: Timestamp.fromDate(due) });
     await service.catchUpRecurringTransactions();
 
-    // The second claim committed: its pointer advance rides in the same
-    // transaction as its write.
     const rule = (await getDoc(doc(firestore, rulePath))).data()!;
     expect((rule['nextOccurrence'] as Timestamp).toDate().getTime()).toBeGreaterThan(Date.now());
-    // The salt the first claim drew survived the rewind, so the second claim
-    // computed the same id from it.
     const salt = rule['salt'] as string;
     expect(isSeed(salt)).toBeTrue();
 
@@ -388,12 +324,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     expect(ids[0]).not.toContain('rec-');
   }, 60000);
 
-  /**
-   * #486: a rule written before salts existed draws one on its first posting,
-   * and the rules let the claim store it with the pointer. Only a real commit
-   * shows both, and that what lands is a row a member holding the rule's id
-   * cannot find by hashing that id with the row's date.
-   */
   it('gives a saltless rule a salt on its first catch-up, and keys its row by it', async () => {
     const due = new Date();
     due.setHours(9, 0, 0, 0);
@@ -407,7 +337,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       currency: 'USD',
       categoryId: 'food_coffee',
       description: 'Saltless',
-      // Yearly, so exactly one occurrence is due and the next is a year out.
       frequency: { type: 'yearly', interval: 1 },
       startDate: Timestamp.fromDate(due),
       nextOccurrence: Timestamp.fromDate(due),
@@ -425,21 +354,11 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     const rows = snapshot.docs.filter(d => d.data()['recurringId'] === SALTLESS_ID);
     expect(rows.map(d => d.id)).toEqual([await recurringPostingId({ id: SALTLESS_ID, salt }, due.getTime())]);
 
-    // What a member holding the rule's id would compute from the copy's date.
     const rowDate = (rows[0].data()['date'] as Timestamp).toMillis();
     const unsalted = await opaqueRowId('rec', SALTLESS_ID, rowDate);
     expect(snapshot.docs.map(d => d.id)).not.toContain(unsalted);
   }, 60000);
 
-  /**
-   * The contract from ADR 0044: the work list is enumerated through a server
-   * read, with the signal playing no part. The emulator has no persistent
-   * cache, so the trigger itself — a warm cache serving a short first
-   * emission — cannot be reproduced here; what a real commit can prove is
-   * the fix's shape: the catch-up posts with `recurringTransactions`
-   * deliberately never populated, and leaves it that way afterwards (the
-   * pages' own subscriptions fill it, never the engine).
-   */
   it('enumerates the work list with the signal deliberately never populated', async () => {
     expect(service.recurringTransactions()).toEqual([]);
 
@@ -449,9 +368,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     expect(service.recurringTransactions()).toEqual([]);
   }, 60000);
 
-  // A rule born from a detected group must round-trip the full validation
-  // stack — the DTO shape, the service's frequency guards (ADR 0014), and
-  // firestore.rules — none of which the pure mapping spec exercises.
   it('creates a rule from a detected-group prefill that the frequency guards and firestore.rules accept, which the mapping spec cannot show', async () => {
     const detected: StorableRecurringGroup = {
       key: 'rec:detected:entertainment:netflix',
@@ -478,8 +394,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       expect(data['name']).toBe('NETFLIX.COM');
       expect(data['frequency']).toEqual({ type: 'monthly', interval: 1, dayOfMonth: 15 });
       expect((data['startDate'] as Timestamp).toDate()).toEqual(new Date(2026, 6, 15));
-      // The engine derived the next occurrence from the anchor rather than
-      // storing the past date as-is.
       const next = (data['nextOccurrence'] as Timestamp).toDate();
       expect(next.getTime()).toBeGreaterThan(new Date(2026, 6, 15).getTime());
       expect(next.getDate()).toBe(15);
@@ -488,18 +402,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
     }
   }, 30000);
 
-  /**
-   * A rule can reach the engine in a state no client write could produce: a
-   * restore, an older build, a hand edit. Both cases below write the rule
-   * whole through the SDK and only then break it through the owner REST
-   * route — firestore.rules refuses the broken shape, and the fields they
-   * break are the two the engine reads on every pass.
-   *
-   * The pointer is broken to an integer rather than removed: every
-   * enumeration orders by `nextOccurrence`, and a document without it is
-   * never returned at all, so the shape a reader can actually meet is a
-   * value of the wrong type.
-   */
   describe('a rule stored in a bad state', () => {
     /** Far enough in the past that it was stamped by nothing in this run. */
     const SEEDED_AT = new Date(2026, 0, 2, 3, 4, 5);
@@ -546,19 +448,15 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
 
       await expectAsync(service.catchUpRecurringTransactions()).toBeResolved();
 
-      // The healthy rule from beforeEach posted its whole backlog regardless.
       expect((await postedDayKeys()).length).toBeGreaterThan(0);
 
       const stored = (await getDoc(doc(firestore, badPath()))).data()!;
       expect('startDate' in stored).toBeFalse();
-      // The anchor is never invented (ADR 0014): the document is untouched,
-      // which the seeded updatedAt still standing is the proof of.
       expect((stored['updatedAt'] as Timestamp).toDate())
         .withContext('the seeded updatedAt still stands: nothing wrote the rule, whose start is never invented')
         .toEqual(SEEDED_AT);
       expect(await badRuleOccurrences()).toEqual([]);
 
-      // Skipped by name: without this the rule is silently inert forever.
       expect(warn.calls.allArgs().some(args => args.includes(BAD_ID))).toBeTrue();
     }, 60000);
 
@@ -574,24 +472,12 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       expect(stored['nextOccurrence'] instanceof Timestamp).toBeTrue();
       const next = (stored['nextOccurrence'] as Timestamp).toDate();
       expect(next.getTime()).toBeGreaterThan(Date.now());
-      // Recomputed from the rule's own start date, so it lands on the cadence.
       expect(next.getDate()).toBe(start.getDate());
 
-      // The repaired pointer is in the future, so this run claims nothing.
       expect(await badRuleOccurrences()).toEqual([]);
     }, 60000);
   });
 
-  /**
-   * A rule whose walk cannot advance stands on its pointer: the step after the
-   * stuck date does not land past it, so every claim walks to the same date.
-   * Day -60 of a month is the shape that does it, and it is written as the
-   * owner so the seed does not depend on what the rules accept of a day. The
-   * claim has to ask the server whether that date is already posted before it
-   * posts it again, and what it asks is not visible from the rows alone: a
-   * claim that threw looks the same as one that found the row. The spy on the
-   * claim supplies what each one resolved to.
-   */
   describe('a rule whose walk cannot advance', () => {
     /** Far enough in the past that it was stamped by nothing in this run. */
     const SEEDED_AT = new Date(2026, 0, 2, 3, 4, 5);
@@ -671,8 +557,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       const claim = spyOn(service as unknown as Claimer, 'claimDueOccurrences').and.callThrough();
       const due = stuckDue();
       await seedStalledRule(STUCK_ID, due);
-      // A whole row, as the older build wrote it: the rules refuse a bare
-      // { recurringId }, and txCreateValid names what a row cannot lack.
       const legacyId = `rec-${STUCK_ID}-${due.getTime()}`;
       await setDoc(doc(firestore, `users/${uid}/transactions/${legacyId}`), {
         userId: uid,
@@ -693,15 +577,11 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
 
       await service.catchUpRecurringTransactions();
 
-      // The claim ran, and found the row: a swallowed rejection would leave
-      // the same single row behind.
       const claims = claim.calls.all().filter(call => call.args[0] === STUCK_ID);
       expect(claims.length).toBe(1);
       await expectAsync(claims[0].returnValue)
         .toBeResolvedTo(jasmine.objectContaining({ postedIds: [] }));
       expect(await rowsOf(STUCK_ID)).toEqual([legacyId]);
-      // Nothing posted and nothing paused, so the rule was not written at all:
-      // not even the salt the claim drew, which keyed nothing.
       expect(await updatedAtOf(STUCK_ID)).toEqual(SEEDED_AT);
       expect('salt' in (await getDoc(doc(firestore, rulePath(STUCK_ID)))).data()!).toBeFalse();
     }, 60000);
@@ -713,9 +593,6 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
 
       await service.catchUpRecurringTransactions();
 
-      // The rule was seeded without a salt, so the claim drew one and stored
-      // it with the pointer; the row is keyed by it (#486). The second claim
-      // below finds the row only by asking under that salted id.
       const salt = (await getDoc(doc(firestore, rulePath(STUCK_FRESH_ID)))).data()!['salt'] as string;
       expect(isSeed(salt)).toBeTrue();
       const postedId = await recurringPostingId({ id: STUCK_FRESH_ID, salt }, due.getTime());
@@ -739,21 +616,10 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       expect(await updatedAtOf(STUCK_FRESH_ID)).toEqual(stamped);
     }, 60000);
 
-    // The way out the refused resume names: the edit form opens the rule with
-    // its broken day left unset and saves the schedule without it. Written
-    // here as that save, so it runs the service's refusal, the rules' bounds
-    // on a rule that already stands outside them, and the pointer's recompute
-    // together against the real store.
-    //
-    // Pin: it passes on the code before the ranges too, since the rules and
-    // the service then accepted both the -60 seed and the rewrite. What it
-    // holds is that the bounds leave this way out open: the rewrite without
-    // the day is accepted, the pointer is recomputed, and the rule walks.
     it('a stalled rule repaired through an update walks again', async () => {
       const claim = spyOn(service as unknown as Claimer, 'claimDueOccurrences').and.callThrough();
       const due = stuckDue();
       await seedStalledRule(REPAIRED_ID, due);
-      // The walk lands a month on, on the day the rule's start names.
       const walked = dateAtClampedDay(due.getFullYear(), due.getMonth() + 1, due.getDate(), due);
 
       await expectAsync(
@@ -768,17 +634,12 @@ describe('RecurringService catch-up (emulator smoke test)', () => {
       expect(repaired).toEqual(walked);
       expect(repaired.getTime()).toBeGreaterThan(Date.now());
 
-      // Not due, so this pass leaves the rule alone. The healthy rule of
-      // beforeEach posting its backlog shows the pass ran at all, and the
-      // pointer read shows the repaired rule was not walked by it.
       await service.catchUpRecurringTransactions();
 
       expect((await postedDayKeys()).length).toBeGreaterThan(0);
       expect(await rowsOf(REPAIRED_ID)).toEqual([]);
       expect(await pointerOf(REPAIRED_ID)).toEqual(repaired);
 
-      // Put the pointer back on the date it stood stuck on: the repaired
-      // rule now claims that one occurrence and moves on from it.
       await patchFieldsAsOwner(rulePath(REPAIRED_ID), { nextOccurrence: timestampField(due) });
       await service.catchUpRecurringTransactions();
 

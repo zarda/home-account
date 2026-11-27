@@ -62,8 +62,6 @@ describe('FeedbackService', () => {
       expect(payload['locale']).toBe('en');
     });
 
-    // The account email the operator replies to is looked up server-side at
-    // mail time; the stored record must never smuggle it or anything else in.
     it('stores no fields beyond the closed set the rules validate', async () => {
       const addDocument = spyOn(mockFirestore, 'addDocument').and.resolveTo('entry-1');
 
@@ -108,8 +106,6 @@ describe('FeedbackService', () => {
       expect(addDocument).not.toHaveBeenCalled();
     });
 
-    // The write is the whole point of the user's action, so unlike the
-    // security log a failure must reach the dialog.
     it('propagates a write failure', async () => {
       spyOn(mockFirestore, 'addDocument').and.rejectWith(new Error('permission-denied'));
 
@@ -165,8 +161,6 @@ describe('FeedbackService', () => {
       ]);
     });
 
-    // Unlike deleteAll, which resolves to zero for the cascade's benefit,
-    // this is a user action: a signed-out delete is a bug, not a no-op.
     it('rejects when nobody is signed in, without writing', async () => {
       userIdSpy.and.returnValue(null);
 

@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -28,24 +24,6 @@ import { Transaction, Category } from '../../../models';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the export dialog's report PDF against the
- * Firestore emulator.
- *
- * #429 P1: the dialog used to convert every past transaction at whatever
- * rate happened to be loaded when it opened (a live `convert()`), so the
- * report PDF and the summary PDF of the same period could print different
- * totals. The unit spec proves this with a mocked CurrencyService; this
- * suite proves it against a real write: two transactions land through the
- * real TransactionService (so the base-currency snapshot is stamped by the
- * production write path, at whatever rate is loaded at that moment), the
- * live rate table is then moved, and the dialog's report totals must still
- * equal the snapshots read back off the emulator.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -83,8 +61,6 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
   });
 
   it("prints the stamped snapshots' totals even after the live rate moves", async () => {
-    // Mutated in place below, after the write, so MAT_DIALOG_DATA's value
-    // carries the real written rows by the time the component is created.
     const dialogData: {
       transactions: Transaction[];
       categories: Category[];
@@ -113,7 +89,6 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
           provide: AuthService,
           useValue: { userId: () => uid, currentUser: () => ({ preferences: { baseCurrency: 'USD' } }) }
         },
-        // Receipts and quota play no part in these writes.
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } },
         CurrencyService,
@@ -127,7 +102,6 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     const transactionService = TestBed.inject(TransactionService);
     const currencyService = TestBed.inject(CurrencyService);
     await currencyService.ensureRatesLoaded();
-    // The rate the two rows below are stamped against.
     currencyService.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.5]]));
 
     const expenseId = await transactionService.addTransaction({
@@ -153,9 +127,6 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     const expenseDoc = (await getDoc(doc(firestore, `users/${uid}/transactions/${expenseId}`))).data() as Transaction;
     const incomeDoc = (await getDoc(doc(firestore, `users/${uid}/transactions/${incomeId}`))).data() as Transaction;
 
-    // The live table moves after both snapshots were stamped. A regression
-    // that converts live here would report a different total from this point
-    // on; only the stamped snapshot survives this move.
     currencyService.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.2]]));
 
     dialogData.transactions = [

@@ -165,9 +165,6 @@ describe('prompt registry', () => {
   });
 
   it('declares on every entry the answer kind its render produces', () => {
-    // The entry's literal is what the type system reads — ProsePromptId, which
-    // keys Gemini's prose fixes — and the render's value is what the adapters
-    // act on at run time. Two copies of one fact, so they have to agree.
     for (const id of PROMPT_IDS) {
       const input = SAMPLE_INPUT[id];
       const rendered =
@@ -182,8 +179,6 @@ describe('prompt registry', () => {
   });
 
   it('never bakes the Gemini JSON preamble into a prompt', () => {
-    // It belongs to the Gemini adapter. A prompt carrying it would send the
-    // warning to OpenAI and Claude too, which is how the copies diverged before.
     for (const id of PROMPT_IDS) {
       expect(render(id))
         .withContext(`${id} inlines the JSON-only preamble`)
@@ -192,10 +187,6 @@ describe('prompt registry', () => {
   });
 
   it('never lists a run of country codes, in any prompt', () => {
-    // Covers every registered prompt, the receipt ones included — their own
-    // describe blocks below assert the country field exists, not this
-    // tripwire, so this loop is the only place a categorization, search or
-    // insights prompt growing the same mistake would be caught.
     for (const id of PROMPT_IDS) {
       expect(render(id))
         .withContext(`${id} lists a run of two-letter codes`)
@@ -204,10 +195,6 @@ describe('prompt registry', () => {
   });
 
   it('asks every receipt prompt for the direction in one set of words, and leaves the statement prompt its own', () => {
-    // One fragment, four prompts: a model reading a lone receipt, a summary, a
-    // list of items or several photos is told the same thing about a refund.
-    // A bank statement is a different document (a deposit is not a refund),
-    // so it keeps the credits/deposits wording and none of the clarifier.
     for (const id of ['receiptParse', 'receiptSummary', 'receiptItems', 'multiImageReceipts'] as const) {
       expect(render(id))
         .withContext(`${id} words the direction differently from the other receipt prompts`)
@@ -221,8 +208,6 @@ describe('prompt registry', () => {
 
   describe('receiptParse', () => {
     it('asks for receiptCount, which drives the multi-receipt review flow', () => {
-      // Only Gemini's copy asked for this before the registry, so the flow
-      // could never trigger on OpenAI or Claude.
       const prompt = render('receiptParse');
       expect(prompt).toContain('"receiptCount"');
       expect(prompt).toContain('set receiptCount to how many receipts are visible');
@@ -237,8 +222,6 @@ describe('prompt registry', () => {
     it('asks which way the money moved, in the words every receipt prompt shares', () => {
       const prompt = render('receiptParse');
       expect(prompt).toContain(`- "type": ${RECEIPT_TYPE_WORDS}`);
-      // In the skeleton too, ahead of the amount it qualifies (the order the
-      // native reader's `kind` already has).
       expect(prompt.indexOf('"type"'))
         .withContext('"type" is missing from the JSON skeleton')
         .toBeGreaterThan(-1);
@@ -246,10 +229,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the total as a positive number whichever way the money moved', () => {
-      // The whole sentence, not a bare "positive number": the multi-photo
-      // prompt still asks "(as a positive number)" without naming the type,
-      // and that wording would pass a bare match here while saying nothing
-      // about which way the money moved.
       const prompt = render('receiptParse');
       expect(prompt).toContain('on a refund, the total given back');
       expect(prompt).toContain(AMOUNT_IS_A_MAGNITUDE);
@@ -260,8 +239,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the printed location, as printed and never translated', () => {
-      // A merchant name is not a place, and a translated address is not the
-      // string the receipt printed — the row is searched by what it says.
       const prompt = render('receiptParse');
       expect(prompt).toContain('"location"');
       expect(prompt).toContain('never translated');
@@ -269,9 +246,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the issuing country as a code, never a default', () => {
-      // The country is concluded from what the receipt prints, reported as a
-      // code the reader checks against the runtime's region table — so the
-      // prompt names no country, the same rule CURRENCY_FIELD follows.
       const prompt = render('receiptParse');
       expect(prompt).toContain('"country"');
       expect(prompt).toContain('ISO 3166-1 alpha-2');
@@ -279,8 +253,6 @@ describe('prompt registry', () => {
     });
 
     it('never asks the model to default the date to today', () => {
-      // The model does not know today's date; asking it to invent one defeats
-      // the client-side dateConfidence === 0 detection that reads the answer.
       const prompt = render('receiptParse');
       expect(prompt).toContain('date=""');
       expect(prompt).not.toContain('date=today');
@@ -302,8 +274,6 @@ describe('prompt registry', () => {
     });
 
     it('renders identically with grounding absent or empty', () => {
-      // Grounding is opt-in. With it off the prompt must be exactly what it was
-      // before the grounding feature existed.
       const base = renderPrompt('categorizeTransactions', {
         categoryCatalog: 'food: Food',
         rows: [{ index: 0, description: 'X', amount: 1 }],
@@ -345,8 +315,6 @@ describe('prompt registry', () => {
         vocabulary: '- coffee',
         rows: [
           { index: 0, description: 'SQ *BLUE BOTTLE', merchant: 'Blue Bottle', details: '2x latte' },
-          // A merchant that only repeats the description is not worth a
-          // second copy of the same words.
           { index: 1, description: 'CINEMA', merchant: 'CINEMA' },
         ],
       }).user;
@@ -363,8 +331,6 @@ describe('prompt registry', () => {
     });
 
     it('confines the answer to the tags the account already uses', () => {
-      // The whole feature: no taxonomy of the prompt's own, and no tag the
-      // user has never typed.
       const prompt = render('suggestTags');
       expect(prompt).toContain('only from the list');
       expect(prompt).toContain('Never invent');
@@ -400,8 +366,6 @@ describe('prompt registry', () => {
 
   describe('spendingSummary', () => {
     it('demands every heading start its own line with "## "', () => {
-      // The markdown renderer depends on it. OpenAI and Claude were only asked
-      // to write headings "in the same language", which is not the same promise.
       const prompt = render('spendingSummary');
       expect(prompt).toContain('Format EVERY section heading — including the first one — as its own line starting with "## ".');
       expect(prompt).toContain('## Spending Pattern');
@@ -433,8 +397,6 @@ describe('prompt registry', () => {
 
   describe('patternNarrative', () => {
     it('carries the language instruction', () => {
-      // Gemini's copy had it and the other two did not, so OpenAI and Claude
-      // answered in English regardless of the app's locale.
       const prompt = renderPrompt('patternNarrative', {
         context: 'x',
         locale: 'ja',
@@ -502,8 +464,6 @@ describe('prompt registry', () => {
     });
 
     it('never asks the model for a computed figure', () => {
-      // Every number the user sees is computed locally; the model only returns
-      // a scope and an operation.
       expect(render('searchQuery')).toContain('Never invent amounts or dates');
     });
 
@@ -516,7 +476,6 @@ describe('prompt registry', () => {
     });
 
     it('omits a catalog heading the account cannot fill', () => {
-      // An empty heading is an invitation to invent an id.
       const prompt = renderPrompt('searchQuery', {
         query: 'coffee',
         context: {
@@ -541,10 +500,6 @@ describe('prompt registry', () => {
     });
 
     it('names the target language through the shared sentence, never a list', () => {
-      // The one sentence every other user-facing prompt uses. A prompt that
-      // spelled out the languages it can translate into would be a ceiling on
-      // the app's own locales, and the next one added would have to be added
-      // here too.
       const prompt = renderPrompt('translateNote', {
         text: '메모',
         languageInstruction: languageInstruction('ja'),
@@ -554,8 +509,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for a reproduction rather than a retelling', () => {
-      // A note is a list of lines. A model left to its own judgement writes
-      // the gist of it, which reads well and loses the third item.
       const prompt = render('translateNote');
       expect(prompt).toContain('Reproduce every line, in the order it was written');
       expect(prompt).toContain('Never summarise, merge, omit or add a line');
@@ -580,8 +533,6 @@ describe('prompt registry', () => {
     });
 
     it('names the target language through the shared sentence, never a list', () => {
-      // Same reasoning as translateNote: naming the languages the app can
-      // translate into would be a ceiling on its own locales.
       const prompt = renderPrompt('translateReceiptImage', {
         languageInstruction: languageInstruction('ja'),
       }).user;
@@ -590,8 +541,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for a reproduction rather than a retelling', () => {
-      // A receipt is lines in order, the same as a note. A model left to its
-      // own judgement summarises rather than transcribes.
       const prompt = render('translateReceiptImage');
       expect(prompt).toContain('Reproduce every line, in the order it is printed');
       expect(prompt).toContain('Never summarise, merge, omit or add a line');
@@ -632,8 +581,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the direction in the words every receipt prompt shares', () => {
-      // The clarifier is new here too: the list used to say only "credits",
-      // which a receipt's own CREDIT payment line could be mistaken for.
       expect(render('multiImageReceipts')).toContain(`- type: ${RECEIPT_TYPE_WORDS}`);
     });
 
@@ -650,8 +597,6 @@ describe('prompt registry', () => {
     });
 
     it('never asks the model where on the photo an item sat: nothing reads it', () => {
-      // Consolidation groups by receiptId, so a vertical position fed no
-      // decision; asking for it spent output tokens on every row.
       const prompt = render('multiImageReceipts');
       expect(prompt).not.toContain('positionInImage');
     });
@@ -671,9 +616,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the issuing country as a code, never a default', () => {
-      // The country is concluded from what the receipt prints, reported as a
-      // code the reader checks against the runtime's region table — so the
-      // prompt names no country, the same rule CURRENCY_FIELD follows.
       const prompt = render('multiImageReceipts');
       expect(prompt).toContain('"country"');
       expect(prompt).toContain('ISO 3166-1 alpha-2');
@@ -687,10 +629,6 @@ describe('prompt registry', () => {
     });
 
     it('budgets one photo above what a long receipt actually costs', () => {
-      // A live read of the 34-item fixture across two photos cost 5272 output
-      // tokens, and the answer's size follows the receipt rather than the
-      // photo count — so a single photo of that receipt would not have fitted
-      // in the old flat 4000 either.
       expect(renderPrompt('multiImageReceipts', { imageCount: 1 }).maxOutputTokens).toBe(6000);
     });
 
@@ -703,9 +641,6 @@ describe('prompt registry', () => {
     });
 
     it('stops at a ceiling no photo count can push past', () => {
-      // A budget above a model's own output cap is a 400 on the OpenAI and
-      // Claude transports, which would trade a truncated answer for none at
-      // all. Twenty photos must ask for no more than two do.
       for (const imageCount of [2, 4, 20]) {
         expect(renderPrompt('multiImageReceipts', { imageCount }).maxOutputTokens)
           .withContext(`${imageCount} photos`)
@@ -714,8 +649,6 @@ describe('prompt registry', () => {
     });
 
     it('leaves headroom over the one answer size anybody has measured', () => {
-      // The guard on both numbers above: whatever the formula becomes, a
-      // two-photo read must ask for more than the 5272 tokens a real one took.
       expect(renderPrompt('multiImageReceipts', { imageCount: 2 }).maxOutputTokens)
         .toBeGreaterThan(5272);
     });
@@ -737,9 +670,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the issuing country as a code, never a default', () => {
-      // The country is concluded from what the receipt prints, reported as a
-      // code the reader checks against the runtime's region table — so the
-      // prompt names no country, the same rule CURRENCY_FIELD follows.
       const prompt = render('statementTransactions');
       expect(prompt).toContain('"country"');
       expect(prompt).toContain('ISO 3166-1 alpha-2');
@@ -757,7 +687,6 @@ describe('prompt registry', () => {
     it('asks which way the money moved, in the words every receipt prompt shares', () => {
       const prompt = render('receiptSummary');
       expect(prompt).toContain(`- type: ${RECEIPT_TYPE_WORDS}`);
-      // In the skeleton too, ahead of the total it qualifies.
       expect(prompt.indexOf('"type"'))
         .withContext('"type" is missing from the JSON skeleton')
         .toBeGreaterThan(-1);
@@ -765,8 +694,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the total as a positive number whichever way the money moved', () => {
-      // Not a bare "positive number": the old line already said
-      // "(positive number only)", so that would pass without this sentence.
       const prompt = render('receiptSummary');
       expect(prompt).toContain('on a refund, the total given back');
       expect(prompt).toContain(AMOUNT_IS_A_MAGNITUDE);
@@ -780,9 +707,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the issuing country as a code, never a default', () => {
-      // The country is concluded from what the receipt prints, reported as a
-      // code the reader checks against the runtime's region table — so the
-      // prompt names no country, the same rule CURRENCY_FIELD follows.
       const prompt = render('receiptSummary');
       expect(prompt).toContain('"country"');
       expect(prompt).toContain('ISO 3166-1 alpha-2');
@@ -809,8 +733,6 @@ describe('prompt registry', () => {
     it('asks for income on a refund line instead of expense on every line', () => {
       const prompt = render('receiptItems');
       expect(prompt).toContain(`- type: ${RECEIPT_TYPE_WORDS}`);
-      // The field line used to be the bare constant "expense": the example rows
-      // keep that value as their shape, the field description no longer is it.
       expect(prompt).not.toContain('- type: "expense"');
     });
 
@@ -837,9 +759,6 @@ describe('prompt registry', () => {
     });
 
     it('asks for the issuing country as a code, never a default', () => {
-      // The country is concluded from what the receipt prints, reported as a
-      // code the reader checks against the runtime's region table — so the
-      // prompt names no country, the same rule CURRENCY_FIELD follows.
       const prompt = render('receiptItems');
       expect(prompt).toContain('"country"');
       expect(prompt).toContain('ISO 3166-1 alpha-2');

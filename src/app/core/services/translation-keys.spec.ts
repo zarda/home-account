@@ -80,8 +80,6 @@ describe('translation files', () => {
       const missing = reference.filter(k => !present.has(k));
       const extra = keys.filter(k => !expected.has(k));
 
-      // Joined rather than compared as arrays so a failure names the keys instead of
-      // reporting only a length mismatch.
       expect(missing.join(', ')).toBe('', `missing from ${name}, but defined in ${REFERENCE}`);
       expect(extra.join(', ')).toBe('', `defined in ${name}, but not in ${REFERENCE}`);
     });
@@ -102,10 +100,6 @@ describe('translation files', () => {
     });
   }
 
-  // A plural object's members are exactly its locale's cardinal categories.
-  // en resolves one+other; ja and tc resolve only `other`, so in those files
-  // a pluralized entry is a mistake — the entry stays a plain string and the
-  // path-level parity above is the contract (docs/i18n.md, ADR 0036).
   for (const { name, tree } of LOCALES) {
     it(`shapes every plural entry after ${name}'s cardinal categories`, () => {
       const expected = [...new Intl.PluralRules(INTL_LOCALES[name]).resolvedOptions().pluralCategories]
@@ -119,11 +113,6 @@ describe('translation files', () => {
     });
   }
 
-  // Nothing else can see this. The key-set check above passes when a
-  // placeholder is added to English alone, scripts/check-i18n.mjs only asks
-  // whether a key resolves at all, and interpolate() renders an unknown
-  // placeholder as the literal `{{goals}}` rather than throwing — so the two
-  // locales nobody on the team reads quietly ship braces to their users.
   for (const { name, tree } of LOCALES.filter(l => l.name !== REFERENCE)) {
     it(`fills the same placeholders in ${name} as in ${REFERENCE}`, () => {
       const drift = reference
@@ -132,9 +121,6 @@ describe('translation files', () => {
           const wanted = placeholders(leafValue(en, key));
           const got = placeholders(leafValue(tree, key));
           const missing = [...wanted].filter(p => !got.has(p) && !optional.includes(p));
-          // No carve-out in this direction: a call site builds its params from
-          // the English string, so a slot only a translation has can never be
-          // filled and renders with its braces showing.
           /**
            * The slots a translation has and English lacks, with no carve-out:
            * a call site builds its params from the English string, so such a
@@ -151,12 +137,6 @@ describe('translation files', () => {
     });
   }
 
-  // An allow-list entry says English has a slot a translation may leave out.
-  // Once English drops the slot too, the entry excuses nothing, and it would
-  // go on excusing the next string someone words the same way — so a stale
-  // one fails here instead of lingering (ADR 0145). It passes while every
-  // entry is current, as they all are today, and fails only once a slot goes
-  // stale: it guards the next English edit, not this one.
   it('lists only optional slots that English interpolates', () => {
     const stale = Object.entries(OPTIONAL_PLACEHOLDERS).flatMap(([key, slots]) => {
       const wanted = placeholders(leafValue(en, key));
@@ -166,13 +146,6 @@ describe('translation files', () => {
     expect(stale.join(', ')).toBe('', `optional placeholders ${REFERENCE} no longer has`);
   });
 
-  // A key's quotation marks round {{description}} quote whatever its caller
-  // hands the slot, and most callers hand the catalog's words for an
-  // untitled item when the description is blank, which in quotes read as
-  // its name. Such a key holds no marks of its own: its caller hands the
-  // description already quoted (common.quotedName) and the stand-in bare.
-  // Only a sentence whose caller never hands it a stand-in quotes the slot
-  // itself (ADR 0145).
   for (const { name, tree } of LOCALES) {
     it(`quotes a description in ${name} only where its caller never hands it a stand-in`, () => {
       const strays = keysByLocale
@@ -183,8 +156,6 @@ describe('translation files', () => {
     });
   }
 
-  // An entry whose key no catalog quotes any more excuses nothing, and it
-  // would go on excusing the next key someone words the same way.
   it('lists only keys some catalog still quotes a description in', () => {
     const stale = Object.keys(QUOTES_A_REAL_DESCRIPTION).filter(
       key => !LOCALES.some(({ tree }) => quotesDescription(leafValue(tree, key)))
@@ -225,8 +196,6 @@ function quotesDescription(value: unknown): boolean {
  * excuses nothing, and would go on excusing the next string worded the same way.
  */
 const OPTIONAL_PLACEHOLDERS: Record<string, string[]> = {
-  // The English ordinal suffix. Japanese and Chinese write the day as 15日 /
-  // 15 號, where an appended "th" would simply be wrong.
   'settings.everyMonthOn': ['suffix'],
   'settings.everyNMonthsOn': ['suffix'],
 };

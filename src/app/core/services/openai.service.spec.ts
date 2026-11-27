@@ -76,7 +76,6 @@ describe('OpenAIService', () => {
    * initialize() path never reaches the real package or the network.
    */
   function stubSdk(): jasmine.Spy {
-    // Lightweight stand-in; the default constructor accepts the options object.
     class FakeOpenAI {}
     return spyOn(
       service as unknown as { loadSdk: () => Promise<unknown> },
@@ -102,20 +101,14 @@ describe('OpenAIService', () => {
     ]);
 
     mockCategoryService.categories.and.returnValue(categories);
-    // The real method over the double's live list: a case that reassigns
-    // `categories` mid-way moves both.
     mockCategoryService.categoriesOrDefaults.and.callFake(() => {
       const list = mockCategoryService.categories();
       return list.length ? list : defaultCategories();
     });
-    // Identity conversion keeps arithmetic in summaries easy to assert.
     mockCurrencyService.convert.and.callFake((amount: number) => amount);
-    // Snapshot-or-identity, matching the fixtures below, which never diverge
-    // amountInBaseCurrency from amount.
     mockCurrencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
     );
-    // Translation echoes the key so prompt assertions stay readable.
     mockTranslationService.t.and.callFake((key: string) => key);
     mockTranslationService.currentLocale.and.returnValue('en');
 
@@ -147,14 +140,12 @@ describe('OpenAIService', () => {
   describe('reinitialize / initialize', () => {
     it('stays unavailable, and does not warn, when called with no key: that branch returns before initialize()', async () => {
       const warnSpy = spyOn(console, 'warn');
-      // Force a stale client so we can prove the empty-key path clears it.
       setClient(makeFakeClient());
 
       await service.reinitialize();
 
       expect(service.isAvailable()).toBeFalse();
       expect(service.isAvailableSignal()).toBeFalse();
-      // No-key branch of reinitialize short-circuits before initialize().
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
@@ -168,8 +159,6 @@ describe('OpenAIService', () => {
     });
 
     it('constructs a client for a real key and becomes available', async () => {
-      // Exercises the real on-demand import seam (offline: the SDK only
-      // performs network I/O when a request method is invoked).
       await service.reinitialize('sk-test-key');
 
       expect(service.isAvailable()).toBeTrue();
@@ -186,13 +175,11 @@ describe('OpenAIService', () => {
       const secondClient = (service as unknown as { client: unknown }).client;
 
       expect(secondClient).toBe(firstClient);
-      // Second call short-circuits, so the SDK loads only once.
       expect(loadSpy).toHaveBeenCalledTimes(1);
     });
 
     it('reports the failure path when SDK construction throws', async () => {
       const errorSpy = spyOn(console, 'error');
-      // Stub the dynamic import so construction blows up deterministically.
       const importSpy = spyOn(
         service as unknown as { loadSdk: () => Promise<unknown> },
         'loadSdk'
@@ -206,9 +193,6 @@ describe('OpenAIService', () => {
     });
   });
 
-  // A sign-out, or a newer key, can arrive while an earlier key is still
-  // waiting on the SDK import. Whatever the import brings back belongs to the
-  // latest call, not to the one that started it.
   describe('an arm superseded while its SDK loads', () => {
     /** Records the key each client was built with. */
     class FakeOpenAI {
@@ -245,7 +229,6 @@ describe('OpenAIService', () => {
       expect(internals().client).toBeNull();
       expect(errorSpy).not.toHaveBeenCalled();
 
-      // The positive proof: the same import, asked for again, does arm.
       await service.reinitialize('sk-a');
       expect(internals().client?.apiKey).toBe('sk-a');
     });
@@ -362,21 +345,16 @@ describe('OpenAIService', () => {
       expect(result.merchant).toBe('Cafe');
       expect(result.amount).toBe(12.5);
       expect(result.currency).toBe('EUR');
-      // Built from local parts. Comparing against `new Date('2024-02-03')` ran
-      // the parse under test on both sides of the assertion, so it held in
-      // every zone while the receipt filed into the wrong month.
       expect(result.date).toEqual(new Date(2024, 1, 3));
       expect(result.suggestedCategory).toBe('food');
       expect(result.confidence).toBe(0.85);
       expect(service.isProcessing()).toBeFalse();
-      // A data: URL should be forwarded untouched.
       const sentImage = fake.responses.create.calls.mostRecent().args[0].input[0].content[1];
       expect(sentImage.image_url).toBe('data:image/png;base64,abc');
     });
 
     it('prefixes a bare base64 string with a jpeg data URL and uses defaults', async () => {
       const fake = makeFakeClient();
-      // Only suggestedCategory is supplied; every other field falls back.
       fake.responses.create.and.resolveTo(responseWith('{"suggestedCategory":"Other"}'));
       setClient(fake);
 
@@ -384,8 +362,6 @@ describe('OpenAIService', () => {
 
       expect(result.merchant).toBe('Unknown');
       expect(result.amount).toBe(0);
-      // Not defaulted here on purpose: an unreadable currency comes back
-      // empty so the caller can substitute the account's base currency.
       expect(result.currency).toBe('');
       expect(result.date instanceof Date).toBeTrue();
       expect(result.items).toEqual([]);
@@ -399,9 +375,6 @@ describe('OpenAIService', () => {
       fake.responses.create.and.resolveTo(responseWith('{"suggestedCategory":"Other"}'));
       setClient(fake);
 
-      // A shared photo can arrive typed application/octet-stream; forwarded
-      // verbatim the API rejects it as a non-image, so the payload is
-      // re-declared as the image it is.
       await service.parseReceipt('data:application/octet-stream;base64,abc');
 
       const sentImage = fake.responses.create.calls.mostRecent().args[0].input[0].content[1];
@@ -410,7 +383,6 @@ describe('OpenAIService', () => {
 
     it('handles an empty model response by treating it as empty json', async () => {
       const fake = makeFakeClient();
-      // output_text falsy -> '' -> extractJson returns '' -> JSON.parse throws.
       fake.responses.create.and.resolveTo({ output_text: '' });
       setClient(fake);
 
@@ -720,7 +692,6 @@ describe('OpenAIService', () => {
       expect(prompt).toContain('Previous period comparison');
       expect(prompt).toContain('Active budgets status');
       expect(prompt).toContain('Notable activity');
-      // food budget 100 spent / 80 -> exceeded marker; transport budget 0 -> guarded
       expect(prompt).toContain('EXCEEDED');
       expect(prompt).toContain('Ground your insights');
     });
@@ -735,7 +706,6 @@ describe('OpenAIService', () => {
         expense: 0,
       });
 
-      // income 0 & expense 0 -> historical section omitted entirely.
       const prompt = fake.responses.create.calls.mostRecent().args[0].input as string;
       expect(prompt).not.toContain('Previous period comparison');
     });
@@ -745,7 +715,6 @@ describe('OpenAIService', () => {
       fake.responses.create.and.resolveTo(responseWith('summary'));
       setClient(fake);
 
-      // expense > 0 keeps the section; income 0 forces the N/A branch.
       await service.generateSpendingSummary(expenseTxns, 'June', 'USD', {
         income: 0,
         expense: 100,
@@ -821,9 +790,6 @@ describe('OpenAIService', () => {
       const zero = { ...summary, income: 0 } as MonthlyTotal;
       const result = await service.getFinancialAdvice(zero, 'USD');
       expect(result).toBe('advice');
-      // A zero savings rate selects the low-rate guidance. The prompt's own
-      // wording is asserted in prompt-registry.spec.ts; what matters here is
-      // that the computed rate reaches the registry and picks the right branch.
       const prompt = fake.responses.create.calls.mostRecent().args[0].input as string;
       expect(prompt).toContain('Address the low savings rate');
     });
@@ -882,13 +848,6 @@ describe('OpenAIService', () => {
       expect(result.length).toBe(1);
       expect(result[0].amount).toBe(45.99);
       expect(result[0].description).toBe('AMAZON');
-      // The category a row names is resolved against the catalog, and 'shop'
-      // matches nothing in it. It used to be passed through as written (a
-      // category id that does not exist), then coerced to other_expense — a
-      // real id that made an unrecognized answer indistinguishable from a
-      // deliberate "Other" and let it wear the extraction-named grade. An
-      // unmatched name now arrives as undefined, and the import mapper does
-      // the defaulting at the review grade. (ADR 0046)
       expect(result[0].category).toBeUndefined();
     });
 
@@ -907,8 +866,6 @@ describe('OpenAIService', () => {
     });
 
     it('rethrows on failure and records lastError', async () => {
-      // An empty array here used to render as "no transactions found" and
-      // defeat provider fallback; the failure must propagate.
       const errorSpy = spyOn(console, 'error');
       const fake = makeFakeClient();
       fake.responses.create.and.rejectWith(new Error('vision fail'));
@@ -993,18 +950,13 @@ describe('OpenAIService', () => {
 
       expect(result[0].amount).toBe(10);
       expect(result[0].imageIndex).toBe(1);
-      // Merged is the app's own verdict, reached later in consolidation —
-      // never a claim the model gets to make about its own extraction.
       expect(result[0].wasMerged).toBeFalse();
-      // The receipt-detail fields must survive normalisation so line items
-      // can be consolidated and recorded in the transaction note
       expect(result[0].receiptId).toBe(2);
       expect(result[0].merchant).toBe('Store');
       expect(result[0].category).toBe('food');
       expect(result[0].details).toBe('×2');
       expect(result[0].receiptDetails).toBe('Item ×2 — 10.00\nTotal 10.00');
       expect(result[0].receiptTotal).toBe(11.87);
-      // Two images appended after the prompt text block.
       const content = fake.responses.create.calls.mostRecent().args[0].input[0].content;
       expect(content.length).toBe(3);
       expect(content[1].image_url).toBe('data:image/png;base64,a');
@@ -1113,12 +1065,6 @@ describe('OpenAIService', () => {
     });
   });
 
-  // #468. The Responses API names why it stopped early in incomplete_details,
-  // and output_text is the text of whatever message items arrived, so an
-  // answer cut short can still parse. Only the token ceiling marks it cut
-  // short; the other reason the SDK types, content_filter, leaves the answer
-  // that arrived to be read. Pinned through both translation methods because
-  // they are the only operations on this transport that read that flag.
   describe('incomplete answers', () => {
     const ANSWER = JSON.stringify({ translation: 'Rice ball 150', sourceLanguage: 'Japanese' });
 
@@ -1164,9 +1110,6 @@ describe('OpenAIService', () => {
         });
 
         it('refuses an empty answer cut off at the token ceiling as incomplete, not unparseable', async () => {
-          // The message is the error's identity: without the flag the empty
-          // text reaches JSON.parse, and the SyntaxError it throws carries a
-          // message of its own.
           fake.responses.create.and.resolveTo(incomplete('', 'max_output_tokens'));
 
           await expectAsync(translate()).toBeRejectedWithError(AI_ANSWER_INCOMPLETE);
@@ -1175,13 +1118,6 @@ describe('OpenAIService', () => {
     }
 
     it('flags a reasoning-only answer the real SDK reads off the wire', async () => {
-      // The cases above hand the transport a result the spec wrote. This one
-      // runs the vendor's own client over a canned wire answer, so output_text
-      // is what the SDK derives from the output items: a reasoning item and
-      // no message, which is what arrives when the budget runs out before the
-      // answer starts. The fetch goes in through the SDK's own option and
-      // nothing leaves the browser; stubbing the global would not reach it,
-      // because the SDK captured that one when it loaded.
       const raw = {
         id: 'resp_1',
         object: 'response',
@@ -1248,16 +1184,11 @@ describe('OpenAIService', () => {
       );
       setClient(fake);
 
-      // "Rest" is a substring of the "Restaurants" category name.
       const result = await service.parseReceipt('img');
       expect(result.suggestedCategory).toBe('food');
     });
 
     it('maps a category via the keyword fallback table', async () => {
-      // The catalog has to carry the id the keyword names — the table is a
-      // compiled-in guess, and an account need not have every default it
-      // mentions. "grocery run" matches none of these by name, so the
-      // keyword rung is still what resolves it.
       mockCategoryService.categories.and.returnValue([
         createCategory({ id: 'misc', name: 'Totally Unrelated', isActive: true }),
         createCategory({ id: 'food_groceries', name: 'Provisions', isActive: true }),

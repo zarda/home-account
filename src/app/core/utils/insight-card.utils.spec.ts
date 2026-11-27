@@ -64,9 +64,6 @@ describe('insight-card.utils', () => {
   }
 
   describe('i18n key coverage', () => {
-    // check-i18n.mjs skips dynamic pipes, and these keys are consumed through
-    // `card.titleKey | translate`, so this is the only guard against a typo. A
-    // missing key renders as its own text — there is no English fallback.
     const locales: [string, Record<string, unknown>][] = [
       ['en', en as Record<string, unknown>],
       ['ja', ja as Record<string, unknown>],
@@ -83,8 +80,6 @@ describe('insight-card.utils', () => {
         const missing = INSIGHT_CARD_KEYS.filter(key => {
           const value = leafAt(dictionary, key);
           if (value !== null && typeof value === 'object') {
-            // A pluralized entry (insights.recurringPortfolioBody in en):
-            // every member must be a non-empty string.
             const members = Object.values(value as Record<string, unknown>);
             return members.length === 0
               || members.some(member => typeof member !== 'string' || member.length === 0);
@@ -114,7 +109,6 @@ describe('insight-card.utils', () => {
             expect(value).not.toMatch(/[$¥€£]/);
           }
         }
-        // Categories travel as ids in their own field.
         expect(Object.keys(card.params)).not.toContain('category');
       }
     });
@@ -230,9 +224,6 @@ describe('insight-card.utils', () => {
   });
 
   describe('recurring "new" gating', () => {
-    // Two subscriptions at constant prices for the whole window — richHistory
-    // is unsuitable here because its groceries amounts grow monthly and card
-    // themselves via the price-increase path.
     function steadyPortfolio(netflixFrom = 0, netflixPrice = () => 15.99): Transaction[] {
       const transactions: Transaction[] = [];
       for (let month = netflixFrom; month < 6; month += 1) {
@@ -248,9 +239,6 @@ describe('insight-card.utils', () => {
       return transactions;
     }
 
-    // Weekly sessions from `start` to the window end: enough occurrences to
-    // register as a recurring group whose firstSeen is inside the recency
-    // cutoff (two months before the window end).
     /**
      * Weekly gym sessions from `start` to the window's end: enough to
      * register as a recurring group, and a new one when `start` falls inside
@@ -292,9 +280,6 @@ describe('insight-card.utils', () => {
   });
 
   describe('from-zero trends', () => {
-    // Spending that starts mid-window: the first-half mean is 0, so the
-    // change ratio is undefined — a card asserting a direction with a
-    // percentage of exactly 0 would be wrong on both counts.
     function startedMidWindow(): Transaction[] {
       const transactions: Transaction[] = [];
       for (let month = 3; month < 6; month += 1) {
@@ -383,7 +368,6 @@ describe('insight-card.utils', () => {
       });
       const cards = buildInsightCards(facts as InsightFacts);
       expect(cards.length).toBeGreaterThan(0);
-      // Inline drill-downs degrade to none rather than to an empty list.
       expect(cards.every(c => c.drillDown.mode !== 'inline')).toBeTrue();
     });
   });

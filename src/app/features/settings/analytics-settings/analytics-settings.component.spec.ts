@@ -84,7 +84,6 @@ describe('AnalyticsSettingsComponent', () => {
 
   describe('free tier', () => {
     it('should show collection as on', () => {
-      // Included in the free plan, so there is nothing to opt in to.
       expect(component.enabled()).toBeTrue();
     });
 
@@ -93,15 +92,12 @@ describe('AnalyticsSettingsComponent', () => {
     });
 
     it('should show as on even with a stored opt-out', () => {
-      // A false left behind by a lapsed premium account.
       currentUser.set(userWith({ enableUsageAnalytics: false }));
 
       expect(component.enabled()).toBeTrue();
     });
 
     it('should refuse to write a preference it is not entitled to change', async () => {
-      // The template disables the toggle, but a disabled control is a UI
-      // affordance rather than a guarantee — the handler is public.
       await component.onEnabledChange(false);
 
       expect(mockAuthService.updateUserPreferences).not.toHaveBeenCalled();
@@ -131,9 +127,6 @@ describe('AnalyticsSettingsComponent', () => {
     it('should save the opt-in without touching other preferences', async () => {
       await component.onEnabledChange(true);
 
-      // Only the consent key: updateUserPreferences writes per-field now, so
-      // sending the rest of the map would re-send stale copies of keys
-      // another device may have changed.
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledWith({
         enableUsageAnalytics: true,
       });
@@ -158,9 +151,6 @@ describe('AnalyticsSettingsComponent', () => {
 
       await component.onEnabledChange(true);
 
-      // The displayed state comes from the same signal AnalyticsService acts on,
-      // so the two cannot disagree — including when the change arrives from
-      // another device.
       expect(component.enabled()).toBeTrue();
     });
 
@@ -170,23 +160,10 @@ describe('AnalyticsSettingsComponent', () => {
       await component.onEnabledChange(true);
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
-      // Nothing was persisted, so the toggle must not claim otherwise.
       expect(component.enabled()).toBeFalse();
     });
   });
 
-  /**
-   * Material hands a toggle's aria-labelledby to its role="switch" button in
-   * place of its own label, which holds the words shown beside the switch.
-   * Pointed at the section's label, the switch was named by the section and
-   * not by what it shows, so a voice user saying those words reached nothing
-   * (WCAG 2.5.3). The section names the group the switch stands in instead.
-   * Read with the real words, in a component of its own: the ids are the
-   * template's own, so the echo-worded one goes first. On the free plan the
-   * switch is held on, and the note saying why is its description; that
-   * description was written on the toggle's host, which is no control, and
-   * never reached the switch.
-   */
   describe("the switch's name (real template)", () => {
     function renderIn(l: 'en' | 'ja' | 'tc'): HTMLElement {
       fixture.destroy();

@@ -187,9 +187,6 @@ describe('BudgetProgressComponent', () => {
     });
 
     it('agrees with the budget-alert utilization for the same budget', () => {
-      // The snackbar alerts compute percentUsed = spent / amount * 100 from
-      // the same persisted field (BudgetService.budgetAlerts) — the card must
-      // report the identical number, whatever period the dashboard shows.
       const budget = createMockBudget({ amount: 300, spent: 350.49 });
       const alertPercentUsed = (budget.spent / budget.amount) * 100;
       expect(component.getPercentage(budget)).toBe(alertPercentUsed);
@@ -251,10 +248,6 @@ describe('BudgetProgressComponent', () => {
     });
   });
 
-  // Each severity at a spend that reaches it under the budget's 80%
-  // threshold, and the token its percentage and its bar both read in.
-  // Critical shares the warning colour: there is no orange token, and the
-  // alert text names the severity.
   const SEVERITIES = [
     { name: 'within budget', spent: 50, token: '--color-success-text' },
     { name: 'warning', spent: 85, token: '--color-warning-text' },
@@ -335,8 +328,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // A category's glyph is drawn on the budget row, so it is corrected for
-    // --surface-subtle in the theme on screen.
     it("draws each category's glyph at AA or better on its budget row's --surface-subtle, in both themes", () => {
       const colours: Record<string, string> = { green: GLYPH_PROBE_COLOURS.light, indigo: GLYPH_PROBE_COLOURS.dark };
       mockCategoryHelperService.getCategoryColor.and.callFake((id: string) => colours[id]);
@@ -361,9 +352,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // The track is Material's own and already follows the theme. An
-    // override has to set --mat-progress-bar-track-color: Material reads no
-    // --mdc-* name.
     it("draws the progress track in Material's own track colour, in both themes", () => {
       const track = fixture.nativeElement.querySelector('.mdc-linear-progress__buffer-bar') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
@@ -376,9 +364,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // Material paints the indicator as the inner bar's top border. It is a
-    // graphic, so its floor is 3:1 (WCAG 1.4.11), against the track it runs
-    // along and the row around it.
     it("draws each severity's bar in the colour its percentage reads in, at 3:1 or better on its track and its row, in both themes", () => {
       const part = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
@@ -410,11 +395,6 @@ describe('BudgetProgressComponent', () => {
     });
   });
 
-  // The dashboard's right-hand rail at 1024 px gives each budget's header row
-  // 160 px, where *Food & Dining* was cut to *Food & Dini…* with nothing to
-  // read the rest by. G3 in docs/ui-overflow.md: nothing truncates. A name
-  // too long for the row wraps, one with no break in it breaks where it must,
-  // and the amounts wrap at their spaces.
   describe('a budget row at the rail width (real template)', () => {
     const HEADER_ROW = 160;
     /** The card's width: the header row, the row's own 10px a side, and the card content's 16px a side. */
@@ -460,9 +440,6 @@ describe('BudgetProgressComponent', () => {
       host = fixture.nativeElement as HTMLElement;
       host.style.display = 'block';
       host.style.width = `${RAIL}px`;
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -517,10 +494,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // A wrapped name is read from its first line, so the glyph and the
-    // percentage sit beside that line rather than floating between two, or
-    // on a line of their own above the name. The name has the row's width
-    // to wrap in, so the period word starts the line below it.
     it("keeps the glyph and the percentage on a wrapped name's first line, and the period word below the name", () => {
       const row = longRow();
       const name = part(row, '.budget-name');
@@ -543,9 +516,6 @@ describe('BudgetProgressComponent', () => {
         .toBeLessThanOrEqual(part(row, '.budget-header').getBoundingClientRect().right);
     });
 
-    // *Subscriptions* fits the row on its own but not beside the period
-    // word. Taking the period word's room split it as *Subscription* / *s*;
-    // the period word moves down instead, and the name keeps its line whole.
     it('keeps a word that fits the row whole on one line, and moves the period word below it', () => {
       setBudgets([createMockBudget({ id: 'subs', name: 'Subscriptions', amount: 600, spent: 0 })]);
       fixture.detectChanges();
@@ -556,8 +526,6 @@ describe('BudgetProgressComponent', () => {
       const period = part(row, '.budget-period');
       expect(header.width).withContext('header row at the rail width').toBeCloseTo(HEADER_ROW, 0);
 
-      // The word is sized for the fallback face: wider than what the period
-      // word leaves it, no wider than what the glyph alone leaves it.
       const gap = parseFloat(getComputedStyle(info).columnGap);
       const word = naturalWidth(name);
       const besideGlyph = info.getBoundingClientRect().width - part(row, '.budget-info mat-icon').getBoundingClientRect().width - gap;
@@ -592,22 +560,14 @@ describe('BudgetProgressComponent', () => {
 
     it('should display title', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Budget Progress') || compiled.textContent?.includes('dashboard.budgetProgress')).toBe(true);
     });
 
-    // The dashboard's h1 heads the page, so the card's title is an h2, as every
-    // other card's is; a budget's name is a line of the card, not a heading.
     it('titles the card one level under the page', () => {
       const outline = headingOutline(fixture.nativeElement);
       expect(outline).toEqual(['h2 dashboard.budgetProgress']);
     });
 
-    // Every other dashboard card sets its title in --text-lg, semibold, on a
-    // line one and a half times its size, in the primary text colour; Budget
-    // Progress's was 16px on a 24px line. Its title is Material's card title,
-    // whose own rule sets the font from the theme's title tokens, so what
-    // shows is read as computed.
     it("sets its title in the look of every other card's title", () => {
       const title = fixture.nativeElement.querySelector('h2') as HTMLElement;
       const style = getComputedStyle(title);
@@ -657,7 +617,6 @@ describe('BudgetProgressComponent', () => {
 
     it('should display manage link', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Manage') || compiled.textContent?.includes('budget.manage')).toBe(true);
     });
 
@@ -746,7 +705,6 @@ describe('BudgetProgressComponent', () => {
     it("should display the budget's own period label next to the name", () => {
       const period = fixture.nativeElement.querySelector('.budget-period') as HTMLElement;
       expect(period).toBeTruthy();
-      // Raw key under Karma (i18n assets not served) or the translated label.
       expect(
         period.textContent?.includes('transactions.monthly') ||
           period.textContent?.includes('Monthly')
@@ -756,11 +714,6 @@ describe('BudgetProgressComponent', () => {
     it("wears the token class instead of the gray-400/gray-500 utility pair", () => {
       const period = fixture.nativeElement.querySelector('.budget-period') as HTMLElement;
       expect(period.classList.contains('budget-period')).toBe(true);
-      // --text-muted resolves differently per theme (and per a11y class) on
-      // document.documentElement, which this spec doesn't control — proving
-      // .budget-period wears the token means resolving the token itself
-      // here, not asserting whichever theme happened to be active when the
-      // suite reached this test.
       expectToken(period, '--text-muted', 'the period label');
     });
 

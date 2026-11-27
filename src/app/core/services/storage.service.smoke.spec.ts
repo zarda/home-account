@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a Storage
-// instance built from root `firebase/storage` is incompatible with the `ref()`
-// StorageService calls via @angular/fire — they must come from the same copy.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -25,17 +21,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for StorageService against the Firebase emulators.
- *
- * Unlike the mocked unit tests, this exercises the real upload → download-URL →
- * delete round-trip through the Firebase SDK, and verifies that storage.rules
- * actually scope receipts to the owning user.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage`.)
- */
 describe('StorageService (emulator smoke test)', () => {
   const STORAGE_HOST = '127.0.0.1';
   const STORAGE_PORT = 9199;
@@ -47,11 +32,9 @@ describe('StorageService (emulator smoke test)', () => {
   let service: StorageService;
   let uid: string;
 
-  // Minimal JPEG-typed payload; the emulator checks contentType/size, not pixels.
   const imageFile = () =>
     new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'receipt.jpg', { type: 'image/jpeg' });
 
-  // Payload whose bytes identify it, so slot↔object assertions compare content.
   const markedFile = (marker: number) =>
     new File([new Uint8Array([0xff, 0xd8, marker, 0xd9])], `receipt-${marker}.jpg`, {
       type: 'image/jpeg'
@@ -130,7 +113,6 @@ describe('StorageService (emulator smoke test)', () => {
     await service.uploadReceipt(uid, 'smoke-delete', imageFile());
 
     await expectAsync(service.deleteReceipt(uid, 'smoke-delete')).toBeResolved();
-    // Object is gone now — deleteReceipt swallows object-not-found.
     await expectAsync(service.deleteReceipt(uid, 'smoke-delete')).toBeResolved();
   });
 
@@ -150,7 +132,6 @@ describe('StorageService (emulator smoke test)', () => {
 
     expect(new Set(urls).size).toBe(3);
 
-    // Content proves the slot→object mapping instead of assuming it.
     expect(await markerOf(await service.downloadReceipt(uid, id, 0))).toBe(0x10);
     expect(await markerOf(await service.downloadReceipt(uid, id, 1))).toBe(0x11);
     expect(await markerOf(await service.downloadReceipt(uid, id, 2))).toBe(0x12);
@@ -158,8 +139,6 @@ describe('StorageService (emulator smoke test)', () => {
 
   it('keeps slot 0 at the unsuffixed legacy key', async () => {
     const id = 'smoke-legacy-slot';
-    // The pre-slot call signature: what every object in production was
-    // uploaded with. Slot 0 must resolve to the same object.
     await service.uploadReceipt(uid, id, markedFile(0x21));
 
     expect(await markerOf(await service.downloadReceipt(uid, id))).toBe(0x21);
@@ -181,7 +160,6 @@ describe('StorageService (emulator smoke test)', () => {
 
   it('deleteReceiptSlots tolerates gaps', async () => {
     const id = 'smoke-slot-sweep';
-    // Slot 1 deliberately missing — the shape a middle removal leaves behind.
     await service.uploadReceipt(uid, id, markedFile(0x40), 0);
     await service.uploadReceipt(uid, id, markedFile(0x42), 2);
 
@@ -192,10 +170,6 @@ describe('StorageService (emulator smoke test)', () => {
   });
 
   it('uploads a photo that was too large, having made it fit', async () => {
-    // The bug this covers (#334): a phone photo is 2-5 MB, the ceiling is 2,
-    // and nothing used to close that gap — so the upload failed and the
-    // import lost the whole transaction. What lands must be under the real
-    // rule, which is enforced by the emulator here and not by the client.
     const photo = await oversizedPhoto();
     expect(photo.size).toBeGreaterThan(MAX_RECEIPT_BYTES);
 
@@ -207,14 +181,10 @@ describe('StorageService (emulator smoke test)', () => {
   });
 
   it('storage.rules cover suffixed slot names too', async () => {
-    // Owner check reaches a suffixed object name.
     await expectAsync(
       service.uploadReceipt('a-different-user', 'smoke-denied', imageFile(), 3)
     ).toBeRejected();
 
-    // Size limit reaches a suffixed name: bypass the client-side guard and
-    // upload raw bytes, proving `{fileName}` matched `_1` server-side rather
-    // than falling through to the deny-all rule.
     const oversized = new Uint8Array(MAX_RECEIPT_BYTES + 1);
     const suffixedRef = ref(storage, `users/${uid}/receipts/smoke-oversized_1`);
     await expectAsync(
@@ -223,17 +193,6 @@ describe('StorageService (emulator smoke test)', () => {
   });
 
   describe('metadata updates', () => {
-    // The only door to storage.rules' `allow update` branch a test can open.
-    // The storage emulator routes every upload through `create` — an existing
-    // object at the path included — and leaves `update` to metadata writes
-    // alone, so no upload here reaches the branch production takes for every
-    // overwrite. These two cases stand in for it: that it exists at all, and
-    // that it is still scoped to the owner.
-    //
-    // The denial half needs a second account rather than a second path. The
-    // rule is only reached with a full `resource` when the object exists, so a
-    // write aimed at a stranger's empty path would be denied for the object
-    // being absent and would prove nothing about the owner check.
     let strangerApp: FirebaseApp;
     let strangerStorage: FirebaseStorage;
 
@@ -284,25 +243,6 @@ describe('StorageService (emulator smoke test)', () => {
   });
 });
 
-/**
- * Enforcement tests for the receipt-image quota in storage.rules (#137).
- *
- * The quota used to live in the client alone, which fails open: a raw SDK
- * client ignored the tier limit entirely. The rule reads the count the
- * storage triggers maintain at users/{uid}/quota/receiptImages, so only the
- * emulator — with firestore and storage running together, cross-service reads
- * live — can show that it holds.
- *
- * A suite of its own with its own app and its own anonymous account: these
- * cases put the account at its limit, and the suite above uploads freely as
- * the account it signs in as. Specs run in random order, so sharing a uid
- * would let one suite's quota state decide the other's outcomes.
- *
- * The triggers are not running here (the functions emulator is not part of
- * the smoke run), so the quota document is seeded out of band through the
- * emulator's owner credential — which is also the only way to write it, the
- * rules denying every client write by design.
- */
 describe('storage.rules receipt quota (emulator smoke test)', () => {
   const STORAGE_HOST = '127.0.0.1';
   const STORAGE_PORT = 9199;
@@ -380,10 +320,6 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
   });
 
   it('allows an upload while the quota document does not exist yet', async () => {
-    // The triggers create the document on the first object event, so every
-    // account has a window with no document at all — and an account whose
-    // objects were all deleted goes back to having none. Denying here would
-    // lock every new user out of their first receipt.
     await deleteDocumentAsOwner(quotaPath());
 
     await expectAsync(upload('quota-bootstrap')).toBeResolved();
@@ -396,25 +332,18 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
   });
 
   it('denies a new upload at the limit', async () => {
-    // The case the client-side check could not make: this rejection comes
-    // from the rule, with no app code in the path at all.
     await seedQuota(200, 200);
 
     await expectDeniedByRules(upload('quota-at-limit'));
   });
 
   it('denies a new upload past the limit', async () => {
-    // A count above the limit is reachable: the limit can be lowered, and a
-    // recount can land after several objects arrived.
     await seedQuota(250, 200);
 
     await expectDeniedByRules(upload('quota-over-limit'));
   });
 
   it('still allows overwriting an existing object at the limit', async () => {
-    // Replacing a receipt does not grow the count, so it must not consult
-    // the quota — otherwise an account at its limit could never re-shoot a
-    // blurred photo.
     await seedQuota(3, 200);
     await upload('quota-overwrite');
 
@@ -424,8 +353,6 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
   });
 
   it('still allows deleting an object at the limit', async () => {
-    // Deleting is how an account gets back under its limit; a rule that
-    // blocked it would make the limit a trap with no way out.
     await seedQuota(3, 200);
     await upload('quota-delete');
 
@@ -437,18 +364,12 @@ describe('storage.rules receipt quota (emulator smoke test)', () => {
   });
 
   it('treats limit 0 as unlimited', async () => {
-    // The premium tier's sentinel, stored verbatim because neither JSON nor
-    // a rules expression carries an infinity. Read as a number it would deny
-    // every upload the paying accounts make.
     await seedQuota(9999, 0);
 
     await expectAsync(upload('quota-unlimited')).toBeResolved();
   });
 
   it('follows the document as it changes, with nothing cached', async () => {
-    // The rule reads the count per request. If anything memoised it, an
-    // account would stay blocked after deleting receipts until some opaque
-    // window expired.
     await seedQuota(200, 200);
     await expectDeniedByRules(upload('quota-rewritten'));
 

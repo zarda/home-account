@@ -12,19 +12,6 @@ import { environment } from '../../../environments/environment';
 import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, acceptsSampling } from '../config/ai-models';
 import { defaultCategories } from '../utils/category-merge.utils';
 
-/**
- * The three providers must send the *same* prompt for the same task.
- *
- * Each service used to carry its own copy of every prompt, and they had already
- * drifted: only Gemini asked receipts for `receiptCount`, only Gemini gave the
- * narrative a language instruction, and the spending summary opened with
- * different sentences depending on which provider was configured. Nothing
- * failed, because nothing compared them.
- *
- * This suite is that comparison. It captures the text each SDK actually
- * receives and asserts it equals the registry's rendering — allowing only for
- * Gemini's JSON-only preamble, which is a documented adapter concern.
- */
 describe('provider prompt parity', () => {
   let gemini: GeminiService;
   let openai: OpenAIService;
@@ -39,8 +26,6 @@ describe('provider prompt parity', () => {
     createCategory({ id: 'transport', name: 'Transport', type: 'expense', isActive: true }),
   ];
 
-  // The gitignored local environment may carry a real key, which the Gemini
-  // constructor would otherwise pick up.
   const env = environment as { geminiApiKey?: string };
   let savedKey: string | undefined;
   let hadKey = false;
@@ -63,8 +48,6 @@ describe('provider prompt parity', () => {
       'categoriesOrDefaults',
     ]);
     categoryService.categories.and.returnValue(categories);
-    // The real method over the double's live list: a case that reassigns
-    // `categories` mid-way moves both.
     categoryService.categoriesOrDefaults.and.callFake(() => {
       const list = categoryService.categories();
       return list.length ? list : defaultCategories();
@@ -137,9 +120,6 @@ describe('provider prompt parity', () => {
     return content.find((c: { type: string }) => c.type === 'text').text as string;
   }
 
-  // The request body itself, for asserting envelope fields rather than text.
-  // Nothing else in src/ looks at these, which is how a declared generation
-  // setting went missing on two of the three transports without a test noticing.
   const geminiEnvelope = (): Record<string, unknown> =>
     geminiTextModel.generateContent.calls.mostRecent().args[0].generationConfig;
   const openaiEnvelope = (): Record<string, unknown> =>
@@ -203,7 +183,6 @@ describe('provider prompt parity', () => {
     });
 
     it('gives every provider the closing instruction that suppresses preamble', () => {
-      // Claude's copy was missing this line entirely.
       for (const prompt of [geminiPrompt(), openaiPrompt(), claudePrompt()]) {
         expect(prompt).toContain('OUTPUT: Only the advice sentences themselves');
       }
@@ -231,8 +210,6 @@ describe('provider prompt parity', () => {
     });
 
     it('gives every provider the language instruction', () => {
-      // Only Gemini's copy had it, so OpenAI and Claude answered in English
-      // whatever locale the app was in.
       for (const prompt of [geminiPrompt(), openaiPrompt(), claudePrompt()]) {
         expect(prompt).toContain('Respond in English.');
       }
@@ -265,9 +242,6 @@ describe('provider prompt parity', () => {
     });
 
     it('gives every provider the language instruction', () => {
-      // The sentence is the whole target-language mechanism here: a provider
-      // that dropped it would answer in the note's own language and the lens
-      // would show the note back unchanged.
       for (const prompt of [geminiPrompt(), openaiPrompt(), claudePrompt()]) {
         expect(prompt).toContain('Respond in English.');
       }
@@ -300,8 +274,6 @@ describe('provider prompt parity', () => {
     });
 
     it('lets the failure through so callers fall back to keyword search', async () => {
-      // Search degrades to keyword matching by catching this. An adapter that
-      // swallowed it would leave the user with no results and no error.
       const boom = new Error('model unavailable');
       geminiTextModel.generateContent.and.rejectWith(boom);
       openaiClient.responses.create.and.rejectWith(boom);
@@ -328,8 +300,6 @@ describe('provider prompt parity', () => {
     });
 
     it('sends byte-identical text from all three providers', async () => {
-      // Gemini had no statement extractor at all before this — a statement
-      // went through the single-receipt summary and came back as one row.
       await gemini.extractStatementTransactions('img');
       await openai.extractStatementTransactions('img');
       await claude.extractStatementTransactions('img');
@@ -350,8 +320,6 @@ describe('provider prompt parity', () => {
     });
 
     it('returns a single row for a single-transaction image on every provider', async () => {
-      // Providers disagree about how they treat one image elsewhere, so the
-      // ordinary-receipt case is asserted per provider rather than assumed.
       const oneRow = JSON.stringify([
         { date: '2024-01-15', description: 'CAFE', amount: 4.5, type: 'expense', currency: 'USD' },
       ]);
@@ -369,7 +337,6 @@ describe('provider prompt parity', () => {
 
   describe('capabilities', () => {
     it('reports OpenAI and Claude as vision-capable', () => {
-      // Every model in both catalogs is multimodal.
       expect(openai.capabilities).toEqual({ vision: true });
       expect(claude.capabilities).toEqual({ vision: true });
     });
@@ -379,8 +346,6 @@ describe('provider prompt parity', () => {
     });
 
     it('reports Gemini as text-only when the vision model is absent', () => {
-      // Gemini is the only provider that can be available for text while unable
-      // to see an image; every vision method used to fail at the point of use.
       (gemini as unknown as { visionModel: unknown }).visionModel = null;
       expect(gemini.capabilities).toEqual({ vision: false });
     });
@@ -407,8 +372,6 @@ describe('provider prompt parity', () => {
     });
   });
 
-  // #263. The registry declares a temperature for every prompt, but a seam can
-  // only carry what the transport accepts, and the three differ.
   describe('the declared temperature', () => {
     const rows = [{ description: 'X', amount: 1, date: new Date('2026-07-01') }];
 
@@ -443,10 +406,6 @@ describe('provider prompt parity', () => {
     });
 
     it('is omitted for every Claude model not proven to accept it', async () => {
-      // Sending one to a model released after Claude Opus 4.6 would be a 400,
-      // not a sharper answer. The ids come from the catalog rather than a list
-      // written here, so a model added later is held to the same answer until
-      // it is flagged, and the default is among them.
       const rejecting = CLAUDE_MODELS.filter(model => !acceptsSampling(model.id));
       expect(rejecting.map(model => model.id))
         .withContext('read from the catalog, so a model added later is held to this until it is flagged, and the default is among them')
@@ -457,8 +416,6 @@ describe('provider prompt parity', () => {
         claude.setModel(id);
         await categorizeEverywhere();
 
-        // The positive proof first: a request went out for this very id, so
-        // the absence below is read off its envelope and not a stale one.
         expect(claudeEnvelope()['model']).withContext(id).toBe(id);
         expect('temperature' in claudeEnvelope()).withContext(id).toBeFalse();
       }
@@ -470,9 +427,6 @@ describe('provider prompt parity', () => {
     });
 
     it('carries a declared zero, which a truthiness check would drop', async () => {
-      // translateNote is the first prompt to declare 0. `temperature:
-      // rendered.temperature ?? ...` or an `if (rendered.temperature)` reads
-      // as working code and would silently send the transport's default.
       const declaredZero = renderPrompt('translateNote', {
         text: 'おにぎり 150',
         languageInstruction: languageInstruction('en'),
@@ -518,8 +472,6 @@ describe('provider prompt parity', () => {
     });
   });
 
-  // Pinned while the envelopes are in reach: unlike temperature, the token
-  // budget is accepted everywhere, so a provider dropping it is always a bug.
   describe('the declared token budget', () => {
     it('reaches every transport', async () => {
       const rows = [{ description: 'X', amount: 1, date: new Date('2026-07-01') }];

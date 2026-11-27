@@ -67,8 +67,6 @@ describe('ReportsComponent', () => {
   let mockPendingFilters: jasmine.SpyObj<PendingFiltersService>;
   let mockRouter: jasmine.SpyObj<Router>;
 
-  // Read lazily, so a test can set the params after TestBed is configured but
-  // before the component reads them at construction.
   /**
    * The query parameters the stubbed route answers with. Its getters read
    * them lazily, so a case can set them after TestBed is configured and
@@ -217,14 +215,11 @@ describe('ReportsComponent', () => {
 
       component.onPeriodSelection(selection('custom', start, end));
 
-      // dateRange used to be the only thing kept, which dropped the option the
-      // trailing insight window is derived from.
       expect(component.selectedPeriod().option).toBe('custom');
       expect(component.selectedPeriod().start).toBe(start);
     });
   });
 
-  // The selector itself is left unrendered here; the build checks the binding.
   describe('the period pickers\' floor', () => {
     async function floorAfterInit(): Promise<Date | null> {
       const fresh = TestBed.createComponent(ReportsComponent);
@@ -267,8 +262,6 @@ describe('ReportsComponent', () => {
       const [start, end] = mockTransactionService.getTransactionsInRange.calls.mostRecent().args;
 
       expect(start.getTime()).toBe(addMonths(expected.start, -12).getTime());
-      // Clamped: "This Month" runs to the end of the calendar month, and a
-      // whole month a year ago is not comparable with a month-to-date one.
       expect(end.getTime()).toBe(
         addMonths(clampToEndOfToday(expected.end, new Date()), -12).getTime()
       );
@@ -285,8 +278,6 @@ describe('ReportsComponent', () => {
       component.onPeriodSelection(selection('custom', start, futureEnd));
 
       const [, end] = mockTransactionService.getTransactionsInRange.calls.mostRecent().args;
-      // Unclamped, months that have not happened yet compare an empty bucket
-      // against a full year-ago one and render a green "-100%".
       expect(end.getTime()).toBe(addMonths(endOfToday, -12).getTime());
     });
 
@@ -314,8 +305,6 @@ describe('ReportsComponent', () => {
       );
 
       expect(component.priorYearTransactions()).toEqual(priorRows);
-      // The shared signal feeds every report tab; the prior-year fetch must
-      // not have written to it.
       expect(mockTransactionService.transactions()).toEqual(seeded);
     });
 
@@ -334,7 +323,6 @@ describe('ReportsComponent', () => {
         selection('custom', new Date(2024, 6, 1), new Date(2024, 6, 31))
       );
 
-      // Stale year-ago figures next to a new period would read as real data.
       expect(component.priorYearTransactions()).toEqual([]);
 
       pending.next([txn('prior-july', new Date(2023, 6, 10))]);
@@ -351,8 +339,6 @@ describe('ReportsComponent', () => {
       fixture.destroy();
       pending.next([txn('late-row', new Date(2023, 5, 10))]);
 
-      // The Firestore wrapper never completes, so an unmanaged subscription
-      // would leave a listener behind for the life of the session.
       expect(component.priorYearTransactions()).toEqual([]);
       expect(pending.observed).toBeFalse();
     });
@@ -428,8 +414,6 @@ describe('ReportsComponent', () => {
 
       component.onCategoryDrillDown({ categoryId: 'cat3', type: 'income' });
 
-      // Forcing expense here would open a list that cannot contain the income
-      // slice the user just clicked.
       expect(mockPendingFilters.apply).toHaveBeenCalledWith({
         categoryId: 'cat3',
         type: 'income',
@@ -482,22 +466,6 @@ describe('ReportsComponent', () => {
 
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the page's own
- * chrome is unproven: the loading gate that decides whether a tab group
- * exists at all, the five tab labels, the export button's `(click)`, and —
- * the one thing nothing else can see — the `<ng-template matTabContent>`
- * wrappers on Insights and Forecast. Those exist precisely so the two live
- * Firestore listeners behind them do not open on every visit to Reports
- * (`reports.component.html:80-84`, `:101-103`). Only a rendered tab group can
- * prove a child is absent until its header is clicked.
- *
- * Partial render: the component's own `imports` are narrowed so the seven
- * feature children and the period selector stay unresolved. None of them is
- * asserted about — the assertions are about this shell's own markup, and the
- * lazy-tab case asserts *absence then presence* of a child element, which an
- * unresolved custom element answers exactly as a real one would.
- */
 describe('ReportsComponent, through its own template, its seven feature children and the period selector left unresolved', () => {
   let fixture: ComponentFixture<ReportsComponent>;
   let component: ReportsComponent;
@@ -574,10 +542,6 @@ describe('ReportsComponent, through its own template, its seven feature children
             PageHeaderComponent,
             TranslatePipe,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's. The seven feature children and the period
-          // selector are deliberately left unrendered: each has its own spec,
-          // and none of them is asserted about here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -588,8 +552,6 @@ describe('ReportsComponent, through its own template, its seven feature children
   });
 
   it('shows the spinner instead of the tabs while the page is loading', () => {
-    // The mocked reads all resolve synchronously, so ngOnInit has already
-    // cleared the flag by the first pass — put it back to see the gate.
     fixture.detectChanges();
     component.isLoading.set(true);
     fixture.detectChanges();
@@ -638,9 +600,6 @@ describe('ReportsComponent, through its own template, its seven feature children
   });
 
   it('keeps Insights and Forecast out of the DOM until their header is clicked', () => {
-    // The two `<ng-template matTabContent>` wrappers are the only thing
-    // stopping a six-month Firestore listener and a live recurring listener
-    // opening on every visit to Reports. A stubbed template cannot see this.
     fixture.detectChanges();
     component.isLoading.set(false);
     fixture.detectChanges();
@@ -666,8 +625,6 @@ describe('ReportsComponent, through its own template, its seven feature children
     component.isLoading.set(false);
     fixture.detectChanges();
 
-    // Material forwards the binding to two CSS custom properties on the
-    // group, which is what the strip and the body actually read.
     const group = el().querySelector('mat-tab-group') as HTMLElement;
     expect(group.style.getPropertyValue('--mat-tab-header-animation-duration').trim())
       .toBe(component.tabAnimationDuration());

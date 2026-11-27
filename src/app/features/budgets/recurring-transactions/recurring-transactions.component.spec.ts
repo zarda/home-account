@@ -137,8 +137,6 @@ describe('RecurringTransactionsComponent', () => {
         'common.close': 'Close',
         'common.delete': 'Delete',
         'common.moreActionsFor': `More actions for ${params?.['description']}`,
-        // As the Japanese catalog has it, so an English literal in its place
-        // reads as neither.
         'common.unknownCategory': '不明',
         'Food & Drinks': 'Food & Drinks'
       };
@@ -483,10 +481,6 @@ describe('RecurringTransactionsComponent', () => {
   });
 
   describe('rendered card template', () => {
-    // The shared TestBed above swaps the template out for '<div></div>', so
-    // it cannot catch a regression that removes the Edit action from the
-    // card menu. These tests re-configure the TestBed WITHOUT the template
-    // override and drive the real markup.
     beforeEach(async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
@@ -500,9 +494,6 @@ describe('RecurringTransactionsComponent', () => {
           { provide: TranslationService, useValue: mockTranslationService },
           { provide: AnnouncerService, useValue: mockAnnouncer },
           {
-            // The shared app-amount-display inside the card formats
-            // through CurrencyService; keep the real (Firestore-backed)
-            // service out of the suite.
             provide: CurrencyService,
             useValue: {
               formatCurrency: (amount: number, code: string) => `${code} ${amount.toFixed(2)}`,
@@ -526,8 +517,6 @@ describe('RecurringTransactionsComponent', () => {
       fixture.detectChanges();
     });
 
-    // Opens the first card's action menu and returns its items (the menu
-    // content renders lazily into the overlay, so it must be opened first).
     /** Opens the first card's action menu and returns its items, which render into the overlay only once the menu is open. */
     function openCardMenu(): HTMLElement[] {
       const trigger = (fixture.nativeElement as HTMLElement)
@@ -539,12 +528,9 @@ describe('RecurringTransactionsComponent', () => {
     }
 
     function findEditItem(items: HTMLElement[]): HTMLElement | undefined {
-      // The TranslationService mock returns the key for 'common.edit'.
       return items.find(item => item.textContent?.includes('common.edit'));
     }
 
-    // Re-renders the card grid over a given set of rules; the TestBed is
-    // already configured, so only the component is built again.
     function renderRules(rules: RecurringTransaction[]): HTMLElement {
       mockRecurringService.getRecurring.and.returnValue(of(rules));
       fixture = TestBed.createComponent(RecurringTransactionsComponent);
@@ -552,8 +538,6 @@ describe('RecurringTransactionsComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    // The tab sits directly under the Budgets page's h1, with no heading
-    // between.
     it("heads the empty state one level under the page's own heading", () => {
       const host = renderRules([]);
 
@@ -591,9 +575,6 @@ describe('RecurringTransactionsComponent', () => {
       expect(renderRules(mockRecurring).querySelector('.recurring-next')).toBeTruthy();
     });
 
-    // This page is the manual route back for a rule the catch-up skipped, so
-    // a pointer a restore or a hand edit left unreadable has to leave the row
-    // standing without its next date rather than take the grid down.
     it('shows no next date when the stored pointer is not a timestamp', () => {
       const host = renderRules([{
         ...mockRecurring[0],
@@ -604,9 +585,6 @@ describe('RecurringTransactionsComponent', () => {
       expect(host.querySelector('.recurring-next')).toBeNull();
     });
 
-    // One card per rule, so a menu button named only "More actions" would
-    // repeat across the grid with nothing to say which rule it pauses,
-    // edits or deletes.
     it("names each card's menu button after its own rule", () => {
       const host = renderRules([mockRecurring[0], { ...mockRecurring[0], id: 'rec2', name: 'Gym Membership' }]);
 
@@ -679,12 +657,10 @@ describe('RecurringTransactionsComponent', () => {
         return [mix(0), mix(1), mix(2)];
       }
 
-      // The list sits on the page itself, under the budgets tab.
       beforeEach(() => {
         el().style.backgroundColor = 'var(--surface-background)';
       });
 
-      // The card menu renders in the CDK overlay, outside the fixture.
       afterEach(() => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
       });
@@ -697,7 +673,6 @@ describe('RecurringTransactionsComponent', () => {
               .toEqual(channels(tokenValue('--surface-background', 'background-color')).rgb);
             expectPainted(part('.section-description'), '--text-muted', `${theme} description`);
             expectPainted(part('.recurring-meta'), '--text-muted', `${theme} meta`);
-            // The frequency carries the meta colour onto its own pill.
             expectPainted(part('.recurring-frequency'), '--text-muted', `${theme} frequency`);
           });
         }
@@ -719,7 +694,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
       it('paints the menu button in --text-muted at rest and --text-secondary hovered, its glyph at 3:1 or better, in both themes', () => {
         const button = part('.action-btn');
         const glyph = button.querySelector('mat-icon') as HTMLElement;
@@ -762,8 +736,6 @@ describe('RecurringTransactionsComponent', () => {
           .toBeGreaterThanOrEqual(4.5);
       }
 
-      // Every colour a category can take: the seeded ones, the picker's
-      // palette and the fallback for a missing category.
       it('draws every category glyph at AA or better on its own tile, in both themes', () => {
         const colours = [
           ...new Set(
@@ -792,8 +764,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // The Paused chip already says the rule is paused. Faded as well, the
-      // whole card falls under AA, the category glyph included.
       it('leaves a paused rule unfaded, its category glyph at AA or better on its tile, in both themes', () => {
         mockCategoryService.loadCategories.and.returnValue(of([{ ...mockCategories[0], color: '#FF9800' }]));
         const host = renderRules([{ ...mockRecurring[0], isActive: false }]);
@@ -811,8 +781,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // Material paints a chip's label from its own token, not from the
-      // colour set on the chip, so the label is read where it is painted.
       it('paints the Paused chip as a warning, --color-warning-text on --color-warning-light at AA or better, in both themes', () => {
         const host = renderRules([{ ...mockRecurring[0], isActive: false }]);
         host.style.backgroundColor = 'var(--surface-background)';
@@ -829,15 +797,10 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      /**
-       * Material paints a menu item's label and icon from its own tokens, so
-       * both are read where they are painted, in the overlay.
-       */
       it('paints the delete item of the card menu red, label and icon, at AA or better on the menu, in both themes', fakeAsync(() => {
         const items = openCardMenu();
         expect(items.length).withContext('edit, pause and delete').toBe(3);
         const remove = items[2];
-        // The TranslationService mock reads 'common.delete' as 'Delete'.
         expect(remove.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim())
           .withContext('the last item deletes')
           .toBe('Delete');
@@ -859,9 +822,6 @@ describe('RecurringTransactionsComponent', () => {
   });
 });
 
-// The refusal a resume shows when the schedule cannot advance. The component
-// spec above mocks the TranslationService, and Karma serves no catalogs, so
-// the sentences the user reads are checked here against the files themselves.
 describe('settings.recurringResumeInvalidFrequency, the copy of a refused resume', () => {
   const KEY = 'recurringResumeInvalidFrequency';
 

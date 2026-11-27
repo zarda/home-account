@@ -6,8 +6,6 @@ describe('keepThePageWhereFound', () => {
   let outside: ScrollToOptions = {};
   let room: HTMLElement;
 
-  // A page with room to scroll both ways, left away from its top-left corner
-  // as an earlier spec would leave it.
   beforeEach(() => {
     outside = { top: page().scrollTop, left: page().scrollLeft, behavior: 'instant' };
     room = document.body.appendChild(document.createElement('div'));
@@ -16,7 +14,6 @@ describe('keepThePageWhereFound', () => {
     page().scrollTo({ top: 700, left: 300, behavior: 'instant' });
   });
 
-  // Runs after the helper's own afterEach, which an inner describe's comes before.
   afterEach(() => {
     expect([page().scrollTop, page().scrollLeft])
       .withContext("the scroll the case found, top and left, read after the helper's own afterEach, which an inner describe's comes before")

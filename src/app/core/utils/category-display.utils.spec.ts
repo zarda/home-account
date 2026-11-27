@@ -2,8 +2,6 @@ import { categoryDisplayName, categoryNameOrUnknown } from './category-display.u
 import { createCategory } from '../services/testing/test-data';
 
 describe('category display name', () => {
-  // Marks what went through the translator, so a raw name or a raw key that
-  // skipped it cannot pass for a translated one.
   const t = (key: string) => `t(${key})`;
 
   const categories = [
@@ -15,9 +13,6 @@ describe('category display name', () => {
     expect(categoryDisplayName(categories, 'food', t)).toBe('t(categoryNames.food)');
   });
 
-  // A deleted category, an id written on another device, a catalog that has
-  // not loaded: the reader sees the transaction list's own word for it, which
-  // no real category is called, so it cannot pass for the catch-all.
   it('names an id the catalog does not hold as unknown', () => {
     expect(categoryDisplayName(categories, 'deleted-custom', t)).toBe('t(common.unknownCategory)');
   });

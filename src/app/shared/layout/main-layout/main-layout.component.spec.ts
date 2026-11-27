@@ -57,7 +57,6 @@ describe('MainLayoutComponent', () => {
         { provide: KeyboardShortcutService, useValue: keyboardShortcuts },
       ],
     })
-      // Isolate from the real header/sidebar/bottom-nav child components.
       .overrideComponent(MainLayoutComponent, { set: { imports: [], template: '<div></div>' } })
       .compileComponents();
 
@@ -75,10 +74,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('status-bar band (#426 part 1)', () => {
-    // The header hides on scroll and takes its own painted band with it
-    // (transform: translateY(-100%)); this host paints a second, fixed band
-    // that never moves, so the shell keeps covering the notch/clock while
-    // the header is off-screen.
     it('paints a fixed band sized to --safe-top, one z-index under the header', () => {
       const hostEl = fixture.nativeElement as HTMLElement;
       hostEl.style.setProperty('--safe-top', '44px');
@@ -111,7 +106,6 @@ describe('MainLayoutComponent', () => {
   it('docks the sidebar on desktop without opening a modal drawer', () => {
     expect(component.isDesktop()).toBeTrue();
     expect(component.isOverlayMode()).toBeFalse();
-    // The single highest-impact layout fix: no auto-opened overlay on load.
     expect(component.sidebarOpen()).toBeFalse();
     expect(component.showDockedSidebar()).toBeTrue();
     expect(component.sidebarVisible()).toBeTrue();
@@ -186,11 +180,9 @@ describe('MainLayoutComponent', () => {
   });
 
   it('onEscape closes the overlay drawer but leaves the docked sidebar alone', () => {
-    // Desktop: escape is a no-op for the docked sidebar.
     component.onEscape();
     expect(component.showDockedSidebar()).toBeTrue();
 
-    // Mobile with open drawer: escape closes it.
     breakpoint$.next(state([MOBILE]));
     fixture.detectChanges();
     component.toggleSidebar();
@@ -203,8 +195,6 @@ describe('MainLayoutComponent', () => {
       expect(onboarding.show).not.toHaveBeenCalled();
     });
 
-    // An effect rather than a one-shot: the authed shell is already mounted
-    // when a degraded profile recovers and the account becomes eligible.
     it('shows the welcome as soon as the service says to', () => {
       shouldShowOnboarding.set(true);
       fixture.detectChanges();
@@ -214,11 +204,9 @@ describe('MainLayoutComponent', () => {
   });
 
   it('onNavItemClicked closes the drawer only in overlay mode', () => {
-    // Desktop: docked sidebar unaffected.
     component.onNavItemClicked();
     expect(component.showDockedSidebar()).toBeTrue();
 
-    // Mobile: closes the drawer.
     breakpoint$.next(state([MOBILE]));
     fixture.detectChanges();
     component.toggleSidebar();
@@ -227,9 +215,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('add-transaction hotkey (#80)', () => {
-    // The host map binds `(document:keydown.n)`, not @HostListener — this
-    // dispatches a real event on document to prove the binding is wired,
-    // not just that the delegating method works in isolation.
     it('reaches the keyboard shortcut service on a bare "n" keydown', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
       fixture.detectChanges();
@@ -237,10 +222,6 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handleAddHotkey).toHaveBeenCalledTimes(1);
     });
 
-    // Angular's KeyEventsPlugin folds every active modifier into the
-    // matched key string for a `keydown.n` binding (e.g. "shift.n"), so a
-    // modified keydown never matches a bare `.n` binding. Pinned here with
-    // real dispatched events rather than assumed from the framework source.
     it('does not fire on shift+n (a capital "N" being typed anywhere)', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', shiftKey: true }));
       fixture.detectChanges();
@@ -264,9 +245,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('command palette hotkey (#80)', () => {
-    // Two host lines, one per platform convention, both dispatched for real:
-    // a binding that never matched would leave the palette unreachable on
-    // whichever platform it belonged to.
     it('reaches the service on ctrl+k', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
       fixture.detectChanges();
@@ -297,9 +275,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('shortcuts hotkey (#446)', () => {
-    // On a US layout '?' is Shift+/, and Angular folds the Shift into the
-    // matched key ("shift.?"), so a bare `keydown.?` line alone would never
-    // fire there. Dispatched for real, like the folding pins above.
     it('reaches the service on "?" typed with Shift', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true }));
       fixture.detectChanges();
@@ -307,7 +282,6 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handleHelpHotkey).toHaveBeenCalledTimes(1);
     });
 
-    // Layouts that type '?' on an unshifted key.
     it('reaches the service on "?" typed without Shift', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
       fixture.detectChanges();
@@ -366,21 +340,6 @@ describe('MainLayoutComponent', () => {
   });
 });
 
-/**
- * Every case above overrides the template with the harsher
- * `{ imports: [], template: '<div></div>' }` form, and the two DOM reads it
- * does make reach only the host's `::before` band. So the shell's actual job
- * — which of the docked sidebar, the modal drawer and the bottom nav exists
- * at each breakpoint — has never been rendered. `sidebarOpen()` and
- * `showDockedSidebar()` being right is not the same statement as the drawer
- * being in the document, and the drawer's `role`/`aria-modal`/focus-trap are
- * template-only.
- *
- * Partial render: the component's own `imports` are narrowed so
- * `app-header`, `app-sidebar`, `app-bottom-nav` and `router-outlet` are left
- * unresolved. None of them is asserted about here — the assertions are all
- * about this component's own wrappers, classes and ARIA.
- */
 describe('MainLayoutComponent, through its own template, its header, sidebar, bottom nav and outlet left unresolved', () => {
   let fixture: ComponentFixture<MainLayoutComponent>;
   let component: MainLayoutComponent;
@@ -419,8 +378,6 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
       .overrideComponent(MainLayoutComponent, {
         set: {
           imports: [A11yModule, TranslatePipe],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's, so the four child elements need excusing here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -472,7 +429,6 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
     expect(drawer.getAttribute('role')).toBe('dialog');
     expect(drawer.getAttribute('aria-modal')).toBe('true');
     expect(drawer.getAttribute('aria-label')).toBe('common.navigation');
-    // The drawer is modal, so focus must not be able to walk out behind it.
     expect(drawer.hasAttribute('cdktrapfocus'))
       .withContext('the drawer traps focus: it is modal, so focus may not walk out behind it')
       .toBeTrue();
@@ -511,7 +467,6 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
     expect(el().querySelector('.bottom-nav-container')?.classList).toContain('visible');
   });
 
-  // A notice lifts itself over the bottom nav by this mark (styles.scss).
   it('marks the body while the bottom nav is shown, and takes the mark away with the shell', () => {
     const marked = () => document.body.classList.contains('bottom-nav-shown');
     fixture.detectChanges();
@@ -609,7 +564,6 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
 
     expect(el().querySelector('.sidebar-docked')).toBeNull();
     expect(el().querySelector('.main-container')?.classList).not.toContain('with-docked-sidebar');
-    // Collapsing is not opening a drawer: desktop never gets a modal.
     expect(el().querySelector('.sidebar-drawer'))
       .withContext('the modal drawer, absent: collapsing on desktop opens none')
       .toBeNull();

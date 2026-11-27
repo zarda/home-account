@@ -19,8 +19,6 @@ import {
 } from './firestore.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
-// afterAll's deleteApp runs outside any injector, where the zone wrapper
-// would print a warning into the suite's output.
 silenceFirebaseWarnings();
 
 interface BatchCall {
@@ -31,27 +29,10 @@ interface BatchCall {
   options?: unknown;
 }
 
-/**
- * Unit cases for the parts of FirestoreService a spec can see without a
- * server: how commitBatch builds its one batch, how getDocumentFromServer
- * reads, and how an aggregate is asked for and answered. The emulator smoke
- * (firestore.service.smoke.spec.ts) covers what lands.
- *
- * The Firestore instance is real but never connected: building a batch and
- * a reference needs one. It uses the default memory cache and never starts
- * its network half: every batch case replaces the batch's commit, and every
- * getDocumentFromServer case replaces runTransaction. So the stalled
- * teardown app.config.ts warns about, from a real instance running its
- * persistent cache and network, does not arise here; afterAll's deleteApp
- * ends the one client writeBatch made.
- */
 describe('FirestoreService', () => {
   let app: FirebaseApp | undefined;
   let service: FirestoreService;
 
-  // Made inside a provider factory, which runs in the injector: the zone
-  // wrapper warns about every Firebase call made outside one. The app, and
-  // so its one Firestore instance, is kept across cases.
   /**
    * A real Firestore that is never connected, since building a batch or a
    * reference needs one. It keeps the default memory cache and never starts
@@ -261,8 +242,6 @@ describe('FirestoreService', () => {
       ])).toBeRejectedWith(refused);
     });
 
-    // These use the real batch, so the SDK parses each op's data and path;
-    // only commit is watched, and each op is refused before it is reached.
     it('rejects, and never throws, when the SDK refuses an op\'s data before sending', async () => {
       const commit = spyOn(WriteBatch.prototype, 'commit').and.resolveTo();
       let committed!: Promise<void>;
@@ -357,7 +336,6 @@ describe('FirestoreService', () => {
       ]);
       expect(new Set(record.calls.map(c => c.tx)).size).toBe(1);
       expect(record.calls[0].options).toEqual({ merge: true });
-      // The runner's own attempts: an answer lost to the network is sent again.
       expect(record.options).toEqual([undefined]);
       expect(commit).not.toHaveBeenCalled();
     });

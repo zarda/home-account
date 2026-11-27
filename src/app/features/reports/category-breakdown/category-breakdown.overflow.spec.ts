@@ -25,11 +25,6 @@ class SpendingChartStubComponent {
   categoryActivated = output<string>();
 }
 
-/**
- * The component spec blanks its own template (category-breakdown.component.
- * spec.ts:127-128), so it cannot host a layout assertion — #450's fifth site
- * lives in `.stats-grid`, inside a category's expanded detail panel.
- */
 describe('overflow guard: category-breakdown grid tracks (#450)', () => {
   let fixture: ComponentFixture<CategoryBreakdownComponent>;
   let host: HTMLElement;
@@ -107,11 +102,6 @@ describe('overflow guard: category-breakdown grid tracks (#450)', () => {
   });
 
   it('lays the stats grid out in two columns once a category panel is open', () => {
-    // The 768px rule this grid is also written at (repeat(4, ...)) is not
-    // observable in Karma's window — see check-grid-tracks.mjs, which is
-    // what actually proves that rule parses. Its unconditional base rule
-    // (repeat(2, ...)) is the one under test here, and it carried the same
-    // #450 defect.
     expect(window.innerWidth)
       .withContext('Karma window; the >=768px 4-column override is not reached here')
       .toBeLessThan(768);

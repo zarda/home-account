@@ -219,8 +219,6 @@ describe('TransactionsComponent', () => {
         set: {
           imports: [],
           template: '',
-          // This override replaces the component's own providers array, so
-          // every page-provided service needs its mock listed here.
           providers: [
             { provide: TransactionWindowService, useValue: windowSource },
             { provide: PeriodTotalsService, useValue: periodTotals },
@@ -262,8 +260,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('keeps the exact server total after an amount box is cleared', () => {
-      // ngModel writes literal null for an emptied number input; that must
-      // not flip the header to the client-side "N+" form.
       const component = build().componentInstance;
       windowSource.totalCount.set(240);
       component.onFiltersChanged({
@@ -276,8 +272,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('treats a tag filter as client-only and marks a partial window', () => {
-      // The server total counts rows the tag filter then hides; showing it
-      // would contradict the list.
       const component = build().componentInstance;
       windowSource.totalCount.set(240);
       windowSource.visibleWindow.set([createTransaction()]);
@@ -455,8 +449,6 @@ describe('TransactionsComponent', () => {
     }));
 
     it('resolves the tx target with no live listener to fall back to', fakeAsync(() => {
-      // The mock stubs only the one-shot method; a regression to the
-      // listener would call an undefined spy and throw before this settles.
       const txn = createTransaction({ id: 'tx-42' });
       transactionService.getTransactionOnce.and.resolveTo(txn);
       routeSnapshotParams = { tx: 'tx-42' };
@@ -541,7 +533,6 @@ describe('TransactionsComponent', () => {
 
     component.onDateSortChange('asc');
     expect(windowSource.reset).toHaveBeenCalledWith({}, 'asc');
-    // Sums are order-independent: a sort flip must not re-read the totals.
     expect(periodTotals.reset).not.toHaveBeenCalled();
   });
 
@@ -607,7 +598,6 @@ describe('TransactionsComponent', () => {
       fixture.detectChanges();
       tick();
 
-      // A row that lands outside the loaded range still changes the totals.
       windowSource.isInLoadedRange.and.returnValue(false);
       emitMutation({ kind: 'update', id: 'tx-2', date: Timestamp.now() });
       fixture.detectChanges();
@@ -639,8 +629,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('shows only Spent under an expense filter', () => {
-      // Net would be identically minus Spent — a redundant figure that
-      // reads like a defect.
       const component = build().componentInstance;
       component.onFiltersChanged({ type: 'expense' });
       settle();
@@ -650,7 +638,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('shows only Income under an income filter', () => {
-      // Spent would print a zero over a list of salary rows.
       const component = build().componentInstance;
       component.onFiltersChanged({ type: 'income' });
       settle();
@@ -670,7 +657,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('snaps a sub-unit negative net to an unsigned zero', () => {
-      // JPY has zero decimals: −0.4 would otherwise format as "−¥0".
       authUser.set({ preferences: { baseCurrency: 'JPY' } } as User);
       const component = build().componentInstance;
       settle({ income: 100, expense: 100.4, balance: -0.4, count: 2 });
@@ -681,8 +667,6 @@ describe('TransactionsComponent', () => {
     });
 
     it('ignores the sliding window entirely', () => {
-      // The acceptance criterion at unit level: scrolling moves the window,
-      // and the figures must not move with it.
       const component = build().componentInstance;
       settle();
       const before = component.totalsFigures();
@@ -695,10 +679,7 @@ describe('TransactionsComponent', () => {
     });
   });
 
-  // A result count and its totals are current state: the next filter or sort
-  // change makes them stale, so each replaces any still waiting to be spoken.
   it('announces the plain result count when totals were never wired for the reset', fakeAsync(() => {
-    // The idle branch (e.g. signed out): today's behavior, count only.
     const fixture = build();
     fixture.detectChanges();
     expect(announcer.announce).not.toHaveBeenCalled();
@@ -714,14 +695,12 @@ describe('TransactionsComponent', () => {
     const fixture = build();
     fixture.detectChanges();
 
-    // Reset lands first: the sweep is still computing, so nothing announces.
     periodTotals.status.set({ kind: 'computing' });
     windowSource.resetSeq.set(1);
     fixture.detectChanges();
     tick();
     expect(announcer.announce).not.toHaveBeenCalled();
 
-    // The sweep settles: exactly one combined message.
     periodTotals.totals.set({ income: 500, expense: 300, balance: 200, count: 8 });
     periodTotals.status.set({ kind: 'ready' });
     fixture.detectChanges();
@@ -729,7 +708,6 @@ describe('TransactionsComponent', () => {
     expect(announcer.announce).toHaveBeenCalledTimes(1);
     expect(announcer.announce).toHaveBeenCalledWith('transactions.resultWithTotalsAnnouncement', 'polite', 'replace');
 
-    // A later refold (rates, language) changes the figures silently.
     periodTotals.totals.set({ income: 500, expense: 300, balance: 150, count: 8 });
     fixture.detectChanges();
     tick();
@@ -782,11 +760,6 @@ describe('TransactionsComponent', () => {
     }));
   });
 
-  /**
-   * A confirmed delete waits out its Undo window on the app's own clock
-   * (PendingDeleteService, real here), so every case runs on fake timers and
-   * ends with the window run out or the page gone: no timer outlives a case.
-   */
   describe('a deleted row', () => {
     const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
@@ -887,8 +860,6 @@ describe('TransactionsComponent', () => {
     it('leaves the count while its delete waits, even once the window has let it go', fakeAsync(() => {
       void component.onDeleteTransaction(rent, list);
 
-      // A scroll trimmed the window past the row, or a jump re-seeded it
-      // elsewhere: the row is still on the server, under the same filters.
       load([coffee, tea]);
       expect(component.transactionCount()).withContext('a server count that still holds it').toBe('2');
 
@@ -898,13 +869,11 @@ describe('TransactionsComponent', () => {
     it('stays hidden while its delete waits, even through a window that left it out for a while', fakeAsync(() => {
       void component.onDeleteTransaction(rent, list);
 
-      // Another filter, whose rows and server count do not hold the row.
       component.onFiltersChanged({ type: 'income' });
       counted(2, { type: 'income' });
       load([coffee, tea]);
       expect(component.transactionCount()).withContext('a server count that never held it').toBe('2');
 
-      // And back.
       component.onFiltersChanged({});
       counted(3);
       load([coffee, rent, tea]);
@@ -921,8 +890,6 @@ describe('TransactionsComponent', () => {
       flushMicrotasks();
       expect(transactionService.deleteTransaction).toHaveBeenCalledOnceWith('rent');
 
-      // The refresh that would take the row out failed: the window and the
-      // server count still hold it.
       emitMutation({ kind: 'delete', id: 'rent' });
       fixture.detectChanges();
       tick();
@@ -931,13 +898,11 @@ describe('TransactionsComponent', () => {
       expect(component.transactionCount()).toBe('2');
       expect([...periodTotals.exclude()]).toEqual(['rent']);
 
-      // The next refresh lands without it.
       counted(2);
       load([coffee, tea]);
       expect(periodTotals.exclude().size).withContext('the rows the totals leave out').toBe(0);
       expect(component.transactionCount()).toBe('2');
 
-      // Nothing hides it any more: a window holding it again would list it.
       load([coffee, rent, tea]);
       expect(listed()).toEqual(['coffee', 'rent', 'tea']);
     }));
@@ -1265,8 +1230,6 @@ describe('TransactionsComponent, through its own template', () => {
             InsightChipsStubComponent,
           ],
           schemas: [NO_ERRORS_SCHEMA],
-          // This override replaces the component's own providers array, so
-          // every page-provided service needs its mock listed here.
           providers: [
             { provide: TransactionWindowService, useValue: windowMock },
             { provide: PeriodTotalsService, useValue: totals },
@@ -1281,8 +1244,6 @@ describe('TransactionsComponent, through its own template', () => {
     render();
 
     expect(text('[header-title-suffix]')).toBe(`(${component.transactionCount()})`);
-    // The count clears AA on --text-muted; a Tailwind gray utility measured
-    // under it on both themes' page-header background.
     expect(el().querySelector('[header-title-suffix]')?.classList.contains('transaction-count'))
       .toBeTrue();
   });
@@ -1310,9 +1271,6 @@ describe('TransactionsComponent, through its own template', () => {
   });
 
   it('puts the add affordance in exactly one place at each width', () => {
-    // The template's own contract: the desktop FAB and the mobile subtitle
-    // line are the two halves of one viewport gate — never both, never
-    // neither. The bottom-nav FAB covers add below 600px.
     render();
     expect(el().querySelector('.add-fab')).not.toBeNull();
 
@@ -1337,7 +1295,6 @@ describe('TransactionsComponent, through its own template', () => {
 
     const placeholder = el().querySelector('.period-totals-placeholder') as HTMLElement;
     expect(placeholder).not.toBeNull();
-    // Decorative: a screen reader is told nothing rather than "blank".
     expect(placeholder.getAttribute('aria-hidden')).toBe('true');
     expect(el().querySelector('.period-totals')).toBeNull();
   });
@@ -1356,8 +1313,6 @@ describe('TransactionsComponent, through its own template', () => {
   });
 
   it('stays on the placeholder when a ready status carries no fold', () => {
-    // A sweep invalidated between the status settling and the template
-    // reading it must never print a figure.
     render();
     totals.totals.set(null);
     totals.status.set({ kind: 'ready' });
@@ -1403,8 +1358,6 @@ describe('TransactionsComponent, through its own template', () => {
   });
 
   it('captions the phone figures only when the filter carries both bounds', () => {
-    // An open-ended or show-all set has no honest range caption, and the
-    // figures are still correct without one.
     render();
     totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
     totals.status.set({ kind: 'ready' });
@@ -1427,19 +1380,6 @@ describe('TransactionsComponent, through its own template', () => {
     expect(el().querySelector('.period-totals-line')).toBeNull();
   });
 
-  /**
-   * The phone's line wraps between its parts, and a dot separates each part
-   * from the next. Each dot was a part of its own, so a wrap could fall
-   * before it: at 320px the second line read "· Net Balance". The line is
-   * read here as a reader sees it: a dot that shows stands after a part on
-   * its own line, never first on one, and nothing runs past the line's end.
-   * A dot drawn outside the line's box, where the line clips it, shows
-   * nowhere. The face is pinned, as Karma serves none.
-   *
-   * What the clip cuts is read by hit testing, which Chrome clips where it
-   * clips painting: a clip margin the browser does not apply still reads
-   * back from getComputedStyle, so a declared value proves nothing.
-   */
   describe("the phone's totals line, wrapped", () => {
     const RANGES = { en: 'Mar 1 – 31, 2026', ja: '2026年3月1日～31日', tc: '2026年3月1日至31日' } as const;
     /** A 320px screen's page: less the main container's 8px scrollbar and the layout's 16px gutter a side. */
@@ -1536,7 +1476,6 @@ describe('TransactionsComponent, through its own template', () => {
         const middle = (dot.top + dot.bottom) / 2;
         const shown = dot.right > edges.left + 0.5 && dot.left < edges.right - 0.5;
         if (!shown) {
-          // Its edge nearest the line, where a clip that let any of it show would.
           const nearest = dot.right <= edges.left + 0.5 ? dot.right - 0.5 : dot.left + 0.5;
           const hit = reached(nearest, middle);
           expect(hit !== null && dotEls[i].contains(hit))
@@ -1556,13 +1495,9 @@ describe('TransactionsComponent, through its own template', () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`starts no line with a dot at a 320px page, the range before the figures, in ${l}`, () => {
         const line = renderLine(l, true);
-        // Narrow enough at 320px that the range and the figures take more than one line.
         expectNoDotLeads(line, `${l} at 320px`);
       });
 
-      // The width at which a part fits its line and the dot after it does
-      // not: the line is the first figure's width and 6px more, under the
-      // 8px gap and the dot that follow it.
       it(`starts no line with a dot where the first figure fills its line, in ${l}`, () => {
         const line = renderLine(l, false);
         const first = line.querySelector('.period-figure') as HTMLElement;
@@ -1600,13 +1535,9 @@ describe('TransactionsComponent, through its own template', () => {
       band.remove();
     }
 
-    // Each outline case runs as this file stands its fixture, near the top,
-    // and again with 3000px of page above it, where only the case's own
-    // scroll brings its points inside the window.
     for (const above of [0, 3000] as const) {
       const where = above ? `, with ${above}px of page above the fixture` : '';
 
-      // With no range, Calculate is the line's one part, so it starts the line.
       it(`keeps the whole focus outline of an action that starts the line, and its tap overhang${where}`, () => {
         withPageAbove(above, () => {
           TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub('en') });
@@ -1622,8 +1553,6 @@ describe('TransactionsComponent, through its own template', () => {
           expect(box.left).withContext('Calculate, first on the line').toBeCloseTo(line.getBoundingClientRect().left, 0);
           expectOutlineBandReached(action, 'start', 'Calculate, first on the line');
 
-          // The 40px tap target overhangs the line above and below: the clip
-          // leaves it whole.
           const overhang = (40 - box.height) / 2;
           const middle = (box.left + box.right) / 2;
           for (const [what, y] of [['above', box.top - overhang + 0.5], ['below', box.bottom + overhang - 0.5]] as const) {
@@ -1633,7 +1562,6 @@ describe('TransactionsComponent, through its own template', () => {
         });
       });
 
-      // Retry ends the unavailable part, and a line as wide as that part ends with it.
       it(`keeps the whole focus outline of an action that ends the line${where}`, () => {
         withPageAbove(above, () => {
           TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub('en') });
@@ -1656,8 +1584,6 @@ describe('TransactionsComponent, through its own template', () => {
     }
   });
 
-  // The phone's two actions read as words in the subtitle line, so their box
-  // is the text's, about 21 px tall; a tap needs the app's 40 px floor.
   const inlineActions: [PeriodTotalsStatus, string][] = [
     [{ kind: 'unavailable' }, '.period-totals-retry-link'],
     [{ kind: 'over-cap', serverCount: 1200 }, '.period-totals-calc-link'],
@@ -1679,8 +1605,6 @@ describe('TransactionsComponent, through its own template', () => {
     });
   }
 
-  // A failed count or sweep is not the last word: Retry recounts in place, in
-  // whichever placement the width puts the totals.
   for (const placement of ['desktop', 'phone'] as const) {
     describe(`Retry on unavailable totals (${placement})`, () => {
       const retryButton = () =>
@@ -1707,10 +1631,6 @@ describe('TransactionsComponent, through its own template', () => {
         });
       }
 
-      // The page's effects run in the Angular zone. Ticked from outside it,
-      // leaving their run empties the zone and the zone scheduler starts a
-      // tick inside this one (NG0101, only logged); tickInZone in
-      // core/services/testing/axe.ts says the same.
       const tickInZone = () => TestBed.inject(NgZone).run(() => TestBed.tick());
 
       afterEach(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -1748,7 +1668,6 @@ describe('TransactionsComponent, through its own template', () => {
       it('moves focus to the totals line once the settled line renders', async () => {
         renderUnavailable();
         settleReadyOnRetry();
-        // The button the viewer pressed leaves with the unavailable state.
         retryButton()!.focus();
 
         await component.onRetryTotals();
@@ -1883,8 +1802,6 @@ describe('TransactionsComponent, through its own template', () => {
     });
 
     it('gives the filters no floor when the read fails', async () => {
-      // A pin: null is also the floor the page and the stub hold before any
-      // read lands, so this only catches an error path that sets a floor.
       earliestRead.and.rejectWith(new Error('unavailable'));
 
       expect(await filtersFloor())

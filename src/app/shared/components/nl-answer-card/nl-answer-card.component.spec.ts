@@ -45,8 +45,6 @@ describe('NlAnswerCardComponent', () => {
       (amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
     translationService.t.and.callFake((key: string) => key);
-    // Local parts, not toISOString(): the assertion names the local calendar
-    // date and must not shift a day depending on the runner's timezone.
     /**
      * Formats by local parts (dayKey), not toISOString(), so the calendar date
      * a case asserts never shifts a day with the runner's timezone.
@@ -98,10 +96,6 @@ describe('NlAnswerCardComponent', () => {
     expect(rows[0]).toContain('USD 80.00');
   });
 
-  // A cold category signal, a deleted custom category and an id from another
-  // device all reach the card as an id the catalog cannot name. The stub echoes
-  // keys, so the fallback is the transaction list's Unknown key, never a
-  // literal English word and never the catch-all's own name (ADR 0036).
   it('names a group the catalog lacks by the Unknown key, beside one it resolves', () => {
     render(sumAnswer({
       operation: 'topCategories',
@@ -129,8 +123,6 @@ describe('NlAnswerCardComponent', () => {
     }));
     expect(fixture.nativeElement.textContent).toContain('Flight home');
 
-    // A reopened snapshot holds only the row's id; the detail line must
-    // simply be absent rather than rendering a blank.
     render(sumAnswer({ operation: 'max' }));
     expect(fixture.nativeElement.textContent).not.toContain('Flight home');
   });

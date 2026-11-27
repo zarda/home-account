@@ -11,7 +11,6 @@ describe('backup-revive.utils', () => {
     });
 
     it('passes a live Timestamp through untouched', () => {
-      // A smoke spec hands a door records read straight from Firestore.
       const stamp = Timestamp.fromMillis(1_700_000_000_000);
 
       expect(reviveTimestamp(stamp)).toBe(stamp);
@@ -23,8 +22,6 @@ describe('backup-revive.utils', () => {
     });
 
     it('answers null for a slot with nothing readable in it', () => {
-      // The caller decides: a required stamp falls back, an optional one is
-      // dropped. Inventing today's date here would silently restamp a record.
       expect(reviveTimestamp(undefined)).toBeNull();
       expect(reviveTimestamp(null)).toBeNull();
       expect(reviveTimestamp({})).toBeNull();
@@ -41,8 +38,6 @@ describe('backup-revive.utils', () => {
     });
 
     it('contributes nothing at all when it is not', () => {
-      // Firestore rejects an explicit undefined, so an absent optional cannot
-      // simply be spread through as one.
       expect(optionalTimestamp('createdAt', undefined)).toEqual({});
       expect('createdAt' in optionalTimestamp('createdAt', 'rubbish')).toBeFalse();
     });

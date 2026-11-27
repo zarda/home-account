@@ -10,9 +10,6 @@ import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/c
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
 
-// deleteField() runs here outside any injector, in the specs and in the
-// service under test, where the zone wrapper would print its advisory into
-// the run's output.
 silenceFirebaseWarnings();
 
 describe('GoalService', () => {
@@ -261,7 +258,6 @@ describe('GoalService', () => {
       ];
       expect(path).toBe(`${PATH}/g9`);
       expect(payload['contributedAmount']).toBe(500);
-      // Never the backup's: the restore flow recomputes it from the ledger.
       expect(payload['linkedAmount']).toBe(0);
     });
   });
@@ -295,10 +291,7 @@ describe('GoalService', () => {
 
       await service.updateGoal('g1', { currency: 'USD', name: 'Kyoto' });
 
-      // Relabelling 300,000 yen as dollars would read as a goal completed.
       expect('currency' in payload()).toBeFalse();
-      // The rest of the edit still lands: this is a frozen field, not a
-      // rejected save.
       expect(payload()['name']).toBe('Kyoto');
     });
 
@@ -315,8 +308,6 @@ describe('GoalService', () => {
 
       await service.updateGoal('g1', { currency: 'JPY', name: 'Kyoto' });
 
-      // The form sends the stored code on every submit; only a *change* is
-      // refused, so this must not be mistaken for one.
       expect(payload()['currency'])
         .withContext('the form sends the stored code on every submit, and only a change is dropped')
         .toBe('JPY');
@@ -356,7 +347,7 @@ describe('GoalService', () => {
       mockFirestoreService.getCollection.and.resolveTo([
         { id: 't1', goalAmount: 10.1 },
         { id: 't2', goalAmount: 5.15 },
-        { id: 't3' } // pre-link row caught by a hand-edited backup: reads as 0
+        { id: 't3' }
       ]);
 
       await service.recomputeLinkedAmount('g1');

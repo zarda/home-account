@@ -151,14 +151,6 @@ describe('SnapshotCompareComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the compare
- * panel's own shape is unproven by them: it renders nothing at all below two
- * snapshots, the two `mat-select` pickers are the only way a user changes
- * either side, and the refusal message and the comparison body are mutually
- * exclusive branches. The up/down classes on the headline and each row are
- * pure template logic that nothing else evaluates.
- */
 describe('SnapshotCompareComponent, through its own template', () => {
   let fixture: ComponentFixture<SnapshotCompareComponent>;
   let component: SnapshotCompareComponent;
@@ -268,7 +260,6 @@ describe('SnapshotCompareComponent, through its own template', () => {
   it('marks a fall as down rather than up', () => {
     render([snapshotFor('2026-06', 800), snapshotFor('2026-05', 1000)]);
 
-    // The headline is the change, not the month's own total.
     const spending = headline(0).querySelector('.headline-value') as HTMLElement;
     expect(spending.textContent).toContain('USD -200.00');
     expect(spending.classList).toContain('down');

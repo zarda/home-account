@@ -3,21 +3,13 @@ import { LocaleCurrencyPipe } from './locale-currency.pipe';
 import { CurrencyService } from '../../core/services/currency.service';
 import { TranslationService } from '../../core/services/translation.service';
 
-/**
- * Against the real CurrencyService, so the output is the service's own
- * formatting: the account's language and the currency's own decimals.
- */
 describe('LocaleCurrencyPipe', () => {
   let pipe: LocaleCurrencyPipe;
   let service: CurrencyService;
   let translation: TranslationService;
 
   beforeEach(() => {
-    // A rates cache leaked from another spec file would be read by the
-    // constructor's initialization ladder. Start clean.
     localStorage.removeItem('home-account.exchangeRates');
-    // Before the first inject: the constructor starts a rates refresh, and a
-    // successful live fetch would leak a cache into later specs.
     spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
 
     TestBed.configureTestingModule({
@@ -48,7 +40,6 @@ describe('LocaleCurrencyPipe', () => {
 
   describe('a figure that rounds to zero', () => {
     it('reads unsigned for float residue left by a subtraction', () => {
-      // 12.6 - (4.2 + 8.4) is -1.78e-15: a balance that is zero to the cent.
       expect(pipe.transform(12.6 - (4.2 + 8.4), 'USD')).toBe('$0.00');
     });
 

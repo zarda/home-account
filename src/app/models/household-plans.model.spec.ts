@@ -102,8 +102,6 @@ describe('household-plans.model', () => {
         expect([...required]).toEqual(fields.filter(field => !(optional as readonly string[]).includes(field)));
       });
 
-      // The document id is the path, never a field, and the generation is
-      // what every list filters on and every rule compares.
       it('stores the generation and never the document id', () => {
         expect(required).toContain('gen');
         expect(fields).not.toContain('id');
@@ -126,9 +124,6 @@ describe('household-plans.model', () => {
   }
 
   describe("what a plan leaves to the page's reading", () => {
-    // A household budget's spending is folded from the shared copies each
-    // time the page reads it, so no stored figure can go stale; a goal's
-    // progress likewise comes from its linked copies and contributions.
     for (const field of ['spent', 'spentPeriod']) {
       it(`stores no ${field} on a budget`, () => {
         expect(HOUSEHOLD_BUDGET_FIELDS as readonly string[]).not.toContain(field);
@@ -163,8 +158,6 @@ describe('household-plans.model', () => {
       expect(HOUSEHOLD_PLAN_CATEGORY_ID_LENGTH).toEqual({ min: 1, max: 64 });
     });
 
-    // A budget counts copies by built-in id, so a bound that cut one off
-    // would make that category impossible to budget for.
     it('admit every built-in category id', () => {
       for (const { id } of defaultCategories()) {
         expect(id.length).withContext(id).toBeGreaterThanOrEqual(HOUSEHOLD_PLAN_CATEGORY_ID_LENGTH.min);

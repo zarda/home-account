@@ -56,11 +56,6 @@ describe('GeminiService', () => {
   let visionModel: FakeModel;
   let consoleWarnSpy: jasmine.Spy;
 
-  // The local (gitignored) environment may carry a real geminiApiKey, which
-  // initializeGemini falls back to when no explicit key is given. Blank it for
-  // this suite so "no key" tests cannot accidentally initialize, and so the
-  // constructor's fire-and-forget init resolves synchronously instead of
-  // racing test bodies. Restored afterwards for the rest of the test run.
   const env = environment as { geminiApiKey?: string };
   let savedGeminiApiKey: string | undefined;
   let hadGeminiApiKey = false;
@@ -89,8 +84,6 @@ describe('GeminiService', () => {
   function installFakeModels(s: GeminiService): { text: FakeModel; vision: FakeModel } {
     const text: FakeModel = { generateContent: jasmine.createSpy('textGenerate') };
     const vision: FakeModel = { generateContent: jasmine.createSpy('visionGenerate') };
-    // The SDK client and models are private; assign them directly so we
-    // exercise the public methods with deterministic, offline responses.
     const internal = s as unknown as {
       genAI: unknown;
       textModel: FakeModel | null;
@@ -108,8 +101,6 @@ describe('GeminiService', () => {
       'categoriesOrDefaults',
     ]);
     categoryService.categories.and.returnValue(categories);
-    // The real method over the double's live list: a case that reassigns
-    // `categories` mid-way moves both.
     categoryService.categoriesOrDefaults.and.callFake(() => {
       const list = categoryService.categories();
       return list.length ? list : defaultCategories();
@@ -122,10 +113,7 @@ describe('GeminiService', () => {
     ]);
     currencyService.formatAmount.and.callFake(
       (amount: number, code: string) => amount.toFixed(currencyDecimalPlaces(code)));
-    // Identity conversion keeps amounts predictable in assertions.
     currencyService.convert.and.callFake((amount: number) => amount);
-    // Snapshot-or-identity, matching the fixtures below, which never diverge
-    // amountInBaseCurrency from amount.
     currencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
     );
@@ -134,7 +122,6 @@ describe('GeminiService', () => {
       'TranslationService',
       ['t', 'currentLocale']
     );
-    // Echo i18n keys back so prompt content is deterministic.
     translationService.t.and.callFake((key: string) => key);
     translationService.currentLocale.and.returnValue('en');
 
@@ -147,8 +134,6 @@ describe('GeminiService', () => {
       ],
     });
 
-    // Before the inject below: the no-key check runs synchronously from the
-    // constructor, so a spy attached any later would miss it.
     consoleWarnSpy = spyOn(console, 'warn');
     service = TestBed.inject(GeminiService);
     const fakes = installFakeModels(service);
@@ -166,9 +151,6 @@ describe('GeminiService', () => {
       .not.toHaveBeenCalled();
   });
 
-  // ----------------------------------------------------------------
-  // isRateLimitMessage (exported helper)
-  // ----------------------------------------------------------------
   describe('isRateLimitMessage', () => {
     it('returns true for known rate-limit phrasings', () => {
       expect(isRateLimitMessage('Error 429: too much')).toBeTrue();
@@ -184,9 +166,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // initializeGemini / reinitialize / isAvailable
-  // ----------------------------------------------------------------
   describe('initialization', () => {
     it('isAvailable reflects whether a client and text model exist', () => {
       expect(service.isAvailable()).toBeTrue();
@@ -209,10 +188,6 @@ describe('GeminiService', () => {
       expect(service.isAvailable()).toBeFalse();
     });
 
-    // The test that matters for the shared-device leak, and the reason clear()
-    // exists at all. The suite blanks the environment key, so a clear test run
-    // against that state proves nothing — a production build ships one, and
-    // reinitialize(undefined) would quietly re-arm from it. Restore it here.
     describe('with an environment key present', () => {
       beforeEach(() => { env.geminiApiKey = 'env-key-from-build'; });
       afterEach(() => { delete env.geminiApiKey; });
@@ -232,10 +207,6 @@ describe('GeminiService', () => {
 
         await service.reinitialize(undefined);
 
-        // Deliberate: this is how the constructor arms the build's key. That
-        // arm no longer survives start-up: the first bring-up either clears
-        // Gemini or arms the account's own key, and either supersedes it (ADR
-        // 0179). It is also exactly why sign-out must call clear() instead.
         expect(service.isAvailable()).toBeTrue();
       });
     });
@@ -275,7 +246,6 @@ describe('GeminiService', () => {
       const firstModel = internal.textModel;
       await service.reinitialize('same-key', GEMMA_MODEL, GEMMA_VISION_MODEL);
       expect(service.isAvailable()).toBeTrue();
-      // A model switch replaces the underlying model instance.
       expect(internal.textModel).not.toBe(firstModel);
     });
 
@@ -291,16 +261,10 @@ describe('GeminiService', () => {
       await service.reinitialize('key-stable');
       const internal = service as unknown as { genAI: unknown };
       const client = internal.genAI;
-      // Re-running with the same key keeps the same client instance.
       await service.reinitialize('key-stable', GEMMA_MODEL);
       expect(internal.genAI).toBe(client);
     });
 
-    // Three `[GeminiService]` lines used to narrate this path: one on a
-    // model-only switch, one announcing a new key *and its length*, and one
-    // confirming success. ADR 0123's rule took them out and no-console keeps
-    // them out — the second was also the only line in the app that put a
-    // fact about a user's API key on the console.
     it('initializes and switches models without narrating either', async () => {
       const logSpy = spyOn(console, 'log');
 
@@ -312,12 +276,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // An arm superseded while its SDK loads
-  // ----------------------------------------------------------------
-  // A sign-out's clear(), or a newer key, can arrive while an earlier key is
-  // still waiting on the SDK import. Whatever the import brings back belongs to
-  // the latest call, not to the one that started it.
   describe('an arm superseded while its SDK loads', () => {
     afterEach(() => { delete env.geminiApiKey; });
 
@@ -375,7 +333,6 @@ describe('GeminiService', () => {
       expect(internals(service).currentApiKey).toBeNull();
       expect(errorSpy).not.toHaveBeenCalled();
 
-      // The positive proof: the same import, asked for again, does arm.
       await service.reinitialize('gem-a');
       expect(keys).toEqual(['gem-a']);
       expect(service.isAvailable()).toBeTrue();
@@ -431,10 +388,6 @@ describe('GeminiService', () => {
       expect(errorSpy).not.toHaveBeenCalled();
     });
 
-    // The constructor's arm is the build's environment key, and it is
-    // fire-and-forget: a sign-out's clear() can land before its import does.
-    // A second instance, because the suite's own was built with the key
-    // blanked and its arm has long finished.
     it("a clear() while the constructor's environment arm loads leaves the instance down", async () => {
       env.geminiApiKey = 'env-key-from-build';
       const { sdk } = fakeSdk();
@@ -451,8 +404,6 @@ describe('GeminiService', () => {
       } finally {
         held.land(sdk);
       }
-      // The constructor's promise is discarded, so there is nothing to await:
-      // give the import's continuation a turn.
       await new Promise(resolve => setTimeout(resolve, 0));
 
       expect(loadSdkSpy)
@@ -466,9 +417,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // parseReceipt
-  // ----------------------------------------------------------------
   describe('parseReceipt', () => {
     it('throws when no model is available', async () => {
       const internal = service as unknown as { textModel: unknown; visionModel: unknown };
@@ -494,12 +442,10 @@ describe('GeminiService', () => {
       expect(result.merchant).toBe('Store A');
       expect(result.amount).toBe(42.5);
       expect(result.currency).toBe('EUR');
-      // Local parts — a receipt dated the 1st means the 1st wherever it is read.
       expect(result.date).toEqual(new Date(2024, 2, 1));
       expect(result.suggestedCategory).toBe('food_groceries');
       expect(result.confidence).toBe(0.85);
       expect(service.isProcessing()).toBeFalse();
-      // The data: prefix must be stripped before sending.
       const sent = textModel.generateContent.calls.mostRecent().args[0];
       expect(sent.contents[0].parts[1].inlineData.data)
         .withContext('the data: prefix stripped before sending')
@@ -511,9 +457,6 @@ describe('GeminiService', () => {
         suggestedCategory: 'Groceries',
       })));
 
-      // A shared photo can arrive typed application/octet-stream; the strip
-      // must not be anchored on data:image/ or the whole URL travels as the
-      // base64 payload.
       await service.parseReceipt('data:application/octet-stream;base64,abc123');
 
       const sent = textModel.generateContent.calls.mostRecent().args[0];
@@ -530,8 +473,6 @@ describe('GeminiService', () => {
       const result = await service.parseReceipt('abc');
       expect(result.merchant).toBe('Unknown');
       expect(result.amount).toBe(0);
-      // Not defaulted here on purpose: an unreadable currency comes back
-      // empty so the caller can substitute the account's base currency.
       expect(result.currency).toBe('');
       expect(result.date instanceof Date).toBeTrue();
       expect(result.items).toEqual([]);
@@ -591,9 +532,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // suggestCategory
-  // ----------------------------------------------------------------
   describe('parseReceipt receiptCount', () => {
     it('maps a reported multi-receipt count and defaults a missing one to 1', async () => {
       textModel.generateContent.and.resolveTo(makeResult(JSON.stringify({
@@ -655,8 +593,6 @@ describe('GeminiService', () => {
     });
 
     it('files a row as income only when the model answered exactly "income"', async () => {
-      // The strict reader: any other casing, a synonym, a number or no answer
-      // at all is an expense (ADR 0162, ADR 0147).
       const answers: [unknown, 'income' | 'expense'][] = [
         ['income', 'income'],
         ['Income', 'expense'],
@@ -718,9 +654,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // categorizeTransactions
-  // ----------------------------------------------------------------
   describe('categorizeTransactions', () => {
     it('throws when the text model is not available', async () => {
       (service as unknown as { textModel: unknown }).textModel = null;
@@ -741,7 +674,6 @@ describe('GeminiService', () => {
 
       expect(result[0].suggestedCategoryId).toBe('food_groceries');
       expect(result[0].confidence).toBe(0.8);
-      // No match for index 1 -> default with low confidence.
       expect(result[1].suggestedCategoryId).toBe('other_expense');
       expect(result[1].confidence).toBe(0.3);
     });
@@ -811,9 +743,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // interpretSearchQuery
-  // ----------------------------------------------------------------
   describe('interpretSearchQuery', () => {
     const context = {
       today: '2026-07-24',
@@ -850,9 +779,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // generateSpendingSummary
-  // ----------------------------------------------------------------
   describe('generateSpendingSummary', () => {
     const txns: Transaction[] = [
       createTransaction({ type: 'expense', amount: 100, currency: 'USD', categoryId: 'food_groceries', description: 'Big shop' }),
@@ -903,7 +829,6 @@ describe('GeminiService', () => {
         { income: 0, expense: 0 }
       );
       const prompt = textModel.generateContent.calls.mostRecent().args[0].contents[0].parts[0].text;
-      // income/expense both 0 -> the historical block is skipped entirely.
       expect(prompt).not.toContain('Previous period comparison');
     });
 
@@ -951,9 +876,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // getFinancialAdvice
-  // ----------------------------------------------------------------
   describe('getFinancialAdvice', () => {
     const summary: MonthlyTotal = {
       income: 1000, expense: 600, balance: 400, transactionCount: 5, byCategory: [],
@@ -1025,9 +947,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // extractTransactionsFromImage
-  // ----------------------------------------------------------------
   describe('extractTransactionsFromImage', () => {
     it('throws when the vision model is not available', async () => {
       (service as unknown as { visionModel: unknown }).visionModel = null;
@@ -1056,9 +975,6 @@ describe('GeminiService', () => {
     });
 
     it('files a summary the model read as a refund as income, graded for review', async () => {
-      // The direction is the model's answer on the type it was asked for
-      // (ADR 0162). The total stays a magnitude whatever it printed, and its
-      // sign says nothing about which way the money moved (ADR 0147).
       visionModel.generateContent.and.resolveTo(makeResult(JSON.stringify({
         date: '2024-05-10',
         merchant: 'Outfitter',
@@ -1076,9 +992,6 @@ describe('GeminiService', () => {
     });
 
     it('reads anything but exactly "income" as a purchase with no type grade', async () => {
-      // A wrong casing, a stray space, a synonym, another type and no answer at
-      // all are all the side an unanswered row already lands on. Reading them
-      // as a refund on a guess would flag an ordinary receipt for review.
       const answers: unknown[] = ['INCOME', ' income', 'Income', 'refund', 'expense', 1, true, null, undefined];
       for (const answer of answers) {
         visionModel.generateContent.and.resolveTo(makeResult(JSON.stringify({
@@ -1101,16 +1014,11 @@ describe('GeminiService', () => {
       const result = await service.extractTransactionsFromImage('abc');
       expect(result[0].description).toBe('Receipt');
       expect(result[0].amount).toBe(0);
-      // This asserted 'CNY' — a hardcoded default that made an unreadable
-      // currency into a confident wrong one, and disagreed with the 'JPY'
-      // a few lines further down the same method.
       expect(result[0].currency).toBe('');
       expect(result[0].category).toBeUndefined();
     });
 
     it('carries the address the receipt printed, and nothing when it printed none', async () => {
-      // The summary prompt asks for the branch or address the receipt itself
-      // shows; an absent slot has to keep meaning nobody read one.
       visionModel.generateContent.and.resolveTo(makeResult(JSON.stringify({
         date: '2024-05-10',
         merchant: 'Cafe',
@@ -1200,9 +1108,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // extractTransactionsFromMultipleImages (+ extractWithPositionMetadata)
-  // ----------------------------------------------------------------
   describe('extractTransactionsFromMultipleImages', () => {
     it('throws when no model is available', async () => {
       const internal = service as unknown as { textModel: unknown; visionModel: unknown };
@@ -1228,7 +1133,6 @@ describe('GeminiService', () => {
       expect(result[0].imageIndex).toBe(0);
       expect(result[0].category).toBe('food_groceries');
       expect(result[0].receiptTotal).toBe(130);
-      // Defaults filled in for the sparse second item.
       expect(result[1].description).toBe('Coffee');
       expect(result[1].amount).toBe(330);
       expect(result[1].currency).toBe('');
@@ -1281,12 +1185,9 @@ describe('GeminiService', () => {
       expect(result.length).toBe(2);
       expect(result[0].amount).toBe(100);
       expect(result[0].category).toBe('food_groceries');
-      // Merged is the app's own verdict, reached later in consolidation —
-      // never a claim the model gets to make about its own extraction.
       expect(result[0].wasMerged).toBeFalse();
       expect(result[0].mergedFromImages).toEqual([0, 1]);
       expect(result[0].receiptTotal).toBe(130);
-      // Defaults for sparse item.
       expect(result[1].receiptId).toBe(1);
       expect(result[1].imageIndex).toBe(0);
       expect(result[1].currency).toBe('');
@@ -1323,7 +1224,6 @@ describe('GeminiService', () => {
       expect(service.lastError()).toBe('Unknown error');
     });
 
-    // extractWithPositionMetadata error path (single image)
     it('rethrows when single-image itemization fails', async () => {
       visionModel.generateContent.and.rejectWith(new Error('single boom'));
       await expectAsync(service.extractTransactionsFromMultipleImages(['only']))
@@ -1332,17 +1232,12 @@ describe('GeminiService', () => {
     });
 
     it('throws from single-image path when vision model is missing', async () => {
-      // textModel present (so models.length>0) but vision model gone:
-      // the single-image branch requires the vision model specifically.
       (service as unknown as { visionModel: unknown }).visionModel = null;
       await expectAsync(service.extractTransactionsFromMultipleImages(['only']))
         .toBeRejectedWithError('Gemini Vision model not available');
     });
   });
 
-  // ----------------------------------------------------------------
-  // detectCSVMapping
-  // ----------------------------------------------------------------
   describe('detectCSVMapping', () => {
     it('throws when the text model is not available', async () => {
       (service as unknown as { textModel: unknown }).textModel = null;
@@ -1389,9 +1284,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // generateTextWithRetry (exercised via summary/advice) - retry path
-  // ----------------------------------------------------------------
   describe('generateTextWithRetry', () => {
     const summary: MonthlyTotal = {
       income: 1000, expense: 600, balance: 400, transactionCount: 5, byCategory: [],
@@ -1406,7 +1298,6 @@ describe('GeminiService', () => {
         }
         return Promise.resolve(makeResult('Recovered advice. All good.'));
       });
-      // Skip the real 2.5s wait so the test stays fast and deterministic.
       spyOn(window, 'setTimeout').and.callFake(((fn: () => void) => {
         fn();
         return 0 as unknown as ReturnType<typeof setTimeout>;
@@ -1429,7 +1320,6 @@ describe('GeminiService', () => {
     });
 
     it('throws when the text model disappears before retry', async () => {
-      // Directly exercise the guard inside generateTextWithRetry.
       const internal = service as unknown as {
         generateTextWithRetry: (req: unknown) => Promise<unknown>;
         textModel: unknown;
@@ -1440,9 +1330,6 @@ describe('GeminiService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Private helpers exercised directly for full branch coverage
-  // ----------------------------------------------------------------
   describe('private helpers', () => {
     interface Internal {
       getLanguageInstruction: () => string;
@@ -1501,7 +1388,6 @@ describe('GeminiService', () => {
       });
 
       it('falls back to a greedy match for unbalanced brackets', () => {
-        // Opening object never balances; greedy regex grabs a span ending in ]
         const input = '{"a": [1, 2]';
         const out = api.extractJson(input);
         expect(out).toContain('[1, 2]');
@@ -1643,16 +1529,10 @@ describe('GeminiService', () => {
       });
 
       it('matches by partial name', () => {
-        // "Fuel" is contained in the "Fuel & Gas" category name.
         expect(api.mapCategoryNameToId('Fuel')).toBe('transport_fuelAndGas');
       });
 
       it('maps known keywords when no category name matches', () => {
-        // The catalog carries the ids the table names but under names none of
-        // these answers contain, so the keyword rung is what resolves them —
-        // and a keyword whose id the account does not have resolves to
-        // nothing, because the table is a compiled-in guess rather than a
-        // second catalog.
         categoryService.categories.and.returnValue([
           createCategory({ id: 'food_coffeeAndDrinks', name: 'Hot Beverages' }),
           createCategory({ id: 'transport_fuelAndGas', name: 'Petrol' }),

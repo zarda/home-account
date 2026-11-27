@@ -153,12 +153,6 @@ describe('CommandPaletteComponent', () => {
     expect(component.filtered().map(command => command.labelKey)).toEqual(['nav.household']);
   });
 
-  /**
-   * Rows are buttons, never anchors: app.smoke.spec's aria-current invariant
-   * walks `a.nav-item` and asserts exactly one marks itself current, so a
-   * palette that navigated with links would join that set from inside a
-   * dialog and fail every route.
-   */
   it('renders rows as buttons rather than links', () => {
     expect(rows().length).toBeGreaterThan(0);
     for (const row of rows()) {
@@ -195,9 +189,6 @@ describe('CommandPaletteComponent', () => {
     expect(fixture.nativeElement.querySelector('.palette-empty')).toBeTruthy();
   });
 
-  // The filter memo folds the catalog version, so switching language
-  // re-labels and re-filters the open palette instead of matching the
-  // previous locale's words.
   it('re-filters against the new catalog after a locale switch', () => {
     type('レポート');
     expect(component.filtered().length).toBe(0);
@@ -223,7 +214,6 @@ describe('CommandPaletteComponent', () => {
       component.select(dashboard);
 
       expect(dialogRef.close).toHaveBeenCalled();
-      // Still nothing: the navigation waits for the close to finish.
       expect(router.navigate).not.toHaveBeenCalled();
 
       closed$.next(undefined);
@@ -266,9 +256,6 @@ describe('CommandPaletteComponent', () => {
       expect(quickAdd.openScanReceipt).toHaveBeenCalledTimes(1);
     });
 
-    // The rows stay hit-testable for the whole exit transition, so without a
-    // latch a double-click queues two runs on the one close — two stacked
-    // add-transaction dialogs, both opened with disableClose.
     it('runs the command once however many times it is chosen', () => {
       const add = component.actionResults()[0];
 
@@ -302,8 +289,6 @@ describe('CommandPaletteComponent', () => {
     });
   });
 
-  // docs/shortcuts.md promises "type a few letters, Enter" — no ArrowDown
-  // first.
   describe('enter in the search box', () => {
     it('runs the first result', () => {
       type('budget');
@@ -333,7 +318,6 @@ describe('CommandPaletteComponent', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     });
 
-    // The Enter that commits a kana composition is text, not a command.
     it('leaves an IME composition alone', () => {
       type('budget');
 
@@ -366,7 +350,6 @@ describe('CommandPaletteComponent', () => {
       arrowOn(rows()[1], 'ArrowUp');
       expect(document.activeElement).toBe(rows()[0]);
 
-      // First row, ArrowUp: nothing above it to take focus.
       arrowOn(rows()[0], 'ArrowUp');
       expect(document.activeElement).toBe(rows()[0]);
 
@@ -387,15 +370,6 @@ describe('CommandPaletteComponent', () => {
   });
 });
 
-/**
- * The Shortcuts section (#446): reference, not a command. It renders through
- * the real template, as the describe above does, and is driven by the
- * dialog's data the way KeyboardShortcutService opens it: `?` passes
- * `{section: 'shortcuts'}`, Ctrl/Cmd+K passes no data at all, so the token
- * has to be optional. `create` awaits nothing once the palette exists: the
- * section is part of the palette's own template, so it is there after the
- * first render, with no chunk that could arrive late or not at all.
- */
 describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
   let fixture: ComponentFixture<CommandPaletteComponent>;
   let component: CommandPaletteComponent;
@@ -482,8 +456,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     expect(sectionTitles()).toEqual(['Keyboard shortcuts', 'Go to', 'Actions']);
   });
 
-  // A section loaded from a chunk pops in a moment after the palette on the
-  // first open, and is missing from a first open made offline.
   it('is in the DOM on the very first open, after one render and nothing awaited, and stays', async () => {
     await create({ section: 'shortcuts' });
 
@@ -508,7 +480,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     }));
     expect(entries).toEqual([
       { keys: ['n'], label: 'Add a transaction' },
-      // Both modifiers: there is no platform detection to pick one.
       { keys: ['Ctrl', 'K', '⌘', 'K'], label: 'Open or close this palette' },
       { keys: ['?'], label: 'Show these shortcuts' },
       { keys: ['Ctrl', 'Z', '⌘', 'Z'], label: 'Take back a delete while its Undo is shown' },
@@ -566,8 +537,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     }
   });
 
-  // Enter runs filtered()[0] and the arrows rove `.palette-item`: a shortcut
-  // row in either would be "run" or focused as if it were a command.
   it('is never a command: no row of it is a .palette-item, focusable, or in filtered()', async () => {
     await create({ section: 'shortcuts' });
 
@@ -607,9 +576,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     expect(document.activeElement).toBe(rows()[0]);
   });
 
-  // A pin, not a behaviour: the section is the palette's own markup on the
-  // palette's own classes, so both sides read one rule. It fails only if a
-  // restyled copy of the title or the section gap comes back and drifts.
   it("titles and spaces the section the way the palette does its own", async () => {
     await create();
 
@@ -630,18 +596,12 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
       .toBe(sectionGap(el().querySelector('.palette-section')));
   });
 
-  // The keys sit in a fixed column, so a row with two chords wraps. A wrap
-  // inside a chord leaves "⌘" at the end of one line and its "K" alone on the
-  // next, which reads as two shortcuts.
   for (const width of [520, 288]) {
     it(`never splits a chord across lines at ${width} px`, async () => {
       await create({ section: 'shortcuts' });
       const host = el();
       host.style.display = 'block';
       host.style.width = `${width}px`;
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
@@ -676,10 +636,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
 
   it('passes the axe sweep in both schemes', async () => {
     await create({ section: 'shortcuts' });
-    // The palette has no fill of its own: it opens in a dialog. Rendered bare
-    // it runs on far below body's box, and axe left every row and title down
-    // there undecided while the pass read clean. It stands on its dialog's
-    // surface, as Material paints it, rather than on the page it never sits on.
     el().style.display = 'block';
     el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
 

@@ -131,7 +131,7 @@ describe('CategoryBreakdownComponent', () => {
     const mockCurrencyService = {
       currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
       getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
-      convert: (amount: number) => amount, // 1:1 conversion for tests
+      convert: (amount: number) => amount,
       amountInBase: (t: Transaction) => t.amountInBaseCurrency
     };
 
@@ -199,16 +199,12 @@ describe('CategoryBreakdownComponent', () => {
       component.selectedType.set('expense');
       const breakdown = component.categoryBreakdown();
 
-      // Should only include expense category transactions
-      expect(breakdown.length).toBe(2); // cat1 and cat2
+      expect(breakdown.length).toBe(2);
     });
 
-    // selectedType is a signal that starts on 'expense'; this case reads the
-    // breakdown without setting it, so it pins the default side.
     it('should use selectedType when filtering', () => {
-      // selectedType defaults to 'expense', which filters to expense transactions
       const breakdown = component.categoryBreakdown();
-      expect(breakdown.length).toBe(2); // cat1 and cat2 are expense categories
+      expect(breakdown.length).toBe(2);
     });
   });
 
@@ -222,7 +218,7 @@ describe('CategoryBreakdownComponent', () => {
 
     it('should group transactions by category', () => {
       const breakdown = component.categoryBreakdown();
-      expect(breakdown.length).toBe(2); // 2 expense categories with transactions
+      expect(breakdown.length).toBe(2);
     });
 
     it('should calculate total per category', () => {
@@ -234,12 +230,9 @@ describe('CategoryBreakdownComponent', () => {
     it('should calculate percentage of total', () => {
       const breakdown = component.categoryBreakdown();
       const food = breakdown.find(b => b.categoryId === 'cat1');
-      // 200 out of 250 total expense = 80%
       expect(food?.percentage).toBe(80);
     });
 
-    // The shared fixture already arrives largest first, so a smaller total
-    // arrives first here: the order can only come from the sort.
     it('lists the larger total first (pin)', () => {
       component.transactions = [
         { ...mockTransactions[0], id: 'p1', categoryId: 'cat1', amount: 50, amountInBaseCurrency: 50 },
@@ -270,16 +263,11 @@ describe('CategoryBreakdownComponent', () => {
       expect(component.total()).toBe(250);
     });
 
-    // No set here: selectedType is a signal that starts on 'expense', so this
-    // case pins the default side.
     it('should calculate total using default expense type', () => {
-      expect(component.total()).toBe(250); // 200 + 50 expense transactions
+      expect(component.total()).toBe(250);
     });
   });
 
-  // #429 P1: this used to convert every past transaction at whatever rate was
-  // loaded when the tab rendered, so the total on this tab and the exported
-  // report of the same period could disagree.
   describe('currency conversion', () => {
     it('reads the base-currency snapshot rather than a live conversion', () => {
       component.transactions = [
@@ -289,8 +277,6 @@ describe('CategoryBreakdownComponent', () => {
       component.selectedType.set('expense');
       fixture.detectChanges();
 
-      // The mock's `convert` is a 1:1 passthrough, so a total of 999 can only
-      // have come from amountInBase reading the stamped snapshot.
       expect(component.total()).toBe(999);
     });
   });
@@ -315,9 +301,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // #488: rows arrive date-descending, so a fold that keeps first-seen order
-  // through a stable sort lists a tie by whichever row is newest. Each tie
-  // here has the higher id's row first, the order that exposes that.
   describe('a tie between categories', () => {
     const freelance: Category = { ...mockCategories[2], id: 'cat4', name: 'Freelance' };
     const row = (id: string, type: 'expense' | 'income', categoryId: string, amount: number): Transaction => ({
@@ -350,8 +333,6 @@ describe('CategoryBreakdownComponent', () => {
       expect(component.chartTotals().map(t => t.categoryId)).withContext('income donut').toEqual(['cat3', 'cat4']);
     });
 
-    // The lower id's row arrives first, so arrival order would already list
-    // it first: only the unrounded 0.30000000000000004 can put cat2 ahead.
     it('counts a total that differs only by float noise as a tie', () => {
       component.transactions = [
         row('n1', 'expense', 'cat1', 0.3),
@@ -366,10 +347,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // The shared TestBed above blanks the template, so it cannot catch the
-  // donut's drill-down being left unwired, nor read what the stylesheet
-  // paints. Re-configure to render the REAL breakdown template with the
-  // chart swapped for a stub.
   async function renderRealTemplate(
     t: (key: string) => string = key => key
   ): Promise<ComponentFixture<CategoryBreakdownComponent>> {
@@ -441,15 +418,11 @@ describe('CategoryBreakdownComponent', () => {
 
       realFixture.componentInstance.selectedType.set('income');
       realFixture.detectChanges();
-      // The donut is showing income categories here, so a hardcoded expense
-      // type would open a list that can only ever be empty.
       innerChart().categoryActivated.emit('cat3');
 
       expect(activated).toEqual([{ categoryId: 'cat3', type: 'income' }]);
     });
 
-    // A radio group is entered by its name, so a reader hears that the two
-    // choices are a transaction type before the first of them.
     it('names its Expenses / Income group', () => {
       const group = (realFixture.nativeElement as HTMLElement).querySelector('mat-button-toggle-group') as HTMLElement;
 
@@ -459,8 +432,6 @@ describe('CategoryBreakdownComponent', () => {
         .toBe('transactions.type');
     });
 
-    // #488: the panels and the donut both render a tie in category id order,
-    // with the higher id's row arriving first.
     it('renders a tie in category id order in the panels and the donut', () => {
       realFixture.componentInstance.transactions = [
         { ...mockTransactions[0], id: 'e1', categoryId: 'cat2', amount: 100, amountInBaseCurrency: 100 },
@@ -468,7 +439,6 @@ describe('CategoryBreakdownComponent', () => {
       ];
       realFixture.detectChanges();
 
-      // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
       expect(names)
@@ -480,15 +450,6 @@ describe('CategoryBreakdownComponent', () => {
     });
 
     it('keeps the amount in the row when a description is far too long', () => {
-      /* `.transaction-info` had no `min-width: 0`, so it floored at its own
-         min-content size, refused to shrink, and pushed the amount out of the
-         panel — G1 in docs/ui-overflow.md, the same defect the transaction row
-         had. Measured rather than asserted on the stylesheet, because the
-         declaration only matters if it changes where the amount lands.
-
-         Attached to the document at a fixed width: an element with no layout
-         box has no geometry to check, and a width that came from the browser
-         running the test would make this pass or fail by window size. */
       realFixture.componentInstance.transactions = [
         {
           ...mockTransactions[0],
@@ -518,10 +479,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // #497: a category the catalog lacks reads in the reader's language. The
-  // stub marks what it translates, so a name translated twice, once in the
-  // breakdown and again by a pipe in the template, shows as ‹‹…›› where an
-  // echo of the key could not tell the two apart.
   describe('a category the catalog lacks (real template)', () => {
     it('names its panel in the reader\'s language, translated once like a named one', async () => {
       const realFixture = await renderRealTemplate(key => `‹${key}›`);
@@ -531,7 +488,6 @@ describe('CategoryBreakdownComponent', () => {
       ];
       realFixture.detectChanges();
 
-      // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
       expect(names)
@@ -1011,11 +967,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // The Reports page's h1 heads the tab with no heading between. The reused
-  // donut's title is an h2 under it, and each panel's recent transactions an
-  // h3 under that; with nothing to chart, the empty state stands where the
-  // donut would, an h2. The donut is the real one here, as its title is the
-  // level the panels sit under.
   describe('its headings (real template, with the real donut)', () => {
     let realFixture: ComponentFixture<CategoryBreakdownComponent>;
     const outline = () => headingOutline(realFixture.nativeElement);
@@ -1082,7 +1033,6 @@ describe('CategoryBreakdownComponent', () => {
 
     beforeEach(async () => {
       realFixture = await renderRealTemplate();
-      // The breakdown sits on the reports tab group's card surface (reports.component.scss).
       (realFixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--surface-card)';
     });
 
@@ -1100,7 +1050,6 @@ describe('CategoryBreakdownComponent', () => {
           expectPainted(part('.total-label'), '--text-muted', `${theme} total label`);
           expectPainted(part('.category-name'), '--text-primary', `${theme} name`);
           expectPainted(part('.category-percentage'), '--text-muted', `${theme} share`);
-          // Shown from 768 px, wider than the Karma window, so only its colour is read.
           expect(getComputedStyle(part('.category-amount')).color)
             .withContext(`${theme} amount`)
             .toBe(tokenValue('--text-primary'));

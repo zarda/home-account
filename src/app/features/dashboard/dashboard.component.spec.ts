@@ -162,7 +162,6 @@ describe('DashboardComponent', () => {
   let currencyService: jasmine.SpyObj<CurrencyService>;
   let snackBar: jasmine.SpyObj<MatSnackBar>;
   let announcer: jasmine.SpyObj<AnnouncerService>;
-  // The shared stub's real signals (locale, catalog version) with `t` a spy.
   let translation: Omit<TranslationStub, 't'> & { t: jasmine.Spy<TranslationStub['t']> };
   let pendingFilters: jasmine.SpyObj<PendingFiltersService>;
   let router: jasmine.SpyObj<Router>;
@@ -207,9 +206,6 @@ describe('DashboardComponent', () => {
     return land;
   }
 
-  // Each call hands out a fresh never-completing Subject, the shape of the
-  // real Firestore wrappers: the only way a listener is released is an
-  // explicit unsubscribe, so `observed` tells the truth about leaks.
   /**
    * Makes each call of `spy` hand out a fresh Subject that never completes, the shape of the real
    * Firestore wrappers, and returns every Subject made. A listener is released only by an explicit
@@ -245,9 +241,6 @@ describe('DashboardComponent', () => {
       getExpensesInRange: jasmine.createSpy('getExpensesInRange').and.returnValue(of([])),
       getEarliestTransactionDateFromServer: () => Promise.resolve(null),
     };
-    // The active lists are computed from a writable source, as in the
-    // services; a case sets the source, which is what the services' reads
-    // write.
     const budgets = signal<Budget[]>([]);
     budgetService = {
       budgets,
@@ -277,8 +270,6 @@ describe('DashboardComponent', () => {
         .createSpy('getUpcomingScheduleFromServer')
         .and.returnValue(Promise.resolve({ occurrences: [], olderCount: 0 })),
     };
-    // Root-provided, so without this the real service is constructed and its
-    // Firestore injection fails.
     insightSnapshotService = {
       generateClosedMonths: jasmine
         .createSpy('generateClosedMonths')
@@ -300,16 +291,9 @@ describe('DashboardComponent', () => {
     pendingFilters = jasmine.createSpyObj('PendingFiltersService', ['apply', 'consume']);
     router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
     router.navigate.and.returnValue(Promise.resolve(true));
-    // Root-provided and reaches AppLockService, which throws on this suite's
-    // userId-less AuthService double — doubled here rather than left real.
     widgetSnapshots = jasmine.createSpyObj('WidgetSnapshotService', ['publish']);
-    // Root-provided, and the real one constructs every provider's client.
     cloudLLM = { hasAnyCloudProvider: signal(false) };
-    // Router is a spy here, so nothing else provides ActivatedRoute; the
-    // real-template describe keeps provideRouter's root route instead.
     activatedRoute = { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap({})) };
-    // Root-provided, and the real one reads AuthService.userId, which this
-    // suite's double does not have.
     recap = {
       load: jasmine.createSpy('load').and.resolveTo(),
       weekKey: signal('2026-09-21'),
@@ -346,8 +330,6 @@ describe('DashboardComponent', () => {
     expect(build().componentInstance).toBeTruthy();
   });
 
-  // The welcome line is asserted where it is printed: 'the greeting', in the
-  // real-template describe below.
   describe('user-derived signals', () => {
     it('reads the base currency from preferences with a USD fallback', () => {
       const component = build().componentInstance;
@@ -384,15 +366,11 @@ describe('DashboardComponent', () => {
           amountInBaseCurrency: 25.42,
         }),
       ]);
-      // A live conversion would misreport the raw foreign amount when rates
-      // have not loaded yet — the stored snapshot must win.
       currencyService.convert.and.returnValue(3800);
       expect(build().componentInstance.totalIncome()).toBeCloseTo(25.42, 2);
     });
 
     it('rounds totals at the fold boundary through the shared sumByType', () => {
-      // 0.1 + 0.2 must come out exactly 0.3 — roundMoney at the fold
-      // boundary, not float dust left for Intl to format away.
       transactionService.transactions.set([
         createTransaction({ type: 'expense', amount: 0.1, amountInBaseCurrency: 0.1 }),
         createTransaction({ type: 'expense', amount: 0.2, amountInBaseCurrency: 0.2 }),
@@ -406,8 +384,6 @@ describe('DashboardComponent', () => {
       expect(totals[1]).toEqual(jasmine.objectContaining({ categoryId: 'travel', total: 100, count: 1 }));
     });
 
-    // #438 P4: the category fold reports uses, so an exact tie ranks by id
-    // rather than by whichever row the listener happened to deliver first.
     it('ranks an exact tie between categories by category id', () => {
       transactionService.transactions.set([
         createTransaction({ type: 'expense', amount: 50, categoryId: 'travel' }),
@@ -462,8 +438,6 @@ describe('DashboardComponent', () => {
     });
 
     it('a foreign publish to the shared signal cannot clear the spinner', () => {
-      // The old constructor effect keyed on the signal's contents and cleared
-      // the spinner before this component's own window had ever loaded.
       const window$ = new Subject<unknown[]>();
       transactionService.getByDateRange.and.returnValue(window$);
       const fixture = build();
@@ -475,9 +449,6 @@ describe('DashboardComponent', () => {
       expect(fixture.componentInstance.showInitialSpinner()).toBeTrue();
     });
 
-    // #259: the AI summary keys its request on this label and describes the rows
-    // it is handed, so the two must flip together or it summarises one period
-    // using another's data — and caches the answer under the wrong key.
     it('publishes the period only when the rows for it arrive', () => {
       const window$ = new Subject<unknown[]>();
       transactionService.getByDateRange.and.returnValue(window$);
@@ -493,7 +464,6 @@ describe('DashboardComponent', () => {
       component.onPeriodSelection(selection(
         'lastMonth', new Date(2025, 3, 1), new Date(2025, 3, 30, 23, 59, 59)));
 
-      // The selector has moved; the rows have not.
       expect(component.publishedPeriodOption()).toBe(defaultPeriodSelection().option);
 
       next$.next([]);
@@ -509,8 +479,6 @@ describe('DashboardComponent', () => {
       component.onPeriodSelection(selection(
         'lastMonth', new Date(2025, 3, 1), new Date(2025, 3, 30, 23, 59, 59)));
 
-      // The previous period's rows are still on screen, so the summary should
-      // keep describing them rather than relabelling them.
       expect(component.publishedPeriodOption()).toBe(defaultPeriodSelection().option);
     });
 
@@ -634,9 +602,6 @@ describe('DashboardComponent', () => {
       });
     }
 
-    // The current window is clamped to end-of-today, so its comparison
-    // window must stop at the same elapsed offset — part of a month against
-    // all of the previous one reads as a large false decline.
     describe('previous window truncation mid-period', () => {
       beforeEach(() => {
         jasmine.clock().install();
@@ -869,9 +834,6 @@ describe('DashboardComponent', () => {
       });
     }
 
-    // Hidden means composing nothing, not just an unrendered card (#87): a
-    // level that would otherwise ground insights must still skip the query
-    // and drop any listener it already opened.
     it('never queries the baseline while insights is hidden', () => {
       setLevel({ ragInsightsLevel: 'standard', dashboardLayout: { order: [], hidden: ['insights'] } });
       const fixture = build();
@@ -908,8 +870,6 @@ describe('DashboardComponent', () => {
     });
   });
 
-  // The baseline's rule above, for the recent and upcoming listeners (#442):
-  // a hidden card opens no listener that nothing else on the page reads.
   describe('listeners of hidden cards', () => {
     const rent: RecurringOccurrence = {
       recurringId: 'r1',
@@ -988,8 +948,6 @@ describe('DashboardComponent', () => {
     });
 
     describe('upcoming', () => {
-      // The widget does not hold it open either (#441 P5): it leaves a hidden
-      // card's section out, so on a device build too nothing else reads it.
       it('never opens the upcoming listener while Upcoming is hidden and the recap is off', () => {
         setPreferences(hiding('upcoming'));
         const fixture = build();
@@ -999,7 +957,6 @@ describe('DashboardComponent', () => {
         expect(fixture.componentInstance.upcomingSchedule()).toEqual({ occurrences: [], olderCount: 0 });
       });
 
-      // A pin: the recap lists the week ahead's bills from the same window.
       it('keeps the upcoming listener for the recap while Upcoming is hidden', () => {
         setPreferences({ ...hiding('upcoming'), enableWeeklyRecap: true });
         const fixture = build();
@@ -1029,8 +986,6 @@ describe('DashboardComponent', () => {
       });
     });
 
-    // A pin: each gate is a boolean, so only a change to its own card or reader
-    // can reopen the listener behind it.
     it('keeps each listener through a change to another card or preference', () => {
       const fixture = build();
       fixture.detectChanges();
@@ -1044,9 +999,6 @@ describe('DashboardComponent', () => {
       expect(recurringService.getUpcomingSchedule).toHaveBeenCalledTimes(1);
     });
 
-    // A pin: budgets has a card, but the banner (which cannot be hidden), the
-    // recap's alerts, insights and the reminder sweep all read the list, so it
-    // stays ungated.
     it('subscribes to budgets exactly once, whatever is hidden', () => {
       setPreferences(hiding('recent', 'upcoming', 'chart', 'insights', 'budgets'));
       const fixture = build();
@@ -1159,9 +1111,6 @@ describe('DashboardComponent', () => {
       expect(fixture.componentInstance.upcomingOccurrences()).toEqual([rent]);
     });
 
-    // A scheduled occurrence has no write-time base-currency snapshot, so the
-    // net is the one figure on this card that must be converted live — and it
-    // has to add unlike currencies with income on the positive side.
     it('converts each occurrence to base currency and signs income positive', () => {
       currencyService.convert.and.callFake(
         (amount: number, from: string) => (from === 'JPY' ? amount / 100 : amount));
@@ -1195,9 +1144,6 @@ describe('DashboardComponent', () => {
       expect(fixture.componentInstance.upcomingNet()).toBe(-0.3);
     });
 
-    // The occurrences behind the floor are a count, not rows: the card names
-    // them, and folding them into the net would make the figure disagree with
-    // the days listed above it.
     it('folds only the shown occurrences into the net', () => {
       recurringService.getUpcomingSchedule.and.returnValue(of({
         occurrences: [occurrence({ recurringId: 'r1', type: 'expense', amount: 1200 })],
@@ -1212,7 +1158,6 @@ describe('DashboardComponent', () => {
     });
   });
 
-  // #446: a reminder's tap opens /dashboard?bill=<rule> or ?recap=<week>.
   describe('links from a notification', () => {
     const rent: RecurringOccurrence = {
       recurringId: 'r1',
@@ -1245,8 +1190,6 @@ describe('DashboardComponent', () => {
     const settle = () => new Promise(resolve => setTimeout(resolve));
 
     describe('?bill', () => {
-      // The recap keeps the window's listener open while Upcoming is hidden;
-      // the redirect does not wait for it to emit.
       it('opens the recurring rules at once while Upcoming is hidden, and says why', async () => {
         setPreferences({ ...hiding('upcoming'), enableWeeklyRecap: true });
         recurringService.getUpcomingSchedule.and.returnValue(new Subject<UpcomingSchedule>());
@@ -1261,10 +1204,6 @@ describe('DashboardComponent', () => {
         expect(fixture.componentInstance.billInFocus()).toBeNull();
       });
 
-      // The sentence is said once the rules page is open, so no card on the
-      // page being left can follow it. The recap's own sentence lands while
-      // the budgets chunk is still being fetched and queues behind a reason
-      // said first, leaving the live region on the recap's sentence.
       it('says why only once the recurring rules are open while Upcoming is hidden', async () => {
         setPreferences({ ...hiding('upcoming'), enableWeeklyRecap: true });
         recurringService.getUpcomingSchedule.and.returnValue(new Subject<UpcomingSchedule>());
@@ -1328,10 +1267,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).toHaveBeenCalledOnceWith('dashboard.billLinkNotUpcoming');
       });
 
-      // The recap's composition lands while the budgets chunk is being fetched
-      // on a cold start, and its sentence queues behind this one if this is
-      // said first, leaving the live region on the recap's sentence. Said once
-      // the page is open, nothing on the dashboard being left can follow it.
       it('says why only once the recurring rules are open', async () => {
         open({ bill: 'gone' });
         const fixture = build();
@@ -1351,10 +1286,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).toHaveBeenCalledOnceWith('dashboard.billLinkNotUpcoming');
       });
 
-      // A navigation that was superseded (the user went elsewhere first) or
-      // refused by a guard resolves false: the sentence would describe a page
-      // the user is not on. One a guard redirected resolves with the
-      // redirect's outcome.
       it('does not say why when the navigation to the recurring rules was superseded', async () => {
         open({ bill: 'gone' });
         const fixture = build();
@@ -1391,8 +1322,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).toHaveBeenCalledOnceWith('dashboard.billLinkNotUpcoming');
       });
 
-      // Offline the read rejects; the rules page lists every rule that exists,
-      // so it is still the right place, and it is reached at once.
       it('opens the recurring rules when the server cannot be asked', async () => {
         recurringService.getUpcomingScheduleFromServer.and.returnValue(Promise.reject(new Error('offline')));
         open({ bill: 'r1' });
@@ -1407,12 +1336,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).toHaveBeenCalledOnceWith('dashboard.billLinkNotUpcoming');
       });
 
-      // A persistent cache answers the listener first, and it can predate the
-      // rule or its move into the fortnight. Sending the user away is done
-      // once, so the card's "absent" is only acted on once the server agrees.
-      // The listener walks its fortnight only when it emits, and a page open
-      // since an earlier day gets no emission to walk it again: the stream it
-      // holds never brings the rule, so the page asks a re-opened one.
       it('re-opens the listener when the server has the rule the window lacked, and asks the card on its first emission', async () => {
         const stale$ = new Subject<UpcomingSchedule>();
         const fresh$ = new Subject<UpcomingSchedule>();
@@ -1466,8 +1389,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).toHaveBeenCalledOnceWith('dashboard.billLinkNotUpcoming');
       });
 
-      // A pin: the effect closed the listener when the card went, and opens it
-      // again if the card comes back; the pending rule is asked of that one.
       it('leaves the listener closed when Upcoming is hidden during the read', async () => {
         let answer!: (schedule: UpcomingSchedule) => void;
         recurringService.getUpcomingScheduleFromServer.and.returnValue(new Promise(resolve => (answer = resolve)));
@@ -1504,8 +1425,6 @@ describe('DashboardComponent', () => {
         expect(fixture.componentInstance.billInFocus()).toBe('r1');
       });
 
-      // The server listed it, so a second "absent" is the card's last word:
-      // no second read, and no loop between the two.
       it('opens the recurring rules on a second absent for a rule the server listed, asking once', async () => {
         recurringService.getUpcomingScheduleFromServer.and.returnValue(
           Promise.resolve({ occurrences: [rent], olderCount: 0 })
@@ -1543,8 +1462,6 @@ describe('DashboardComponent', () => {
         expect(announcer.announce).not.toHaveBeenCalled();
       });
 
-      // Reminders booked for the same minute are tapped one after another,
-      // and the read for the first can still be out when the second lands.
       describe('when a newer link arrives during the read', () => {
         let answer: (schedule: UpcomingSchedule) => void;
 
@@ -1634,7 +1551,6 @@ describe('DashboardComponent', () => {
         expect(router.navigate.calls.allArgs()).toEqual([strip(), strip(), strip()]);
       });
 
-      // The strip is itself a query-params change, read like any other.
       it('leaves a pending request alone when the stripped URL comes back', () => {
         const upcoming$ = new Subject<UpcomingSchedule>();
         recurringService.getUpcomingSchedule.and.returnValue(upcoming$);
@@ -1718,8 +1634,6 @@ describe('DashboardComponent', () => {
         recap.visible.set(true);
         land();
         await drainMicrotasks();
-        // The card renders its region only on the render after the load lands,
-        // so a focus that does not wait for that render finds nothing.
         showRegion(fixture);
         await settle(fixture);
 
@@ -1803,8 +1717,6 @@ describe('DashboardComponent', () => {
       expect(budgets$.observed).toBeFalse();
     });
 
-    // Alert presentation itself (message, severity, dismissal, announce)
-    // lives in BudgetAlertBannerComponent and is covered by its own spec.
     it('exposes the alerts signal the banner consumes', () => {
       budgetService.budgetAlerts.set([warningAlert, exceededAlert]);
       build().detectChanges();
@@ -1814,7 +1726,6 @@ describe('DashboardComponent', () => {
 
   describe('period-scoped listener lifecycle', () => {
     function trackAllStreams() {
-      // Standard tier so the anomaly-baseline stream participates too.
       authService.currentUser.set(
         createUser({ preferences: { ragInsightsLevel: 'standard' } as User['preferences'] }));
       return {
@@ -1842,13 +1753,10 @@ describe('DashboardComponent', () => {
         expect(created.filter(s => s.observed).length).toBe(1);
         expect(created[created.length - 1].observed).toBeTrue();
       }
-      // The latest rows, whatever the period: nothing to supersede.
       expect(recent.length).withContext('recent listeners opened').toBe(1);
       expect(recent[0].observed).toBeTrue();
     });
 
-    // A pin: every stream, the recent one included, ends through
-    // takeUntilDestroyed, so a gate holds nothing open past destroy.
     it('releases every listener on destroy, the recent one included', () => {
       const { periodScoped, recent } = trackAllStreams();
       const fixture = build();
@@ -1923,8 +1831,6 @@ describe('DashboardComponent', () => {
     const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
 
     beforeEach(() => {
-      // In the app NgZone.onError feeds the ErrorHandler; under TestBed the
-      // fixture rethrows what onError hears instead. Both are watched.
       errorHandler = jasmine.createSpyObj<ErrorHandler>('ErrorHandler', ['handleError']);
       TestBed.configureTestingModule({ providers: [{ provide: ErrorHandler, useValue: errorHandler }] });
       zoneErrors = [];
@@ -1994,8 +1900,6 @@ describe('DashboardComponent', () => {
           expect(read.shown(page)).withContext('shown after the failure').toEqual(read.painted);
         });
 
-        // Aborted is Firestore shutting down; a refusal is what a listener
-        // hears when the sign-in it was opened under ends.
         for (const code of ['aborted', 'permission-denied']) {
           it(`passes over ${code} without a word, and keeps what its card showed`, async () => {
             const { page, inAngularZone } = await paintThenFail(read, code);
@@ -2053,10 +1957,6 @@ describe('DashboardComponent', () => {
   });
 
   describe('widget snapshot publishing', () => {
-    // Every case flushes the constructor effect with TestBed.tick(): the
-    // signal writes below happen outside a template binding, so nothing else
-    // schedules it.
-
     /** The account's preferences with a new base currency, the rest as they stand. */
     function setBaseCurrency(baseCurrency: string): void {
       const current = authService.currentUser()!;
@@ -2117,8 +2017,6 @@ describe('DashboardComponent', () => {
       window$.next([]);
       TestBed.tick();
 
-      // Literal figures, not the component's own signals: income 1000 minus
-      // expense 400 seeded above.
       expect(widgetSnapshots.publish).toHaveBeenCalledOnceWith({
         spent: 400,
         net: 600,
@@ -2149,13 +2047,6 @@ describe('DashboardComponent', () => {
       expect(widgetSnapshots.publish).not.toHaveBeenCalled();
     });
 
-    // The `publishedPeriodOption() !== 'thisMonth'` guard is what
-    // stops a budget or occurrence change from republishing while parked on
-    // another period. Switching periods alone touches none of the effect's
-    // tracked signals, so the case above never runs the effect again to
-    // exercise it — this one changes activeBudgets, upcomingOccurrences, the
-    // base currency and the catalog version directly, after the switch, to
-    // force that.
     it('does not republish when tracked signals change while parked on another period', () => {
       const window$ = new Subject<Transaction[]>();
       transactionService.getByDateRange.and.returnValue(window$);
@@ -2208,8 +2099,6 @@ describe('DashboardComponent', () => {
       expect(widgetSnapshots.publish).not.toHaveBeenCalled();
     });
 
-    // The publishing effect's own rule: a write to the shared signal must not be
-    // mistaken for a paint of this component's own window.
     it('a foreign write to the shared transactions signal does not republish', () => {
       const window$ = new Subject<Transaction[]>();
       transactionService.getByDateRange.and.returnValue(window$);
@@ -2256,8 +2145,6 @@ describe('DashboardComponent', () => {
       expect(widgetSnapshots.publish).toHaveBeenCalledTimes(1);
     });
 
-    // #441 P4: the figures are formatted in the base currency, and a currency
-    // change moves them without a new paint of the window.
     it('republishes the figures in a new base currency', () => {
       convertYenAt150();
       paintThisMonth(new Subject<Transaction[]>());
@@ -2286,8 +2173,6 @@ describe('DashboardComponent', () => {
       });
     });
 
-    // The labels are composed from the catalog, which arrives after the first
-    // paint on a cold start and again on a language switch.
     it('republishes when a catalog loads', () => {
       paintThisMonth(new Subject<Transaction[]>());
       widgetSnapshots.publish.calls.reset();
@@ -2306,10 +2191,6 @@ describe('DashboardComponent', () => {
       });
     });
 
-    // A pin: the effect reads the base currency, not the user it comes from, so
-    // an edit to the profile that leaves the currency alone stays quiet. Proved
-    // by mutation: reading `authService.currentUser()` in the effect fails it.
-    // The currency change after it is the positive proof the effect still runs.
     it('does not republish when the account changes but the base currency does not', () => {
       convertYenAt150();
       paintThisMonth(new Subject<Transaction[]>());
@@ -2324,9 +2205,6 @@ describe('DashboardComponent', () => {
       expect(widgetSnapshots.publish).toHaveBeenCalledTimes(1);
     });
 
-    // A pin: a currency or a catalog that changes before the window has painted
-    // has nothing to publish. Proved by mutation: dropping `paints === 0` from
-    // the guard fails it. The paint after it is the positive proof.
     it('publishes nothing for a new currency or catalog before the first paint', () => {
       convertYenAt150();
       const window$ = new Subject<Transaction[]>();
@@ -2359,10 +2237,6 @@ describe('DashboardComponent', () => {
       expect(fixture.componentInstance.baseCurrency()).toBe('JPY');
     });
 
-    // #441 P5: the recap keeps the upcoming window open with its card hidden,
-    // and the widget is handed the window with the hidden set beside it; the
-    // service leaves the section out ('a card the account hid' in
-    // widget-snapshot.service.spec.ts).
     it('hands the widget the hidden set with the window the recap keeps open', () => {
       setPreferences({ ...hiding('recent', 'upcoming'), enableWeeklyRecap: true });
       const window$ = new Subject<Transaction[]>();
@@ -2395,8 +2269,6 @@ describe('DashboardComponent', () => {
       });
     });
 
-    // #441 P5: the effect reads the layout the page renders, which is held
-    // while a change saves, so a card leaves the widget when it leaves the page.
     it('republishes with the card hidden before the layout write lands', async () => {
       const land = holdLayoutWrite();
       const fixture = paintThisMonth(new Subject<Transaction[]>());
@@ -2425,10 +2297,6 @@ describe('DashboardComponent', () => {
         .toEqual(['budgets']);
     });
 
-    // Nothing rolls the window over while the page lives, and iOS keeps a web
-    // view suspended across days: a page opened on 30 September still holds
-    // September on 2 October. What it republishes then is September's, and is
-    // handed over as September's, which the widget shows as stale.
     describe("on a page left open past the month's end", () => {
       const september = new Date(2026, 8, 1);
 
@@ -2459,10 +2327,6 @@ describe('DashboardComponent', () => {
         expect(widgetSnapshots.publish.calls.mostRecent().args[0].month).toEqual(september);
       });
 
-      // The selection moves on a click, before the new period's rows land, and
-      // stays moved when they fail to, while this month's rows stay on the
-      // page and the widget is still handed them: their month is the painted
-      // window's, not the selection's.
       it("hands the widget the painted month while another period's rows have not landed", () => {
         const fixture = paintThisMonth(new Subject<Transaction[]>());
         transactionService.getByDateRange.and.returnValue(throwError(() => new Error('offline')));
@@ -2478,10 +2342,6 @@ describe('DashboardComponent', () => {
         expect(widgetSnapshots.publish.calls.mostRecent().args[0].month).toEqual(september);
       });
 
-      // A pin: a this-month paint of a new window moves the month the widget
-      // is handed, so This month chosen again on 2 October hands over October's
-      // figures as October's. Proved by mutation: deleting the paint's
-      // `this.thisMonthPaintStart = this.currentPeriod().start` fails it.
       it('hands the widget the new month once This month is chosen again after the month ends', () => {
         const fixture = paintThisMonth(new Subject<Transaction[]>());
         expect(widgetSnapshots.publish.calls.mostRecent().args[0].month).toEqual(september);
@@ -2537,8 +2397,6 @@ describe('DashboardComponent', () => {
 
       component.onCategoryActivated('cat1');
 
-      // A filter running past today would show a wider window than the slice
-      // that was clicked was computed from.
       const filters = pendingFilters.apply.calls.mostRecent().args[0];
       expect(filters.endDate?.getDate()).toBe(now.getDate());
       expect(filters.startDate).toEqual(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -2547,11 +2405,6 @@ describe('DashboardComponent', () => {
 
   describe('child bindings (real template)', () => {
     beforeEach(async () => {
-      // The shared TestBed above blanks the template, so it cannot catch the
-      // [previousIncome]/[previousExpenses] or upcoming-bills bindings being
-      // swapped or dropped. Re-configure to render the REAL dashboard
-      // template, with those two components swapped for input-capturing stubs
-      // and the remaining heavy children left to NO_ERRORS_SCHEMA.
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [DashboardComponent],
@@ -2620,8 +2473,6 @@ describe('DashboardComponent', () => {
       expect(stub.expenses()).toBe(600);
       expect(stub.balance()).toBe(400);
       expect(stub.currency()).toBe('USD');
-      // Distinct values catch both a swap and a drop of the two previous-
-      // period bindings that drive the delta chips.
       expect(stub.previousIncome()).toBe(1234);
       expect(stub.previousExpenses()).toBe(567);
     });
@@ -2648,14 +2499,10 @@ describe('DashboardComponent', () => {
       expect(stub).withContext('app-upcoming-bills rendered').toBeTruthy();
       expect(stub.occurrences()).toEqual([rent]);
       expect(stub.categories().get('food')).toBeTruthy();
-      // A currency other than the USD fallback, and a net distinct from every
-      // other money computed on the page, catch a binding pointed elsewhere.
       expect(stub.baseCurrency()).toBe('JPY');
       expect(stub.net()).toBe(-1200);
     });
 
-    // Without this binding the service counts what the floor left out and
-    // nobody ever renders it.
     it('hands the card the older count', () => {
       recurringService.getUpcomingSchedule.and.returnValue(of({ occurrences: [], olderCount: 4 }));
 
@@ -2668,12 +2515,9 @@ describe('DashboardComponent', () => {
       expect(stub.olderCount()).toBe(4);
     });
 
-    // #446: the rule a bill link names reaches the card, and the card's answer
-    // reaches the page.
     it('hands app-upcoming-bills the rule a link names, and follows its answer', async () => {
       const realRouter = TestBed.inject(Router);
       await realRouter.navigateByUrl('/?bill=r1');
-      // Nothing is routed in this suite, so the redirect is caught here.
       const navigate = spyOn(realRouter, 'navigate').and.resolveTo(true);
 
       const fixture = build();
@@ -2687,7 +2531,6 @@ describe('DashboardComponent', () => {
       navigate.calls.reset();
       stub.ruleFocus.emit('absent');
       fixture.detectChanges();
-      // The server is asked before the redirect; the double lists nothing.
       await new Promise(resolve => setTimeout(resolve));
 
       expect(stub.focusRuleId()).toBeNull();
@@ -2736,8 +2579,6 @@ describe('DashboardComponent', () => {
 
       const tags = Array.from(fixture.nativeElement.querySelectorAll('.dashboard-grid > *'))
         .map((el) => (el as Element).tagName.toLowerCase());
-      // No active budget in this suite's default fixture, so the fifth card
-      // never joins the arrangement — see the "card arrangement" describe.
       expect(tags).withContext("no active budget in this suite's default fixture, so Budget Progress is not arranged").toEqual([
         'app-recent-transactions',
         'app-upcoming-bills',
@@ -2747,9 +2588,6 @@ describe('DashboardComponent', () => {
     });
 
     it('omits app-ai-summary entirely when insights is hidden', () => {
-      // A contextually-typed local, not an inline `as` cast: an empty array
-      // literal inside an assertion widens to never[] and no longer overlaps
-      // DashboardCardId[].
       const preferences: Partial<User['preferences']> = { dashboardLayout: { order: [], hidden: ['insights'] } };
       authService.currentUser.set(createUser({ preferences: preferences as User['preferences'] }));
 
@@ -2850,8 +2688,6 @@ describe('DashboardComponent', () => {
       }
     });
 
-    // #442: each card carries its own menu in its header's slot, so the
-    // grid's children stay the card hosts the area math places.
     describe('card menus', () => {
       const ALL_FIVE: DashboardCardId[] = ['recent', 'upcoming', 'chart', 'insights', 'budgets'];
       let attached: HTMLElement | undefined;
@@ -2884,23 +2720,17 @@ describe('DashboardComponent', () => {
         const trigger = triggerIn(fixture, host);
         trigger.click();
         TestBed.tick();
-        // The panel this trigger opened: an earlier press's can still be attached.
         const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
         (panel.querySelector(`[data-action="${action}"]`) as HTMLButtonElement).click();
         TestBed.tick();
       }
 
       beforeEach(() => {
-        // What a menu counts depends on the width. The real observer would
-        // answer with the Karma window's, below the desktop breakpoint
-        // headless but possibly above it in a visible browser, so every case
-        // pins its own.
         TestBed.overrideProvider(BreakpointObserver, {
           useValue: { observe: () => of({ matches: false, breakpoints: {} }) },
         });
         budgetService.budgets.set([{ isActive: true } as never]);
         cloudLLM.hasAnyCloudProvider.set(true);
-        // Lands the way AuthService's write does, so the account follows it.
         authService.updatePreferenceFields.and.callFake(async (key, fields) => {
           const latest = authService.currentUser()!;
           authService.currentUser.set({
@@ -3023,10 +2853,6 @@ describe('DashboardComponent', () => {
           .toBeTrue();
       });
 
-      // Every change made during one save shares its run, which rejects as a
-      // whole when any of its writes fails, after an earlier one may have
-      // landed. A correction is said only for what the fallback undid, and
-      // counted over the cards back on the page.
       describe('a failed save shared by a move and a hide', () => {
         let writes: { land: () => void; fail: () => void }[];
 
@@ -3113,9 +2939,6 @@ describe('DashboardComponent', () => {
         });
       });
 
-      // From 1024 px the grid draws two columns, chart and insights against
-      // the rest (dashboardGridAreas), so a card moves and counts among the
-      // cards of the column it is drawn in.
       describe('at the desktop breakpoint', () => {
         const MAIN: DashboardCardId[] = ['chart', 'insights'];
         const RAIL: DashboardCardId[] = ['recent', 'upcoming', 'budgets'];
@@ -3165,11 +2988,6 @@ describe('DashboardComponent', () => {
           );
         });
 
-        // A pin: Upcoming Bills is followed in its column by Budget Progress,
-        // and in the page, which is the focus order, by Spending by Category.
-        // That is also the second trigger left, as Upcoming Bills is second in
-        // the rail, so the two cases after it tell an index in the column
-        // from the page order.
         it('moves focus after a hide to the next card in page order, whichever column it is drawn in', () => {
           const fixture = render();
 
@@ -3180,9 +2998,6 @@ describe('DashboardComponent', () => {
             .toBe(triggerIn(fixture, 'app-spending-chart'));
         });
 
-        // A card's place in its column is not its place in the focus order.
-        // Budget Progress is third in the rail, and the third trigger left
-        // is Spending by Category's.
         it('moves focus after hiding the last card in page order to the customize link', () => {
           const fixture = render();
 
@@ -3192,10 +3007,6 @@ describe('DashboardComponent', () => {
           expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.customize-link'));
         });
 
-        // Spending by Category is the main column's only card with a menu, so
-        // its column holds no next card, and the first trigger left is Recent
-        // Transactions'. Next in page order are the insights card, which has
-        // no menu, then Budget Progress.
         it("moves focus after hiding the main column's only card to the next card with a menu in page order", () => {
           cloudLLM.hasAnyCloudProvider.set(false);
           const fixture = render();
@@ -3240,9 +3051,6 @@ describe('DashboardComponent', () => {
       });
     });
 
-    // #500: the welcome is one sentence the catalog writes, with the first
-    // name inside it, so a language that puts the name elsewhere or adds a
-    // suffix says it its own way. An account with no name is greeted plainly.
     describe('the greeting', () => {
       const greetingFor = (displayName: string): string => {
         authService.currentUser.set(createUser({ displayName }));
@@ -3312,10 +3120,6 @@ describe('DashboardComponent', () => {
     });
   });
 
-  // ADR 0144: whether a host that renders nothing still takes a gap is a fact
-  // about the rendered page, so it is asserted where the real template renders
-  // the real banner and the real recap between the page's own header and
-  // summary. Geometry only, no text: Karma serves no fonts.
   describe('a banner or recap with nothing to show (real template)', () => {
     const LAST_WEEK: DateWindow = {
       start: new Date(2026, 8, 14),
@@ -3342,8 +3146,6 @@ describe('DashboardComponent', () => {
     };
 
     beforeEach(async () => {
-      // The page's own summary and the recap's amount both print through the
-      // currency service; the shared double has no formatter.
       money = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency']);
       money.convert.and.callFake((amount: number) => amount);
       money.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
@@ -3394,8 +3196,6 @@ describe('DashboardComponent', () => {
         ],
       })
         .overrideComponent(DashboardComponent, {
-          // The banner, the recap and the summary stay real: they are the
-          // hosts whose geometry is under test. The grid's cards are not.
           remove: {
             imports: [
               SpendingChartComponent,
@@ -3433,8 +3233,6 @@ describe('DashboardComponent', () => {
       const banner = part(page, 'app-budget-alert-banner');
       const recapHost = part(page, 'app-weekly-recap');
 
-      // The premise, so this is not hiding for some other reason: each host
-      // holds Angular's comment anchor and nothing else, which :empty ignores.
       expect(banner.matches(':empty')).withContext('the banner host holds nothing').toBeTrue();
       expect(recapHost.matches(':empty')).withContext('the recap host holds nothing').toBeTrue();
 
@@ -3452,10 +3250,6 @@ describe('DashboardComponent', () => {
         .toBeCloseTo(gap, 1);
     });
 
-    // A host with something to show is a flex item with content: it keeps its
-    // place, and the gap around it is the container's, once on each side. The
-    // other host stays empty here, so a rule that left it a gap would show as
-    // a second gap beside this one.
     it('keeps a banner that has an alert to show, one gap from its neighbours', () => {
       budgetService.budgetAlerts.set([exceeded]);
 

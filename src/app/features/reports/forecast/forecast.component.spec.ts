@@ -129,12 +129,11 @@ describe('ForecastComponent', () => {
   it('converts foreign-currency occurrences into the display currency', () => {
     occurrenceStreams[0].next([occurrence({ currency: 'EUR', amount: 50 })]);
 
-    // The series is a lazy computed; reading it is what runs the conversion.
     const series = component.series();
 
     expect(mockCurrency.convert).toHaveBeenCalledWith(50, 'EUR', 'USD');
     const last = series.projectedCumulative[series.projectedCumulative.length - 1];
-    expect(last).toBe(-100); // 50 doubled by the convert fake, expense sign
+    expect(last).toBe(-100);
   });
 
   it('resubscribes when the horizon changes and unsubscribes the old stream', () => {
@@ -168,8 +167,6 @@ describe('ForecastComponent', () => {
   });
 
   it('bounds the chart and carries the year once the period opened years ago', () => {
-    // The case issue #268 was filed about: a past year used to draw one
-    // label per day from 1 January 2015 to today plus the horizon.
     component.dateRange = { start: new Date(2015, 0, 1), end: new Date(2015, 11, 31) };
     fixture.detectChanges();
 
@@ -177,7 +174,6 @@ describe('ForecastComponent', () => {
 
     expect(component.bucketDays()).toBe(30);
     expect(labels.length).toBeLessThanOrEqual(MAX_FORECAST_POINTS);
-    // A span this wide repeats months, so the label has to say which year.
     expect(labels[0]).toContain('2015');
   });
 
@@ -211,8 +207,6 @@ describe('ForecastComponent', () => {
         drawn.add(actual.borderColor);
       });
     }
-    // One edge for both schemes would mean the palette never moved, and the
-    // loop above proved nothing about following a flip.
     expect(drawn.size)
       .withContext('actual edges drawn across the schemes, one per scheme, or the loop proved nothing about a flip')
       .toBe(AUDIT_SCHEMES.length);
@@ -225,20 +219,10 @@ describe('ForecastComponent', () => {
     ]);
     fixture.detectChanges();
 
-    // The convert fake doubles both: income 600 minus expense 200.
     expect(component.projectedNet()).toBe(400);
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so they prove the
- * series arithmetic and never the card: the no-rules empty state, the horizon
- * toggle group (the only control on this card), the canvas the projection is
- * actually drawn on, and the bucket note that explains a folded x-axis.
- *
- * Full render: `provideAppCharts()` is mandatory (docs/performance.md:47-49),
- * and the chart draws on a real canvas headless.
- */
 describe('ForecastComponent, through its own template', () => {
   let fixture: ComponentFixture<ForecastComponent>;
   let component: ForecastComponent;
@@ -319,8 +303,6 @@ describe('ForecastComponent, through its own template', () => {
     expect(el().querySelector('.horizon-toggle')).toBeNull();
   });
 
-  // The card carries no title, so the empty state sits directly under the
-  // Reports page's h1.
   it("heads the empty state one level under the page's own heading", () => {
     rules.set([]);
     fixture.detectChanges();
@@ -329,8 +311,6 @@ describe('ForecastComponent, through its own template', () => {
     expect(outline).toEqual(['h2 reports.forecastNoRulesTitle']);
   });
 
-  // A radio group is entered by its name, so a reader hears that 30, 60 and
-  // 90 days are the forecast's reach before the first of them.
   it('names its horizon group', () => {
     render();
 
@@ -351,9 +331,6 @@ describe('ForecastComponent, through its own template', () => {
       .toBe(`reports.forecastProjectedNet:${JSON.stringify({ amount: component.projectedNetLabel() })}`);
   });
 
-  // #429 P1: the projected net comes from scheduled occurrences, which carry
-  // no write-time snapshot, so it still converts live — the one figure on
-  // this tab that must say so.
   it('marks the projected net as converted at today\'s rate', () => {
     render();
 
@@ -382,8 +359,6 @@ describe('ForecastComponent, through its own template', () => {
 
   it('explains a folded axis only when the days are actually bucketed', () => {
     render();
-    // A short history plus 30 projected days fits inside MAX_FORECAST_POINTS,
-    // so every day is its own point and there is nothing to explain.
     expect(component.bucketDays()).toBe(1);
     expect(el().querySelector('.forecast-bucket-note')).toBeNull();
 
@@ -394,8 +369,6 @@ describe('ForecastComponent, through its own template', () => {
       .toBe(`reports.forecastBucketNote:${JSON.stringify({ count: component.bucketDays() })}`);
   });
 
-  // #533: the card's three secondary lines rest in the muted token, not a
-  // fade, which the high-contrast palette could never deepen.
   it('rests its note, its bucket note and its rate caption in the muted token, at AA on the card, in all four palettes', () => {
     render();
     foldTheAxis();

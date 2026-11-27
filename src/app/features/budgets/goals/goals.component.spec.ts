@@ -177,8 +177,6 @@ describe('GoalsComponent', () => {
     });
 
     it('carries no date, so links from any month show', () => {
-      // The page defaults to this month; only replacing the whole filter set
-      // with a dateless one clears that window.
       component.viewTransactions(storedGoal);
 
       const applied = pendingFilters.apply.calls.mostRecent().args[0];
@@ -187,11 +185,6 @@ describe('GoalsComponent', () => {
   });
 });
 
-/**
- * The suite above overrides the template with a stub so it can test the
- * component in isolation; that stub can never see the empty-state wiring.
- * This suite renders the real template against an empty goal list instead.
- */
 describe('GoalsComponent empty state CTA', () => {
   let fixture: ComponentFixture<GoalsComponent>;
   let component: GoalsComponent;
@@ -243,14 +236,11 @@ describe('GoalsComponent empty state CTA', () => {
     expect(component.openAddDialog).toHaveBeenCalled();
   });
 
-  // The tab sits directly under the Budgets page's h1, with no heading between.
   it("heads the empty state one level under the page's own heading", () => {
     const outline = headingOutline(fixture.nativeElement);
     expect(outline).toEqual(['h2 goal.emptyTitle']);
   });
 
-  // #533: the tab's hint sits on the page itself, and rests in the muted
-  // token, not a fade, which the high-contrast palette could never deepen.
   it('rests its hint in the muted token, at AA on the page, in all four palettes', () => {
     standOnThePage(fixture.nativeElement as HTMLElement);
     const hint = (fixture.nativeElement as HTMLElement).querySelector('.goals-hint');
@@ -264,9 +254,6 @@ describe('GoalsComponent empty state CTA', () => {
     }
   });
 
-  // The account's text size scales the page's root (AccessibilityService
-  // writes --app-font-scale on <html>); a size in the app's type scale
-  // follows it, a px size does not.
   it("sets its hint in the app's type scale, so it follows the account's text size", () => {
     const hint = (fixture.nativeElement as HTMLElement).querySelector('.goals-hint');
     const root = document.documentElement;
@@ -285,13 +272,6 @@ describe('GoalsComponent empty state CTA', () => {
   });
 });
 
-/**
- * On a 320px phone the page leaves the Goals tab 248px, under the 300px a
- * card was given as its least width: the grid's one column ran 52px past the
- * page, Delete off the screen and Contribute cut. A column is now at most the
- * grid's own width, so the cards keep to the page at any width the grid is
- * given. The real cards render, with a View Transactions in the second.
- */
 describe('GoalsComponent, its grid at a phone width', () => {
   let fixture: ComponentFixture<GoalsComponent>;
 
@@ -375,17 +355,6 @@ describe('GoalsComponent, its grid at a phone width', () => {
   });
 });
 
-/**
- * The tab's header holds its hint and Add Goal on one line. At the 248px a
- * 320px phone leaves the tab, the two shrank side by side and Add Goal
- * ended at its narrowest: "Add / Goal" in en and one character a line in
- * ja, in a pill grown tall around the wrapped label. Where the two do not
- * fit, the hint now takes its own line, as the sibling tabs' description
- * does, and Add Goal keeps Material's 40px with its label on one line, at
- * the default text size and at Extra large. The en, ja and tc catalogs' own
- * words render in a pinned face, as docs/testing.md *Karma serves no fonts*
- * says.
- */
 describe('GoalsComponent, its header at a phone width', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   const root = document.documentElement;
@@ -449,8 +418,6 @@ describe('GoalsComponent, its header at a phone width', () => {
       });
     }
 
-    // Where both fit whole, as on a 640px tab, they still share the line,
-    // Add Goal at its end.
     it(`keeps the hint and Add Goal on one line on a 640px tab in ${locale} at scale 1.3`, async () => {
       root.style.setProperty('--app-font-scale', '1.3');
       const host = await renderAt(locale, 640);

@@ -223,8 +223,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('orders the names with the account\'s collator, not the device\'s', () => {
-      // Pin. Mutation: go back to a bare localeCompare. The stand-in orders
-      // backwards, which no device locale does.
       spyOn(TestBed.inject(LocaleFormatService), 'compare').and.callFake((a, b) => (a < b ? 1 : a > b ? -1 : 0));
       fixture.componentRef.setInput('categories', mockCategories);
       fixture.detectChanges();
@@ -234,7 +232,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('the row\'s side', () => {
-    // A category the user made can serve either side; no default does.
     const sides: Category[] = [
       ...mockCategories,
       {
@@ -257,9 +254,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('offers only the categories that fit an income row, and those that fit both', () => {
-      // The card's flip moves a category that no longer fits to the income
-      // side's catch-all; a menu that still listed food would let the
-      // reviewer pick it straight back.
       fixture.componentRef.setInput('rowType', 'income');
       TestBed.tick();
 
@@ -274,17 +268,12 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('offers every side when the row\'s type is not given', () => {
-      // A pin: a host that never says which side its row is on gets the menu
-      // it always had.
       TestBed.tick();
 
       expect(offered()).toEqual(['food', 'salary', 'shared', 'transport']);
     });
 
     it('still names a held category that does not fit, rather than calling it Unknown', () => {
-      // A pin: only the menu is narrowed. A category the row already holds is
-      // looked up in the whole list, so one from the other side is still
-      // named on the chip, never "Unknown", until the reviewer picks another.
       fixture.componentRef.setInput('rowType', 'income');
       TestBed.tick();
 
@@ -304,8 +293,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('names a category the catalog lacks in the reader\'s language', () => {
-      // The catalog's own word, as the Japanese catalog has it: an English
-      // literal in its place reads as neither.
       spyOn(TestBed.inject(TranslationService), 't').and.callFake((key: string) =>
         key === 'common.unknownCategory' ? '不明' : key
       );
@@ -354,10 +341,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('a correction after the first check', () => {
-    // The review card's @for tracks rows by id and reuses this instance when
-    // a row is replaced, so the chip has to follow a changed id on the same
-    // instance — a computed over a plain @Input() evaluated once and stayed on
-    // the model's first guess for the rest of the review.
     it('moves the name, the icon and the colour to the corrected category', () => {
       fixture.componentRef.setInput('categories', mockCategories);
       fixture.componentRef.setInput('suggestedCategoryId', 'food');
@@ -453,9 +436,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('confidenceTooltip', () => {
-    // The tooltip is now translated; the real TranslationService returns the
-    // key when the locale bundle isn't loaded in unit tests, so assert on the
-    // per-level key the component picks.
     beforeEach(() => fixture.componentRef.setInput('source', 'reported'));
 
     it('should return the high confidence key', () => {
@@ -480,9 +460,6 @@ describe('CategorySuggestionComponent', () => {
     });
   });
 
-  // A percentage is a claim that something measured the category. Only a
-  // categorizer answer that carried its own number is one, so the sentence
-  // chooses on where the grade came from and never on its value (#535).
   describe('confidenceTooltip, by the source of the grade', () => {
     const tooltip = (confidence: number, source?: CategorySource) => {
       fixture.componentRef.setInput('confidence', confidence);
@@ -499,7 +476,6 @@ describe('CategorySuggestionComponent', () => {
       expect(tooltip(0.8, 'reader')).toBe('import.categoryFromReader');
       expect(tooltip(0.92, 'device')).toBe('import.categoryFromDevice');
       expect(tooltip(0.8, 'model')).toBe('import.categoryFromModel');
-      // The band moves the dot's colour and not the sentence.
       expect(tooltip(0.4, 'device')).toBe('import.categoryFromDevice');
     });
 
@@ -518,7 +494,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('leaves the dot\'s band to the grade alone', () => {
-      // Pin: the source changes the words, never the colour or a count.
       tooltip(0.95, 'memory');
       expect(component.confidenceClass()).toBe('high-confidence');
       tooltip(0.4, 'device');
@@ -608,13 +583,6 @@ describe('CategorySuggestionComponent', () => {
   });
 });
 
-/**
- * Every case above blanks the template and reads the computeds directly, so
- * none of them can tell whether the rendered chip follows what they read.
- * This is the one place the chip's own template is rendered and the DOM is
- * asserted after the inputs move — what the review card does to this
- * component every time a category is corrected.
- */
 describe('CategorySuggestionComponent, the chip through its own template', () => {
   let fixture: ComponentFixture<CategorySuggestionComponent>;
 
@@ -673,7 +641,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
   });
 
   it('turns the dot green once the reviewer has confirmed the category', () => {
-    // updateCategory on the card stamps 1.0 on a corrected row.
     expect(dot().classList.contains('low-confidence')).withContext('the model\'s own grade').toBeTrue();
 
     fixture.componentRef.setInput('confidence', 1);
@@ -681,8 +648,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
 
     expect(dot().classList.contains('high-confidence')).toBeTrue();
     expect(dot().classList.contains('low-confidence')).toBeFalse();
-    // A grade with no source: the dot says a category was suggested, and
-    // quotes no 100% nothing measured.
     expect(dot().getAttribute('aria-label')).toBe('import.categorySuggested');
 
     fixture.componentRef.setInput('source', 'reviewer');
@@ -691,12 +656,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     expect(dot().getAttribute('aria-label')).toBe('import.categoryByYou');
   });
 
-  // The dot is a graphic with a name of its own, not decoration beside a
-  // label that says the same, so it owes 3:1 to the review card around it
-  // (WCAG 1.4.11). The success and warning fills measure about 2.1:1 and
-  // 1.8:1 on the light cards, so those two levels draw in their text steps.
-  // An unchecked card is the page's own fill; a checked or flagged one has a
-  // surface of its own.
   it('draws each confidence level\'s dot in its token at 3:1 or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.display = 'block';
@@ -726,10 +685,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     }
   });
 
-  // The caret is a glyph, owed a graphic's 3:1 (WCAG 1.4.11). Karma serves no
-  // icon font, so axe scores its ligature as text, and a resting glyph is held
-  // to text's 4.5:1 here as elsewhere. It rests at full strength in the
-  // button's own colour, the colour the category's name is painted in.
   it('draws the caret in the name\'s colour at AA or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.display = 'block';
@@ -759,7 +714,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
   });
 
   describe('the open menu', () => {
-    // The panel renders in the CDK overlay, outside the fixture.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
@@ -770,10 +724,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
       return [Math.round(r), Math.round(g), Math.round(b)];
     }
 
-    // A category's glyph owes contrast to the surface it sits on, so the
-    // current item has to paint a surface the stylesheet declares. The menu
-    // focuses its first item on opening, whose state layer would cover the
-    // fill under test, so the current category here is the last one.
     it('marks the current category on --surface-menu-current, in both themes', () => {
       fixture.componentRef.setInput('suggestedCategoryId', 'transport');
       fixture.detectChanges();
@@ -799,9 +749,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
       }
     });
 
-    // Every item's glyph is corrected for the menu, so it reads on an item at
-    // rest, on the current item and on the item the keyboard is on, whichever
-    // category is current. Each item is focused from the keyboard in turn.
     it('draws each glyph at AA or better on an item at rest, on the current item and on a keyboard-focused item, in both themes', () => {
       const probes: Category[] = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color], i) => ({
         ...mockCategories[0],

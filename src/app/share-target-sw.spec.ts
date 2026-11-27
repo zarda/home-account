@@ -45,8 +45,6 @@ function runWorker(windowClients: FakeClient[]): WorkerRun {
     skipWaiting: jasmine.createSpy('skipWaiting').and.resolveTo(),
     clients,
   };
-  // The worker reads `self` as a free variable; a function parameter of that
-  // name shadows the page's own `self` for the whole script.
   const evaluate = new Function('self', workerSource) as (self: FakeSelf) => void;
   evaluate(self);
   return { listeners, clients };
@@ -141,8 +139,6 @@ describe('share-target-sw.js', () => {
     });
 
     it('opens the route instead when the open tab refuses focus', async () => {
-      // Chrome rejects focus() with InvalidAccessError when the click's user
-      // activation is not attributed to it.
       const calls: string[] = [];
       const tab = openTab(calls, () => rejection(new DOMException('no activation', 'InvalidAccessError')));
       const worker = runWorker([tab]);
@@ -155,7 +151,6 @@ describe('share-target-sw.js', () => {
     });
 
     it('falls back to / when the notification names no route', async () => {
-      // A notification raised before routes were carried has no data at all.
       for (const data of [undefined, null, {}, { route: undefined }]) {
         const label = JSON.stringify(data) ?? 'undefined';
         const closed = runWorker([]);
@@ -169,8 +164,6 @@ describe('share-target-sw.js', () => {
     });
 
     it('opens exactly what safeAppRoute accepts and / for everything it refuses', async () => {
-      // The worker cannot import the app's validator and carries a copy; this
-      // table holds the two to the same answers.
       const accepted = ['/', '/dashboard?bill=rule-1', '/budgets?tab=budgets', '/dashboard?recap=2026-08-31'];
       const refused: unknown[] = [
         '',
@@ -205,7 +198,6 @@ describe('share-target-sw.js', () => {
         await tap(worker, { route });
         expect(worker.clients.openWindow).withContext(label).toHaveBeenCalledOnceWith('/');
 
-        // The open tab is the other branch; a refused route must not reach it either.
         const tab = openTab([]);
         const withTab = runWorker([tab]);
         await tap(withTab, { route });
@@ -217,8 +209,6 @@ describe('share-target-sw.js', () => {
 
   describe('a request that is not a share', () => {
     it('pin: leaves a request to an analytics host to the network', () => {
-      // Answering a measurement beacon out of the worker would swallow live
-      // hits or replay stale ones, and neither is visible from inside the app.
       const worker = runWorker([]);
 
       for (const url of ANALYTICS_REQUESTS) {

@@ -222,13 +222,6 @@ describe('GoalFormComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so they exercise
- * the FormGroup and never the form: the validation messages, the item rows
- * the FormArray is supposed to render, the clear-date button that only
- * exists once a date is set, the currency-locked note, and the submit
- * button's own label all live in the template alone.
- */
 describe('GoalFormComponent, through its own template', () => {
   let fixture: ComponentFixture<GoalFormComponent>;
   let component: GoalFormComponent;
@@ -247,15 +240,11 @@ describe('GoalFormComponent, through its own template', () => {
       (b.textContent ?? '').includes(label)
     );
 
-  /** The datepicker renders into the CDK overlay, outside the fixture. */
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
   });
 
   async function render(data: GoalFormDialogData, translation = createTranslationStub()): Promise<void> {
-    // Two cases render twice to compare add mode against edit mode, and the
-    // dialog data is an injection token rather than an input — so the module
-    // has to be torn down between them.
     TestBed.resetTestingModule();
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     const currency = jasmine.createSpyObj('CurrencyService', ['getSupportedCurrencies']);
@@ -293,8 +282,6 @@ describe('GoalFormComponent, through its own template', () => {
     expect(action('common.save')).toBeUndefined();
   });
 
-  // A radio group is entered by its name, so a reader hears that the two
-  // choices are the goal's type before the first of them.
   it('names its Saving goal / Project group', async () => {
     await render({ mode: 'add' });
 
@@ -331,8 +318,6 @@ describe('GoalFormComponent, through its own template', () => {
     const target = el().querySelector('input[formControlName="targetAmount"]') as HTMLInputElement;
     target.value = '0';
     target.dispatchEvent(new Event('input'));
-    // Material only projects `mat-error` once the field's own error state is
-    // live, which needs the control touched.
     target.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
 
@@ -365,11 +350,6 @@ describe('GoalFormComponent, through its own template', () => {
     expect(component.items.at(0).get('name')?.value).toBe('Hotel');
   });
 
-  /**
-   * Each row's delete names the row by its place in the list, which holds
-   * still while the item's own name is typed, and follows the row when one
-   * above it goes.
-   */
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each item's delete by the item's place in ${locale}`, async () => {
       const t = catalogTranslator(locale, { strict: true });
@@ -460,8 +440,6 @@ describe('GoalFormComponent, through its own template', () => {
     expect(el().textContent).toContain('goal.currencyLocked');
   });
 
-  // On the surface Material gives the dialog container (`dialog-container-color`
-  // is `surface` in M3), which is what the form sits on in the app.
   it('paints the locked-currency note in --text-muted at AA on the dialog, in both themes', async () => {
     await render({ mode: 'edit', goal: savedGoalFixture });
     el().style.display = 'block';

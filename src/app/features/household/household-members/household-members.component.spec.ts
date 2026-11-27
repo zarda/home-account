@@ -71,9 +71,6 @@ function sentInvite(overrides: Partial<HouseholdInvite> = {}): HouseholdInvite {
 
 type Actions = Pick<HouseholdService, 'invite' | 'revoke' | 'rename' | 'remove' | 'purgeRemoved' | 'leave' | 'dissolve'>;
 
-// Rendered throughout (ADR 0144): who sees which control, what each invite
-// line says and which dialogs stand between a click and the service are all
-// template facts.
 describe('HouseholdMembersComponent', () => {
   let fixture: ComponentFixture<HouseholdMembersComponent>;
   let household: WritableSignal<Household | null>;
@@ -309,9 +306,6 @@ describe('HouseholdMembersComponent', () => {
         expect(dialogData().title).toBe(
           `household.members.removeTitle:${JSON.stringify({ name: 'household.unnamedMemberInline' })}`
         );
-        // Both sentences carry the member mid-way ('The transactions a member
-        // shared leave…'), so both read the lowercase word; only the ones that
-        // open with the member read the capitalised one.
         expect(dialogData().message).toBe(
           `household.members.removeMessage:${JSON.stringify({ name: 'household.unnamedMemberInline' })}`
         );
@@ -339,9 +333,6 @@ describe('HouseholdMembersComponent', () => {
           expect(document.activeElement).toBe(removeOf('Kai'));
         });
 
-        // A held Enter's repeats go to whatever holds focus by then: once the
-        // removed member's row went, each pressed the next member's Remove
-        // and asked about them too.
         it("asks about no one else for an Enter held through the hand-off to the next Remove", async () => {
           await removeWithFocus('Sam Ito', [alex, kai]);
           expect(document.activeElement).withContext("focus, on Kai's Remove").toBe(removeOf('Kai'));
@@ -928,13 +919,6 @@ describe('HouseholdMembersComponent', () => {
       expect(emailInput()!.value).toBe('robin@example.com');
     });
 
-    /**
-     * The service words each of the callable's reasons, and gives a code
-     * without one the generic copy (household.service.spec.ts covers every
-     * case); the form shows whichever message comes. So one reason stands
-     * for all of them above, and here the no-reason default as the service
-     * sends it.
-     */
     it("shows the service's no-reason default as it came, keeping the address", async () => {
       service.invite.and.rejectWith(new HouseholdError('errors.generic'));
       type(emailInput(), 'robin@example.com');
@@ -1033,10 +1017,6 @@ describe('HouseholdMembersComponent', () => {
       expect(inviteRows()[0].textContent).toContain(`household.members.expired:${JSON.stringify({ date: 'Oct 2, 2026' })}`);
     });
 
-    /**
-     * The callable writes the invite as `failed` before it mails, and
-     * corrects it once the mail settles, which its own deadline bounds.
-     */
     it('read a failed invite younger than the mail deadline as still sending', () => {
       sentInvites.set([sentInvite({ mail: 'failed', createdAt: Timestamp.fromMillis(Date.now() - 2_000) })]);
       render();
@@ -1071,12 +1051,6 @@ describe('HouseholdMembersComponent', () => {
       expect(mailStatus()).toContain('household.members.mailFailed');
     }));
 
-    /**
-     * The server stamps createdAt and this device judges it: a device clock
-     * running behind would otherwise read a failed invite as sending for as
-     * long as it runs behind, and one a month behind would arm a timer
-     * past setTimeout's range.
-     */
     for (const [lag, lagMs] of [['a minute', 60_000], ['a month', 30 * DAY]] as const) {
       it(`stop calling it sending one window after it was first seen, on a clock ${lag} behind`, fakeAsync(() => {
         const sendingWindowMs = INVITE_MAIL_DEADLINE_MS + INVITE_MAIL_MARGIN_MS;
@@ -1124,7 +1098,6 @@ describe('HouseholdMembersComponent', () => {
       for (const mail of ['failed', 'held', 'sent'] as const) {
         it(`read the invite it wrote as ${mail}, not as sending`, async () => {
           await inviteRobin(mail, () => {
-            // The list brings the provisional invite before the call answers.
             sentInvites.set([young()]);
             render();
             expect(mailStatus()).toContain('household.members.mailSending');
@@ -1166,7 +1139,6 @@ describe('HouseholdMembersComponent', () => {
         });
         expect(mailStatus()).toContain('household.members.mailFailed');
 
-        // Sent again from elsewhere: a new document under the same id.
         sentInvites.set([young(Date.now() - 500)]);
         render();
 
@@ -1491,7 +1463,6 @@ describe('HouseholdMembersComponent', () => {
       let finish!: () => void;
       service.remove.and.returnValue(new Promise<void>(resolve => (finish = resolve)));
       memberRow('Sam Ito')!.querySelector<HTMLButtonElement>('button.member-remove')!.click();
-      // The confirm answers first; the remove starts once it has.
       await settle();
 
       const actions = Array.from(element().querySelectorAll<HTMLButtonElement>(
@@ -1499,7 +1470,6 @@ describe('HouseholdMembersComponent', () => {
       ));
       expect(actions.length).toBe(6);
       expect(actions.every(action => held(action))).toBe(true);
-      // Held, a press reaches the component, which refuses it.
       actions.forEach(action => action.click());
       render();
       expect(dialog.open).toHaveBeenCalledTimes(1);
@@ -1596,7 +1566,6 @@ describe('HouseholdMembersComponent', () => {
     }
   });
 
-  /** NotificationService announces every message it shows; a second voice would say it twice. */
   describe('announcements', () => {
     it('leaves every message to the notifications, and announces nothing itself', async () => {
       sentInvites.set([sentInvite()]);
@@ -1610,7 +1579,6 @@ describe('HouseholdMembersComponent', () => {
       expect(notification.success).toHaveBeenCalledTimes(2);
       expect(notification.error).toHaveBeenCalledTimes(1);
       expect(announcer.announce).not.toHaveBeenCalled();
-      // A form field's own region speaks only its inline error, never a notification.
       const regions = Array.from(element().querySelectorAll('[aria-live], [role="status"], [role="alert"]'))
         .filter(region => !region.closest('mat-form-field'));
       expect(regions.length)
@@ -1624,12 +1592,7 @@ describe('HouseholdMembersComponent', () => {
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // 375px less the app shell's 16px gutters and the page's 16px gutters.
       host.style.width = '311px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels. Material's fields and buttons take their face
-      // from the --mat-sys tokens rather than from the host.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -1667,10 +1630,6 @@ describe('HouseholdMembersComponent', () => {
         '.members-subtitle, .members-text, mat-form-field, button.invite-send, .invite, .invite-email, ' +
         '.invite-meta, button.invite-revoke, button.rename-save, button.household-dissolve'
       ));
-      // A title; three members, each with a chip and a role, and two Removes;
-      // four subtitles (the Dissolve's own among them) and two lines of text;
-      // two fields and their two buttons; two invites, each with an address,
-      // an expiry, a mail status and a Revoke; the Dissolve.
       expect(parts.length).toBe(1 + 3 * 3 + 2 + 4 + 2 + 2 + 2 + 2 * 5 + 1);
       expect(memberRow(longName)?.textContent).withContext('the whole name is shown').toContain(longName);
       expect(inviteRows()[0].textContent).withContext('the whole address is shown').toContain(longEmail);
@@ -1681,9 +1640,6 @@ describe('HouseholdMembersComponent', () => {
         expect(rect.left).withContext(`${label} starts inside`).toBeGreaterThanOrEqual(section.left - 0.5);
         expect(rect.right).withContext(`${label} ends inside`).toBeLessThanOrEqual(section.right + 0.5);
       }
-      // Material lays a floated label out at up to 133% of its field and draws
-      // it at 75%, so a field's layout overflows by design; what must stay
-      // inside is the label as drawn.
       const fields = parts.filter(part => part.tagName === 'MAT-FORM-FIELD');
       for (const part of parts.filter(part => !fields.includes(part))) {
         const label = `${part.tagName.toLowerCase()}.${part.className}`;
@@ -1700,12 +1656,6 @@ describe('HouseholdMembersComponent', () => {
   });
 });
 
-/**
- * The keys are asserted above; the English copy under them is asserted here,
- * in the catalog every other locale is kept at parity with. A member sees
- * only the transactions others share, so an ending takes shared transactions
- * out and never promises to hide anyone's whole record.
- */
 describe('the copy an ending shows', () => {
   const copy = en.household.members;
   const endings = {
@@ -1734,10 +1684,6 @@ describe('the copy an ending shows', () => {
     expect(copy.dissolveMessage).toContain('budgets and goals');
   });
 
-  // A leave or a removal deletes nothing on the household's goals: the
-  // contributions the member recorded stay under them. A goal's figures and
-  // its list of contributions hold only a live member's, so theirs drop out
-  // of both, and come back if the member rejoins the same household.
   it('says a leave or a removal leaves the contributions on the goals, left out of them unless the member rejoins', () => {
     const departures = {
       removeMessage: copy.removeMessage,

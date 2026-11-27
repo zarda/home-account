@@ -7,7 +7,7 @@ import {
 import { addDays, dayKey, parseDayKey } from './transaction-date.utils';
 
 describe('forecast-series.utils', () => {
-  const TODAY = new Date(2026, 7, 7); // 2026-08-07
+  const TODAY = new Date(2026, 7, 7);
   const PERIOD_START = new Date(2026, 7, 1);
 
   function expense(date: Date, amount: number) {
@@ -29,7 +29,6 @@ describe('forecast-series.utils', () => {
 
     expect(series.bucketEnds[series.todayIndex]).toBe('2026-08-07');
     expect(series.projectedCumulative[series.todayIndex]).toBe(0);
-    // 10th: +1000; 12th: -300 on top.
     expect(series.projectedCumulative[series.bucketEnds.indexOf('2026-08-10')]).toBe(1000);
     expect(series.projectedCumulative[series.bucketEnds.indexOf('2026-08-12')]).toBe(700);
     expect(series.projectedCumulative[series.bucketEnds.indexOf('2026-08-14')]).toBe(700);
@@ -50,7 +49,6 @@ describe('forecast-series.utils', () => {
     expect(series.actualCumulative[series.bucketEnds.indexOf('2026-08-05')]).toBe(300);
     expect(series.actualCumulative[series.todayIndex]).toBe(300);
     expect(series.actualCumulative[series.todayIndex + 1]).toBeNull();
-    // And the projection is null before today.
     expect(series.projectedCumulative[series.todayIndex - 1]).toBeNull();
   });
 
@@ -108,7 +106,6 @@ describe('forecast-series.utils', () => {
   });
 
   it('spans DST transitions without duplicating or skipping a day', () => {
-    // US spring-forward 2026: March 8.
     const march = buildForecastSeries({
       today: new Date(2026, 2, 6),
       horizonDays: 5,
@@ -122,7 +119,6 @@ describe('forecast-series.utils', () => {
       '2026-03-11'
     ]);
 
-    // US fall-back 2026: November 1.
     const november = buildForecastSeries({
       today: new Date(2026, 9, 30),
       horizonDays: 4,
@@ -149,10 +145,6 @@ describe('forecast-series.utils', () => {
     expect(series.todayIndex).toBe(0);
   });
 
-  /**
-   * The fold that keeps a period which opened years ago from drawing one
-   * point per day all the way to today (ADR 0054, issue #268).
-   */
   describe('bucketing', () => {
     function series(periodStart: Date, horizonDays = 90, actuals: ForecastEntry[] = []) {
       return buildForecastSeries({
@@ -167,9 +159,6 @@ describe('forecast-series.utils', () => {
     it('plots one point per day while the span fits under the ceiling', () => {
       const built = series(PERIOD_START, 30);
 
-      // Seven days of period plus a 30-day horizon: well inside the ceiling,
-      // so the fold selects every index and the output is what it was before
-      // bucketing existed.
       expect(built.bucketDays).toBe(1);
       expect(built.bucketEnds.length).toBe(37);
     });
@@ -192,7 +181,6 @@ describe('forecast-series.utils', () => {
     });
 
     it('caps the period the issue was filed about', () => {
-      // Picking 2015 with a 90-day horizon used to draw ~4,300 points.
       const built = series(new Date(2015, 0, 1));
 
       expect(built.bucketDays).toBe(30);
@@ -202,9 +190,6 @@ describe('forecast-series.utils', () => {
     it('still opens at the period start and closes at today plus the horizon', () => {
       const built = series(new Date(2015, 0, 1));
 
-      // The oldest and newest buckets may be short, but neither end moves:
-      // the chart shows the whole span it was asked for, and the last tick
-      // is still the seam the occurrence query closes on (ADR 0026).
       expect(built.bucketEnds[0]).toBe('2015-01-01');
       expect(built.bucketEnds[built.bucketEnds.length - 1]).toBe(dayKey(addDays(TODAY, 90)));
     });
@@ -212,8 +197,6 @@ describe('forecast-series.utils', () => {
     it('lands a boundary exactly on today, so the two datasets still meet', () => {
       const built = series(new Date(2015, 0, 1));
 
-      // ADR 0022's seam: the solid line ends where the dashed one begins.
-      // Bucketing walks outward from today precisely to keep this true.
       expect(built.bucketEnds[built.todayIndex]).toBe(dayKey(TODAY));
       expect(built.actualCumulative[built.todayIndex]).not.toBeNull();
       expect(built.projectedCumulative[built.todayIndex]).toBe(0);
@@ -224,10 +207,6 @@ describe('forecast-series.utils', () => {
     it('takes each bucket from its last day rather than averaging it', () => {
       const start = new Date(2026, 0, 1);
 
-      // A 1 January start puts the ladder on the 7-day rung. Read where the
-      // boundaries actually fall off an empty series rather than repeating
-      // the walk's modular arithmetic here — they are anchored on today, so
-      // hand-computing them only duplicates what is under test.
       const empty = series(start, 30);
       expect(empty.bucketDays).toBe(7);
 
@@ -237,10 +216,6 @@ describe('forecast-series.utils', () => {
       const built = series(start, 30, [income(opensOn, 1000), expense(closesOn, 400)]);
       const closing = built.bucketEnds.indexOf(dayKey(closesOn));
 
-      // 600 is the running total ON the closing day. A mean across the
-      // bucket would be ~943, since the +1000 stands for six of its seven
-      // days — a number in no day's ledger, which is the whole reason the
-      // fold selects rather than aggregates.
       expect(built.actualCumulative[closing]).toBe(600);
       expect(built.actualCumulative[closing - 1]).toBe(0);
     });

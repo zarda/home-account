@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -33,28 +29,14 @@ interface PageDoc {
   index: number;
 }
 
-/**
- * Integration smoke test for FirestoreService.getPage against the Firestore
- * emulator.
- *
- * The sliding transaction window depends on document-snapshot cursors paging
- * correctly across rows that share the same `date` (the implicit document-ID
- * tiebreaker). Value cursors cannot express that distinction, so this seeds a
- * collection full of duplicate dates and asserts forward and backward pages
- * are disjoint, ordered, and cover the set completely.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('FirestoreService.getPage (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';
 
   const TOTAL_DOCS = 60;
-  const TIES_PER_DATE = 4; // every date value is shared by 4 documents
-  const PAGE = 7; // not a divisor of 60: exercises the short final page
+  const TIES_PER_DATE = 4;
+  const PAGE = 7;
 
   let app: FirebaseApp;
   let auth: Auth;
@@ -63,8 +45,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
   let service: FirestoreService;
   let path: string;
 
-  // The full collection in query order, used as ground truth for every
-  // paging assertion.
   let reference: PageResult<PageDoc> | undefined;
   /**
    * The seeded ids, scrambled so Firestore's document-id tiebreak, not the
@@ -102,11 +82,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
     uid = credential.user.uid;
     path = `users/${uid}/transactions`;
 
-    // 60 docs across 15 distinct dates, 4 documents per date. Random-ish ids
-    // so the tiebreak order is decided by Firestore, not by seeding order.
-    // Seeded with the raw SDK: the TestBed cannot be configured here, because
-    // suites that disable teardown may leave a live test module behind and
-    // beforeAll runs before the framework's auto-reset (which is per-test).
     const base = Date.UTC(2026, 5, 30, 12);
     seededIds = Array.from({ length: TOTAL_DOCS }, (_, i) => `smoke-page-${(i * 7919) % 100}-${i}`);
     await Promise.all(
@@ -115,8 +90,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
           date: Timestamp.fromMillis(base - Math.floor(i / TIES_PER_DATE) * 86_400_000),
           index: i,
           userId: uid,
-          // firestore.rules validates transaction shape on create; only
-          // date/index carry meaning here, the rest just makes the row legal.
           type: 'expense',
           amount: 1,
           currency: 'USD',
@@ -151,7 +124,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
   it('seeds the expected collection with duplicate dates', () => {
     expect(ref().items.length).toBe(TOTAL_DOCS);
     expect(ref().snapshots.length).toBe(TOTAL_DOCS);
-    // Dates are non-increasing and genuinely duplicated.
     for (let i = 1; i < ref().items.length; i++) {
       expect(ref().items[i].date.toMillis()).toBeLessThanOrEqual(
         ref().items[i - 1].date.toMillis()
@@ -176,14 +148,10 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
       cursor = page.snapshots[page.snapshots.length - 1];
     }
 
-    // Complete coverage, no duplicates, exact query order — including inside
-    // tie groups that straddle page boundaries.
     expect(collected.map(d => d.id)).toEqual(ref().items.map(d => d.id));
   });
 
   it('pages backward with endBeforeDoc: disjoint, ordered, complete', async () => {
-    // Start from a cursor deep in the collection (index 30 sits mid tie-group
-    // with TIES_PER_DATE = 4), then walk back to the beginning.
     const startIndex = 30;
     const collected: PageDoc[] = [];
     let cursor = ref().snapshots[startIndex];
@@ -195,7 +163,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
         endBeforeDoc: cursor
       });
       if (page.items.length === 0) break;
-      // Pages come back in query order and butt up against the cursor.
       collected.unshift(...page.items);
       cursor = page.snapshots[0];
       if (page.items.length < PAGE) break;
@@ -230,9 +197,7 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
   });
 
   it('re-anchors by date value with startAtValues at the head of a tie group', async () => {
-    // Index 20 starts a tie group (20 % TIES_PER_DATE === 0). startAt by value
-    // must include the entire group, not just the row a snapshot would name.
-    const anchor = ref().items[22]; // mid-group row sharing the group date
+    const anchor = ref().items[22];
     const page = await service.getPage<PageDoc>(path, {
       ...baseOptions(),
       limit: PAGE,
@@ -245,17 +210,6 @@ describe('FirestoreService.getPage (emulator smoke test)', () => {
   });
 });
 
-/**
- * Integration smoke test for the rest of FirestoreService against the
- * emulator: one-shot reads, counting, writes and their timestamp stamping,
- * undefined-field behaviour, live subscriptions with teardown, the
- * rules-denied error path, transactions, batches, server-only reads and
- * aggregates. getPage has its own suite above.
- *
- * Every row is a legal transaction per firestore.rules — the service is a
- * thin wrapper and the rules run on every write, so an illegal fixture would
- * test the rules, not the wrapper.
- */
 describe('FirestoreService reads, writes and subscriptions (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -426,9 +380,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
     });
 
     it('rejects a write carrying an undefined field, so callers must strip them', async () => {
-      // The SDK refuses undefined field values outright; the wrapper adds no
-      // sanitisation. This is the contract every caller has to respect —
-      // exactly the surface the tier-3 write-shape defects live on.
       await expectAsync(
         service.addDocument(path, legalRow(56, { note: undefined }))
       ).toBeRejected();
@@ -466,7 +417,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       sub.unsubscribe();
 
       await setDoc(doc(firestore, `${path}/rw-live-2`), legalRow(58, { categoryId: 'live_probe' }));
-      // A fresh listener proves the server processed the second write...
       const late = service.subscribeToCollection<Row>(path, { where: [probe] });
       const lateRows: Row[][] = [];
       const lateSub = late.subscribe(rows => lateRows.push(rows));
@@ -474,7 +424,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         'the fresh listener to see the second write');
       lateSub.unsubscribe();
 
-      // ...while the torn-down one never heard about it.
       expect(emissions.length)
         .withContext('a fresh listener saw the second write; the torn-down one heard nothing of it')
         .toBe(countWhenUnsubscribed);
@@ -528,13 +477,9 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         await waitFor(() => emissions.some(e => e.data?.id === 'rw-meta-doc' && confirmed(e)),
           'the written doc, confirmed by the server');
         expect(last().data!.amount).toBe(72);
-        // The local write was heard first, from a listener already in sync:
-        // fromCache false alone would have passed it off as confirmed.
         expect(emissions.slice(beforeWrite).find(e => e.data?.id === 'rw-meta-doc'))
           .toEqual(jasmine.objectContaining({ fromCache: false, hasPendingWrites: true }));
 
-        // Going offline changes no data, only where the snapshot came from:
-        // a listener without metadata changes would stay silent here.
         const before = emissions.length;
         await disableNetwork(firestore);
         await waitFor(() => emissions.length > before && last().fromCache, 'the from-cache emission');
@@ -563,8 +508,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       sub.unsubscribe();
     });
 
-    // Online only: a full client taken offline with a write queued stalls
-    // every other full client in the run (see waitForPendingWrites below).
     it('subscribeToCollectionWithMetadata says which emissions the server confirmed, a metadata-only one included', async () => {
       const probe = { field: 'categoryId', op: '==' as const, value: 'meta_probe' };
       const emissions: CollectionWithMetadata<Row>[] = [];
@@ -581,8 +524,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         await setDoc(doc(firestore, `${path}/rw-meta-list`), legalRow(90, { categoryId: 'meta_probe' }));
         await waitFor(() => emissions.some(e => holds(e) && confirmed(e)), 'the written doc, confirmed by the server');
         const heard = emissions.slice(beforeWrite).filter(holds);
-        // The local write was heard first, from a listener already in sync,
-        // and its confirmation changed nothing but the metadata.
         expect(heard[0]).toEqual(jasmine.objectContaining({ fromCache: false, hasPendingWrites: true }));
         expect(heard[heard.length - 1].docs.map(row => [row.id, row.amount])).toEqual(heard[0].docs.map(row => [row.id, row.amount]));
       } finally {
@@ -666,7 +607,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       expect(created!.amount).toBe(76);
       expect(created!.updatedAt instanceof Timestamp).toBeTrue();
 
-      // The server's own time, written over the stale stamp the op carried.
       const serverStamped = await service.getDocument<Stamped>(`${path}/rw-batch-server`);
       expect(serverStamped!.updatedAt instanceof Timestamp).toBeTrue();
       expect(serverStamped!.updatedAt!.toMillis()).toBeGreaterThan(0);
@@ -678,8 +618,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
 
       expect(await service.getDocument(`${path}/rw-batch-delete`)).toBeNull();
 
-      // Sent as given: no stamp of the service's own, and the server
-      // timestamp the op carried resolved by the server.
       const unstamped = await service.getDocument<Stamped>(`${path}/rw-batch-unstamped`);
       expect(unstamped!.updatedAt).toBeUndefined();
       expect(unstamped!.createdAt instanceof Timestamp).toBeTrue();
@@ -705,7 +643,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
     it('commitBatch is refused whole: one refused write and nothing in the batch lands', async () => {
       await setDoc(doc(firestore, `${path}/rw-batch-atomic-update`), legalRow(68));
 
-      // The rules refuse a negative amount; the set beside it is legal.
       await expectAsync(service.commitBatch([
         { op: 'set', path: `${path}/rw-batch-atomic-set`, data: legalRow(69) },
         { op: 'update', path: `${path}/rw-batch-atomic-update`, data: { amount: -5 } }
@@ -729,9 +666,6 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         await waitFor(() => emissions.some(e => e.data?.amount === 73 && !e.fromCache && !e.hasPendingWrites),
           'the listener in sync with the server');
 
-        // The rules refuse a negative amount, so the server never holds it,
-        // while the listener shows it as a local write until the refusal
-        // comes back. A get answered by the listener would say -5.
         const refused = service.updateDocument(target, { amount: -5 })
           .then(() => 'accepted', (error: { code?: string }) => error.code);
         const read = await service.getDocumentFromServer<Row>(target);
@@ -751,16 +685,11 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         .toBeRejectedWith(jasmine.objectContaining({ code: 'permission-denied' }));
     });
 
-    // Online on purpose: taking this client offline with a write queued
-    // stalled the other full clients' traffic to the emulator for about 25 s,
-    // long enough to time out whichever spec file ran next.
     it('waitForPendingWrites resolves once the server holds a write issued before it', async () => {
       const target = `${path}/rw-pending`;
       const write = service.setDocument(target, legalRow(71));
 
       await service.waitForPendingWrites();
-      // Read before the write's own promise is awaited: the server already
-      // holds it.
       expect((await service.getDocumentFromServer<Row>(target))!.amount).toBe(81);
 
       await write;

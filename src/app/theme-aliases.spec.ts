@@ -169,19 +169,6 @@ describe('theme-following colours', () => {
 });
 
 describe('the stylesheet', () => {
-  /**
-   * Tailwind's `content` leaves specs out (tailwind.config.js), so a word
-   * that only a spec holds generates nothing. *ring*, the name of Tailwind's
-   * bare focus-halo utility, is such a word: this case spells it, comments in
-   * other specs use it, and no file Tailwind's content reads holds it
-   * standing alone. Were specs read again, `.ring` would be generated and
-   * this case would fail. The Karma page's stylesheet comes from the same
-   * config as the shipped one.
-   *
-   * An absence proves nothing about a sheet that was never read, and
-   * `styleRules` skips a sheet whose rules cannot be read. So the case first
-   * finds `.text-fg-disabled`, which only the safelist ships, in what it read.
-   */
   it('ships no rule for a utility that only a spec names', () => {
     const selectors = styleRules().map(({ rule }) => rule.selectorText);
 
@@ -191,12 +178,6 @@ describe('the stylesheet', () => {
     expect(selectors.filter(selector => /\.ring(?![\w-])/.test(selector))).toEqual([]);
   });
 
-  /**
-   * Tailwind reads `!` before a utility's name as that utility made
-   * important, in code as in a template, so a negation of a variable that
-   * shares a utility's name, `!hidden.has(id)`, ships `.\!hidden`. No
-   * template asks for it.
-   */
   it('ships no important rule that only a negation in code names', () => {
     const selectors = styleRules().map(({ rule }) => rule.selectorText);
 
@@ -233,11 +214,6 @@ describe('.menu-item-destructive', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
   });
 
-  /**
-   * Material paints a menu item's label and icon from its own tokens, in
-   * rules that outrank a utility class on the item, so the label and icon are
-   * read where they are painted rather than off the item.
-   */
   it('paints the label and the icon of a menu item in --color-error-text, in both themes', () => {
     const fixture = TestBed.createComponent(DestructiveMenuHostComponent);
     fixture.detectChanges();

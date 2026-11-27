@@ -22,8 +22,6 @@ describe('InsightChipsService', () => {
   let categories: WritableSignal<Category[]>;
   let currencyService: jasmine.SpyObj<CurrencyService>;
   let translation: TranslationStub;
-  // What every key reads through: '' is the echo catalog the cases assert on;
-  // `switchCatalog` moves to another one the way a language change does.
   let catalog: string;
 
   /** Reads every key through `prefix` from now on and bumps the catalog version. */
@@ -157,8 +155,6 @@ describe('InsightChipsService', () => {
     expect(chip!.filters.categoryId).toBe('pets');
   });
 
-  // #488: two categories new this month with the same change name the lower
-  // id on every load, not whichever the expense rows listed first.
   it('names the lower category id when two new categories tie', () => {
     setup([
       expense(30, 'transport', currentDate),
@@ -188,8 +184,6 @@ describe('InsightChipsService', () => {
     expect(chips[0].filters.categoryId).toBe('food');
   });
 
-  // #438 P4: the top category comes from the shared fold, so an exact tie
-  // names the same category on every load instead of whichever arrived first.
   it('names the lower category id when two categories tie for the top', () => {
     setup([
       expense(30, 'transport', currentDate),
@@ -206,10 +200,6 @@ describe('InsightChipsService', () => {
     expect(chips[0].labelParams['category']).toBe('Food');
   });
 
-  // A category the catalog cannot name (deleted, or from another device) is
-  // shown, so the chip reads the transaction list's Unknown key (the stub
-  // echoes keys), never a literal English word and never the catch-all's own
-  // name.
   it('names a chip for a category the catalog lacks by the Unknown key', () => {
     setup([
       expense(30, 'deleted-custom', currentDate),
@@ -228,9 +218,6 @@ describe('InsightChipsService', () => {
     expect(service.chips().length).toBe(0);
   });
 
-  // #488: three categories flag an outlier of the same amount and the cap is
-  // two chips, so the row id decides which category goes without. The rows
-  // arrive in descending id order, so the arrival order would name food.
   it('names the categories of the lowest row ids when anomalies tie at the cap', () => {
     setup([
       ...baselineFor('food'),
@@ -260,9 +247,6 @@ describe('InsightChipsService', () => {
     expect(service.chips()).toEqual([]);
   });
 
-  // ADR 0182: a language switched while the page is open renamed the sentence
-  // around the category but not the category inside it, which was translated
-  // once, when the chips were found.
   it("names a chip's category in the language now showing", () => {
     setup([expense(30, 'pets', currentDate), expense(40, 'food', lastMonth)]);
     const named = () => service.chips().find(c => c.kind === 'newCategory')?.labelParams['category'];
@@ -273,8 +257,6 @@ describe('InsightChipsService', () => {
     expect(named()).toBe('ja:Pets');
   });
 
-  // The same freeze: chips found before the categories arrived kept the name
-  // for an id the catalog lacks until the next Firestore emission.
   it("names a chip's category once the catalog of categories arrives", () => {
     const loaded = categories();
     categories.set([]);
@@ -287,7 +269,6 @@ describe('InsightChipsService', () => {
     expect(named()).toBe('Pets');
   });
 
-  // A switch renames; it does not analyse again or read Firestore again.
   it('keeps the chips, their filters and their order across a catalog switch', () => {
     setup([...baselineFor('food'), expense(100, 'food', currentDate), expense(30, 'pets', currentDate)]);
     const shape = () => service.chips().map(({ id, kind, labelKey, icon, filters }) =>

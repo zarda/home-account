@@ -44,9 +44,6 @@ describe('AccessibilityService', () => {
 
     mockDocument = {
       documentElement: mockHtmlElement,
-      // Nothing under test calls querySelectorAll, but TestBed teardown
-      // queries the injected DOCUMENT regardless — an empty list keeps
-      // that harmless (see theme.service.spec.ts for the same fallback).
       querySelectorAll: jasmine.createSpy('querySelectorAll').and.returnValue([])
     } as unknown as Document;
 
@@ -58,9 +55,6 @@ describe('AccessibilityService', () => {
     });
 
     service = TestBed.inject(AccessibilityService);
-    // Neutralize whatever prefers-reduced-motion the CI machine's real
-    // browser happens to report, so "stored OR system" assertions are
-    // deterministic; tests that care about the system half set it back.
     setSystemReducedMotion(false);
   });
 
@@ -154,14 +148,6 @@ describe('AccessibilityService', () => {
     });
   });
 
-  /**
-   * The three constructor effects are the only thing that writes any of this
-   * to the document; the private-cast suites below assert what each write
-   * does, but not that anything ever calls them. Deleting all three
-   * `effect()` calls would leave those green while the feature stopped
-   * working. These drive the public surface instead and flush, so the wiring
-   * itself is what is under test.
-   */
   describe('the constructor effects, which alone write the preferences to the document, driven from the public surface so the wiring is tested', () => {
     /** Drop the writes the first flush makes, so a test sees only its own. */
     const resetWrites = () => {
@@ -206,8 +192,6 @@ describe('AccessibilityService', () => {
       expect(mockHtmlElement.classList.add).toHaveBeenCalledWith('high-contrast');
     });
 
-    // The reduced-motion effect reads the resolved computed, not the stored
-    // half of it, so the OS asking on its own has to reach the document too.
     it('writes the reduced-motion class for the system preference alone', () => {
       TestBed.tick();
       resetWrites();

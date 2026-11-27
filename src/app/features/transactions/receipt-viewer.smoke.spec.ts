@@ -1,31 +1,3 @@
-// Receipt-viewer smoke test: proves the real doors onto a transaction's
-// stored receipt photo open the real dialog — the desktop list icon and the
-// phone's trailing menu — with the real router, the real Material overlays,
-// the real provider graph, and the Firebase emulators behind the page's
-// Firestore and Storage reads.
-//
-// Unit specs mount the dialog directly against stubs for MatDialogRef and
-// MAT_DIALOG_DATA, so none of them can see whether a door actually opens it,
-// whether the image it shows is the one really stored, or whether the lens
-// beside it leaves the transaction untouched. That is what this covers.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The no-provider case deletes the Gemini key so the lens is only ever
-//   asked whether it could translate; nothing there reaches a model. The
-//   panel case instead provides ReceiptTranslationService itself as a
-//   double — stubbing only the cloud façade would leave available() false
-//   regardless (no key means no vision provider), which is the disabled
-//   state the other case already proves.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
 /**
  * The doors onto a transaction's stored receipt, the desktop list icon and the phone's trailing
  * menu, on the real route with the real overlays and providers and the emulators behind the page's
@@ -130,8 +102,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
    * emulator uid, so users/{uid}/… reads pass the isOwner rules.
    */
   async function openTransactions(): Promise<RouterTestingHarness> {
-    // The mock user's id must match the emulator uid so users/{uid}/… reads
-    // pass the isOwner Firestore rules.
     mockAuth.setMockUser(createMockUser(uid));
     const harness = await RouterTestingHarness.create();
 
@@ -152,16 +122,10 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
   function configureTestBed(extraProviders: Provider[] = []): void {
     mockAuth = new MockAuthService();
     width$ = new BehaviorSubject<number>(1440);
-    // Reset unconditionally rather than relying on the implicit reset the
-    // framework schedules for the next spec: this module's beforeAll runs
-    // ahead of any of that, and the whole-suite ordering proof runs this file
-    // after one that leaves the previous module instantiated.
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // Fake the OS-level matcher, never BreakpointObserver itself: the
-        // observer's own logic is part of what these specs are checking.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(width$) },
         provideNoMotion(),
         provideHttpClient(),
@@ -197,8 +161,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // One category + one receipted transaction so /transactions exercises its
-    // real Firestore read path (shapes mirror TransactionService.addTransaction).
     const now = Timestamp.now();
     const categoryDoc = doc(collection(firestore, `users/${uid}/categories`));
     await setDoc(categoryDoc, {
@@ -212,18 +174,9 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
       isDefault: false
     });
 
-    // Pre-allocate the transaction's id so the receipt can be uploaded to its
-    // real storage path before the document itself is written.
     const transactionRef = doc(collection(firestore, `users/${uid}/transactions`));
     transactionId = transactionRef.id;
 
-    // Upload through the real StorageService (compress-then-store, exactly
-    // what every door in the app calls), not a raw SDK put — a raw put would
-    // skip prepareReceiptImage and prove nothing about the path a real photo
-    // takes. A plain Injector, never TestBed: beforeAll runs before this
-    // describe's own beforeEach gets a turn to (re)configure the testing
-    // module, so an earlier spec file's still-instantiated module would make
-    // TestBed.configureTestingModule here throw.
     /**
      * A plain injector, not TestBed: beforeAll runs before any beforeEach resets the testing module,
      * and an earlier file's module still standing would make configuring it here throw. Through it
@@ -275,13 +228,8 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
           () => harness.detectChanges()
         );
 
-        // The dialog shows the photo that was actually uploaded, not a stand-in.
         expect(document.querySelector('img.receipt-image')?.getAttribute('src')).toBe(receiptUrl);
 
-        // The lens is real, and so is the provider registry behind it: nothing
-        // in this environment holds a key, so the only honest answer is a
-        // held button that says where a key would go. Held, not natively
-        // disabled, so the keyboard still reaches it and its reason.
         const translate = document.querySelector<HTMLButtonElement>('.translate-button');
         expect(translate).withContext('the lens rendered its button').not.toBeNull();
         expect(translate!.getAttribute('aria-disabled')).withContext('no provider can answer').toBe('true');
@@ -331,10 +279,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
 
         const image = document.querySelector<HTMLImageElement>('img.receipt-image')!;
         expect(image.getAttribute('src')).toBe(receiptUrl);
-        // window.innerWidth here is karma's real (desktop) window — width$ only
-        // fakes the media matcher, not the viewport — so this proves the image
-        // never overflows the actual window at the phone layout, not that it
-        // fits a 430px phone; that fit is journey 22's, driven in a real browser.
         const rect = image.getBoundingClientRect();
         expect(rect.right)
           .withContext("right edge inside Karma's real window, which width$ does not narrow: the fit in a phone's own window is journey 22's, at 375px")
@@ -354,10 +298,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
   });
 
   describe('vision provider available (lens double)', () => {
-    // Stubbing the cloud façade alone would change nothing: available() stays
-    // false with no key, which is the disabled state the sibling describe
-    // already proves. Doubling the service itself is what lets this side
-    // reach the panel without a real vision call.
     /**
      * The translate of a ReceiptTranslationService double. The service itself is doubled, since a
      * stubbed cloud façade leaves available() false with no key, the held state the describe above
@@ -404,9 +344,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
         expect(document.querySelector('.translated-text')?.textContent).toContain('Rice ball 150');
         expect(document.querySelector('.translation-marker')?.textContent).toContain('noteTranslation.marker');
 
-        // The lens-never-writes contract, checked against the real rules: the
-        // document read back after the panel renders is byte-identical to the
-        // one read before the dialog ever opened.
         const after = JSON.stringify((await getDoc(transactionRef)).data());
         expect(after).withContext('the lens never writes').toBe(before);
 
@@ -417,16 +354,9 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
           () => harness.detectChanges()
         );
 
-        // Drain the exchange-rate initialization chain (Firestore cache read +
-        // external fetch) before teardown — its in-flight work would otherwise
-        // outlive the app and stall the browser (same rationale as
-        // app.smoke.spec.ts).
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Shut down while this spec's injector is alive (see header comment):
-        // close the routed components' Firestore listeners, then the SDK. The
-        // emulator's state is throwaway, so the seeded row is left in place.
         harness.fixture.destroy();
         await new Promise(resolve => setTimeout(resolve, 300));
         await deleteApp(app);

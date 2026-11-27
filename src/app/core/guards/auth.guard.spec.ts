@@ -75,7 +75,6 @@ describe('Auth Guards', () => {
         authGuard(mockRoute, mockState)
       ) as Promise<boolean>;
 
-      // Simulate loading complete
       setTimeout(() => {
         mockAuthService.isLoading.set(false);
         mockAuthService.isAuthenticated.set(true);
@@ -94,7 +93,6 @@ describe('Auth Guards', () => {
         authGuard(mockRoute, mockState)
       ) as Promise<boolean>;
 
-      // Simulate loading complete but not authenticated
       setTimeout(() => {
         mockAuthService.isLoading.set(false);
       }, 60);
@@ -133,7 +131,6 @@ describe('Auth Guards', () => {
         publicGuard(mockRoute, mockState)
       ) as Promise<boolean>;
 
-      // Simulate loading complete, user not authenticated
       setTimeout(() => {
         mockAuthService.isLoading.set(false);
       }, 60);
@@ -150,7 +147,6 @@ describe('Auth Guards', () => {
         publicGuard(mockRoute, mockState)
       ) as Promise<boolean>;
 
-      // Simulate loading complete with authenticated user
       setTimeout(() => {
         mockAuthService.isLoading.set(false);
         mockAuthService.isAuthenticated.set(true);
@@ -189,7 +185,6 @@ describe('Auth Guards', () => {
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/lock']);
     });
 
-    // So unlocking returns the user where they were headed.
     it('remembers the blocked destination', () => {
       mockAppLock.isLocked.set(true);
 
@@ -198,7 +193,6 @@ describe('Auth Guards', () => {
       expect(mockAppLock.rememberRedirect).toHaveBeenCalledWith('/transactions');
     });
 
-    // Signing out must win over the lock, or the user is stuck.
     it('sends a signed-out user to login even when locked, or the user would be stuck behind the lock', () => {
       mockAuthService.isAuthenticated.set(false);
       mockAppLock.isLocked.set(true);
@@ -224,7 +218,6 @@ describe('Auth Guards', () => {
       expect(result).toBe(true);
     });
 
-    // /lock must never be a page the user cannot leave.
     it('returns to the app when there is nothing to unlock', () => {
       mockAuthService.isAuthenticated.set(true);
       mockAppLock.isLocked.set(false);
@@ -237,8 +230,6 @@ describe('Auth Guards', () => {
       expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/dashboard');
     });
 
-    // A notification tap remembers /dashboard?bill=x; as a path segment the
-    // query would be escaped to %3F and the bill would never be focused.
     it('returns to a remembered link with its query intact', () => {
       mockAuthService.isAuthenticated.set(true);
       mockAppLock.isLocked.set(false);

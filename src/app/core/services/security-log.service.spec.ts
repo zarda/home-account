@@ -48,7 +48,6 @@ describe('SecurityLogService', () => {
       expect(payload['occurredAt']).toBeDefined();
     });
 
-    // Nothing beyond the runtime container: no user agent, no device id.
     it('stores no identifying fields beyond the platform', async () => {
       const addDocument = spyOn(mockFirestore, 'addDocument').and.resolveTo('event-1');
 
@@ -58,7 +57,6 @@ describe('SecurityLogService', () => {
       expect(Object.keys(payload).sort()).toEqual(['occurredAt', 'platform', 'type', 'userId']);
     });
 
-    // The log is an audit trail, never a precondition for signing in.
     it('never rejects when the write fails', async () => {
       spyOn(console, 'error');
       spyOn(mockFirestore, 'addDocument').and.rejectWith(new Error('permission-denied'));

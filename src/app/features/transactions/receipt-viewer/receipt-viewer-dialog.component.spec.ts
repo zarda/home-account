@@ -93,9 +93,6 @@ describe('ReceiptViewerDialogComponent', () => {
     failureKey = jasmine.createSpy('failureKey').and.returnValue('noteTranslation.failed');
 
     const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
-    // Key, plus any parameters it was given: the counter and the alt text
-    // exist to say which image this is, and a resolver answering with the
-    // bare key would pass whether or not the numbers ever reached it.
     translation.t.and.callFake((key: string, params?: Record<string, string | number>) =>
       params ? `${key}|${JSON.stringify(params)}` : key
     );
@@ -141,17 +138,10 @@ describe('ReceiptViewerDialogComponent', () => {
       expect(subtitleFor('   ')).withContext('a blank description').toBe(t('transactions.untitledRow'));
     });
 
-    // A pin. Mutation: the subtitle reading the untitled words whatever the
-    // description (a titled one would read them too).
     it('still names a titled transaction by its description (pin)', () => {
       expect(subtitleFor('Family Mart')).toBe('Family Mart');
     });
 
-    // The template calls transactionName(), and the service's t reads its
-    // catalog signal, so a language switch made while the viewer is open
-    // redraws the subtitle. This stub's t reads a locale signal as the
-    // service's reads its catalog. A pin. Mutation: the name read once, into
-    // a field, when the viewer opens.
     it('follows a language switch made while the viewer is open (pin)', () => {
       const locale = signal<'en' | 'ja'>('en');
       (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
@@ -171,7 +161,6 @@ describe('ReceiptViewerDialogComponent', () => {
   it('opens on the slot it was asked for, which is not the index of that number', () => {
     open({ transaction: threeImages(), slot: 3 });
 
-    // Slot 3 is the third live image, because slot 1 is a tombstone.
     expect(imageSource()).toBe(THIRD);
     expect(query('img.receipt-image')?.getAttribute('alt'))
       .toBe('receiptImages.imageNumber|{"index":3,"total":3}');
@@ -191,8 +180,6 @@ describe('ReceiptViewerDialogComponent', () => {
     expect(query('.next-button')?.getAttribute('aria-label')).toBe('receiptViewer.next');
     expect(query('.image-counter')?.textContent)
       .toContain('receiptImages.imageNumber|{"index":1,"total":3}');
-    // The alt on the image already says this; the counter would only repeat
-    // it for a screen reader if it were not hidden from one.
     expect(query('.image-counter')?.getAttribute('aria-hidden')).toBe('true');
 
     click('.next-button');
@@ -217,9 +204,6 @@ describe('ReceiptViewerDialogComponent', () => {
     click('.next-button');
     await settle();
 
-    // The button the click landed on just disabled itself, so without this
-    // focus is on <body> and the keyboard has to walk the whole dialog
-    // again to reach either arrow.
     expect(document.activeElement).toBe(query('.previous-button'));
   });
 
@@ -281,8 +265,6 @@ describe('ReceiptViewerDialogComponent', () => {
     available.set(false);
     open({ transaction: twoImages() });
 
-    // A natively disabled button leaves the tab order, so a keyboard reader
-    // never reaches it, nor the hint that says why it does nothing.
     const button = query('.translate-button') as HTMLButtonElement;
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.disabled).withContext('not natively disabled').toBeFalse();
@@ -315,7 +297,6 @@ describe('ReceiptViewerDialogComponent', () => {
     expect(query('.translation-marker')?.textContent)
       .toContain('noteTranslation.marker|{"language":"Japanese"}');
     expect(query('.translated-text')?.textContent).toContain('Rice ball 150');
-    // The photo is what is being read: it stays on screen beside the reading.
     expect(imageSource()).toBe(FIRST);
   });
 
@@ -328,9 +309,6 @@ describe('ReceiptViewerDialogComponent', () => {
     fixture.detectChanges();
     await settle();
 
-    // The button the click landed on is gone by the time the answer
-    // arrives, so without this focus is on <body> and the keyboard has to
-    // walk the whole dialog again to reach the lens.
     expect(document.activeElement).toBe(query('.hide-translation-button'));
   });
 
@@ -343,10 +321,6 @@ describe('ReceiptViewerDialogComponent', () => {
     button.click();
     fixture.detectChanges();
 
-    // Nothing in this dialog sits outside it the way the edit form's own
-    // textarea sits outside the note lens, but the same principle holds:
-    // wherever the reader's focus already is when the answer lands is
-    // theirs, not this dialog's to take back.
     const outside = document.createElement('input');
     document.body.appendChild(outside);
     outside.focus();
@@ -413,8 +387,6 @@ describe('ReceiptViewerDialogComponent', () => {
     const error = query('.translation-error');
     expect(error?.getAttribute('role')).toBe('alert');
     expect(error?.textContent).toContain('receiptViewer.failedDownload');
-    // A failed reading says nothing about the photo, which is still the thing
-    // the reader opened this for.
     expect(imageSource()).toBe(FIRST);
 
     translate.and.resolveTo(answer);
@@ -511,7 +483,6 @@ describe('ReceiptViewerDialogComponent', () => {
     const link = query('.open-in-new-tab-link') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe(FIRST);
     expect(link.getAttribute('target')).toBe('_blank');
-    // A new tab opened from the app must not get a handle back to it.
     expect(link.getAttribute('rel'))
       .withContext('a tab opened from the app gets no handle back to it')
       .toBe('noopener');

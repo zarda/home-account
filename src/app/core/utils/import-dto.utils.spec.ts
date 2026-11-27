@@ -6,13 +6,8 @@ describe('toCreateTransactionDTO', () => {
   const date = new Date(2026, 5, 1);
 
   it('builds a bare row into exactly the six required keys', () => {
-    // Declared, not sign-derived: the fallback below reads this field alone,
-    // so an income row's own type is what has to be present to prove it.
     const dto = toCreateTransactionDTO({ type: 'income', amount: 5, date }, 'USD');
 
-    // The exact key set is the contract: an undefined-valued optional key
-    // here would ride through addTransaction's spreads and into Firestore,
-    // which rejects undefined.
     expect(Object.keys(dto).sort()).toEqual(
       ['amount', 'categoryId', 'currency', 'date', 'description', 'type'].sort()
     );
@@ -57,9 +52,6 @@ describe('toCreateTransactionDTO', () => {
   });
 
   it('writes no share keys, whatever the row it is handed carries', () => {
-    // Every import door writes a new row private: a row is shared only by its
-    // owner, once it exists. The field list is spelled out, so a key a source
-    // row carries never reaches the write.
     const row: ImportRowFields & { sharedWith: string[] } = {
       type: 'expense', amount: 5, date, sharedWith: ['households/h1'],
     };
@@ -78,8 +70,6 @@ describe('toCreateTransactionDTO', () => {
   });
 
   it('lets an explicit type override the sign', () => {
-    // parseCSV emits absolute amounts with the type resolved separately, so
-    // the sign of an already-parsed row says nothing about its direction.
     const dto = toCreateTransactionDTO({ type: 'expense', amount: 7, date }, 'USD');
 
     expect(dto.type).toBe('expense');
@@ -98,17 +88,12 @@ describe('toCreateTransactionDTO', () => {
   });
 
   it('lets isRecurring: false travel', () => {
-    // false is an answer ("looked, not recurring"); only undefined means
-    // nobody looked. The truthy guard the other optionals use would erase it.
     const dto = toCreateTransactionDTO({ amount: 1, date, isRecurring: false }, 'USD');
 
     expect(dto.isRecurring).toBeFalse();
   });
 
   it('drops a recurringId the review step cleared', () => {
-    // Declining the offered link leaves the key present and undefined on the
-    // row. Unlike isRecurring, an id has no "false" to preserve, so the
-    // truthy guard is what makes a declined link mean nothing written.
     const dto = toCreateTransactionDTO({ amount: 1, date, recurringId: undefined }, 'USD');
 
     expect('recurringId' in dto).toBeFalse();
@@ -127,9 +112,6 @@ describe('toCreateTransactionDTO', () => {
   });
 
   it('rounds the amount to the currency it writes', () => {
-    // The door builders round where a row is built, but the offline drain
-    // reaches this mapper with no builder behind it, so the guard has to sit
-    // here too.
     const dto = toCreateTransactionDTO({ amount: 179.33, currency: 'JPY', date }, 'USD');
 
     expect(dto.amount).toBe(179);
@@ -142,10 +124,6 @@ describe('toCreateTransactionDTO', () => {
   });
 
   it('folds a NaN amount to 0 rather than writing NaN', () => {
-    // `roundToMinorUnit`'s trailing `|| 0` is what folds it, and the mapper
-    // inherited that when it started rounding. addTransaction refuses both
-    // readings alike (`Number.isFinite` then `<= 0`), so what this pins is
-    // the shape of the figure that leaves the mapper, not the refusal.
     const dto = toCreateTransactionDTO({ amount: Number.NaN, date }, 'USD');
 
     expect(dto.amount).toBe(0);
@@ -169,8 +147,6 @@ describe('importAmount', () => {
   });
 
   it('writes the figure unsigned', () => {
-    // Direction lives in `type`; a reader that reported an expense as a
-    // negative must not also flip the stored figure.
     expect(importAmount(-4.126, 'USD')).toBe(4.13);
   });
 
@@ -179,14 +155,6 @@ describe('importAmount', () => {
   });
 });
 
-/**
- * `now` only reaches the function through its default parameter — later
- * callers pass just `raw` and `confidence` — so every case here freezes the
- * clock with `jasmine.clock().mockDate` rather than passing a third
- * argument. Every assertion is an instant or a delegation comparison, never
- * a local calendar part, so this file does not need the `test:dates` TZ
- * sweep (ADR 0050).
- */
 describe('resolveImportDate', () => {
   /**
    * The frozen clock. Callers leave `now` to resolveImportDate's default, so
@@ -222,8 +190,6 @@ describe('resolveImportDate', () => {
   });
 
   it('substitutes now, marks the row, and forces confidence 0 on an unreadable string', () => {
-    // The reader's own 0.95 does not matter: an unparseable value is worse
-    // than an unconfident one, and the forced 0 says so.
     const result = resolveImportDate('31/12/2024', 0.95);
 
     expect(+result.date).toBe(+now);
@@ -248,9 +214,6 @@ describe('resolveImportDate', () => {
   });
 
   it('keeps a parsed date when confidence is undefined, unmarked', () => {
-    // CSV and JSON rows have no reader to grade them — the same rationale
-    // needsVerification uses on the preview card. Absence must never read as
-    // zero.
     const result = resolveImportDate('2026-08-12', undefined);
 
     expect(+result.date).toBe(+parseDateInput('2026-08-12')!);
@@ -307,9 +270,6 @@ describe('resolveImportDate', () => {
   });
 
   it('an ungraded absurd date is kept untouched', () => {
-    // The window must gate on a grade existing at all: CSV and JSON rows
-    // have no reader behind them, so an ungated window would redate every
-    // row of a years-old backup to today on re-import.
     const elevenYearsBack = new Date(now.getFullYear() - 11, now.getMonth(), now.getDate());
     const result = resolveImportDate(elevenYearsBack, undefined);
 
@@ -405,7 +365,6 @@ describe('toCreateTransactionDTO and the review flags', () => {
   });
 
   it('never forwards movedCategory — a review-step mark, not a field', () => {
-    // A pin. Mutation: spread `...row` into toCreateTransactionDTO.
     const dto = toCreateTransactionDTO(
       {
         amount: 5,
@@ -418,7 +377,6 @@ describe('toCreateTransactionDTO and the review flags', () => {
   });
 
   it('never forwards typeFlaggedAs — a review-step mark, not a field', () => {
-    // A pin. Mutation: spread `...row` into toCreateTransactionDTO.
     const dto = toCreateTransactionDTO(
       { amount: 5, date: new Date(2026, 0, 1), typeFlaggedAs: 'expense' } as never,
       'USD'
@@ -427,7 +385,6 @@ describe('toCreateTransactionDTO and the review flags', () => {
   });
 
   it('never forwards readOnDevice — a review-step mark, not a field', () => {
-    // A pin. Mutation: spread `...row` into toCreateTransactionDTO.
     const dto = toCreateTransactionDTO(
       { amount: 5, date: new Date(2026, 0, 1), readOnDevice: true } as never,
       'USD'
@@ -436,7 +393,6 @@ describe('toCreateTransactionDTO and the review flags', () => {
   });
 
   it('never forwards where a grade came from — categorySource and fieldDoubt are review-step marks', () => {
-    // A pin. Mutation: add either to ImportRowFields and copy it across.
     const dto = toCreateTransactionDTO(
       {
         amount: 5,
@@ -462,8 +418,6 @@ describe('readTransactionSnapshot', () => {
   });
 
   it('reads nothing unless all three are there and well-typed', () => {
-    // A half-written snapshot is not a snapshot: the write falls back to
-    // today's rate rather than store a figure with no rate behind it.
     const records: Record<string, unknown>[] = [
       { baseCurrency: 'USD', amountInBaseCurrency: 34.78 },
       { exchangeRate: 0.029, amountInBaseCurrency: 34.78 },
@@ -479,9 +433,6 @@ describe('readTransactionSnapshot', () => {
   });
 
   it('reads nothing when the base figure overflowed to infinity', () => {
-    // Written as text, the way a hand-edited file arrives: JSON.stringify
-    // writes Infinity as null, which the case above already refuses for
-    // being no number at all.
     const record = JSON.parse('{"exchangeRate": 0.029, "baseCurrency": "USD", "amountInBaseCurrency": 1e999}');
     expect(record.amountInBaseCurrency).withContext('precondition: the literal overflowed').toBe(Infinity);
 
@@ -505,14 +456,11 @@ describe('locationSlot', () => {
   });
 
   it('never writes an empty location map', () => {
-    // The shape a truthy spread waves through and the rules used to accept.
     expect(locationSlot('', '')).toEqual({});
     expect(locationSlot('   ', '   ')).toEqual({});
   });
 
   it('never writes a blank name', () => {
-    // A present-but-empty name is the hole toCreateTransactionDTO's own
-    // comment named for as long as the truthy spread owned this decision.
     const slot = locationSlot('   ', 'JP');
     expect(slot.location).toEqual({ country: 'JP' });
     expect('name' in slot.location!).toBeFalse();
@@ -526,8 +474,6 @@ describe('locationSlot', () => {
     expect(locationSlot('Shibuya', undefined, { lat: 35.6, lng: 139.7 })).toEqual({
       location: { name: 'Shibuya', lat: 35.6, lng: 139.7 }
     });
-    // Coordinates alone are not a location: nothing renders them, and the
-    // rules refuse the map they would produce.
     expect(locationSlot(undefined, undefined, { lat: 35.6, lng: 139.7 })).toEqual({});
   });
 
@@ -547,8 +493,6 @@ describe('toCreateTransactionDTO and the location it writes', () => {
   });
 
   it('prefers the row location country over the review-step mark', () => {
-    // The address and its country came from the same answer; the mark is the
-    // weaker copy of it, so it must not overwrite what the address carried.
     const dto = toCreateTransactionDTO({
       amount: 9,
       date,
@@ -579,8 +523,6 @@ describe('toCreateTransactionDTO and the location it writes', () => {
   });
 
   it('never lets the mark itself reach the document', () => {
-    // receiptCountry is the one review mark allowed to become a field, and
-    // it becomes location.country — never a key of its own.
     const dto = toCreateTransactionDTO({ amount: 9, date, receiptCountry: 'KR' }, 'USD');
 
     expect('receiptCountry' in dto).toBeFalse();
@@ -602,9 +544,6 @@ describe('imageMetadataOf', () => {
   }
 
   it('builds a row\'s image metadata only when the reader placed it', () => {
-    // A CSV row and a reader with no per-photo mapping both arrive here with
-    // neither field, and a block stamped image_0 for them would tell the
-    // review card and the attachment planner a photo they never saw.
     expect(imageMetadataOf(read())).toBeUndefined();
 
     expect(imageMetadataOf(read({ imageIndex: 2 }))).toEqual({
@@ -613,8 +552,6 @@ describe('imageMetadataOf', () => {
       confidenceScore: 0.9,
     });
 
-    // The receipt badge keys on receiptId, which only the cloud path reports;
-    // an index it left unset still means the first photo.
     expect(imageMetadataOf(read({ receiptId: 3 }))).toEqual({
       imageIndex: 0,
       imageId: 'image_0',

@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -45,30 +42,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for restoring a backup onto an account that still
- * holds data, against the emulators.
- *
- * The unit spec drives a mocked TransactionService, so it can see which DTO
- * the restore builds but never the write that DTO becomes. That blind spot is
- * exactly where the bugs lived: the write replaced the whole document, so
- * every receipt field on a surviving row was erased and the Storage objects
- * behind them became unreachable for good — reachable only through the
- * transaction that named them, so no delete path could ever reclaim them.
- * Only a real overwrite against real rules shows that.
- *
- * What only this suite can prove:
- * - a merged restore leaves the receipt fields, and the quota query that reads
- *   them, exactly as they were,
- * - the paused flag survives, and the catch-up engine still honours it when
- *   the restored rule next comes due,
- * - restoring one file twice is accepted by the snapshot rules, which demand a
- *   strictly increasing revision on every rewrite.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('Backup restore (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -88,11 +61,8 @@ describe('Backup restore (emulator smoke test)', () => {
   /** Unique per run, so a crashed run cannot collide with the next. */
   const run = `${Date.now()}`;
 
-  // Swept in afterAll, per collection.
   const created: Record<string, string[]> = {
     transactions: [], categories: [], recurring: [], insightSnapshots: [],
-    // The five 1.5 added. A section with no bucket here leaks its documents
-    // into the next run against the same emulator.
     savedSearches: [], searchAnswers: [], categoryMemory: [], tagMemory: [], imports: [],
   };
 
@@ -144,9 +114,6 @@ describe('Backup restore (emulator smoke test)', () => {
         { provide: Auth, useValue: auth },
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // Every restored row carries its own conversion in options.snapshot, so
-        // no rate is looked up on the restore path; the stub keeps the one row
-        // this suite writes live from reaching the network.
         {
           provide: CurrencyService,
           useValue: {
@@ -168,8 +135,6 @@ describe('Backup restore (emulator smoke test)', () => {
         { provide: TranslationService, useValue: { t: (key: string) => key } }
       ]
     });
-    // Everything else is root-provided and constructed for real: this suite is
-    // about what the orchestrator hands down and what the rules do with it.
     service = TestBed.inject(BackupRestoreService);
     transactionService = TestBed.inject(TransactionService);
     recurringService = TestBed.inject(RecurringService);
@@ -207,8 +172,6 @@ describe('Backup restore (emulator smoke test)', () => {
     expect(before['receiptUrl']).toBeTruthy();
     expect(before['receiptCount']).toBe(1);
 
-    // The backup carries the same row without a single receipt field — a file
-    // holds no Storage objects, so it never could.
     const backedUp = Timestamp.fromDate(new Date(2026, 5, 15, 12));
     const summary = await service.restore(emptyBackup({
       transactions: [{
@@ -237,13 +200,9 @@ describe('Backup restore (emulator smoke test)', () => {
     expect(after['receiptUrl']).toBe(before['receiptUrl']);
     expect(after['receiptUrls']).toEqual(before['receiptUrls']);
     expect(after['receiptCount']).toBe(1);
-    // The link the file does carry lands, and createdAt comes from the file
-    // rather than being restamped at today.
     expect(after['recurringId']).toBe('rule-7');
     expect((after['createdAt'] as Timestamp).toMillis()).toBe(backedUp.toMillis());
 
-    // The manager and the quota both find their rows through this query, and
-    // it is the one an erased receiptUrl silently drops the row out of.
     const withReceipts = await getDocs(query(
       collection(firestore, `users/${uid}/transactions`),
       where('receiptUrl', '>', '')
@@ -278,10 +237,6 @@ describe('Backup restore (emulator smoke test)', () => {
     expect((await readRaw('recurring', paused))['isActive']).toBeFalse();
     expect((await readRaw('recurring', active))['isActive']).toBeTrue();
 
-    // createRecurring recomputes nextOccurrence forward past today, so a
-    // freshly restored rule is never immediately due. Backdate both pointers
-    // to stand in for the time that passes before the next dashboard load —
-    // catch-up runs there with no user action at all.
     const due = Timestamp.fromDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
     await Promise.all([paused, active].map(id =>
       setDoc(doc(firestore, `users/${uid}/recurring/${id}`),
@@ -296,9 +251,6 @@ describe('Backup restore (emulator smoke test)', () => {
     expect(postedFor(active).length).toBeGreaterThan(0);
   }, 30000);
 
-  // #486: the salt keys the ids a rule's postings take, and only the document
-  // holds it. The unit spec sees the options the restore builds; only a real
-  // write shows what the rules let through and what lands.
   it('keeps the salt a file holds, and gives a rule whose file has none a fresh one', async () => {
     const kept = track('recurring', `backup-restore-smoke-salted-${run}`);
     const bare = track('recurring', `backup-restore-smoke-unsalted-${run}`);
@@ -325,8 +277,6 @@ describe('Backup restore (emulator smoke test)', () => {
       recurring: [rule(kept, FILE_SALT), rule(bare), rule(malformed, 'NOT-A-SEED')],
     }));
 
-    // The malformed salt is not a skip: createRecurring replaces it before
-    // the write, so the rules never see it.
     expect(summary.skipped).toEqual([]);
     expect(summary.recurring).toBe(3);
 
@@ -338,15 +288,9 @@ describe('Backup restore (emulator smoke test)', () => {
     const replaced = (await readRaw('recurring', malformed))['salt'];
     expect(isSeed(replaced)).toBeTrue();
     expect(replaced).not.toBe('NOT-A-SEED');
-    // Each draws its own: a shared salt would make the rules' postings
-    // collide wherever their ids and times did.
     expect(new Set([FILE_SALT, fresh, replaced]).size).toBe(3);
   }, 30000);
 
-  // #490: a file can carry a rule whose day, month or weekday sits outside its
-  // range, and the restore hands it to createRecurring as it stands. The unit
-  // spec sees the refusal; only a real restore shows that the rows beside the
-  // refused ones still land and that nothing of the refused ones was written.
   it('skips a rule whose day, month or weekday is out of range and restores the rest', async () => {
     const day = track('recurring', `backup-restore-smoke-r-day-${run}`);
     const month = track('recurring', `backup-restore-smoke-r-month-${run}`);
@@ -368,8 +312,6 @@ describe('Backup restore (emulator smoke test)', () => {
       isActive: true,
     } as RecurringTransaction);
 
-    // The valid rule sits between the refused ones: a refusal is a skip, and
-    // the loop goes on to the rows after it.
     const summary = await service.restore(emptyBackup({
       recurring: [
         rule(day, { type: 'monthly', interval: 1, dayOfMonth: -60 }),
@@ -389,8 +331,6 @@ describe('Backup restore (emulator smoke test)', () => {
     expect((await readRaw('recurring', valid))['frequency'])
       .toEqual({ type: 'monthly', interval: 1, dayOfMonth: 15 });
 
-    // An owner read, past the service: a refusal after the write would still
-    // show in skipped, and only the read shows nothing was left behind.
     for (const id of [day, month, weekday]) {
       expect((await getDoc(doc(firestore, `users/${uid}/recurring/${id}`))).exists())
         .withContext('an owner read past the service: a refusal after the write would still be listed as skipped')
@@ -426,10 +366,6 @@ describe('Backup restore (emulator smoke test)', () => {
     const afterFirst = await readRaw('insightSnapshots', month);
     expect(afterFirst['revision']).toBe(1);
 
-    // The whole point. Writing revision 1 over a stored revision 1 is an
-    // update as far as the rules are concerned, and the update rule demands a
-    // strictly higher revision — so this used to be PERMISSION_DENIED, and the
-    // user restoring twelve backfilled months a second time saw twelve skips.
     const second = await service.restore(file);
     expect(second.skipped).toEqual([]);
     expect(second.insightSnapshots).toBe(1);
@@ -458,8 +394,6 @@ describe('Backup restore (emulator smoke test)', () => {
       generatedAt: Timestamp.fromDate(new Date(2026, 4, 20)),
       createdAt: Timestamp.fromDate(new Date(2026, 4, 1)),
     };
-    // A month the user regenerated after taking the backup: newer detector
-    // output than the file holds.
     await setDoc(doc(firestore, `users/${uid}/insightSnapshots/${month}`),
       { ...base, revision: 5 });
 
@@ -477,18 +411,6 @@ describe('Backup restore (emulator smoke test)', () => {
     expect((stored['fingerprint'] as { count: number }).count).toBe(9);
   }, 30000);
 
-
-  /**
-   * The five sections 1.5 added, round-tripped through the real doors against
-   * the real rules.
-   *
-   * The unit specs drive mocked services, so they see which record each door
-   * is handed and never the write it becomes — and every one of these five
-   * collections is governed by a rule set that a plausible-looking write
-   * fails: three `hasOnly()` a field list without `id`, two forbid `userId`
-   * outright, and all five demand real timestamps where a parsed file holds
-   * `{ seconds, nanoseconds }`. Only the emulator answers that.
-   */
   describe('the five sections 1.5 added', () => {
     const fileStamp = { seconds: 1_700_000_000, nanoseconds: 0 };
 
@@ -502,8 +424,6 @@ describe('Backup restore (emulator smoke test)', () => {
       return {
         savedSearchId, answerId, merchantKey, tagKey, importId,
         data: emptyBackup({
-          // Every stamp in the plain-object form JSON.stringify leaves behind,
-          // and the account the file came from rather than this one.
           savedSearches: [{
             id: savedSearchId,
             userId: 'the-account-the-file-came-from',
@@ -584,17 +504,12 @@ describe('Backup restore (emulator smoke test)', () => {
       const answer = await readRaw('searchAnswers', answerId);
       expect(answer['value']).toBe(42.5);
       expect(answer['userId']).toBe(uid);
-      // Day keys, not timestamps: answerScopeValid refuses anything else, and a
-      // calendar window with a timezone in it is not the window that was asked
-      // about.
       expect(answer['scope']).toEqual({ startDate: '2026-08-01', endDate: '2026-08-31' });
       expect((answer['computedAt'] as Timestamp).toMillis()).toBe(1_700_000_000_000);
 
       const memory = await readRaw('categoryMemory', merchantKey);
       expect(memory['count']).toBe(7);
       expect(memory['merchantKey']).toBe(merchantKey);
-      // categoryMemoryValid hasOnly()s five fields; either of these denies the
-      // whole write.
       expect('userId' in memory).toBeFalse();
       expect('id' in memory).toBeFalse();
 
@@ -615,9 +530,6 @@ describe('Backup restore (emulator smoke test)', () => {
       await service.restore(data);
       const second = await service.restore(data);
 
-      // The second run is an update against every one of these rule sets, and
-      // three of them freeze fields on update. A row refused would land in
-      // skipped rather than throwing.
       expect(second.skipped).toEqual([]);
       expect(second.savedSearches).toBe(1);
       expect(second.searchAnswers).toBe(1);
@@ -625,8 +537,6 @@ describe('Backup restore (emulator smoke test)', () => {
       expect(second.tagMemory).toBe(1);
       expect(second.imports).toBe(1);
 
-      // remember() would have incremented both counts; saveImportHistory would
-      // have written a second record under a fresh id.
       expect((await readRaw('categoryMemory', merchantKey))['count']).toBe(7);
       expect((await readRaw('tagMemory', tagKey))['count']).toBe(4);
       expect((await readRaw('savedSearches', savedSearchId))['query']).toBe('coffee');

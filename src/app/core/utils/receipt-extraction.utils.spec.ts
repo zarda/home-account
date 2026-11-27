@@ -21,8 +21,6 @@ describe('readCurrencyCode', () => {
   });
 
   it('accepts a currency nobody added to the app by hand', () => {
-    // The point of validating against the runtime's table rather than a list
-    // kept in the repo: a receipt from somewhere unanticipated still reads.
     expect(readCurrencyCode('PLN')).toBe('PLN');
     expect(readCurrencyCode('BRL')).toBe('BRL');
   });
@@ -42,8 +40,6 @@ describe('readCurrencyCode', () => {
   });
 
   it('reports nothing rather than guessing when the model said nothing', () => {
-    // Empty is load-bearing: the caller substitutes the account's own base
-    // currency, which beats any constant this layer could pick.
     expect(readCurrencyCode('')).toBe('');
     expect(readCurrencyCode(undefined)).toBe('');
     expect(readCurrencyCode(null)).toBe('');
@@ -59,16 +55,11 @@ describe('readCountryCode', () => {
   });
 
   it('accepts a country nobody added to the app by hand', () => {
-    // The runtime's region table, not a list kept here — the same reason
-    // readCurrencyCode checks Intl rather than a shortlist.
     expect(readCountryCode('PL')).toBe('PL');
     expect(readCountryCode('RW')).toBe('RW');
   });
 
   it('canonicalizes a CLDR-only spelling to the ISO 3166-1 code it stands for', () => {
-    // UK is common enough on a British receipt that losing it here would
-    // silently cost the GBP suggestion GB carries downstream. SU is one of
-    // several deprecated aliases Intl.Locale folds to a modern replacement.
     expect(readCountryCode('UK')).toBe('GB');
     expect(readCountryCode('su')).toBe('RU');
   });
@@ -81,14 +72,8 @@ describe('readCountryCode', () => {
   });
 
   it('rejects a well-formed code that is not a country', () => {
-    // DisplayNames.of() answers undefined for an unknown-but-well-formed code
-    // under fallback 'none', which the falsy-name branch below rejects — 'AA'
-    // and 'QM' both take that path. The name-equals-code guard beside it is
-    // belt-and-braces for a runtime that ignores the fallback option and
-    // echoes the input back instead.
     expect(readCountryCode('AA')).toBe('');
     expect(readCountryCode('QM')).toBe('');
-    // CLDR does name ZZ — "Unknown Region" — which is exactly not a country.
     expect(readCountryCode('ZZ')).toBe('');
   });
 
@@ -170,9 +155,6 @@ describe('readTransactionType', () => {
     expect(readTransactionType('income')).toBe('income');
   });
 
-  // Strict on purpose: a normalizing reader would file a model's "Income" or
-  // " income" as income, and a refund the model merely worded differently is
-  // not an answer the reader may guess at (ADR 0162, ADR 0147).
   it('reads every other answer as an expense: another casing, a synonym, a number or nothing', () => {
     const answers: unknown[] = ['Income', 'INCOME', ' income', 'refund', 'credit', -1, '', null, undefined, {}];
     for (const answer of answers) {
@@ -221,14 +203,11 @@ describe('extractedFieldConfidence', () => {
   it('carries the amount, the date the caller resolved and the type', () => {
     expect(extractedFieldConfidence({ amountConfidence: 0.5, typeConfidence: MODEL_INCOME_GRADE }, 0.9))
       .toEqual({ amount: 0.5, date: 0.9, type: MODEL_INCOME_GRADE });
-    // Whichever were graded, and no key for the rest.
     expect(extractedFieldConfidence({ typeConfidence: MODEL_INCOME_GRADE }, undefined))
       .toEqual({ type: MODEL_INCOME_GRADE });
     expect(extractedFieldConfidence({ amountConfidence: 0.4 }, undefined)).toEqual({ amount: 0.4 });
   });
 
-  // The caller's grade is the resolved one: a fabricated date arrives as an
-  // honest 0, and a falsy test would drop exactly the claim that matters.
   it('keeps a zero date grade', () => {
     expect(extractedFieldConfidence({}, 0)).toEqual({ date: 0 });
     expect(extractedFieldConfidence({ amountConfidence: 0 }, 0)).toEqual({ amount: 0, date: 0 });
@@ -251,8 +230,6 @@ describe('readPrintedLocation', () => {
   });
 
   it('recognizes the echo however either side was spaced', () => {
-    // The value is collapsed before the comparison, so the merchant has to be
-    // too — otherwise a name printed with padded spacing slips past the guard.
     expect(readPrintedLocation('Cafe Tokyo', '  Cafe   Tokyo ')).toBeUndefined();
   });
 
@@ -268,9 +245,6 @@ describe('printedLocationSlot', () => {
   });
 
   it('files the country whether or not an address was printed', () => {
-    // 0064 kept a countryless-address pairing because TransactionLocation
-    // required a name and a country alone rendered as nothing. 0068 gives it
-    // a reader, so the country no longer needs an address to hang it on.
     expect(printedLocationSlot('Shibuya', 'JP')).toEqual({ location: { name: 'Shibuya', country: 'JP' } });
     expect(printedLocationSlot('Shibuya', '')).toEqual({ location: { name: 'Shibuya' } });
     expect(printedLocationSlot(undefined, 'JP')).toEqual({ location: { country: 'JP' } });

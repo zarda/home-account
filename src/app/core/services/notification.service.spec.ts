@@ -84,11 +84,6 @@ describe('NotificationService', () => {
 @Component({ selector: 'app-notice-host', template: '<p>host</p>' })
 class NoticeHostComponent {}
 
-/**
- * The one notice that carries an action, on Material's real snack bar: it
- * stays until its caller takes it down, it is heard once, and every handler
- * its handle takes hears that notice alone.
- */
 describe('NotificationService: a notice with an action', () => {
   let service: NotificationService;
   let snackBar: MatSnackBar;
@@ -211,8 +206,6 @@ describe('NotificationService: a notice with an action', () => {
     expect(action).toBe('Undo');
     expect(config.duration).toBeUndefined();
     expect(config.panelClass).toBe('snackbar-info');
-    // Settling runs out every timer the app is waiting on, so a duration
-    // would have taken it down by now.
     expect(containers().length).toBe(1);
     expect(actionButton(containers()[0]).textContent?.trim()).toBe('Undo');
   });
@@ -226,8 +219,6 @@ describe('NotificationService: a notice with an action', () => {
     expect(containers()[0].querySelector('[aria-live]')?.getAttribute('aria-live')).toBe('off');
   });
 
-  // Material's own region would have read the action's label out with the
-  // message; with it quiet, the caller's announcement is what names the action.
   it('is heard as the announcement its caller gives in place of the message, still once', async () => {
     service.withAction('Deleted Coffee', 'Undo', {
       announcement: 'Deleted Coffee. Undo is available for a few seconds.',
@@ -287,7 +278,6 @@ describe('NotificationService: a notice with an action', () => {
     container.dispatchEvent(new PointerEvent('pointerleave'));
     expect(held.calls.allArgs()).withContext('focus still holds it').toEqual([[true]]);
 
-    // Focus moving within the notice does not let it go.
     button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: container }));
     expect(held.calls.allArgs()).toEqual([[true]]);
 
@@ -312,7 +302,6 @@ describe('NotificationService: a notice with an action', () => {
     second.afterDismissed(secondLeft);
     await shown();
 
-    // The second took the first one's place, which reports its own leaving.
     expect(firstLeft).toHaveBeenCalledOnceWith(false);
     expect(containers().length).toBe(1);
 
@@ -764,9 +753,6 @@ describe('NotificationService: a notice with an action', () => {
     expect(scrolledInAngular).withContext('each scroll, whether it ran inside Angular').toEqual([false]);
   });
 
-  // iOS 15's WebView before 15.4 does not parse :has(), and drops the whole
-  // rule that holds it, so a lift keyed on one left the notice over the tabs
-  // there. Every rule that moves the notice is keyed on what it reads.
   it("keys its lift over the bottom nav on a class, not on :has(), which iOS 15's first WebViews drop", () => {
     const lifts = styleRules()
       .map(({ rule }) => rule)

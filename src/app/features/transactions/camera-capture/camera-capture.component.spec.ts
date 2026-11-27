@@ -184,8 +184,6 @@ describe('CameraCaptureComponent', () => {
       const component = build().componentInstance;
       expect(component.isOnline()).toBeTrue();
 
-      // PwaService's reachability probe demotes this behind the component's
-      // back; nothing here should shadow it with navigator.onLine.
       pwaService.isOnline.and.returnValue(false);
       expect(component.isOnline()).toBeFalse();
       expect(component.willUseCloudAI()).toBeFalse();
@@ -248,8 +246,6 @@ describe('CameraCaptureComponent', () => {
     });
 
     it('onImageCaptured leaves processingStatus untouched', async () => {
-      // isProcessing only ever goes true inside processImage, so nothing
-      // set here can render.
       const component = build().componentInstance;
       spyOn(component as unknown as { compressImage: (f: File) => Promise<File> }, 'compressImage').and.resolveTo(file());
       await component.onImageCaptured({ target: { files: [file()], value: '' } } as unknown as Event);
@@ -267,8 +263,8 @@ describe('CameraCaptureComponent', () => {
     it('moveImageUp / moveImageDown reorder with boundaries', () => {
       const component = build().componentInstance;
       withImages(component, 3);
-      component.moveImageUp(0); // no-op
-      component.moveImageDown(2); // no-op
+      component.moveImageUp(0);
+      component.moveImageDown(2);
       component.moveImageUp(1);
       expect(component.capturedImages()[0].id).toBe('i1');
       component.moveImageDown(0);
@@ -346,10 +342,8 @@ describe('CameraCaptureComponent', () => {
         state: { importResult: ImportResult };
       }).state;
       const [row] = navState.importResult.transactions;
-      // The dialog's own converter used to drop both of these on the floor.
       expect(row.currencyFellBack).toBeTrue();
       expect(row.receiptCountry).toBe('JP');
-      // The files ride along, or there is nothing to attach when the wizard confirms.
       expect(navState.importResult.sourceFiles?.length).toBe(2);
       expect(navState.importResult.fileType).toBe('receipt_image');
     });
@@ -406,8 +400,6 @@ describe('CameraCaptureComponent', () => {
     });
 
     describe('the attempt record', () => {
-      // Five terminal branches, one handle. The dialog used to keep its own
-      // de-dup flag and report an outcome with no why; the handle owns both.
       it('opens one handle per run over the files it will process', async () => {
         const component = build().componentInstance;
         withImages(component, 2);
@@ -480,9 +472,6 @@ describe('CameraCaptureComponent', () => {
       });
     });
 
-    // The line under the preview comes from the same classifier the wizard
-    // reads, so a failure the wizard names in the user's language is named
-    // the same way here. The catalog is stubbed to echo its key.
     describe('the error line', () => {
       async function failWith(failure: Error): Promise<string | null> {
         spyOn(console, 'warn');
@@ -494,8 +483,6 @@ describe('CameraCaptureComponent', () => {
         return component.error();
       }
 
-      // Three of the five were already translated here, so they are pins;
-      // the two queue-write codes were shown as raw sentinel text.
       const sentinels: [string, string, boolean][] = [
         [AI_NO_PROVIDER, 'import.errorNoProvider', true],
         [AI_CLOUD_UNAVAILABLE, 'import.errorCloudUnavailable', true],
@@ -545,8 +532,6 @@ describe('CameraCaptureComponent', () => {
   });
 
   it('registers no window connectivity listeners', () => {
-    // These used to be added with .bind(this) and removed with a fresh
-    // .bind(this), so every dialog left a live pair on window.
     const addEventListener = spyOn(window, 'addEventListener').and.callThrough();
     const fixture = build();
     fixture.destroy();
@@ -557,19 +542,10 @@ describe('CameraCaptureComponent', () => {
   });
 });
 
-// A sibling suite, not a nested describe: the outer file overrides the
-// template with a bare div (see its beforeEach above), so proving the
-// overlay's [message] binding needs its own TestBed with the real template.
-// Mirrors the technique import-history.component.spec.ts uses for its own
-// transaction-shortcut suite.
 describe('CameraCaptureComponent processing overlay', () => {
   let fixture: ComponentFixture<CameraCaptureComponent>;
   let component: CameraCaptureComponent;
 
-  // A real (1x1, transparent) data URI rather than the other suite's fake
-  // "blob:fake" string: this suite renders the real <img>, and a browser
-  // that actually tries to load an invalid blob URL logs a resource error
-  // the other suite, with its blanked template, never provokes.
   /**
    * A real one-pixel image, not the other suite's fake `blob:fake` URL: this
    * suite renders the real img, and a browser that loads an invalid blob URL
@@ -584,9 +560,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     const strategyService = jasmine.createSpyObj('AIStrategyService', [
       'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'receiptProvider',
     ]);
-    // Neither provider available: the mode indicator falls to its "configure
-    // AI" branch. The scan-badge cases switch one on before the first render,
-    // since each computed reads its spy once and keeps the answer.
     strategyService.canUseNative.and.returnValue(false);
     strategyService.canUseCloud.and.returnValue(false);
     strategyService.receiptProvider.and.returnValue('openai');
@@ -647,9 +620,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(thumbnail.alt).toBe('receiptImages.imageNumber');
   });
 
-  // Up, down and remove are stamped beside every captured photo, so a name
-  // that is only the action reads the same on each. Each names its photo by
-  // the number its badge and its thumbnail's alt show.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each photo's arrows and remove by the photo's number in ${locale}`, () => {
       const translations = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
@@ -681,8 +651,6 @@ describe('CameraCaptureComponent processing overlay', () => {
   });
 
   it('names the process button with its idle key while busy, and carries neither while idle', () => {
-    // Retake, then process — the only two buttons mat-dialog-actions renders
-    // once an image is captured.
     const processButton = () =>
       (Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[])[1];
 
@@ -697,8 +665,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(processButton().hasAttribute('aria-label')).toBeFalse();
   });
 
-  // The hint sits on the empty capture area, so these start with no image,
-  // and on an iPhone, since nothing else shows it.
   function installHintOnIPhone(standalone: boolean): HTMLElement | null {
     const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;
     pwaService.isIOS.and.returnValue(true);
@@ -709,31 +675,13 @@ describe('CameraCaptureComponent processing overlay', () => {
   }
 
   it('asks an iPhone browser tab to add the app to the Home Screen', () => {
-    // A pin, and the partner that keeps the next case from passing on a
-    // selector that matches nothing.
     expect(installHintOnIPhone(false)?.textContent).toContain('import.iosInstallHint');
   });
 
   it('asks nothing of an app that is already installed', () => {
-    // A pin: the template already hides the hint once PwaService says the
-    // app is installed. The defect was PwaService never saying so inside the
-    // native app, which its own spec now covers.
     expect(installHintOnIPhone(true)).toBeNull();
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content), so a block padding a component gives one
-   * becomes height. 16 px above and below Take photo's label would make it
-   * 56 px beside Select from library's 40. It pads only its inline sides, so
-   * the rule's 4 px applies: its 24 px icon plus 8 is 32 px at the default
-   * scale, and 31.2 plus 8 is 39.2 at Extra large, each inside Material's 40.
-   * Select from library is the reference beside it, not a pin: its line, the
-   * rule's 8 px and its outline come to 31 px at the default scale and 37.3
-   * at Extra large, so it reads 40 px with the rule and without it.
-   *
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   for (const scale of ['1', '1.3'] as const) {
     it(`keeps Take photo at Material's 40 px beside Select from library at scale ${scale}`, () => {
       const face = "Verdana, 'DejaVu Sans', sans-serif";
@@ -760,10 +708,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   }
 
-  // The badge says where the receipt is read: on the device, or by the cloud
-  // provider it names, whichever that is. Its label is 14px text, so it
-  // reads at 4.5:1, on one opaque fill of the badge's own, since
-  // painted-contrast cannot composite a gradient.
   for (const mode of ['native', 'cloud'] as const) {
     it(`holds the ${mode} scan badge's label at AA on a fill of its own, in both themes`, () => {
       const strategyService = TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>;
@@ -792,9 +736,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   }
 
-  // The handle sits on the photo, and a receipt is white paper: the veil
-  // under the glyph has to hold the glyph at AA over white by itself, at
-  // rest, since nothing hovers on a phone.
   it("holds the drag handle's glyph at AA over a white receipt, on a veil with no rest fade, in both themes", () => {
     fixture.detectChanges();
     const item = fixture.nativeElement.querySelector('.image-item') as HTMLElement;
@@ -815,21 +756,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     }
   });
 
-  /**
-   * Both doors open this dialog at width: 500px (quick-add.service.ts and
-   * transaction-form.component.ts) and Material pads its content 24px a side,
-   * so the body has a 452px box to fill. A min-width of 500px on the
-   * container, set from 768px up, made it 48px wider than that box: a
-   * horizontal scrollbar under the photo controls and the scan badge running
-   * past the dialog's right edge at 1024px.
-   *
-   * Karma's window is 756px, so the 768px query never applies here and the
-   * rendered case below cannot reproduce the defect: it holds the content to
-   * the box at the width Karma has, and would fail on a min-width set at every
-   * width. The 768px half is the stylesheet case, which reads the rules from
-   * the CSSOM, since a rule that never applies can still be looked at. The
-   * dialog itself at 1024px is measured in the browser, not here.
-   */
   describe('in a 500px dialog', () => {
     const contentBox = 452;
 
@@ -846,8 +772,6 @@ describe('CameraCaptureComponent processing overlay', () => {
       styleRules().filter(({ rule }) => rule.selectorText.includes('.camera-capture-container'));
 
     it("finds the container's rule in the stylesheet, so the next case reads something", () => {
-      // A pin, and the partner of the next case: a selector that matched
-      // nothing would let that one pass on an empty list.
       fixture.detectChanges();
       const heights = containerRules().map(({ rule }) => rule.style.minHeight).filter((h) => h !== '');
       expect(heights).toContain('200px');
@@ -872,8 +796,6 @@ describe('CameraCaptureComponent processing overlay', () => {
       host.style.display = 'block';
       host.style.width = `${contentBox}px`;
       pinFonts(host);
-      // mat-dialog-content is an inline custom element until the dialog
-      // container's stylesheet, which Karma never loads, makes it a block.
       fixture.detectChanges();
       (host.querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
 

@@ -57,7 +57,6 @@ describe('HeaderComponent', () => {
       signOut: jasmine.createSpy('signOut').and.resolveTo(undefined),
     };
     pendingDelete = { flushBeforeSignOut: jasmine.createSpy('flushBeforeSignOut').and.resolveTo(undefined) };
-    // Auto-hide only applies on mobile; tests opt in per case.
     viewport$ = new BehaviorSubject<BreakpointState>(mobileViewport(true));
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
 
@@ -106,7 +105,7 @@ describe('HeaderComponent', () => {
 
   it('resets visibility on navigation end', () => {
     const { el } = addScrollContainer();
-    fixture.detectChanges(); // ngOnInit
+    fixture.detectChanges();
     component.ngAfterViewInit();
     el.scrollTop = 200;
     component.isVisible.set(false);
@@ -201,17 +200,6 @@ describe('HeaderComponent', () => {
   });
 });
 
-/**
- * Every case above compiles the header with `{ imports: [], template: '' }`,
- * so the bar itself has never rendered: the menu button's icon flip, the
- * search button, the avatar's fallback when the photo 404s, and the user menu
- * behind it. The avatar fallback in particular is only reachable through a
- * real `<img>` firing a real `error` event.
- *
- * Full render: the header's own children are all Material or directives, so
- * nothing needs excusing. `provideRouter([])` stands in for `routerLink` on
- * the settings item.
- */
 describe('HeaderComponent, through its own template', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let component: HeaderComponent;
@@ -315,8 +303,6 @@ describe('HeaderComponent, through its own template', () => {
   });
 
   it('falls back to a generic icon when the avatar photo fails to load', () => {
-    // The fallback is only reachable through a real <img> error event; the
-    // stubbed template could never have exercised it.
     auth.currentUser.set({
       id: 'u1', displayName: 'Tester', email: 'tester@example.com',
       photoURL: 'https://example.invalid/missing.png',
@@ -335,8 +321,6 @@ describe('HeaderComponent, through its own template', () => {
     expect(text('.user-menu-button mat-icon')).toBe('account_circle');
   });
 
-  // The name beside the avatar says whose it is; the picture says what it is,
-  // in words the catalog writes, and an account with no name has none to lend.
   it('describes the avatar photo as a profile photo, whatever the account is called', () => {
     for (const displayName of ['Tester', '', 'User']) {
       auth.currentUser.set({
@@ -363,7 +347,6 @@ describe('HeaderComponent, through its own template', () => {
     fixture.detectChanges();
 
     expect(el().querySelector('.user-menu-button')).toBeNull();
-    // The search and the sidebar toggle stay: they are not account-scoped.
     expect(el().querySelector('.menu-button')).not.toBeNull();
   });
 
@@ -402,13 +385,11 @@ describe('HeaderComponent, through its own template', () => {
   });
 
   it('signs out from the menu item a user actually clicks', async () => {
-    // No /login route here; the sign-out's own navigation is not the point.
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.detectChanges();
 
     const panel = openUserMenu();
     (Array.from(panel.querySelectorAll('button[mat-menu-item]')) as HTMLButtonElement[])[1].click();
-    // After the flush of any waiting transaction delete, which is a promise.
     for (let i = 0; i < 5; i++) await Promise.resolve();
 
     expect(auth.signOut)
@@ -417,11 +398,6 @@ describe('HeaderComponent, through its own template', () => {
   });
 });
 
-/**
- * The word for an account with no name is the catalog's, so it follows the
- * language (#500). A second describe: it needs a translation double whose
- * words change, which the shared one above does not have.
- */
 describe('HeaderComponent, the account name when the language switches', () => {
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
@@ -463,17 +439,6 @@ describe('HeaderComponent, the account name when the language switches', () => {
   });
 });
 
-/**
- * The palette button and the one-time '?' hint (#446), through the real
- * template.
- *
- * The BreakpointObserver double answers each query for one width at a time,
- * as CDK does, so the header's two observations (mobile for auto-hide,
- * desktop for the hint) never both match. The shortcut service is the real
- * one over a MatDialog double: what the button must reach is the service's
- * tracked palette, the one Ctrl/Cmd+K toggles closed, not a dialog of its
- * own.
- */
 describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
   const HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
 
@@ -565,8 +530,6 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
       width: '520px',
       maxWidth: '95vw',
     });
-    // The service's own palette: Ctrl/Cmd+K closes it rather than opening a
-    // second one.
     shortcuts.handlePaletteHotkey(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
     expect(paletteRef.close).toHaveBeenCalledTimes(1);
   });
@@ -628,10 +591,6 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
     expect(hint()).withContext('after a re-create').toBeNull();
   });
 
-  // The hint shows at desktop widths, which a touch screen reaches too: its
-  // dismiss is a 40px target, the floor every target in the app keeps, not
-  // 32px. The hint grows round it and still sits inside the toolbar's band,
-  // and the indicator a keyboard focus draws inside the button is whole.
   it("gives the hint's dismiss a 40px target inside the toolbar, its focus indicator whole in every palette", () => {
     create();
     const dismiss = dismissButton();
@@ -745,7 +704,6 @@ describe("HeaderComponent, focus after a palette opened from the hint's own dism
 
   beforeEach(async () => {
     localStorage.removeItem(HINT_KEY);
-    // The real MatDialog: restoring focus as a dialog closes is the CDK's.
     await TestBed.configureTestingModule({
       imports: [HeaderComponent],
       providers: [

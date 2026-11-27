@@ -33,8 +33,6 @@ import { createCategory, provideNoMotion } from '../core/services/testing';
  * test.
  */
 
-// --------------------------------------------------------------- the chip
-
 @Component({
   standalone: true,
   imports: [CategorySuggestionComponent],
@@ -47,7 +45,6 @@ import { createCategory, provideNoMotion } from '../core/services/testing';
       />
     </div>
   `,
-  // The import preview row this chip sits in, on a 375px phone.
   styles: [`.chip-clip { width: 240px; overflow: hidden; }`],
 })
 class ChipProbeComponent {
@@ -92,10 +89,6 @@ describe('truncation guard: a label that cannot wrap', () => {
   });
 
   it('scales the label to fit its cap instead of cutting it', () => {
-    // appFitText, not wrapping: this is the control's own text inside a chip
-    // the reviewer clicks, so it has to stay on one line. The directive writes
-    // no style at all while a value fits, so a written font-size is the proof
-    // that it engaged here.
     const label = host.querySelector('.category-name') as HTMLElement;
     expect(label.style.fontSize).withContext('directive scaled the label').not.toBe('');
     expect(label.scrollWidth)
@@ -104,9 +97,6 @@ describe('truncation guard: a label that cannot wrap', () => {
   });
 
   it('keeps the chip a usable control while the label scales', () => {
-    // `height: 32px` became `min-height: 32px` for this: at the 12px floor the
-    // directive's last resort is to wrap, and a fixed height would have
-    // clipped that — turning a shortened label into a hidden one.
     const button = host.querySelector('.category-button') as HTMLElement;
     const dropdown = host.querySelector('.dropdown-icon') as HTMLElement;
     const label = host.querySelector('.category-name') as HTMLElement;
@@ -123,8 +113,6 @@ describe('truncation guard: a label that cannot wrap', () => {
       .toBeGreaterThanOrEqual(label.getBoundingClientRect().right - 1);
   });
 });
-
-// ------------------------------------------------------------- a wrap case
 
 function summary(label: string): StorableRecurringSummary {
   return {
@@ -164,7 +152,6 @@ function summary(label: string): StorableRecurringSummary {
       <app-recurring-list [summary]="data" currency="USD" />
     </div>
   `,
-  // The insights card on a 375px phone, less its own padding.
   styles: [`.row-clip { width: 311px; overflow: hidden; }`],
 })
 class RecurringRowProbeComponent {
@@ -194,7 +181,6 @@ describe('truncation guard: text that wraps', () => {
           provide: CurrencyService,
           useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
         },
-        // The list's convert action pulls these in; the probe never converts.
         { provide: RecurringService, useValue: { createRecurring: () => Promise.resolve('id') } },
         { provide: NotificationService, useValue: { success: () => undefined, error: () => undefined } },
         provideNoMotion(),
@@ -216,7 +202,6 @@ describe('truncation guard: text that wraps', () => {
     expect(getComputedStyle(label).textOverflow).withContext('no ellipsis').toBe('clip');
     expect(getComputedStyle(label).whiteSpace).withContext('allowed to wrap').not.toBe('nowrap');
 
-    // Taller than one line, and no scrollable remainder behind a clip.
     expect(label.getBoundingClientRect().height).withContext('it did wrap').toBeGreaterThan(24);
     expect(label.scrollWidth)
       .withContext('nothing hiding past the right edge')
@@ -224,9 +209,6 @@ describe('truncation guard: text that wraps', () => {
   });
 
   it('does not push the monthly figure out of the row', () => {
-    // The other half of the trade. Deleting a truncation without declaring a
-    // minimum moves the damage rather than fixing it: the text stops being
-    // shortened and starts shoving its neighbour out of the box instead.
     const row = host.querySelector('.row-main') as HTMLElement;
     const amount = host.querySelector('.row-amount') as HTMLElement;
     expect(amount.getBoundingClientRect().right)

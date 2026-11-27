@@ -25,13 +25,10 @@ describe('DashboardLayoutService', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let notifications: jasmine.SpyObj<NotificationService>;
 
-  // With holdWrites on, each write waits in pendingWrites until the case lands
-  // or fails it, so a case can overlap one save with the next change.
   let holdWrites: boolean;
   let pendingWrites: { land: () => void; fail: (error: Error) => void }[];
 
   const defaultOrder: DashboardCardId[] = ['recent', 'upcoming', 'chart', 'insights', 'budgets'];
-  // The editor lists every card, so its moves step over all of them.
   const shown = (): readonly DashboardCardId[] => service.layout().order;
 
   const userWith = (preferences: Partial<UserPreferences>): User =>
@@ -71,9 +68,6 @@ describe('DashboardLayoutService', () => {
         ? new Promise((land, fail) => pendingWrites.push({ land: () => land(), fail }))
         : Promise.resolve();
 
-    // As AuthService does: each write lands, then its change is folded into
-    // the user as it stands by then, unless the session has moved to another
-    // account meanwhile.
     const landAndMerge = async (change: (latest: User) => User): Promise<void> => {
       const uid = currentUser()?.id;
       await landing();
@@ -131,8 +125,6 @@ describe('DashboardLayoutService', () => {
 
       expect(service.layout().hidden).toEqual(['chart']);
 
-      // A preference write anywhere replaces the whole user object; the held
-      // layout must not snap back to the account's mid-save.
       currentUser.set(userWith({ theme: 'dark' }));
       expect(service.layout().hidden).withContext('an unrelated change mid-save').toEqual(['chart']);
 
@@ -232,9 +224,6 @@ describe('DashboardLayoutService', () => {
       expect(auth.updatePreferenceFields).not.toHaveBeenCalled();
     });
 
-    // A touched order is written as the full resolved list, so a no-op sent as
-    // a change would rewrite this short stored order over whatever another
-    // device stored since.
     it('writes nothing for a change that changes nothing', async () => {
       start({ dashboardLayout: { order: ['chart', 'recent'], hidden: ['insights'] } });
 
@@ -372,8 +361,6 @@ describe('DashboardLayoutService', () => {
       const first = service.hide('chart');
       const second = service.moveVisible('recent', 1, shown());
 
-      // A change made from the first rejection must survive the second; a
-      // revert per caller would undo it.
       let rejections = 0;
       let afterFailure: Promise<void> | undefined;
       first.catch(() => {
@@ -387,7 +374,6 @@ describe('DashboardLayoutService', () => {
 
       expect(rejections).toBe(2);
       expect(notifications.error).toHaveBeenCalledOnceWith('settings.dashboardLayoutSaveFailed');
-      // The queued move was built on the write that failed, so it goes too.
       expect(auth.updatePreferenceFields.calls.allArgs()).toEqual([
         ['dashboardLayout', { hidden: { set: ['chart'] } }],
         ['dashboardLayout', { hidden: { set: ['budgets'] } }],
@@ -444,12 +430,7 @@ describe('DashboardLayoutService', () => {
       expect(auth.updatePreferenceFields).toHaveBeenCalledTimes(2);
     });
 
-    // The snackbar is the save's one report; a caller that ignores the
-    // rejection must not also reach the global error handler.
     it('leaves no rejection unhandled for a caller that ignores it', async () => {
-      // hide() runs from the spec body, outside NgZone, so zone.js reports a
-      // rejection nobody caught on console.error as the bare value: window
-      // never hears it. The spy is the detector.
       const consoleError = spyOn(console, 'error');
       auth.updatePreferenceFields.and.rejectWith(new Error('offline'));
       start();
@@ -463,9 +444,6 @@ describe('DashboardLayoutService', () => {
     });
   });
 
-  // Signing out and in again on the page does not reload it, so this root
-  // service outlives the account. A write still out at the switch settles,
-  // if ever, only once its own account is signed in again.
   describe('a change of account', () => {
     const otherAccount: User = { id: 'user-2', preferences: { dashboardLayout: { hidden: ['insights'] } } } as User;
 
@@ -541,7 +519,6 @@ describe('DashboardLayoutService', () => {
 
       expect(service.layout()).toEqual({ order: defaultOrder, hidden: [] });
 
-      // The SDK settles a write once its own account is signed in again.
       pendingWrites[0].land();
       await flush();
 
@@ -552,11 +529,6 @@ describe('DashboardLayoutService', () => {
   });
 });
 
-/**
- * The doubles above stand in for AuthService's merge rules; this pins the
- * real ones underneath the layout. Every write is held open through
- * AuthService's private seam and released in the order the case names.
- */
 describe('DashboardLayoutService over the real AuthService', () => {
   let auth: AuthService;
   let service: DashboardLayoutService;

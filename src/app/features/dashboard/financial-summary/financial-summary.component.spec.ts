@@ -81,7 +81,6 @@ describe('FinancialSummaryComponent', () => {
       });
       fixture.detectChanges();
 
-      // Previous balance is 600, current is 900 -> +50%
       expect(component.balanceChange()).toBeCloseTo(50, 5);
     });
 
@@ -89,7 +88,6 @@ describe('FinancialSummaryComponent', () => {
       setPeriodInputs({ balance: 300, previousIncome: 100, previousExpenses: 400 });
       fixture.detectChanges();
 
-      // Previous balance is -300, current is 300 -> +200% of |−300|
       expect(component.balanceChange()).toBeCloseTo(200, 5);
     });
 
@@ -135,7 +133,6 @@ describe('FinancialSummaryComponent', () => {
       expect(incomeChip.querySelector('mat-icon')?.textContent).toContain('arrow_upward');
       expect(incomeChip.textContent).toContain('20.0%');
 
-      // Expenses dropped: green (positive) chip with a factual downward arrow
       expect(expensesChip.classList.contains('positive')).toBeTrue();
       expect(expensesChip.querySelector('mat-icon')?.textContent).toContain('arrow_downward');
       expect(expensesChip.textContent).toContain('-25.0%');

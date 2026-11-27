@@ -17,8 +17,6 @@ import { PwaService } from './pwa.service';
 import { PAGE_RELOAD } from './page-reload';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
-// deleteField() runs here outside any injector, in the service under test,
-// where the zone wrapper would print its advisory into the run's output.
 silenceFirebaseWarnings();
 
 describe('buildNewUserProfile', () => {
@@ -41,18 +39,12 @@ describe('buildNewUserProfile', () => {
   });
 
   it('omits photoURL entirely for a photo-less account', () => {
-    // Firestore rejects undefined field values, so the key must be absent —
-    // not present with an undefined value.
     const profile = buildNewUserProfile(firebaseUser({ photoURL: null }), 'en');
 
     expect('photoURL' in profile).toBeFalse();
   });
 
   it('defaults null email and display name to empty strings', () => {
-    // A sign-in that names nobody stores no name. The key stays (the rules
-    // require it on create) but holds '', and every display reads a catalog
-    // word for it in the reader's language; an English word stored here
-    // would be read back as a real name in every language.
     const profile = buildNewUserProfile(firebaseUser({ email: null, displayName: null }), 'en');
 
     expect(profile.email).toBe('');
@@ -61,17 +53,12 @@ describe('buildNewUserProfile', () => {
   });
 
   it('keeps an empty provider name empty', () => {
-    // Pin: a provider that hands back '' (not null) already stored ''.
     const profile = buildNewUserProfile(firebaseUser({ displayName: '' }), 'en');
 
     expect(profile.displayName).toBe('');
   });
 
   it('seeds the language it is handed, leaving the other defaults alone', () => {
-    // The account is created in the language its device asked for, so a first
-    // login does not land in English and stay there. Which language that is
-    // belongs to the call sites — the create path hands over the device's own
-    // detection, the degraded fallback the locale already on screen.
     const profile = buildNewUserProfile(firebaseUser({}), 'ja');
 
     expect(profile.preferences.language).toBe('ja');
@@ -81,8 +68,6 @@ describe('buildNewUserProfile', () => {
   it('leaves DEFAULT_USER_PREFERENCES itself untouched', () => {
     buildNewUserProfile(firebaseUser({}), 'tc');
 
-    // The seed is a copy: the shared constant is the resolver-neutral fallback
-    // several other call sites spread, and one sign-in must not rewrite it.
     expect(DEFAULT_USER_PREFERENCES.language).toBe('en');
   });
 });
@@ -103,16 +88,12 @@ describe('AuthService', () => {
     mockAuth = jasmine.createSpyObj('Auth', ['onAuthStateChanged', 'signOut'], {
       currentUser: null
     });
-    // The real SDK hands back the unsubscribe function, and the service holds
-    // on to it to release the listener with its injector; a spy left returning
-    // undefined would stand for an Auth that cannot be unsubscribed at all.
     mockAuth.onAuthStateChanged.and.returnValue(() => undefined);
     mockFirestore = jasmine.createSpyObj('Firestore', ['doc']);
     translation = {
       syncFromDatabase: jasmine.createSpy('syncFromDatabase'),
       t: jasmine.createSpy('t').and.callFake((k: string) => k),
       currentLocale: signal<SupportedLocale>('en'),
-      // Detected by default; the heal specs below turn it off deliberately.
       detectedBrowserLocale: 'en' as SupportedLocale | null
     };
     reload = jasmine.createSpy('reload');
@@ -135,10 +116,7 @@ describe('AuthService', () => {
           provide: NotificationService,
           useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info'])
         },
-        // Offline by default so the profile-retry effect stays dormant.
         { provide: PwaService, useValue: { isOnline: signal(false) } },
-        // A real reload would abort the whole Karma run. The disposal case's
-        // child injector resolves the token from here as well.
         { provide: PAGE_RELOAD, useValue: reload }
       ]
     });
@@ -172,7 +150,6 @@ describe('AuthService', () => {
     it('should update isAuthenticated when currentUser changes', () => {
       expect(service.isAuthenticated()).toBeFalse();
 
-      // Simulate user login by directly setting the signal (for testing)
       service.currentUser.set({
         id: 'test-user-123',
         email: 'test@example.com',
@@ -215,7 +192,6 @@ describe('AuthService', () => {
 
   describe('signOut', () => {
     it('should set currentUser to null after signOut', async () => {
-      // First set a user
       service.currentUser.set({
         id: 'test-user-123',
         email: 'test@example.com',
@@ -233,7 +209,6 @@ describe('AuthService', () => {
 
       expect(service.isAuthenticated()).toBeTrue();
 
-      // Simulate signOut
       service.currentUser.set(null);
 
       expect(service.isAuthenticated()).toBeFalse();
@@ -340,12 +315,6 @@ describe('AuthService', () => {
     });
   });
 
-  /**
-   * The write crosses an await, and the signal can move underneath it. The
-   * module-level @angular/fire write cannot be spied on, so the one write the
-   * method makes is held open through its private seam and released by hand;
-   * the emulator suite checks the same paths against a real document.
-   */
   describe('updatePreferenceFields', () => {
     const UID = 'test-user-123';
     const ORDER = ['budgets', 'chart', 'recent', 'upcoming', 'insights'];
@@ -405,7 +374,6 @@ describe('AuthService', () => {
         'preferences.dashboardLayout.order': jasmine.anything()
       });
       const sent = write.calls.mostRecent().args[1] as Record<string, FieldValue>;
-      // Made in an injector, as the zone wrapper otherwise warns.
       const fieldDelete = TestBed.runInInjectionContext(() => deleteField());
       expect(sent['preferences.dashboardLayout.order'].isEqual(fieldDelete)).toBeTrue();
       land();
@@ -418,7 +386,6 @@ describe('AuthService', () => {
       const pending = service.updatePreferenceFields('dashboardLayout', {
         hidden: { set: ['insights'] }
       });
-      // The theme switch saved while this write was still out.
       service.currentUser.update(user => user && {
         ...user,
         preferences: { ...user.preferences, theme: 'dark' }
@@ -496,12 +463,6 @@ describe('AuthService', () => {
     });
   });
 
-  /**
-   * Every profile and preference write crosses an await, and another write
-   * can land while it is out: a card hidden while a theme switch is saving.
-   * Each write here is held open through the private seam and released in
-   * the order the case names.
-   */
   describe('a write that lands after the signal moved', () => {
     const UID = 'test-user-123';
     let seam: jasmine.Spy;
@@ -644,18 +605,6 @@ describe('AuthService', () => {
     });
   });
 
-  /**
-   * The Google account's language is the second link of the chain: OS/browser
-   * language first, the provider profile only when the browser named a
-   * language we do not ship, and 'en' when neither answers.
-   *
-   * It is applied as a heal after the profile exists rather than as a branch
-   * of the creation path, because the popup result and the auth-state listener
-   * race to create the document — whichever wins, the patch lands afterwards.
-   * Driven through the private seam directly: the sign-in methods it sits in
-   * call module-level @angular/fire functions that cannot be spied on, and the
-   * emulator smoke suite covers those.
-   */
   describe('adopting the Google account language on a first sign-in', () => {
     let updatePreferences: jasmine.Spy;
 
@@ -692,8 +641,6 @@ describe('AuthService', () => {
       const healed = await heal(created('en'), googleSays('ja-JP'));
 
       expect(updatePreferences).toHaveBeenCalledWith({ language: 'ja' });
-      // Returned as well as written: the caller hands this profile back to
-      // whoever asked for the sign-in.
       expect(healed.preferences.language).toBe('ja');
     });
 
@@ -702,8 +649,6 @@ describe('AuthService', () => {
 
       const healed = await heal(created('en'), googleSays('ja-JP'));
 
-      // The device's own language outranks the account's; only an undetectable
-      // one hands the turn over.
       expect(updatePreferences).not.toHaveBeenCalled();
       expect(healed.preferences.language).toBe('en');
     });
@@ -739,18 +684,11 @@ describe('AuthService', () => {
     });
 
     it('does not wait for the write, so a stalled one cannot hang the sign-in', async () => {
-      // Offline, a Firestore write settles only on reconnect. LoginComponent
-      // navigates on the sign-in promise this heal is the tail of, so awaiting
-      // the write would leave a real, signed-in session on the login spinner
-      // for as long as the network is gone. This case times out if the await
-      // ever comes back.
       updatePreferences.and.returnValue(new Promise<void>(() => undefined));
 
       const healed = await heal(created('en'), googleSays('ja-JP'));
 
       expect(updatePreferences).toHaveBeenCalledWith({ language: 'ja' });
-      // Optimistic: the caller is handed the language that is on its way to
-      // the document, not the one that was there before.
       expect(healed.preferences.language).toBe('ja');
     });
 
@@ -759,15 +697,8 @@ describe('AuthService', () => {
       updatePreferences.and.rejectWith(new Error('offline'));
 
       const healed = await heal(created('en'), googleSays('ja-JP'));
-      // The rejection lands on the fired promise's own handler, after the
-      // caller already has its answer.
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      // The account exists and the session is real; failing to adopt a
-      // language must not turn a completed sign-in into a rejected one. A
-      // rejection nobody caught would not fail the suite: zone.js logs it on
-      // console.error as the bare value and window never hears it. So the
-      // handler's own line, asserted below, is the proof it was caught.
       expect(healed.preferences.language).toBe('ja');
       expect(console.error)
         .withContext("the heal's own log line, the proof its rejection was caught: an uncaught one would reach console.error bare, and window never hears it")
@@ -778,18 +709,6 @@ describe('AuthService', () => {
     });
   });
 
-  /**
-   * A profile read crosses an await, and the session can end underneath it.
-   * Served from the local cache the read resolves happily after a sign-out,
-   * and writing the answer back left the app holding a signed-in identity
-   * with no Firebase session behind it.
-   *
-   * These drive the interleaving by hand rather than racing for it: the
-   * profile read is replaced with a promise this spec resolves itself, so
-   * where the sign-out lands relative to the answer is decided here and not
-   * by timing. The emulator-backed spec covers the same invariant with a real
-   * Firestore read; the exact orderings only exist here.
-   */
   describe('session identity across a profile read', () => {
     const UID = 'user-1';
     const OTHER_UID = 'user-2';
@@ -845,9 +764,6 @@ describe('AuthService', () => {
       service.profileDegraded.set(true);
       pwa.isOnline.set(true);
       TestBed.tick();
-      // Anti-vacuity: the mock reports nobody signed in by default, so a
-      // misplaced guard would keep every retry from starting and leave the
-      // negative cases below passing for the wrong reason.
       expect(readStarted).toHaveBeenCalled();
     };
 
@@ -871,9 +787,6 @@ describe('AuthService', () => {
       resolveRead(storedProfile(UID));
       await settle();
 
-      // Clearing it here would hand the next sign-in to this account a
-      // not-degraded flag over a fallback profile, with nothing left to
-      // trigger a re-read.
       expect(service.profileDegraded()).toBeTrue();
     });
 
@@ -884,9 +797,6 @@ describe('AuthService', () => {
       resolveRead(storedProfile(UID));
       await settle();
 
-      // The answer belonged to the previous account and is discarded; what
-      // the new session sees is installed by its own listener callback, not
-      // by a read the departed session started.
       expect(service.currentUser()?.displayName).toBeUndefined();
       expect(service.profileDegraded()).toBeTrue();
     });
@@ -904,8 +814,6 @@ describe('AuthService', () => {
     it('treats a refreshed token for the same account as the same session', async () => {
       startRetryFor(UID);
 
-      // A refresh hands over a different object for the same person; keying
-      // the check on identity rather than uid would abandon a good read.
       signedInAs(UID);
       resolveRead(storedProfile(UID));
       await settle();
@@ -923,9 +831,6 @@ describe('AuthService', () => {
       await settle();
       expect(service.isAuthenticated()).toBeFalse();
 
-      // Signing back in: the listener fires for the same account and its own
-      // read succeeds. Nothing inherited from the abandoned session may make
-      // this one degraded or leave it on a fallback profile.
       signedInAs(UID);
       readStarted.and.resolveTo(storedProfile(UID));
       await listenerCallback()({ uid: UID } as FirebaseUser);
@@ -945,8 +850,6 @@ describe('AuthService', () => {
 
       expect(service.currentUser()).toBeNull();
       expect(service.isAuthenticated()).toBeFalse();
-      // The early-return shape would have stranded this, and publicGuard
-      // waits on it for ten seconds before deciding anything.
       expect(service.isLoading()).toBeFalse();
     });
 
@@ -960,19 +863,11 @@ describe('AuthService', () => {
 
       expect(service.currentUser()).toBeNull();
       expect(service.profileDegraded()).toBeFalse();
-      // Telling someone who has just signed out that their profile could not
-      // be loaded is the second, smaller defect on this path.
       expect(notifications.error).not.toHaveBeenCalled();
       expect(service.isLoading()).toBeFalse();
     });
 
     it('seeds the degraded fallback profile from the locale already on screen', async () => {
-      // The other buildNewUserProfile call site, and deliberately the other
-      // source: this profile is never written, and its whole job is to leave
-      // the UI in the language it is already showing — so it reads
-      // currentLocale() even where the device detected nothing. The create
-      // path reads detectedBrowserLocale instead; that half is pinned in the
-      // emulator smoke suite, the only place getOrCreateUser really runs.
       translation.currentLocale.set('ja');
       translation.detectedBrowserLocale = null;
       signedInAs(UID);
@@ -1018,26 +913,10 @@ describe('AuthService', () => {
 
       expect(readStarted).toHaveBeenCalledTimes(2);
 
-      // The flip's own read rejects too, and its handler is three turns down
-      // the chain: without this the rejection is reported after the case has
-      // ended and the console spy has been restored, so the failure surfaces
-      // in whichever case runs next.
       await settle();
     });
   });
 
-  /**
-   * Another tab on the origin can move the session straight from one account
-   * to another, sign it out or sign it in, and the SDK hands every one of
-   * those to this page's listener like a change of its own. Once its first
-   * state has been delivered, a page reloads on any account change it did not
-   * start (ADR 0163), writing nothing of the incoming account first.
-   *
-   * Driven through the captured listener, a delivery at a time; the reload is
-   * the PAGE_RELOAD spy this suite provides, so nothing really reloads. The
-   * baseline is the uid the listener was last handed, never the firebaseUser
-   * signal, which other cases in this suite write by hand.
-   */
   describe('an account change this page did not start', () => {
     let liveSession: jasmine.Spy;
     let readStarted: jasmine.Spy;
@@ -1073,8 +952,6 @@ describe('AuthService', () => {
         service as unknown as { getOrCreateUser: (u: FirebaseUser) => Promise<unknown> },
         'getOrCreateUser'
       ).and.callFake((u: FirebaseUser) => Promise.resolve({ id: u.uid }));
-      // An @angular/fire call made from a spec body is outside any injection
-      // context, which the library warns about once per run.
       spyOn(console, 'warn');
     });
 
@@ -1082,7 +959,6 @@ describe('AuthService', () => {
       await deliver(null);
 
       expect(reload).not.toHaveBeenCalled();
-      // A pin: the callback ran to its end; a first delivery never returns early.
       expect(service.isLoading())
         .withContext('the callback ran to its end: a first delivery never returns early')
         .toBeFalse();
@@ -1091,7 +967,6 @@ describe('AuthService', () => {
     it('reloads nothing for the first state it is handed, signed in', async () => {
       await deliver('alex');
 
-      // A pin: the first state, signed in, is installed as it always was.
       expect(reload).not.toHaveBeenCalled();
       expect(service.currentUser()?.id).toBe('alex');
     });
@@ -1107,8 +982,6 @@ describe('AuthService', () => {
       await deliver('alex');
       await deliver('sam');
 
-      // No profile read for sam, so no lastLoginAt bump for an account this
-      // page never showed, and every signal stays on the account being left.
       expect(readStarted).toHaveBeenCalledTimes(1);
       expect(readStarted.calls.mostRecent().args[0].uid).toBe('alex');
       expect(service.firebaseUser()?.uid).toBe('alex');
@@ -1157,9 +1030,6 @@ describe('AuthService', () => {
     });
 
     it('does not reload when the same account is handed over again', async () => {
-      // A pin: the SDK's registration emit reads its current user a
-      // microtask late, so a change landing just after start-up can hand the
-      // listener the same account twice.
       await deliver('alex');
       await deliver('alex');
 
@@ -1168,19 +1038,12 @@ describe('AuthService', () => {
     });
 
     it('where the platform has no reload, a foreign sign-out still runs the null branch', async () => {
-      // A pin: on a device, where the token is null (page-reload.ts), a
-      // session the SDK ends itself must still reach the signed-out edge the
-      // per-account services reset on. A child injector, so the null seam is
-      // this instance's alone; its listener is the one registered most
-      // recently.
       const injector = createEnvironmentInjector(
         [AuthService, { provide: PAGE_RELOAD, useValue: null }],
         TestBed.inject(EnvironmentInjector)
       );
       try {
         const device = injector.get(AuthService);
-        // The child's own read: the mock Firestore would otherwise throw into
-        // the listener's catch and log a degraded profile.
         spyOn(
           device as unknown as { getOrCreateUser: (u: FirebaseUser) => Promise<unknown> },
           'getOrCreateUser'
@@ -1211,10 +1074,6 @@ describe('AuthService', () => {
       resolveRead({ id: 'alex' });
       await Promise.all([first, second]);
 
-      // The change returned before writing anything, so the flag publicGuard
-      // waits on is settled by the first delivery's own tail; the
-      // session-identity guard there refuses alex's answer, the SDK being on
-      // sam by then.
       expect(service.isLoading()).toBeFalse();
       expect(service.currentUser()).toBeNull();
       expect(readStarted).toHaveBeenCalledTimes(1);
@@ -1232,8 +1091,6 @@ describe('AuthService', () => {
 
     it('does not reload for its own account deletion', async () => {
       await deliver('alex');
-      // The SDK's delete ends in its own sign-out, handed to the listener
-      // before the delete resolves.
       const remove = jasmine.createSpy('delete').and.callFake(() => deliver(null));
       liveSession.and.returnValue({ uid: 'alex', delete: remove } as unknown as FirebaseUser);
 
@@ -1245,9 +1102,6 @@ describe('AuthService', () => {
     });
 
     it('does not reload for the sign-out a refused deletion ends in', async () => {
-      // A pin: a deletion the SDK refuses because the session is no longer
-      // valid signs the session out first and only then rejects, and that
-      // sign-out is still under the marker.
       await deliver('alex');
       const remove = jasmine.createSpy('delete').and.callFake(async () => {
         await deliver(null);
@@ -1279,18 +1133,10 @@ describe('AuthService', () => {
         .toBeRejectedWithError('auth/popup-closed-by-user');
       await deliver('sam');
 
-      // Anti-vacuity, the partner of 'does not reload for its own sign-in': a
-      // sign-in that never happened is no cover for one from elsewhere.
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('hands the popup sign-in to the same marker', async () => {
-      // A pin: the marker's stand-in runs the change it is handed, as the
-      // marker does. Against this Auth double the real popup call rejects
-      // before any window opens, and the failure has to arrive inside the
-      // change: a popup call made after the marker came down would leave the
-      // change resolved and fail outside it. Nothing is read when the sign-in
-      // fails.
       let failedInside: unknown;
       const marker = spyOn(
         service as unknown as {
@@ -1321,14 +1167,10 @@ describe('AuthService', () => {
       await expectAsync(service.signOut()).toBeRejectedWithError('network');
       await deliver(null);
 
-      // Anti-vacuity, the partner of 'does not reload for its own sign-out': a
-      // sign-out that never happened is no cover for one from elsewhere.
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('its own sign-out and sign-in to another account reload nothing', async () => {
-      // The switch a person makes in one tab: out of one account, then into
-      // another, both started here.
       await deliver('alex');
       mockAuth.signOut.and.callFake(() => deliver(null));
 
@@ -1340,18 +1182,7 @@ describe('AuthService', () => {
     });
   });
 
-  /**
-   * The listener outliving its own injector is what a whole smoke block had to
-   * work around: @angular/fire binds the callback to the injector active at the
-   * call, so an auth transition arriving after that injector is destroyed is
-   * delivered into a dead one — NG0205, thrown inside the SDK's own observer,
-   * which catches and logs it. The app builds a single long-lived service and
-   * never notices; tests build one per spec.
-   */
   describe('auth-state listener disposal', () => {
-    // A child of the TestBed injector, so destroying it for one spec cannot
-    // reach the root injector the rest of the suite depends on. Same pattern
-    // as analytics-transport.spec.ts, for the same reason.
     const childInjector = () =>
       createEnvironmentInjector([AuthService], TestBed.inject(EnvironmentInjector));
 
@@ -1363,9 +1194,6 @@ describe('AuthService', () => {
 
       injector.get(AuthService);
 
-      // Exactly one listener for the instance, and it is still live: an
-      // unsubscribe called at construction would satisfy the assertion below
-      // while leaving the service deaf.
       expect(mockAuth.onAuthStateChanged.calls.count()).toBe(registrations + 1);
       expect(unsubscribe).not.toHaveBeenCalled();
 

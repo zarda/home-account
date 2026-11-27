@@ -42,7 +42,6 @@ describe('AiSettingsPageComponent', () => {
   let providerKeysMock: jasmine.SpyObj<ProviderKeyService>;
   let categoryMemoryMock: jasmine.SpyObj<CategoryMemoryService>;
   let tagMemoryMock: jasmine.SpyObj<TagMemoryService>;
-  // How many merchants each memory holds, which a case can raise.
   let rememberedCategories: WritableSignal<number>;
   let rememberedTags: WritableSignal<number>;
   let providerKeysLoadFailed: ReturnType<typeof signal<boolean>>;
@@ -94,8 +93,6 @@ describe('AiSettingsPageComponent', () => {
     cloudLLMProviderMock.isProviderAvailable.and.returnValue(false);
 
     providerKeysLoadFailed = signal(false);
-    // The keys the service holds for the account, which a refused save leaves
-    // as they were.
     providerKeysStored = signal<ProviderSecrets | null>(null);
     providerKeysMock = jasmine.createSpyObj<ProviderKeyService>(
       'ProviderKeyService',
@@ -188,21 +185,12 @@ describe('AiSettingsPageComponent', () => {
     });
   });
 
-  /**
-   * The Auto sync switch is Material's inner `role="switch"` button. Its words
-   * are the span beside the toggle, which names it through `aria-labelledby`:
-   * Material hands the host's to the button, as the dashboard layout's toggles
-   * are named. Each locale renders its catalog's words.
-   */
   describe('the Auto sync switch (real template)', () => {
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`is named by the words beside it, in ${locale}`, async () => {
         const translator = catalogTranslator(locale);
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(translator);
-        // The translate pipe memoises on the locale and the catalog version.
-        // The bump is what a catalog's arrival does, so en, the locale already
-        // set, is read again too.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         fixture.detectChanges();
@@ -212,8 +200,6 @@ describe('AiSettingsPageComponent', () => {
         expect(toggle).withContext('the switch').not.toBeNull();
         if (!row || !toggle) return;
         expect(accessibleName(toggle)).toBe(catalogTranslator(locale, { strict: true })('aiPage.autoSync'));
-        // Material's empty <label for> stays: the shared pass no longer takes
-        // a label it cannot see as the switch's name.
         const violations = summarizeViolations(await runAxe(row));
         expect(violations.filter(line => line.startsWith('button-name'))).withContext(locale).toEqual([]);
       });
@@ -274,8 +260,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('storage card', () => {
-    // .storage-icon also decorates the category- and tag-memory cards, so
-    // the title text is what actually singles out the Storage Info card.
     function findStorageCard(): HTMLElement {
       const cards = Array.from(
         fixture.nativeElement.querySelectorAll('mat-card')
@@ -355,10 +339,6 @@ describe('AiSettingsPageComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueClearFailed');
     });
 
-    // pendingQueueCount() already disables Sync at zero, so both cases below
-    // set it above zero first — a fresh component instance, because the
-    // mock's pendingCount is a plain spy rather than a signal, and the
-    // computed that reads it never recomputes after its first read.
     /**
      * A fresh page whose queue holds `pendingCount` items, since Sync is
      * disabled at zero: the mock's pendingCount is a plain spy, not a signal,
@@ -399,9 +379,6 @@ describe('AiSettingsPageComponent', () => {
       expect(findSyncButton(localFixture).disabled).toBeFalse();
     });
 
-    // Pin. A save in flight must not lock the drain's own button: the drain
-    // waits for the key's bring-up by itself, so Sync Now stays enabled while a
-    // key is being saved.
     it('leaves Sync enabled while a key save is still in flight', async () => {
       const f = renderWithQueue(3, false);
       await f.whenStable();
@@ -412,8 +389,6 @@ describe('AiSettingsPageComponent', () => {
         input.dispatchEvent(new Event('blur'));
 
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledWith('gemini', undefined);
-        // No auto-detect in a zone-mode fixture: without this the read below
-        // sees the template as it was before the save began.
         f.detectChanges();
         expect(findSyncButton(f).disabled)
           .withContext('Sync, read after detectChanges: a zone-mode fixture detects nothing by itself, and the template from before the save would pass')
@@ -430,9 +405,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('does not report a sync it did not run while one is already running', async () => {
-      // The disabled button is not the guard: a second press landing before
-      // the first one's render, or a keyboard activation, still reaches the
-      // method, and the service then returns early with nothing synced.
       const syncing = signal(true);
       offlineQueueServiceMock.isSyncing.and.callFake(syncing);
       const page = renderWithQueue(3, false).componentInstance;
@@ -442,8 +414,6 @@ describe('AiSettingsPageComponent', () => {
       expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
 
-      // Positive proof: the same page, once the running sync ends, does sync
-      // and says so.
       syncing.set(false);
       await page.syncQueue();
 
@@ -462,8 +432,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('does not report a queue it cannot reach as cleared', async () => {
-      // The disabled button is not the guard: a keyboard activation racing
-      // the close, or any other caller, still reaches the method.
       const closed = renderWithQueue(3, true).componentInstance;
 
       await closed.clearQueue();
@@ -512,8 +480,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('provider API keys', () => {
-    // The button's own aria-label names it in both states, so the spinner
-    // is hidden rather than named — see check-icon-labels.mjs.
     it('hides the test-button spinner from the accessibility tree', () => {
       component.isTestingGemini.set(true);
       fixture.detectChanges();
@@ -554,18 +520,6 @@ describe('AiSettingsPageComponent', () => {
       }
     });
 
-    /**
-     * The three provider cards stand side by side, each with a key field, a
-     * remove for its key, a Get API Key link and a Test Key button, so each
-     * of the four names its provider and none reads as another card's. The
-     * link and the button keep the words they show inside the name, so a
-     * voice user can say what they see (WCAG 2.5.3); the field is named by
-     * its label, which shows the provider. Every key is set, so every card
-     * shows its remove and an enabled Test Key. Once its provider is
-     * configured, the OpenAI card and the Claude card each show a model
-     * select too, named by its label as the field is; the Gemini card's two
-     * say what each picks a model for, and no other card has them.
-     */
     describe('each card names its provider (real template)', () => {
       const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
       /** The providers whose card holds one model select. */
@@ -598,7 +552,6 @@ describe('AiSettingsPageComponent', () => {
       function speak(locale: 'en' | 'ja' | 'tc'): HTMLElement[] {
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(catalogTranslator(locale));
-        // The translate pipe memoises on the locale and the catalog version.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         component.geminiApiKey.set('g-key');
@@ -655,7 +608,6 @@ describe('AiSettingsPageComponent', () => {
             .withContext('each link and Test Key shows its words as before')
             .toEqual(PROVIDERS.map(() => [t('settings.getApiKey'), t('settings.testApiKey')]));
 
-          // Busy, a Test Key shows a spinner in place of its words and keeps its name.
           component.isTestingGemini.set(true);
           component.isTestingOpenai.set(true);
           component.isTestingClaude.set(true);
@@ -670,7 +622,6 @@ describe('AiSettingsPageComponent', () => {
         });
 
         it(`names the OpenAI and Claude model selects by their provider, in ${locale}`, () => {
-          // A card shows its model select once its provider is configured.
           cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
           const cards = speak(locale);
           const selects = cards.slice(1).map(card => card.querySelector('.model-field mat-select'));
@@ -699,9 +650,6 @@ describe('AiSettingsPageComponent', () => {
       expect(component.openaiApiKey()).toBe('');
     });
 
-    // Keys go to the secrets document, never back onto the preferences map. The
-    // page hands the key to the strategy, which does the write itself and chains
-    // the bring-up; the page neither writes the document nor re-arms the provider.
     it('saves a key through the strategy, not the secrets store or user preferences', async () => {
       component.geminiApiKey.set('new-key');
 
@@ -732,8 +680,6 @@ describe('AiSettingsPageComponent', () => {
       expect(providerKeysMock.setKey).not.toHaveBeenCalled();
     });
 
-    // The fields render blank when the keys could not be read, so accepting a
-    // save here would write that blankness over the stored keys.
     it('saves nothing until the stored keys have actually been read', async () => {
       component.keysLoaded.set(false);
       component.geminiApiKey.set('');
@@ -774,10 +720,6 @@ describe('AiSettingsPageComponent', () => {
 
       it('lets no rejection out of a clear', async () => {
         strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
-        // Zone.js hands a rejection nobody caught to console.error as the bare
-        // value (no "Unhandled Promise rejection" prefix); it never reaches
-        // window's unhandledrejection. So the spy is the detector, and the
-        // page's own line must be the only one.
         const logged = spyOn(console, 'error');
         component.geminiApiKey.set('key');
 
@@ -785,15 +727,12 @@ describe('AiSettingsPageComponent', () => {
         await new Promise<void>(resolve => setTimeout(resolve, 0));
         await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-        // Positive proof that the clear reached the save and the notice, so the
-        // single line below is the whole story and not a rejection still in flight.
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('gemini', undefined);
         expect(notifications.error).toHaveBeenCalledOnceWith('aiPage.keySaveFailed');
         expect(logged.calls.allArgs()).toEqual([['[AI Settings] API key not saved:', jasmine.any(Error)]]);
       });
 
       it('shows the stored key again, with its clear button, after a refused clear', async () => {
-        // The key is still stored and armed; an empty field would say it was gone.
         strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
         spyOn(console, 'error');
         providerKeysStored.set({ gemini: 'stored-key' });
@@ -830,8 +769,6 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('leaves a field emptied by hand during a refused typed save empty', async () => {
-        // Only a refused clear shows the stored key again: the emptied field
-        // is the user's own edit, which its next blur saves.
         let refuse!: (error: Error) => void;
         strategyServiceMock.applyProviderKey.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
         spyOn(console, 'error');
@@ -896,10 +833,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('never hands a select the shared defaults to write into', () => {
-      // Until ngOnInit replaces it the field holds whatever the initialiser
-      // gave it, and [(ngModel)] writes straight through. Aliasing the
-      // constant made every later default assertion in the bundle read
-      // whatever a select on this page last chose.
       const fresh = TestBed.createComponent(AiSettingsPageComponent).componentInstance;
 
       expect(fresh.llmProviderPreferences).not.toBe(DEFAULT_LLM_PROVIDER_PREFERENCES);
@@ -909,8 +842,6 @@ describe('AiSettingsPageComponent', () => {
 
   describe('remembered tags', () => {
     it('loads what is already remembered when the page opens', () => {
-      // The count is display-only, so it is fetched alongside the keys rather
-      // than awaited ahead of them.
       expect(tagMemoryMock.ensureLoaded).toHaveBeenCalled();
     });
 
@@ -933,8 +864,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('grid tracks (#450)', () => {
-    // Both grids switch at 600px; Karma's headless window is what makes the
-    // switched rule (not the single-column default) the one under test.
     let configuredHost: HTMLElement | undefined;
 
     afterEach(() => {
@@ -1007,8 +936,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('blames the network rather than the configuration when offline', () => {
-      // Offline with no cloud key is not the same statement as "you have not
-      // configured this": one is fixed by a key, the other by a signal.
       strategyServiceMock.useNativeOCR.and.returnValue(false);
       strategyServiceMock.canUseCloud.and.returnValue(false);
       pwaServiceMock.isOnline.and.returnValue(false);
@@ -1079,9 +1006,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('reverts the shown text model when storing it throws', () => {
-      // The select has already moved by the time the write fails, so the
-      // handler has to put the displayed value back or the page lies about
-      // what is stored.
       strategyServiceMock.preferences.and.returnValue({ autoSync: true, textModel: component.textModels[0].id });
       strategyServiceMock.updatePreferences.and.throwError('denied');
       const other = component.textModels[1].id;
@@ -1240,8 +1164,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('reports the failure and still lowers the flag', async () => {
-      // Raised before the call and lowered in a finally: a rejected clear
-      // that left it raised would freeze the button for the session.
       categoryMemoryMock.clear.and.rejectWith(new Error('denied'));
 
       await component.clearCategoryMemory();
@@ -1272,7 +1194,6 @@ describe('AiSettingsPageComponent', () => {
       it(`names each clear for what it forgets, holding the words it shows, in ${locale}`, () => {
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(catalogTranslator(locale));
-        // The translate pipe memoises on the locale and the catalog version.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         const t = catalogTranslator(locale);
@@ -1309,7 +1230,6 @@ describe('AiSettingsPageComponent', () => {
           expect(names).withContext(state).toEqual(CLEARS.map(clear => strict(clear.label)));
         };
 
-        // Nothing remembered: both clears are disabled and keep their names.
         read('nothing to forget', true);
 
         rememberedCategories.set(4);

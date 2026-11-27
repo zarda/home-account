@@ -124,24 +124,12 @@ describe('StatCardComponent', () => {
       />
     </div>
   `,
-  // Narrower than the value box ever measured live, so the base --text-2xl
-  // font overflows regardless of which font Karma's platform falls back to.
   styles: ['.narrow { width: 180px; }'],
 })
 class NarrowHostComponent {
   value = signal('-NT$9,316');
 }
 
-/**
- * The arrow already says which way the figure went, so the number beside it
- * carries its size only — "↓ 48.6%", not "↓ -48.6%".
- *
- * Material hides a mat-icon from assistive tech by default (icon.mjs sets
- * aria-hidden on the host unless the caller declares it), so the sign in the
- * number was the only direction a screen reader ever got. Dropping it from
- * the visible text would take that away, which is why the signed figure stays
- * in a visually hidden span and the visible one is hidden from AT instead.
- */
 describe('StatCardComponent delta chip', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
@@ -203,15 +191,6 @@ describe('StatCardComponent real layout: an amount narrower than its box', () =>
     document.body.appendChild(host);
     fixture.detectChanges();
 
-    // The directive's own MutationObserver/ResizeObserver fire from real
-    // browser callbacks, outside the zone; nothing in a plain (non-fakeAsync)
-    // spec waits long enough for either to land before the assertions below
-    // run. Marking the directive directly and flushing is what makes the
-    // registry measure it here, deterministically — the same fix
-    // transaction-preview-table.overflow.spec.ts uses for the same reason.
-    // Optional: a regression that drops appFitText from the template leaves
-    // nothing to mark, and the assertions below still fail on their own —
-    // the dedicated directive-presence case is what names that failure.
     /**
      * Marked and flushed by hand: the directive's observers fire from browser
      * callbacks outside the zone that no plain spec waits for, the same fix
@@ -238,10 +217,6 @@ describe('StatCardComponent real layout: an amount narrower than its box', () =>
   it('scales the amount to fit on one line instead of breaking between digits', () => {
     const value = host.querySelector('.stat-value') as HTMLElement;
 
-    // The painted extent, not just the box: a range over the text node reads
-    // one rect per line it actually occupies, dedup'd by top so an invisible
-    // WORD JOINER landing in its own zero-width rect cannot read as a second
-    // line.
     const range = document.createRange();
     range.selectNodeContents(value);
     const lineTops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));

@@ -1,5 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) for the same compatibility reason as the FirestoreService suite.
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import {
   Auth,
@@ -9,39 +7,14 @@ import {
   signInAnonymously
 } from '@angular/fire/auth';
 import { appAuthFactory } from './app.config';
-// The hosts the `emulators` build configuration swaps in, as app.config.spec.ts
-// imports them: the smoke build compiles the committed, null EMULATOR_HOSTS.
 import { EMULATOR_HOSTS as EMULATOR_BUILD_HOSTS } from '../environments/emulators.on';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Where appAuthFactory keeps the web session, against the auth emulator.
- *
- * The unit spec pins the persistence list the factory hands the SDK; what the
- * SDK then does with it is only visible here. Two things rest on it: a session
- * the former getAuth() stored in IndexedDB is carried into local storage, so
- * the next load keeps the account signed in, and a change another tab writes
- * reaches this page by a storage event, the channel Firestore's multi-tab
- * cache reports that change's refusals on, instead of by IndexedDB's 800 ms
- * poll.
- *
- * A suite cannot open a second tab. Another document on the origin stands for
- * it: a same-origin frame whose own localStorage writes the change, which the
- * browser announces to every other document on the origin and never to the
- * writer. The frame writes exactly what the other tab's SDK writes on a
- * sign-out, the removal of the session's key.
- *
- * Auth instances only: no Firestore client is opened, so the two-client limit
- * in docs/testing.md is untouched. Each case names its own app, and clears
- * the key it used from both stores, because both outlive the case.
- */
 describe('appAuthFactory (emulator smoke test)', () => {
   const API_KEY = 'fake-api-key';
   const OPTIONS = { apiKey: API_KEY, projectId: 'demo-home-account' };
   const AUTH_URL = 'http://127.0.0.1:9099';
-  // The store the SDK's IndexedDB persistence keeps its records in, each
-  // record `{ fbase_key, value }`.
   const IDB_NAME = 'firebaseLocalStorageDb';
   const IDB_STORE = 'firebaseLocalStorage';
 
@@ -154,8 +127,6 @@ describe('appAuthFactory (emulator smoke test)', () => {
     );
     expect(localStorage.getItem(key)).toBeNull();
 
-    // The next page load: the same app name and API key, so the same key,
-    // with the instance built by the factory.
     const app = initializeApp(OPTIONS, name);
     apps.push(app);
     const auth = webAuth(app);
@@ -163,8 +134,6 @@ describe('appAuthFactory (emulator smoke test)', () => {
 
     expect(auth.currentUser?.uid).toBe(uid);
     expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toEqual(jasmine.objectContaining({ uid }));
-    // Left behind, an IndexedDB copy would sign the account back in on a
-    // later load after a sign-out had removed the local-storage one.
     expect(await indexedDbSession(key))
       .withContext('the IndexedDB copy, which left behind would sign the account back in on a load after a sign-out removed the local-storage one')
       .toBeUndefined();

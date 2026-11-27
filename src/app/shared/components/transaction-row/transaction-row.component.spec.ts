@@ -62,8 +62,6 @@ describe('TransactionRowComponent', () => {
       providers: [
         { provide: CurrencyService, useValue: currency },
         { provide: AuthService, useValue: { currentUser } },
-        // The drawer's labels go through the translate pipe, which tolerates
-        // a partial mock that stubs only t().
         { provide: TranslationService, useValue: { t: translate } },
       ],
     }).compileComponents();
@@ -112,12 +110,8 @@ describe('TransactionRowComponent', () => {
     setTransaction({ splitGroupId: 'group-1' } as Partial<Transaction>);
     const indicator = fixture.nativeElement.querySelector('.split-indicator');
     expect(indicator).not.toBeNull();
-    // Informative, not decorative: the field is the only signal a screen
-    // reader has that this row is one part of a larger purchase.
     expect(indicator!.getAttribute('role')).toBe('img');
     expect(indicator!.getAttribute('aria-label')).toBe('transactions.splitPart');
-    // MatIcon hides itself from assistive technology unless the template
-    // says otherwise; without a literal override the label above is never read.
     expect(indicator!.getAttribute('aria-hidden')).toBe('false');
 
     setTransaction({});
@@ -132,8 +126,6 @@ describe('TransactionRowComponent', () => {
     } as Partial<Transaction>);
     expect(fixture.nativeElement.querySelector('.receipt-count-badge')?.textContent?.trim()).toBe('2');
 
-    // A single image needs no count — including on a legacy row that
-    // predates receiptUrls and carries only the url.
     setTransaction({ receiptUrl: 'https://example.com/r0.png' } as Partial<Transaction>);
     expect(fixture.nativeElement.querySelector('.receipt-count-badge')).toBeNull();
 
@@ -163,8 +155,6 @@ describe('TransactionRowComponent', () => {
     expect(link).not.toBeNull();
     expect(link.href).toBe('https://www.google.com/maps/search/?api=1&query=35.66,139.71');
 
-    // A name-only location renders as plain text — a typed name must not
-    // become a confidently wrong maps destination.
     setTransaction({ location: { name: 'Aoyama Market' } } as Partial<Transaction>);
     expect(fixture.nativeElement.querySelector('.location-link')).toBeNull();
     expect(
@@ -183,7 +173,6 @@ describe('TransactionRowComponent', () => {
     component.activate.subscribe((t: Transaction) => emitted.push(t));
 
     const link = fixture.nativeElement.querySelector('.location-link') as HTMLAnchorElement;
-    // Neuter navigation, keep propagation semantics.
     link.addEventListener('click', event => event.preventDefault());
     link.click();
 
@@ -195,9 +184,6 @@ describe('TransactionRowComponent', () => {
     const emitted: Transaction[] = [];
     component.activate.subscribe((t: Transaction) => emitted.push(t));
 
-    // A role="button" wrapper around the drawer's buttons, the projected menu
-    // and the maps link is axe's nested-interactive: a screen reader flattens
-    // a button's descendants away, and those controls with them.
     const wrapper = fixture.debugElement.query(By.css('.transaction-row'));
     const row = wrapper.nativeElement as HTMLElement;
     expect(row.getAttribute('role')).withContext('not a button').toBeNull();
@@ -223,8 +209,6 @@ describe('TransactionRowComponent', () => {
       .withContext('nothing interactive nested inside the button')
       .toBeNull();
 
-    // The date sits on the meta line, outside the button, so the name carries
-    // it; a button's name otherwise stops at its own content.
     expect(button.getAttribute('aria-label')).toBe('transactions.rowLabel');
     expect(translate).toHaveBeenCalledWith('transactions.rowLabel', {
       description: 'Weekly shop',
@@ -236,8 +220,6 @@ describe('TransactionRowComponent', () => {
   it('describes a split row by its split badge, which the name overrides', () => {
     setTransaction({ id: 'tx-split', splitGroupId: 'group-1' } as Partial<Transaction>);
 
-    // aria-label replaces the button's content as its name, so the badge's own
-    // label inside it would go unread without this reference.
     const button = fixture.nativeElement.querySelector('.row-activate') as HTMLElement;
     const badge = fixture.nativeElement.querySelector('.split-indicator') as HTMLElement;
     expect(badge.id).withContext('badge addressable').toBeTruthy();
@@ -272,19 +254,12 @@ describe('TransactionRowComponent', () => {
   it('pins the projected actions slot to the surface corner, out of the flow', () => {
     setTransaction({});
 
-    // The slot is absolutely positioned against the surface, so wherever the
-    // text stack reflows, the menu sits at the same corner of every row. The
-    // old leading column bought that same property by stacking the menu under
-    // the tile — at the price of setting every row's height (issue #219).
     expect(fixture.nativeElement.querySelector('.row-leading'))
       .withContext('leading column dismantled')
       .toBeNull();
     const actions = fixture.nativeElement.querySelector('.row-surface > .row-actions') as HTMLElement;
     expect(actions).withContext('actions slot on the surface').not.toBeNull();
     expect(getComputedStyle(actions).position).toBe('absolute');
-    // Where it ends up on screen is measured in overflow-guard.spec.ts,
-    // against the real cascade at a real width. This one is the structure the
-    // guarantee rests on.
   });
 
   it('stacks description, strip, and meta line inside the body', () => {
@@ -328,11 +303,6 @@ describe('TransactionRowComponent', () => {
     const emitted: Transaction[] = [];
     component.activate.subscribe((t) => emitted.push(t));
 
-    // `.row-category` scrolls horizontally, and on a platform with classic
-    // scrollbars that scrollbar sits inside the row's hit area. Dragging it is
-    // a scroll, not a tap, but the click still bubbles to the row — which
-    // would open the editor under the reader's cursor. offsetY past the
-    // content box is what identifies it.
     const strip = fixture.nativeElement.querySelector('.row-category') as HTMLElement;
     const onScrollbar = new MouseEvent('click');
     Object.defineProperty(onScrollbar, 'target', { value: strip });
@@ -348,11 +318,6 @@ describe('TransactionRowComponent', () => {
     component.activate.subscribe((t) => emitted.push(t));
     const button = fixture.nativeElement.querySelector('.row-activate') as HTMLButtonElement;
 
-    // A synthetic key event has no default action, so the click a native
-    // button fires for Enter (on keydown) and Space (on keyup) is dispatched
-    // by hand. What this pins is that nothing else answers the keys: a key
-    // handler anywhere between the button and the host would count every
-    // press twice.
     button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     button.click();
     expect(emitted.length).withContext('Enter').toBe(1);
@@ -366,12 +331,6 @@ describe('TransactionRowComponent', () => {
   it('collapses the trailing actions slot when nothing is projected into it', () => {
     setTransaction({});
 
-    // The slot exists so this component can promise the overflow menu is
-    // never squeezed out — projected content carries the *host's*
-    // encapsulation attribute, so the guarantee cannot live in the caller's
-    // stylesheet. The dashboard card projects nothing, and an empty pinned
-    // box must not sit over the amount as a dead hover target — nor keep the
-    // reserved corner alive, which the :not(:empty) reserve rules key off.
     const actions = fixture.nativeElement.querySelector('.row-actions') as HTMLElement;
     expect(actions).withContext('slot wrapper is present').not.toBeNull();
     expect(getComputedStyle(actions).display)
@@ -407,8 +366,6 @@ describe('TransactionRowComponent', () => {
     expect(emitted.length).withContext('a click opens the row').toBe(1);
   });
 
-  // A row sits on a list card and lifts to --surface-hover under the
-  // pointer, so whatever is hovered inside it is read on that lift.
   describe('colours, as painted', () => {
     beforeEach(() => {
       (fixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--surface-card)';
@@ -435,9 +392,6 @@ describe('TransactionRowComponent', () => {
       }
     });
 
-    // The split mark is the only way the row says it is one part of a larger
-    // purchase, and the receipt mark that a photo is attached: information,
-    // so each owes a graphic's 3:1, at rest and on the hovered row.
     it('paints the split and receipt marks in --text-muted at 3:1 or better, at rest and hovered, in both themes', () => {
       setTransaction({ splitGroupId: 'group-1', receiptUrl: 'https://example.com/r.png' } as Partial<Transaction>);
       const row = fixture.nativeElement.querySelector('.transaction-row') as HTMLElement;
@@ -462,12 +416,6 @@ describe('TransactionRowComponent', () => {
   });
 });
 
-/**
- * A row that only shows: the household list mixes every member's rows, the
- * viewer's own among them, and none of them opens, is edited or is deleted
- * from there. Rendered in full
- * (ADR 0144): everything under test here is what the template leaves out.
- */
 describe('TransactionRowComponent, read-only', () => {
   let fixture: ComponentFixture<TransactionRowComponent>;
   let component: TransactionRowComponent;
@@ -559,15 +507,11 @@ describe('TransactionRowComponent, read-only', () => {
     (root() as HTMLElement).click();
     expect(emitted).withContext('clicks').toEqual([]);
 
-    // Enter and Space press what has focus, and nothing here can take it:
-    // line 1 is no control and holds no tab stop, and neither does the host.
     const head = root().querySelector('.row-head') as HTMLElement;
     expect(head.matches('button, a, [tabindex], [role="button"]')).withContext('line 1 is no control').toBeFalse();
     expect(head.tabIndex).withContext('line 1 takes no focus').toBe(-1);
     expect(root().tabIndex).withContext('the host takes no focus').toBe(-1);
 
-    // A synthetic key has no default action, so these only pin that no key
-    // handler of the row's own answers them.
     head.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     head.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     head.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
@@ -616,8 +560,6 @@ describe('TransactionRowComponent, read-only', () => {
 
   it('keeps a long member name on line 3 inside the row at the narrowest phone width', () => {
     const host = fixture.nativeElement as HTMLElement;
-    // The width a household row gets on a 320px phone: less the app shell's
-    // 16px gutters, the page's 16px gutters and its card's 16px padding.
     host.style.width = '224px';
     document.body.appendChild(host);
     try {
@@ -704,8 +646,6 @@ describe('TransactionRowComponent, shared into households', () => {
     fixture = TestBed.createComponent(TransactionRowComponent);
   });
 
-  // A household member's row on the household page is a copy, and a copy
-  // carries no sharedWith: it is a private row as far as this chip goes.
   it('shows no chip for a private row', () => {
     render({});
 
@@ -716,7 +656,6 @@ describe('TransactionRowComponent, shared into households', () => {
     render({ sharedWith: ['households/h1'] });
 
     expect(chipText()).toBe('transactions.share.chip:{"name":"Home"}');
-    // Read as one thing, named for every household it stands for.
     expect(chip()?.getAttribute('role')).toBe('img');
     expect(chip()?.getAttribute('aria-label')).toBe('transactions.share.chipLabel:{"names":"Home"}');
   });
@@ -748,12 +687,7 @@ describe('TransactionRowComponent, shared into households', () => {
 
     beforeEach(() => {
       host = root();
-      // The width a transactions row gets on a 320px phone: less the app
-      // shell's 16px gutters on each side.
       host.style.width = '288px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -878,9 +812,6 @@ describe('TransactionRowComponent with swipe actions', () => {
   });
 
   it('keeps the closed drawer out of the keyboard and accessibility tree', () => {
-    // Closed, the buttons sit clipped off-canvas. The pinned menu is the
-    // keyboard and screen-reader route; reachable-but-invisible buttons
-    // would be a focus trap into nothing.
     for (const button of Array.from(host.querySelectorAll('.swipe-action'))) {
       expect(button.getAttribute('tabindex')).toBe('-1');
       expect(button.getAttribute('aria-hidden')).toBe('true');
@@ -905,8 +836,6 @@ describe('TransactionRowComponent with swipe actions', () => {
   });
 
   it('never opens the row from the projected menu button', () => {
-    // The list stops the menu click itself, but the row cannot lean on every
-    // caller remembering to: a control inside the row answers its own click.
     (host.querySelector('.menu-probe') as HTMLElement).click();
 
     expect(component.activated).toEqual([]);
@@ -941,8 +870,6 @@ describe('TransactionRowComponent with swipe actions', () => {
     const description = host.querySelector('.row-description') as HTMLElement;
     const button = host.querySelector('.row-activate') as HTMLButtonElement;
     const enter = (): void => {
-      // A synthetic key event has no default action: the click a native
-      // button fires for Enter is dispatched by hand.
       button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       button.click();
     };
@@ -962,7 +889,6 @@ describe('TransactionRowComponent with swipe actions', () => {
   });
 
   it('paints each swipe label at AA or better on its fill at a phone width, in both themes', () => {
-    // The row a 375px phone renders, opened the way a thumb opens it.
     host.style.width = '375px';
     const surface = host.querySelector('.row-surface') as HTMLElement;
     const row = host.querySelector('.transaction-row') as HTMLElement;
@@ -1025,16 +951,6 @@ class SwipeRowsProbeComponent {
   ]);
 }
 
-/**
- * The lists stamp one row per transaction, so the drawer's Edit and Delete
- * name the transaction they act on, around the words they show: a speech
- * user says what they see (WCAG 2.5.3), read without regard to case in the
- * reader's own locale. The transaction is named as the row's other per-item
- * controls name it (quotedTransactionName): in tc's quotation marks when it
- * has a description, and as the catalog's words, bare, when it has none.
- * The catalog stub goes in before the first render, so the pipe never caches
- * an echoed key.
- */
 describe("TransactionRowComponent's swipe drawer, in three languages", () => {
   let translation: ReturnType<typeof createTranslationStub>;
   let host: HTMLElement;

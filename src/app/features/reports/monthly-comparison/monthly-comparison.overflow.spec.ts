@@ -11,11 +11,6 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { provideNoMotion, styleRules } from '../../../core/services/testing';
 
-/**
- * The component spec blanks its own template (monthly-comparison.component.
- * spec.ts:171-172), so it cannot host a layout assertion — #450's tenth and
- * eleventh sites live in `.summary-stats`.
- */
 describe('overflow guard: monthly-comparison grid tracks (#450)', () => {
   let fixture: ComponentFixture<MonthlyComparisonComponent>;
   let host: HTMLElement;

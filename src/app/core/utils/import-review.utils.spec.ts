@@ -29,17 +29,8 @@ import {
 import { CategorizedImportTransaction, FieldDoubt, ImagePositionMetadata, VERIFY_FIELD_THRESHOLD } from '../../models';
 import { catalogTranslator, echoTranslation } from '../services/testing';
 
-/**
- * Dates are built from local parts (`new Date(2026, 5, 15)`), never parsed
- * from an ISO string: `new Date('2026-06-15')` is UTC midnight, which is the
- * 14th in a negative-offset zone. This file runs in `test:dates` under both
- * America/New_York and Asia/Tokyo, and "today" is the local calendar day.
- */
 describe('import-review.utils', () => {
   describe('datedToday', () => {
-    // A fixed `now` rather than the clock: the edges below sit one
-    // millisecond apart, and a run that straddled midnight would otherwise
-    // disagree with itself. Mid-June, clear of every DST switch.
     const now = new Date(2026, 5, 15, 12, 30);
 
     it('is true from local midnight to the last millisecond of the day', () => {
@@ -48,8 +39,6 @@ describe('import-review.utils', () => {
     });
 
     it('is false one millisecond either side', () => {
-      // Overflowing parts roll over: the first is 23:59:59.999 on the 14th,
-      // the second 00:00:00.000 on the 16th.
       expect(datedToday(new Date(2026, 5, 15, 0, 0, 0, -1), now)).toBeFalse();
       expect(datedToday(new Date(2026, 5, 15, 23, 59, 59, 1000), now)).toBeFalse();
     });
@@ -71,8 +60,6 @@ describe('import-review.utils', () => {
     });
 
     it('returns undefined once the last grade is gone, not an empty object', () => {
-      // Absent is the documented "nobody graded it" shape (the CSV and JSON
-      // rows carry it); `{}` would be a third shape for every reader to learn.
       expect(withoutFieldConfidence({ date: 0.3 }, 'date')).toBeUndefined();
       expect(withoutFieldConfidence({ amount: 0.3 }, 'amount')).toBeUndefined();
     });
@@ -82,8 +69,6 @@ describe('import-review.utils', () => {
     });
 
     it('leaves the grade it was given untouched', () => {
-      // The grade belongs to a row the parent still holds; the card replaces
-      // rows rather than mutating them, and this helper must not undo that.
       const grade = { amount: 0.5, date: 0.3 };
       withoutFieldConfidence(grade, 'date');
       expect(grade).toEqual({ amount: 0.5, date: 0.3 });
@@ -116,17 +101,12 @@ describe('import-review.utils', () => {
       });
 
       it('reads an answered flag by the type the reader filed, not the one the row now shows', () => {
-        // The flip dropped the grade and moved the row to the other side; the
-        // verdict is the side it was flagged on.
         expect(readerFlaggedType(typed({ type: 'income', typeFlaggedAs: 'expense' }))).toBe('expense');
         expect(readerFlaggedType(typed({ type: 'expense', typeFlaggedAs: 'income', fieldConfidence: { amount: 0.4 } })))
           .toBe('income');
       });
 
       it('reads no flag on an ungraded type or one graded at the bar', () => {
-        // A pin: `gradeNeedsVerification` is the one reading of the bar, and
-        // a grade exactly at it passes.
-        // Mutation: `fieldConfidence?.type !== undefined` for the bar's test.
         expect(readerFlaggedType(typed())).toBeUndefined();
         expect(readerFlaggedType(typed({ fieldConfidence: { amount: 0.4, date: 0.3 } }))).toBeUndefined();
         expect(readerFlaggedType(typed({ type: 'income', fieldConfidence: { type: VERIFY_FIELD_THRESHOLD } })))
@@ -137,8 +117,6 @@ describe('import-review.utils', () => {
 
     describe('answerTypeFlag', () => {
       it('drops the type grade and keeps the type the reader flagged', () => {
-        // The grade goes with the answer and the rest of it stays: the flip
-        // says nothing about the figure or the day.
         expect(answerTypeFlag(typed({ type: 'expense', fieldConfidence: { amount: 0.4, date: 0.9, type: 0.5 } })))
           .toEqual({ fieldConfidence: { amount: 0.4, date: 0.9 }, typeFlaggedAs: 'expense' });
         expect(answerTypeFlag(typed({ type: 'income', fieldConfidence: { type: 0.5 } })))
@@ -147,8 +125,6 @@ describe('import-review.utils', () => {
       });
 
       it('keeps the first verdict through a second flip', () => {
-        // The row now shows income and carries no grade; the verdict still
-        // says it was flagged as an expense, and a second answer leaves it.
         expect(answerTypeFlag(typed({ type: 'income', typeFlaggedAs: 'expense', fieldConfidence: { amount: 0.4 } })))
           .toEqual({ fieldConfidence: { amount: 0.4 }, typeFlaggedAs: 'expense' });
       });
@@ -200,8 +176,6 @@ describe('import-review.utils', () => {
     });
 
     it('never asks about a row outside the attention set, whatever its date', () => {
-      // Statements, bank PDFs, CSV and JSON rows are historical by nature;
-      // flagging every one would train the user to ignore the marker.
       expect(needsDateAnswer(row({ dateAssumed: true }), false, now)).toBeFalse();
       expect(needsDateAnswer(row({ date: yesterday }), false, now)).toBeFalse();
     });
@@ -245,9 +219,6 @@ describe('import-review.utils', () => {
     });
 
     it('takes the date and the currency of the row it follows', () => {
-      // A row the reviewer adds belongs to the receipt above it: the trip's
-      // currency and the day that receipt was issued, not today in the
-      // account's base.
       const previous = neighbour();
       const row = blankImportRow('manual_1', previous, 'USD');
 
@@ -263,9 +234,6 @@ describe('import-review.utils', () => {
     });
 
     it('carries nothing a reader would have produced', () => {
-      // No photo to attach, nothing read and so nothing graded: an absent
-      // grade is the "nobody doubts it" shape needsVerification already
-      // reads, and a mark would flag a row nobody could have misread.
       const row = blankImportRow('manual_1', neighbour({
         imageMetadata: {
           imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 1,
@@ -318,9 +286,6 @@ describe('import-review.utils', () => {
     });
 
     it('maps a Firestore permission denial to the connection reason by its code, not its prose', () => {
-      // The message is what a FirestoreError actually carries — text meant
-      // for a console, never the code as a substring — so a classifier that
-      // read only the message could never place this one.
       expect(importFailureKey({
         code: 'permission-denied',
         message: 'Missing or insufficient permissions.',
@@ -337,17 +302,11 @@ describe('import-review.utils', () => {
     });
 
     it('does not fall back to the message ladder once a code is present', () => {
-      // A code that is not one of the connection codes is a real answer —
-      // "this failed for a reason unrelated to the connection" — not a
-      // missing one, so it must not fall through to a substring guess.
       expect(importFailureKey({ code: 'not-found', message: 'permission-denied unavailable network' }))
         .toBe('import.rowFailedUnknown');
     });
 
     it('falls back to the message ladder for an error with no code at all', () => {
-      // A dropped fetch (a plain TypeError) carries no Firestore code — the
-      // ladder is what parseAIError already reads a provider's own failure
-      // by, kept here for exactly this shape.
       expect(importFailureKey({ message: 'network error' })).toBe('import.rowFailedConnection');
       expect(importFailureKey({ message: 'UNAVAILABLE' })).toBe('import.rowFailedConnection');
     });
@@ -387,8 +346,6 @@ describe('import-review.utils', () => {
     });
 
     it('reads a message that is not a string as unknown rather than throwing (pin)', () => {
-      // A restored record's errors are written verbatim, and the rules do not
-      // look inside the list.
       expect(importFailureFamily({})).toBe('unknown');
       expect(importFailureFamily({ message: 42 })).toBe('unknown');
       expect(importFailureFamily({ message: null })).toBe('unknown');
@@ -434,15 +391,10 @@ describe('import-review.utils', () => {
     });
 
     it('is true while the amount is still nothing', () => {
-      // The figure a blank row is born with, and the one no import may ship.
       expect(rowIsUnfilled(row({ amount: 0 }))).toBeTrue();
     });
 
     it('is true for any other figure an import could not ship', () => {
-      // The reading is "not more than zero", not "is zero", which `=== 0`
-      // would satisfy for the case above and for nothing here: NaN is what a
-      // truthy non-number in a model's answer parses to, and a negative
-      // figure is a sign `type` — not the amount — is what states.
       expect(rowIsUnfilled(row({ amount: NaN }))).toBeTrue();
       expect(rowIsUnfilled(row({ amount: -5 }))).toBeTrue();
     });
@@ -453,8 +405,6 @@ describe('import-review.utils', () => {
     });
 
     it('ignores a row the reviewer left out', () => {
-      // A deselected row is not going to be imported, so nothing about it
-      // holds Continue — the same rule needsDateAnswer follows.
       expect(rowIsUnfilled(row({ selected: false, amount: 0, description: '' }))).toBeFalse();
     });
   });
@@ -475,11 +425,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps each currency to itself, in the order the currencies were first seen', () => {
-      // USD first and JPY second, not the other way around: 'JPY' < 'USD',
-      // so a fixture that happened to see JPY first would read identically
-      // whether the fold kept first-seen order or sorted the codes. Seeing
-      // USD — the code that sorts last — first is what a sort would get
-      // wrong, so only this order actually pins first-seen over alphabetical.
       expect(sumByCurrency([
         row({ id: 'a', currency: 'USD', amount: 4.13 }),
         row({ id: 'b', currency: 'JPY', amount: 179 }),
@@ -497,8 +442,6 @@ describe('import-review.utils', () => {
     });
 
     it('rounds each total to its own currency\'s minor unit', () => {
-      // A fold of figures already whole still drifts in binary: 0.1 + 0.2 is
-      // 0.30000000000000004, and the card would print every digit of it.
       expect(sumByCurrency([row({ id: 'a', amount: 0.1 }), row({ id: 'b', amount: 0.2 })], 'USD'))
         .toEqual([{ currency: 'USD', income: 0, expenses: 0.3 }]);
     });
@@ -517,12 +460,10 @@ describe('import-review.utils', () => {
     it("quotes a cloud reader's confidence as a whole percentage, where it reported one", () => {
       expect(fieldDoubtSentence(echoTranslation, 'amount', false, 0.655)).toBe('import.verifyAmount:{"percent":66}');
       expect(fieldDoubtSentence(echoTranslation, 'date', false, 0.5)).toBe('import.verifyDate:{"percent":50}');
-      // A figure the model itself put at nothing is still its own.
       expect(fieldDoubtSentence(echoTranslation, 'date', false, 0)).toBe('import.verifyDate:{"percent":0}');
     });
 
     it('quotes no percentage where none was reported: the doubt reads as the scan\'s', () => {
-      // It used to read "0% sure", a confidence in a reading nobody graded.
       expect(fieldDoubtSentence(echoTranslation, 'amount', false, undefined)).toBe('import.verifyAmountOnDevice');
       expect(fieldDoubtSentence(echoTranslation, 'date', false, undefined)).toBe('import.verifyDateOnDevice');
     });
@@ -539,7 +480,6 @@ describe('import-review.utils', () => {
     });
 
     it('reads each field\'s own doubt, so one field\'s reason never names the other', () => {
-      // Pin. Mutation: read the doubt without the field.
       expect(fieldDoubtSentence(echoTranslation, 'date', false, 0.4, { amount: 'itemSum' }))
         .toBe('import.verifyDate:{"percent":40}');
       expect(fieldDoubtSentence(echoTranslation, 'amount', false, 0.4, { date: 'unread' }))
@@ -569,8 +509,6 @@ describe('import-review.utils', () => {
   });
 
   describe('joinSentences', () => {
-    // The join is the reader's own stop, read off the catalog it speaks:
-    // a Latin stop and a space in en, 。 alone in ja and tc.
     const en = catalogTranslator('en');
     const ja = catalogTranslator('ja');
 
@@ -580,9 +518,6 @@ describe('import-review.utils', () => {
     });
 
     it('joins a ja lead ending in 。 with 。 alone', () => {
-      // The reasons are whole sentences in every catalog, and ja and tc end
-      // them with 。 and put no space after it. A join in the Latin ". "
-      // left the name as "…ください. 日付を変更", a stop no ja reader writes.
       expect(joinSentences(ja, '別の日を選んでください。', '日付を変更'))
         .toBe('別の日を選んでください。日付を変更');
     });
@@ -601,14 +536,11 @@ describe('import-review.utils', () => {
     });
 
     it('an empty half adds nothing', () => {
-      // A row nobody doubts has no reason to lead with, a round that lost no
-      // photo has no photo sentence: neither brings a stop with it.
       expect(joinSentences(ja, '', '日付を変更')).toBe('日付を変更');
       expect(joinSentences(ja, '日付を変更', '')).toBe('日付を変更');
     });
 
     it('is the trailing half alone when there is no reason to lead with', () => {
-      // A row nobody doubts is not announced as suspect.
       expect(joinSentences(en, '', 'Change date')).toBe('Change date');
     });
 
@@ -617,15 +549,11 @@ describe('import-review.utils', () => {
     });
 
     it('keeps a question\'s own mark, and adds only the space the reader\'s stop leaves', () => {
-      // The review card's keep-date and offer buttons open their names with
-      // the question their chips show; a stop after its mark read "keep it?. This".
       expect(joinSentences(en, 'Dated Jan 15, 2026 — keep it?', 'This receipt is dated Jan 15, 2026, not today.'))
         .toBe('Dated Jan 15, 2026 — keep it? This receipt is dated Jan 15, 2026, not today.');
     });
 
     it('joins a ja or tc question ending in ？ with nothing after its mark', () => {
-      // ja and tc put no space after a sentence, so after the question's own
-      // mark the reader's stop leaves nothing to add.
       expect(joinSentences(ja, '日付は 2026年1月15日 です — このままにしますか？', 'このレシートの日付は今日ではありません。'))
         .toBe('日付は 2026年1月15日 です — このままにしますか？このレシートの日付は今日ではありません。');
       expect(joinSentences(catalogTranslator('tc'), '要改用 KRW 嗎？ ', '從收據上讀到的'))
@@ -639,8 +567,6 @@ describe('import-review.utils', () => {
     });
 
     it('ignores a currency symbol the reviewer left in place', () => {
-      // The field is seeded from the row's own number, but a reviewer
-      // retyping an amount off a receipt types what is printed on it.
       expect(parseAmountInput('¥538')).toBe(538);
     });
 
@@ -649,30 +575,19 @@ describe('import-review.utils', () => {
     });
 
     it('reads a European-grouped amount', () => {
-      // The comma is the decimal mark here, which makes every dot a group
-      // separator — the same string English grouping spells "1234.50".
       expect(parseAmountInput('1.234,50')).toBe(1234.5);
     });
 
     it('never takes a sign from the text — type owns it', () => {
-      // The type toggle is the only control that decides income or expense;
-      // a minus typed into the amount would otherwise flip a row silently.
       expect(parseAmountInput('-42')).toBe(42);
     });
 
     it('reads the full-width digits an IME leaves in the field', () => {
-      // ja and tc reviewers type with the IME on, and the receipts this
-      // editor exists for are routinely Japanese. Stripping to ASCII threw
-      // the whole figure away, so the editor closed on an unchanged amount
-      // with nothing to say the correction had been dropped.
       expect(parseAmountInput('１２３')).toBe(123);
       expect(parseAmountInput('１，２３４．５０')).toBe(1234.5);
     });
 
     it('reads a figure the reviewer paused on at the decimal mark', () => {
-      // Both conventions, because the editor commits on blur as well as on
-      // Enter: a reviewer who types the whole part, stops at the separator
-      // and taps the next card would otherwise have the edit refused.
       expect(parseAmountInput('12.')).toBe(12);
       expect(parseAmountInput('12,')).toBe(12);
     });
@@ -685,12 +600,6 @@ describe('import-review.utils', () => {
     });
 
     it('cancels rather than reading a prefix off grouping it cannot place', () => {
-      // `parseFloat` stops at the second separator and hands back what it
-      // read so far, so each of these used to come back a plausible figure
-      // that was not the one typed: the German "1.234.567" as 1.234, the
-      // lakh-grouped "1,23,456" as 1.23456. On a money field a cancel leaves
-      // the amount and its verify flag standing; a wrong number files
-      // silently and takes the flag with it.
       expect(parseAmountInput('1.234.567')).toBeNull();
       expect(parseAmountInput('1,23,456')).toBeNull();
       expect(parseAmountInput('1,2,3')).toBeNull();
@@ -706,9 +615,6 @@ describe('import-review.utils', () => {
     });
 
     it('reads mergedFromImages when consolidation left something in it', () => {
-      // imageIndex is hardcoded to 0 on a merged row (receipt-attachment.utils
-      // .spec.ts pins the same reading on the planner's side); mergedFromImages
-      // is the only honest source list once that has happened.
       expect(imageSources(meta({ imageIndex: 0, mergedFromImages: [2, 0, 1] }))).toEqual([2, 0, 1]);
     });
 
@@ -766,8 +672,6 @@ describe('import-review.utils', () => {
     });
 
     it('carries the source of the category grade, and why a grade is the app\'s, on both halves', () => {
-      // Both are review-step marks read by the row's own sentences; a half
-      // that lost one would quote a percentage nothing reported.
       const [kept, part] = splitImportRow(
         row({ categorySource: 'memory', fieldConfidence: { date: 0 }, fieldDoubt: { date: 'unread' } }), 1.2, 'split_1'
       )!;
@@ -792,10 +696,6 @@ describe('import-review.utils', () => {
       const [kept, part] = splitImportRow(row({ amount: 45.675 }), 20, 'split_1')!;
       expect(part.amount).toBe(20);
       expect(kept.amount).toBe(25.67);
-      // Not roundMoney(45.675) (45.68): that figure only rounds up because
-      // *100 on the whole amount happens to land exactly on the boundary.
-      // kept.amount subtracts taken first and rounds once, the same order
-      // the guard now judges by, and reads the same double a cent honester.
       expect(kept.amount + part.amount).toBe(45.67);
     });
 
@@ -806,10 +706,6 @@ describe('import-review.utils', () => {
     });
 
     it('refuses a figure that rounds to nothing in a currency coarser than the cent', () => {
-      // 0.4 clears parseAmountInput's own >0 guard and would have taken a
-      // sliver on a cent-based row; on JPY, where there is no sliver
-      // smaller than a whole yen, it rounds to zero and splitImportRow
-      // refuses it the same way it refuses zero typed outright.
       expect(splitImportRow(row({ amount: 538, currency: 'JPY' }), 0.4, 'split_1')).toBeNull();
     });
 
@@ -842,10 +738,6 @@ describe('import-review.utils', () => {
       expect(part.imageMetadata).not.toBe(meta);
       expect(part.imageMetadata?.wasMerged).toBeFalse();
       expect(kept.imageMetadata?.wasMerged).toBeTrue();
-      // Consolidation hardcodes imageIndex to 0 on a merged row, so
-      // mergedFromImages is the only honest source list for it — a part
-      // stripped of the field would fall back to imageSources' own
-      // [meta.imageIndex] and attach the wrong photo.
       expect(imageSources(part.imageMetadata!)).toEqual([0, 1]);
     });
 
@@ -858,9 +750,6 @@ describe('import-review.utils', () => {
         recurringMatch: { id: 'rule-1', name: 'Coffee' },
       }), 1.2, 'split_1')!;
 
-      // Deleted, not set to undefined: a key present-but-undefined still
-      // answers 'notes' in part, and the mapper the part eventually reaches
-      // spreads on truthiness rather than presence for most of these.
       expect('notes' in part).toBeFalse();
       expect('duplicateOf' in part).toBeFalse();
       expect('recurringId' in part).toBeFalse();
@@ -898,8 +787,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps the type grade on both halves, since a split does not touch the type', () => {
-      // A pin: both halves stay on the side the reader doubted, so the
-      // question its flag asks is still open on each of them.
       const [kept, part] = splitImportRow(
         row({ type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } }), 1.2, 'split_1'
       )!;
@@ -908,9 +795,6 @@ describe('import-review.utils', () => {
     });
 
     it('carries the category a flip moved onto both halves', () => {
-      // A pin: a split does not touch the side, so each half can still be
-      // flipped back to the category the flip once moved.
-      // Mutation: `delete part.movedCategory`.
       const remembered = { suggestedCategoryId: 'food', categoryConfidence: 0.9 };
       const [kept, part] = splitImportRow(
         row({ type: 'income', suggestedCategoryId: 'other_income', categoryConfidence: 0.3, movedCategory: remembered }),
@@ -922,9 +806,6 @@ describe('import-review.utils', () => {
     });
 
     it('carries the type a reader flagged onto both halves', () => {
-      // A pin: a split does not touch the type, so the flag the reader raised
-      // and the reviewer answered is still on record for each half.
-      // Mutation: `delete part.typeFlaggedAs`.
       const [kept, part] = splitImportRow(
         row({ type: 'income', suggestedCategoryId: 'other_income', typeFlaggedAs: 'expense' }),
         1.2, 'split_1'
@@ -994,8 +875,6 @@ describe('import-review.utils', () => {
     });
 
     it('is false while the amount or the description is still nothing', () => {
-      // The same two readings the unfilled gate uses, so a hand-added row
-      // that has not been filled yet cannot be merged into or away.
       expect(mergeableRow(row({ amount: 0 }))).toBeFalse();
       expect(mergeableRow(row({ amount: NaN }))).toBeFalse();
       expect(mergeableRow(row({ description: '' }))).toBeFalse();
@@ -1162,9 +1041,6 @@ describe('import-review.utils', () => {
     });
 
     it('reads a blank note as no note on either side, and leaves the key off when both are blank', () => {
-      // A total-only receipt reaches the card with `notes: ''` rather than
-      // none (convertParsedReceipt), and an empty string is absent to a
-      // truthiness test but present to a nullish fallback.
       const blankTarget = mergeImportRows(target({ notes: '' }), source({ notes: 'tip included' }))!;
       expect(blankTarget.notes).toBe('tip included');
 
@@ -1249,15 +1125,12 @@ describe('import-review.utils', () => {
       expect(mergeImportRows(target(), source({ isDuplicate: true, selected: false })))
         .withContext('flagged source')
         .toBeNull();
-      // What the badge's own control leaves behind (clearDuplicate on the card).
       expect(mergeImportRows(target({ isDuplicate: false, duplicateOf: undefined, selected: true }), source()))
         .withContext('overruled target')
         .not.toBeNull();
     });
 
     it('leaves the merged row unflagged, without a pointer, whatever an unflagged target still carried', () => {
-      // The wizard's reconcile writes a check's document id onto a row it
-      // unflags; the sum is a figure that check never saw.
       const merged = mergeImportRows(target({ isDuplicate: false, duplicateOf: 'txn-9' }), source())!;
       expect(merged.isDuplicate).toBeFalse();
       expect(merged.duplicateOf).toBeUndefined();
@@ -1293,8 +1166,6 @@ describe('import-review.utils', () => {
     });
 
     it('drops the type grade when the two rows sit on opposite sides, since the net decides the type', () => {
-      // A refund folded into its purchase: whichever way the net points, it
-      // is the arithmetic that decided the side, not the reader's doubt.
       const purchase = (amount: number) =>
         target({ type: 'expense', amount, fieldConfidence: { amount: 0.8, date: 0.5, type: 0.3 } });
       const refund = (amount: number) =>
@@ -1320,9 +1191,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps the target\'s type grade when both rows sit on one side, since the net decided nothing about the type', () => {
-      // A pin: two refunds net to income whatever their figures, so the
-      // reader's doubt about the target's side still stands, as its date
-      // grade does.
       const merged = mergeImportRows(
         target({ type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } }),
         source({ type: 'income', fieldConfidence: { type: 0.6 } })
@@ -1331,10 +1199,6 @@ describe('import-review.utils', () => {
     });
 
     it('forgets the target\'s remembered category when the rows sit on opposite sides', () => {
-      // A refund folded into its purchase: the mark says which category a
-      // flip moved off the target, and the net decides the side afresh, so
-      // whichever way it points the old mark no longer describes the row.
-      // Absent, not undefined, the way the other dropped keys leave.
       const remembered = { suggestedCategoryId: 'salary', categoryConfidence: 0.9 };
       const refund = (amount: number) => target({
         type: 'income', amount, suggestedCategoryId: 'other_income', categoryConfidence: 0.3,
@@ -1351,10 +1215,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps the survivor\'s remembered category on a same-side merge', () => {
-      // A pin: two rows of one side net to that side, so nothing about the
-      // target's side changed and what its flip moved is still the row's to
-      // bring back. The source's own mark never rides.
-      // Mutation: an unconditional `delete merged.movedCategory`.
       const remembered = { suggestedCategoryId: 'food', categoryConfidence: 0.9 };
       const merged = mergeImportRows(
         target({
@@ -1371,10 +1231,6 @@ describe('import-review.utils', () => {
     });
 
     it('forgets the type a reader flagged on the target when the two rows sit on opposite sides', () => {
-      // A refund the reviewer flipped from a purchase, folded into a purchase:
-      // the net decides the side afresh, so whichever way it points, the
-      // verdict about the target's own figure no longer describes the row.
-      // Absent, not undefined, the way the other dropped keys leave.
       const flipped = (amount: number) => target({ type: 'income', amount, typeFlaggedAs: 'expense' });
 
       const stays = mergeImportRows(flipped(100), source({ type: 'expense', amount: 30 }))!;
@@ -1387,9 +1243,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps the target\'s answered flag on one side', () => {
-      // A pin: two rows of one side net to that side, so nothing about the
-      // target's side changed and the reader's flag on it still stands.
-      // Mutation: `delete merged.typeFlaggedAs` on every merge.
       const merged = mergeImportRows(
         target({ type: 'income', typeFlaggedAs: 'expense' }),
         source({ type: 'income' })
@@ -1399,10 +1252,6 @@ describe('import-review.utils', () => {
     });
 
     it('takes no flag mark from the row merged away', () => {
-      // A pin: the target's identity wins outright, so what the reader
-      // flagged on the source is no part of the row that survives.
-      // Mutation: `typeFlaggedAs: target.typeFlaggedAs ?? source.typeFlaggedAs`
-      // in the merged literal.
       const merged = mergeImportRows(
         target({ type: 'income' }),
         source({ type: 'income', typeFlaggedAs: 'expense' })
@@ -1432,8 +1281,6 @@ describe('import-review.utils', () => {
   });
 
   describe('rowCarriesReviewerWork', () => {
-    // A scanned row wearing every mark a reader leaves on one, so a false
-    // below cannot come from a row too bare to hold anything.
     const scanned = (overrides: Partial<CategorizedImportTransaction> = {}): CategorizedImportTransaction => ({
       id: 'r1',
       description: 'Coffee',
@@ -1497,9 +1344,6 @@ describe('import-review.utils', () => {
     });
 
     it('is false for a row whose only change is an answer that costs nothing to give again', () => {
-      // The row each of these handlers leaves: deselected, selected again, a
-      // duplicate overruled, a currency offer dismissed, a recurring link
-      // taken and let go. None of them is content the reviewer typed.
       expect(rowCarriesReviewerWork(scanned({ selected: false }))).withContext('deselected').toBeFalse();
       expect(rowCarriesReviewerWork(scanned({ selected: true }))).withContext('re-selected').toBeFalse();
       expect(rowCarriesReviewerWork(scanned({ isDuplicate: false, duplicateOf: undefined, selected: true })))
@@ -1530,9 +1374,6 @@ describe('import-review.utils', () => {
     });
 
     it('keeps the first PDF read only in part and counts the rest', () => {
-      // The figures of one PDF are a sentence a reader can act on; two sets
-      // side by side would need the files named, which a warning does not
-      // carry. The others are counted so none goes unmentioned.
       expect(reviewNoticesFrom([
         { type: 'pages_truncated', read: 15, total: 64 },
         { type: 'pages_truncated', read: 15, total: 31 },

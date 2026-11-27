@@ -105,7 +105,6 @@ describe('BudgetAlertBannerComponent', () => {
     expect(banner).not.toBeNull();
     expect(banner.classList).toContain('severity-exceeded');
     expect(banner.textContent).toContain('budget.alertSnackbarExceeded');
-    // +N more suffix for the second alert
     expect(banner.textContent).toContain('budget.alertSnackbarMore');
     expect(announcer.announce).toHaveBeenCalledTimes(1);
   });
@@ -137,7 +136,6 @@ describe('BudgetAlertBannerComponent', () => {
     expect(component.visible()).toBeFalse();
     expect(fixture.nativeElement.querySelector('.alert-banner')).toBeNull();
 
-    // New alerts do not resurrect a dismissed banner mid-visit.
     budgetAlerts.set([exceededAlert]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.alert-banner'))

@@ -49,11 +49,6 @@ class FormHost {
   readonly picker = viewChild.required<MatDatepicker<Date>>('picker');
 }
 
-// Material copies the close label into the calendar when it opens and
-// listens to nothing afterwards, so a calendar open across a change of
-// language kept the old one until it was closed and opened again (#505).
-// Motion is left on here: closing and reopening the calendar is a no-op for
-// the 200 ms of its exit animation, which a spec with motion off cannot see.
 describe('RelabelOpenCalendarDirective', () => {
   let intl: MatDatepickerIntl;
 
@@ -135,8 +130,6 @@ describe('RelabelOpenCalendarDirective', () => {
   });
 
   it('finds the open calendar where Material keeps it', () => {
-    // The one private read. A Material upgrade that moves the open
-    // calendar's component fails here, and not in silence on a hidden button.
     const fixture = open(RelabelledHost);
     const content = openCalendarContent(fixture.componentInstance.picker());
 

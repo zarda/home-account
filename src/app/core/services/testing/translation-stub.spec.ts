@@ -17,8 +17,6 @@ describe('createTranslationStub', () => {
     expect(createTranslationStub().t('goals.remaining', { count: 3 })).toBe('goals.remaining:{"count":3}');
   });
 
-  // Two sentences joined through the stub read as en, so a two-part notice
-  // keeps its stop, its space and the time its second sentence earns.
   it('answers the separator with en\'s own stop', () => {
     expect(createTranslationStub().t('common.sentenceSeparator')).toBe('. ');
     expect(createTranslationStub().t('common.sentenceSeparator')).toBe(en.common.sentenceSeparator);
@@ -41,8 +39,6 @@ describe('createTranslationStub', () => {
 });
 
 describe('echoTranslation and echoKey', () => {
-  // A separator is punctuation, not words: echoed, it would glue the two
-  // sentences round it into one token.
   it('answer the sentence separator with en\'s own, and echo every other key', () => {
     expect(echoTranslation('common.sentenceSeparator')).toBe(en.common.sentenceSeparator);
     expect(echoKey('common.sentenceSeparator')).toBe(en.common.sentenceSeparator);
@@ -51,9 +47,6 @@ describe('echoTranslation and echoKey', () => {
     expect(echoKey('settings.title')).toBe('settings.title');
   });
 
-  // Quotation marks round a name are punctuation, not words: echoed, they
-  // would bury the name they quote inside a key of its own. Without the
-  // name there is nothing to quote, so the key alone echoes, as any other.
   it('answer the quoted name with en\'s own, the name bare, and echo its key when no name comes', () => {
     expect(en.common.quotedName).toBe('{{name}}');
     expect(echoTranslation('common.quotedName', { name: 'Cafe' })).toBe('Cafe');
@@ -102,7 +95,6 @@ describe('createLocaleFormatStub', () => {
     expect(stub.formatTime('not a date')).toBe('');
   });
 
-  // A pin. Mutation: the stub's formatFileSize returning String(bytes).
   it('formats a file size as its byte count, and an absent one as nothing', () => {
     const stub = createLocaleFormatStub();
 
@@ -126,13 +118,6 @@ class StubHost {
   readonly day = new Date('2026-03-04T10:00:00Z');
 }
 
-/**
- * The point of the stubs is that a real template renders against them, so
- * the proof is a real template — not a direct call to `t`. The version
- * signal is the load-bearing half: the pipe memoizes per instance, so a
- * catalog that arrives after first render only reaches the DOM because the
- * stub's `translationsVersion` is a signal the pipe can re-read.
- */
 describe('the stubs under a rendered template', () => {
   it('renders every pipe the stubs serve', () => {
     TestBed.configureTestingModule({

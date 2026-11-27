@@ -57,7 +57,6 @@ describe('RecentTransactionsComponent', () => {
   let categoryHelper: jasmine.SpyObj<CategoryHelperService>;
   let dateFormat: jasmine.SpyObj<DateFormatService>;
   let router: Router;
-  // The account's household index, as the share chips read it.
   let households: BehaviorSubject<Record<string, unknown>[]>;
 
   beforeEach(async () => {
@@ -91,7 +90,6 @@ describe('RecentTransactionsComponent', () => {
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: translation },
         { provide: FirestoreService, useValue: { subscribeToCollection: () => households } },
-        // The menu the rail describe projects; nothing there presses it.
         { provide: DashboardLayoutService, useValue: {} },
         provideNoMotion(),
       ],
@@ -126,9 +124,6 @@ describe('RecentTransactionsComponent', () => {
     expect(rows[1].nativeElement.querySelector('.row-shared')).withContext('a private row').toBeNull();
   });
 
-  // Row anatomy (category chip, amounts, converted line, dates) is covered
-  // by the shared TransactionRowComponent spec; here we assert the rows
-  // are rendered through it.
   it('renders each transaction through the shared row component', () => {
     fixture.componentRef.setInput('transactions', [
       { id: 't1', description: 'Coffee', amount: 5, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction,
@@ -142,8 +137,6 @@ describe('RecentTransactionsComponent', () => {
     expect(dateFormat.formatRelativeDate).toHaveBeenCalled();
   });
 
-  // The card projects no menu and opts out of the drawer, so the row button
-  // and the row's own click are the whole of what opens a transaction here.
   it('navigates from a row by its button or by a click anywhere on it', () => {
     const navSpy = spyOn(router, 'navigate');
     fixture.componentRef.setInput('transactions', [
@@ -159,8 +152,6 @@ describe('RecentTransactionsComponent', () => {
     expect(navSpy.calls.allArgs()).toEqual([opened, opened]);
   });
 
-  // The dashboard's h1 heads the page, so the card's title is an h2 and the
-  // empty state under it an h3.
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(fixture.nativeElement);
     expect(outline()).toEqual(['h2 dashboard.recentTransactions', 'h3 transactions.noTransactions']);
@@ -334,9 +325,6 @@ describe('RecentTransactionsComponent', () => {
     });
   }
 
-  // At 1024 px the dashboard's rail is about 229 px wide, too narrow for the
-  // title, View all and the menu on one line. The title may wrap; the link
-  // and the menu stay one line, together.
   describe('header beside its menu, at the rail width', () => {
     const COPY: Record<string, string> = {
       'dashboard.recentTransactions': 'Recent Transactions',
@@ -351,9 +339,6 @@ describe('RecentTransactionsComponent', () => {
       host = railFixture.nativeElement as HTMLElement;
       host.style.display = 'block';
       host.style.width = '229px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -382,10 +367,6 @@ describe('RecentTransactionsComponent', () => {
         .toBeLessThanOrEqual(host.querySelector('mat-card')!.getBoundingClientRect().right);
     });
 
-    // Its words are a 21px line, and the link was no taller: under the 40px
-    // floor every target in the app keeps. The menu's 48px touch span reaches
-    // 4px past its trigger, and the app's focus outline sits 2px out from the
-    // link and is 2px wide, 3px under high contrast, inside a card that clips.
     it('gives View All a 40px target, clear of the menu beside it, its focus outline inside the card', () => {
       const link = host.querySelector('.view-all-link') as HTMLElement;
       const box = link.getBoundingClientRect();
@@ -402,11 +383,6 @@ describe('RecentTransactionsComponent', () => {
       expect(box.right + outline).withContext('outline right inside the card').toBeLessThanOrEqual(card.right);
     });
 
-    // Three cards stack in the rail, and Budget Progress keeps its title whole
-    // and drops its actions to the row below. A title broken to keep the
-    // actions beside it reads as a different header, so at every width the
-    // actions share a row only with a title on one line. Swept, because where
-    // the break falls depends on the font, and Karma serves none of the app's.
     it('never breaks the title to keep the actions beside it, at any rail width', () => {
       const title = host.querySelector('.card-title') as HTMLElement;
       const link = host.querySelector('.view-all-link') as HTMLElement;
@@ -422,12 +398,6 @@ describe('RecentTransactionsComponent', () => {
     });
   });
 
-  /**
-   * The two halves of the round trip are exact inverses, and only asserting
-   * them together catches a drift in either. This side always wrote a local
-   * day; the transactions page read it back with `new Date()`, which is UTC,
-   * so clicking an evening row west of UTC pre-filtered to the following day.
-   */
   it('emits a day the transactions page parses back to the same local day', () => {
     const navSpy = spyOn(router, 'navigate');
 

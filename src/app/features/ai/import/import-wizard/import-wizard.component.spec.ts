@@ -177,9 +177,6 @@ describe('ImportWizardComponent', () => {
       processingProgress: signal(0),
       processingRow: signal(null)
     });
-    // Per-path results carry the pair the real service reports; a shared
-    // csv-shaped fixture here is what let the confirm step's hardcoded
-    // 'csv'/'generic_csv' pass unnoticed.
     mockImportService.importFromFile.and.returnValue(Promise.resolve(mockImportResult));
     mockImportService.importFromMultipleImages.and.returnValue(Promise.resolve({
       ...mockImportResult, source: 'image' as const, fileType: 'receipt_image' as const
@@ -187,11 +184,7 @@ describe('ImportWizardComponent', () => {
     mockImportService.importFromStatementImages.and.returnValue(Promise.resolve({
       ...mockImportResult, source: 'image' as const, fileType: 'screenshot' as const
     }));
-    // Resolved, never bare: the refresh below is a void-ed `.then`, and a bare
-    // spy answers undefined, which throws inside a promise nobody is holding.
     mockImportService.tagVocabulary.and.resolveTo([]);
-    // Read once, in a field initializer, so it has to answer before the
-    // component is constructed rather than at the first template read.
     mockImportService.baseCurrency.and.returnValue('USD');
     mockImportService.parseAIError.and.callFake((error: unknown) => ({
       message: error instanceof Error ? error.message : String(error),
@@ -228,31 +221,18 @@ describe('ImportWizardComponent', () => {
     mockSnackBar = jasmine.createSpyObj('MatSnackBar', ['open']);
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
     mockRouter = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
-    // Resolved, never bare: every exit after a confirm leaves without awaiting
-    // the navigation and catches a failed one, and a bare spy answers
-    // undefined, which has no `.catch` to call.
     mockRouter.navigate.and.resolveTo(true);
     mockDuplicateService = jasmine.createSpyObj('DuplicateDetectionService', [
       'findWithinBatchDuplicates',
       'checkDuplicates',
     ]);
     mockDuplicateService.findWithinBatchDuplicates.and.returnValue([]);
-    // Resolved, never bare: a bare spy method answers undefined, which the
-    // re-check's try/catch lets through, and the merge behind it would then
-    // throw inside a void-ed promise. Window never hears that rejection under
-    // zone.js: from the component's zone it comes out of NgZone.onError, which
-    // TestBed rethrows as a global error Jasmine pins on whichever spec
-    // happens to be running. Empty, it applies to no row and returns before
-    // the batch pass, so a case that needs the pass answers one check per
-    // row, as the service does.
     mockDuplicateService.checkDuplicates.and.resolveTo([]);
 
     mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll']);
     mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [] });
     attempts = attemptStub();
     analytics = jasmine.createSpyObj<AnalyticsService>('AnalyticsService', ['trackReceiptConfirm']);
-    // The stream and the snapshot read one subject, as the router's own two
-    // do: a case moves the URL with params$.next and never swaps either.
     params$ = new BehaviorSubject(convertToParamMap({}));
     routeStub = { queryParamMap: params$, snapshot: { get queryParamMap() { return params$.value; } } };
 
@@ -271,10 +251,6 @@ describe('ImportWizardComponent', () => {
         { provide: ReceiptAttemptService, useValue: attempts.service },
         { provide: AnalyticsService, useValue: analytics },
         { provide: ActivatedRoute, useValue: routeStub },
-        // The real one is root-provided and fetches rates from its
-        // constructor. The code-and-figure shape is what the assertions read:
-        // the app's own formatter is the thing under test only in that it is
-        // asked once per currency.
         { provide: CurrencyService, useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}` } },
         provideNoMotion()
       ],
@@ -315,19 +291,12 @@ describe('ImportWizardComponent', () => {
     });
 
     it("takes the write's progress from the service's own signals", () => {
-      // Identity is all this file can show: its template is the stub above.
-      // The confirm step actually rendering these is the emulator case in
-      // import-wizard.smoke.spec.ts.
       expect(component.processingRow).toBe(mockImportService.processingRow);
       expect(component.processingProgress).toBe(mockImportService.processingProgress);
     });
   });
 
   describe('processingStepText', () => {
-    // The fake TranslationService echoes the key it was handed, so every
-    // reading below is the key the step resolved to and never the sentence:
-    // which line each step reads is this file's to pin, the wording is the
-    // catalogs'.
     const resolve = (step: ProcessingStep | null): string => {
       mockImportService.processingStep.set(step);
       return component.processingStepText();
@@ -352,8 +321,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('share intake', () => {
-    // Arriving from a share is a fresh load: the wizard the outer beforeEach
-    // made on a plain visit goes first, so only the new one hears the params.
     function arriveWith(params: Record<string, string>): void {
       fixture.destroy();
       params$.next(convertToParamMap(params));
@@ -362,10 +329,6 @@ describe('ImportWizardComponent', () => {
       fixture.detectChanges();
     }
 
-    // PIN: passes before the fix, and has to keep passing after it. The
-    // template here renders no zone, so the shared files are selected
-    // straight. Mutation run and seen failing: that branch returning without
-    // selecting them.
     it('consumes shared files when arriving from a share, selecting them straight where no upload area renders', fakeAsync(() => {
       const shared = [photo('shared.png')];
       mockShareIntake.consumeAll.and.resolveTo({ accepted: shared, refused: [] });
@@ -381,9 +344,6 @@ describe('ImportWizardComponent', () => {
       expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
     });
 
-    // The flags name something to do once: left on the URL, a reload or Back
-    // reads them again — a second drain of an emptied stash, or the same
-    // notice raised over a share that is long gone.
     const expectFlagsStripped = () =>
       expect(mockRouter.navigate).toHaveBeenCalledOnceWith([], {
         relativeTo: routeStub as unknown as ActivatedRoute,
@@ -401,18 +361,15 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('says the share was lost when the worker could not keep it', fakeAsync(() => {
-      // The share-target worker's redirect when stashing the POST threw.
       arriveWith({ source: 'share', error: '1' });
       tick();
 
       expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
       expectFlagsStripped();
-      // Anything an earlier share left in the stash is still picked up.
       expect(mockShareIntake.consumeAll).toHaveBeenCalled();
     }));
 
     it('leaves the URL alone on a plain visit', () => {
-      // The outer beforeEach ran ngOnInit over a route with no params.
       expect(mockRouter.navigate).not.toHaveBeenCalled();
       expect(notifications.error).not.toHaveBeenCalled();
     });
@@ -437,8 +394,6 @@ describe('ImportWizardComponent', () => {
       expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
     }));
 
-    // The router reuses an open wizard: a share made while it is up reaches
-    // it as new params on the same route, not as a fresh load.
     it('drains a share made while the wizard is already open', fakeAsync(() => {
       const shared = photo('shared.png');
       mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [] });
@@ -451,8 +406,6 @@ describe('ImportWizardComponent', () => {
       expect(component.selectedFiles()[0]).withContext('the selected file').toBe(shared);
     }));
 
-    // A second drain started while the first awaits would read the stash
-    // before the first had emptied it.
     it('drains one share at a time', fakeAsync(() => {
       const answer = holdConsumeAll();
 
@@ -468,8 +421,6 @@ describe('ImportWizardComponent', () => {
       expect(mockShareIntake.consumeAll).withContext('once the first drain answered').toHaveBeenCalledTimes(2);
     }));
 
-    // One stream hears every share a reused wizard is sent: a drain that
-    // throws is reported, and must not end it for the shares after.
     it('drains the next share after one whose drain threw', fakeAsync(() => {
       const reported = spyOn(TestBed.inject(ErrorHandler), 'handleError');
       const failure = new Error('select failed');
@@ -489,9 +440,6 @@ describe('ImportWizardComponent', () => {
       expect(component.selectedFiles()[0]).withContext('the next share\'s file').toBe(shared);
     }));
 
-    // PIN: passes before the fix, and has to keep passing after it. Taking
-    // the flags off the URL is a navigation of its own, and the params it
-    // leaves are no share. Mutation run and seen failing: the filter dropped.
     it('ignores the params the strip leaves behind', fakeAsync(() => {
       arriveWith({ source: 'share' });
       params$.next(convertToParamMap({}));
@@ -502,8 +450,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('shared images with a generic mime type', () => {
-    // The shape the iOS share pipeline used to deliver: real image bytes,
-    // application/octet-stream label. The extension is what says image.
     const octetImage = (name = 'photo.jpg') =>
       new File(['x'], name, { type: 'application/octet-stream' });
 
@@ -545,8 +491,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('reports nothing_extracted from the image result even when a CSV in the batch yielded rows', async () => {
-      // The outcome used to be computed from the running row total, so a CSV
-      // that parsed made an image that read nothing report ok.
       mockImportService.importFromMultipleImages.and.resolveTo({
         ...mockImportResult, source: 'image', fileType: 'receipt_image', transactions: [],
       });
@@ -571,7 +515,6 @@ describe('ImportWizardComponent', () => {
       component.onFilesSelected([octetImage(), new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
       await component.processFiles();
 
-      // One handle; the service's guard makes the second settle a no-op.
       expect(attempts.service.begin).toHaveBeenCalledTimes(1);
       expect(attempts.handle.succeeded).toHaveBeenCalledTimes(1);
     });
@@ -615,12 +558,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('onReviewContinue', () => {
-    // #430: a native `disabled` Continue eats the click, so the button stays
-    // clickable (disabledInteractive) and every press reaches here. Which of
-    // the two things a press can do is all this suite can pin — that
-    // `disabledInteractive` itself renders `aria-disabled` and that a held
-    // press actually moves focus into the card is the smoke suite's case,
-    // the same split `reviewComplete` above draws.
     function stubTable(): jasmine.SpyObj<{ revealFirstBlocking(): boolean }> {
       const table = jasmine.createSpyObj('TransactionPreviewTableComponent', ['revealFirstBlocking']);
       component.table = (() => table) as unknown as typeof component.table;
@@ -636,7 +573,6 @@ describe('ImportWizardComponent', () => {
     it('reveals instead of advancing on a held review step', () => {
       const table = stubTable();
       const stepper = stubStepper();
-      // Nothing selected: reviewComplete() is false.
 
       component.onReviewContinue();
 
@@ -644,9 +580,6 @@ describe('ImportWizardComponent', () => {
       expect(stepper.next).not.toHaveBeenCalled();
     });
 
-    // reviewComplete() reads selectedCount(), which is live off
-    // extractedTransactions() — the row set a deselect-all leaves in place.
-    // A press here must not advance just because rows exist.
     it('neither advances nor throws when rows exist but none are selected', () => {
       const table = stubTable();
       table.revealFirstBlocking.and.returnValue(false);
@@ -671,11 +604,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('the date question', () => {
-    // Only a receipt reader's rows are asked about their date, and the set
-    // is per row: one dropzone pick can put a photo and a CSV in the same
-    // batch, and the CSV's historical rows are never a question. Whether
-    // Continue and Import actually hold is a DOM matter for the smoke spec;
-    // this suite overrides the template with a bare div.
     const yesterday = () => {
       const day = new Date();
       day.setDate(day.getDate() - 1);
@@ -695,12 +623,10 @@ describe('ImportWizardComponent', () => {
     });
 
     it('holds every handed-over row on the camera hand-off', fakeAsync(() => {
-      // That door only ever carries receipts.
       history.replaceState({ importResult: receiptResult(), fromCamera: true }, '');
       try {
         const cameraFixture = TestBed.createComponent(ImportWizardComponent);
         cameraFixture.detectChanges();
-        // ngAfterViewInit defers the hand-off by a macrotask.
         tick();
 
         expect(cameraFixture.componentInstance.receiptRowIds()).toEqual(new Set(['photo1', 'photo2']));
@@ -719,10 +645,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('holds nothing for the statement kind, even after a receipt batch ran', async () => {
-      // Every row of a statement is dated in the past by nature; asking
-      // about each one would train the reviewer to answer without looking.
-      // The set is rebuilt per batch, so the receipt batch this re-pick
-      // replaces does not leave its ids behind.
       mockImportService.importFromMultipleImages.and.resolveTo(receiptResult());
       mockImportService.importFromStatementImages.and.resolveTo(statementResult());
       component.onFilesSelected([png()]);
@@ -758,7 +680,6 @@ describe('ImportWizardComponent', () => {
 
       expect(component.extractedTransactions().map(t => t.id)).toEqual(['photo1', 'csv1']);
       expect(component.receiptRowIds()).toEqual(new Set(['photo1']));
-      // The CSV's row is dated yesterday too, and is not asked.
       expect(component.unansweredDates()).toBe(1);
     });
 
@@ -785,7 +706,6 @@ describe('ImportWizardComponent', () => {
       expect(component.unansweredDates()).toBe(1);
       expect(component.reviewComplete()).toBeFalse();
 
-      // The card answers through the same event every other edit rides.
       component.onTransactionsUpdated(rows.map(t => ({ ...t, dateReviewed: true as const })));
 
       expect(component.unansweredDates()).toBe(0);
@@ -805,8 +725,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('keeps the set through a partial import, so a failed receipt row is still asked', fakeAsync(() => {
-      // The failed rows keep their ids and come back to the review step;
-      // a receipt row among them still owes its answer unless it gave one.
       component.selectedFiles.set([png()]);
       component.extractedTransactions.set([
         { ...mockTransactions[0], id: 'saved', date: yesterday(), dateReviewed: true },
@@ -831,22 +749,16 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(component.extractedTransactions().map(t => t.id)).toEqual(['failed', 'deselected']);
-      // The saved row left the batch and the set with it; the failed row and
-      // the deselected one — never submitted — both stay named.
       expect(component.receiptRowIds())
         .withContext('the saved row leaves the set; the failed row and the deselected one, never submitted, stay named')
         .toEqual(new Set(['failed', 'deselected']));
       expect(component.unansweredDates()).withContext('already answered, so not asked again').toBe(0);
-      // The set still names the row: stripped of its answer, it is asked again.
       component.onTransactionsUpdated([{ ...mockTransactions[0], id: 'failed', date: yesterday() }]);
       expect(component.unansweredDates()).toBe(1);
     }));
   });
 
   describe('the rows still to fill in', () => {
-    // The twin of the date question: a count over the same rows, holding the
-    // same two buttons. Whether Continue and Import actually hold is a DOM
-    // matter for the smoke spec; this suite overrides the template away.
     const blank = (overrides: Partial<CategorizedImportTransaction> = {}): CategorizedImportTransaction => ({
       ...mockTransactions[0], id: 'manual_1', description: '', amount: 0, ...overrides,
     });
@@ -876,7 +788,6 @@ describe('ImportWizardComponent', () => {
       expect(component.unfilledRows()).toBe(1);
       expect(component.reviewComplete()).toBeFalse();
 
-      // The card fills it through the same event every other edit rides.
       component.onTransactionsUpdated([blank({ description: 'Bread', amount: 4 })]);
 
       expect(component.unfilledRows()).toBe(0);
@@ -903,13 +814,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('gives one formatted line per currency the batch is in, first-seen order', () => {
-      // Added blind these are 183.53 of nothing, and the bare currency pipe
-      // printed that as dollars whatever the rows carried.
-      //
-      // USD first and JPY second: 'JPY' < 'USD', so a fixture that saw JPY
-      // first would read the same whether the lines came out in first-seen
-      // or alphabetical order. Seeing USD — the code that sorts last — first
-      // is what an alphabetical sort would get wrong.
       component.extractedTransactions.set([
         row({ id: 'usd', currency: 'USD', amount: 4.13 }),
         row({ id: 'jpy', currency: 'JPY', amount: 179 }),
@@ -925,8 +829,6 @@ describe('ImportWizardComponent', () => {
         row({ id: 'usd', currency: 'USD', amount: 4.13 }),
       ]);
 
-      // Never empty: the card holds a figure even when the batch is all one
-      // way, and the base currency is what an account's own zero is in.
       expect(component.incomeLines()).toEqual(['USD 0']);
     });
 
@@ -991,8 +893,6 @@ describe('ImportWizardComponent', () => {
 
       component.onFilesSelected([image('c.jpg')]);
 
-      // Without this, re-picking four 4MB photos three times pinned about
-      // 50MB for the life of the document.
       expect(revoke.calls.allArgs().flat()).toEqual(first);
       expect(component.imagePreviewUrls().length).toBe(1);
     });
@@ -1004,8 +904,6 @@ describe('ImportWizardComponent', () => {
 
       component.ngOnDestroy();
 
-      // The URLs the template actually rendered — reading a computed here
-      // used to mint a fresh set and revoke those instead.
       expect(revoke.calls.allArgs().flat()).toEqual(shown);
     });
   });
@@ -1065,13 +963,10 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(component.answerIncomplete()).toBeTrue();
-      // The rows that did arrive are still the review step's business.
       expect(component.extractedTransactions().length).toBe(2);
     }));
 
     it('keeps the cut-off notice on the photos\' rows when a later file fails', fakeAsync(() => {
-      // The photos' rows stay on offer beside the failure, so the warning
-      // they came with stays with them.
       mockImportService.importFromMultipleImages.and.returnValue(Promise.resolve({
         ...mockImportResult,
         source: 'image' as const,
@@ -1093,8 +988,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('reports a queued capture as kept rather than as a failure', fakeAsync(() => {
-      // The template is the stub, so the state the step branches on is what
-      // this reads: the error card and the empty card must both stay down.
       mockImportService.importFromMultipleImages.and.returnValue(
         Promise.reject(new Error(AI_QUEUED_OFFLINE))
       );
@@ -1123,8 +1016,6 @@ describe('ImportWizardComponent', () => {
 
       expect(component.processingFinishedEmpty()).toBeFalse();
       expect(component.processingComplete()).toBeFalse();
-      // Still settled at the one chokepoint that turns the sentinel into a
-      // queue outcome rather than a failure class.
       expect(attempts.handle.failed).toHaveBeenCalled();
     }));
 
@@ -1160,9 +1051,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('reports a failure elsewhere in the batch even when the photos were stored', fakeAsync(() => {
-      // The template is the stub, so this reads the pair of signals the step
-      // branches on: an error beside a queued count is the error card, with
-      // the stored photos still named inside it.
       mockImportService.importFromMultipleImages.and.returnValue(
         Promise.reject(new Error(AI_QUEUED_OFFLINE))
       );
@@ -1181,8 +1069,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('takes the photos out of the picker when only part of the capture was stored', fakeAsync(() => {
-      // What the real parser answers for this sentinel: the pages already
-      // written cannot be stored a second time, so the class is not retryable.
       mockImportService.parseAIError.and.returnValue({
         message: 'Only part of the capture could be stored for later.',
         messageKey: 'import.errorQueueWritePartial',
@@ -1200,8 +1086,6 @@ describe('ImportWizardComponent', () => {
 
       expect(component.selectedFiles()).toEqual([csv]);
       expect(component.imagePreviewUrls()).toEqual([]);
-      // Not the dialog's wording: that one asks for the retry this card
-      // must not offer.
       expect(component.processingErrorKey())
         .withContext('not the camera dialog\'s wording, which asks for the retry this card must not offer')
         .toBe('import.errorQueueWritePartial');
@@ -1210,9 +1094,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('leaves the photos selected when the queue kept none of them', fakeAsync(() => {
-      // Nothing is stored, so a second Process cannot duplicate anything —
-      // and stripping the picker here would be the only copy of the capture
-      // going out of reach.
       mockImportService.parseAIError.and.returnValue({
         message: 'The capture could not be stored for later.',
         messageKey: 'import.errorQueueWrite',
@@ -1265,8 +1146,6 @@ describe('ImportWizardComponent', () => {
 
   describe('the tag vocabulary', () => {
     it('fills from the service once a batch\'s rows land', fakeAsync(() => {
-      // Asked with the rows, not before them: the batch's own tags are part
-      // of the vocabulary the card offers.
       mockImportService.tagVocabulary.and.resolveTo(['coffee', 'work']);
       component.selectedFiles.set([new File([''], 'test.csv', { type: 'text/csv' })]);
 
@@ -1278,8 +1157,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('fills on the camera hand-off too', fakeAsync(() => {
-      // The hand-off skips processFiles entirely, so its rows would arrive at
-      // the card with nothing to suggest.
       mockImportService.tagVocabulary.and.resolveTo(['coffee']);
       history.replaceState({ importResult: mockImportResult, fromCamera: true }, '');
       try {
@@ -1295,16 +1172,10 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('the cut-off answer notice', () => {
-    // Whether the strip actually renders is pinned in
-    // import-wizard.smoke.spec.ts and in 'the notices above the review rows'
-    // below: this suite overrides the template with a bare div, so nothing
-    // here can see the review step at all.
-
     it('titles the error card for an answer nobody could read', () => {
       component.processingErrorType.set('incomplete');
 
       expect(component.getErrorIcon()).toBe('content_cut');
-      // The stub echoes the key, so this is the key the card would render.
       expect(component.getErrorTitle()).toBe('import.errorTitleIncomplete');
     });
   });
@@ -1358,8 +1229,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('should leave a manually deselected non-duplicate alone', () => {
-      // The button says "include duplicates". Selecting everything threw away
-      // the user's own decisions about the rest of the list.
       const transactions: CategorizedImportTransaction[] = [
         { ...mockTransactions[0], isDuplicate: true, selected: false },
         { ...mockTransactions[1], isDuplicate: false, selected: false }
@@ -1418,8 +1287,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('labels a mixed batch by its dominant kind, counted in rows', async () => {
-      // One receipt row against a two-row CSV: the record's own numbers are
-      // row-denominated, so the kind label follows the same measure.
       mockImportService.importFromMultipleImages.and.returnValue(Promise.resolve({
         ...mockImportResult, source: 'image' as const, fileType: 'receipt_image' as const,
         transactions: [mockTransactions[0]]
@@ -1465,9 +1332,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('records the door the state named, not always the camera', async () => {
-      // The transaction form's own multi-receipt review also arrives via
-      // fromCamera — it reuses the same "already extracted" skip — so the
-      // door has to be read from the state, not assumed (#151).
       history.replaceState({
         importResult: {
           ...mockImportResult,
@@ -1518,8 +1382,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('the receipt confirm event', () => {
-    // A receipt-shaped hand-off for every case that expects a send: the
-    // shared result above is a CSV, which holds no receipt and sends nothing.
     const cameraState = () => ({
       importResult: {
         ...mockImportResult,
@@ -1569,7 +1431,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('reports none and none for a receipt confirm nobody flagged', async () => {
-      // The record leaves a zero count out rather than writing it.
       mockImportService.confirmImport.and.resolveTo(recordKeeping({}));
 
       await confirmHandedOver(cameraState());
@@ -1590,15 +1451,12 @@ describe('ImportWizardComponent', () => {
     });
 
     it('sends nothing for a batch that held no receipt', async () => {
-      // Pin. A CSV, through the shared csv result.
       component.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
       await component.processFiles();
       await component.confirmImport();
       expect(mockImportService.confirmImport).withContext('the csv batch confirmed').toHaveBeenCalledTimes(1);
       expect(analytics.trackReceiptConfirm).withContext('a csv batch').not.toHaveBeenCalled();
 
-      // Photos of a statement, through the statement reader's screenshot
-      // result: an image batch, and still no receipt.
       const statement = TestBed.createComponent(ImportWizardComponent).componentInstance;
       statement.imageKind.set('statement');
       statement.selectedFiles.set([new File(['x'], 'stmt.png', { type: 'image/png' })]);
@@ -1610,7 +1468,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('sends nothing when the confirm is refused', async () => {
-      // Pin. Nothing was written, so nothing was confirmed.
       mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
 
       await confirmHandedOver(cameraState());
@@ -1620,8 +1477,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('keeps a landed import\'s success when the event throws', async () => {
-      // Pin. Usage statistics are never a precondition: the rows landed, and
-      // a broken send must not relabel them failed.
       mockImportService.confirmImport.and.resolveTo(recordKeeping({ typesFlagged: 2, typesFlipped: 2 }));
       analytics.trackReceiptConfirm.and.throwError(new Error('analytics down'));
 
@@ -1655,8 +1510,6 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // replaceUrl: Back from the list must not land on a review whose rows
-      // were just written, where a second Import would write them again.
       expect(mockRouter.navigate).toHaveBeenCalledWith(
         ['/transactions'],
         jasmine.objectContaining({ replaceUrl: true, queryParams: { showAll: 'true' } })
@@ -1669,8 +1522,6 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // The notice still went out, so the missing navigation is the guard's
-      // doing and not an import that never reached its success branch.
       expect(notifications.success)
         .withContext('the success branch ran, so the missing navigation is the destroyed-wizard guard\'s doing')
         .toHaveBeenCalledWith('import.importComplete', { durationMs: 3000 });
@@ -1678,8 +1529,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('hands the batch\'s image files to the service, and only those', fakeAsync(() => {
-      // imageIndex on a row indexes the image subset the extraction ran
-      // over, so a mixed batch must pass exactly that subset, in order.
       const csv = new File([''], 'test.csv', { type: 'text/csv' });
       const imgA = new File(['a'], 'a.png', { type: 'image/png' });
       const imgB = new File(['b'], 'b.png', { type: 'image/png' });
@@ -1691,8 +1540,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('hands the reviewed rows to confirm, currency edits included', fakeAsync(() => {
-      // args[0] was never asserted: the rows the user corrected could have been
-      // replaced by the original extraction without any test noticing.
       component.onTransactionsUpdated([{ ...mockTransactions[0], currency: 'JPY', selected: true }]);
       component.confirmImport();
       tick();
@@ -1715,8 +1562,6 @@ describe('ImportWizardComponent', () => {
         cameraComponent.confirmImport();
         tick();
 
-        // The camera wizard holds no selectedFiles; the photos ride the
-        // handed-over result or the receipts save photo-less.
         expect(mockImportService.confirmImport.calls.mostRecent().args[5]).toEqual([img]);
       } finally {
         history.replaceState({}, '');
@@ -1733,10 +1578,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('says when photos were skipped for the image quota, in the round\'s one notice, info-toned', fakeAsync(() => {
-      // One notice per round: a snackbar replaces the one before it, so a
-      // photo notice of its own ahead of the round's notice would not stay on
-      // screen long enough to read. Every row saved, but a photo that did not
-      // come with it is something to act on, so the notice is not a success.
       mockImportService.confirmImport.and.returnValue(Promise.resolve({
         id: 'history1', userId: 'user1', importedAt: { seconds: 0 } as never,
         source: 'image' as const, fileType: 'receipt_image' as const,
@@ -1758,13 +1599,9 @@ describe('ImportWizardComponent', () => {
       expect(mockRouter.navigate).toHaveBeenCalled();
     }));
 
-    // ja through its catalog, for the ja notices below.
     const ja = catalogTranslator('ja');
 
     it('raises a two-part notice in ja as one snackbar joined by 。', fakeAsync(() => {
-      // ja ends a sentence with 。 and puts no space after it, so the round's
-      // outcome and its photo sentence are joined by the catalog's own stop,
-      // not by the Latin ". ".
       mockTranslationService.t.and.callFake(ja);
       mockImportService.confirmImport.and.returnValue(Promise.resolve({
         id: 'history1', userId: 'user1', importedAt: { seconds: 0 } as never,
@@ -1777,7 +1614,6 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // Two sentences: the info tone's three seconds and two more for the second.
       expect(notifications.info).toHaveBeenCalledOnceWith(
         `${ja('import.importComplete', { count: 2 })}。${ja('import.importPhotosSkipped', { count: 2 })}`,
         { durationMs: 5000 }
@@ -1786,9 +1622,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('says when photos could not be uploaded, info-toned, without calling the import partial', fakeAsync(() => {
-      // The rows landed; only their photos did not. Calling this partial would
-      // invite re-importing transactions that already saved (#334), and
-      // calling it a success would leave the photo unattended.
       mockImportService.confirmImport.and.returnValue(Promise.resolve({
         id: 'history1', userId: 'user1', importedAt: { seconds: 0 } as never,
         source: 'image' as const, fileType: 'receipt_image' as const,
@@ -1810,10 +1643,6 @@ describe('ImportWizardComponent', () => {
       expect(notifications.error).not.toHaveBeenCalled();
     }));
 
-    // The photo-failure sentence is two sentences in en and in ja, where no
-    // space follows the full stop, and each is read before the notice goes:
-    // en through the echo with its sentence stood in, ja through its catalog,
-    // which joins the round's outcome to it with 。.
     const enPhotosFailed =
       'The transactions were saved, but 1 receipt photo could not be uploaded. You can attach it from the transaction.';
     const rounds: [string, Translator, string][] = [
@@ -1838,16 +1667,11 @@ describe('ImportWizardComponent', () => {
         component.confirmImport();
         tick();
 
-        // Three sentences: the info tone's three seconds and two more for each
-        // sentence past the first.
         expect(notifications.info).toHaveBeenCalledOnceWith(notice, { durationMs: 7000 });
       }));
     }
 
     it('carries the set-aside and photo sentences in the partial import\'s one error notice', fakeAsync(() => {
-      // The rows that did save can still have lost their photos. Raised as
-      // notices of their own, the photo sentences and the partial count would
-      // replace one another on screen, leaving only the last to read.
       component.extractedTransactions.set([
         { ...mockTransactions[0], id: 'a' },
         { ...mockTransactions[0], id: 'b' },
@@ -1865,8 +1689,6 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // Four sentences: the error's own five seconds and two more for each
-      // sentence past the first, so the last is still on screen to be read.
       expect(notifications.error).toHaveBeenCalledOnceWith(
         joinSentences(
           echoKey,
@@ -1892,10 +1714,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     describe('when the confirm is refused', () => {
-      // The fake TranslationService echoes the key it is handed, so each
-      // reading below is the key the wizard resolved to and never the
-      // sentence: which key a refusal reads is this file's to pin, the
-      // wording is the catalogs'.
       const rulesRefusal = (): Error =>
         Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
       const lookups = (wanted: string) =>
@@ -1903,15 +1721,10 @@ describe('ImportWizardComponent', () => {
       const importFailedLookups = () => lookups('import.importFailed');
 
       beforeEach(() => {
-        // The seal's mirror of the ticked rows. A reviewer who ticked both
-        // has both in it, and the refusal must not leave it that way.
         component.selectedTransactionIds.set(new Set(['txn1', 'txn2']));
       });
 
       describe('after its record opened', () => {
-        // The service has already written the rows: what refused is the
-        // record's completion, or anything past the first write. Whatever
-        // the wizard keeps on Confirm would be offered a second time.
         const cases: [string, () => Error, string][] = [
           ['by its code, a rules refusal', rulesRefusal, 'import.wholeFailedConnection'],
           ['by its message, any other failure', () => new Error('Import failed'), 'import.wholeFailedUnknown'],
@@ -1939,8 +1752,6 @@ describe('ImportWizardComponent', () => {
 
           await component.confirmImport();
 
-          // Read inside the navigation: a drop that came after it would
-          // leave the rows up for as long as the route takes to load.
           expect(seen)
             .withContext('read inside the navigation, so a drop after it would leave the rows up while the route loads')
             .toEqual({ count: 0, mirror: 0 });
@@ -1957,8 +1768,6 @@ describe('ImportWizardComponent', () => {
           const check = (transactionId: string): DuplicateCheck => ({
             transactionId, isDuplicate: true, matchType: 'exact', existingTransactionId: `stored-${transactionId}`, confidence: 1,
           });
-          // A deselected duplicate was never submitted and is named in no
-          // record, so it stays as the reviewer left it.
           component.extractedTransactions.set([row('a', true), row('dup', false, true), row('b', true)]);
           component.selectedTransactionIds.set(new Set(['a', 'b']));
           component.receiptRowIds.set(new Set(['a', 'dup']));
@@ -1975,8 +1784,6 @@ describe('ImportWizardComponent', () => {
         });
 
         it('does not move the stepper: there is no review left to return to', async () => {
-          // Pin. The partial path hands the failed rows back on Review; here
-          // nothing is handed back, and the wizard leaves for Import History.
           const stepper = { selectedIndex: 3 };
           component.stepper = stepper as unknown as MatStepper;
           mockImportService.confirmImport.and.rejectWith(rulesRefusal());
@@ -1995,8 +1802,6 @@ describe('ImportWizardComponent', () => {
 
           await component.confirmImport();
 
-          // The notice and the drop still ran, so the missing navigation is
-          // the guard's doing and not a refusal that never reached the branch.
           expect(notifications.error)
             .withContext('the refusal\'s branch ran, so the missing navigation is the destroyed-wizard guard\'s doing')
             .toHaveBeenCalledOnceWith('import.wholeFailedConnection', { durationMs: 5000 });
@@ -2005,15 +1810,11 @@ describe('ImportWizardComponent', () => {
         });
 
         it('resolves, with the rows already dropped, when the navigation fails to load', async () => {
-          // A navigation nobody caught is reported through console.error and
-          // fails nothing by itself, so the spy is what shows it was caught.
           const logged = spyOn(console, 'error');
           mockImportService.confirmImport.and.rejectWith(rulesRefusal());
           mockRouter.navigate.and.rejectWith(new Error('chunk load'));
 
           await expectAsync(component.confirmImport()).toBeResolved();
-          // A turn of the event loop: an unhandled rejection is reported once
-          // the microtasks have drained.
           await new Promise<void>(resolve => setTimeout(resolve));
 
           expect(notifications.error).toHaveBeenCalledOnceWith('import.wholeFailedConnection', { durationMs: 5000 });
@@ -2041,9 +1842,6 @@ describe('ImportWizardComponent', () => {
         });
 
         it('keeps the rows, the selection and the page: nothing landed, so the reviewer retries', async () => {
-          // Pin. The not-started branch returns ahead of the row drop, so this
-          // holds on the code as it stands; it fails when a later edit moves
-          // the drop above that branch and takes the reviewer's rows with it.
           await component.confirmImport();
 
           expect(notifications.error).toHaveBeenCalledTimes(1);
@@ -2055,8 +1853,6 @@ describe('ImportWizardComponent', () => {
       });
 
       it('still reads a failed read-back as saved, in neither failure voice', async () => {
-        // Pin. The rows landed and only the summary read failed: the third
-        // refusal keeps its own branch ahead of both of the above.
         mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_READBACK_FAILED));
 
         await component.confirmImport();
@@ -2074,10 +1870,6 @@ describe('ImportWizardComponent', () => {
     });
 
     describe('when it leaves for the transaction list', () => {
-      // A success and a failed read-back both leave with every submitted row
-      // written. The rows go before the navigation, as a refused completion's
-      // do, so a navigation that never arrives leaves no Import armed over
-      // rows that already landed.
       const exits: { label: string; arrange: () => void; tone: 'success' | 'info'; notice: unknown[] }[] = [
         {
           label: 'a success',
@@ -2108,8 +1900,6 @@ describe('ImportWizardComponent', () => {
 
           await component.confirmImport();
 
-          // Read inside the navigation: a drop that came after it would leave
-          // the rows up for as long as the route takes to load.
           expect(seen)
             .withContext('read inside the navigation, so a drop after it would leave the rows up while the route loads')
             .toEqual({ count: 0, mirror: 0 });
@@ -2120,18 +1910,13 @@ describe('ImportWizardComponent', () => {
         });
 
         it(`resolves after ${label} with its own notice alone when the navigation fails to load`, async () => {
-          // A navigation nobody caught is reported through console.error and
-          // fails nothing by itself, so the spy is what shows it was caught.
           const logged = spyOn(console, 'error');
           arrange();
           mockRouter.navigate.and.rejectWith(new Error('chunk load'));
 
           await expectAsync(component.confirmImport()).toBeResolved();
-          // A turn of the event loop: an unhandled rejection is reported once
-          // the microtasks have drained.
           await new Promise<void>(resolve => setTimeout(resolve));
 
-          // Raised once, with these arguments.
           expect(notifications[tone].calls.allArgs() as unknown[]).toEqual([notice]);
           for (const other of (['success', 'info', 'error'] as const).filter(t => t !== tone)) {
             expect(notifications[other]).withContext(other).not.toHaveBeenCalled();
@@ -2145,13 +1930,6 @@ describe('ImportWizardComponent', () => {
     });
 
     describe('a review handed over in history', () => {
-      // The camera and form doors hand the whole review to the wizard in its
-      // history entry. It is consumed once (ADR 0082), before the write: Back
-      // or a reload into that entry would otherwise offer every row again,
-      // whichever way the write ended. A write that never started wrote
-      // nothing, so the review goes back for a reload, unless an earlier
-      // round of the wizard reached the record and may have landed rows. The
-      // entry's other keys stay, the router's own among them.
       const img = new File(['x'], 'shot.jpg', { type: 'image/jpeg' });
       const handedReview = { ...mockImportResult, sourceFiles: [img] };
       const kept = {
@@ -2179,7 +1957,6 @@ describe('ImportWizardComponent', () => {
         history.replaceState({ importResult: handedReview, ...kept }, '');
         handedFixture = TestBed.createComponent(ImportWizardComponent);
         handedFixture.detectChanges();
-        // ngAfterViewInit lands the rows a macrotask later.
         tick();
         const handed = handedFixture.componentInstance;
         expect(handed.selectedCount()).withContext('the handed-over rows, ticked').toBe(2);
@@ -2235,7 +2012,6 @@ describe('ImportWizardComponent', () => {
             expect(mockRouter.navigate).not.toHaveBeenCalled();
             expect(handed.selectedCount()).toBe(2);
           },
-          // Nothing was written, so a reload offers the review again.
           afterwards: { ...kept, importResult: handedReview },
         },
       ];
@@ -2254,8 +2030,6 @@ describe('ImportWizardComponent', () => {
             tick();
 
             landed(handed);
-            // Read while the write was in flight: a reader who leaves then,
-            // or a tab that closes, finds no rows to offer again.
             expect(atWrite).withContext('during the write').toEqual(kept);
             expect(history.state).withContext('afterwards').toEqual(afterwards);
           } finally {
@@ -2293,20 +2067,15 @@ describe('ImportWizardComponent', () => {
       it('puts nothing back after a write that never started, once an earlier round reached the record', fakeAsync(() => {
         try {
           const handed = openHandedOver();
-          // The first round lands one row and keeps the failed one ticked.
           mockImportService.confirmImport.and.callFake(() => partial() as never);
           handed.confirmImport();
           tick();
           expect(handed.extractedTransactions().map(t => t.id)).toEqual(['txn2']);
 
-          // The second is refused before its record opens. The handoff still
-          // holds the row the first round landed, so it stays out.
           mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED, { cause: rulesRefusal() }));
           handed.confirmImport();
           tick();
 
-          // The refusal reached its branch, so the consumed entry is the
-          // guard's doing.
           expect(notifications.error).toHaveBeenCalledWith('import.importFailed', { durationMs: 5000 });
           expect(history.state).toEqual(kept);
         } finally {
@@ -2317,8 +2086,6 @@ describe('ImportWizardComponent', () => {
       it('puts nothing back into the entry a reader left for during a write that never started', fakeAsync(() => {
         try {
           const handed = openHandedOver();
-          // The browser's own Back is not sealed: the entry turns to the page
-          // before, and the wizard is torn down, while the write is refused.
           const elsewhere = { navigationId: 6, 'ɵrouterPageId': 2 };
           mockImportService.confirmImport.and.callFake(() => {
             history.replaceState(elsewhere, '');
@@ -2329,8 +2096,6 @@ describe('ImportWizardComponent', () => {
           handed.confirmImport();
           tick();
 
-          // The refusal still reached its branch, so the untouched entry is
-          // the guard's doing.
           expect(notifications.error).toHaveBeenCalledOnceWith('import.importFailed', { durationMs: 5000 });
           expect(history.state).toEqual(elsewhere);
         } finally {
@@ -2338,10 +2103,6 @@ describe('ImportWizardComponent', () => {
         }
       }));
 
-      // WebKit refuses a history write made too often with a SecurityError.
-      // The consume, and the put-back after a write that never started, are
-      // conveniences for a reload: neither may stop the import or keep the
-      // wizard sealed, and the handoff simply stays where it was.
       const refusedWrites: { label: string; write: () => Promise<unknown>; landed: () => void }[] = [
         {
           label: 'a success',
@@ -2384,7 +2145,6 @@ describe('ImportWizardComponent', () => {
             expect(handed.isImporting()).toBeFalse();
             landed();
             expect(logged).not.toHaveBeenCalled();
-            // The refusal left the entry as it was: the handoff is still there.
             expect((history.state as { importResult?: unknown }).importResult).toBeDefined();
           } finally {
             replaced.and.callThrough();
@@ -2412,8 +2172,6 @@ describe('ImportWizardComponent', () => {
       const row = (id: string, selected: boolean, isDuplicate = false): CategorizedImportTransaction => ({
         ...mockTransactions[0], id, selected, isDuplicate,
       });
-      // An unselected duplicate still sits between selected rows, but the
-      // match is by id: only transactionId 'b' can land the failure on `b`.
       component.extractedTransactions.set([
         row('a', true), row('dup', false, true), row('b', true), row('c', true),
       ]);
@@ -2433,9 +2191,7 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // No navigation — leaving would destroy the only copy of the rows.
       expect(mockRouter.navigate).not.toHaveBeenCalled();
-      // Nothing was set aside on a first failure, so the count stands alone.
       expect(notifications.error).toHaveBeenCalledOnceWith('import.importPartial', { durationMs: 5000 });
       expect(notifications.success).not.toHaveBeenCalled();
       expect(component.extractedTransactions().map(t => t.id)).toEqual(['dup', 'b']);
@@ -2492,8 +2248,6 @@ describe('ImportWizardComponent', () => {
       const row = component.extractedTransactions().find(t => t.id === 'a')!;
       expect(row.importFailure).toBe('import.rowFailedAmount');
       expect(row.importAttempts).toBe(1);
-      // One failure re-offers the row; it stops short of setting it aside,
-      // so the round's notice is its count alone.
       expect(row.selected).toBeTrue();
       expect(notifications.error).toHaveBeenCalledOnceWith('import.importPartial', { durationMs: 5000 });
       expect(mockTranslationService.t)
@@ -2509,8 +2263,6 @@ describe('ImportWizardComponent', () => {
         transactionCount: 1, successCount: 0, skippedCount: 0, errorCount: 1,
         totalIncome: 0, totalExpenses: 0, duplicatesSkipped: 0,
         status: 'partial' as const,
-        // A rules denial the way it actually reaches this app: a stable
-        // code, separate from prose meant for a console.
         errors: [{
           transactionId: 'a',
           code: 'permission-denied', message: 'Missing or insufficient permissions.',
@@ -2525,9 +2277,6 @@ describe('ImportWizardComponent', () => {
       expect(component.extractedTransactions()[0].importAttempts).toBe(1);
       expect(component.extractedTransactions()[0].selected).toBeTrue();
 
-      // Same id, refused a second time — the wizard reads the row's own
-      // running count, not the response, so a fresh confirmImport stub with
-      // the same shape is enough to drive the second failure.
       notifications.error.calls.reset();
       mockImportService.confirmImport.and.returnValue(Promise.resolve(refusal));
       component.confirmImport();
@@ -2539,10 +2288,6 @@ describe('ImportWizardComponent', () => {
         .toBeFalse();
       expect(row.importAttempts).toBe(2);
       expect(row.importFailure).toBe('import.rowFailedConnection');
-      // One notice for the whole round, carrying the round's count and how
-      // many rows it set aside — not the row's own description, which its
-      // card already shows. A second notice would replace the first on
-      // screen, and the count with it.
       expect(notifications.error).toHaveBeenCalledOnceWith(
         joinSentences(echoKey, 'import.importPartial', 'import.importPartialSetAside'),
         { durationMs: 7000 }
@@ -2552,9 +2297,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('counts every set-aside row in one notice, not one per row', fakeAsync(() => {
-      // NotificationService shows a single snackbar at a time — a notice per
-      // row would leave only the last one on screen with two rows set aside
-      // in the same round.
       component.extractedTransactions.set([
         { ...mockTransactions[0], id: 'a', description: 'Coffee', importAttempts: 1 },
         { ...mockTransactions[0], id: 'b', description: 'Lunch', importAttempts: 1 },
@@ -2585,8 +2327,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('treats a failed read-back as saved: info toast, still navigates', fakeAsync(() => {
-      // The rows were written; only the summary read failed. An error toast
-      // here would invite a retry that duplicates the whole batch.
       mockImportService.confirmImport.and.returnValue(
         Promise.reject(new Error(IMPORT_READBACK_FAILED)));
 
@@ -2610,7 +2350,6 @@ describe('ImportWizardComponent', () => {
       component.confirmImport();
       tick();
 
-      // The info toast is the positive proof that the read-back branch ran.
       expect(notifications.info).toHaveBeenCalledWith('import.importSavedHistoryUnavailable');
       expect(notifications.error).not.toHaveBeenCalled();
       expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -2640,14 +2379,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('the return to review after a partial import', () => {
-    // The template is blanked here, so there is no real stepper and no
-    // header to click; that the header itself refuses the move is the
-    // smoke suite's case. What is testable here is the ordering the seal
-    // forces: every step carries [editable]="!isImporting()", and the CDK's
-    // selectedIndex setter takes a backward move only onto an editable step
-    // (stepper.mjs: `index >= this.selectedIndex || steps[index].editable`).
-    // The unlock is a binding, so it reaches the step at the next render and
-    // a set in the same task would be dropped, stranding the failed rows.
     function stubStepper(at: number): { selectedIndex: number } {
       const stepper = { selectedIndex: at };
       component.stepper = stepper as unknown as MatStepper;
@@ -2660,9 +2391,6 @@ describe('ImportWizardComponent', () => {
 
       component['returnToReview']();
 
-      // Synchronously, not after an await: an await would let the
-      // scheduler's own tick run the render hook first and the assertion
-      // would pass whatever the order.
       expect(component.isImporting()).toBeFalse();
       expect(stepper.selectedIndex)
         .withContext('still on Confirm in the same task, read with no await between, which would let the render hook run first')
@@ -2678,9 +2406,6 @@ describe('ImportWizardComponent', () => {
       component.isImporting.set(true);
       fixture.destroy();
 
-      // Registering a render hook on a destroyed injector throws NG0911,
-      // and by this point the partial-import toast is already out: the
-      // throw would surface as an unhandled error and nothing else.
       expect(() => component['returnToReview']()).not.toThrow();
       expect(stepper.selectedIndex).toBe(3);
     });
@@ -2718,8 +2443,6 @@ describe('ImportWizardComponent', () => {
       };
       const [kept, part] = splitImportRow(merged, 2, 'split_1')!;
 
-      // The split part is a fraction of the receipt read once, not a second
-      // deduplicated item — only the remainder still carries the mark.
       component.extractedTransactions.set([kept, part]);
 
       expect(component.mergedItemsCount()).toBe(1);
@@ -2728,8 +2451,6 @@ describe('ImportWizardComponent', () => {
 
   describe('in-batch duplicates', () => {
     it('flags and deselects a row that repeats another in the same import', async () => {
-      // Two overlapping files: the same charge arrives twice, and the
-      // per-file checks only ever compared against stored history.
       mockDuplicateService.findWithinBatchDuplicates.and.returnValue([
         { transactionId: 'txn2', isDuplicate: true, matchType: 'within_batch',
           existingTransactionId: 'txn1', confidence: 0.9 },
@@ -2759,8 +2480,6 @@ describe('ImportWizardComponent', () => {
     });
 
     it('surfaces the repeat in the duplicate panel so it can be recovered', async () => {
-      // Deselected, not dropped: a genuine pair of identical charges on one
-      // day exists, and only the user can tell it from an overlap.
       mockDuplicateService.findWithinBatchDuplicates.and.returnValue([
         { transactionId: 'txn2', isDuplicate: true, matchType: 'within_batch',
           existingTransactionId: 'txn1', confidence: 0.9 },
@@ -2782,8 +2501,6 @@ describe('ImportWizardComponent', () => {
       ]);
       await component.processFiles();
 
-      // One call, after both files are concatenated — a per-file pass could
-      // never see a duplicate that spans them.
       expect(mockDuplicateService.findWithinBatchDuplicates)
         .withContext('one pass over both files\' rows, since a per-file pass never sees a duplicate that spans them')
         .toHaveBeenCalledTimes(1);
@@ -2793,12 +2510,6 @@ describe('ImportWizardComponent', () => {
   });
 
   describe('re-checking a corrected row', () => {
-    // Detection ran inside the import doors, before the review step could
-    // change anything it read. A row whose date, amount, type or description
-    // the reviewer changed is checked again; a verdict the reviewer overruled
-    // stays overruled until that row itself changes. The in-flight cases
-    // resolve the checks by hand, out of order, because that is the only
-    // way a per-row stamp can be told from a single token for the call.
     const yesterday = () => {
       const day = new Date();
       day.setDate(day.getDate() - 1);
@@ -2816,7 +2527,6 @@ describe('ImportWizardComponent', () => {
       component.duplicateChecks.set(checks);
       component.selectedTransactionIds.set(new Set(rows.filter(t => t.selected).map(t => t.id)));
     };
-    // What the card emits: every row again, the edited one by a new identity.
     const edit = (id: string, changes: Partial<CategorizedImportTransaction>): CategorizedImportTransaction[] => {
       const next = component.extractedTransactions().map(t => (t.id === id ? { ...t, ...changes } : t));
       component.onTransactionsUpdated(next);
@@ -2849,9 +2559,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('checks a filled row that appears beside the rows already here', fakeAsync(() => {
-      // A split part is born already filled and under a new id, so the plain
-      // "ids present before and after" reading would never check it — the
-      // very re-check the split exists to trigger.
       populate(fresh());
       const part: CategorizedImportTransaction = {
         id: 'txn3', description: 'Part', amount: 3, currency: 'USD', date: new Date(),
@@ -2867,7 +2574,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('does not check a blank row that appears', fakeAsync(() => {
-      // 0103's rule: a hand-added row is unchecked until its first edit.
       populate(fresh());
       const blank = blankImportRow('txn3', row('txn2'), 'USD');
 
@@ -2878,8 +2584,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('reads an Invalid Date as unchanged, so a currency edit elsewhere checks nothing', fakeAsync(() => {
-      // A JSON-door row can carry an Invalid Date; NaN !== NaN would make
-      // it "changed" on every emission.
       const rows = fresh();
       rows[0] = { ...rows[0], date: new Date('not a date') };
       populate(rows);
@@ -2982,8 +2686,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('leaves an included duplicate alone when the verdict is unchanged', fakeAsync(() => {
-      // Included through the panel, then edited: still a duplicate, still
-      // the reviewer's call to import it.
       const rows = fresh();
       rows[0] = { ...rows[0], isDuplicate: true, duplicateOf: 'stored-1', selected: true };
       populate(rows, [stored('txn1', true)]);
@@ -3009,7 +2711,6 @@ describe('ImportWizardComponent', () => {
       flushMicrotasks();
       expect(row('txn1').isDuplicate).toBeFalse();
 
-      // The stale answer would flag and deselect a row the fresh check cleared.
       first.resolve([stored('txn1', true)]);
       flushMicrotasks();
 
@@ -3019,8 +2720,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('keeps both verdicts when edits of different rows resolve out of order', fakeAsync(() => {
-      // One token for the whole call would discard txn1's answer the moment
-      // txn2 was edited before it came back.
       populate(fresh());
       const first = deferred<DuplicateCheck[]>();
       const second = deferred<DuplicateCheck[]>();
@@ -3042,9 +2741,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('counts a re-check as in flight until its answer lands, however it lands', fakeAsync(() => {
-      // Import waits on this count: confirmImport snapshots the rows the
-      // moment it is pressed, and an edit followed straight by Import would
-      // ship a row whose fresh verdict had not arrived.
       populate(fresh());
       const first = deferred<DuplicateCheck[]>();
       mockDuplicateService.checkDuplicates.and.returnValue(first.promise);
@@ -3089,10 +2785,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('keeps the standing verdict, and says so, when the check rejects or answers with no array', fakeAsync(() => {
-      // Offline, a rules refusal, a bare stub: the last honest answer
-      // stands, and the reviewer is told once per failed answer — a verdict
-      // they believe was refreshed is the one they would import on, and the
-      // overrule on the badge is theirs if they know better.
       const rows = fresh();
       rows[0] = { ...rows[0], isDuplicate: true, duplicateOf: 'stored-1', selected: false };
       const checks = [stored('txn1', true)];
@@ -3122,8 +2814,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('says nothing for a failed answer a later edit of the same row superseded', fakeAsync(() => {
-      // The call that superseded it answers for the row; a notice here would
-      // report an outage the reviewer never felt.
       populate(fresh());
       const first = deferred<DuplicateCheck[]>();
       const second = deferred<DuplicateCheck[]>();
@@ -3155,7 +2845,6 @@ describe('ImportWizardComponent', () => {
       expect(row('txn2').selected).toBeFalse();
       expect(row('txn1')).toBe(emitted[0]);
       expect(component.selectedTransactionIds()).toEqual(new Set(['txn1']));
-      // The pass runs over the rows as they are now.
       const args = mockDuplicateService.findWithinBatchDuplicates.calls.mostRecent().args;
       expect(args[0]).withContext('the rows as emitted, which the handler stores as they are').toBe(emitted);
       expect(args[0].map(t => t.id)).toEqual(['txn1', 'txn2']);
@@ -3163,10 +2852,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('drops a within-batch verdict that dissolves when the other row is edited', fakeAsync(() => {
-      // What processFiles leaves behind: a stored verdict per row, then the
-      // twin's own. The pass regenerates those from the rows alone, so the
-      // standing twin entry has to go before it runs — kept, it would still
-      // say duplicate for a row the pass no longer flags, and by id it wins.
       const rows = fresh();
       rows[1] = { ...rows[1], isDuplicate: true, selected: false };
       populate(rows, [stored('txn1', false), stored('txn2', false), twin('txn2', 'txn1')]);
@@ -3189,8 +2874,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('keeps an overruled within-batch row clear when a different row is edited', fakeAsync(() => {
-      // The batch pass regenerates its verdicts from the rows alone, so
-      // without the overrule set it would re-flag the twin on every edit.
       const rows = fresh();
       rows[1] = { ...rows[1], isDuplicate: true, selected: false };
       populate(rows, [twin('txn2', 'txn1')]);
@@ -3198,7 +2881,6 @@ describe('ImportWizardComponent', () => {
       expect(component.duplicateInfos().length).toBe(1);
       expect(component.duplicatesSkipped()).toBe(1);
 
-      // What clearDuplicate on the card emits.
       edit('txn2', { isDuplicate: false, duplicateOf: undefined, selected: true });
       flushMicrotasks();
 
@@ -3234,7 +2916,6 @@ describe('ImportWizardComponent', () => {
 
       expect(mockDuplicateService.checkDuplicates).toHaveBeenCalledTimes(1);
       expect(checkedIds(0)).toEqual(['txn2']);
-      // Its own edit reopened the question, and the pass still says twin.
       expect(row('txn2').isDuplicate).toBeTrue();
       expect(row('txn2').selected).toBeFalse();
       expect(component.duplicateInfos().map(i => i.transaction.id)).toEqual(['txn2']);
@@ -3271,9 +2952,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('leaves a re-pick\'s checks alone when an earlier re-check answers late', fakeAsync(() => {
-      // processFiles resets the rows and appends each batch's checks to the
-      // last's; the overrule set and the stamps have to go with the rows, or
-      // an answer for a row that is gone lands on the batch that replaced it.
       populate(fresh(), [stored('txn1', false), stored('txn2', false)]);
       const late = deferred<DuplicateCheck[]>();
       mockDuplicateService.checkDuplicates.and.returnValue(late.promise);
@@ -3300,8 +2978,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('forgets an overrule with the batch it belonged to', fakeAsync(() => {
-      // The re-pick's own twin verdict stands: nobody overruled it in this
-      // batch, and a set kept from the last would clear it on the first edit.
       const rows = fresh();
       rows[1] = { ...rows[1], isDuplicate: true, selected: false };
       populate(rows, [twin('txn2', 'txn1')]);
@@ -3324,8 +3000,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('rewrites nothing for an answer every later edit superseded', fakeAsync(() => {
-      // Applied to no row, it has nothing to say: the call that superseded
-      // it ran the batch pass over the rows it answered for.
       populate(fresh());
       const first = deferred<DuplicateCheck[]>();
       const second = deferred<DuplicateCheck[]>();
@@ -3352,15 +3026,12 @@ describe('ImportWizardComponent', () => {
       rows[1] = { ...rows[1], isDuplicate: true, duplicateOf: 'stored-1', selected: false };
       populate(rows, [stored('txn2', true)]);
 
-      // What clearDuplicate on the card emits — the overrule this test then
-      // has to see survive txn2's own departure.
       edit('txn2', { isDuplicate: false, duplicateOf: undefined, selected: true });
       flushMicrotasks();
       expect(component.duplicateChecks().find(c => c.transactionId === 'txn2'))
         .withContext('the overrule\'s own rewrite')
         .toEqual({ transactionId: 'txn2', isDuplicate: false, matchType: 'none', confidence: 0 });
 
-      // A merge (or any other edit) that drops txn2 from the batch.
       component.receiptRowIds.set(new Set(['txn1', 'txn2']));
       component.onTransactionsUpdated(component.extractedTransactions().filter(t => t.id !== 'txn2'));
       flushMicrotasks();
@@ -3388,7 +3059,6 @@ describe('ImportWizardComponent', () => {
       component.receiptRowIds.set(new Set(['txn1', 'txn2']));
       const before = component.receiptRowIds();
 
-      // Same rows back — an edit that removes nothing.
       component.onTransactionsUpdated(component.extractedTransactions());
       flushMicrotasks();
 
@@ -3396,16 +3066,12 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('re-checks a within-batch twin when its partner leaves, and drops its stale verdict', fakeAsync(() => {
-      // findWithinBatchDuplicates flags the LATER row and keeps the earlier
-      // one, so txn2's standing check names txn1 as the twin it repeats.
       const rows = fresh();
       rows[1] = { ...rows[1], isDuplicate: true, selected: false };
       populate(rows, [twin('txn2', 'txn1')]);
       mockDuplicateService.checkDuplicates.and.resolveTo([stored('txn2', false)]);
       mockDuplicateService.findWithinBatchDuplicates.and.returnValue([]);
 
-      // txn1 (the earlier twin) leaves the batch — a plain removal, not an
-      // edit to txn2, so `changed` alone would never catch it.
       component.onTransactionsUpdated(component.extractedTransactions().filter(t => t.id !== 'txn1'));
       flushMicrotasks();
 
@@ -3422,8 +3088,6 @@ describe('ImportWizardComponent', () => {
       populate(fresh());
       mockDuplicateService.checkDuplicates.and.resolveTo([stored('txn2', false)]);
 
-      // What the card emits for a merge: the target's id survives with a new
-      // amount, and the source's id (txn1) is simply gone from the array.
       const merged = { ...row('txn2'), amount: row('txn1').amount + row('txn2').amount };
       component.onTransactionsUpdated([merged]);
       flushMicrotasks();
@@ -3433,10 +3097,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('drops a re-check reply for a row that left the batch while it was in flight', fakeAsync(() => {
-      // The stamp pruned out from under the read is what makes the reply
-      // not standing; left in place, the gone id's verdict would ride the
-      // storedOnly fold on every later re-check, with nothing on screen to
-      // say so — duplicateInfos hides a check whose row is missing.
       populate(fresh());
       const pending = deferred<DuplicateCheck[]>();
       mockDuplicateService.checkDuplicates.and.returnValue(pending.promise);
@@ -3450,9 +3110,6 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('announces how many verdicts a re-check flips', fakeAsync(() => {
-      // txn1's own edit flips it, and the within-batch pass — run over every
-      // row, not only the edited one — flips txn2 in the same cycle: a
-      // reviewer watching only txn1 would otherwise never learn txn2 moved.
       populate(fresh());
       mockDuplicateService.checkDuplicates.and.resolveTo([stored('txn1', true)]);
       mockDuplicateService.findWithinBatchDuplicates.and.returnValue([
@@ -3480,10 +3137,6 @@ describe('ImportWizardComponent', () => {
     }));
   });
 
-  // Every case above blanks the template, so none of them can see which card
-  // the processing step chose. The order of those branches is the whole of
-  // what a batch that queued a photo and then failed on a later file gets
-  // wrong, so one case renders the real thing.
   describe('the processing step as the user sees it', () => {
     /**
      * The wizard on its real template, so its providers are wider than the
@@ -3500,9 +3153,6 @@ describe('ImportWizardComponent', () => {
           { provide: NotificationService, useValue: notifications },
           { provide: AIImportService, useValue: mockImportService },
           { provide: CategoryService, useValue: mockCategoryService },
-          // The stepper's labels follow the catalog through the service's
-          // signals, which a bare spy object does not carry. `t` is still the
-          // spy above, so what the cases below assert about it holds.
           { provide: TranslationService, useValue: createTranslationStub({ t: mockTranslationService.t }) },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: AnnouncerService, useValue: mockAnnouncer },
@@ -3512,9 +3162,6 @@ describe('ImportWizardComponent', () => {
           { provide: ReceiptAttemptService, useValue: attempts.service },
           { provide: AnalyticsService, useValue: analytics },
           { provide: ActivatedRoute, useValue: routeStub },
-          // Wider than the stub above: the review card builds its whole
-          // currency picker in a field initializer, so the narrow shape the
-          // blanked-template cases use throws before the step can render.
           {
             provide: CurrencyService,
             useValue: {
@@ -3525,9 +3172,6 @@ describe('ImportWizardComponent', () => {
               ensureRatesLoaded: () => Promise.resolve()
             }
           },
-          // The real template builds every step, including the review card,
-          // whose currency memory reaches AuthService and from there the
-          // Firebase Auth token the unit run has no provider for.
           { provide: AuthService, useValue: new MockAuthService() },
           provideNoMotion(),
           provideNativeDateAdapter()
@@ -3539,16 +3183,6 @@ describe('ImportWizardComponent', () => {
       realFixture.detectChanges();
     });
 
-    /**
-     * styles.scss grows a Material button to fit its content (min-height:
-     * fit-content). Material displays a mat-spinner as a block, so in the
-     * label it stacks above the text: 20 px over the 1rem label's 24 px line
-     * fills the 44 px at the default scale, and made Import 47.6 px at Large
-     * and 51.2 at Extra large the moment it was pressed. Laid on the label's
-     * line, it leaves Import at its 44.
-     *
-     * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-     */
     for (const scale of ['1', '1.15', '1.3'] as const) {
       it(`keeps Import at its 44 px while it imports, at scale ${scale}`, () => {
         const face = "Verdana, 'DejaVu Sans', sans-serif";
@@ -3574,8 +3208,6 @@ describe('ImportWizardComponent', () => {
     }
 
     it('seals the header back arrow while the import is written', () => {
-      // Leaving mid-write would take the reader off a wizard whose exits the
-      // write still decides, onto a page Back returns from to the same review.
       const back = () =>
         (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wizard-header .back-button');
       expect(back()).withContext('the header back arrow').not.toBeNull();
@@ -3625,12 +3257,6 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    // The upload step is finished once a file is chosen, and the wizard keeps
-    // it editable until the import is being written: a reader who has moved
-    // on hears the edit state's hidden text, and the done state's only while
-    // the steps are sealed. Both texts are Material's own, in English, unless
-    // the wizard provides the app's intl. This TestBed lists none, so these
-    // two cases are also the proof that the component brings its own.
     describe('what a screen reader hears of a step it has moved past', () => {
       const firstStepHidden = (state: 'edit' | 'done') =>
         (realFixture.nativeElement as HTMLElement)
@@ -3659,15 +3285,6 @@ describe('ImportWizardComponent', () => {
       });
     });
 
-    // Below 600px the four step labels give way to their numbered circles.
-    // That rule is a viewport query and Karma's window is 756px, so these
-    // cases read its declarations from the stylesheet and lay them on the
-    // rendered labels, then measure and sweep what they leave. Laid inline,
-    // the declarations skip the cascade: a Material rule that outranked the
-    // wizard's selector would pass here and still show the labels on a phone.
-    // So these cases prove what the rule declares, and a 375px window in a
-    // browser is what proves the cascade. Each header is a tab its label
-    // names, and the circle's digit is hidden from the name.
     describe('the step headers under the phone rule', () => {
       const el = () => realFixture.nativeElement as HTMLElement;
       const headers = () => Array.from(el().querySelectorAll<HTMLElement>('.modern-stepper .mat-step-header'));
@@ -3898,15 +3515,10 @@ describe('ImportWizardComponent', () => {
       expect(card).withContext('the error card, not the queued one').not.toBeNull();
       expect(card!.querySelector('.error-title')).not.toBeNull();
       expect(card!.textContent).toContain('import.queuedForLater');
-      // The queued card's own way out, which would end the batch as if
-      // nothing had failed.
       expect(realFixture.nativeElement.textContent).not.toContain('common.done');
     }));
 
     it('names the file that failed on the card that offers the rows that landed', fakeAsync(() => {
-      // Rows from one file and a throw from the next: the success card wins
-      // the branch, because those rows are real and still importable, so it
-      // is the only place the failure can be said at all.
       mockImportService.importFromFile.and.returnValues(
         Promise.resolve(mockImportResult),
         Promise.reject(new Error('bad csv'))
@@ -3928,10 +3540,6 @@ describe('ImportWizardComponent', () => {
       expect(card!.textContent).toContain('bad csv');
     }));
 
-    // The service raises its flag only once a reader runs, so an offline scan
-    // is written to the queue with isProcessing still false. Not processing,
-    // no rows and no error is what "found nothing" looks like too, so the step
-    // has to wait for the wizard's own run to settle before it says that.
     describe('while the photos are still being queued for later', () => {
       const stepBody = () =>
         (realFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.processing-step');
@@ -3974,10 +3582,6 @@ describe('ImportWizardComponent', () => {
           .toBeNull();
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it. It is
-      // what stops "wait for the run" from turning into "never say it found
-      // nothing". Mutations run and seen failing: processingFinishedEmpty
-      // returning false always, and the run flag never being cleared.
       it('shows the empty result once a run that found nothing has finished', fakeAsync(() => {
         mockImportService.importFromMultipleImages.and.returnValue(
           Promise.resolve({
@@ -3998,8 +3602,6 @@ describe('ImportWizardComponent', () => {
           .toBeNull();
       }));
 
-      // A second press during the queue write would queue the same photos
-      // again, and the drain would then write each of them twice.
       it('disables Process while its own run is still writing photos to the queue', () => {
         const real = realFixture.componentInstance;
         real.onFilesSelected([new File([''], 'r.png', { type: 'image/png' })]);
@@ -4057,10 +3659,6 @@ describe('ImportWizardComponent', () => {
       realFixture.detectChanges();
     }
 
-    // The dropzone keeps a list of its own and emits the whole of it on every
-    // change, so a photo the wizard took out of its selection once the queue
-    // stored it, but the zone still held, came back with the next file added
-    // and was queued a second time on the next Process.
     describe('the dropzone, once the photos are queued for later', () => {
       /** Process pressed, the run settled, and Back to the upload step. */
       function processAndGoBack(): void {
@@ -4073,8 +3671,6 @@ describe('ImportWizardComponent', () => {
         realFixture.detectChanges();
       }
 
-      // The partial write rethrows to the error card, but the pages it did
-      // store are as stored as a whole capture, so both take the same lines.
       for (const sentinel of [AI_QUEUED_OFFLINE, AI_QUEUE_WRITE_PARTIAL]) {
         it(`keeps only the CSV on the zone after ${sentinel}, so the next photo joins it alone`, fakeAsync(() => {
           mockImportService.importFromMultipleImages.and.returnValue(Promise.reject(new Error(sentinel)));
@@ -4093,9 +3689,6 @@ describe('ImportWizardComponent', () => {
         }));
       }
 
-      // Only the batch the queue was handed is stored, so only it leaves: a
-      // photo added while the write ran was never queued, and taking it from
-      // both lists would make it vanish with nothing said.
       it('keeps a photo added while the queue write is still running on both lists', fakeAsync(() => {
         let refuse!: (reason: unknown) => void;
         mockImportService.importFromMultipleImages.and.returnValue(
@@ -4116,9 +3709,6 @@ describe('ImportWizardComponent', () => {
         expect(real.imagePreviewUrls().map(p => p.name)).withContext('the wizard\'s preview tiles').toEqual(['mid-run.png']);
       }));
 
-      // Two iOS captures are both image.jpg, so neither list may match the
-      // photo it keeps by name: the wizard's tile and the zone's row preview
-      // are the mid-run photo's own, and neither was revoked with the queued.
       it('keeps the previews of a mid-run photo named like the queued one', fakeAsync(() => {
         let refuse!: (reason: unknown) => void;
         mockImportService.importFromMultipleImages.and.returnValue(
@@ -4136,7 +3726,6 @@ describe('ImportWizardComponent', () => {
         tick();
         realFixture.detectChanges();
 
-        // By identity: two empty-ish Files of one name are equal to toEqual.
         const photos = real.selectedFiles().filter(f => f.name === 'image.jpg');
         expect(photos.length).withContext('the wizard\'s photos').toBe(1);
         expect(photos[0]).withContext('the wizard\'s photo').toBe(midRun);
@@ -4148,8 +3737,6 @@ describe('ImportWizardComponent', () => {
         expect(revoked).withContext('the zone\'s preview of the mid-run photo, revoked').not.toContain(zone().getFilePreview(midRun));
       }));
 
-      // A queue write can settle after the wizard is gone. Tiles it minted
-      // then would have no ngOnDestroy left to revoke them, so it mints none.
       it('mints no previews for a mid-run photo once the wizard is destroyed before the queue write settles', fakeAsync(() => {
         let refuse!: (reason: unknown) => void;
         mockImportService.importFromMultipleImages.and.returnValue(
@@ -4170,10 +3757,6 @@ describe('ImportWizardComponent', () => {
         expect(real.imagePreviewUrls()).withContext('the wizard\'s preview tiles').toEqual([]);
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it. It is
-      // what stops "the zone forgets the queued photos" from turning into
-      // "the zone forgets every photo it hands over". Mutation run and seen
-      // failing: forget called on every run, rows or none.
       it('leaves the zone\'s list alone when the photos are read', fakeAsync(() => {
         const real = realFixture.componentInstance;
         drop(photo('receipt.png'), csv());
@@ -4253,9 +3836,6 @@ describe('ImportWizardComponent', () => {
         .toEqual(['csv', 'generic_csv']);
     }));
 
-    // A share reached the wizard's selection and never the zone, so the zone
-    // listed nothing, and its next pick or remove emitted a list without the
-    // shared file, which then left the selection with nothing said (#518).
     describe('a shared file, on the zone', () => {
       const el = () => realFixture.nativeElement as HTMLElement;
       const banner = () => el().querySelector('app-file-dropzone .error-banner');
@@ -4304,14 +3884,11 @@ describe('ImportWizardComponent', () => {
         const thumbnail = el().querySelector<HTMLImageElement>('app-file-dropzone .file-thumbnail img');
         expect(thumbnail).withContext('the row\'s thumbnail').not.toBeNull();
         expect(thumbnail?.src).withContext('the thumbnail\'s source').toMatch(/^blob:/);
-        // By identity: two Files of one name are equal to toEqual.
         expect(real.selectedFiles().length).withContext('the wizard\'s selection').toBe(1);
         expect(real.selectedFiles()[0]).withContext('the wizard\'s file, the zone\'s').toBe(zone().selectedFiles()[0]);
         expect(processButton()?.disabled).withContext('Process').toBeFalse();
       }));
 
-      // Two iOS captures are both image.jpg. A share of both is two rows on
-      // the zone and two tiles in the wizard, each showing its own photo.
       it('gives two shared photos of one name a thumbnail each, on the zone and in the wizard', fakeAsync(() => {
         arrive({ accepted: [photo('image.jpg'), photo('image.jpg')], refused: [] });
         const sources = (selector: string) =>
@@ -4345,8 +3922,6 @@ describe('ImportWizardComponent', () => {
         expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['shared.png']);
       }));
 
-      // A pick made while the stash is read is on the zone already, so the
-      // shared file joins it rather than taking the selection over.
       it('keeps a file picked before the stash answered, beside the shared one', fakeAsync(() => {
         const answer = heldShare();
         const real = realFixture.componentInstance;
@@ -4373,8 +3948,6 @@ describe('ImportWizardComponent', () => {
         expect(notifications.error).not.toHaveBeenCalled();
       }));
 
-      // ADR 0165: the lost share is said once, in the snackbar. A file the
-      // gate refused is named where the files are, never in a second voice.
       it('says a lost share in the snackbar and a refused one in the zone, each once', fakeAsync(() => {
         const large = new File(['x'], 'statement.pdf', { type: 'application/pdf' });
         arrive({ accepted: [], refused: [{ file: large, reason: 'tooLarge' }] }, '1');
@@ -4394,11 +3967,6 @@ describe('ImportWizardComponent', () => {
         expect(names(real.selectedFiles())).withContext('the wizard\'s selection').toEqual(['shared.png', 'second.png']);
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it, since
-      // the wizard drained no share made while it was open. The rows on
-      // review were read from the files picked: a share taken now would
-      // empty them. It stays in the stash. Mutation run and seen failing:
-      // the extractedTransactions condition dropped.
       it('leaves a share pending while the review holds rows', fakeAsync(() => {
         const real = realFixture.componentInstance;
         drop(csv());
@@ -4412,10 +3980,6 @@ describe('ImportWizardComponent', () => {
         expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['ledger.csv']);
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it, since
-      // the wizard drained no share made while it was open. The import
-      // writes the rows of the files picked. Mutation run and seen failing:
-      // the isImporting condition dropped.
       it('leaves a share pending while an import is being written', fakeAsync(() => {
         realFixture.componentInstance.isImporting.set(true);
         realFixture.detectChanges();
@@ -4425,10 +3989,6 @@ describe('ImportWizardComponent', () => {
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it, since
-      // the wizard drained no share made while it was open. A run reads the
-      // files picked, and a share taken now would change them under it.
-      // Mutation run and seen failing: the processingBusy condition dropped.
       it('leaves a share pending while a run is under way', fakeAsync(() => {
         mockImportService.isProcessing.set(true);
         realFixture.detectChanges();
@@ -4438,9 +3998,6 @@ describe('ImportWizardComponent', () => {
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
       }));
 
-      // PIN: the run the wizard started stands before any reader does, as
-      // while its photos are written to the offline queue. Mutation run and
-      // seen failing: the guard narrowed to the service's isProcessing.
       it('leaves a share pending while a run has started and no reader runs yet', fakeAsync(() => {
         realFixture.componentInstance.runInFlight.set(true);
         realFixture.detectChanges();
@@ -4451,11 +4008,6 @@ describe('ImportWizardComponent', () => {
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
       }));
 
-      // A run can settle on a card of its own (an error, photos queued for
-      // later, nothing found) with the stepper past the upload step. A share
-      // drained then lands there, so the stepper goes back to it: the file,
-      // or the refusal, is on screen, and no card's way out leaves the
-      // wizard over a share nobody saw.
       describe('once a run has settled on a card of its own', () => {
         const current = () => el().querySelector<HTMLElement>('.mat-horizontal-stepper-content:not([inert])');
 
@@ -4513,10 +4065,6 @@ describe('ImportWizardComponent', () => {
             .toContain('import.fileEmpty');
         }));
 
-        // Try again clears the error and starts a run, and no run starts
-        // while the stash is read: pressed then, it would leave the card
-        // claiming nothing was found, and a drain that got nothing would
-        // leave it there. It waits on the drain as Process does.
         it('holds Try again while a share made over the error card is read, and leaves the card standing', fakeAsync(() => {
           mockImportService.importFromFile.and.returnValue(Promise.reject(new Error('bad csv')));
           settle();
@@ -4547,10 +4095,6 @@ describe('ImportWizardComponent', () => {
         }));
       });
 
-      // The busy guard is read before the stash answers, so a run started
-      // while it is read would take the selection the drain then changes,
-      // and the drain would empty the rows the run had appended. Process
-      // waits on the drain as it does on a run.
       it('holds Process while a share made with the wizard open is read, and starts no run then', fakeAsync(() => {
         const real = realFixture.componentInstance;
         drop(csv());
@@ -4575,11 +4119,6 @@ describe('ImportWizardComponent', () => {
         expect(processButton()?.disabled).withContext('Process, once the stash answered').toBeFalse();
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it. A stash
-      // that held nothing has nothing to say, so the refusal the zone shows
-      // stays. Mutation run and seen failing: the early return removed and
-      // adopt taking with keepStanding false, together (either alone leaves
-      // the banner).
       it('leaves the zone\'s alert alone when the stash held nothing', fakeAsync(() => {
         const answer = heldShare();
         drop(new File(['x'], 'notes.txt', { type: 'text/plain' }));
@@ -4591,9 +4130,6 @@ describe('ImportWizardComponent', () => {
         expect(banner()?.textContent).withContext('the zone\'s banner').toContain('import.fileTypeUnsupported');
       }));
 
-      // PIN: passes before the fix, and has to keep passing after it. A
-      // preview minted once the wizard is gone has no destroy left to release
-      // it. Mutation run and seen failing: adopt's destroyed guard dropped.
       it('mints no previews for a share that answers after the wizard is gone', fakeAsync(() => {
         const answer = heldShare();
         const kept = zone();
@@ -4608,8 +4144,6 @@ describe('ImportWizardComponent', () => {
       }));
     });
 
-    // Every step body is eager, so the review step's notices are in the DOM
-    // without the stepper reaching it.
     describe('the notices above the review rows', () => {
       const el = () => realFixture.nativeElement as HTMLElement;
       const photo = () => new File([''], 'r.png', { type: 'image/png' });
@@ -4633,8 +4167,6 @@ describe('ImportWizardComponent', () => {
       });
 
       beforeEach(() => {
-        // The figures travel with the key, so a notice that lost its numbers
-        // on the way to the template fails here.
         mockTranslationService.t.and.callFake(echoTranslation);
       });
 
@@ -4696,7 +4228,6 @@ describe('ImportWizardComponent', () => {
         try {
           const handed = TestBed.createComponent(ImportWizardComponent);
           handed.detectChanges();
-          // ngAfterViewInit defers the hand-off by a macrotask.
           tick();
           handed.detectChanges();
 
@@ -4707,10 +4238,6 @@ describe('ImportWizardComponent', () => {
       }));
     });
 
-    // The same step with nothing picked, the state a reader meets first: the
-    // zone, its hint, the four file types and Browse. The zone was a
-    // role="button" around Browse, axe's nested-interactive, and no pass had
-    // looked at it.
     describe('the empty upload step, under the axe sweep', () => {
       beforeEach(() => {
         standOnThePage(realFixture.nativeElement as HTMLElement);
@@ -4733,11 +4260,6 @@ describe('ImportWizardComponent', () => {
           });
         });
 
-        // Each part's pass is read back to it (expectEachContrastScored), so
-        // it can only come from the part's own text. A pin. Mutations:
-        // .dropzone-content given visibility: hidden, which leaves the step's
-        // pass holding the rule; the step's upload-step class dropped, so no
-        // step is found to score.
         it(`scores the empty zone's title, hint, file types and Browse for contrast in the ${scheme} scheme`, async () => {
           const step = uploadStep();
           expect(step).withContext('the upload step').toBeTruthy();
@@ -4745,16 +4267,6 @@ describe('ImportWizardComponent', () => {
 
           await withScheme(TestBed.inject(ThemeService), scheme, async () => {
             realFixture.detectChanges();
-            // A file type's words stand beside its glyph in no element of
-            // their own, so each type is scored with every element it holds
-            // hidden and the pass can only come from its own text nodes, the
-            // words, whatever draws the glyph (a mat-icon, a span holding a
-            // ligature); Browse's words are its label. Mutation: the words
-            // given visibility: hidden (each type hidden with its glyph shown,
-            // and Browse's label), which leaves each unscored, where
-            // .file-types and .browse-btn, scored whole, still passed on the
-            // glyphs alone. Mutation: a type's glyph a bare ligature, in no
-            // element, which leaves that type nothing to hide.
             const types = [...step.querySelectorAll<HTMLElement>('app-file-dropzone .file-type')];
             expect(types.length).withContext('the four file types').toBe(4);
             const held = types.map(type => [...type.querySelectorAll<HTMLElement>(':scope > *')]);
@@ -4772,10 +4284,6 @@ describe('ImportWizardComponent', () => {
           });
         });
 
-        // The zone's title heads the empty step under the page's h1, so it is
-        // an h2. While the zone was a role="button", a button's children
-        // being presentational, the title was out of the tree; dropping the
-        // role brought its h3 in.
         it(`keeps the zone's title one level under the page's heading in the ${scheme} scheme`, async () => {
           expect(uploadStep()?.querySelector('app-file-dropzone .title')).withContext('the zone\'s title').toBeTruthy();
 
@@ -4787,11 +4295,6 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    // The smoke walkthrough opens /import/file only with nothing picked, so no
-    // axe pass had looked at the upload step with photos on it: the question
-    // that asks what they are, the zone's rows and previews, and the banner a
-    // refused file leaves. Swept here in both schemes, as the walkthrough
-    // sweeps its routes.
     describe('the upload step with photos picked, under the axe sweep', () => {
       /** What holds the words of each part of the step, apart from any glyph beside them. */
       const PICKED_PARTS = [
@@ -4810,8 +4313,6 @@ describe('ImportWizardComponent', () => {
 
       beforeEach(() => {
         standOnThePage(realFixture.nativeElement as HTMLElement);
-        // Two photos and a file the zone refuses, so the rows, the previews,
-        // the question and the banner all stand.
         drop(photo('a.png'), photo('b.png'), new File(['x'], 'run.exe', { type: 'application/x-msdownload' }));
       });
 
@@ -4825,8 +4326,6 @@ describe('ImportWizardComponent', () => {
       });
 
       it('reads each receipt-or-statement chip\'s label at AA and the checkmark at 3:1 in the four palettes, in both states', async () => {
-        // The listbox writes its value to the chips in a microtask once its
-        // content is in.
         await Promise.resolve();
         realFixture.detectChanges();
         const listbox = uploadStep()?.querySelector('mat-chip-listbox');
@@ -4876,7 +4375,6 @@ describe('ImportWizardComponent', () => {
         statement.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary')?.click();
         realFixture.detectChanges();
         expect(realFixture.componentInstance.imageKind()).withContext('the click picked statement').toBe('statement');
-        // The click focused the chip; let focus go so it is read at rest.
         (document.activeElement as HTMLElement | null)?.blur();
         realFixture.detectChanges();
         expect(statement.classList).withContext('focus has left the picked chip').not.toContain('cdk-focused');
@@ -4992,18 +4490,6 @@ describe('ImportWizardComponent', () => {
           });
         });
 
-        // Each part's pass is read back to its words (expectEachContrastScored),
-        // so it can only come from them, not from a glyph beside them.
-        // Left out: the chips, whose labels axe finds overlapped (bgOverlap)
-        // by the focus indicator span Material puts inside each label, and
-        // leaves unscored (with that span hidden, it scores both); they are
-        // measured as painted instead, in the four palettes and both states,
-        // by the chips' own case above. And the previews' captions, which
-        // sit on the photo and are held at AA over white paper under
-        // *colours, as painted*. A pin. Mutations: .image-kind-hint given
-        // visibility: hidden; the page's fill dropped (standOnThePage), which
-        // leaves the question, its hint, the refusal and the previews'
-        // heading unscored.
         it(`scores the words of the question, its hint, each row, Add more, the refusal, the previews' heading and Process for contrast in the ${scheme} scheme`, async () => {
           const step = uploadStep();
           expect(step).withContext('the upload step').toBeTruthy();
@@ -5040,9 +4526,6 @@ describe('ImportWizardComponent', () => {
           });
         });
 
-        // With photos picked the zone's title is gone, and the previews'
-        // heading follows the page's h1 with none between, so it is an h2,
-        // as the title is.
         it(`keeps the previews' heading one level under the page's heading in the ${scheme} scheme`, async () => {
           expect(uploadStep()?.querySelector('.image-previews')).withContext('the previews stand').not.toBeNull();
           expect(uploadStep()?.querySelector('app-file-dropzone .title')).withContext('the zone\'s title is gone').toBeNull();
@@ -5055,14 +4538,6 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    // Material lets a press on the chip already picked take the pick away,
-    // and the listbox then reports no value at all. The question always has
-    // an answer: the wizard reads the photos by it and the hint under the
-    // chips says which. So the picked chip keeps its fill, its checkmark and
-    // aria-selected, by pointer and by either key, whichever of the two is
-    // picked. With Receipts picked the press used to leave neither chip
-    // selected while the photos were still read as receipts; with Statement
-    // picked it switched the photos to receipts without a word.
     describe('a second press on the receipt-or-statement chip already picked', () => {
       const chips = () => [...(uploadStep()?.querySelectorAll<HTMLElement>('mat-chip-listbox mat-chip-option') ?? [])];
       const action = (chip: HTMLElement) => chip.querySelector<HTMLElement>('.mdc-evolution-chip__action--primary');
@@ -5131,12 +4606,6 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    // The four things the import can do, over the steps. They were chips,
-    // outlined pills with a glyph each: the shape of the step's own
-    // receipt-or-statement chips, which are pressed, where these never were.
-    // And at a 320px phone they stood a row each in en, 168px of them, which
-    // with the header and the stepper put the upload area under the first
-    // screen. Now they are a list of words, which wrap as words do.
     describe('what the import can do, over the steps', () => {
       const FEATURES = [
         'import.featureReceipts',
@@ -5152,8 +4621,6 @@ describe('ImportWizardComponent', () => {
       it('lists them as words, with nothing about them that a chip has', () => {
         expect(host().querySelectorAll('.mat-mdc-chip').length).withContext('no chip on the empty step').toBe(0);
         expect(list()?.tagName).withContext('a list').toBe('UL');
-        // WebKit drops the list role from a list drawn without markers, so
-        // it is given back.
         expect(list()?.getAttribute('role')).withContext('a list to VoiceOver as well').toBe('list');
         expect(items().map(item => words(item)?.textContent?.trim())).withContext('the words, in order').toEqual([...FEATURES]);
         for (const [i, node] of [list(), ...items()].entries()) {
@@ -5171,8 +4638,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // A pin. Mutation: the words painted in --text-disabled, under AA on
-      // the page in every palette.
       it('paints the words in --text-muted at AA on the page, in the four palettes', () => {
         standOnThePage(host());
         expect(items().length).withContext('the four items').toBe(FEATURES.length);
@@ -5185,13 +4650,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // A 320px-wide phone is 568px tall. Above the page stand the app bar
-      // (64px) and the page's own top gutter (16px), and the bottom nav takes
-      // the last 64px, so the wizard's first screen is the 424px under its
-      // top. The page is 288px wide there, inside the shell's 16px gutters.
-      // The upload area has to start on that screen with its frame and the
-      // 40px of padding over its contents in view. With the chips, en's
-      // stood 480px under the wizard's top and ja's 434.
       const FIRST_SCREEN = 568 - 64 - 16 - 64;
       const ZONE_PADDING = 40;
       for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -5222,11 +4680,6 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    // The zone's title and the previews' heading went from h3 to h2 with
-    // nothing redrawn: each keeps the size, weight, line height and margins
-    // it was drawn with as an h3, read off the h3s. A pin. Mutations: the
-    // zone's .title rule written h3.title; the previews' rule left on
-    // .image-previews h3.
     it('draws the zone\'s title and the previews\' heading as they were drawn as h3s', () => {
       const drawn = (heading: Element | null | undefined) => {
         expect(heading).withContext('the heading').toBeTruthy();
@@ -5251,14 +4704,6 @@ describe('ImportWizardComponent', () => {
         .toEqual({ fontSize: '14px', fontWeight: '500', lineHeight: '21px', margin: '0px 0px 12px 0px' });
     });
 
-    // The review step with everything that can stand around its rows: the
-    // cut-off answer and the PDF read in part above them, the duplicate
-    // warning, the date and fill-in hints below them, and Back and Continue.
-    // No axe pass had looked at any of it. Material hides a step that is not
-    // selected, so the step is selected first. The stepper is linear, and CDK
-    // refuses a move past a step that is not yet complete without a word, so
-    // the signals are written and rendered before the move, and the move is
-    // checked.
     describe('the review step\'s body, under the axe sweep', () => {
       /** Each notice and hint, and the paragraphs it holds its words in. */
       const NOTICES_AND_HINTS = [
@@ -5322,10 +4767,6 @@ describe('ImportWizardComponent', () => {
       }
 
       for (const scheme of AUDIT_SCHEMES) {
-        // A pin. Mutations: the move to the step dropped, and the move made
-        // before the first render, which CDK refuses: either way the step
-        // stays hidden and the pass finds nothing on it, which only the
-        // move's check catches; the hints painted rgb(128, 128, 128).
         it(`finds nothing on the step in the ${scheme} scheme`, async () => {
           const step = landReviewStep();
           if (!step) return;
@@ -5338,17 +4779,6 @@ describe('ImportWizardComponent', () => {
           });
         });
 
-        // Each of the step's word-holders has its pass read back to it
-        // (expectEachContrastScored), so the pass can only come from its own
-        // words, and each notice's and hint's are read as painted. A
-        // notice's own pass would not do: its glyph holds the rule by
-        // itself. Each selector must find its words, so no loop can run
-        // empty. A pin. Mutations: .incomplete-notice p given visibility:
-        // hidden; the hints painted rgb(128, 128, 128), which the step's
-        // pass also finds; the cut-off notice's words moved out of their
-        // <p>; the warning's title given visibility: hidden; the page's fill
-        // dropped (standOnThePage), which leaves the header and Back
-        // unscored while the step's pass still finds nothing.
         it(`scores the words of the header, each notice and hint (in --text-secondary at AA), the duplicate warning and Back for contrast in the ${scheme} scheme`, async () => {
           const step = landReviewStep();
           if (!step) return;
@@ -5422,12 +4852,10 @@ describe('ImportWizardComponent', () => {
         realFixture.detectChanges();
       }
 
-      // The wizard sits on the page itself.
       beforeEach(() => {
         standOnThePage(realFixture.nativeElement as HTMLElement);
       });
 
-      // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
       it('paints each kind of failure in its own token, the icon at 3:1 or better on the page, in both themes', () => {
         showStep(STEP.processing);
         const kinds: readonly (readonly [string, string])[] = [
@@ -5454,8 +4882,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The active and finished circles are the primary fill; an upcoming
-      // step's number is text on the muted circle.
       it("reads an upcoming step's number at AA on its circle, in both themes", () => {
         const upcoming = part('.modern-stepper .mat-step-icon-state-number:not(.mat-step-icon-selected) .mat-step-icon-content');
 
@@ -5466,9 +4892,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The muted fill is all but the page itself in light (1.01:1), so a
-      // circle drawn by its fill alone leaves a bare number; 1.3:1 is about
-      // what the fill alone gives in dark, where the circle reads.
       it("draws an upcoming step's circle apart from the page, by its fill or its edge, in both themes", () => {
         const circle = part('.modern-stepper .mat-step-icon-state-number:not(.mat-step-icon-selected)');
 
@@ -5509,8 +4932,6 @@ describe('ImportWizardComponent', () => {
       it('paints each summary card in its token, the icon at 3:1 on its tile and the figure at AA on the card, in both themes', () => {
         landEveryCard();
         showStep(STEP.confirm);
-        // Figure, then icon. The figure is 18px bold below 768px, which is not
-        // large text, so it owes 4.5:1 there.
         const cards: readonly (readonly [string, string, string])[] = [
           ['.transactions-card', '--text-primary', '--color-primary'],
           ['.income-card', '--color-income-text', '--color-income-text'],
@@ -5552,9 +4973,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The green the success family is named for is a fill, 2.1:1 on the
-      // light page, so a finished step reads in its text step. The step
-      // fades between its states, so it is settled before it is read.
       it('paints each finished step in --color-success-text, its label at AA and its glyph at 3:1 on the step, in both themes', () => {
         showStep(STEP.processing);
         mockImportService.isProcessing.set(true);
@@ -5574,8 +4992,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // Mid-way, one step is under way and not yet finished: its label and
-      // glyph are the indigo the active fill was given, on that fill.
       it('paints the step under way in --color-primary-text, its label at AA and its glyph at 3:1 on the step, in both themes', () => {
         showStep(STEP.processing);
         mockImportService.isProcessing.set(true);
@@ -5608,8 +5024,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The amber the warning family is named for is a fill, under 2:1 on the
-      // notice's own 5% tint of it in light.
       it('paints the cut-off notice\'s glyph in --color-warning-text at 3:1 or better on the notice, in both themes', () => {
         showStep(STEP.review);
         realFixture.componentInstance.answerIncomplete.set(true);
@@ -5622,8 +5036,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The caption sits on the photo, and a receipt is white paper: the veil
-      // behind the text has to hold it at AA over white by itself.
       it('holds a thumbnail caption at AA over a white receipt, on a veil of at least 0.6, in both themes', () => {
         realFixture.componentInstance.imagePreviewUrls.set([{ name: 'receipt-0001.png', url: '' }]);
         realFixture.detectChanges();
@@ -5643,9 +5055,6 @@ describe('ImportWizardComponent', () => {
         }
       });
 
-      // The badge rides the filled button, whose label is white on the light
-      // theme's primary and navy on the dark theme's, and the count on it is
-      // 14px text.
       it('tints the count on Continue with the label\'s own colour, the count at AA on it, in both themes', () => {
         const real = realFixture.componentInstance;
         real.extractedTransactions.set([{ ...mockTransactions[0] }, { ...mockTransactions[1] }]);

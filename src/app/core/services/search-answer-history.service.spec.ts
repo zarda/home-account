@@ -18,8 +18,6 @@ import {
   SearchRecord,
 } from '../../models';
 
-// deleteField() runs here outside any injector, in the service under test,
-// where the zone wrapper would print its advisory into the run's output.
 silenceFirebaseWarnings();
 
 describe('SearchAnswerHistoryService', () => {
@@ -323,9 +321,6 @@ describe('SearchAnswerHistoryService', () => {
     });
 
     it('never counts the just-written record against the cap', async () => {
-      // With a live subscription the local write's snapshot lands in the
-      // signal before addDocument resolves; counting it again would prune one
-      // record too many.
       const full = Array.from({ length: MAX_SEARCH_ANSWERS }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i));
       await seed([stored('new-answer-id', 2_000_000, { query: 'a brand new question' }), ...full]);
@@ -345,11 +340,7 @@ describe('SearchAnswerHistoryService', () => {
       );
     });
 
-    // The whole point of pinning: idle questions must not evict the one that
-    // was worth keeping, even when it is the least recently used of the lot.
     it('prunes past a pinned record rather than through it', async () => {
-      // One over the cap once the pinned record stops occupying a slot, so
-      // there is exactly one eviction to place.
       const full = Array.from({ length: MAX_SEARCH_ANSWERS + 1 }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i, { pinned: i === MAX_SEARCH_ANSWERS }));
       await seed(full);
@@ -372,8 +363,6 @@ describe('SearchAnswerHistoryService', () => {
       expect(mockFirestoreService.deleteDocument).not.toHaveBeenCalled();
     });
 
-    // Pinned records do not occupy slots, so a history that is at the cap on
-    // paper but pinned throughout has nothing to prune.
     it('counts only unpinned records against the cap', async () => {
       const full = Array.from({ length: MAX_SEARCH_ANSWERS }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i, { pinned: true }));
@@ -410,8 +399,6 @@ describe('SearchAnswerHistoryService', () => {
       }
     });
 
-    // There are no figures to rewrite, which is the whole difference from
-    // recordAnswer: re-asking only moves the record back up the list.
     it('only refreshes recency when the same filter is asked again', async () => {
       await seed([
         {
@@ -459,9 +446,6 @@ describe('SearchAnswerHistoryService', () => {
   });
 
   describe('records written before the kind existed', () => {
-    // Aggregates are all this collection ever held, so a record with no kind
-    // has to read as one — otherwise every pre-version-2 row renders as a
-    // filter with no figures.
     it('reads as an aggregate', async () => {
       const legacy = stored('old-1', 1_000) as unknown as Record<string, unknown>;
       delete legacy['kind'];
@@ -504,7 +488,6 @@ describe('SearchAnswerHistoryService', () => {
       ]);
     });
 
-    // A refresh replaces figures; it is not a decision about the record.
     it('is not disturbed by a refresh', async () => {
       await service.refreshAnswer('a-1', sumAnswer());
 
@@ -539,7 +522,6 @@ describe('SearchAnswerHistoryService', () => {
       }));
 
       const update = mockFirestoreService.updateDocument.calls.mostRecent().args[1] as Record<string, unknown>;
-      // Keys present but not their live types: the deleteField() sentinel.
       expect('currency' in update).toBeTrue();
       expect(typeof update['currency']).not.toBe('string');
       expect('extremeTransactionId' in update).toBeTrue();
@@ -571,8 +553,6 @@ describe('SearchAnswerHistoryService', () => {
 
   describe('sign-out', () => {
     it('clears the cached answers so they cannot flash for the next account', async () => {
-      // Fresh injector with a signal-backed auth stub: the reset effect
-      // tracks userId() reactively, which a jasmine spy cannot express.
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
       const firestore = jasmine.createSpyObj('FirestoreService', ['subscribeToCollection']);
@@ -621,10 +601,6 @@ describe('SearchAnswerHistoryService', () => {
   });
 
   describe('restore', () => {
-    // What a backup actually hands a restore: JSON.stringify leaves a stored
-    // Timestamp as { seconds, nanoseconds }, and the read that produced the
-    // file injected the document id as a field. The scope's bounds are already
-    // day-key strings in the stored document and must stay that way.
     const fromBackup = (overrides: Record<string, unknown> = {}): SearchRecord => ({
       id: 'a-1',
       userId: 'the-account-the-file-came-from',
@@ -657,17 +633,12 @@ describe('SearchAnswerHistoryService', () => {
     });
 
     it('keeps the scope bounds as day keys', async () => {
-      // answerScopeValid requires yyyy-MM-dd strings; reviving them into
-      // timestamps would smuggle a timezone into a calendar window and be
-      // refused by the rules.
       await service.restore(fromBackup());
 
       expect(written()['scope']).toEqual({ startDate: '2026-08-01', endDate: '2026-08-31' });
     });
 
     it('strips the id the read injected', async () => {
-      // answerCreateValid hasOnly() a field list without `id`, so a write
-      // carrying it is denied outright.
       await service.restore(fromBackup());
 
       expect('id' in written()).toBeFalse();

@@ -137,8 +137,6 @@ describe('InsightChipsComponent', () => {
 
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          // The chip carries `transition: all`, which would hold the other
-          // theme's colours for as long as the spec runs.
           settleAnimations(document);
           expectPainted(label, '--text-muted', `${theme} label`);
           expect(getComputedStyle(button).borderBlockStartColor)
@@ -168,16 +166,10 @@ describe('InsightChipsComponent', () => {
   });
 });
 
-/**
- * The chips through the page-provided service the component really reads, so
- * a language switched while the page is open reaches the rendered chip.
- */
 describe('InsightChipsComponent, through its own chips service', () => {
   let fixture: ComponentFixture<InsightChipsComponent>;
   let translation: TranslationStub;
   let pets: Transaction;
-  // What every key reads through; `switchCatalog` moves to another one the
-  // way a language change does.
   let catalog: string;
 
   function switchCatalog(prefix: string): void {
@@ -239,7 +231,6 @@ describe('InsightChipsComponent, through its own chips service', () => {
     fixture.detectChanges();
   });
 
-  // ADR 0182: the sentence followed a switch and the category inside it did not.
   it('renames the category inside a rendered chip when the catalog switches', () => {
     const label = () =>
       (fixture.nativeElement as HTMLElement).querySelector('.insight-chip span')?.textContent?.trim();

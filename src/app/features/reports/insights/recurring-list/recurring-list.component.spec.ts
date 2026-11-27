@@ -104,9 +104,6 @@ describe('RecurringListComponent', () => {
     fixture.detectChanges();
   });
 
-  // Suppression moved into the detector (ADR 0042), so what is asserted here is
-  // that the list filters nothing: the rows have to be exactly the groups the
-  // summary carries, or they stop agreeing with the figures taken from it.
   describe('rendering the summary it was given', () => {
     it('renders every detected group the summary carries, live or archived', () => {
       const groups = [
@@ -187,14 +184,6 @@ describe('RecurringListComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the whole point
- * of this component — two sections that only exist when their side has rows,
- * and a per-row control set gated three different ways — is unproven by them.
- * The rows themselves render through an `ngTemplateOutlet` with a context
- * object, which is the one construct in this template that can silently
- * render nothing if its context key is renamed.
- */
 describe('RecurringListComponent, through its own template', () => {
   let fixture: ComponentFixture<RecurringListComponent>;
   let dialog: jasmine.SpyObj<MatDialog>;
@@ -279,8 +268,6 @@ describe('RecurringListComponent, through its own template', () => {
     expect(rows().length).toBe(2);
   });
 
-  // The Insights tab sits directly under the Reports page's h1, so the card's
-  // title is an h2 and each side's label an h3 under it.
   it("titles the card one level under the page's own heading, and each side one under the title", () => {
     render([
       groupFor({ key: 'a', source: 'detected', label: 'NETFLIX.COM' }),
@@ -295,9 +282,6 @@ describe('RecurringListComponent, through its own template', () => {
     ]);
   });
 
-  // The title matches the insight cards and the narrative beside it, not
-  // Material's larger, lighter card title, whichever tag carries it: an
-  // element rule stopped matching once the title became an h2.
   it("sets the card's title in the list's own size and weight", () => {
     render([groupFor()]);
 
@@ -378,10 +362,6 @@ describe('RecurringListComponent, through its own template', () => {
     expect(dialog.open).toHaveBeenCalled();
   });
 
-  /**
-   * One convert and one toggle per group, so each names the group it acts
-   * on by the label its row shows.
-   */
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each row's convert and toggle by the group's label in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });

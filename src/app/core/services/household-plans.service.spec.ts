@@ -36,9 +36,6 @@ import {
 } from '../../models';
 import { DateWindow, endOfDay, monthWindow } from '../utils/transaction-date.utils';
 
-// deleteField() runs here outside any injector, in the specs and in the
-// service under test, where the zone wrapper would print its advisory into
-// the run's output.
 silenceFirebaseWarnings();
 
 interface Listener {
@@ -54,7 +51,6 @@ describe('HouseholdPlansService', () => {
   const me: HouseholdMemberIdentity = { uid: ME, displayName: 'Me' };
   const kai: HouseholdMemberIdentity = { uid: KAI, displayName: 'Kai' };
 
-  // Microseconds in it, as the server stamps a generation.
   const GEN = new Timestamp(1_767_605_400, 123_456_000);
   const HOME: LedgerHousehold = { id: 'h1', ownerId: KAI, createdAt: GEN };
   const BUDGETS = 'households/h1/budgets';
@@ -231,7 +227,6 @@ describe('HouseholdPlansService', () => {
     });
     firestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
 
-    // The real conversion, pinned to rates unlike the compiled-in ones.
     currency = TestBed.inject(CurrencyService);
     await currency.ensureRatesLoaded();
     currency.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.8], ['JPY', 150]]));
@@ -246,7 +241,6 @@ describe('HouseholdPlansService', () => {
     spyOn(firestore, 'generateId').and.callFake(() => `new-${++ids}`);
     consoleWarn = quietConsole('warn', [PLANS_PREFIX, LEDGER_PREFIX]);
 
-    // Provided below the root, as the household page provides both.
     injector = createEnvironmentInjector(
       [HouseholdLedgerService, HouseholdPlansService],
       TestBed.inject(EnvironmentInjector)
@@ -272,7 +266,6 @@ describe('HouseholdPlansService', () => {
       expect(listenersAt(GOALS).map(listener => listener.options)).toEqual([byActive]);
       expect(LEDGER_QUERY_SHAPES.activeBudgets.fields).toEqual([['gen', 'ASCENDING'], ['isActive', 'ASCENDING']]);
       expect(LEDGER_QUERY_SHAPES.activeGoals.fields).toEqual([['gen', 'ASCENDING'], ['isActive', 'ASCENDING']]);
-      // No date listener of its own: the budgets fold the ledger's copies.
       expect(dateListeners()).toEqual([]);
       expect(firestore.getCollectionSpy.calls.length).toBe(0);
     });
@@ -314,7 +307,6 @@ describe('HouseholdPlansService', () => {
       expect(firstLinks.subject.observed).toBeFalse();
       expect(openLinkListeners().map(listener => listener.options!.where![1].value)).toEqual([['b', 'c']]);
 
-      // The same goals again: nothing reopened.
       answerGoals([goal('c'), goal('b')]);
       expect(linkListeners().length).toBe(2);
 
@@ -366,7 +358,6 @@ describe('HouseholdPlansService', () => {
         budget('eat-out', { categoryIds: ['food_restaurants'], currency: 'EUR', createdBy: ME })
       ]);
 
-      // September's budget window, which August does not hold, on a listener of its own.
       expect(dateListeners().length).toBe(2);
       expect(period.subject.observed).withContext("the period's listener is kept").toBeTrue();
       expect(latest(dateListeners()).options!.where!.slice(1)).toEqual([
@@ -384,7 +375,6 @@ describe('HouseholdPlansService', () => {
       answer(period, [copy(ME, 'august', { date: on(20, 7), amount: 7 })]);
 
       const [food, eatOut] = plans.budgets();
-      // 5 + 8 / 0.8; the removed member's and the income copies count nothing.
       expect(food).toEqual({
         budget: jasmine.objectContaining({ id: 'food' }),
         spent: 15,
@@ -393,9 +383,7 @@ describe('HouseholdPlansService', () => {
         incomplete: false,
         counting: false
       });
-      // 5 dollars in euros.
       expect([eatOut.budget.id, eatOut.spent, eatOut.atTodaysRate]).toEqual(['eat-out', 4, true]);
-      // The overview still reads August alone.
       expect(ledger.rows().map(row => row.sourceId)).toEqual(['august']);
       expect(plans.loading()).withContext('the goals not heard').toBeTrue();
       answerGoals([]);
@@ -435,7 +423,6 @@ describe('HouseholdPlansService', () => {
       const failure = firebaseError('unavailable');
       latest(dateListeners()).subject.error(failure);
       expect(plans.budgets()[0].incomplete).toBeTrue();
-      // The ledger's listener reads the budgets' window, so the line is the ledger's.
       expect(consoleLines(consoleWarn, LEDGER_PREFIX)).toEqual([["[HouseholdLedger] The budgets' ledger listener stopped:", failure]]);
       expect(consoleLines(consoleWarn, PLANS_PREFIX)).toEqual([]);
     });
@@ -484,7 +471,6 @@ describe('HouseholdPlansService', () => {
     });
 
     it("says a budget that converted a copy is still being counted until today's rates have loaded, and one that converted none is not", () => {
-      // The rate table's placeholder, which converts 1:1.
       currency.rateSource.set(null);
       follow();
       answerBudgets([budget('food'), budget('travel', { categoryIds: ['transport'] })]);
@@ -496,7 +482,6 @@ describe('HouseholdPlansService', () => {
       expect(plans.budgets().map(line => [line.budget.id, line.counting])).toEqual([['food', true], ['travel', false]]);
 
       currency.rateSource.set('live');
-      // 1500 yen as 10 dollars.
       expect(plans.budgets().map(line => [line.budget.id, line.counting, line.spent])).toEqual([['food', false, 10], ['travel', false, 3]]);
     });
   });
@@ -521,7 +506,6 @@ describe('HouseholdPlansService', () => {
       ]);
 
       const [trip] = plans.goals();
-      // 50 dollars as 40 euros + 30, and 110 contributed.
       expect(trip).toEqual({
         goal: jasmine.objectContaining({ id: 'trip' }),
         saved: 180,
@@ -558,7 +542,6 @@ describe('HouseholdPlansService', () => {
       answer(latest(linkListeners()), []);
       expect(plans.goals()[0].counting).toBeFalse();
 
-      // Another goal reads the links afresh, so every goal counts them again.
       answerGoals([goal('trip'), goal('car')]);
       expect(plans.goals().map(line => [line.goal.id, line.counting])).toEqual([['trip', true], ['car', true]]);
 
@@ -583,7 +566,6 @@ describe('HouseholdPlansService', () => {
       expect(plans.goals().map(line => [line.goal.id, line.counting])).toEqual([['trip', true], ['car', false]]);
 
       currency.rateSource.set('fallback');
-      // 1500 yen as 8 euros, and 10 contributed.
       expect(plans.goals().map(line => [line.goal.id, line.counting, line.saved])).toEqual([['trip', false, 18], ['car', false, 10]]);
     });
   });
@@ -653,7 +635,6 @@ describe('HouseholdPlansService', () => {
       await plans.deleteGoal('trip');
 
       expect(commits().map(call => call.method)).toEqual([...Array(9).fill('commitOnline'), 'commitBatch']);
-      // Deleting a contribution already gone does nothing, so the sweep may land whenever it can.
       expect(firestore.commitBatchSpy.calls.map(call => call.args[0])).toEqual([
         [{ op: 'delete', path: `${contributionsOf('trip')}/${held[HOUSEHOLD_CONTRIBUTION_DELETE_CHUNK].id}` }]
       ]);
@@ -796,8 +777,6 @@ describe('HouseholdPlansService', () => {
     it("deletes a goal with its contributions: the goal's delete lands with the first chunk, and the rest follow once it is gone", async () => {
       answerGoals([goal('trip', { createdBy: ME })]);
       const first = Array.from({ length: 14 }, (_, i) => contribution(`c${String(i).padStart(2, '0')}`, i % 2 ? KAI : ME, 1));
-      // Listed again once the goal is gone: what the first commit left, and
-      // one a member added before the goal went.
       const left = [...first.slice(HOUSEHOLD_CONTRIBUTION_DELETE_CHUNK), contribution('late', KAI, 1)];
       const listings = [first, left];
       const commitsBeforeListing: number[] = [];
@@ -816,10 +795,6 @@ describe('HouseholdPlansService', () => {
         left.slice(0, 6).map(each => del(each.id)),
         left.slice(6).map(each => del(each.id))
       ]);
-      // The rules admit the heaviest of these commits: firestore-rules.smoke.spec.ts
-      // deletes a goal with a full chunk of another member's contributions
-      // in one. The chunk's size is the lookup arithmetic in its own doc.
-      // Listed once before anything is deleted, and again once the goal is gone.
       expect(commitsBeforeListing)
         .withContext('listed once before anything is deleted, and again once the goal is gone')
         .toEqual([0, 1]);
@@ -857,7 +832,6 @@ describe('HouseholdPlansService', () => {
         all.slice(6).map(del)
       ]);
 
-      // Nothing is left to remove: back online again, nothing is listed.
       online.set(false);
       TestBed.tick();
       online.set(true);

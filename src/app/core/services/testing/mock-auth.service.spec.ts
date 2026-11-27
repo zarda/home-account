@@ -1,10 +1,5 @@
 import { MockAuthService, createMockUser } from './mock-auth.service';
 
-/**
- * The double's nested preference write, which the layout specs lean on: it
- * must change the signal the way the real service does, or a spec passes on
- * a state no real write produces.
- */
 describe('MockAuthService', () => {
   let mock: MockAuthService;
   const ORDER = ['budgets', 'chart', 'recent', 'upcoming', 'insights'];

@@ -54,8 +54,6 @@ describe('RateStatusComponent', () => {
     localeFormat = jasmine.createSpyObj('LocaleFormatService', ['formatTime']);
     localeFormat.formatTime.and.returnValue(FORMATTED_TIME);
 
-    // Echoes the key back, so an assertion names the string the template
-    // asked for rather than whatever English happens to say today.
     translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => key);
 
@@ -113,10 +111,6 @@ describe('RateStatusComponent', () => {
     }
   }
 
-  // The constants rung has nothing real to date, which is why it gets a line
-  // of its own rather than an empty interpolation. Asserted with a stamp
-  // still on the signal, so what this proves is that the branch never reaches
-  // for one — not merely that none was available.
   it('asks for no stamp or time on the fallback rung', () => {
     render('fallback');
 

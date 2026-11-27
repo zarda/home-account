@@ -81,7 +81,6 @@ describe('overflow guard: the theme toggle', () => {
     const mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences', 'updateUserProfile'], {
       currentUser: signal(mockUser),
       userId: signal('user-1'),
-      // The security panel this page renders builds the real AppLockService.
       profileDegraded: signal(false),
     });
     mockAuthService.updateUserPreferences.and.returnValue(Promise.resolve());
@@ -99,9 +98,6 @@ describe('overflow guard: the theme toggle', () => {
       ],
     });
     mockTranslationService.setLocale.and.returnValue(Promise.resolve());
-    // Real translated strings for the three theme keys — the whole point of
-    // this probe — and the bare key everywhere else, which never competes
-    // for the toggle's width.
     mockTranslationService.t.and.callFake((key: string) => {
       const labels = THEME_LABELS[locale];
       if (key === 'settings.themeLight') return labels.light;
@@ -289,10 +285,6 @@ describe('overflow guard: the theme toggle', () => {
       expect(getComputedStyle(label).fontWeight).toBe('600');
     });
 
-    // Hiding the checkmark's wrapper does not release the inline space
-    // Material reserves for it, so the checked segment used to carry an
-    // empty strip its siblings did not — the font-size group beside it has
-    // zeroed that padding since #450 and this group had not.
     it('gives the checked segment the same inline padding as its siblings', async () => {
       await setUp('en');
       atExtraLarge();
@@ -456,7 +448,6 @@ describe('overflow guard: profile-settings grid tracks (#450)', () => {
         preferences: { baseCurrency: 'USD', theme: 'light', dateFormat: 'MM/DD/YYYY', language: 'en' },
       }),
       userId: signal('user-1'),
-      // The security panel this page renders builds the real AppLockService.
       profileDegraded: signal(false),
     });
     mockAuthService.updateUserPreferences.and.returnValue(Promise.resolve());
@@ -517,12 +508,6 @@ describe('overflow guard: profile-settings grid tracks (#450)', () => {
   });
 
   it('keeps the settings grid single-column at the Karma window', () => {
-    // #450's fix here sits entirely inside a >=768px rule, which this
-    // window never reaches (see check-grid-tracks.mjs, the viewport-
-    // independent gate that actually proves that rule parses). Karma
-    // staying under 768px is what makes the unconditional base rule — one
-    // column — the rule this pins, not the >=768px 2-column override,
-    // which the CSSOM read below pins instead.
     expect(window.innerWidth)
       .withContext('Karma window stays under 768px, so the base single-column rule is what renders here')
       .toBeLessThan(768);

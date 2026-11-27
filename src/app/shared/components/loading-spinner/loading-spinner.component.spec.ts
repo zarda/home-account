@@ -42,8 +42,6 @@ describe('LoadingSpinnerComponent', () => {
     expect(component.strokeWidth).toBe(4);
   });
 
-  // role="progressbar" (Material's own host role) carries no accessible name
-  // of its own; this is the one site that names it for every caller at once.
   it("names the spinner from its own message, so the caller's copy is what a screen reader hears", () => {
     fixture.componentRef.setInput('message', 'settings.testApiKey');
     fixture.detectChanges();

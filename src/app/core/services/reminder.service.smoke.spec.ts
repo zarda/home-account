@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { signal, computed } from '@angular/core';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -46,29 +42,6 @@ import {
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for one reminder sweep against the Firestore
- * emulator.
- *
- * The unit suite hands the sweep a hand-built `RecurringOccurrence[]`, so it
- * can prove which reminders the sweep produces from a list but not that the
- * list is the one a real rule walk produces: `remindDaysBefore` reaches the
- * occurrence through a stored document, the horizon is computed from real
- * `Timestamp`s, and a lead that never arrives on the occurrence looks exactly
- * like a rule with no reminder. Only a real read shows the two halves agree.
- *
- * The same holds for the recap nudge's gate: the unit suite answers its two
- * window reads from rows keyed by the day each window opens on, and only the
- * server-only range read shows a stored expense counted in the week the
- * nudge announces.
- *
- * It lives in `test:smoke:dates` because the recap nudge lands on a local
- * Monday at 09:00, which is a different instant in every zone.
- *
- * Runs only under the emulators:
- *   npm run smoke:dates
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('ReminderService sweep (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -165,8 +138,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     await deleteApp(app).catch(() => undefined);
   });
 
-  // Yearly, so exactly one occurrence of each rule can fall inside the sweep's
-  // 31-day horizon and the reminder each produces is the only thing under test.
   /**
    * A stored yearly rule, so exactly one occurrence falls inside the sweep's
    * 31-day horizon. Read back through the real rule walk, which the unit
@@ -204,9 +175,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
    */
   const seedExpense = (): Promise<void> => {
     const date = recapWindow(nextRecapMoment(new Date())).start;
-    // `amountInBaseCurrency` and `exchangeRate` are what firestore.rules asks
-    // of a create, and the snapshot is the figure the CurrencyService double
-    // folds.
     return setDoc(doc(firestore, `users/${uid}/transactions/${EXPENSE_ID}`), {
       userId: uid,
       type: 'expense',
@@ -245,10 +213,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
             userId: computed(() => currentUser()?.id ?? null)
           }
         },
-        // The recurring walk loads rates and budgets on its way; the reminder
-        // sweep reads only the alert signal, and neither plays a part in which
-        // reminders a rule produces. The recap gate converts each row from its
-        // own snapshot, so its answer is the sum of what was seeded.
         {
           provide: CurrencyService,
           useValue: {
@@ -266,7 +230,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
           }
         },
         { provide: TranslationService, useValue: { t: (key: string) => key } },
-        // Neither is reachable from the one-shot range read the gate makes.
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } }
       ]
@@ -320,19 +283,13 @@ describe('ReminderService sweep (emulator smoke test)', () => {
 
     await service.sweep();
 
-    // The pass that carries them, rather than the number of passes: the
-    // service's own effect may have swept first, and a second pass produces
-    // the same set without scheduling what is already booked.
     const [request] = service.plugin.schedule.calls.mostRecent().args;
     expect(request.notifications.length).toBe(3);
 
-    // Due in three days with a seven-day lead: inside the window, so it is
-    // raised now rather than booked for a day that has already passed.
     const immediate = request.notifications.filter(n => !n.schedule);
     expect(immediate.length).toBe(1);
     expect(immediate[0].body).toBe('reminders.billDueIn');
 
-    // Due in twenty days with a three-day lead: 09:00 on the seventeenth day.
     const reminderDay = addDays(startOfDay(service.at), 17);
     const ahead = request.notifications.find(
       n => n.schedule && n.body === 'reminders.billDueIn'
@@ -348,8 +305,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
   }, 30000);
 
   it('books what is still ahead again, from the stored rules, once the account reads another language', async () => {
-    // The stub names a language here, as the real service does: the words it
-    // answers with carry it, the way a loaded catalog's would.
     const locale = signal('en');
     const version = signal(1);
     const translation = TestBed.inject(TranslationService) as unknown as Record<string, unknown>;
@@ -365,7 +320,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     expect(localStorage.getItem(reminderLanguageStorageKey(uid))).toBe('en');
     const scheduledBefore = service.plugin.schedule.calls.count();
 
-    // The account turns to Japanese: its preference, then the catalog.
     currentUser.set(createMockUser(uid, {
       preferences: { ...DEFAULT_USER_PREFERENCES, enableReminders: true, enableWeeklyRecap: true, language: 'ja' }
     }));
@@ -375,8 +329,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     await service.sweep();
 
     const again = service.plugin.schedule.calls.allArgs().slice(scheduledBefore).flatMap(([request]) => request.notifications);
-    // The bill due in three days was raised when the first sweep ran and has
-    // no moment ahead of it: it is not among them.
     expect(again.map(n => [n.id, n.body]).sort()).toEqual(
       booked.map(n => [n.id, (n.body as string).replace('en:', 'ja:')]).sort()
     );
@@ -459,8 +411,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     expect(request.notifications[0].body).toBe('reminders.recapReady');
     expect(sentKeys()).toEqual([`recap|${dayKey(nextRecapMoment(service.at))}`]);
 
-    // The listener is the point: reaching it would refresh the signal the
-    // pages own from a background path, for a pass that produces no bill.
     expect(recurring.recurringTransactions()).toEqual([]);
   }, 30000);
 
@@ -474,8 +424,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
     expect(nudge?.schedule?.at as Date).toEqual(nextRecapMoment(service.at));
     const nudgeId = nudge?.id ?? -1;
 
-    // A later session: the first one trusts its yes for the rest of the week,
-    // so only a fresh one asks the server again.
     await deleteDoc(doc(firestore, `users/${uid}/transactions/${EXPENSE_ID}`));
     const later = createService({ enableReminders: false, enableWeeklyRecap: true });
     later.plugin.getPending.and.resolveTo({
@@ -486,8 +434,6 @@ describe('ReminderService sweep (emulator smoke test)', () => {
 
     expect(later.plugin.schedule).not.toHaveBeenCalled();
     expect(later.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: nudgeId }] });
-    // The cancel takes the log entry with it, so a week that has news again
-    // is booked again.
     expect(sentKeys()).toEqual([]);
   }, 30000);
 
@@ -532,15 +478,9 @@ describe('ReminderService sweep (emulator smoke test)', () => {
 
     await service.sweep();
 
-    // Due in three days with a seven-day lead: inside the window, so this is
-    // the sweep's only immediate bill; the twenty-day one and the recap nudge
-    // both carry an `at` and have nowhere to be scheduled on the web.
     const dueKey = `bill|${DUE_ID}|${dayKey(addDays(startOfDay(service.at), 3))}|7`;
     expect(sentKeys()).toEqual([dueKey]);
     expect(service.plugin.schedule).not.toHaveBeenCalled();
-    // Not toEqual: the service's own effect may have swept once already, and
-    // deliveredThisSession only stops that pass repeating, not appearing. The
-    // route is the stored rule's own id, which is what the dashboard looks up.
     expect(service.webNotifications).toContain(
       jasmine.objectContaining({ tag: dueKey, route: '/dashboard?bill=smoke-reminder-due' })
     );

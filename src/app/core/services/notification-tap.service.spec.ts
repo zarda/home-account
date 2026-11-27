@@ -154,7 +154,6 @@ describe('NotificationTapService', () => {
       settleFirstNavigation();
       expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/budgets?tab=budgets');
 
-      // Later navigations are the user's own, not a cue to open it again.
       router.events.next(new NavigationEnd(2, '/budgets?tab=budgets', '/budgets?tab=budgets'));
       expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
     });

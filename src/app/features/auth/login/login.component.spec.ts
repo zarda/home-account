@@ -78,13 +78,11 @@ describe('LoginComponent', () => {
 
   it('should display app title', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    // Check for translation key or translated text
     expect(compiled.textContent?.includes('Home Account') || compiled.textContent?.includes('app.title')).toBe(true);
   });
 
   it('should display sign in button', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    // Check for translation key or translated text
     expect(compiled.textContent?.includes('Sign in with Google') || compiled.textContent?.includes('auth.signInWithGoogle')).toBe(true);
   });
 
@@ -153,14 +151,12 @@ describe('LoginComponent', () => {
     });
 
     it('should clear previous error on new sign in attempt', async () => {
-      // First, set an error
       mockAuthService.signInWithGoogle.and.returnValue(
         Promise.reject({ code: 'auth/user-cancelled' })
       );
       await component.signInWithGoogle();
       expect(component.error()).not.toBeNull();
 
-      // Then try again successfully
       mockAuthService.signInWithGoogle.and.returnValue(Promise.resolve());
       await component.signInWithGoogle();
 
@@ -189,15 +185,10 @@ describe('LoginComponent', () => {
 
       const button = fixture.nativeElement.querySelector('button[mat-raised-button]');
       expect(button.disabled).toBe(true);
-      // The visible "Loading..." label beside it already announces the
-      // state, so the spinner itself stays out of the accessibility tree.
       expect(button.querySelector('mat-spinner').getAttribute('aria-hidden')).toBe('true');
 
       tick(100);
       fixture.detectChanges();
-
-      // Button stays disabled because redirect doesn't reset loading in normal flow
-      // Only errors reset the loading state
     }));
 
     it('should display error message when error exists', async () => {
@@ -340,11 +331,6 @@ describe('LoginComponent', () => {
       .toBeTrue();
   }
 
-  /**
-   * /login is a page of its own, outside the shell, and its title is the only
-   * words that say where the reader is. A reader who moves by headings found
-   * none there: the title was a plain mat-card-title.
-   */
   describe('its heading (real template)', () => {
     const host = () => fixture.nativeElement as HTMLElement;
     const title = () => host().querySelector('.mat-mdc-card-title') as HTMLElement | null;
@@ -366,8 +352,6 @@ describe('LoginComponent', () => {
       const h1s = Array.from(host().querySelectorAll('h1'));
 
       expect(h1s.length).withContext('the h1s on the page').toBe(1);
-      // The page asked for the title's key, and its h1 reads the words it was
-      // given for it.
       expect(mockTranslationService.t).toHaveBeenCalledWith('app.title', undefined);
       expect(h1s[0]?.textContent?.trim()).toBe(mockTranslationService.t('app.title'));
       expect(h1s[0]).withContext('the h1 is the card title').toBe(title() as HTMLHeadingElement);

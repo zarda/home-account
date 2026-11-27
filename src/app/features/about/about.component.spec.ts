@@ -66,15 +66,12 @@ describe('AboutComponent', () => {
     const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
     dateFormat.formatDate.and.returnValue('2026-08-15');
     mockOnboarding = jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']);
-    // A browser with nothing to offer by default: no held prompt, not iOS,
-    // not installed.
     mockPwa = {
       canPromptInstall: signal(false),
       isIOS: signal(false),
       isStandalone: signal(false),
       promptInstall: jasmine.createSpy('promptInstall'),
     };
-    // As the service does: an event prompts once, so it is let go.
     mockPwa.promptInstall.and.callFake(async () => mockPwa.canPromptInstall.set(false));
 
     await TestBed.configureTestingModule({
@@ -131,16 +128,6 @@ describe('AboutComponent', () => {
     expect(fixture.componentInstance.showDonateSection()).toBeFalse();
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content), so a block padding a component gives one
-   * becomes height. 12 px above and below the donate button's label would
-   * make it 48 px where Material draws 40. It pads only its inline sides, so
-   * the rule's 4 px applies: a 24 px line plus 8 is 32 px at the default
-   * scale, and 31.2 plus 8 is 39.2 at Extra large, each inside Material's 40.
-   *
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   describe('the donate button', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
@@ -181,11 +168,6 @@ describe('AboutComponent', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  /**
-   * The card is the unconditional replay path (ADR 0072 covers the
-   * first-run gate itself) — no shouldShow check on this button, since a
-   * user reaching for the card is deliberately asking to see it again.
-   */
   describe('welcome replay card', () => {
     it('renders with its translated replay button', () => {
       fixture.detectChanges();
@@ -203,11 +185,6 @@ describe('AboutComponent', () => {
     });
   });
 
-  /**
-   * Three states: the browser's own prompt where it handed one over, the
-   * Home Screen steps on iOS, which has no prompt, and no card at all once
-   * the app is installed or where the browser offers neither (#446).
-   */
   describe('install card', () => {
     const card = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.install-card');
     const installButton = () => card()?.querySelector<HTMLButtonElement>('.install-button') ?? null;
@@ -307,12 +284,6 @@ describe('AboutComponent', () => {
       },
     };
 
-    // Each part's pass is read back to its words (expectEachContrastScored):
-    // one pass over the whole card held color-contrast as soon as any one
-    // node there cleared it, whether or not the rest were measured. That pass
-    // still guards the text outside the listed parts: none of it may be left
-    // undecided. The scheme is forced through the real ThemeService
-    // (withScheme), not just stamped as classes.
     for (const [name, { state, words }] of Object.entries(SHOWN)) {
       for (const scheme of AUDIT_SCHEMES) {
         it(`passes the axe sweep over the ${name} card and scores the words of each part, in the ${scheme} scheme`, async () => {
@@ -384,10 +355,6 @@ describe('AboutComponent', () => {
     expect(item.querySelector('.feedback-item-date')?.textContent).toContain('2026-08-15');
   });
 
-  /**
-   * The rules always permitted an owner delete; the list never offered one
-   * (#306, ADR 0056).
-   */
   describe('deleting an entry', () => {
     const entry: FeedbackEntry = {
       id: 'f1',
@@ -441,8 +408,6 @@ describe('AboutComponent', () => {
       expect(mockFeedback.delete).not.toHaveBeenCalled();
     });
 
-    // The operator was mailed a copy on create and it is not recalled, so
-    // the confirm has to say so rather than read like an unsend.
     it('tells the user the sent mail is not recalled', () => {
       renderWithEntry();
       answerConfirm(false);
@@ -453,11 +418,6 @@ describe('AboutComponent', () => {
       expect(data.message).toBe('about.feedback.deleteMessage');
     });
 
-    /**
-     * One delete per sent entry, so a screen reader moving down the list hears
-     * which entry each one removes: its place in the list and its category,
-     * the two things the row shows before its message.
-     */
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`names each delete by its entry's place and category in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
@@ -509,7 +469,6 @@ describe('AboutComponent', () => {
       return card;
     }
 
-    // 12px semibold copy on the hover fill, so text's 4.5.
     it("paints a sent entry's category in --color-primary-text, at AA on its chip, in both themes", () => {
       mockFeedback.watchOwn.and.returnValue(
         of([
@@ -537,8 +496,6 @@ describe('AboutComponent', () => {
       }
     });
 
-    // The badge's glyph is held to text's 4.5 rather than a graphic's 3:1:
-    // it is the card's one visual mark.
     it('paints the donate badge glyph in --text-inverse, at AA on its accent bubble, in both themes', () => {
       const card = renderDonateCard();
       const bubble = card.querySelector('.donate-icon') as HTMLElement;
@@ -554,10 +511,6 @@ describe('AboutComponent', () => {
       }
     });
 
-    /**
-     * The painted helpers do not see a gradient, so each end of it is laid
-     * under the card in turn as a flat fill, and the copy is measured on both.
-     */
     it('tints the donate card from accent to primary over the card, edged in the accent, its copy at AA at both ends, in both themes', () => {
       const card = renderDonateCard();
       const ends = {

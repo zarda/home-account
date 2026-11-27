@@ -43,7 +43,6 @@ describe('ChartThemeService', () => {
       themeService.setTheme('dark');
       const after = service.palette();
 
-      // New snapshot object per flip — ng2-charts sees an options change.
       expect(after).not.toBe(before);
     });
 
@@ -104,11 +103,6 @@ describe('hexToRgba', () => {
   });
 });
 
-/**
- * The palette on the real ThemeService and AccessibilityService. Both stamp
- * their classes on <html> from an effect, and the palette is a computed over
- * their signals, so a class swapped by hand moves neither and proves nothing.
- */
 describe('ChartThemeService, on the real theme and accessibility services, since a class set on <html> by hand moves none of their signals', () => {
   type PaletteColour = Exclude<keyof ChartPalette, 'fontFamily'>;
 

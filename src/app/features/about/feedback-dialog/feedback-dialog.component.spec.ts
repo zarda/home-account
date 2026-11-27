@@ -63,8 +63,6 @@ describe('FeedbackDialogComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
   });
 
-  // The message is the one thing that must not be lost: a failed send
-  // reports and keeps the dialog open with the text intact.
   it('stays open with the message intact when sending fails', async () => {
     mockFeedback.add.and.rejectWith(new Error('offline'));
     component.message = 'still here';

@@ -1,22 +1,3 @@
-// Overflow smoke test: proves that a transaction whose every field is too
-// long still shows all of it — with the real router, the real stylesheets and
-// the Firebase emulators behind the page's Firestore reads.
-//
-// Unit specs measure a row in isolation. What they cannot see is the page it
-// lives on: the card that clips it, the scroll container that pages it, and
-// the chrome around both. That is what this covers.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
 /**
  * A transaction whose every field is too long, on the real transactions page, with the real router,
  * the real stylesheets and the Firebase emulators behind the page's reads. The unit specs measure a
@@ -58,10 +39,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 
-  // Long enough that nothing about it fits: an unbreakable run in the
-  // description, a category and a location longer than the columns holding
-  // them, the full tag complement, and a nine-figure foreign amount whose
-  // converted line doubles its width.
   const LONG_DESCRIPTION =
     'Weekly grocery run at the farmers market on Ferry Building Embarcadero ' +
     'plus household supplies and https://example.com/receipts/2026-07-03/A1B2C3D4E5F6';
@@ -130,7 +107,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
       isDefault: false
     });
 
-    // The hostile row (shapes mirror TransactionService.addTransaction).
     await addDoc(collection(firestore, `users/${uid}/transactions`), {
       userId: uid,
       type: 'expense',
@@ -148,8 +124,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
       location: { name: 'Ferry Building Marketplace, One Ferry Building, San Francisco' }
     });
 
-    // Enough ordinary rows behind it that the sliding window has something to
-    // page — the paging assertion below is meaningless against a single row.
     for (let i = 0; i < 60; i++) {
       await addDoc(collection(firestore, `users/${uid}/transactions`), {
         userId: uid,
@@ -193,8 +167,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
   it(
     'shows every part of a row whose content is far too long for it',
     async () => {
-      // The mock user's id must match the emulator uid so users/{uid}/… reads
-      // pass the isOwner Firestore rules.
       mockAuth.setMockUser(createMockUser(uid));
       const harness = await RouterTestingHarness.create();
 
@@ -205,12 +177,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
 
-      // Karma's context iframe is 756px wide, just under the 768px breakpoint
-      // that switches this page to the table, so what renders here is the
-      // mobile list. That is not a limitation to work around — it is the view
-      // most users see. The desktop table is measured across 768/1024/1440 by
-      // docs/ui-audit/tools/capture-overflow.mjs. Branching rather than
-      // asserting one shape, so this keeps testing whichever view it gets.
       const list = document.querySelector('app-transaction-list');
       expect(list).withContext('transaction list rendered').not.toBeNull();
 
@@ -225,8 +191,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
           .withContext('table row laid out inside its scroller')
           .toBeTrue();
       } else {
-        // The card clips, so anything outside it is destroyed rather than
-        // merely off-screen. The menu is the only route to Delete.
         const card = document.querySelector('.mobile-list') as Element;
         expect(card).withContext('mobile list card rendered').not.toBeNull();
 
@@ -236,11 +200,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         expect(contains(row, menu)).withContext('menu inside its row').toBeTrue();
         expect(contains(card, menu)).withContext('menu inside the clipping card').toBeTrue();
 
-        /* Inside the row is not the same as at a predictable place in it, and
-           the difference is a shipped bug: the menu used to wrap to a line of
-           its own and sit at the row's left edge, which every containment
-           check above is perfectly happy with. It is now absolutely pinned to
-           the row's top-right corner, out of the reflow entirely. */
         const tile = card.querySelector('app-transaction-row app-category-chip') as Element;
         const rowRect = row.getBoundingClientRect();
         expect(Math.abs(menu.getBoundingClientRect().right - (rowRect.right - 8)))
@@ -250,9 +209,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
           .withContext('menu at the top of the row')
           .toBeLessThanOrEqual(2);
 
-        /* The amount is the head line's only trailing item, flush against the
-           head's content box — the 44px reserve under the pinned menu is head
-           padding, so measuring against the content edge states the rule once. */
         const head = card.querySelector('app-transaction-row .row-head') as HTMLElement;
         const headPad = parseFloat(getComputedStyle(head).paddingRight);
         expect(headPad).withContext('menu projected, corner reserved').toBe(44);
@@ -261,35 +217,23 @@ describe('Transaction overflow (emulator smoke test)', () => {
           .withContext('amount at the content edge, not merely inside the row')
           .toBeLessThanOrEqual(1);
 
-        /* The tile is what the row is read by at a glance, and it belongs on
-           the same line as the text it labels. The surface never wraps, so
-           the tile can no longer be orphaned the way line-collection at the
-           description's max-content width once managed. */
         const body = card.querySelector('app-transaction-row .row-body') as Element;
         expect(Math.abs(tile.getBoundingClientRect().top - body.getBoundingClientRect().top))
           .withContext('category tile shares a line with the text stack')
           .toBeLessThanOrEqual(1);
 
-        /* The list opts into the swipe drawer; the real route must render it.
-           Its geometry and gesture live in the row and directive specs — here
-           it only has to exist and stay clipped while closed. */
         expect(card.querySelector('app-transaction-row .row-swipe-actions'))
           .withContext('swipe drawer rendered on the transactions page')
           .not.toBeNull();
 
-        /* The category strip carries the long category name, the location and
-           the tags, and scrolls rather than stacking them (ADR 0012). */
         const strip = card.querySelector('app-transaction-row .row-category') as HTMLElement;
         expect(getComputedStyle(strip).overflowX)
           .withContext('category strip is reachable by scrolling')
           .toMatch(/auto|scroll/);
 
-        // The row did not push its own card sideways.
         expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
       }
 
-      // Every digit present, in whichever view. A shortened amount is a
-      // different number, and nothing on screen says it was shortened.
       const amount = document.querySelector('.amount, .col-amount app-amount-display');
       expect(amount).withContext('amount rendered').not.toBeNull();
       expect(amount!.textContent).toContain('123,456,789');
@@ -312,12 +256,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
 
-      // transaction-list finds its paging root by walking up for the first
-      // ancestor that scrolls vertically. .table-scroll is a descendant, so it
-      // cannot be adopted — but if anyone later moves overflow-x onto a
-      // wrapper above the list, that wrapper's overflow-y computes to auto and
-      // the window would silently stop loading. A comment cannot prevent that;
-      // this can.
       const list = document.querySelector('app-transaction-list');
       expect(list).withContext('transaction list rendered').not.toBeNull();
 
@@ -361,8 +299,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         userId: uid,
         type: 'expense',
         categoryId: categoryRef.id,
-        // Five months back: outside the page's default this-month window and
-        // older than every filler row below.
         date: Timestamp.fromMillis(now.toMillis() - 150 * 24 * 3600_000),
         createdAt: now,
         updatedAt: now,
@@ -374,9 +310,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         description: 'Shortcut target from five months back'
       });
 
-      // More rows than TransactionWindowService.INITIAL_BATCH (50), all newer
-      // than the target, so its first date-desc page cannot hold it without
-      // the tx param widening the window past its own filters.
       await Promise.all(
         Array.from({ length: 55 }, (_, i) =>
           addDoc(collection(firestore, `users/${uid}/transactions`), {
@@ -414,9 +347,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
         .withContext('edit dialog open on the linked transaction')
         .not.toBeNull();
 
-      // Real-router proof the strip navigation actually landed, not just that
-      // the component called it: a reload of this URL must not replay the
-      // shortcut.
       const url = TestBed.inject(Router).url;
       expect(url.startsWith('/transactions')).withContext(`still on the transactions page (${url})`).toBeTrue();
       expect(url).withContext('tx stripped from the URL once consumed').not.toContain('tx=');
@@ -448,8 +378,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
       const firstPage = document.querySelectorAll('.table-row, app-transaction-row').length;
       expect(firstPage).withContext('window loaded a first page').toBeGreaterThan(0);
 
-      // Cheap insurance that the reflow and appFitText have not disturbed the
-      // IntersectionObserver edges the window pages on.
       const scroller = document.querySelector('.main-container') as HTMLElement | null;
       if (scroller) {
         scroller.scrollTop = scroller.scrollHeight;
@@ -465,8 +393,6 @@ describe('Transaction overflow (emulator smoke test)', () => {
       expect(document.querySelectorAll('.table-row, app-transaction-row').length)
         .toBeGreaterThanOrEqual(firstPage);
 
-      // Teardown order matters: settle the rate load, then the view, then the
-      // app — see app.smoke.spec.ts.
       await TestBed.inject(CurrencyService).ensureRatesLoaded();
       await new Promise(resolve => setTimeout(resolve, 500));
       harness.fixture.destroy();

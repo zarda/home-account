@@ -104,9 +104,6 @@ describe('SpendingChartComponent', () => {
 
   beforeEach(async () => {
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['t']);
-    // Echoes every key but the one a category the catalog lacks is named by,
-    // which reads as the Japanese catalog has it: an English literal in its
-    // place reads as neither.
     mockTranslationService.t.and.callFake((key: string) => (key === 'common.unknownCategory' ? '不明' : key));
 
     mockCurrencyService = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
@@ -299,7 +296,6 @@ describe('SpendingChartComponent', () => {
       setCategoryTotals([]);
       fixture.detectChanges();
 
-      // With template override, verify component state
       expect(component.categoryTotals().length).toBe(0);
     });
 
@@ -316,7 +312,6 @@ describe('SpendingChartComponent', () => {
       setCategories(mockCategories);
       fixture.detectChanges();
 
-      // Verify component has data
       expect(component.topCategories().length).toBeGreaterThan(0);
     });
 
@@ -325,7 +320,6 @@ describe('SpendingChartComponent', () => {
       setCategories(mockCategories);
       fixture.detectChanges();
 
-      // Verify chartData contains expected labels
       const data = component.chartData();
       expect(data.labels).toContain('Food & Drinks');
       expect(data.labels).toContain('Transportation');
@@ -337,7 +331,6 @@ describe('SpendingChartComponent', () => {
       setCategories(mockCategories);
       fixture.detectChanges();
 
-      // Verify percentage calculation
       expect(component.getPercentage(500)).toBe(50);
       expect(component.getPercentage(300)).toBe(30);
       expect(component.getPercentage(200)).toBe(20);
@@ -386,15 +379,12 @@ describe('SpendingChartComponent', () => {
         'dashboard.viewCategoryTransactions',
         { category: 'Food & Drinks' }
       );
-      // The label replaces the row's visible text for screen readers, so the
-      // amount and share have to travel with it or they go unread.
       expect(label).toBe('dashboard.viewCategoryTransactions, $500.00, 50%');
     });
 
     it('names a row whose category the catalog lacks in the reader\'s language in its label', () => {
       component.legendAriaLabel({ categoryId: 'gone', total: 100, count: 1 });
 
-      // The mock ignores params, so the name is read off the call itself.
       expect(mockTranslationService.t).toHaveBeenCalledWith(
         'dashboard.viewCategoryTransactions',
         { category: '不明' }
@@ -408,9 +398,6 @@ describe('SpendingChartComponent', () => {
     });
   });
 
-  // The shared TestBed above blanks the template, so it cannot catch the
-  // legend losing its interactive control. Re-configure to render the REAL
-  // template against a live Chart.js instance.
   describe('legend (real template)', () => {
     let realFixture: ComponentFixture<SpendingChartComponent>;
 
@@ -435,8 +422,6 @@ describe('SpendingChartComponent', () => {
 
     afterEach(() => realFixture.destroy());
 
-    // At 229 px the title wraps, and the action stays on its row: centred on
-    // the title, after it, and inside the header.
     it('projects the card actions into its header, on the title row', () => {
       mockTranslationService.t.and.callFake((key: string) =>
         key === 'dashboard.spendingByCategory' ? 'Spending by Category' : key
@@ -445,9 +430,6 @@ describe('SpendingChartComponent', () => {
       const host = hostFixture.nativeElement as HTMLElement;
       host.style.display = 'block';
       host.style.width = '229px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback; the title inherits this one. The Linux runner's DejaVu
-      // Sans matches Verdana to within a few pixels.
       host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
       document.body.appendChild(host);
       try {
@@ -474,8 +456,6 @@ describe('SpendingChartComponent', () => {
       }
     });
 
-    // The dashboard's h1 heads the page, so a card's title is an h2 and the
-    // empty state under it an h3. Reports reuses the card at the same level.
     it('titles the card one level under the page, and its empty state one under the title', () => {
       const outline = () => headingOutline(realFixture.nativeElement);
       expect(outline()).toEqual(['h2 dashboard.spendingByCategory']);
@@ -502,8 +482,6 @@ describe('SpendingChartComponent', () => {
 
     it('should give each legend button an accessible label carrying the row it replaces', () => {
       const button = realFixture.debugElement.query(By.css('button.legend-item'));
-      // An aria-label overrides the button's inner text for screen readers, so
-      // the amount and share spans are only reachable through the label.
       expect(button.nativeElement.getAttribute('aria-label')).toBe(
         'dashboard.viewCategoryTransactions, $500.00, 50%'
       );
@@ -601,8 +579,6 @@ describe('SpendingChartComponent', () => {
       expect(activated).toEqual(['cat2']);
     });
 
-    // The progress bar is not measured: it is a graphic filled with the
-    // category's own colour, beside the share printed as text.
     describe('colours', () => {
       /**
        * Every colour a legend tile can be filled with: the seeded categories',
@@ -628,7 +604,6 @@ describe('SpendingChartComponent', () => {
           name: `category ${i}`,
           color,
         }));
-        // A total whose category is gone reaches the fallback the way the app does.
         const totals = [
           ...categories.map((category, i) => ({ categoryId: category.id, total: 100 - i, count: 1 })),
           { categoryId: 'gone', total: 1, count: 1 },
@@ -637,7 +612,6 @@ describe('SpendingChartComponent', () => {
 
         const filled: string[] = [];
         let measured = 0;
-        // topCategories() shows six, so the rows are fed six at a time.
         for (let start = 0; start < totals.length; start += 6) {
           const batch = totals.slice(start, start + 6);
           realFixture.componentRef.setInput('categoryTotals', batch);

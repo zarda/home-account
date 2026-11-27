@@ -51,7 +51,6 @@ describe('RowSharingService', () => {
         {
           provide: TranslationService,
           useValue: createTranslationStub({
-            // The one entry the names are joined with, so a list of names reads as one.
             t: (key: string, params?: Record<string, string | number>) =>
               key === 'transactions.share.separator' ? ', ' : params ? `${key}:${JSON.stringify(params)}` : key,
           }),
@@ -174,7 +173,6 @@ describe('RowSharingService', () => {
       afterEach(() => subscription.unsubscribe());
 
       it("reads the next account's households and drops the last one's listener", () => {
-        // Another tab's sign-in moves the session with no signed-out state between.
         currentUser.set(createUser({ id: 'u2' }));
         TestBed.tick();
 
@@ -256,7 +254,6 @@ describe('RowSharingService', () => {
       const outcome = await service.apply('tx1', { share: ['h1'], unshare: ['h2'] }, TARGETS);
 
       expect(notifications.error).toHaveBeenCalledOnceWith('transactions.share.notMember:{"name":"Home"}');
-      // The unshare went through on its own.
       expect(outcome).toEqual({ landed: { share: [], unshare: ['h2'] }, failed: true });
     });
 
@@ -456,7 +453,6 @@ describe('RowSharingService', () => {
 
       const outcome = await service.applyToRows('share', IDS, ['h1', 'h2'], TARGETS);
 
-      // A row counted once, whichever households passed it over.
       expect(notifications.error).toHaveBeenCalledOnceWith('transactions.select.unshareable:{"count":2}');
       expect(notifications.success).not.toHaveBeenCalled();
       expect(outcome).toEqual({ landed: ['h1', 'h2'], failed: false });

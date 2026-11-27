@@ -4,7 +4,6 @@ import { LocaleNumberPipe } from './locale-number.pipe';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { TranslationService } from '../../core/services/translation.service';
 
-/** Same contract as LocaleDatePipe, for grouping and decimal separators. */
 describe('LocaleNumberPipe', () => {
   let pipe: LocaleNumberPipe;
   let locale: ReturnType<typeof signal<string>>;

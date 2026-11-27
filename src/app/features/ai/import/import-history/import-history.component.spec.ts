@@ -63,7 +63,7 @@ describe('ImportHistoryComponent', () => {
   let mockLocaleFormat: jasmine.SpyObj<LocaleFormatService>;
 
   const mockTimestamp = {
-    seconds: 1704067200, // 2024-01-01 00:00:00 UTC
+    seconds: 1704067200,
     nanoseconds: 0,
     toDate: () => new Date(1704067200 * 1000)
   } as Timestamp;
@@ -124,8 +124,6 @@ describe('ImportHistoryComponent', () => {
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
     mockRouter = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
-    // Markers no Intl formatter would produce, so the joined text can only
-    // come from the two calls.
     mockLocaleFormat = jasmine.createSpyObj('LocaleFormatService', ['formatDate', 'formatTime', 'formatFileSize']);
     mockLocaleFormat.formatDate.and.returnValue('DAY-FROM-FORMATTER');
     mockLocaleFormat.formatTime.and.returnValue('TIME-FROM-FORMATTER');
@@ -247,8 +245,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('names each kind after what was actually processed', () => {
-      // fileType is finer than source — receipts and statement screenshots
-      // share source: 'image' and must not share a label.
       expect(component.getFileTypeLabel('receipt_image')).toBe('import.kindReceipt');
       expect(component.getFileTypeLabel('screenshot')).toBe('import.kindStatement');
       expect(component.getFileTypeLabel('bank_pdf')).toBe('import.kindPdf');
@@ -393,7 +389,6 @@ describe('ImportHistoryComponent', () => {
       fixture.detectChanges();
       tick();
 
-      // Just ensure ngOnDestroy doesn't throw
       expect(() => component.ngOnDestroy()).not.toThrow();
     }));
   });
@@ -420,8 +415,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('says a sub-second pass was fast rather than rendering it as 0 s', () => {
-      // A native pass often finishes in a few hundred milliseconds; a floored
-      // "0 s" reads as instant, which is not what happened.
       expect(component.formatDuration(400)).toBe('import.durationUnderOneSecond');
       expect(mockTranslationService.t).not.toHaveBeenCalledWith('import.durationSeconds', jasmine.anything());
     });
@@ -442,9 +435,6 @@ describe('ImportHistoryComponent', () => {
     beforeEach(() => { fixture.detectChanges(); });
 
     it('renders a record written before the per-currency figures in the account\'s base', () => {
-      // One raw sum across whatever the batch carried, so the base currency
-      // is the least wrong symbol for it — and the right one for the
-      // one-currency imports nearly all of these are.
       const legacy = { ...mockHistory[0], totalIncome: 0, totalExpenses: 215 };
 
       expect(component.totalLines(legacy, 'income')).toEqual(['TWD 0']);
@@ -474,10 +464,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('renders a zero on both sides for a record with neither total', () => {
-      // `firestore.rules` requires six keys on an import record, none of
-      // them a total: this shape — no `totalsByCurrency` and neither legacy
-      // field — is what a record from before either scheme, a restore, or a
-      // write from outside the app looks like. No in-app writer produces it.
       const bare = {
         ...mockHistory[0],
         totalIncome: undefined,
@@ -490,13 +476,6 @@ describe('ImportHistoryComponent', () => {
   });
 });
 
-// A sibling suite, not a nested describe: the outer file overrides the
-// template with a bare div (see its beforeEach above) so its own
-// TestBed.createComponent runs before any nested beforeEach could
-// reconfigure the module — mat-menu items only ever exist in the DOM once
-// the trigger is clicked and the CDK overlay attaches them to document.body,
-// so this needs the real, un-stubbed template. Mirrors the technique
-// add-affordance.spec.ts uses for TransactionsComponent.
 describe('ImportHistoryComponent transaction shortcut', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -574,8 +553,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   it('renders each record\'s day and time of day through the locale formatter', () => {
     render([itemWith(undefined)]);
 
-    // 1704067200 is 2024-01-01T00:00:00Z; the stub formats a date as its ISO
-    // day and a time as its UTC hour and minute.
     const subtitle = fixture.nativeElement.querySelector('mat-card-subtitle') as HTMLElement;
     expect(subtitle.textContent?.trim()).toBe('2024-01-01 00:00');
   });
@@ -583,8 +560,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   it('renders each record\'s file size through the locale formatter the upload area reads', () => {
     render([itemWith(undefined)]);
 
-    // The stub writes a size as its byte count and B, which no size the card
-    // worked out for itself would read: 2048 bytes is the formatter's text.
     const chips = Array.from(fixture.nativeElement.querySelectorAll('.chips mat-chip'))
       .map(chip => (chip as HTMLElement).textContent?.trim());
     expect(chips).toContain('2048 B');
@@ -593,7 +568,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   it('shows no shortcut for a record without transaction ids', () => {
     render([itemWith(undefined)]);
 
-    // Delete is always there; nothing else should join it.
     expect(actionButtons().length).toBe(1);
   });
 
@@ -630,9 +604,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   });
 
   it('reads an older record\'s row error by its reason, whatever else it kept on it', () => {
-    // Records written before an error named its row by id still hold a
-    // position and the row's description in Firestore, as the confirm loop
-    // wrote them then; the description is what marks the line as a row's.
     const stored = { row: 2, message: 'INVALID_TRANSACTION_AMOUNT', originalValue: 'Coffee' } as ImportError;
     render([{ ...baseRecord, status: 'partial', errorCount: 1, errors: [stored] }]);
 
@@ -755,8 +726,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   }
 });
 
-// A third sibling suite, for the same reason as the one above: this needs
-// the real template laid out at a phone width, not present-but-unstyled.
 describe('ImportHistoryComponent overflow', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -847,9 +816,6 @@ describe('ImportHistoryComponent overflow', () => {
       .toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
   });
 
-  // The stub answers each label with its key, an unbroken run: the width a
-  // label can take is whatever its tile lets it, and the faces are pinned
-  // because Karma serves none, so the run measures the same on every machine.
   it('keeps every tile of a record with photo counters inside the card at 343px', () => {
     const face = "Verdana, 'DejaVu Sans', sans-serif";
     host.style.fontFamily = face;
@@ -869,7 +835,6 @@ describe('ImportHistoryComponent overflow', () => {
 
     const card = host.querySelector('.history-item') as HTMLElement;
     const tiles = Array.from(host.querySelectorAll('.history-item .stat')) as HTMLElement[];
-    // Transactions, income, expense, duplicates, and the two photo tiles.
     expect(tiles.length).withContext('tiles drawn').toBe(6);
 
     const cardRect = card.getBoundingClientRect();
@@ -892,8 +857,6 @@ describe('ImportHistoryComponent overflow', () => {
   });
 });
 
-// A fourth sibling suite, for the same reason as the two above: every colour
-// here is read where Chrome paints it, on the real template, in both themes.
 describe('ImportHistoryComponent, colours as painted', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -960,13 +923,10 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ImportHistoryComponent);
-    // The list sits on the page itself.
     el().style.backgroundColor = 'var(--surface-background)';
     fixture.detectChanges();
   });
 
-  // Material paints a chip's label from its own token on an inner span, so a
-  // colour set on the chip itself never reaches the text.
   it('paints each status chip from its status tokens, the label at AA on the chip, in both themes', () => {
     for (const theme of THEMES) {
       withTheme(theme, () => {
@@ -987,7 +947,6 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }
   });
 
-  // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
   it('paints each status icon in its status text token at 3:1 or better on the card, in both themes', () => {
     for (const theme of THEMES) {
       withTheme(theme, () => {
@@ -1077,10 +1036,6 @@ describe('ImportHistoryComponent, colours as painted', () => {
   });
 });
 
-// A fifth sibling suite on the real template, with a stub that echoes a
-// key's params: every error line a record stores was written as English or
-// as a code, and what reaches the reader has to come from the catalog (ADR
-// 0036).
 describe('ImportHistoryComponent, error lines in the reader\'s language', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -1152,11 +1107,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('says a failed receipt attempt\'s failure in the reader\'s language, not the English it stored', () => {
-    // The legacy reading of a drain with no provider to reach: one that ran
-    // before the keys were read, or a record written before such a drain was
-    // filed as no_provider. Its class is network, but the classifier gave it
-    // a sentence of its own, and the card reads that one rather than "check
-    // your connection".
     const lines = render([failedAttempt('network', 'Cloud AI is not reachable.')]);
 
     expect(lines).toEqual(['import.errorCloudUnavailable']);
@@ -1164,8 +1114,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a drain filed as no provider by that class and the no-provider sentence (pin)', () => {
-    // Built the way ReceiptAttemptService builds it, from the classifier and
-    // provenanceOf, for a drain that ran online with no key set.
     const { failure, diagnostics, message } = classifyReceiptFailure(
       new ReceiptProcessingError(
         { engine: 'cloud', provider: null, durationMs: 1, errorType: 'network', retryable: true },
@@ -1186,8 +1134,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(failureClass?.textContent?.trim()).toBe('import.failureNoProvider');
     expect(lines).toEqual(['import.errorNoProvider']);
 
-    // No diagnostics were filed, so the card has no engine chip and no
-    // duration chip: only the status, kind and size chips are there.
     const chips = Array.from(fixture.nativeElement.querySelectorAll('.chips mat-chip'))
       .map(chip => (chip as HTMLElement).textContent?.trim() ?? '');
     expect(chips.length).withContext('chips drawn').toBe(3);
@@ -1209,8 +1155,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('falls back to the stored line for a row error with no message, rather than throwing', () => {
-    // A restored backup's elements are written verbatim, and the rules do
-    // not look inside the list.
     const stored = { originalValue: 'Coffee' } as ImportError;
     const lines = render([record({ errors: [stored] })]);
 
@@ -1260,7 +1204,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a whole import refused with any other code as unknown, whatever its prose says', () => {
-    // The prose would place this one as a connection; the code is final.
     const stored = 'Function setDoc() failed: network';
     const lines = render([wholeImportFailure({ message: stored, code: 'invalid-argument' })]);
 
@@ -1277,8 +1220,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a whole-import record written before the code was kept as unknown, not as its English', () => {
-    // The prose of a rules refusal never names its code, so the ladder
-    // cannot place it, and the reader gets the sentence that claims nothing.
     const stored = 'Missing or insufficient permissions.';
     const lines = render([wholeImportFailure({ message: stored })]);
 
@@ -1286,11 +1227,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(cardText()).not.toContain(stored);
   });
 
-  // Every key an error line reads is returned from a function, which
-  // scripts/check-i18n.mjs cannot see, and this suite's stub echoes any key,
-  // so a key missing from the catalog would pass everything else here and
-  // reach the reader as a raw key. The tables are the whole list: a branch
-  // that returns a key from anywhere else has to add it to one of them.
   it('finds every sentence an error line can read in the English catalog', () => {
     const keys = new Set([
       ...Object.values(FAILURE_SENTENCE_KEYS),
@@ -1298,7 +1234,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
       ...Object.values(ROW_FAILURE_KEYS),
       ...Object.values(WHOLE_IMPORT_FAILURE_KEYS),
     ]);
-    // An own sentence parseAIError gave no key would be a gap too.
     const missing = [...keys].filter(key => {
       const value = key === undefined ? undefined : leafValue(en, key);
       return typeof value !== 'string' || value.trim() === '';
@@ -1309,8 +1244,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('still reads a record whose every row was refused by each row\'s reason (pin)', () => {
-    // completeImport stamps this one failed too; what names its rows keeps it
-    // off the whole-import sentence.
     const lines = render([record({
       status: 'failed',
       errorCount: 3,
@@ -1337,9 +1270,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(fixture.nativeElement.querySelector('.failure-class')).toBeNull();
   });
 
-  // failImport writes the status and the error and never the counts, so a
-  // whole import the rules refused after its rows landed holds a
-  // successCount of 0 that nothing counted. The tiles would assert it.
   describe('the figures of a record that was never counted', () => {
     const statsGrid = () => fixture.nativeElement.querySelector('.stats-grid') as HTMLElement | null;
 
@@ -1349,28 +1279,19 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         code: 'permission-denied',
       })]);
 
-      // The error line is the positive proof that the card rendered this
-      // record, so the grid's absence below is not an empty page.
       expect(lines).toEqual(['import.wholeFailedConnection']);
       expect(statsGrid()).withContext('the tiles').toBeNull();
       expect(fixture.nativeElement.querySelector('.stat')).withContext('a tile').toBeNull();
     });
 
     it('shows no figures for a record left pending, whose counts were never written', () => {
-      // A completion refused and the failImport after it refused or never
-      // answered, or a tab closed mid-write: the record keeps the 0 it was
-      // opened with and the pending status, though rows may have landed.
       render([record({ status: 'pending', fileName: 'pending.csv', successCount: 0, errorCount: 0 })]);
 
-      // The card's title is the positive proof that this record rendered, so
-      // the grid's absence below is not an empty page.
       expect(fixture.nativeElement.querySelector('.mat-mdc-card-title')?.textContent?.trim()).toBe('pending.csv');
       expect(statsGrid()).withContext('the tiles').toBeNull();
     });
 
     it('shows its figures for a completed record, even one that carries a bare error line (pin)', () => {
-      // The error line is what a whole-import failure also carries, so only
-      // the status keeps this record's tiles.
       render([record({ status: 'completed', successCount: 10, errorCount: 0, errors: [{ message: 'Import failed' }] })]);
 
       const tiles = Array.from((statsGrid() as HTMLElement).querySelectorAll('.stat'));
@@ -1392,7 +1313,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('shows its figures for a failed record whose errors name a row only by its description (pin)', () => {
-      // Every record the confirm loop wrote before rows were matched by id.
       render([record({ status: 'failed', successCount: 0, errorCount: 1, errors: [{ message: 'network error', originalValue: 'Tea' }] })]);
 
       expect(statsGrid()).withContext('the tiles').not.toBeNull();
@@ -1452,8 +1372,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
   });
 
-  // The counters a completed import writes beside its transactions: each on a
-  // tile named by what it counts, so a figure is never read as another's.
   describe('the counts a record carries', () => {
     /** A completed record whose counts were taken, with nothing else on it. */
     const counted = (overrides: Partial<ImportHistory> = {}): ImportHistory => record({
@@ -1488,15 +1406,11 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('draws no photo tile for a record that kept every photo (pin)', () => {
-      // The second record holds the zeros a hand-written or restored record
-      // can carry: a figure of nothing is no tile either.
       render([
         counted({ fileName: 'whole.csv' }),
         counted({ fileName: 'zeros.csv', receiptsSkipped: 0, receiptsFailed: 0 }),
       ]);
 
-      // The income tile is the positive proof that both grids rendered, so
-      // the absence below is not an empty page.
       expect(fixture.nativeElement.querySelectorAll('.stat.income').length).withContext('grids drawn').toBe(2);
       expect(fixture.nativeElement.querySelector('.stat.photos')).withContext('a photo tile').toBeNull();
       expect(tileLabelled('import.statPhotosSkipped')).withContext('the quota tile').toBeUndefined();
@@ -1530,27 +1444,17 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('draws no type tile for a record none of whose rows was flagged (pin)', () => {
-      // The second record holds the zeros a hand-written or restored record
-      // can carry: a figure of nothing is no tile either.
       render([
         counted({ fileName: 'unflagged.csv' }),
         counted({ fileName: 'zeros.csv', typesFlagged: 0, typesFlipped: 0 }),
       ]);
 
-      // The income tile is the positive proof that both grids rendered, so
-      // the absence below is not an empty page.
       expect(fixture.nativeElement.querySelectorAll('.stat.income').length).withContext('grids drawn').toBe(2);
       expect(fixture.nativeElement.querySelector('.stat.types')).withContext('a type tile').toBeNull();
       expect(tileLabelled('import.statTypeFlagged')).withContext('the flagged tile').toBeUndefined();
       expect(tileLabelled('import.statTypeFlipped')).withContext('the changed tile').toBeUndefined();
     });
 
-    // The gate. A count a completed record can carry and no tile draws is a
-    // figure written and never read (ADR 0145). RecordCount is every optional
-    // number of ImportCompletion, the shape the importer builds and the
-    // service stores, so a count added there fails this file's compile until
-    // EVERY_COUNT lists the label of its tile, and fails the assertion below
-    // until the page draws it.
     /**
      * Every optional number of `ImportCompletion`, the shape the importer
      * builds and the service stores. A count added there fails this file's
@@ -1572,8 +1476,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
 
     it('draws a tile for every optional count a completed record can carry', () => {
       const counts = Object.keys(EVERY_COUNT) as (keyof RecordCount)[];
-      // A distinct figure per count, so a tile bound to another count's field
-      // reads wrong where it would otherwise read the same.
       const figures = Object.fromEntries(counts.map((count, index) => [count, index + 7])) as Record<keyof RecordCount, number>;
       render([counted(figures)]);
 

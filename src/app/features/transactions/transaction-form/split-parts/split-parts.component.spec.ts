@@ -56,8 +56,6 @@ describe('SplitPartsComponent', () => {
   const food = createCategory({ id: 'cat-food', name: 'categoryNames.food', type: 'expense' });
   const home = createCategory({ id: 'cat-home', name: 'categoryNames.home', type: 'expense' });
 
-  // Params are folded into the output, so an assertion on a string also pins
-  // what the key was filled with.
   const t = (key: string, params?: Record<string, string | number>): string =>
     params ? `${key}${JSON.stringify(params)}` : key;
 
@@ -94,8 +92,6 @@ describe('SplitPartsComponent', () => {
       providers: [
         provideNoMotion(),
         { provide: TranslationService, useValue: { t } },
-        // The real service resolves a locale off TranslationService and
-        // fetches rates from its constructor; neither belongs in here.
         { provide: CurrencyService, useValue: { formatCurrency } },
       ],
     }).compileComponents();
@@ -137,16 +133,11 @@ describe('SplitPartsComponent', () => {
 
       addButton().click();
       await fixture.whenStable();
-      // The row renders, then afterNextRender fires — both on the app's own
-      // tick, which detectChanges alone does not run.
       TestBed.tick();
 
       expect(document.activeElement).toBe(rows()[0].querySelector('mat-select'));
     });
 
-    // An option's viewValue is the name the closed field shows, typeahead
-    // matches and the trigger announces. An icon nested in a wrapper lands in
-    // it too, so the field read "restaurantFood" once a part was picked.
     it('lists only the categories it was handed, each by its name alone', () => {
       render();
       addButton().click();
@@ -162,7 +153,6 @@ describe('SplitPartsComponent', () => {
       fixture.detectChanges();
 
       openPanel(0);
-      // Options render into the overlay container, outside the fixture.
       document.querySelectorAll<HTMLElement>('mat-option')[0].click();
       fixture.detectChanges();
       flush();
@@ -173,7 +163,6 @@ describe('SplitPartsComponent', () => {
     }));
 
     it('sizes each option icon at --text-xl, a square of it', fakeAsync(() => {
-      // A pin: `mat-option > mat-icon` keeps the size the icon had inside its old wrapper.
       render();
       addButton().click();
       fixture.detectChanges();
@@ -191,9 +180,6 @@ describe('SplitPartsComponent', () => {
     }));
   });
 
-  // A category's glyph is drawn in the panel on an option at rest, active
-  // and selected, and is corrected for each. Each probe is picked in turn, so
-  // each is seen selected.
   it("draws each category's glyph at AA or better on its option at rest, active and selected, in both themes", () => {
     render();
     const probes = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color]) =>
@@ -230,9 +216,6 @@ describe('SplitPartsComponent', () => {
         .toBe('transactions.splitRemovePart{"position":1}');
     });
 
-    // Every row's button used to read the same sentence, so a screen reader
-    // heard "Remove this part" three times with nothing to tell the rows
-    // apart. The position is 1-based because it is spoken, not indexed.
     it('gives each row\'s remove button a name of its own', () => {
       render();
       host.parts.set([

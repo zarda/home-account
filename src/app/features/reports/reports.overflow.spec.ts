@@ -151,8 +151,6 @@ describe('overflow guard: the reports tab strip', () => {
           ],
         },
       })
-      // A standalone component carries its own schemas; the testing module's
-      // never reach it, and the five tab bodies are unknown elements now.
       .overrideComponent(ReportsComponent, { set: { schemas: [NO_ERRORS_SCHEMA] } })
       .compileComponents();
 
@@ -220,8 +218,6 @@ describe('overflow guard: the reports tab strip', () => {
     expectStripOverflows();
 
     const index = REPORT_TABS.indexOf('forecast');
-    // The rect on its own proves nothing: Material's pagination puts the same
-    // tab in view by translating the list, leaving the scroller at rest.
     expect(container().scrollLeft)
       .withContext("the strip's scroll offset after opening on the fifth tab")
       .toBeGreaterThan(0);

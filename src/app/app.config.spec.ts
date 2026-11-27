@@ -59,34 +59,10 @@ import { PwaService } from './core/services/pwa.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
 import { NotificationTapService } from './core/services/notification-tap.service';
 import { PendingDeleteResume } from './core/services/pending-delete-resume';
-// The hosts the `emulators` build configuration swaps in; imported directly
-// because the unit build compiles the committed, null EMULATOR_HOSTS.
 import { EMULATOR_HOSTS as EMULATOR_BUILD_HOSTS } from '../environments/emulators.on';
-
-// The Firestore cache wiring is asserted through the exported factories
-// (rather than through a live Firestore instance) because instantiating the
-// SDK inside the Karma suite leaves background work that stalls the browser
-// teardown after the run completes.
-//
-// The emulator connects go through the same kind of seam: each factory takes
-// the hosts and the connect call as defaulted parameters, and the fakes stand
-// in for the SDK.
-//
-// Known limitation: the final links — appConfig actually handing
-// `() => appFirestoreFactory()`, `() => appAuthFactory()` and
-// `() => appStorageFactory()` to their providers, and
-// firestorePersistentCacheSettings actually forwarding the tab manager into
-// persistentLocalCache — are single lines that cannot be asserted without
-// booting Firebase or probing private SDK fields, so they stay covered by
-// review only.
 
 describe('firestoreCacheTabManager', () => {
   it('should choose the multi-tab manager so open tabs share one cache', () => {
-    // 'PersistentMultipleTab' is the public discriminant of
-    // PersistentMultipleTabManager; persistentSingleTabManager() (the
-    // default when no tabManager option is passed) reports
-    // 'persistentSingleTab'. Single-tab would make a second open tab fail
-    // with failed-precondition errors instead of sharing the cache.
     expect(firestoreCacheTabManager().kind).toBe('PersistentMultipleTab');
   });
 });
@@ -95,9 +71,6 @@ describe('firestorePersistentCacheSettings', () => {
   it('should configure a persistent (IndexedDB) local cache for offline reads', () => {
     const settings = firestorePersistentCacheSettings();
 
-    // 'persistent' is the documented kind of an IndexedDB-backed cache; the
-    // default in-memory cache reports 'memory'. Persistent storage is what
-    // lets previously loaded documents render while offline.
     expect(settings.localCache?.kind).toBe('persistent');
   });
 
@@ -105,8 +78,6 @@ describe('firestorePersistentCacheSettings', () => {
     const first = firestorePersistentCacheSettings();
     const second = firestorePersistentCacheSettings();
 
-    // initializeFirestore freezes the settings per instance; sharing one
-    // cache object across instances would share its component providers.
     expect(first.localCache).toBeDefined();
     expect(first.localCache).not.toBe(second.localCache);
   });
@@ -123,9 +94,6 @@ describe('appFirestoreFactory', () => {
       () => app,
     );
 
-    // Reverting the provider to a plain getFirestore() would silently drop
-    // the offline cache: the factory must call initializeFirestore with the
-    // app and the settings factory's output.
     expect(result).toBe(firestore);
     expect(initialize).toHaveBeenCalledTimes(1);
     const [calledApp, settings] = initialize.calls.mostRecent().args as [
@@ -161,8 +129,6 @@ describe('appFirestoreFactory', () => {
         connect as unknown as typeof connectFirestoreEmulator,
       );
 
-      // Any read or write before the connect goes to the real project, and
-      // the SDK refuses a connect once the instance has been used.
       expect(result).toBe(firestore);
       expect(connect).toHaveBeenCalledOnceWith(firestore, '127.0.0.1', 8080);
       expect(order).toEqual(['initialize', 'connect']);
@@ -223,13 +189,6 @@ describe('appAuthFactory', () => {
   it('should keep the web session in local storage first, where another tab\'s change arrives at once', () => {
     expect(build(false, null)).toBe(auth);
 
-    // Another tab's sign-in or sign-out reaches this one by a storage event,
-    // the channel Firestore's multi-tab cache reports that change's refusals
-    // on; IndexedDB, getAuth()'s first choice, is polled every 800 ms. Second
-    // in the list, IndexedDB is where the SDK looks for a session to carry
-    // across, so the first load after the switch keeps whoever was signed in
-    // there. The order is the contract: the first available persistence is
-    // the one written.
     expect(initialize).toHaveBeenCalledOnceWith(app, {
       persistence: [browserLocalPersistence, indexedDBLocalPersistence],
       popupRedirectResolver: browserPopupRedirectResolver,
@@ -237,8 +196,6 @@ describe('appAuthFactory', () => {
   });
 
   it('should use local-storage persistence on Capacitor', () => {
-    // IndexedDB under the capacitor:// scheme leaves onAuthStateChanged
-    // hanging, so the native shell must never be handed it.
     expect(build(true, null)).toBe(auth);
     expect(initialize).toHaveBeenCalledOnceWith(app, { persistence: browserLocalPersistence });
   });
@@ -246,8 +203,6 @@ describe('appAuthFactory', () => {
   it('should connect the Auth emulator on http://127.0.0.1:9099 right after creating the instance', () => {
     expect(build(false, EMULATOR_BUILD_HOSTS)).toBe(auth);
 
-    // Before the connect, a restored session would be refreshed against the
-    // real project; after the first use the SDK refuses to connect at all.
     expect(connect).toHaveBeenCalledOnceWith(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     expect(order).toEqual(['initializeAuth', 'connect']);
   });
@@ -324,13 +279,6 @@ describe('appStorageFactory', () => {
   });
 });
 
-// The analytics wiring is asserted through the same kind of exported seams,
-// and for a sharper reason than the Firestore ones: resolving the Analytics
-// token is itself the irreversible step. It injects the gtag script, issues
-// the config command and opens a dynamic-config request, so a test that built
-// a real instance would be doing the exact thing the consent gate exists to
-// prevent.
-
 /**
  * provideAppAnalytics and provideAppRemoteConfig return EnvironmentProviders,
  * whose provider array is only reachable through the internal field. Resolving
@@ -356,11 +304,6 @@ describe('appAnalyticsFactory', () => {
       () => ({ name: 'test-app' }) as unknown as FirebaseApp,
     );
 
-    // Called before an instance exists, setConsent is replayed as
-    // gtag('consent','default',…) ahead of the config command. Called after,
-    // it is only an update and arrives behind the first hit — so swapping
-    // these two lines would send that hit under the default advertising
-    // consent.
     expect(order).toEqual(['consent', 'initialize']);
     expect(consent.calls.mostRecent().args[0]).toEqual(
       jasmine.objectContaining({
@@ -381,8 +324,6 @@ describe('appAnalyticsFactory', () => {
     );
 
     const [, options] = initialize.calls.mostRecent().args as [unknown, AnalyticsSettings];
-    // Reverting to getAnalytics() would drop all three: it takes no options,
-    // and its config command fires a page_view no later call can undo.
     expect(options.config).toEqual(
       jasmine.objectContaining({
         send_page_view: false,
@@ -410,9 +351,6 @@ describe('appAnalyticsFactory', () => {
     );
     const [, second] = initialize.calls.mostRecent().args as [unknown, AnalyticsSettings];
 
-    // The SDK writes its own keys (origin, update, the installation id) into
-    // whatever object it is handed, so passing the shared const by reference
-    // would pollute it for every later call.
     expect((second.config as Record<string, unknown>)['injected']).toBeUndefined();
   });
 });
@@ -424,9 +362,6 @@ describe('provideAppAnalytics', () => {
       TestBed.inject(EnvironmentInjector),
     );
 
-    // A gtag hit from inside the WKWebView lands in the web data stream, not
-    // the iOS app stream. Nothing to inject means nothing can make that
-    // mistake, and the native transport is the only path left.
     expect(injector.get(Analytics, null)).toBeNull();
   });
 
@@ -436,8 +371,6 @@ describe('provideAppAnalytics', () => {
       TestBed.inject(EnvironmentInjector),
     );
 
-    // The committed templates and the CI stubs both land here, so a
-    // placeholder build boots normally and stays silent.
     expect(injector.get(Analytics, null)).toBeNull();
   });
 
@@ -455,9 +388,6 @@ describe('provideAppRemoteConfig', () => {
       TestBed.inject(EnvironmentInjector),
     );
 
-    // Remote Config has no emulator. Once the token resolves, RemoteConfigService
-    // fetches with the emulators build's demo API key from the live endpoints,
-    // which refuse it; with nothing to resolve, it keeps its in-app defaults.
     expect(injector.get(RemoteConfig, null)).toBeNull();
   });
 
@@ -509,9 +439,6 @@ function providedTokens(providers: unknown): unknown[] {
 
 describe('appConfig', () => {
   it('is read through the providers nested inside EnvironmentProviders', () => {
-    // The pin below passes on a walk that sees nothing, so the walk is
-    // pinned first: ErrorHandler is provided at the top level, HttpClient
-    // only inside provideHttpClient()'s EnvironmentProviders.
     const tokens = providedTokens(appConfig.providers);
 
     expect(tokens).toContain(ErrorHandler);
@@ -519,8 +446,6 @@ describe('appConfig', () => {
   });
 
   it('leaves the animations module type unprovided, so Material and the CDK animate with plain CSS', () => {
-    // provideAnimations() answered this token with 'BrowserAnimations' and
-    // pulled the deprecated animations runtime into the initial bundle.
     expect(providedTokens(appConfig.providers)).not.toContain(ANIMATION_MODULE_TYPE);
   });
 
@@ -531,9 +456,6 @@ describe('appConfig', () => {
     expect(tokens).withContext('the labels').toContain(MatDatepickerIntl);
   });
 
-  // Every MatDialog reads its options from the root, and the root keeps the
-  // last provider of a token: a partial object listed after
-  // provideAppDialogs() would leave every dialog with no role again.
   it('hands every dialog one set of options, which carries the dialog role', () => {
     const options = providedRecords(appConfig.providers).filter(record => record.provide === MAT_DIALOG_DEFAULT_OPTIONS);
 
@@ -547,16 +469,10 @@ describe('appConfig', () => {
       .toEqual(own?.useValue);
   });
 
-  // The stepper's words come from the import wizard's own providers: listing
-  // MatStepperIntl here pulls Material's stepper out of the lazy wizard chunk
-  // into the initial bundle (import-wizard.component.spec.ts proves the
-  // wizard brings them).
   it('does not provide MatStepperIntl: the lazy import wizard does', () => {
     expect(providedTokens(appConfig.providers)).not.toContain(MatStepperIntl);
   });
 
-  // Pin: LOCALE_ID still feeds the registered locale data and the default the
-  // adapter is constructed with. Bites when the LOCALE_ID provider is dropped.
   it('keeps the locale id Angular reads at bootstrap (pin)', () => {
     expect(providedTokens(appConfig.providers)).toContain(LOCALE_ID);
   });
@@ -600,8 +516,6 @@ describe('armLedgerSweep', () => {
   it('loads the sweep only from an idle task, never while the app starts', () => {
     const armed = arm();
 
-    // The service's chunk is reached only by the idle task's dynamic import,
-    // so it is never part of the initial bundle's start-up work.
     expect(armed.idle.length).toBe(1);
     expect(armed.load).not.toHaveBeenCalled();
   });
@@ -633,7 +547,6 @@ describe('armLedgerSweep', () => {
     change(() => armed.online.set(true));
     await runIdle(armed);
 
-    // The first sweep of the account is its start-up sweep, not a reconnect.
     expect(armed.sweeper.reconcileAll.calls.allArgs()).toEqual([['start']]);
   });
 
@@ -658,8 +571,6 @@ describe('armLedgerSweep', () => {
 
   it('drops an idle task whose device went offline before it ran', async () => {
     const armed = arm();
-    // Not ticked: the effect never hears the change, so only the idle
-    // task's own check can drop the sweep already queued.
     armed.online.set(false);
     await runIdle(armed);
 
@@ -922,8 +833,6 @@ describe('armNotificationTaps', () => {
   });
 
   it('loads and arms it at once in the iOS app, where the plugin holds a tap that launched the app', async () => {
-    // An idle task attaches the listener seconds after launch, and the held
-    // tap would then navigate over wherever the user had gone meanwhile.
     spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
     const armed = arm();
     for (let i = 0; i < 5; i++) await Promise.resolve();

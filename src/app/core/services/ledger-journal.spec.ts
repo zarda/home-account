@@ -95,8 +95,6 @@ describe('ledger journal', () => {
   });
 
   describe('a mark made while a full pass runs', () => {
-    // A pass reads the number before it reads anything else, and clears
-    // with it: a mark that outnumbers what it read is one it may not have seen.
     it('outlives the pass: a household marked again after the pass began keeps its mark', () => {
       markFullPass(UID, 'h1');
       const seen = fullPassSeq(UID);
@@ -171,7 +169,6 @@ describe('ledger journal', () => {
       stampSweep(uid, 'h1', 'full', 1000);
       stampSweep(uid, 'h2', 'check', 2000);
     }
-    // A household the journal and the index no longer name leaves stamps too.
     stampSweep(UID, 'h3', 'full', 3000);
     localStorage.setItem('unrelated.key', 'kept');
 
@@ -237,7 +234,6 @@ describe('ledger journal', () => {
       expect(() => forgetJournalHousehold(UID, 'h1')).not.toThrow();
       expect(() => clearLedgerDeviceState(UID)).not.toThrow();
 
-      // The afterEach clears storage through the same methods.
       setItem.and.callThrough();
       removeItem.and.callThrough();
     });
@@ -252,7 +248,6 @@ describe('ledger journal', () => {
       }));
       expect(readLedgerJournal(UID)).toEqual({ rows: [{ hid: 'h1', txId: 't1' }], full: { h1: 0 }, seq: 0 });
 
-      // The number is never below a mark's, whatever was stored for it.
       localStorage.setItem(ledgerJournalKey(UID), JSON.stringify({
         rows: [],
         full: { h1: 4, h2: 'soon', h3: -1, h4: 1.5 },

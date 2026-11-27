@@ -7,8 +7,6 @@ describe('looksLikeImageFile', () => {
   });
 
   it('accepts an image by extension when the type is generic', () => {
-    // The shape a share from another iOS app arrives in: real image bytes,
-    // application/octet-stream label.
     const file = new File(['x'], 'photo.jpg', { type: 'application/octet-stream' });
     expect(looksLikeImageFile(file)).toBeTrue();
   });

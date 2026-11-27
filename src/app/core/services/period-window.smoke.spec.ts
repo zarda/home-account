@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -33,32 +29,6 @@ import { Transaction } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the shared period windows against the Firestore
- * emulator.
- *
- * The unit specs compare Dates to Dates, which is exactly the comparison that
- * cannot fail. Firestore compares real Timestamps written by the client and
- * read back through the query engine, and the whole point of #201 is that
- * every consumer of a named period has to select the same rows. Both of those
- * are only observable here.
- *
- * The seed is deliberately millisecond-tight: one row on the first millisecond
- * of a month, one on the last (23:59:59.999) and one a single millisecond
- * later. The old boundaries closed at 23:59:59 flat, so the middle row sat
- * outside the month it belongs to — a real transaction, in the last second of
- * the month, counted against nothing. Every query path below has to return the
- * first two and never the third.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- *
- * Every bound is computed from local date parts, so CI runs this file again
- * under TZ=America/New_York and TZ=Asia/Tokyo (`npm run smoke:dates`) — at
- * offset 0 a local bound and a UTC bound are the same instant, and none of
- * the assertions below can tell them apart.
- */
 describe('period windows (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -70,9 +40,6 @@ describe('period windows (emulator smoke test)', () => {
   let uid: string;
   let service: TransactionService;
 
-  // September 2026 for the boundary rows, February 2026 for the budget anchor
-  // case. Both are in the past relative to any plausible run date, so the
-  // to-date clamp leaves them whole.
   const MONTH = { year: 2026, month: 8 };
   const FIRST_MS = new Date(2026, 8, 1, 0, 0, 0, 0);
   const LAST_MS = new Date(2026, 8, 30, 23, 59, 59, 999);
@@ -96,7 +63,6 @@ describe('period windows (emulator smoke test)', () => {
     row('window-mid-month', new Date(2026, 8, 15, 12)),
     row('window-last-ms', LAST_MS),
     row('window-one-ms-later', ONE_MS_LATER),
-    // The #171 case: a day the old budget arithmetic left in no period at all.
     row('budget-short-month-tail', new Date(2026, 1, 28, 9, 30), 'cat-budgeted')
   ];
 
@@ -126,8 +92,6 @@ describe('period windows (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Seeded with the raw SDK: the TestBed cannot be configured here, because
-    // beforeAll runs before the framework's per-test auto-reset.
     await Promise.all(
       SEEDED.map(({ id, ...data }) =>
         setDoc(doc(firestore, `users/${uid}/transactions/${id}`), { ...data, userId: uid })
@@ -151,7 +115,6 @@ describe('period windows (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // Rates play no part in a range read; a stub keeps the suite hermetic.
         {
           provide: CurrencyService,
           useValue: {
@@ -160,7 +123,6 @@ describe('period windows (emulator smoke test)', () => {
             getExchangeRate: () => 1
           }
         },
-        // Neither is reachable from the read paths under test.
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } }
       ]
@@ -175,10 +137,6 @@ describe('period windows (emulator smoke test)', () => {
   }, 20000);
 
   it('excludes a row one millisecond past the end against a real Timestamp', async () => {
-    // The bound is `<=` on a stored Timestamp, so this is where the 999 ms
-    // widening either holds or does not. A window ending at 23:59:59.000 drops
-    // window-last-ms; one ending at 00:00:00.000 the next day picks up
-    // window-one-ms-later.
     const { end } = monthWindow(MONTH);
     expect(end.getTime() + 1).toBe(ONE_MS_LATER.getTime());
 
@@ -188,16 +146,6 @@ describe('period windows (emulator smoke test)', () => {
   }, 20000);
 
   it('gives every consumer of the same named period the same rows', async () => {
-    // #201's acceptance criterion, and the only place it can actually be
-    // checked: the selector's custom month, the calendar month behind the
-    // insight snapshots, the dashboard's clamped window and the insights
-    // trailing window all have to agree on which transactions are in
-    // September 2026.
-    //
-    // `now` is fixed rather than read from the clock. The to-date clamp is a
-    // function of the clock by definition, and a wall-clock read would make
-    // this assertion mean something different on either side of the seeded
-    // month.
     const now = new Date(2026, 9, 15, 12, 0);
     const selector = periodWindow('custom', now, { type: 'month', ...MONTH });
     const snapshot = monthWindow(MONTH);
@@ -209,9 +157,6 @@ describe('period windows (emulator smoke test)', () => {
         .toEqual(INSIDE_THE_MONTH);
     }
 
-    // The insights window reaches months further back, but has to stop on the
-    // same millisecond — a trailing window that ended a second earlier would
-    // drop window-last-ms from every detector.
     const insights = insightWindow({ option: 'custom', ...selector, label: '' }, now);
     expect(insights.end.getTime()).toBe(snapshot.end.getTime());
     expect(insights.start.getTime()).toBeLessThan(snapshot.start.getTime());
@@ -222,9 +167,6 @@ describe('period windows (emulator smoke test)', () => {
   }, 30000);
 
   it('agrees with the filter query builder on the same bounds', async () => {
-    // The transaction list reaches Firestore through buildTransactionWhere
-    // rather than through a range reader, and it used to coerce the end date
-    // itself. Both paths now widen to the same last millisecond.
     const { start, end } = monthWindow(MONTH);
     const rows = await TestBed.inject(FirestoreService).getCollection<Transaction>(
       `users/${uid}/transactions`,
@@ -238,11 +180,6 @@ describe('period windows (emulator smoke test)', () => {
   }, 20000);
 
   it('regression #171: a budget anchored on the 31st counts the 28th of February', async () => {
-    // The old arithmetic compared today against a raw day 31, rolled the
-    // period back to January and ended it on Feb 27 23:59:59.999 — so an
-    // expense on Feb 28 was queried out of the budget it belonged to and
-    // `spent` came back short. Asserted against the query the recalculation
-    // actually runs.
     const window = budgetPeriodWindow(
       'monthly', new Date(2026, 0, 31), new Date(2026, 1, 28, 12, 0));
 
@@ -259,7 +196,6 @@ describe('period windows (emulator smoke test)', () => {
 
     expect(opening.start.getTime()).toBe(closing.end.getTime() + 1);
 
-    // And the row falls on exactly one side of the seam, per Firestore.
     const before = await firstValueFrom(
       service.getExpensesInRange(closing.start, closing.end, 'cat-budgeted'));
     const after = await firstValueFrom(

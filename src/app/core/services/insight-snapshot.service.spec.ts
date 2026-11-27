@@ -109,9 +109,6 @@ describe('InsightSnapshotService', () => {
     transactionService.getTransactionsInRangeFromServer.and.resolveTo([]);
     transactionService.getTransactionsInRangeOnce.and.resolveTo([]);
 
-    // The signal deliberately stays empty in every test: the writer must read
-    // the collection, because generateClosedMonths runs with no ordering
-    // against whatever fills it.
     recurringService = jasmine.createSpyObj<RecurringService>(
       'RecurringService', ['listAll'], { recurringTransactions: signal([]) });
     recurringService.listAll.and.resolveTo([]);
@@ -186,7 +183,6 @@ describe('InsightSnapshotService', () => {
 
     it('reads through a subscription, never getCollection', async () => {
       await service.watch().toPromise();
-      // getDocs rejects on a cold cache offline; onSnapshot serves the cache.
       expect(firestoreService.subscribeToCollection).toHaveBeenCalled();
       expect(firestoreService.getCollection).not.toHaveBeenCalled();
     });
@@ -344,8 +340,6 @@ describe('InsightSnapshotService', () => {
     });
 
     it('does not rewrite a month the server holds, even when the cached listener lacks it', async () => {
-      // The listener stays empty, as a device that has not opened Reports
-      // recently would see it; the server already has June from elsewhere.
       serveServer([stored('2026-06')]);
       serveHistory([...monthOf(4), ...monthOf(5)]);
 
@@ -358,8 +352,6 @@ describe('InsightSnapshotService', () => {
     });
 
     it('writes a month the server lacks even when the cached listener happens to hold it', async () => {
-      // The server is the answer both ways: a stale cached emission cannot
-      // excuse a month the server does not actually have.
       firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-06')]));
       serveServer([]);
       serveHistory([...monthOf(4), ...monthOf(5)]);
@@ -390,8 +382,6 @@ describe('InsightSnapshotService', () => {
     });
 
     it('defers while offline rather than freezing an under-counted month', async () => {
-      // A partially warm cache would produce a wrong month with nothing to
-      // detect it against, since countDocuments is server-only.
       isOnline.set(false);
       serveHistory(monthOf(5));
 
@@ -497,8 +487,6 @@ describe('InsightSnapshotService', () => {
     });
 
     it('is serialisable as Firestore requires', async () => {
-      // The guard that mocked tests would otherwise miss entirely: undefined,
-      // NaN, a nested array or a stray Date each fail the real write.
       const written = await payload();
       const issues = findSerializationIssues({
         ...written,
@@ -528,8 +516,6 @@ describe('InsightSnapshotService', () => {
     }
 
     it('reads the rules from the collection, not the signal', async () => {
-      // The signal stays empty throughout. If the writer read it, the covering
-      // rule would be invisible and the group would be counted.
       const uncovered = await factsFor([]);
       expect(uncovered.recurring.detectedGroupCount).toBe(1);
 
@@ -542,8 +528,6 @@ describe('InsightSnapshotService', () => {
     });
 
     it('reads the rule collection once per generation run', async () => {
-      // A backfill writes up to SNAPSHOT_BACKFILL_MONTHS documents, and the
-      // rule set cannot change between them.
       serveHistory([...monthOf(3), ...monthOf(4), ...monthOf(5)]);
       await service.generateClosedMonths(now);
 
@@ -611,10 +595,6 @@ describe('InsightSnapshotService', () => {
     });
   });
 
-  // The rules treat a non-merge write over an existing document as an update,
-  // and the update rule demands a strictly higher revision. Passing the file's
-  // revision through meant restoring the same backup twice failed every month
-  // — in the one flow whose contract is that the second run changes nothing.
   describe('restore', () => {
     it('writes the backup verbatim into a month that has none', async () => {
       const outcome = await service.restore(stored('2026-06', { revision: 2 }));
@@ -623,10 +603,7 @@ describe('InsightSnapshotService', () => {
       const [path, written] = firestoreService.setDocument.calls.mostRecent().args;
       expect(path).toBe('users/u1/insightSnapshots/2026-06');
       expect((written as Record<string, unknown>)['revision']).toBe(2);
-      // Stamped from auth, never from the file: a backup can legitimately be
-      // restored into a different account.
       expect((written as Record<string, unknown>)['userId']).toBe('u1');
-      // The id is the document key, not a field the rules will accept.
       expect('id' in (written as Record<string, unknown>)).toBeFalse();
     });
 
@@ -639,8 +616,6 @@ describe('InsightSnapshotService', () => {
       expect(firestoreService.setDocument).not.toHaveBeenCalled();
     });
 
-    // The user regenerated this month after the backup was taken, so the
-    // stored document holds newer detector output than the file does.
     it('yields to a month regenerated past the backup', async () => {
       firestoreService.getDocument.and.resolveTo(stored('2026-06', { revision: 5 }));
 
@@ -665,13 +640,9 @@ describe('InsightSnapshotService', () => {
       const written = firestoreService.setDocument.calls.mostRecent()
         .args[1] as Record<string, unknown>;
       expect(written['revision']).toBe(4);
-      // Same rule regenerate follows: a rewrite records a new revision, not a
-      // new birth.
       expect((written['createdAt'] as Timestamp).toDate().getMonth()).toBe(5);
     });
 
-    // A backup written before the field existed. Revision 0 is unwritable —
-    // snapshotValid requires revision > 0 — so it would fail on create too.
     it('reads a missing revision as the first one rather than an unwritable zero', async () => {
       const old = stored('2026-06');
       delete (old as Partial<InsightSnapshot>).revision;
@@ -734,8 +705,6 @@ describe('InsightSnapshotService', () => {
 
   describe('deleteAll', () => {
     it('enumerates the collection rather than the in-memory signal', async () => {
-      // The signal only holds what a subscription delivered, which is why
-      // deleteAllTransactions is incomplete for large histories.
       firestoreService.getCollection.and.returnValue(
         Promise.resolve([stored('2026-01'), stored('2026-02'), stored('2026-03')]));
 

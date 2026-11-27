@@ -47,17 +47,10 @@ describe('navItemFor', () => {
       .filter((item) => item.shortLabelKey !== undefined)
       .map((item) => [item.route, item.shortLabelKey]);
     expect(short).toEqual([['/dashboard', 'nav.dashboardShort']]);
-    // The item keeps its full name too: the sidebar and the palette read it.
     expect(navItemFor('/dashboard').labelKey).toBe('nav.dashboard');
   });
 });
 
-/**
- * `check-i18n.mjs` counts `t(item.labelKey)` as a dynamic lookup and skips it,
- * so a key misspelled in either list, or a `shortLabelKey` missing from one
- * catalog, reaches the screen as the raw key (`nav.dashboardShort`) and no
- * other gate says so. This walks the lists the surfaces actually read.
- */
 describe('every nav label key resolves in every catalog', () => {
   const CATALOGS: Record<string, unknown> = { en, ja, tc };
 
@@ -75,8 +68,6 @@ describe('every nav label key resolves in every catalog', () => {
   );
 
   it('walks a real list of keys, the short one included', () => {
-    // A guard against the walk going quiet: an empty list would pass every
-    // case below vacuously.
     expect(keys.length).toBeGreaterThan(NAV_ITEMS.length);
     expect(keys).toContain('nav.dashboardShort');
   });
@@ -95,19 +86,6 @@ describe('every nav label key resolves in every catalog', () => {
   }
 });
 
-/**
- * The two lists above are hand-maintained, and `app.routes.ts` is not. A
- * route added without an entry is reachable only by typing its URL — the
- * command palette exists so that nothing is — and an entry whose route was
- * renamed or removed is a destination that navigates nowhere. Neither shows
- * up anywhere else: the router accepts any path, `navItemFor` only throws for
- * a route nobody registered (the opposite direction), and
- * `command-palette.component.spec.ts` counts the entries against the lists
- * rather than against the router.
- *
- * A script would have to parse `app.routes.ts` as text. A spec imports the
- * real config, so it reads what the router actually gets.
- */
 describe('the palette and the router agree', () => {
   /**
    * Routes that exist and deliberately carry no entry. Both are guarded away
@@ -143,8 +121,6 @@ describe('the palette and the router agree', () => {
   const entryRoutes = [...NAV_ITEMS, ...PALETTE_ONLY_ITEMS].map((item) => item.route);
 
   it('reads every renderable route out of the real router config', () => {
-    // A guard against the walk itself going quiet: if `renderableRoutes`
-    // stopped descending, every assertion below would pass vacuously.
     expect(renderableRoutes(routes).length).toBeGreaterThan(NAV_ITEMS.length);
   });
 

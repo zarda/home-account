@@ -58,9 +58,6 @@ describe('FileDropzoneComponent', () => {
     await TestBed.configureTestingModule({
       imports: [FileDropzoneComponent],
       schemas: [NO_ERRORS_SCHEMA],
-      // The component itself reads the catalog now — its two file refusals
-      // are user-facing sentences — so the stub is needed even with the
-      // template blanked.
       providers: [
         { provide: TranslationService, useValue: createTranslationStub() },
         provideNoMotion()
@@ -130,9 +127,6 @@ describe('FileDropzoneComponent', () => {
   });
 
   describe('image preview lifetime', () => {
-    // Two iOS captures are both image.jpg. Each is a row of its own, so each
-    // keeps a preview of its own: the second pick takes nothing from the
-    // first, and the first's blob is still the one its row shows.
     it('gives each of two same-named photos its own preview, and releases neither', () => {
       const first = image('receipt.jpg');
       const second = image('receipt.jpg');
@@ -149,8 +143,6 @@ describe('FileDropzoneComponent', () => {
       expect(revoke).withContext('a blob a row still shows').not.toHaveBeenCalled();
     });
 
-    // PIN: passes before the fix, and has to keep passing after it. Mutation
-    // run and seen failing: the single-mode revoke skipped.
     it('releases what it displaces when only one file is allowed', () => {
       component.multiple = false;
       const first = image('first.jpg');
@@ -164,8 +156,6 @@ describe('FileDropzoneComponent', () => {
       expect(component.selectedFiles().map(f => f.name)).toEqual(['second.jpg']);
     });
 
-    // Single mode lists one photo of a pick, so it mints one preview: a blob
-    // for a photo it leaves off the list would live until the zone goes.
     it('mints a preview only for the photo it keeps when only one file is allowed', () => {
       component.multiple = false;
       const first = image('first.jpg');
@@ -174,7 +164,6 @@ describe('FileDropzoneComponent', () => {
 
       select(first, second);
 
-      // By identity: two empty Files are equal to toEqual.
       expect(mint.calls.count()).withContext('the previews minted').toBe(1);
       expect(mint.calls.argsFor(0)[0]).withContext('the photo previewed').toBe(first);
       expect(component.getFilePreview(second)).withContext('the photo left off the list').toBe('');
@@ -182,9 +171,6 @@ describe('FileDropzoneComponent', () => {
       expect(component.selectedFiles()[0]).withContext('the file listed').toBe(first);
     });
 
-    // The same File taken again gets a new preview, and the blob it had is
-    // released: nothing points at it once its entry is overwritten.
-    // A pin. Mutation: the revokePreview before the preview is set removed.
     it('releases the old preview when the same file is taken again', () => {
       component.multiple = false;
       const photo = image('photo.jpg');
@@ -200,8 +186,6 @@ describe('FileDropzoneComponent', () => {
       expect(component.getFilePreview(photo)).withContext('the new preview').not.toBe(firstPreview);
     });
 
-    // PIN: passes before the fix, and has to keep passing after it. Mutation
-    // run and seen failing: the map left uncleared in ngOnDestroy.
     it('releases every preview when the component is destroyed', () => {
       const a = image('a.jpg');
       select(a, image('b.jpg'));
@@ -215,9 +199,6 @@ describe('FileDropzoneComponent', () => {
     });
   });
 
-  // The wizard drops photos the offline queue has stored from its own
-  // selection, and this list has to drop them too: every change here emits
-  // the whole list, so a photo left on it returns with the next one.
   describe('forget', () => {
     it('takes out exactly the named files, releasing their previews, without emitting', () => {
       const first = image('first.jpg');
@@ -235,8 +216,6 @@ describe('FileDropzoneComponent', () => {
       expect(revoke.calls.allArgs().flat().sort()).toEqual(released.sort());
       expect(component.getFilePreview(first)).withContext('a forgotten preview').toBe('');
       expect(component.getFilePreview(kept)).withContext('a kept preview').toBe(keptPreview);
-      // The host already holds the list it wants; an emit would run its
-      // selection handler again over the one it just wrote.
       expect(emit).not.toHaveBeenCalled();
     });
 
@@ -252,9 +231,6 @@ describe('FileDropzoneComponent', () => {
       expect(emitted.map(names)).toEqual([['next.jpg', 'ledger.csv']]);
     });
 
-    // Two iOS captures are both image.jpg. Each photo owns its own preview,
-    // so the forgotten one's blob is released and the later one keeps its
-    // own, whatever their names.
     it('releases the forgotten photo\'s own preview and keeps a later one\'s of the same name', () => {
       const queued = image('image.jpg');
       const later = image('image.jpg');
@@ -266,7 +242,6 @@ describe('FileDropzoneComponent', () => {
 
       component.forget([queued]);
 
-      // By identity: two empty Files of one name are equal to toEqual.
       expect(component.selectedFiles().length).withContext('the list').toBe(1);
       expect(component.selectedFiles()[0]).withContext('the file kept').toBe(later);
       expect(laterPreview).withContext('the later photo\'s preview').toMatch(/^blob:/);
@@ -275,9 +250,6 @@ describe('FileDropzoneComponent', () => {
     });
   });
 
-  // A file shared into the app reaches the wizard, not this zone, so the
-  // wizard hands it here: it joins the list a pick would have joined, and
-  // a file the share gate refused is named in this zone's own banner.
   describe('adopt', () => {
     it('takes files its host received elsewhere onto the list, previews minted, without emitting', () => {
       select(csv('ledger.csv'));
@@ -290,8 +262,6 @@ describe('FileDropzoneComponent', () => {
       expect(taken[0]).withContext('the file taken').toBe(shared);
       expect(names(component.selectedFiles())).toEqual(['shared.jpg', 'ledger.csv']);
       expect(component.getFilePreview(shared)).toMatch(/^blob:/);
-      // The host is the one asking, and writes its selection from this list
-      // once the call returns; an emit would run its handler a second time.
       expect(emit).not.toHaveBeenCalled();
     });
 
@@ -326,9 +296,6 @@ describe('FileDropzoneComponent', () => {
       ].join('. '));
     });
 
-    // A share can land while the banner still names a file the user picked:
-    // that refusal is still true, so the share's is added to it, not put in
-    // its place.
     it('keeps a refusal the user\'s own pick put in the banner, and adds the share\'s after it', () => {
       select(new File(['hi'], 'notes.txt', { type: 'text/plain' }));
 
@@ -352,7 +319,6 @@ describe('FileDropzoneComponent', () => {
 
       const taken = component.adopt([a, b]);
 
-      // By identity: two empty Files are equal to toEqual.
       expect(taken.length).withContext('the files taken').toBe(1);
       expect(taken[0]).withContext('the file taken').toBe(a);
       expect(component.selectedFiles().length).withContext('the list').toBe(1);
@@ -360,10 +326,6 @@ describe('FileDropzoneComponent', () => {
       expect(revoke).withContext('the displaced file\'s blob').toHaveBeenCalledOnceWith(firstPreview);
     });
 
-    // The host reaches the zone after an await, so the zone can be gone by
-    // the time it is asked; a preview minted then has no destroy left to
-    // release it.
-    // A pin. Mutation: `if (this.destroyRef.destroyed) return [];` removed from adopt.
     it('takes nothing once it is destroyed, so it mints no preview no destroy is left to release', () => {
       fixture.destroy();
       const mint = spyOn(URL, 'createObjectURL');
@@ -431,8 +393,6 @@ describe('FileDropzoneComponent', () => {
     });
 
     it('treats an octet-stream jpg as an image', () => {
-      // A photo shared from another iOS app arrives with a generic MIME
-      // type; the extension is what says it is an image.
       const shared = new File([''], 'photo.jpg', { type: 'application/octet-stream' });
       expect(component.isImageFile(shared)).toBeTrue();
     });
@@ -448,8 +408,6 @@ describe('FileDropzoneComponent', () => {
     });
 
     it('takes a .json with a blank type on its extension', () => {
-      // A backup file dragged from Finder or a Files app share carries no
-      // MIME type at all; the extension has to carry the whole decision.
       spyOn(component.filesSelected, 'emit');
       const file = new File(['{}'], 'backup.json', { type: '' });
 
@@ -465,14 +423,9 @@ describe('FileDropzoneComponent', () => {
       component.onFileSelect({ target: { files: [file], value: 'x' } } as unknown as Event);
 
       expect(component.hasError()).toBeTrue();
-      // The refusal is read from the catalog, keyed and parameterised — the
-      // stub echoes key and params, so this is the whole rendered sentence.
       expect(component.errorMessage()).toBe('import.fileTypeUnsupported:{"name":"notes.txt"}');
     });
 
-    // A pick that adds nothing leaves the list as it was, so the host has
-    // nothing new to hear.
-    // A pin. Mutation: processFiles emitting after take() whatever it took.
     it('emits nothing for a pick it refuses whole', () => {
       const emit = spyOn(component.filesSelected, 'emit');
 
@@ -545,11 +498,6 @@ describe('FileDropzoneComponent', () => {
   });
 });
 
-/**
- * The alert's sentences as the catalogs write them. The zone joins one
- * sentence a file with the reader's own stop, so the separator is each
- * catalog's, and none of the sentences may bring a stop of its own.
- */
 describe('FileDropzoneComponent, the sentences its alert joins', () => {
   const CATALOGS = [['en', en], ['ja', ja], ['tc', tc]] as const;
 
@@ -558,10 +506,6 @@ describe('FileDropzoneComponent, the sentences its alert joins', () => {
       .toEqual(['. ', '。', '。']);
   });
 
-  // A sentence ending in its own stop would be read out with two once the
-  // separator follows it.
-  // A pin. Mutations: 。 added to the end of ja's import.fileEmpty; a key in
-  // KEYS renamed to one no catalog holds, which the first expectation names.
   it('ends none of the four sentences with a stop of its own, in any catalog', () => {
     const KEYS = ['fileTooLarge', 'fileTypeUnsupported', 'fileEmpty', 'shareBackup'];
     const sentences = CATALOGS.flatMap(([code, catalog]) =>
@@ -574,13 +518,6 @@ describe('FileDropzoneComponent, the sentences its alert joins', () => {
   });
 });
 
-/**
- * Every case above overrides the template to `<div></div>`, so none of them
- * touches the zone a user actually drops on: the empty state's one control
- * and what it is described by, the per-file row, the reorder controls
- * that only exist for a multi-image pick, or the error banner. This is the
- * one place the real template renders and its controls are clicked.
- */
 /** The zone inside a link of the page's own, which is no control of the zone's. */
 @Component({
   imports: [FileDropzoneComponent],
@@ -652,17 +589,9 @@ describe('FileDropzoneComponent, through its own template', () => {
   });
 
   afterEach(() => {
-    // The component mints blob URLs for image previews and releases them in
-    // ngOnDestroy; without the destroy every image case leaks one.
     fixture.destroy();
   });
 
-  // A role="button" zone around Browse made Browse, the hint and the file
-  // types a button's presentational children, axe's nested-interactive, and
-  // gave the keyboard two stops that did one thing. The zone is a plain frame
-  // now, as the transaction row's wrapper is: the host answers a pointer
-  // click on it, and Browse is the one control a keyboard or a screen reader
-  // meets, with the hint read as its description.
   it('offers Browse as the empty zone\'s one control, described by the hint', () => {
     fixture.detectChanges();
 
@@ -694,7 +623,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(el().querySelector('.selected-files')).not.toBeNull();
   });
 
-  // Tab met the zone and then Browse, two stops that opened the same picker.
   it('keeps one tab stop on the empty zone, Browse', () => {
     fixture.detectChanges();
     const checker = TestBed.inject(InteractivityChecker);
@@ -742,16 +670,12 @@ describe('FileDropzoneComponent, through its own template', () => {
       picker = spyOn(fileInput(), 'click');
     });
 
-    // The zone's own keydown handler opened the picker, and then Browse's
-    // press opened it again: one Enter, two requests.
     it('opens the picker once for Enter', () => {
       const keydown = pressKey(browse, 'Enter');
       expect(picker).withContext('picker requests').toHaveBeenCalledTimes(1);
       expect(keydown.defaultPrevented).withContext('the key left to Browse').toBeFalse();
     });
 
-    // The zone cancelled Space on its way out and opened the picker itself,
-    // so Browse never pressed: the key was the zone's, not the button's.
     it('opens the picker once for Space, through Browse\'s own press', () => {
       const keydown = pressKey(browse, ' ');
       expect(picker).withContext('picker requests').toHaveBeenCalledTimes(1);
@@ -759,8 +683,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
-  // A pin. Mutation: onZoneClick's guard against a click from inside a
-  // button dropped, so Browse's click reaches the host and asks again.
   it('opens the picker once for a click on Browse', () => {
     fixture.detectChanges();
     const picker = spyOn(fileInput(), 'click');
@@ -772,11 +694,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     }
   });
 
-  // The picker is the input's own click, and that click bubbles: out through
-  // the zone to the host that asked for it, which would ask again. The spy
-  // lets it through here, so the click the input dispatches is real.
-  // Mutation: onZoneClick's guard against a click from inside an input
-  // dropped.
   it('asks the input once a click, though the input\'s own click bubbles back out through the zone', () => {
     fixture.detectChanges();
     const picker = spyOn(fileInput(), 'click').and.callThrough();
@@ -787,9 +704,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(picker).withContext('from the zone, then Browse').toHaveBeenCalledTimes(2);
   });
 
-  // The banner sits beside the zone, inside the frame a file is dropped on:
-  // it is read, not pressed. A pin. Mutation: onZoneClick's guard that the
-  // click came from inside .dropzone dropped.
   it('opens nothing from the refusal banner', () => {
     fixture.detectChanges();
     dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
@@ -803,9 +717,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(picker).not.toHaveBeenCalled();
   });
 
-  // A click from inside a control is that control's own, but only a control
-  // inside the zone: a zone rendered inside a link of the page's own met
-  // that link on every click and opened nothing. Browse still opens it once.
   it('opens the picker from a zone rendered inside a link of the page\'s own', () => {
     const page = TestBed.createComponent(ZoneInsideALink);
     page.detectChanges();
@@ -819,23 +730,11 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(picker).withContext('from the title, then Browse').toHaveBeenCalledTimes(2);
   });
 
-  // The zone is no control, so it is never :focus-visible itself, and the
-  // ring styles.scss draws would go round Browse alone. What a keyboard user
-  // is choosing is the zone, so the ring goes round it while Browse has
-  // keyboard focus, at the 2px outline and 2px offset of every other ring (3px
-  // under high contrast, which styles.scss widens by :focus-visible alone):
-  // the room the wizard leaves round its step, 5px, is cut to that ring.
-  // Browse's own ring is cleared, and so is the focus indicator styles.scss
-  // has every Material button draw inside itself, so one ring shows.
   it('rings the zone while Browse has keyboard focus, 3px under high contrast, and clears Browse\'s own', () => {
     fixture.detectChanges();
     const rules = styleRules()
       .filter(({ media }) => media === null)
       .map(({ rule }) => rule);
-    // The zone itself, its own attribute and then :has( at once: a ring on
-    // anything inside it (.dropzone-content, or a bare :has() nested in
-    // .dropzone without &) goes round that instead. Angular scopes nothing
-    // inside :has(), so Browse in it carries no attribute.
     const zoneRing = rules.filter(rule =>
       /(?:^|[\s,])\.dropzone\[_ngcontent-[^\]]+\]:has\(\.browse-btn(?:\[_ngcontent-[^\]]+\])?:focus-visible\)/
         .test(rule.selectorText));
@@ -844,8 +743,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     const browseRing = rules.filter(rule => /^\.browse-btn\[_ngcontent-[^\]]+\]:focus-visible$/.test(rule.selectorText));
 
     expectOneRule(plain);
-    // A shorthand holding a var() leaves its longhands unread in the CSSOM,
-    // so the ring is read whole.
     expect([plain[0]?.style.outline, plain[0]?.style.outlineOffset])
       .withContext('the zone\'s ring, then its offset')
       .toEqual(['2px solid var(--color-primary)', '2px']);
@@ -869,8 +766,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(text('.file-icon-wrapper mat-icon')).toBe('table_chart');
   });
 
-  // A Japanese reader read "281 Bytes" beside each file, the one English
-  // word on the row. The byte step is the catalog's, its figure the locale's.
   it('writes a small file\'s size in the reader\'s words', () => {
     const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
     const echo = stub.t;
@@ -906,8 +801,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(emitted[emitted.length - 1].map(f => f.name)).toEqual(['two.csv']);
   });
 
-  // Two iOS captures are both image.jpg. Each is a row with a thumbnail of
-  // its own, and removing one leaves the other's where it was.
   it('gives two photos of one name a row and a thumbnail each, and keeps the first one\'s when the second goes', () => {
     const thumbnails = () => all('.file-thumbnail img').map(img => img.getAttribute('src'));
     fixture.detectChanges();
@@ -957,12 +850,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(all('.file-name').map(n => n.textContent?.trim())).toEqual(['second.png', 'first.png']);
   });
 
-  // Two iOS captures are both image.jpg. Each row's buttons name the file
-  // they act on by its place and its name, the way the badge and the
-  // thumbnail tell the rows apart by sight: "Remove", "Move up" and "Move
-  // down" alone gave every row the same three names. A photo's place is its
-  // number among the photos, the badge's; any other file's is its number
-  // among the other files, so two CSVs of one name stay apart too.
   it('names each row\'s remove and move buttons by the file\'s place and name', () => {
     fixture.detectChanges();
     dropFiles([imageFile('image.jpg'), imageFile('image.jpg'), csvFile('rows.csv')]);
@@ -1120,10 +1007,6 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toEqual(['a.png', 'b.png', 'rows.csv']);
     });
 
-    // Only a photo's row is a drag item, so CDK counts the photos alone: a
-    // drop reports where the dragged photo started and where it landed among
-    // the photos. The zone moves it there among the photos and writes them
-    // back into the photos' own rows; every other file keeps its row.
     it('a drop reorders photos among themselves', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
@@ -1150,9 +1033,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['b.png', 'a.png', 'rows.csv']);
     });
 
-    // A photo held over the CSV's row passes no other photo, so CDK reports
-    // the same place twice (the real drag below shows it does), and the list
-    // stays as it was.
     it('a drop on the CSV\'s row leaves the list as it was', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
@@ -1166,8 +1046,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits').toEqual(['a.png', 'b.png', 'rows.csv']);
     });
 
-    // A disabled cdkDrag is still one of the list's items, and CDK slides
-    // every item a drag passes: the CSV's row is no drag item at all.
     it('offers no drag on a non-photo row', () => {
       const drags = () => fixture.debugElement.queryAll(By.directive(CdkDrag));
       const dragged = () =>
@@ -1278,8 +1156,6 @@ describe('FileDropzoneComponent, through its own template', () => {
 
     it('moves nothing for a photo dropped on the CSV\'s row', async () => {
       const drop = spyOn(component, 'onFileDrop').and.callThrough();
-      // The preview, which follows the pointer, is no listed row; the slot is
-      // one, and a slot that is offset shows a sort.
       const offset = () =>
         all('.file-list > .file-item:not(.cdk-drag-preview)')
           .filter(row => row.style.transform !== '')
@@ -1300,9 +1176,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(landed?.currentIndex).withContext('where b landed, against where it started').toBe(landed?.previousIndex);
     });
 
-    // The drag helper drags as a mouse does, so it refuses a handle a pointer
-    // could not press, and a drag that never started, rather than reading
-    // either as a drag.
     it('refuses to drag by a handle the pointer cannot press', async () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png')]);
@@ -1338,10 +1211,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // A pin. Mutation: otherNumber counting every file listed, so the second
-    // CSV, behind the photo, is numbered 3. The CSVs are numbered among the
-    // files that are not photos, so two of one name stay apart, and the photo
-    // among the photos.
     it('names two CSVs of one name apart, and the photo among the photos', () => {
       fixture.detectChanges();
       dropFiles([csvFile('rows.csv'), imageFile('image.jpg'), csvFile('rows.csv')]);
@@ -1378,11 +1247,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     }
   });
 
-  // An arrow is disabled once its photo reaches that end of the list, and a
-  // disabled button cannot hold focus: a keyboard user who moved a photo to
-  // either end was left on the page itself, and with two photos every move
-  // ends at an end. Focus stays with the moved photo: on the arrow pressed
-  // while the photo can still go that way, on its other arrow once it cannot.
   describe('focus after a photo moves', () => {
     it('hands focus to Move up when Enter moves a photo to the last place', () => {
       fixture.detectChanges();
@@ -1412,7 +1276,6 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe('import.movePhotoDownLabel:{"position":1,"name":"second.png"}');
     });
 
-    // A pin. Mutation: the moved photo's other arrow asked for before the one pressed.
     it('keeps focus on Move down while the photo can still go down', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
@@ -1427,9 +1290,6 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe('import.movePhotoDownLabel:{"position":2,"name":"a.png"}');
     });
 
-    // @for swaps two neighbouring rows by taking the lower one out of the
-    // page and putting it back above the other, and a button taken out of
-    // the page loses focus: a photo moved up lost it with its arrow enabled.
     it('keeps focus on Move up while the photo can still go up', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
@@ -1458,9 +1318,6 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe('import.movePhotoDownLabel:{"position":1,"name":"b.png"}');
     });
 
-    // A held Enter's repeats reach the arrow focus landed on, and a photo at
-    // an end hands focus to its other arrow: each repeat sent it back the
-    // way it came, to one end and back for as long as the key was held.
     it('moves a photo one place for an Enter held down on its arrow', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
@@ -1621,8 +1478,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(document.activeElement).withContext('focus, on Browse, as the remove that held it went').toBe(browse);
     });
 
-    // A held Enter's repeats reach the remove focus landed on: each removed
-    // the next file, down to Browse, and the next repeat opened the picker.
     it('removes one file for an Enter held down on a remove', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
@@ -1642,8 +1497,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(document.activeElement).withContext('focus, on b\'s remove').toBe(removeOf(0));
     });
 
-    // A pin. Mutation: the held key's guard never lets go, so it cancels a
-    // fresh Enter as it does a repeat.
     it('removes the next file on a fresh Enter once the held one is let go (pin)', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
@@ -1776,14 +1629,9 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(el().querySelector('.dropzone')?.classList).toContain('error');
   });
 
-  // The banner is the only thing that says a file was refused. It is inserted
-  // by `@if`, so as an alert its arrival is spoken; without the role a
-  // screen-reader user dropped a file and heard nothing at all.
   it('announces an oversized file it refuses', () => {
     fixture.detectChanges();
     const big = new File(['x'], 'big-statement.csv', { type: 'text/csv' });
-    // A DataTransfer copies the file and drops an overridden size, so this
-    // one goes in through the input's handler rather than a drop.
     Object.defineProperty(big, 'size', { value: component.maxFileSize + 1 });
     component.onFileSelect({ target: { files: [big], value: 'x' } } as unknown as Event);
     fixture.detectChanges();
@@ -1793,14 +1641,9 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(banner.textContent).toContain('import.fileTooLarge:{"name":"big-statement.csv","limit":"10 MB"}');
     expect(banner.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
 
-    // A refusal leaves nothing picked, the state the zone was a role="button"
-    // in, and a button's children are presentational: an alert inside one is
-    // each engine's to keep or prune. No role="button" stands anywhere now.
     expect(el().querySelector('[role="button"]')).withContext('a role="button" in the zone').toBeNull();
   });
 
-  // Beside the zone, the banner still sits inside the frame that takes the
-  // drop, so a file dropped on it is read rather than opened by the browser.
   it('takes a file dropped on the refusal banner', () => {
     fixture.detectChanges();
     dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
@@ -1824,9 +1667,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(banner.textContent).toContain('import.fileTypeUnsupported:{"name":"notes.txt"}');
     expect(banner.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
 
-    // processFiles clears and sets the error in one handler, so a second
-    // refusal never unmounts the banner: its new text lands in the same
-    // alert, and a change to an alert's text is spoken too.
     dropFiles([new File(['x'], 'tool.exe', { type: 'application/octet-stream' })]);
     expect(el().querySelector('.error-banner'))
       .withContext('the same alert: one handler clears and sets the refusals, so the banner stays, and a change to an alert\'s text is spoken too')
@@ -1834,9 +1674,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(banner.textContent).toContain('import.fileTypeUnsupported:{"name":"tool.exe"}');
   });
 
-  // ja and tc end a sentence with 。 and put no space after it, and the alert
-  // joined every language's sentences with the Latin ". ". The separator is
-  // the catalog's.
   it('joins the files it refuses with the reader\'s own stop', () => {
     const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
     const echo = stub.t;
@@ -1853,11 +1690,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     );
   });
 
-  // Below the zone, the banner sat just under the fold of a 768px window,
-  // where the zone fills the first screen: a sighted user who dropped the
-  // file saw nothing change. The scroll waits for the render that inserts
-  // or rewrites the banner, so it runs on the tick, and it moves the page
-  // only: an alert is announced where it is, never focused.
   it('brings a refused file\'s message into view, and again when the next refusal rewrites it', () => {
     const scroll = spyOn(Element.prototype, 'scrollIntoView');
     fixture.detectChanges();
@@ -1905,8 +1737,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(el().querySelector('.dropzone')?.getAttribute('role')).toBeNull();
   });
 
-  // A share the gate refused is said where a refused pick is said: the
-  // same alert, scrolled into view the same way.
   it('announces a share the gate refused in the same alert, brought into view', () => {
     const scroll = spyOn(Element.prototype, 'scrollIntoView');
     fixture.detectChanges();
@@ -1923,9 +1753,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(scroll.calls.mostRecent()?.object).withContext('the element scrolled').toBe(banner as HTMLElement);
   });
 
-  // The zone keeps what it refused and why, and writes the sentences as it
-  // renders: a reader who switches language with a refusal standing reads it
-  // in the new one, as every other line on the page is.
   it('rewrites a standing refusal in the language the reader switches to', () => {
     const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
     stub.t = (key, params) => `${stub.currentLocale()}|${key}${params ? `:${JSON.stringify(params)}` : ''}`;
@@ -1941,9 +1768,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       .toBe('ja|import.fileTypeUnsupported:{"name":"notes.txt"}');
   });
 
-  // A switch rewrites the words, not what was refused: the page stays where
-  // the reader has it.
-  // A pin. Mutation: the scroll effect reading errorMessage() in place of the refusals.
   it('brings nothing into view when the language changes under a standing refusal', () => {
     const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
     stub.t = (key, params) => `${stub.currentLocale()}|${key}${params ? `:${JSON.stringify(params)}` : ''}`;
@@ -1960,10 +1784,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(scroll).not.toHaveBeenCalled();
   });
 
-  // Dropping the same file again is a second refusal, though its sentence is
-  // the first one's word for word: the banner is brought into view again,
-  // and stays the same alert.
-  // A pin. Mutation: take() no longer clearing the refusals before a fresh pick's.
   it('brings the banner into view again when the same file is refused a second time', () => {
     const scroll = spyOn(Element.prototype, 'scrollIntoView');
     fixture.detectChanges();
@@ -1994,10 +1814,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(zone.classList).not.toContain('dragover');
   });
 
-  // A pointer still opens the picker from anywhere on the empty zone. Once
-  // files are picked, the list of rows must not re-open it on every stray
-  // click; adding more is Add more's. A pin. Mutations: onZoneClick's guard
-  // that nothing is picked dropped; the host's click binding removed.
   it('opens the picker once for a click anywhere on the empty zone, and not from the file list', () => {
     fixture.detectChanges();
     const picker = spyOn(fileInput(), 'click');
@@ -2016,10 +1832,6 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(picker.calls.count()).withContext('none from the file list').toBe(empty.length);
   });
 
-  // Add more's click bubbles out through the zone to the host, as Browse's
-  // does, and the input's own click after it. A pin. Mutation: onZoneClick's
-  // guard that nothing is picked and its guard against a click from inside a
-  // button both dropped.
   it('opens the picker once for a click on Add more', () => {
     fixture.detectChanges();
     dropFiles([csvFile()]);
@@ -2045,16 +1857,9 @@ describe('FileDropzoneComponent, through its own template', () => {
     fixture.detectChanges();
 
     expect(text('.file-name')).toBe('picked.csv');
-    // The handler clears the input so the same file can be picked twice.
     expect(input.value).toBe('');
   });
 
-  /**
-   * What the pointer is told over the zone, read from the CSSOM: Karma can
-   * neither hover nor press. The list's dragging class is the one CDK's drop
-   * list binds while a photo is held, set here by hand; the real drags below
-   * show CDK sets it.
-   */
   describe('the pointer over the upload area', () => {
     /**
      * The list as it is while a photo is held: the dragging class CDK's drop
@@ -2090,9 +1895,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       return [...found];
     }
 
-    // Mutations: the zone's own cursor kept on a zone that holds files; the
-    // handle's :active rule dropped; the dragging rule written for the list
-    // alone, so the rows' own default and the buttons' pointer show through.
     it('shows grab on a handle, grabbing once it is pressed and across the list while a photo is held, and no pointer on a zone that holds files', () => {
       fixture.detectChanges();
       const zone = () => el().querySelector('.dropzone') as HTMLElement;
@@ -2120,14 +1922,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       });
     });
 
-    // A row that cannot move does not answer the pointer as if it could: a
-    // CSV, and a photo with no other photo to change places with. Nothing
-    // lifts while a photo is held either: a row CDK slides aside passes under
-    // the held pointer and would flash the lift mid-glide; the slot itself
-    // takes no pointer (CDK sets pointer-events: none on it). Mutations: the
-    // lift keyed on .file-item alone (the CSV lifts); the
-    // :not(.cdk-drop-list-dragging) clause dropped (a photo lifts while one
-    // is held).
     it('lifts a row under the pointer only when it can move, and none while a photo is held', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), csvFile(), imageFile('second.png')]);
@@ -2282,9 +2076,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // Tab reaches a row's buttons in their template order, the arrows and
-    // then remove, so on screen they read in that order too: no button
-    // stands before, or on a line above, the one Tab reaches before it.
     it('lays a multi-image row\'s buttons out in the order Tab reaches them', () => {
       narrow(303);
       fixture.detectChanges();
@@ -2307,8 +2098,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // A pin. Mutation: the grid rule written outside the @container, so a
-    // wide list takes it too.
     it('keeps a multi-image row on one line where the list has room', () => {
       narrow(600);
       fixture.detectChanges();
@@ -2322,7 +2111,6 @@ describe('FileDropzoneComponent, through its own template', () => {
         .withContext('the arrows beside the name').toBeTrue();
     });
 
-    // A pin. Mutation: the rule keyed on .file-item rather than .file-item.reorderable.
     it('leaves a lone photo\'s row on one line at a phone\'s width', () => {
       narrow(303);
       fixture.detectChanges();
@@ -2391,15 +2179,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       });
     }
 
-    // The lifted row is drawn inside the list, where the list's query
-    // reaches it, so a phone's two-line row is lifted as it lay rather than
-    // squeezed onto one line at the page's end. It has no transition on its
-    // transform, so it keeps up with the pointer, and it moves up and down
-    // only: a sideways move leaves it where it is. The list, which CDK marks
-    // as dragging, says grabbing. Mutations: the row's
-    // `transition: all` back (the preview trails the pointer by 200ms);
-    // the preview container attribute dropped (the preview is a one-line
-    // flex row at the end of the page); the axis attribute dropped.
     it('lifts a dragged photo in its own two-line row, on the pointer and on the up-and-down axis', async () => {
       narrow(303);
       fixture.detectChanges();
@@ -2441,16 +2220,11 @@ describe('FileDropzoneComponent, through its own template', () => {
         }
         expect(getComputedStyle(list).cursor).withContext('the list, while the photo is held').toBe('grabbing');
 
-        // Where the harness holds the pointer, 60px to the side.
         mouse(document, 'mousemove', handle.left + handle.width / 2 + 60, onto.top + onto.height / 2);
         expect(preview.getBoundingClientRect().left).withContext('the lifted row, moved sideways').toBeCloseTo(left, 0);
       });
     });
 
-    // A 40px target for the handle, the app's floor; each arrow's touch
-    // target held to the arrow's own 28px, since Material's 48px one reached
-    // 10px over the other arrow. Mutations: the handle back to its glyph and
-    // 4px padding (26px); the arrows' touch target left at Material's size.
     it('gives the drag handle a 40px box and keeps each arrow\'s touch target off the other arrow, at 303px and 600px', () => {
       narrow(303);
       fixture.detectChanges();
@@ -2587,8 +2361,6 @@ describe('FileDropzoneComponent, through its own template', () => {
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
-    // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11). An image never
-    // reaches the wrapper: it gets a thumbnail (the case above).
     it('paints a CSV\'s and a PDF\'s icon in a status token at 3:1 or better on its wrapper, in both themes', () => {
       fixture.detectChanges();
       dropFiles([csvFile('rows.csv'), new File(['%PDF'], 'statement.pdf', { type: 'application/pdf' })]);
@@ -2602,12 +2374,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    /**
-     * The upload glyph sits on its own pulsing bubble, a gradient between
-     * two tints that the walk up the parents cannot see. Each end of it is
-     * laid on the glyph's container in turn, at full strength, over the zone
-     * as the pointer leaves it and as the zone's own :hover rule paints it.
-     */
     it('holds the upload glyph at 3:1 or better over either end of its bubble, at rest and hovered, in both themes', () => {
       fixture.detectChanges();
       const zone = el().querySelector('.dropzone') as HTMLElement;
@@ -2639,9 +2405,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // The message sits on its banner's 10% error tint over whatever is below
-    // the zone, not on a card, and the zone fades between its states, so the
-    // page is settled first.
     it('reads a refused file\'s message in --color-error-text at AA on its banner, in both themes', () => {
       fixture.detectChanges();
       dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
@@ -2654,12 +2417,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // A glyph, held here to text's 4.5:1 rather than a graphic's 3:1: that is
-    // the bar docs/accessibility.md sets for a glyph at rest, since Karma
-    // serves no icon font and axe scores the ligature as text, at 4.5:1. The
-    // error fill read 3.04:1 on the banner's tint in light. The glyph takes
-    // the message's text step, as the review step's notices take the
-    // warning's.
     it('paints a refused file\'s glyph in --color-error-text at text\'s 4.5:1 on its banner, as axe scores its ligature, in both themes', () => {
       fixture.detectChanges();
       dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
@@ -2724,15 +2481,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    /**
-     * A row's move arrows, drag handle and remove button are glyphs, owed a
-     * graphic's 3:1 (WCAG 1.4.11). Karma serves no icon font, so axe scores
-     * each ligature as text, and a resting glyph is held to text's 4.5:1
-     * here as elsewhere. A fade by opacity would leave the handle at 2.3:1,
-     * so each rests at full strength in --text-muted. An arrow with nowhere
-     * to move is disabled, which no contrast bar covers (WCAG 1.4.3, and axe
-     * skips it), and stays fainter than one that moves.
-     */
     it('rests a two-photo pick\'s move arrows, drag handles and remove buttons in --text-muted at AA on the row, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
@@ -2773,13 +2521,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    /**
-     * Under the pointer each control takes a colour of its own: the arrows
-     * and the handle --text-primary, the remove button the error colour.
-     * Karma cannot hover, so each :hover rule's colour is set on what it
-     * styles and the glyph is measured against itself at rest. A hovered
-     * glyph is held to a graphic's 3:1; axe never hovers.
-     */
     it('turns a hovered move arrow and drag handle --text-primary and a hovered remove button --color-error, apart from their resting colour, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
@@ -2816,8 +2557,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    // A lone file's row has no arrows or handle; its remove button rests as a
-    // photo's does, and its name, size and type read at text's bar.
     it('rests a lone file\'s remove button in --text-muted at AA, and reads its name, size and type at AA, in both themes', () => {
       fixture.detectChanges();
       dropFiles([csvFile('rows.csv')]);
@@ -2834,15 +2573,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    /**
-     * The slot a dragged photo will land in is an empty outline, dashed in
-     * the primary's text step, which a graphic's 3:1 holds on the zone it
-     * shows through: at rest, as under a finger, and hovered, as under a
-     * mouse. The lifted row carries the overlay shadow and the same edge.
-     * Mutations: the slot back to a faded copy of the row (0.3 opacity on
-     * --surface-hover); the 0.3 opacity alone, on the clear fill; the
-     * preview's edge left --border-primary.
-     */
     it('outlines a dragged photo\'s slot, empty and dashed, in --color-primary-text at 3:1 on the zone, and edges the lifted row alike over the overlay shadow, in the four palettes', async () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
@@ -2864,12 +2594,6 @@ describe('FileDropzoneComponent, through its own template', () => {
             expect(outline.borderColor).withContext(`${name}: the slot's edge colour`).toBe(edge);
             expect(getComputedStyle(slot.querySelector('.file-name') as HTMLElement).visibility)
               .withContext(`${name}: the slot's file name`).toBe('hidden');
-            // The edge is read as painted: for the reading the slot takes the
-            // edge's colour as its text colour, so paintedColor composites
-            // that colour's alpha, the slot's own opacity and every
-            // ancestor's over the zone. A faded slot on a clear fill still
-            // shows the zone through, so what is under it cannot catch the
-            // fade; only the edge's own reading can.
             const drawn = outline.borderColor;
             const state = 'at rest, as under a finger or a mouse';
             slot.style.color = drawn;
@@ -2892,8 +2616,6 @@ describe('FileDropzoneComponent, through its own template', () => {
       });
     });
 
-    // The rest of a photo's row reads in tokens that clear text's bar; the
-    // closest is the type chip on its own --surface-hover fill, 4.6:1 in dark.
     it('reads a photo row\'s name, size, type and number at AA, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);

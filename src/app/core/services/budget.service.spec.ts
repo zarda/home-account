@@ -16,9 +16,6 @@ describe('BudgetService', () => {
   let mockAuthService: jasmine.SpyObj<AuthService>;
   let mockTransactionService: jasmine.SpyObj<TransactionService>;
 
-  // All three budgets anchor on day 1, so "fresh" means stamped with the
-  // first of the current real month — the freshen path then passes them
-  // through untouched, as it would for a live, up-to-date document.
   const freshStamp = dayKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   const mockBudgets: Budget[] = [
@@ -100,7 +97,6 @@ describe('BudgetService', () => {
       'getExpensesInRangeOnce'
     ]);
 
-    // Default mock returns
     mockFirestoreService.subscribeToCollection.and.returnValue(of(mockBudgets));
     mockFirestoreService.getTimestamp.and.returnValue(Timestamp.now());
     mockFirestoreService.dateToTimestamp.and.callFake((date: Date) => Timestamp.fromDate(date));
@@ -123,8 +119,6 @@ describe('BudgetService', () => {
 
   describe('sign-out reset', () => {
     it('clears the cached budgets on the signed-out edge', () => {
-      // Fresh injector with a signal-backed auth stub: the reset effect
-      // tracks userId() reactively, which a jasmine spy cannot express.
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
       TestBed.configureTestingModule({
@@ -170,17 +164,16 @@ describe('BudgetService', () => {
     });
 
     it('should compute totalBudgetAmount from active budgets', () => {
-      expect(service.totalBudgetAmount()).toBe(700); // 500 + 200
+      expect(service.totalBudgetAmount()).toBe(700);
     });
 
     it('should compute totalSpent from active budgets', () => {
-      expect(service.totalSpent()).toBe(430); // 250 + 180
+      expect(service.totalSpent()).toBe(430);
     });
   });
 
   describe('getBudgets', () => {
     it('should return empty array if user not authenticated', (done) => {
-      // Need to recreate service with new mock
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
@@ -227,9 +220,6 @@ describe('BudgetService', () => {
         currency: 'USD',
         period: 'monthly'
       });
-
-      // isLoading should be true during the operation
-      // Note: This is hard to test in practice due to timing
 
       await createPromise;
       expect(service.isLoading()).toBeFalse();
@@ -301,8 +291,6 @@ describe('BudgetService', () => {
 
       await service.updateBudget('budget1', { currency: 'EUR' });
 
-      // `spent` is stored in the budget's currency, so changing that currency
-      // invalidates it exactly as changing the category does.
       expect(recalculate).toHaveBeenCalledWith('budget1');
     });
 
@@ -367,11 +355,11 @@ describe('BudgetService', () => {
       const budgetsWithAlerts: Budget[] = [
         {
           ...mockBudgets[0],
-          spent: 450 // 90% of 500
+          spent: 450
         },
         {
           ...mockBudgets[1],
-          spent: 210 // 105% of 200
+          spent: 210
         }
       ];
 
@@ -389,11 +377,11 @@ describe('BudgetService', () => {
       const budgetsWithAlerts: Budget[] = [
         {
           ...mockBudgets[0],
-          spent: 400 // 80%
+          spent: 400
         },
         {
           ...mockBudgets[1],
-          spent: 180 // 90%
+          spent: 180
         }
       ];
 
@@ -410,7 +398,6 @@ describe('BudgetService', () => {
       mockFirestoreService.subscribeToCollection.and.returnValue(of(mockBudgets));
 
       service.checkBudgetAlerts().subscribe(alerts => {
-        // Only the transport budget (90% spent) should trigger alert
         const inactiveAlert = alerts.find(a => a.budgetId === 'budget3');
         expect(inactiveAlert).toBeUndefined();
         done();
@@ -420,12 +407,12 @@ describe('BudgetService', () => {
 
   describe('budgetAlerts', () => {
     it('should return no alerts when spending is under the threshold', () => {
-      service.budgets.set([{ ...mockBudgets[0], spent: 250 }]); // 50% of 500
+      service.budgets.set([{ ...mockBudgets[0], spent: 250 }]);
       expect(service.budgetAlerts()).toEqual([]);
     });
 
     it('should return a warning alert at the budget alertThreshold', () => {
-      service.budgets.set([{ ...mockBudgets[0], spent: 400 }]); // 80% of 500
+      service.budgets.set([{ ...mockBudgets[0], spent: 400 }]);
       const alerts = service.budgetAlerts();
       expect(alerts.length).toBe(1);
       expect(alerts[0].budgetId).toBe('budget1');
@@ -435,12 +422,12 @@ describe('BudgetService', () => {
     });
 
     it('should return a critical alert at 90%', () => {
-      service.budgets.set([{ ...mockBudgets[0], spent: 450 }]); // 90% of 500
+      service.budgets.set([{ ...mockBudgets[0], spent: 450 }]);
       expect(service.budgetAlerts()[0].severity).toBe('critical');
     });
 
     it('should return an exceeded alert with zero remaining when over budget', () => {
-      service.budgets.set([{ ...mockBudgets[0], spent: 550 }]); // 110% of 500
+      service.budgets.set([{ ...mockBudgets[0], spent: 550 }]);
       const alerts = service.budgetAlerts();
       expect(alerts[0].severity).toBe('exceeded');
       expect(alerts[0].remaining).toBe(0);
@@ -450,15 +437,15 @@ describe('BudgetService', () => {
     it('should exclude inactive budgets', () => {
       service.budgets.set([
         { ...mockBudgets[0], spent: 250 },
-        { ...mockBudgets[2], spent: 95 } // 95% of 100 but inactive
+        { ...mockBudgets[2], spent: 95 }
       ]);
       expect(service.budgetAlerts()).toEqual([]);
     });
 
     it('should sort alerts by percentUsed descending', () => {
       service.budgets.set([
-        { ...mockBudgets[0], spent: 425 }, // 85% of 500
-        { ...mockBudgets[1], spent: 210 } // 105% of 200
+        { ...mockBudgets[0], spent: 425 },
+        { ...mockBudgets[1], spent: 210 }
       ]);
       const alerts = service.budgetAlerts();
       expect(alerts.length).toBe(2);
@@ -519,8 +506,6 @@ describe('BudgetService', () => {
     });
 
     it('reads the expense rows one-shot, never through the live query', async () => {
-      // The sum this method persists must not come from a live listener's
-      // first emission — a warm cache can be missing another device's rows.
       await service.recalculateBudgetSpent('budget1');
 
       expect(mockTransactionService.getExpensesInRangeOnce).toHaveBeenCalledTimes(1);
@@ -528,9 +513,6 @@ describe('BudgetService', () => {
     });
 
     it('should never run the signal-mutating getTransactions query', async () => {
-      // Regression: recalculation used to run getTransactions, whose map()
-      // overwrites the shared transactions signal the dashboard summary
-      // binds to, leaving it holding one category's budget-period expenses.
       const shared = signal<Transaction[]>([{ id: 'txn-1' } as Transaction]);
       (mockTransactionService as unknown as { transactions: typeof shared }).transactions = shared;
 
@@ -795,10 +777,6 @@ describe('BudgetService', () => {
     });
 
     it('enumerates the collection rather than the signal', async () => {
-      // The signal is only populated by a dashboard or budgets-page
-      // subscription. A session that posts a transaction without mounting
-      // either (share-target import, a reload on /transactions) used to
-      // recalculate against [] and silently skip the spent update.
       const currencyService = TestBed.inject(CurrencyService);
       spyOn(currencyService, 'ensureRatesLoaded').and.resolveTo();
       spyOn(currencyService, 'convert').and.callFake((amount: number) => amount);
@@ -821,7 +799,6 @@ describe('BudgetService', () => {
           ]
         }
       );
-      // The spent figure is still written, signal or no signal.
       expect(mockFirestoreService.updateDocument).toHaveBeenCalledWith(
         'users/user123/budgets/budget1',
         { spent: 40, spentPeriod: jasmine.any(String) }
@@ -894,8 +871,6 @@ describe('BudgetService', () => {
       current: boolean;
     }
 
-    // 2 September 2026 is a Wednesday, so the weekly periods open on
-    // Wednesdays: 16 and 23 September.
     const weeklyAnchor = new Date(2026, 8, 2);
     const monthlyAnchor = new Date(2024, 0, 1);
     const day31Anchor = new Date(2026, 0, 31);
@@ -974,8 +949,6 @@ describe('BudgetService', () => {
 
     beforeEach(() => {
       jasmine.clock().install();
-      // The stale branch queues a recalculation; a missing document ends it
-      // before it reaches any write.
       mockFirestoreService.getDocument.and.resolveTo(null);
     });
 
@@ -995,7 +968,6 @@ describe('BudgetService', () => {
     });
 
     it('decides from the `now` it is given, not the clock', () => {
-      // The clock sits in 2030, where an August 2026 stamp would be stale.
       jasmine.clock().mockDate(new Date(2030, 0, 1));
       const budget = budgetFor(
         { period: 'monthly', anchor: monthlyAnchor, spentPeriod: '2026-08-01' }, 'b');
@@ -1004,8 +976,6 @@ describe('BudgetService', () => {
     });
 
     it('does not write to the budget it is given', () => {
-      // Frozen down to its Timestamp: spec modules are strict, so any write
-      // throws and fails the test before the assertion is reached.
       const stale = budgetFor(
         { period: 'monthly', anchor: monthlyAnchor, spentPeriod: '2026-07-01' }, 'b');
       Object.freeze(stale.startDate);

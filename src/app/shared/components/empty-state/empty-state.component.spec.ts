@@ -75,8 +75,6 @@ describe('EmptyStateComponent', () => {
     expect(root().classList).not.toContain('py-12');
   });
 
-  // A glyph fills its box only when its line box is its font size, so the
-  // circle that centres the box centres the glyph.
   it('sizes its icon at --text-4xl, and --text-2xl when size=sm, its box and line box the same', () => {
     const icon = (): HTMLElement => fixture.nativeElement.querySelector('mat-icon');
     expect(iconBox(icon())).withContext('md').toEqual(iconSquare('--text-4xl'));

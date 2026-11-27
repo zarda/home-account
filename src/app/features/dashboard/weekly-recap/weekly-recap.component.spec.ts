@@ -184,14 +184,11 @@ describe('WeeklyRecapComponent', () => {
     render();
 
     expect(text('.recap-card')).toBe('');
-    // Still asked: the gate is the service's, and it needs the composition to
-    // decide — a hidden card that never loads never becomes a visible one.
     expect(recap.load)
       .withContext("asked though hidden: the gate is the service's and needs the composition, so a card that never loads never shows")
       .toHaveBeenCalled();
   });
 
-  // The dashboard's h1 heads the page, so the card's title is an h2.
   it('titles the card one level under the page', () => {
     render();
 
@@ -278,8 +275,6 @@ describe('WeeklyRecapComponent', () => {
     });
 
     expect(paramsFor('recap.billsDue')).toEqual({ count: 2 });
-    // convert() doubles, so the net is (40 - 100) * 2 — a figure no other
-    // number on the card could produce.
     expect(component.billsDueNet()).toBe(-120);
     expect(text('.recap-bills')).toContain('USD 120');
     expect(text('.recap-bills'))
@@ -294,8 +289,6 @@ describe('WeeklyRecapComponent', () => {
     expect(text('.recap-bills')).toContain('+');
   });
 
-  // #440 P4: a week with nothing due is neither money in nor money out, so
-  // the net takes neither tone.
   it('leaves an empty week of bills in the neutral tone, unsigned', () => {
     render({ upcoming: [] });
 
@@ -303,23 +296,18 @@ describe('WeeklyRecapComponent', () => {
     expect(text('.recap-bills')).not.toContain('+');
   });
 
-  // Under half a yen formats as ¥0 at zero decimals, so it is the same
-  // nothing as an empty week, not a "+¥0" of income.
   it('snaps a sub-yen net to an unsigned neutral zero', () => {
     render({
       upcoming: [occurrence({ recurringId: 'r1', amount: 0.2, currency: 'JPY', type: 'income' })],
       baseCurrency: 'JPY',
     });
 
-    // convert() doubles, so the raw net is 0.4 yen.
     expect(component.billsDueNet()).toBe(0.4);
     expect(billsAmount().type()).toBe('neutral');
     expect(billsAmount().amount()).toBe(0);
     expect(text('.recap-bills')).not.toContain('+');
   });
 
-  // #429 P1: a scheduled occurrence has no write-time snapshot, so this line
-  // still converts live — the one figure on the card that must say so.
   it('marks the bills-due net as converted at today\'s rate', () => {
     render({ upcoming: [occurrence({ recurringId: 'r1', amount: 100 })] });
 
@@ -381,8 +369,6 @@ describe('WeeklyRecapComponent', () => {
     expect(card?.querySelector('[aria-live]')).toBeNull();
   });
 
-  // #446: a recap link focuses the region, so it takes focus from script and
-  // stays out of the Tab order.
   it('lets the region take focus from script, and not from Tab', () => {
     render();
     const root = fixture.nativeElement as HTMLElement;
@@ -402,10 +388,6 @@ describe('WeeklyRecapComponent', () => {
     render();
     fixture.detectChanges();
 
-    // The two things that really move under a card already on screen: the
-    // preference document landing after the first paint, and the service
-    // re-publishing the composition. Either re-runs the announcing effect,
-    // and neither is a second sighting.
     fixture.componentRef.setInput('baseCurrency', 'JPY');
     recap.figures.set(figures());
     fixture.detectChanges();
@@ -444,8 +426,6 @@ describe('WeeklyRecapComponent', () => {
       .querySelector<HTMLButtonElement>('.recap-dismiss')
       ?.click();
 
-    // Order is the whole point: the sweep reads the dismissed week back out of
-    // storage, so one running before the write would re-book what it retires.
     expect(reminders.sweep).toHaveBeenCalledTimes(1);
     expect(recap.dismiss)
       .withContext('the sweep reads the dismissed week back out of storage, so one run before the write would re-book what it retires')
@@ -476,8 +456,6 @@ describe('WeeklyRecapComponent', () => {
     }
   });
 
-  // Not the up and down deltas: those were already the expense and income
-  // tones on their own tints.
   describe('colours', () => {
     function expectLines(lines: readonly (readonly [string, string, string])[]): void {
       for (const theme of ['light', 'dark'] as const) {

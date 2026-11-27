@@ -135,8 +135,6 @@ describe('AccountDeletionService', () => {
   });
 
   afterEach(() => {
-    // The device-local cases seed real keys, and one that outlives its spec
-    // would answer another file's read.
     for (const userId of ['user123', 'user456']) {
       localStorage.removeItem(reminderSentStorageKey(userId));
       localStorage.removeItem(weeklyRecapStorageKeys(userId).dismissed);
@@ -325,9 +323,6 @@ describe('AccountDeletionService', () => {
     });
 
     it('reports a failed household step and still runs every other cloud step, the profile delete included', async () => {
-      // A profile names no membership, so the rules let its delete through
-      // whatever the household step left; the index it would retry from is
-      // a subcollection and outlives the profile.
       mockHousehold.deleteAll.and.rejectWith(new Error('offline'));
 
       const report = await service.deleteAccount();

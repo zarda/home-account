@@ -510,7 +510,7 @@ describe('BudgetFormComponent', () => {
     });
 
     it('should include startDate in createBudget when provided', async () => {
-      const customStartDate = new Date(2024, 0, 15); // Jan 15, 2024
+      const customStartDate = new Date(2024, 0, 15);
       component.form.patchValue({
         name: 'Test Budget',
         categoryId: 'cat1',
@@ -612,7 +612,6 @@ describe('BudgetFormComponent', () => {
 
     it('should display dialog title for add mode', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Create Budget') || compiled.textContent?.includes('budget.createBudget')).toBe(true);
     });
 
@@ -627,7 +626,6 @@ describe('BudgetFormComponent', () => {
 
     it('should display cancel and create buttons', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Cancel') || compiled.textContent?.includes('common.cancel')).toBe(true);
       expect(compiled.textContent?.includes('Create Budget') || compiled.textContent?.includes('budget.createBudget')).toBe(true);
     });
@@ -701,15 +699,12 @@ describe('BudgetFormComponent', () => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
       });
 
-      // The viewValue is what typeahead matches; an icon nested in a wrapper
-      // put its ligature in front of every name.
       it('names each option by its category alone', () => {
         expect(categorySelect().injector.get(MatSelect).options.map(option => option.viewValue))
           .toEqual(['Food & Drinks', 'Transportation']);
       });
 
       it('sizes each option icon at --text-lg, a square of it', () => {
-        // A pin: `mat-option > mat-icon` keeps the size the icon's old important large-text utility gave it.
         (categorySelect().nativeElement.querySelector('.mat-mdc-select-trigger') as HTMLElement).click();
         fixture.detectChanges();
 
@@ -740,7 +735,6 @@ describe('BudgetFormComponent', () => {
 
     beforeEach(() => renderOnDialogSurface());
 
-    // The category select's panel renders into the CDK overlay.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
@@ -751,7 +745,6 @@ describe('BudgetFormComponent', () => {
       expect(ends.map(end => end.textContent?.trim())).toEqual(['50%', '100%']);
       const lines = [
         ['label', label, '--text-muted'],
-        // The value sits beside the label's words, outside the span that names the slider.
         ['value', label.parentElement!.querySelector('strong') as HTMLElement, '--text-secondary'],
         ['scale start', ends[0], '--text-muted'],
         ['scale end', ends[1], '--text-muted'],
@@ -766,9 +759,6 @@ describe('BudgetFormComponent', () => {
       }
     });
 
-    // A category's glyph is drawn on the dialog in the closed select, and in
-    // the panel on an option at rest, active and selected; it is corrected
-    // for each. Each probe is chosen in turn, so each is seen selected.
     it('draws each category glyph at AA or better in the closed select and on its panel at rest, active and selected, in both themes', () => {
       const probes: Category[] = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color], i) => ({
         ...mockCategories[0],
@@ -840,13 +830,6 @@ describe('BudgetFormComponent', () => {
     });
   });
 
-  /**
-   * The alert threshold slider is reached as its `<input type="range">`,
-   * which is named by the label's words alone. The value beside them is
-   * Material's own `aria-valuetext` on the same input, so the name does not
-   * repeat it. Each locale renders its catalog's words, on the surface the
-   * dialog gives the form.
-   */
   describe('names (real template)', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
     const el = () => fixture.nativeElement as HTMLElement;
@@ -872,19 +855,6 @@ describe('BudgetFormComponent', () => {
     }
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content). Material displays a mat-spinner as a block, so
-   * a spinner in the label stacks above the text: 20 px over a 21 px line,
-   * plus 8, made Save 49 px at the default scale, 52.15 at Large and 55.3 at
-   * Extra large, beside Cancel's 40, for as long as the save ran. Laid on the
-   * label's line, it leaves Save at Material's 40.
-   *
-   * Karma's page loads styles.scss after the components' stylesheets, so a
-   * utility class on the spinner wins there; in the app Material's rule lands
-   * after it and wins. Each case puts Material's rule last, as the app does.
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   describe('the Save button while it saves (real template)', () => {
     let appOrder: HTMLStyleElement;
 
@@ -923,29 +893,6 @@ describe('BudgetFormComponent', () => {
     }
   });
 
-  /**
-   * Budget Period and Start Date share a row while each half can hold the
-   * start date's resting label beside its calendar button, and wrap, each
-   * taking the whole row, once it cannot (budget-form.component.scss). The
-   * row reads its own room, not the window, so the cases size the host as
-   * the dialog is sized and read the live layout. On a 375 px phone the
-   * dialog is its 95vw maxWidth, 356 px, and halved, the start date's label
-   * was cut, with an ellipsis, and ran under the calendar button, which
-   * paints over it (the browser run, in en, ja and tc). Wherever 95vw is
-   * wider, from a window of about 505 px, the dialog is its own 480 px, a
-   * 432 px row at the default text size, where the two keep their row.
-   *
-   * The account's text size is set on the root before the form renders, as
-   * AccessibilityService sets it, and Karma loads styles.scss, whose html
-   * rule reads it: at Large and Extra large the 480 px dialog's row is 424.8
-   * and 417.6 px. Halved, the browser run found the label 31.6 px under the
-   * button at Extra large in en, 7.6 in ja and 29.2 in tc, and ja's hint,
-   * 166 px, in a 138 px room. The face is pinned as docs/testing.md *Karma
-   * serves no fonts* says. en is wider in Verdana than in the app's PT Sans,
-   * so the default-size 480 px case reads en's layout alone; ja's and tc's
-   * glyphs are an em in any face, so for them the case reads the label and
-   * the hint as well.
-   */
   describe('the period and the start date (real template)', () => {
     /** The dialog in a 375 px window: its 95vw maxWidth. */
     const PHONE_DIALOG_PX = 356;
@@ -1041,7 +988,7 @@ describe('BudgetFormComponent', () => {
       const start = fieldOf('startDate')?.getBoundingClientRect();
       expect(row && period && start).withContext(`${context}: the row and its two fields`).toBeTruthy();
       if (!row || !period || !start) return;
-      const across = row.getBoundingClientRect().width; // not clientWidth, which rounds 417.6
+      const across = row.getBoundingClientRect().width;
       expect(start.top)
         .withContext(`${context}: the start date's top, px, against the period's bottom`)
         .toBeGreaterThanOrEqual(period.bottom - 0.5);

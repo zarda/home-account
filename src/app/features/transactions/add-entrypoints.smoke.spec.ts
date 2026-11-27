@@ -1,22 +1,3 @@
-// Entry-point smoke test: proves the capture flow is reachable from both the
-// desktop transactions page (header add menu) and the mobile bottom nav
-// (center action menu), with the real router, real Material overlays, and the
-// Firebase emulators behind the page's Firestore reads. The shell's one-time
-// '?' hint rides along: shown at the desktop width, gone at the other two.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - No AI provider is configured in this environment; the capture dialog is
-//   only opened and inspected, never asked to process.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
 /**
  * The capture dialog reached from the desktop page's header add menu and the
  * phone's bottom nav, with the real router, Material overlays and the
@@ -127,8 +108,6 @@ describe('Add entry points (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // One category + one transaction so /transactions exercises its real
-    // Firestore read path (shapes mirror TransactionService.addTransaction).
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
@@ -161,21 +140,13 @@ describe('Add entry points (emulator smoke test)', () => {
   });
 
   beforeEach(() => {
-    // The header's one-time '?' hint is per device: a key another smoke file
-    // wrote would hide it here.
     localStorage.removeItem(HINT_KEY);
     mockAuth = new MockAuthService();
     width$ = new BehaviorSubject<number>(1440);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // Fake the OS-level matcher, never BreakpointObserver itself: the
-        // observer's own logic is part of what these specs are checking.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(width$) },
-        // A phone user agent at every width. Without it the header FAB's old
-        // gate is trivially satisfied under desktop Chrome and the rotation
-        // spec cannot fail. Kept after the fix as a trap: the page must not
-        // consult the agent again.
         {
           provide: DeviceService,
           useValue: { isMobile: () => true, supportsCameraCapture: () => true }
@@ -228,13 +199,6 @@ describe('Add entry points (emulator smoke test)', () => {
     SPEC_TIMEOUT
   );
 
-  // The reported bug: turning a phone sideways took the bottom bar away and
-  // put nothing back, because the header FAB was gated on the user agent while
-  // the bottom nav was gated on the viewport. Karma cannot supply either input
-  // — it is desktop Chrome at a fixed size — so exactly two environment
-  // sources are faked here and everything else stays real: the router, the
-  // real MainLayoutComponent with its own .visible gate and stylesheet, real
-  // Material overlays, and the emulator behind the page's Firestore reads.
   it(
     'keeps an add affordance when a phone rotates into landscape, with a phone user agent at every width',
     async () => {
@@ -255,14 +219,12 @@ describe('Add entry points (emulator smoke test)', () => {
       const headerFab = (): HTMLElement | null =>
         document.querySelector<HTMLElement>('app-page-header button[mat-fab]');
 
-      // Portrait: the bottom nav carries Add, the header stays out of the way.
       width$.next(430);
       harness.detectChanges();
       await waitFor('portrait bottom nav', bottomNavShown, () => harness.detectChanges());
       expect(headerFab()).withContext('portrait: no header FAB').toBeNull();
       expect(shortcutsHint()).withContext('portrait: no ? hint').toBeNull();
 
-      // Rotate. The bottom bar leaves at this width — something must replace it.
       width$.next(932);
       harness.detectChanges();
       await waitFor('landscape header FAB', () => headerFab() !== null, () =>
@@ -276,7 +238,6 @@ describe('Add entry points (emulator smoke test)', () => {
         .withContext('a real target, not a sliver')
         .toBeGreaterThanOrEqual(48);
 
-      // And it still opens the three entries it is supposed to.
       fab.click();
       await waitFor(
         'landscape header add menu',
@@ -287,7 +248,6 @@ describe('Add entry points (emulator smoke test)', () => {
       document.body.click();
       harness.detectChanges();
 
-      // Leave no live Firestore listeners for the spec that follows.
       harness.fixture.destroy();
       width$.next(1440);
     },
@@ -297,8 +257,6 @@ describe('Add entry points (emulator smoke test)', () => {
   it(
     'desktop transactions page reaches the capture dialog through the header add menu',
     async () => {
-      // The mock user's id must match the emulator uid so users/{uid}/… reads
-      // pass the isOwner Firestore rules.
       mockAuth.setMockUser(createMockUser(uid));
       const harness = await RouterTestingHarness.create();
 
@@ -309,10 +267,6 @@ describe('Add entry points (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
 
-      // The shell's one-time '?' hint (#446) at a desktop width. It stays in
-      // the header's band, so the page's own Add button below it is never
-      // covered, and ends at the palette button it points to. It passes the
-      // axe sweep in both schemes, forced through the real ThemeService.
       const hint = shortcutsHint();
       expect(hint).withContext('the ? hint at 1440').not.toBeNull();
       const band = document.querySelector<HTMLElement>('app-header .header-toolbar')!.getBoundingClientRect();
@@ -335,12 +289,8 @@ describe('Add entry points (emulator smoke test)', () => {
         });
       }
 
-      // The header menu is gated on the viewport, and this suite's fake
-      // matcher reports a desktop width by default, so it renders. The gate
-      // itself is covered at every width by add-affordance.spec.ts.
       const fab = document.querySelector<HTMLElement>('app-page-header button[mat-fab]');
       expect(fab).withContext('header add button').not.toBeNull();
-      // Presence is not visibility: a squeezed FAB is still in the DOM.
       expect(fab!.getBoundingClientRect().width)
         .withContext('a real 48px target, not a sliver')
         .toBeGreaterThanOrEqual(48);
@@ -366,15 +316,9 @@ describe('Add entry points (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
 
-      // Drain the exchange-rate initialization chain (Firestore cache read +
-      // external fetch) before teardown — its in-flight work would otherwise
-      // outlive the app and stall the browser (same rationale as
-      // app.smoke.spec.ts).
       await TestBed.inject(CurrencyService).ensureRatesLoaded();
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      // Shut down while this spec's injector is alive (see header comment):
-      // close the routed components' Firestore listeners, then the SDK.
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
       await deleteApp(app);

@@ -139,8 +139,6 @@ describe('SnapshotTimelineComponent', () => {
     });
 
     it('shows a detector change as a footnote, not a warning', () => {
-      // Telling the user their data changed when only our code did would be
-      // false, and would fire for every month the first time a threshold moves.
       build([snapshot('2026-06')], '2026-06', {
         isStale: false,
         reasons: ['detectorUpdated'],
@@ -201,14 +199,6 @@ describe('SnapshotTimelineComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`. They prove the
- * computeds, but the timeline's whole job is the chip row and the two
- * mutually exclusive strips under it: a warning when the user's own data
- * moved, and a quiet footnote when only the detector version did. Which of
- * those renders is a template decision (`@if … @else if`), and nothing until
- * here has ever rendered either.
- */
 describe('SnapshotTimelineComponent, through its own template', () => {
   let fixture: ComponentFixture<SnapshotTimelineComponent>;
   let component: SnapshotTimelineComponent;
@@ -254,8 +244,6 @@ describe('SnapshotTimelineComponent, through its own template', () => {
       imports: [SnapshotTimelineComponent],
       providers: [
         {
-          // `monthLabel` formats through Intl with the service's own locale,
-          // which the shared stub has no opinion about.
           provide: TranslationService,
           useValue: { ...createTranslationStub(), getIntlLocale: () => 'en-US' },
         },

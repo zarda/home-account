@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 /**
  * The transaction form's tags and location, and its one scan that reaches Firestore, against the
  * emulators with firestore.rules live: the unit spec mocks TransactionService, so only here is the
@@ -51,36 +48,6 @@ import { silenceFirebaseWarnings } from '../../core/services/testing/silence-fir
 import { provideNoMotion } from '../../core/services/testing';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
-/**
- * Integration smoke test for the transaction form's tag and location fields
- * against the emulators: the real component driving the real
- * TransactionService/FirestoreService, with firestore.rules live.
- *
- * The unit spec mocks TransactionService, so nothing there proves the
- * form → DTO → Firestore → rules chain actually accepts tags and location —
- * which is the whole point of surfacing fields that were persisted-only.
- * It also carries the one in-form scan that has to reach Firestore: a scanned
- * on-device refund is filed as income and stored on the income category the
- * user picks, with the reader's grades left out of the document.
- *
- * The component renders headlessly (template overridden), as its unit spec
- * does: the chip input and the geolocation button are unit-tested; what only
- * the emulator can prove is what lands in the document.
- *
- * Note: `| translate` renders raw keys under Karma because src/assets/i18n
- * is not served by the test asset config.
- *
- * Teardown follows app.smoke.spec.ts: the SDK is terminated (deleteApp)
- * inside the LAST spec while its injector is alive, and the test module is
- * kept undestroyed — @angular/fire routes Firestore's late async callbacks
- * through the injector captured at call time, and a destroyed one turns
- * those no-op callbacks into NG0205 crashes in afterAll.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
-// Declaration order matters: the last spec tears the shared SDK down.
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
 stripProviderKeys();
@@ -125,7 +92,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
 
   /** Runs at the tail of the LAST spec, while its injector is alive. */
   async function teardownFirebase(): Promise<void> {
-    // Sweep every row this suite wrote, looked up by description.
     for (const description of createdDescriptions) {
       const snapshot = await getDocs(
         query(
@@ -155,7 +121,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
         { provide: Firestore, useValue: firestore },
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // Rates play no part; the real service fetches in its constructor.
         {
           provide: CurrencyService,
           useValue: {
@@ -174,11 +139,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
             noteImagesRemoved: () => undefined
           }
         },
-        // AI stays inert: this suite is about what the form persists. The real
-        // AIStrategyService would pull in the provider-key read, the native
-        // plugins and a constructor effect over the stubbed AuthService, none
-        // of which this suite has any use for. The one case that scans wakes
-        // what it needs of this double itself.
         {
           provide: AIStrategyService,
           useValue: {
@@ -196,13 +156,9 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
           provide: MatDialogRef,
           useValue: { close: () => undefined, afterClosed: () => of(undefined) }
         },
-        // The form asks whether a split can be written at all; the real
-        // service would register window and service-worker listeners here.
         { provide: PwaService, useValue: { isOnline: () => true } },
         { provide: MAT_DIALOG_DATA, useValue: { mode: 'add' } }
       ],
-      // Keep the module (and its injector) alive after each spec — see the
-      // header note on NG0205.
       teardown: { destroyAfterEach: false }
     })
       .overrideComponent(TransactionFormComponent, { set: { imports: [], template: '' } })
@@ -244,10 +200,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
 
     await component.onSubmit();
 
-    // The document made it through firestore.rules with every field intact,
-    // including the country derived from the coordinates on device — the rules
-    // now check its shape, so a bad one would be rejected here rather than
-    // stored.
     const row = await readBack(description);
     expect(row['tags']).toEqual(['groceries', 'reimbursable']);
     expect(row['location']).toEqual({
@@ -261,11 +213,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     const description = `smoke-scanned-refund-${Date.now()}`;
     createdDescriptions.push(description);
 
-    // The suite's AI double, woken for this one scan: the live state of a
-    // phone that can scan (the direct scanReceipt call below does not ask),
-    // and a refund as the on-device reader hands it back. No device lane can
-    // name an income category, because the model is offered the expense side
-    // alone, so the refund names the category of the goods going back.
     const strategy = TestBed.inject(AIStrategyService);
     spyOn(strategy, 'canProcessNow').and.returnValue(true);
     spyOn(strategy, 'processReceipt').and.resolveTo({
@@ -284,8 +231,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
       confidence: 0.8,
       processingTimeMs: 1,
     });
-    // What else a scan reaches: the attempt's event and failure record, and
-    // the tag offer's round-trip. None of it is what this case is about.
     spyOn(TestBed.inject(ReceiptAttemptService), 'begin').and.returnValue({
       succeeded: () => undefined,
       failed: () => undefined,
@@ -298,8 +243,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     const component = fixture.componentInstance;
     component.ngOnInit();
 
-    // The form asked for the live catalogue in its constructor; the scan's
-    // category is looked up in it, so it has to have arrived.
     const categories = TestBed.inject(CategoryService);
     const deadline = Date.now() + 10000;
     while (categories.incomeCategories().length === 0 && Date.now() < deadline) {
@@ -307,13 +250,10 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     }
     expect(categories.incomeCategories().length).toBeGreaterThan(0);
 
-    // Straight to the scan, as the unit spec does: a queued photo would be
-    // uploaded with the save, and the receipt path is another suite's.
     await (component as unknown as { scanReceipt: (file: File) => Promise<void> })
       .scanReceipt(new File(['x'], 'refund.jpg', { type: 'image/jpeg' }));
 
     expect(component.form.get('type')?.value).toBe('income');
-    // food is not on the income side, so the required field asks.
     expect(component.form.get('categoryId')?.value).toBe('');
 
     component.form.patchValue({ categoryId: 'other_income' });
@@ -322,7 +262,6 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     const row = await readBack(description);
     expect(row['type']).toBe('income');
     expect(row['categoryId']).toBe('other_income');
-    // The reader's grades were the form's to show, never the ledger's to keep.
     expect('fieldConfidence' in row)
       .withContext("the reader's grades, the form's to show and not the ledger's to keep")
       .toBeFalse();
@@ -358,11 +297,9 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     const row = await readBack(description);
     const location = row['location'] as Record<string, unknown>;
     expect(location['name']).toBe('Aoyama Market');
-    // Denial leaves no coordinates behind — name-only, exactly as typed.
     expect('lat' in location).toBeFalse();
     expect('lng' in location).toBeFalse();
 
-    // Last spec: terminate the SDK while this injector is still alive.
     fixture.destroy();
     await teardownFirebase();
   }, 30000);

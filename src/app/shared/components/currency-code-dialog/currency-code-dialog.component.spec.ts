@@ -7,10 +7,6 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { createTranslationStub } from '../../../core/services/testing/translation-stub';
 import { provideNoMotion } from '../../../core/services/testing';
 
-// Rendered from the start (ADR 0144): the refusals are template facts — a
-// mat-error only shows once the field is in its error state — so a suite
-// that blanked the template would prove the validator and nothing a
-// reviewer sees.
 describe('CurrencyCodeDialogComponent', () => {
   let fixture: ComponentFixture<CurrencyCodeDialogComponent>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<CurrencyCodeDialogComponent, string>>;
@@ -88,8 +84,6 @@ describe('CurrencyCodeDialogComponent', () => {
   });
 
   it('refuses a real code the loaded rates cannot convert, and says so', () => {
-    // getExchangeRate's `?? 1` would book an unknown code 1:1 against the
-    // base currency, so a valid code with no rate is refused, not stored.
     canRepresentCurrency.and.callFake(code => code !== 'ISK');
 
     enter('ISK');

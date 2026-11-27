@@ -91,9 +91,6 @@ describe('overflow guard: the font-size toggle', () => {
     const mockTranslationService = jasmine.createSpyObj('TranslationService', ['t'], {
       currentLocale: signal(locale),
     });
-    // Real translated strings for the three font-scale keys — the whole
-    // point of this probe — and the bare key everywhere else, which never
-    // competes for the toggle's width.
     mockTranslationService.t.and.callFake((key: string) => {
       const labels = FONT_SCALE_LABELS[locale];
       if (key === 'settings.fontScaleDefault') return labels.default;
@@ -212,8 +209,6 @@ describe('overflow guard: the font-size toggle', () => {
 
   describe('at the Extra large font scale', () => {
     beforeEach(() => {
-      // Matches AccessibilityService.applyFontScale: 16 * 1.3 = 20.8px root
-      // font-size, via the same custom property the html rule reads.
       document.documentElement.style.setProperty('--app-font-scale', '1.3');
     });
 

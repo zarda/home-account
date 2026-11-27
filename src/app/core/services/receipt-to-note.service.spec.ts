@@ -84,7 +84,6 @@ describe('ReceiptToNoteService', () => {
     expect(cloudMock.parseReceipt).toHaveBeenCalledWith('data:image/jpeg;base64,aW1n');
     expect(transactionMock.updateTransaction).toHaveBeenCalledWith('txn-1', { note });
     expect(transactionMock.removeReceiptAt).toHaveBeenCalledWith('txn-1', 0);
-    // The note must be persisted before the image is deleted
     expect(callOrder).toEqual(['update', 'remove']);
   });
 

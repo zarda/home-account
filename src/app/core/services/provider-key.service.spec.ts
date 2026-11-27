@@ -8,8 +8,6 @@ import { User, UserPreferences, LegacyProviderApiKeys } from '../../models';
 import { createMockUser } from './testing/mock-auth.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
-// deleteField() runs here outside any injector, in the service under test,
-// where the zone wrapper would print its advisory into the run's output.
 silenceFirebaseWarnings();
 
 describe('ProviderKeyService', () => {
@@ -118,7 +116,6 @@ describe('ProviderKeyService', () => {
       expect(firestore.getDocument).not.toHaveBeenCalled();
     });
 
-    // Offline with a cold persistent cache: getDoc rejects outright.
     it('degrades to no keys when the read fails', async () => {
       spyOn(console, 'warn');
       firestore.getDocument.and.rejectWith(new Error('unavailable'));
@@ -137,8 +134,6 @@ describe('ProviderKeyService', () => {
       expect(service.loadFailed()).toBe(false);
     });
 
-    // A shared device: the previous user's load can still be pending when the
-    // next signs in, and reusing it would key the providers with their key.
     it('does not hand an in-flight load to a different account', async () => {
       let releaseFirst: (value: Record<string, unknown>) => void = () => undefined;
       firestore.getDocument.and.returnValue(
@@ -211,9 +206,6 @@ describe('ProviderKeyService', () => {
       await expectAsync(service.setKey('gemini', 'g')).toBeRejected();
     });
 
-    // Saving one key says nothing about the others. Treating the result as a
-    // complete cache would make the unread ones look unset, and a later blur
-    // on an empty field would then delete a key that was only ever unread.
     it('does not fabricate a cache when the keys were never read', async () => {
       spyOn(console, 'warn');
       firestore.getDocument.and.rejectWith(new Error('unavailable'));
@@ -224,8 +216,6 @@ describe('ProviderKeyService', () => {
 
       expect(service.keys()).toBeNull();
 
-      // The next resolve goes back to Firestore rather than trusting a
-      // one-key cache.
       firestore.getDocument.calls.reset();
       firestore.getDocument.and.resolveTo({ gemini: 'g-key', openai: 'o-key' });
       await expectAsync(service.resolve()).toBeResolvedTo({ gemini: 'g-key', openai: 'o-key' });
@@ -245,7 +235,6 @@ describe('ProviderKeyService', () => {
       );
     });
 
-    // The new location must be durable before the old one is emptied.
     it('writes the secrets document before clearing preferences', async () => {
       withPreferences({ geminiApiKey: 'old-g' });
       const order: string[] = [];
@@ -266,13 +255,10 @@ describe('ProviderKeyService', () => {
       auth.clearStoredProviderApiKeys.and.rejectWith(new Error('offline'));
       spyOn(console, 'warn');
 
-      // The failure surfaces as an unavailable load rather than a lost key,
-      // and the next attempt re-runs the migration.
       await expectAsync(service.resolve()).toBeResolvedTo({});
       expect(firestore.setDocument).toHaveBeenCalled();
     });
 
-    // A stale copy on another device must not overwrite a rotated key.
     it('lets the stored key win over a stale preferences copy, so another device cannot overwrite a rotated key', async () => {
       firestore.getDocument.and.resolveTo({ gemini: 'new-g' });
       withPreferences({ geminiApiKey: 'old-g' });
@@ -282,9 +268,6 @@ describe('ProviderKeyService', () => {
 
     it('abandons the migration when the account switches during the secrets read', async () => {
       withPreferences({ geminiApiKey: 'a-key' });
-      // resolve() captured user-1, but user-2 signs in while the secrets
-      // document is still being fetched. The migration must not merge A's
-      // keys with B's preferences and write them into B's secrets document.
       firestore.getDocument.and.callFake(async () => {
         userId.set('user-2');
         currentUser.set(
@@ -306,9 +289,6 @@ describe('ProviderKeyService', () => {
     it('abandons the preference clear when the account switches during the write', async () => {
       withPreferences({ geminiApiKey: 'a-key' });
       firestore.setDocument.and.callFake(async () => {
-        // Switch lands between the secrets write and the preference clear:
-        // clearing now would strip user-2's preferences over user-1's
-        // migration.
         userId.set('user-2');
       });
 
@@ -369,9 +349,6 @@ describe('ProviderKeyService', () => {
     });
   });
 
-  // A shared device: account A signs out while one of its reads or writes is
-  // still waiting on Firestore, and account B signs in. Whatever A's call
-  // brings back must leave B's cache, in-flight read and failure flag alone.
   describe('a read or write that lands after an account change', () => {
     function signIn(id: string, prefs: Partial<UserPreferences & LegacyProviderApiKeys> = {}): void {
       userId.set(id);
@@ -455,7 +432,6 @@ describe('ProviderKeyService', () => {
         ack.resolve();
         await aSave;
 
-        // Still deduped onto the read already in flight, not a second one.
         const secondB = service.resolve();
         expect(firestore.getDocument.calls.allArgs()).toEqual([
           ['users/user-b/secrets/providers'],
@@ -492,8 +468,6 @@ describe('ProviderKeyService', () => {
       }
     });
 
-    // Staged on a good read for B: a rejection can only change a flag that
-    // is false, so this is the staging under which the case can fail.
     it('(c) a departed account\'s failed read leaves the next account\'s good read unflagged', async () => {
       signIn('user-a');
       spyOn(console, 'warn');
@@ -518,8 +492,6 @@ describe('ProviderKeyService', () => {
       }
     });
 
-    // The opposite staging: B's own read failed, so the flag is true and a
-    // late good read for A is what could clear it.
     it('(c′) a departed account\'s good read leaves the next account\'s failed read flagged', async () => {
       signIn('user-a');
       spyOn(console, 'warn');
@@ -544,9 +516,6 @@ describe('ProviderKeyService', () => {
       }
     });
 
-    // The read for user-1 has come back and the migration's own write is
-    // what is still pending when the account changes, so a check placed
-    // only after the read would already have passed.
     it('(d) a migration write that lands after an account change leaves the next account\'s keys in the cache', async () => {
       withPreferences({ geminiApiKey: 'old-g' });
       let enter: () => void = () => undefined;
@@ -559,8 +528,6 @@ describe('ProviderKeyService', () => {
 
       try {
         const aLoad = service.resolve();
-        // Switching before the write starts would let the migration's own
-        // first check bail, and the case would prove nothing about the cache.
         await reached;
 
         signIn('user-2');

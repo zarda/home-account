@@ -54,9 +54,6 @@ describe('SidebarComponent', () => {
     expect(mockTranslationService.t).toHaveBeenCalledWith('nav.dashboard');
   });
 
-  // The label comes from the shared nav-items list (nav-items.ts), not a
-  // copy local to this component — nav.budgets is the standardized key;
-  // nav.budget was the sidebar's own drifted key and no longer exists.
   it('labels the budgets item from the shared list, under the standardized key', () => {
     const items = component.navItems();
     const budgets = items.find((i) => i.route === '/budgets');
@@ -65,26 +62,16 @@ describe('SidebarComponent', () => {
     expect(mockTranslationService.t).toHaveBeenCalledWith('nav.budgets');
   });
 
-  // The bottom nav deliberately does not carry this one: it is at five slots
-  // including the centre action, and a sixth crowds the labels on a phone.
   it('is the only nav that reaches the data hub', () => {
     expect(component.navItems().map((i) => i.route)).toContain('/data');
   });
 
-  // The phone layout renders the bottom nav beside this one, and two
-  // unnamed navigation landmarks announce identically in a landmark list.
   it('names its landmark, apart from the bottom nav', () => {
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
     expect(nav.getAttribute('aria-label')).toBe('t:nav.landmarkMain');
     expect(mockTranslationService.t).toHaveBeenCalledWith('nav.landmarkMain');
   });
 
-  /**
-   * The active route reached assistive tech as a CSS class and nothing else,
-   * so every link announced identically (#274, ADR 0055). Here the attribute
-   * comes from MatListItem's own host binding, driven by [activated] — which
-   * is why binding [attr.aria-current] in the template would not have worked.
-   */
   describe('the current route', () => {
     async function goTo(url: string): Promise<void> {
       await TestBed.inject(Router).navigateByUrl(url);
@@ -104,7 +91,6 @@ describe('SidebarComponent', () => {
       await goTo('/budgets');
       expect(marked()).toEqual(['/budgets']);
 
-      // Moving the mark is the part a static attribute would fail.
       await goTo('/data');
       expect(marked()).toEqual(['/data']);
     });
@@ -115,16 +101,12 @@ describe('SidebarComponent', () => {
     });
 
     it('emits the attribute as page rather than true', async () => {
-      // MatListItem only answers 'page' when the host is an anchor; these
-      // rows are anchors, and a plain boolean would be the wrong token.
       await goTo('/reports');
       const active = fixture.nativeElement.querySelector('a.nav-item[aria-current]') as HTMLElement;
       expect(active.getAttribute('aria-current')).toBe('page');
     });
   });
 
-  // The current page's row is the marker on every desktop route: its label
-  // and icon sit on --surface-active, a mid indigo in dark.
   describe('colours, as painted', () => {
     it("paints the current page's label and icon in --color-primary-text, the label at AA and the icon at 3:1 on its row, in both themes", async () => {
       await TestBed.inject(Router).navigateByUrl('/budgets');

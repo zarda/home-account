@@ -44,7 +44,6 @@ const managedTransactions = [
     receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
     receiptCount: 2,
   }),
-  // A legacy row: single receiptUrl, no array.
   createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
 ];
 
@@ -63,7 +62,6 @@ describe('ReceiptImageManagerComponent', () => {
       receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
       receiptCount: 2,
     }),
-    // A legacy row: single receiptUrl, no array.
     createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
   ];
 
@@ -121,20 +119,16 @@ describe('ReceiptImageManagerComponent', () => {
     await component.ngOnInit();
 
     expect(component.groups().length).toBe(2);
-    // The multi-image transaction renders one tile per image, keyed by slot.
     expect(component.groups()[0].images).toEqual([
       { url: 'https://x/1a.jpg', slot: 0 },
       { url: 'https://x/1b.jpg', slot: 1 },
     ]);
-    // A legacy row renders exactly one tile at slot 0.
     expect(component.groups()[1].images).toEqual([{ url: 'https://x/2.jpg', slot: 0 }]);
     expect(component.isLoading()).toBeFalse();
     expect(quota.refreshCount).toHaveBeenCalled();
   });
 
   it('loads with no live listener to fall back to', async () => {
-    // The mock stubs only the one-shot method; a regression to the listener
-    // would call an undefined spy and throw before ngOnInit resolves.
     const component = build();
     await component.ngOnInit();
 
@@ -143,8 +137,6 @@ describe('ReceiptImageManagerComponent', () => {
       .toBe(2);
   });
 
-  // Template is blanked in this suite (no thumbnail to click), so the door
-  // is proved at method level — the DOM click is the list spec's job.
   it('opens the receipt viewer on the image the thumbnail belongs to', async () => {
     const component = build();
     await component.ngOnInit();
@@ -166,7 +158,6 @@ describe('ReceiptImageManagerComponent', () => {
     await component.removeImage(group, group.images[1]);
 
     expect(transactionService.removeReceiptAt).toHaveBeenCalledWith('t1', 1);
-    // The group stays, holding the surviving image.
     expect(component.groups()[0].images).toEqual([{ url: 'https://x/1a.jpg', slot: 0 }]);
     expect(component.groups().length).toBe(2);
     expect(notifications.success).toHaveBeenCalledWith('receiptImages.removed');
@@ -225,8 +216,6 @@ describe('ReceiptImageManagerComponent', () => {
 
     await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
 
-    // The second conversion must see the note the first one wrote — not the
-    // note the dialog loaded with — or its append would overwrite it.
     receiptToNote.convertReceiptToNote.calls.reset();
     receiptToNote.convertReceiptToNote.and.resolveTo('first details\n\nsecond details');
     await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
@@ -252,7 +241,6 @@ describe('ReceiptImageManagerComponent', () => {
     await component.ngOnInit();
 
     expect(component.isBusy('t1', 0)).toBeFalse();
-    // While slot 1 converts, slot 0 stays actionable.
     let release!: (value: string) => void;
     receiptToNote.convertReceiptToNote.and.returnValue(
       new Promise<string>(resolve => (release = resolve))
@@ -269,13 +257,6 @@ describe('ReceiptImageManagerComponent', () => {
   });
 });
 
-/**
- * Every case above compiles the dialog with `{ imports: [], template: '' }`
- * and drives it by calling methods, so the list a user actually sees has
- * never rendered: the loading/empty/list three-way gate, one tile per image,
- * the remove-all control that only exists on a multi-image row, and the
- * per-tile spinner that replaces both actions while that slot is busy.
- */
 describe('ReceiptImageManagerComponent, through its own template', () => {
   let fixture: ComponentFixture<ReceiptImageManagerComponent>;
   let component: ReceiptImageManagerComponent;
@@ -308,9 +289,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     transactionsSpy.removeReceiptAt.and.resolveTo(undefined);
     transactionsSpy.removeAllReceipts.and.resolveTo(undefined);
 
-    // `isAtLimit` is a signal on the real service, and it has to stay one
-    // here: an undeclared change-detection strategy is OnPush, so only a
-    // signal read in the template re-renders the view when it flips.
     quotaSpy = jasmine.createSpyObj(
       'ReceiptQuotaService',
       ['refreshCount', 'hasUnlimitedImages', 'imageLimit'],
@@ -419,18 +397,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     ]);
   });
 
-  /**
-   * Remove-all is stamped once per transaction, and the thumbnail, convert
-   * and remove once per image, so each names its transaction by the
-   * description its row shows, and its image by the number the thumbnail's
-   * alt reads. The thumbnail is named by its alt alone; its tooltip, View
-   * image, is read after the name as its description and does not say the
-   * transaction again. A transaction saved with no description is named by
-   * the catalog's words for an untitled one, so no name ends on "of". A
-   * transaction whose first images were removed keeps its survivors at their
-   * storage slots, so its images are numbered by their place in the row, as
-   * the alts are, never by their slots.
-   */
   describe('every image control names its image and its transaction', () => {
     const untitled = createTransaction({
       id: 't3',
@@ -454,7 +420,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([...managedTransactions, untitled, gapped]);
         await render();
 
-        // The tooltips hand their words to the describer in a render hook.
         TestBed.tick();
 
         const removeAll = (group: HTMLElement) => {
@@ -462,9 +427,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           return button ? accessibleName(button) : null;
         };
         const thumbnail = (tile: HTMLElement) => tile.querySelector('.thumbnail-link') as HTMLElement;
-        // Each tile as a reader meets it: the thumbnail, named by its alt,
-        // then the names of its convert and remove, so a name's number sits
-        // beside the alt's.
         const tileNames = (group: HTMLElement) => tiles(group).map(tile => [
           accessibleName(thumbnail(tile)),
           ...Array.from(tile.querySelectorAll('.tile-actions button')).map(button => accessibleName(button)),
@@ -498,11 +460,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           .withContext('Bakery, at slots 2 and 5, its images numbered by their place in the row, as the alts are, never by their slots')
           .toEqual(perTile(quoted('Bakery'), 2));
 
-        // The tile names above compare the catalog with itself, so they would
-        // still pass if imageNumberOf lost its description: the name is held
-        // to its transaction here. The thumbnail's tooltip reaches it as its
-        // description, in whatever words the tooltip has, and those never
-        // say the transaction again.
         /**
          * Each row by the name it shows. The tile names above compare the catalog with itself and
          * would still pass if imageNumberOf lost its description, so each thumbnail's name is held
@@ -529,11 +486,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     }
   });
 
-  /**
-   * tc quotes a description in 「」 in each of these names, and the catalog's
-   * words for an untitled transaction would read, in quotes, as its name: an
-   * untitled transaction is named by those words bare.
-   */
   describe('in tc, an untitled transaction\'s image controls', () => {
     for (const blank of ['', '   ']) {
       it(`name a transaction whose description is ${JSON.stringify(blank)} by the catalog's words, unquoted, and Cafe in quotes`, async () => {
@@ -633,9 +585,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
   it('replaces one busy slot\'s actions with a spinner, leaving its neighbour alone', async () => {
     await render();
     const busySlot = component.groups()[0].images[0].slot;
-    // Driven through the component's own `busyKeys` signal rather than by
-    // spying on `isBusy`: an undeclared change-detection strategy is OnPush
-    // here, so only a signal read in the template re-renders the view.
     component.busyKeys.set(new Set([`t1:${busySlot}`]));
     fixture.detectChanges();
 
@@ -643,7 +592,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     expect(spinner).not.toBeNull();
     expect(spinner?.getAttribute('aria-label')).toBe('receipts.loading');
     expect(tiles(groups()[0])[0].querySelector('.tile-actions button')).toBeNull();
-    // A slot-scoped key locks that slot only: the second tile is still usable.
     expect(tiles(groups()[0])[1].querySelector('mat-spinner')).toBeNull();
     expect(tiles(groups()[0])[1].querySelectorAll('.tile-actions button').length).toBe(2);
   });
@@ -720,8 +668,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         withTheme(theme, () => {
           settleAnimations(document);
           expect(getComputedStyle(line).color).withContext(`${theme} line`).toBe(tokenValue('--color-error-text'));
-          // Opaque, so the pair below is the tint and the text alone,
-          // whatever the line is laid over.
           expect(channels(getComputedStyle(line).backgroundColor).alpha)
             .withContext(`${theme} the tint is opaque`)
             .toBe(1);

@@ -7,11 +7,6 @@ import { DetectorWindow } from './spending-pattern.types';
 import { Transaction } from '../../models';
 import { createTimestamp, createTransaction } from '../services/testing/test-data';
 
-/**
- * Dates are built from local parts throughout. `new Date('2026-01-15')` parses
- * as UTC and lands on the previous day in negative-offset zones, which would
- * make the interval assertions machine-dependent.
- */
 describe('recurring-pattern.utils', () => {
   const toBase = (t: Transaction) => t.amount;
   const window: DetectorWindow = {
@@ -56,9 +51,6 @@ describe('recurring-pattern.utils', () => {
     });
 
     it('keeps CJK characters instead of erasing them', () => {
-      // The duplicate-detection service strips everything outside [a-z0-9],
-      // which reduces this to an empty string and collapses every Japanese
-      // merchant into one cluster. This is the regression guard.
       expect(normalizeMerchant('ネットフリックス')).toBe('ネットフリックス');
       expect(normalizeMerchant('全聯福利中心 #123')).toBe('全聯福利中心');
     });
@@ -145,7 +137,6 @@ describe('recurring-pattern.utils', () => {
       const weekly = computeRecurringGroups(
         series(new Date(2026, 0, 5), 8, 7, 10, 'Gym'), toBase, window);
       expect(weekly.groups[0].cadence).toBe('weekly');
-      // 10 * 30.436875/7
       expect(weekly.groups[0].monthlyEquivalent).toBe(43.48);
 
       const biweekly = computeRecurringGroups(
@@ -160,7 +151,6 @@ describe('recurring-pattern.utils', () => {
         charge(new Date(2026, 0, 12), 20, 'Random Shop'),
         charge(new Date(2026, 3, 20), 20, 'Random Shop'),
       ];
-      // Gaps of 7 and 98 days: the median of 52.5 matches no cadence band.
       expect(computeRecurringGroups(charges, toBase, window).groupCount).toBe(0);
     });
 
@@ -263,9 +253,6 @@ describe('recurring-pattern.utils', () => {
       expect(result.declaredGroupCount).toBe(1);
       expect(result.detectedGroupCount).toBe(1);
       expect(result.groupCount).toBe(2);
-      // Two groups, two transaction sets, so 31.98 is right here. Whether these
-      // are one subscription is a question only the rule set can answer, and no
-      // predicate was passed — see the coverage block below for that case.
       expect(result.totalMonthlyEquivalent).toBe(31.98);
     });
 
@@ -279,9 +266,6 @@ describe('recurring-pattern.utils', () => {
     });
   });
 
-  // The shape #255 describes: a subscription converted into a rule. The history
-  // keeps no recurringId, so it clusters as a detected group forever, while the
-  // new rule builds a declared one alongside it.
   describe('computeRecurringGroups — coverage', () => {
     const converted = () => [
       ...series(new Date(2026, 0, 5), 3, 30, 15.99, 'Netflix', { recurringId: 'rule-n' }),
@@ -297,7 +281,6 @@ describe('recurring-pattern.utils', () => {
       expect(result.groupCount).toBe(1);
       expect(result.detectedGroupCount).toBe(0);
       expect(result.declaredGroupCount).toBe(1);
-      // The figures and the rows have to describe the same set.
       expect(result.groups.length).toBe(1);
     });
 
@@ -362,9 +345,6 @@ describe('recurring-pattern.utils', () => {
     });
 
     it('counts groups that first appeared late in the window as new', () => {
-      // Window ends 30 Jun; newWithinMonths 2 puts the cutoff at 30 Apr. The
-      // weekly cadence is what lets the late group reach three occurrences
-      // inside the remaining two months.
       const charges = [
         ...series(new Date(2026, 0, 5), 6, 30, 10, 'Old', { categoryId: 'a' }),
         ...series(new Date(2026, 4, 5), 6, 7, 10, 'New', { categoryId: 'b' }),

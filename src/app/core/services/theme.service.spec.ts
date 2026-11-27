@@ -25,8 +25,6 @@ describe('ThemeService', () => {
 
     mockDocument = {
       documentElement: mockHtmlElement,
-      // Only the theme-color query returns our fakes; other selectors
-      // (e.g. TestBed teardown queries) get an empty list.
       querySelectorAll: jasmine
         .createSpy('querySelectorAll')
         .and.callFake((selector: string) =>

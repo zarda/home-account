@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so instances
-// built from root `firebase/*` are incompatible with the ones the app's
-// services receive via DI.
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
@@ -30,22 +26,6 @@ import { User, UserPreferences, usageAnalyticsEnabled } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the analytics opt-in against the Firebase
- * emulators.
- *
- * The unit specs drive AnalyticsService against a fake AuthService, so they
- * prove the service reacts to a signal — not that the preference survives the
- * trip to Firestore. That trip is where this feature can quietly fail:
- * updateUserPreferences rewrites the *whole* preferences map from an in-memory
- * copy, and firestore.rules validates the map on the way in. A field that is
- * dropped or rejected there would leave the toggle looking like it worked
- * while collection stayed off (or, worse, on) after a reload.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('Analytics opt-in (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -92,8 +72,6 @@ describe('Analytics opt-in (emulator smoke test)', () => {
   }
 
   const seedProfile = async (): Promise<void> => {
-    // Shaped to satisfy the users/{uid} create rule: every required field
-    // present and correctly typed.
     await setDoc(doc(firestore, `users/${uid}`), {
       email: 'analytics-smoke@example.com',
       displayName: 'Analytics Smoke',
@@ -144,13 +122,9 @@ describe('Analytics opt-in (emulator smoke test)', () => {
       providers: [
         { provide: Auth, useValue: auth },
         { provide: Firestore, useValue: firestore },
-        // Not involved in the preference round-trip; stubbed so the test does
-        // not depend on locale files being served to the Karma browser.
         { provide: TranslationService, useValue: { syncFromDatabase: () => undefined } },
         { provide: ThemeService, useValue: { init: () => undefined } },
         { provide: SecurityLogService, useValue: { record: () => Promise.resolve() } },
-        // The real AuthService is built here, and a real reload would abort
-        // the whole Karma run. This suite signs in once and never switches.
         { provide: PAGE_RELOAD, useValue: () => undefined },
         {
           provide: Router,
@@ -166,8 +140,6 @@ describe('Analytics opt-in (emulator smoke test)', () => {
     await seedProfile();
 
     authService = TestBed.inject(AuthService);
-    // The auth-state listener races the emulator; the round-trip under test is
-    // updateUserPreferences, so the signals are seeded directly.
     authService.isLoading.set(false);
     authService.currentUser.set({
       id: uid,
@@ -185,10 +157,7 @@ describe('Analytics opt-in (emulator smoke test)', () => {
     });
 
     const stored = await storedPreferences();
-    // Firestore accepted the new key, and the rewrite did not drop the
-    // preferences that were already there.
     expect(stored.enableUsageAnalytics).toBeTrue();
-    // Read back through the accessor as premium, the only tier that consults it.
     expect(usageAnalyticsEnabled(asPremium(stored))).toBeTrue();
     expect(stored.baseCurrency).toBe('USD');
     expect(stored.theme).toBe('system');
@@ -208,19 +177,14 @@ describe('Analytics opt-in (emulator smoke test)', () => {
   });
 
   it('should leave a fresh premium profile opted out', async () => {
-    // No migration writes the field, so a premium account that has not answered
-    // reads as off.
     expect(usageAnalyticsEnabled(asPremium(await storedPreferences()))).toBeFalse();
   });
 
   it('should collect for the seeded free-tier profile', async () => {
-    // The seeded document carries no subscription record, so it is free tier.
     expect(service.collectionEnabled()).toBeTrue();
   });
 
   it('should enable and disable collection as a premium account changes its mind', fakeAsync(() => {
-    // Premium, because that is the only tier whose preference is consulted;
-    // a free-tier account cannot express "off" at all.
     const premium = (enableUsageAnalytics?: boolean): User =>
       ({
         id: uid,
@@ -234,12 +198,8 @@ describe('Analytics opt-in (emulator smoke test)', () => {
     authService.currentUser.set(premium());
     TestBed.tick();
     tick();
-    // A premium account that has not answered is off.
     expect(transport.enabledCalls).toEqual([false]);
 
-    // updateUserPreferences re-sets the currentUser signal after the write, so
-    // the change reaches the service the same way it would from the settings
-    // toggle — without a reload.
     authService.currentUser.set(premium(true));
     TestBed.tick();
     tick();
@@ -258,14 +218,10 @@ describe('Analytics opt-in (emulator smoke test)', () => {
     tick();
 
     expect(transport.enabledCalls).toEqual([false, true, false]);
-    // Still one: the second call was dropped by the consent gate.
     expect(transport.events.length).toBe(1);
   }));
 
   it('should coerce the transaction_add usage params through the real pipeline', fakeAsync(() => {
-    // The unit specs prove the validator coerces in isolation; this proves the
-    // typed wrapper's booleans and count survive the consent gate and reach
-    // the transport as the enumerated strings the taxonomy declares.
     authService.currentUser.set({
       id: uid,
       subscription: { tier: 'premium' },
@@ -301,9 +257,6 @@ describe('Analytics opt-in (emulator smoke test)', () => {
   }));
 
   it('should send a receipt confirm\'s buckets through the real pipeline', fakeAsync(() => {
-    // The unit specs prove the taxonomy enumerates each bucket; this proves a
-    // confirm's four dimensions clear the consent gate and the validator
-    // together and reach the transport exactly as sent.
     authService.currentUser.set({
       id: uid,
       subscription: { tier: 'premium' },

@@ -46,7 +46,7 @@ const mockTransactionSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat1',
     description: 'Groceries',
-    date: Timestamp.fromDate(new Date(2024, 5, 15)), // June
+    date: Timestamp.fromDate(new Date(2024, 5, 15)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -61,7 +61,7 @@ const mockTransactionSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat2',
     description: 'Salary June',
-    date: Timestamp.fromDate(new Date(2024, 5, 1)), // June
+    date: Timestamp.fromDate(new Date(2024, 5, 1)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -76,7 +76,7 @@ const mockTransactionSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat1',
     description: 'May expenses',
-    date: Timestamp.fromDate(new Date(2024, 4, 15)), // May
+    date: Timestamp.fromDate(new Date(2024, 4, 15)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -91,7 +91,7 @@ const mockTransactionSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat2',
     description: 'Salary May',
-    date: Timestamp.fromDate(new Date(2024, 4, 1)), // May
+    date: Timestamp.fromDate(new Date(2024, 4, 1)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -109,7 +109,7 @@ const mockPriorYearSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat1',
     description: 'Groceries last June',
-    date: Timestamp.fromDate(new Date(2023, 5, 15)), // June 2023
+    date: Timestamp.fromDate(new Date(2023, 5, 15)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -124,7 +124,7 @@ const mockPriorYearSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat2',
     description: 'Salary last June',
-    date: Timestamp.fromDate(new Date(2023, 5, 1)), // June 2023
+    date: Timestamp.fromDate(new Date(2023, 5, 1)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -139,7 +139,7 @@ const mockPriorYearSet: Transaction[] = [
     currency: 'USD',
     categoryId: 'cat2',
     description: 'Salary last May',
-    date: Timestamp.fromDate(new Date(2023, 4, 1)), // May 2023
+    date: Timestamp.fromDate(new Date(2023, 4, 1)),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
     isRecurring: false
@@ -154,15 +154,13 @@ describe('MonthlyComparisonComponent', () => {
 
   const mockTransactions = mockTransactionSet;
 
-  // Same two months, one year earlier. May 2023 carries income only, which is
-  // what makes the zero-division guard on the expense side observable.
   const mockPriorYearTransactions = mockPriorYearSet;
 
   beforeEach(async () => {
     const mockCurrencyService = {
       currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
       getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
-      convert: (amount: number) => amount, // 1:1 conversion for tests
+      convert: (amount: number) => amount,
     amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) =>
       t.amountInBaseCurrency ?? t.amount,
       formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
@@ -181,12 +179,8 @@ describe('MonthlyComparisonComponent', () => {
       getIntlLocale: () => 'en-US'
     };
 
-    // Desktop by default, matching what the real observer reports in the
-    // headless browser; the mobile cases push a match through it.
     breakpoint$ = new BehaviorSubject<BreakpointState>(breakpointState(false));
 
-    // Echoes its arguments, so an assertion reads which figure and which
-    // digit pattern reached the formatter rather than what Intl makes of them.
     localeFormat = jasmine.createSpyObj('LocaleFormatService', ['formatNumber']);
     localeFormat.formatNumber.and.callFake((value, digits) => `N(${value}|${digits ?? ''})`);
 
@@ -273,20 +267,18 @@ describe('MonthlyComparisonComponent', () => {
     it('should calculate balance per month', () => {
       const monthly = component.monthlyData();
       const june = monthly.find(m => m.month.includes('Jun'));
-      expect(june?.balance).toBe(4800); // 5000 - 200
+      expect(june?.balance).toBe(4800);
     });
 
     it('should calculate income change percentage', () => {
       const monthly = component.monthlyData();
       const june = monthly.find(m => m.month.includes('Jun'));
-      // (5000 - 4500) / 4500 * 100 = 11.11%
       expect(june?.incomeChange).toBeCloseTo(11.11, 1);
     });
 
     it('should calculate expense change percentage', () => {
       const monthly = component.monthlyData();
       const june = monthly.find(m => m.month.includes('Jun'));
-      // (200 - 300) / 300 * 100 = -33.33%
       expect(june?.expenseChange).toBeCloseTo(-33.33, 1);
     });
 
@@ -306,23 +298,21 @@ describe('MonthlyComparisonComponent', () => {
     });
 
     it('should calculate average income', () => {
-      // (5000 + 4500) / 2 = 4750
       expect(component.averageIncome()).toBe(4750);
     });
 
     it('should calculate average expense', () => {
-      // (200 + 300) / 2 = 250
       expect(component.averageExpense()).toBe(250);
     });
 
     it('should find best month', () => {
       const best = component.bestMonth();
-      expect(best?.month).toContain('Jun'); // June has higher balance
+      expect(best?.month).toContain('Jun');
     });
 
     it('should find worst month', () => {
       const worst = component.worstMonth();
-      expect(worst?.month).toContain('May'); // May has lower balance
+      expect(worst?.month).toContain('May');
     });
   });
 
@@ -347,9 +337,8 @@ describe('MonthlyComparisonComponent', () => {
 
     it('should have correct data values', () => {
       const data = component.chartData();
-      // First month is May
-      expect(data.datasets[0].data[0]).toBe(4500); // May income
-      expect(data.datasets[1].data[0]).toBe(300); // May expense
+      expect(data.datasets[0].data[0]).toBe(4500);
+      expect(data.datasets[1].data[0]).toBe(300);
     });
 
     it('fills each bar from the chart palette and edges it in the series edge', () => {
@@ -421,21 +410,18 @@ describe('MonthlyComparisonComponent', () => {
 
     it('should calculate the expense change against the same month last year', () => {
       const june = component.monthlyData().find(m => m.month.includes('Jun'));
-      // (200 - 160) / 160 * 100 = 25%
       expect(june?.yoyExpenseChange).toBeCloseTo(25);
     });
 
     it('should calculate the income change against the same month last year', () => {
       const june = component.monthlyData().find(m => m.month.includes('Jun'));
-      // (5000 - 4000) / 4000 * 100 = 25%
       expect(june?.yoyIncomeChange).toBeCloseTo(25);
     });
 
     it('should leave the change null when last year had nothing of that type', () => {
-      // May 2023 holds income only: dividing by a zero expense would be Infinity.
       const may = component.monthlyData().find(m => m.month.includes('May'));
       expect(may?.yoyExpenseChange).toBeNull();
-      expect(may?.yoyIncomeChange).toBeCloseTo(50); // (4500 - 3000) / 3000
+      expect(may?.yoyIncomeChange).toBeCloseTo(50);
     });
 
     it('should leave last year null for a month with no prior-year data at all', () => {
@@ -458,7 +444,6 @@ describe('MonthlyComparisonComponent', () => {
       expect(data.datasets.length).toBe(4);
       expect(data.datasets[2].label).toBe('Income (last year)');
       expect(data.datasets[3].label).toBe('Expenses (last year)');
-      // May had no prior-year expense bucket entry, June had 160.
       expect(data.datasets[3].data).toEqual([0, 160]);
       expect(data.datasets[2].data).toEqual([3000, 4000]);
     });
@@ -477,7 +462,6 @@ describe('MonthlyComparisonComponent', () => {
       component.priorYearTransactions = [];
       fixture.detectChanges();
 
-      // No ghost legend entries for a year the user has no history for.
       expect(component.hasPriorYearData()).toBeFalse();
       expect(component.chartData().datasets.length).toBe(2);
     });
@@ -504,26 +488,12 @@ describe('MonthlyComparisonComponent', () => {
       component.priorYearTransactions = [];
       fixture.detectChanges();
 
-      // Same rule the chart follows: under a year of history would otherwise
-      // buy a permanent column of em-dashes in an already-scrolling table.
       expect(component.displayedColumns()).not.toContain('yoy');
       expect(component.displayedColumns()).toContain('change');
     });
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so nothing in them
- * renders the empty state, either of the two conditional stat cards, the
- * chart canvas, or a single table row. Two of the sign decisions on this page
- * live in the template alone — `worstMonth`'s `[detailTone]` and the
- * expense column's inverted `.positive`/`.negative`, where a *fall* is good —
- * and no spec has ever evaluated them.
- *
- * Full render: `provideAppCharts()` is mandatory (docs/performance.md:47-49)
- * and `app.smoke.spec.ts:337-340` already proves Chart.js draws a real
- * `<canvas>` headless, so nothing here needs a partial template.
- */
 describe('MonthlyComparisonComponent, through its own template', () => {
   let fixture: ComponentFixture<MonthlyComparisonComponent>;
   let breakpoint$: BehaviorSubject<BreakpointState>;
@@ -536,8 +506,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     fixture.componentInstance.transactions = transactions;
     fixture.componentInstance.priorYearTransactions = priorYear;
     fixture.componentInstance.currency = 'USD';
-    // The table's rows come from the window, not from the transactions: a
-    // month with no activity is still a row.
     fixture.componentInstance.dateRange = range;
     fixture.detectChanges();
   }
@@ -594,7 +562,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(el().querySelector('canvas')).toBeNull();
   });
 
-  // The tab sits directly under the Reports page's h1, with no heading between.
   it("heads the empty state one level under the page's own heading", () => {
     render([]);
 
@@ -629,10 +596,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
   });
 
   it('marks a profitable worst month positive, not negative', () => {
-    // Both months are in surplus here, so `worst` is still a positive
-    // balance — the one case where `[detailTone]` and the '+' prefix
-    // disagree with the card's name. Pure template logic, evaluated nowhere
-    // else in the suite.
     render(mockTransactionSet);
 
     const worst = cardByLabel('reports.worstMonth') as HTMLElement;
@@ -643,8 +606,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
   });
 
   it("shows the best month's deficit as a deficit when every month is in deficit", () => {
-    // One month, expenses only: it is the best month and the worst at once.
-    // The card must not prefix a '+' to the formatter's own minus.
     render(
       [{ ...mockTransactionSet[0], id: 't8', amount: 345, amountInBaseCurrency: 345 }],
       [],
@@ -688,7 +649,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
 
     const detail = (cardByLabel('reports.worstMonth') as HTMLElement)
       .querySelector('.stat-detail') as HTMLElement;
-    // No '+' from the template: the minus is the formatter's own.
     expect(detail.textContent?.trim()).toBe('USD -9000.00');
     expect(detail.classList).toContain('detail-negative');
   });
@@ -732,10 +692,6 @@ describe('MonthlyComparisonComponent, through its own template', () => {
   });
 
   it('reads a rise in expenses as negative while the same rise in income is positive', () => {
-    // The two columns invert each other: spending more is bad, earning more
-    // is good, so the same arrow carries opposite classes in the two cells.
-    // Both are template expressions and this is the only place either is
-    // evaluated. June here rises on both sides.
     render([
       ...mockTransactionSet,
       {

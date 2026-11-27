@@ -214,7 +214,6 @@ describe('the focus indicator of a Material button', () => {
     fixture = TestBed.createComponent(FocusSurfacesHostComponent);
     fixture.detectChanges();
     host = fixture.nativeElement as HTMLElement;
-    // A month chosen: the chip shows with its clear button, and the picker button is filled.
     const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
       .componentInstance as PeriodSelectorComponent;
     selector.onMonthSelected(new Date(2026, 2, 15), { close: () => undefined } as unknown as MatDatepicker<Date>);
@@ -267,9 +266,6 @@ describe('the focus indicator of a Material button', () => {
       expect(outranks(specificityOf('.mat-mdc-button-base:focus-visible'), specificityOf(':focus-visible')))
         .withContext("over the app's own outline, whichever sheet comes first")
         .toBeTrue();
-      // Every copy, whatever query it sits under: one under (forced-colors:
-      // active), or under a query that holds there too, would clear the
-      // outline Material draws in forced colours.
       const copies = styleRules().filter(
         ({ rule }) =>
           selectorsOf(rule.selectorText).includes('.mat-mdc-button-base:focus-visible') &&
@@ -359,8 +355,6 @@ describe('the focus indicator of a Material button', () => {
       expect(readIndicator(fab).corner).toBe(getComputedStyle(fab).borderTopLeftRadius);
     });
 
-    // The FAB's rule and the mini FAB's share a specificity and both match a
-    // mini FAB, so only their order in the sheet gives it the smaller corner.
     it("the mini FAB's indicator follows the mini FAB's own corner, not the FAB's", () => {
       const mini = host.querySelector('[data-case="mini-fab"]') as HTMLElement;
       const fab = host.querySelector('[data-case="fab"]') as HTMLElement;

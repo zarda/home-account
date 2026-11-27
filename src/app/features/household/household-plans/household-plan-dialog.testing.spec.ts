@@ -96,8 +96,6 @@ describe('auditPlanDialog', () => {
   }, FULL_SWEEP_TIMEOUT_MS);
 
   it('scores the same line when an earlier spec left the page scrolled far down', async () => {
-    // Jasmine's report outgrows Karma's frame, and a focus() on a fixture
-    // appended below it scrolls the page; the audit then runs wherever that left it.
     const page = document.scrollingElement!;
     const tall = document.body.appendChild(document.createElement('div'));
     tall.style.height = '3000px';
@@ -128,8 +126,6 @@ describe('auditPlanDialog', () => {
   }, FULL_SWEEP_TIMEOUT_MS);
 
   it('refuses a stop at which axe skipped a rule on an error rather than read it clean', async () => {
-    // Any rule at any stop: the second stop's results gain a rule filed as
-    // axe files one that threw, under `incomplete` with its error.
     const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
     let calls = 0;
     spyOn(axe, 'run').and.callFake(((context: Element, options: RunOptions) =>
@@ -144,12 +140,6 @@ describe('auditPlanDialog', () => {
   });
 
   it('refuses the sweep when the page stays pinned above the viewport and color-contrast throws', async () => {
-    // The CDK will not pin a page it finds already pinned, and the page-top
-    // reset cannot scroll a pinned page, so <html> stays fixed 1700px up with
-    // body wholly above the viewport: what the CDK made of a page left
-    // scrolled before the reset. A pinned page loses its own scroll, and the
-    // audit cannot put back a page it found pinned, so the describe puts the
-    // page back where the case found it once the case has unpinned it.
     const root = document.documentElement;
     const tall = document.body.appendChild(document.createElement('div'));
     tall.style.height = '3000px';

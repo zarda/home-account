@@ -25,7 +25,6 @@ describe('spending-insight.utils', () => {
   });
 
   describe('computeAmountAnomalies', () => {
-    // Baseline 10,10,10,10 -> mean 10, stddev 0, threshold 10, for food and pets.
     const baseline = [
       expense(10), expense(10), expense(10), expense(10),
       expense(10, 'pets'), expense(10, 'pets'), expense(10, 'pets'), expense(10, 'pets'),
@@ -38,7 +37,6 @@ describe('spending-insight.utils', () => {
       expect(result[0].transaction).toBe(outlier);
       expect(result[0].value).toBe(100);
       expect(result[0].typical).toBe(10);
-      // Zero-variance baseline: the threshold collapses to the mean.
       expect(result[0].threshold).toBe(10);
     });
 
@@ -61,9 +59,6 @@ describe('spending-insight.utils', () => {
       expect(result[0].transaction).toBe(bigger);
     });
 
-    // #488: the sort ends in the row id, so a tie at the cap names the same row
-    // on every load. The function lists the candidates in the order its input
-    // holds them (grouped by category), so the tie hands the HIGHER id over first.
     describe('a tie in the amount', () => {
       it('ranks equal amounts by row id', () => {
         const hi = { ...expense(100, 'pets'), id: 'row-b' };
@@ -80,7 +75,6 @@ describe('spending-insight.utils', () => {
       });
 
       it('still ranks a larger amount ahead of a lower id', () => {
-        // Pin: the id only breaks a tie, it never outranks the size.
         const big = { ...expense(300, 'pets'), id: 'row-z' };
         const small = { ...expense(100, 'food'), id: 'row-a' };
         const result = computeAmountAnomalies([small, big], baseline, toBase, 5);
@@ -136,8 +130,6 @@ describe('spending-insight.utils', () => {
     });
 
     it('reads isNew from the cent-rounded previous total', () => {
-      // Pin: a previous total below half a cent rounds to nothing, so the
-      // category counts as new and reports a previous of exactly 0.
       const result = computeCategoryDeltas(
         [expense(50, 'pets')],
         [{ categoryId: 'pets', total: 0.004 }],
@@ -161,13 +153,8 @@ describe('spending-insight.utils', () => {
       expect(result[0].categoryId).toBe('transport');
     });
 
-    // #488: the sort ends in the category id, so a tie names the same category
-    // on every load. The function lists the ids in its own order (this
-    // period's rows first, then the ids found only in the previous period),
-    // so each tie below hands the HIGHER id over first.
     describe('a tie in the absolute change', () => {
       it('ranks a grower and a category that fell to nothing by id', () => {
-        // transport grew by 30 and arrives first; food fell by 30 to nothing.
         const result = computeCategoryDeltas(
           [expense(40, 'transport')],
           [{ categoryId: 'food', total: 30 }, { categoryId: 'transport', total: 10 }],
@@ -178,8 +165,6 @@ describe('spending-insight.utils', () => {
       });
 
       it('ranks changes that tie once rounded to the cent by id', () => {
-        // food grew 0.1 -> 0.3, a change of 0.19999999999999998; pets is new
-        // at exactly 0.2. Over the raw floats pets ranks first.
         const result = computeCategoryDeltas(
           [expense(0.3, 'food'), expense(0.2, 'pets')],
           [{ categoryId: 'food', total: 0.1 }],
@@ -201,7 +186,6 @@ describe('spending-insight.utils', () => {
       });
 
       it('still ranks a larger change ahead of a lower id', () => {
-        // Pin: the id only breaks a tie, it never outranks the size.
         const result = computeCategoryDeltas(
           [expense(50, 'transport'), expense(30, 'food')],
           [{ categoryId: 'utilities', total: 5 }],
