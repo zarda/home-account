@@ -15,9 +15,11 @@ import {
 import {
   AUDIT_SCHEMES,
   catalogTranslator,
+  consoleLines,
   expectContrastScored,
   expectPageHeadingsInOrder,
   provideNoMotion,
+  quietConsole,
   runAxe,
   settleAnimations,
   shownRuns,
@@ -261,6 +263,27 @@ describe('LoginComponent', () => {
         .withContext('a new alert for the same words, which a screen reader says as it comes; the first one kept, its words unchanged, says nothing')
         .not.toBe(first);
       expect(second ? shownRuns(second) : []).withContext('the words the second alert holds, the same as the first').toEqual(words);
+    });
+
+    it("draws the alert anew for the same failure with no warning from Angular that a list tracked by identity was drawn again whole", async () => {
+      const warn = quietConsole('warn', ['NG0956']);
+      mockAuthService.signInWithGoogle.and.callFake(() => Promise.reject({ code: 'auth/popup-blocked' }));
+      const pressAndFailUndrawn = async () => {
+        (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      await pressAndFailUndrawn();
+      const first = host().querySelector('.error-message');
+      await pressAndFailUndrawn();
+      const second = host().querySelector('.error-message');
+
+      expect(second?.getAttribute('role')).withContext('the second block').toBe('alert');
+      expect(second).withContext('a new alert for the same words').not.toBe(first);
+      expect(consoleLines(warn, 'NG0956'))
+        .withContext("Angular's development warning that tracking by identity drew the whole list again, which a list keyed by a field never raises")
+        .toEqual([]);
     });
 
     /**
