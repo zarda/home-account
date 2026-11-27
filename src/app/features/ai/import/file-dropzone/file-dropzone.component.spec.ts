@@ -1895,6 +1895,44 @@ describe('FileDropzoneComponent, through its own template', () => {
       return [...found];
     }
 
+    /**
+     * The value of `prop` that the cascade gives `node` under the pointer, as
+     * declared: of every rule that styles `node` with each `:hover` taken to
+     * hold, under no media query or one the window meets, the most specific,
+     * and of those the last in sheet order. getComputedStyle reads the
+     * resting value, since Karma cannot put the pointer over an element, and
+     * hoverValue reads the `:hover` rules alone, so neither weighs a rule
+     * without `:hover` that wins over them. A rule for a pseudo-element
+     * styles no element and is passed by, and a selector with a functional
+     * pseudo-class is refused rather than weighed.
+     */
+    function valueUnderPointer(node: Element, prop: string): string {
+      const weigh = (selector: string): number[] => {
+        if (selector.includes('(')) throw new Error(`${selector} holds a functional pseudo-class, which this count does not weigh`);
+        const ids = selector.match(/#[\w-]+/g) ?? [];
+        const classes = selector.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? [];
+        const types = selector.replace(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
+        return [ids.length, classes.length, types.length];
+      };
+      const outranks = (a: readonly number[], b: readonly number[]) => {
+        const at = a.findIndex((n, i) => n !== b[i]);
+        return at !== -1 && a[at] > b[at];
+      };
+      let best: { value: string; weight: number[] } | null = null;
+      for (const { media, rule } of styleRules()) {
+        if (media !== null && !matchMedia(media).matches) continue;
+        const value = rule.style.getPropertyValue(prop).trim();
+        if (!value) continue;
+        for (const selector of selectorsOf(rule.selectorText)) {
+          if (/::[\w-]+/.test(selector) || !node.matches(selector.replace(/:hover/g, ':is(*)'))) continue;
+          const weight = weigh(selector);
+          if (!best || !outranks(best.weight, weight)) best = { value, weight };
+        }
+      }
+      if (!best) throw new Error(`no rule declares ${prop} for this element under the pointer`);
+      return best.value;
+    }
+
     it('shows grab on a handle, grabbing once it is pressed and across the list while a photo is held, and no pointer on a zone that holds files', () => {
       fixture.detectChanges();
       const zone = () => el().querySelector('.dropzone') as HTMLElement;
@@ -1977,8 +2015,12 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toThrowError(/no :hover rule/);
       settleAnimations(document);
       expect(getComputedStyle(zone()).borderColor)
-        .withContext('the zone that holds files, its success edge, which its own rule, as specific as the hover rule and after it, keeps under the pointer')
+        .withContext('the zone that holds files, its success edge at rest')
         .toBe(tokenValue('--color-success'));
+      expect(edge()).withContext('the hover rule, which declares the primary edge').toBe('var(--color-primary)');
+      expect(valueUnderPointer(zone(), 'border-color'))
+        .withContext('the zone that holds files, its edge under the pointer: its own rule, as specific as the hover rule and after it, keeps the success edge')
+        .toBe('var(--color-success)');
 
       drag('dragover');
       settleAnimations(document);
