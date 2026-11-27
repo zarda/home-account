@@ -158,7 +158,7 @@ describe('validateAnalyticsParams', () => {
       provider: 'gemini', failure: 'timeout', duration: '15s_to_60s',
     };
     expect(validateAnalyticsParams('receipt_import', full)).toEqual(full);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _omitted only names the key the rest leaves out
     const { path: _omitted, ...missingPath } = full;
     expect(validateAnalyticsParams('receipt_import', missingPath)).toBeNull();
   });
@@ -168,7 +168,7 @@ describe('validateAnalyticsParams', () => {
     // flagged is a figure about its receipts, and the enumeration keeps it out.
     const full = { path: 'form', engine: 'native_after_cloud', type_flagged: 'several', type_flipped: 'one' };
     expect(validateAnalyticsParams('receipt_confirm', full)).toEqual(full);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _omitted only names the key the rest leaves out
     const { type_flipped: _omitted, ...missingFlipped } = full;
     expect(validateAnalyticsParams('receipt_confirm', missingFlipped)).toBeNull();
     expect(validateAnalyticsParams('receipt_confirm', { ...full, type_flagged: 2 })).toBeNull();

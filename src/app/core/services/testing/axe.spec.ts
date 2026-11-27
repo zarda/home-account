@@ -54,7 +54,7 @@ import { keepThePageWhereFound } from './page-scroll';
   // that would normally stop it is the very defect axe has to find, so it is
   // disabled here and nowhere else.
   template: `
-    <!-- eslint-disable-next-line @angular-eslint/template/alt-text -->
+    <!-- eslint-disable-next-line @angular-eslint/template/alt-text -- an image with no text alternative is the defect axe has to find -->
     <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
   `,
 })

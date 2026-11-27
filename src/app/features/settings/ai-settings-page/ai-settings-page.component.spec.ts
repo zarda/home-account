@@ -133,7 +133,7 @@ describe('AiSettingsPageComponent', () => {
         theme: 'system',
         defaultCategories: [],
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
     } as any);
     authServiceMock.updateUserPreferences.and.returnValue(Promise.resolve());
 
@@ -231,7 +231,7 @@ describe('AiSettingsPageComponent', () => {
           defaultCategories: [],
           ...preferences,
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
       } as any);
       component.ngOnInit();
     }

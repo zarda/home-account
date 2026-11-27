@@ -636,6 +636,10 @@ export class GeminiService extends CloudLLMProviderBase {
 
   // Helper: Filter reasoning context specifically for financial advice
   // Aggressively removes all metadata, drafts, and reasoning to extract ONLY final advice
+  /**
+   * Gemma 4's drafts and metadata are cut first. A Gemini model's output is cleaner, so it takes only
+   * the light filtering every model gets.
+   */
   private filterReasoningContextForAdvice(text: string): string {
     let cleaned = text
       // Remove thinking tokens
@@ -672,8 +676,6 @@ export class GeminiService extends CloudLLMProviderBase {
 
       // Remove common draft/reasoning prefixes
       cleaned = cleaned.replace(/^(Draft\s+\d+:|Wait,|Let's|Actually,|One\s+more|Final\s+check|Final\s+selection|Action\s+\d+:|\d+\.\s+)/gm, '');
-    } else {
-      // LIGHT filtering for Gemini models (cleaner output naturally)
     }
 
     // Remove asterisks and formatting (all models)

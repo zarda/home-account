@@ -335,7 +335,10 @@ export class WeeklyRecapService {
     }
   }
 
-  /** One entry per account, overwritten — last week's is of no use to anyone. */
+  /**
+   * One entry per account, overwritten — last week's is of no use to anyone. A refused write is let
+   * go: it costs one request next visit, never the narrative.
+   */
   private writeNarrativeCache(userId: string, key: string, text: string): void {
     try {
       localStorage.setItem(

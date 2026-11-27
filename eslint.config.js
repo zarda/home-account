@@ -229,6 +229,7 @@ module.exports = defineConfig([
       // — a component left on default is not a bug anyone would notice, it is
       // just work the browser repeats forever.
       "@angular-eslint/prefer-on-push-component-change-detection": "error",
+      "no-empty": ["error", { allowEmptyCatch: true }],
     },
   },
   {

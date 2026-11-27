@@ -467,6 +467,11 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  /**
+   * The recurring catch-up and the closed months' snapshots are not awaited, and a failure of either
+   * is let go: the dashboard still renders with the data it has, and snapshots are history, not a
+   * precondition for anything.
+   */
   ngOnInit(): void {
     // Load budgets once; the derived budgetAlerts signal feeds the inline
     // alert banner declaratively. Deliberately outside loadData():
@@ -496,9 +501,7 @@ export class DashboardComponent implements OnInit {
     // Post recurring occurrences that came due since the app was last open.
     // Deliberately outside loadData(): period toggles must not re-run it.
     // The live subscriptions above surface newly posted docs automatically.
-    this.recurringService.catchUpRecurringTransactions().catch(() => {
-      // Non-fatal: the dashboard still renders with existing data.
-    });
+    this.recurringService.catchUpRecurringTransactions().catch(() => undefined);
 
     // Write insight snapshots for any month that closed while the app was shut.
     // Also outside loadData() for the same reason, and hooked here rather than in
@@ -507,9 +510,7 @@ export class DashboardComponent implements OnInit {
     // landing route, so history accumulates even for a user who never opens
     // Reports. The service shares one in-flight run, so the insights tab calling
     // it too is free.
-    this.insightSnapshots.generateClosedMonths().catch(() => {
-      // Non-fatal: snapshots are history, not a precondition for anything.
-    });
+    this.insightSnapshots.generateClosedMonths().catch(() => undefined);
 
     // Every emission, not the snapshot: a second reminder tapped while the
     // page is open changes only the query.

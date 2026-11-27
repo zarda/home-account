@@ -222,6 +222,10 @@ export function readDismissedRecapWeek(uid: string): string | null {
   }
 }
 
+/**
+ * Records the recap week dismissed on this device. A refused write is let go: it costs one repeat of
+ * the card, never a failed dismissal.
+ */
 export function writeDismissedRecapWeek(uid: string, key: string): void {
   try {
     localStorage.setItem(weeklyRecapStorageKeys(uid).dismissed, key);
@@ -230,7 +234,10 @@ export function writeDismissedRecapWeek(uid: string, key: string): void {
   }
 }
 
-/** Drop both keys — what sign-out and an account switch leave behind. */
+/**
+ * Drop both keys — what sign-out and an account switch leave behind. A store that refuses removal
+ * refuses reads too, so its refusal leaves nothing to do.
+ */
 export function clearWeeklyRecapDeviceState(uid: string): void {
   const keys = weeklyRecapStorageKeys(uid);
   try {

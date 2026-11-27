@@ -136,7 +136,9 @@ export class InsightsTabComponent implements OnInit {
    * The rules read keeps InsightsService's coverage input fresh: a conversion
    * (or a rule added anywhere else) recomputes the facts, so what the rules
    * cover leaves the figures and the list together. It stays open while its
-   * listener lives and ends with the tab.
+   * listener lives and ends with the tab. The closed months' snapshots are not
+   * awaited, and their failure is let go: the live tab does not depend on
+   * stored history.
    */
   ngOnInit(): void {
     // The constructor effect above performs the initial load once inputs are
@@ -147,9 +149,7 @@ export class InsightsTabComponent implements OnInit {
     // Also triggered from the dashboard; the service shares one in-flight run,
     // so this only matters for someone deep-linking straight to Reports, who
     // would otherwise be a session behind on history.
-    this.snapshots.generateClosedMonths().catch(() => {
-      // Non-fatal: the live tab does not depend on stored history.
-    });
+    this.snapshots.generateClosedMonths().catch(() => undefined);
   }
 
   /**

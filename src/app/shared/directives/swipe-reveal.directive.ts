@@ -113,6 +113,11 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
     this.velocity = 0;
   };
 
+  /**
+   * A pointer capture that throws as a drag starts is let go: synthetic events, Karma's among them,
+   * have no active pointer to capture, and capture is a nicety on real devices, not a dependency,
+   * since the listeners sit on the surface either way.
+   */
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (this.state === 'idle') return;
     const dx = event.clientX - this.startX;

@@ -272,7 +272,7 @@ describe('AuthService (emulator smoke test)', () => {
 
       // The service has no document listener, so the signal never picks up
       // the other device's theme — only the field this call itself deleted.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _removed only names the key the rest leaves out
       const { dashboardLayout: _removed, ...rest } = before as unknown as Record<string, unknown>;
       expect(service.currentUser()!.preferences).toEqual(rest as unknown as typeof before);
     });

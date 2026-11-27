@@ -335,6 +335,10 @@ export class AiSummaryComponent {
     };
   }
 
+  /**
+   * This session's summary and advice for a key while they are fresh. A cache that cannot be read is
+   * ignored and counts as none.
+   */
   private getCachedInsights(key: string): { summary: string; advice: string } | null {
     try {
       const cached = sessionStorage.getItem(key);
@@ -350,6 +354,7 @@ export class AiSummaryComponent {
     return null;
   }
 
+  /** Keeps the summary and advice for this session. A refused write, a full quota say, is ignored. */
   private cacheInsights(key: string, summary: string, advice: string): void {
     try {
       sessionStorage.setItem(key, JSON.stringify({
@@ -362,6 +367,7 @@ export class AiSummaryComponent {
     }
   }
 
+  /** Drops this session's summary and advice for a key. A store that refuses is ignored. */
   private clearCache(key: string): void {
     try {
       sessionStorage.removeItem(key);

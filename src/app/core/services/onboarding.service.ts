@@ -76,6 +76,11 @@ export class OnboardingService {
     });
   }
 
+  /**
+   * Records the first run as done, and swallows a failed write with no toast: the flag stays absent,
+   * so the next launch offers the welcome again. That retry is the design, and a failed write is not
+   * the user's problem.
+   */
   private async persistCompletion(): Promise<void> {
     try {
       await this.auth.updateUserPreferences({ onboardingCompleted: true });

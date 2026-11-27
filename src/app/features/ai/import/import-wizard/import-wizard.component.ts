@@ -1158,6 +1158,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.selectedFiles().filter(f => looksLikeImageFile(f));
   }
 
+  /**
+   * Writes the reviewed rows. A throw from the receipt confirmation's usage report is swallowed:
+   * usage statistics are never a precondition, and the rows have landed.
+   */
   async confirmImport(): Promise<void> {
     this.isImporting.set(true);
     this.consumeHandedOverReview();
@@ -1381,7 +1385,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private consumeHandedOverReview(): void {
     if (!this.fromCamera) return;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _consumed only names the review the rest leaves out
     const { importResult: _consumed, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     try {
       history.replaceState(rest, '');

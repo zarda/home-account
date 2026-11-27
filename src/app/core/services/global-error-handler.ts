@@ -33,6 +33,10 @@ export class GlobalErrorHandler implements ErrorHandler {
   private injector = inject(Injector);
   private lastNotifiedAt = 0;
 
+  /**
+   * When bootstrap has not got far enough for the snackbar, the notification's throw is swallowed:
+   * the console entry written first is the best that can be done.
+   */
   handleError(error: unknown): void {
     // Zone wraps async errors; unwrap so the log carries the real cause.
     const unwrapped = (error as { rejection?: unknown })?.rejection ?? error;

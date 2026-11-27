@@ -59,7 +59,9 @@ export function reminderLanguageStorageKey(userId: string): string {
  * without injecting this service and dragging the sweep effects, the plugin
  * and the budget and recurring graphs into an erasure. The in-memory mirror
  * needs nothing from here: the user-switch effect empties it when the session
- * the deletion ends signs out.
+ * the deletion ends signs out. A store that refuses removal refuses reads too,
+ * so its refusal is let go: nothing is left behind that a later session could
+ * act on.
  */
 export function clearReminderDeviceState(userId: string): void {
   try {
@@ -279,6 +281,10 @@ export class ReminderService {
     }
   }
 
+  /**
+   * Records the language the pending reminders were booked in. A store that refuses the write is let
+   * go: it costs a second booking at the next start, in the same words.
+   */
   private writeBookedLanguage(userId: string, language: string): void {
     try {
       localStorage.setItem(reminderLanguageStorageKey(userId), language);
@@ -363,7 +369,9 @@ export class ReminderService {
    * The account the retired reminders belong to is passed in rather than read:
    * on a sign-out the auth signal has already moved off it, and dropping the
    * keys under the wrong account would leave the departing one's reminders
-   * cancelled and still logged as delivered.
+   * cancelled and still logged as delivered. A plugin absent from this binary,
+   * or a call the OS refused, is swallowed: reminders are a convenience and
+   * must never surface as a failure.
    */
   private async cancelScheduledFor(userId: string | null): Promise<void> {
     // Nothing is ever scheduled ahead of time on the web, and the plugin proxy
@@ -798,6 +806,9 @@ export class ReminderService {
    * the day of the sweep is among them, at the moment the pending list holds
    * (`stillPending`). What is not pending, a bill raised when it was due or a
    * budget alert already shown, is never raised again.
+   *
+   * A plugin absent from this binary, or a call the OS refused, is swallowed:
+   * reminders are a convenience and must never surface as a failure.
    */
   private async deliverNative(
     userId: string,
@@ -1022,6 +1033,10 @@ export class ReminderService {
     }
   }
 
+  /**
+   * Writes the delivered log. Private-mode Safari and a full quota both throw here, and the throw is
+   * let go: the cost is at most one repeat in a later session, never a failed sweep.
+   */
   private writeSentLog(userId: string, log: Record<string, number>): void {
     try {
       localStorage.setItem(reminderSentStorageKey(userId), JSON.stringify(log));

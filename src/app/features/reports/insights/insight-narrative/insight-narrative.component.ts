@@ -250,6 +250,10 @@ export class InsightNarrativeComponent {
     }
   }
 
+  /**
+   * Keeps the narrative for this session. A full quota or a disabled store is let go: it is not
+   * fatal, the narrative just regenerates next time.
+   */
   private writeCache(key: string, value: string): void {
     try {
       sessionStorage.setItem(key, value);
@@ -258,6 +262,10 @@ export class InsightNarrativeComponent {
     }
   }
 
+  /**
+   * Drops this session's cached narrative and asks for it again. A store that refuses the removal
+   * has nothing to clear.
+   */
   regenerate(): void {
     const facts = this.facts();
     if (!facts) {

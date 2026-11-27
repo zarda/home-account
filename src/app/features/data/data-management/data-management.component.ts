@@ -598,7 +598,8 @@ export class DataManagementComponent implements OnInit, OnDestroy {
    * Best-effort: the persistent cache still holds the deleted user's rows
    * until cleared, and clearing requires terminating the SDK first. Errors
    * are swallowed because the hard reload below drops the in-memory state
-   * either way.
+   * either way, and stale cache rows are unreachable without the deleted
+   * account's credentials.
    */
   private async clearLocalFirestoreCache(): Promise<void> {
     try {

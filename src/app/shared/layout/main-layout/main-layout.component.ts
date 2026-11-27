@@ -183,6 +183,10 @@ export class MainLayoutComponent {
     }
   }
 
+  /**
+   * Remembers whether the sidebar is collapsed. With storage unavailable (private mode) the
+   * preference is session-only.
+   */
   private persistCollapsePreference(collapsed: boolean): void {
     try {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));

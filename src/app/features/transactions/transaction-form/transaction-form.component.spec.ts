@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
+import { DOWN_ARROW, END } from '@angular/cdk/keycodes';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
@@ -4144,9 +4145,13 @@ describe('TransactionFormComponent, through its own template', () => {
       // (`_initializeSelection`); awaited first so the single press below
       // starts from EUR rather than racing that sync.
       await fixture.whenStable();
+      const picked = spyOn(component, 'onCurrencySelected').and.callThrough();
 
-      pressOnClosedSelect(40 /* DOWN_ARROW */, 1);
+      pressOnClosedSelect(DOWN_ARROW, 1);
 
+      expect(picked)
+        .withContext('the key reached the placeholder')
+        .toHaveBeenCalledOnceWith(jasmine.objectContaining({ value: component.otherCurrency }));
       expect(open).not.toHaveBeenCalled();
       expect(component.form.get('currency')?.value).toBe('EUR');
       expect(component.formCurrency()).toBe('EUR');
@@ -4158,9 +4163,13 @@ describe('TransactionFormComponent, through its own template', () => {
       renderWithDialogAnswer();
       fellBack();
       await fixture.whenStable();
+      const picked = spyOn(component, 'onCurrencySelected').and.callThrough();
 
-      pressOnClosedSelect(35 /* END */);
+      pressOnClosedSelect(END);
 
+      expect(picked)
+        .withContext('the key reached the placeholder')
+        .toHaveBeenCalledOnceWith(jasmine.objectContaining({ value: component.otherCurrency }));
       expect(open).not.toHaveBeenCalled();
       expect(component.form.get('currency')?.value).toBe('USD');
       expect(component.formCurrency()).toBe('USD');

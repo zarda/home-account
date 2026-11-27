@@ -295,6 +295,10 @@ export class InsightsService {
     }
   }
 
+  /**
+   * Keeps a computation for this session. A full quota or a disabled store is let go: recomputing is
+   * cheap, so it is not fatal.
+   */
   private writeCache(key: string, entry: CachedComputation): void {
     try {
       sessionStorage.setItem(key, JSON.stringify(entry));
@@ -303,6 +307,10 @@ export class InsightsService {
     }
   }
 
+  /**
+   * Drops this session's cached computations for a window. With the store unavailable there is
+   * nothing to clear.
+   */
   private forget(window: InsightWindow): void {
     try {
       const windowKey = `${dayKey(window.start)}_${dayKey(window.end)}`;

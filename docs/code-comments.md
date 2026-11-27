@@ -26,7 +26,7 @@ rather than a habit:
 |---|---|
 | `colors:check`, `direction:check` | Read their markers out of comments, so those comments stay, each with its reason |
 | Tailwind | Reads every non-spec `.ts` and `.html` under `src` as class candidates, comments and JSDoc included: a word in a comment can ship a utility (`.ring` once did; one template comment is today the only source of `.sticky`) |
-| ESLint | `no-empty` and `@typescript-eslint/no-empty-function` pass a block that holds only a comment: 39 blocks in `src` are lint-legal only for that reason, so each needs a statement or the rule's option before its comment can go |
+| ESLint | `no-empty` and `@typescript-eslint/no-empty-function` pass a block that holds only a comment, and 39 blocks in `src` once passed for that reason alone. Now none does: `no-empty` takes `allowEmptyCatch` in `eslint.config.js`, a catch that swallows says why in its function's JSDoc, an arrow that does nothing returns `undefined`, and the one empty `else` is gone. A directive's reason stands after its ` -- `, not in a comment beside it |
 
 ## What counts as JSDoc
 

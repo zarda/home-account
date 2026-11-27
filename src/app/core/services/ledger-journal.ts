@@ -80,6 +80,10 @@ function readJson(key: string): unknown {
   }
 }
 
+/**
+ * Writes an entry, or removes it for null. Unwritable storage loses the entry, which is let go: the
+ * weekly full pass is the floor.
+ */
 function writeJson(key: string, value: unknown): void {
   try {
     const store = storage();
@@ -199,7 +203,8 @@ export function forgetJournalHousehold(uid: string, hid: string): void {
  * Everything this device holds for one account: its journal, and the sweep
  * stamps of every household, including those the journal and the index no
  * longer name. For an erased account, whose household and row ids would
- * otherwise stay on the device.
+ * otherwise stay on the device. Storage that cannot be listed cannot be
+ * searched either, so the stamps stay and the refusal is let go.
  */
 export function clearLedgerDeviceState(uid: string): void {
   writeJson(ledgerJournalKey(uid), null);

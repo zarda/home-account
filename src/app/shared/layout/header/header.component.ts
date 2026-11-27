@@ -192,6 +192,11 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     this.keyboardShortcuts.openPalette();
   }
 
+  /**
+   * Dismisses the shortcuts hint and remembers it on this device. When storage refuses the write the
+   * dismissal lasts only as long as this header, and a lock, which mounts a new one, shows the hint
+   * again: storage that reads but will not write is too rare to carry a session-wide flag for.
+   */
   dismissShortcutsHint(): void {
     if (this.shortcutsHintDismissed()) return;
     this.shortcutsHintDismissed.set(true);

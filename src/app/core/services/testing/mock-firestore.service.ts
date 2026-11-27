@@ -606,7 +606,7 @@ export class MockFirestoreService {
     this._waitForPendingWritesSpy.call();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- keeps FirestoreService's signature; a mock id does not read the path
   generateId(_collectionPath: string): string {
     return `mock-id-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   }

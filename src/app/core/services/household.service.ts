@@ -104,6 +104,10 @@ function readSelection(uid: string): string | null {
   }
 }
 
+/**
+ * Remembers the household selected on this device. A store that refuses the write is let go: the
+ * selection still holds for this session, and only the next visit loses it.
+ */
 function writeSelection(uid: string, householdId: string): void {
   try {
     localStorage.setItem(householdSelectionKey(uid), householdId);
@@ -112,6 +116,10 @@ function writeSelection(uid: string, householdId: string): void {
   }
 }
 
+/**
+ * Forgets the household selected on this device. A refusal is let go: storage this client cannot
+ * reach is storage it cannot erase either.
+ */
 function forgetSelection(uid: string): void {
   try {
     localStorage.removeItem(householdSelectionKey(uid));

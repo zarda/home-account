@@ -78,7 +78,9 @@ function lastCompleteElementEnd(payload: string): number {
  * Throws `AI_ANSWER_INCOMPLETE` when nothing usable can be read — the answer
  * broke before its first complete row, or was never a list at all. Both reach
  * the user as one classified, translated failure rather than as whatever the
- * JSON parser happened to say.
+ * JSON parser happened to say. A payload that does not parse falls through to
+ * the salvage, the case it exists for; a salvage that does not parse either
+ * keeps nothing, and the throw is the answer.
  */
 export function parseModelJsonArray(payload: string): ParsedModelArray {
   try {

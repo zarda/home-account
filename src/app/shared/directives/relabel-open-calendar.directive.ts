@@ -57,7 +57,7 @@ export function openCalendarContent<D>(picker: MatDatepicker<D>): OpenCalendar |
 // The calendar's own element is the selector on purpose: a host cannot then
 // declare a calendar and leave the attribute off it, only forget the import,
 // which material:check fails.
-// eslint-disable-next-line @angular-eslint/directive-selector
+// eslint-disable-next-line @angular-eslint/directive-selector -- the selector is the calendar's own element, so a host cannot declare a calendar and leave the attribute off it
 @Directive({ selector: 'mat-datepicker' })
 export class RelabelOpenCalendarDirective {
   constructor() {

@@ -116,7 +116,7 @@ function pageProviders(): Provider[] {
       theme: 'system',
       defaultCategories: [],
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
   } as any);
 
   const notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
