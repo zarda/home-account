@@ -689,9 +689,11 @@ export async function expectPageHeadingsInOrder(root: Element, where = 'the page
 }
 
 /**
- * The headings under `root`, in document order, each as its level's tag and
- * its trimmed text: `h2 Budget Progress`. What a reader moving by heading
- * hears, for a spec to hold the outline whole.
+ * Every h1 to h6 under `root`, in document order, reached or not, each as
+ * its level's tag and its trimmed text: `h2 Budget Progress`, for a spec to
+ * hold the outline whole. It reads a heading's text, an icon's ligature
+ * included, not the name a reader moving by heading hears, so a heading
+ * whose words and name differ is read by a spec's own reader.
  */
 export function headingOutline(root: Element): string[] {
   return Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'), heading =>
