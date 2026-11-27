@@ -68,19 +68,21 @@ export class AiSummaryComponent {
   private analytics = inject(AnalyticsService);
   private sanitizer = inject(DomSanitizer);
 
-  // Inputs
+  /** Inputs */
   transactions = input<Transaction[]>([]);
   period = input<string>('this month');
   baseCurrency = input<string>('USD');
   previousPeriodData = input<PreviousPeriodData | null>(null);
   previousPeriodByCategory = input<CategoryTotal[] | null>(null);
-  // Trailing-window expenses (~6 months, including the current period) used as
-  // the baseline for RAG anomaly detection. Null falls back to current period.
+  /**
+   * Trailing-window expenses (~6 months, including the current period) used as
+   * the baseline for RAG anomaly detection. Null falls back to current period.
+   */
   historicalExpenses = input<Transaction[] | null>(null);
   budgets = input<Budget[]>([]);
   goals = input<Goal[]>([]);
 
-  // State
+  /** State */
   summary = signal<string>('');
   advice = signal<string>('');
   isLoading = signal(false);
@@ -100,18 +102,20 @@ export class AiSummaryComponent {
   /** Beyond this a stored summary describes a window the user has moved on from. */
   private static readonly CACHE_TTL_MS = 60 * 60 * 1000;
 
-  // The user's RAG grounding depth (persisted in Firestore; legacy boolean migrated)
+  /** The user's RAG grounding depth (persisted in Firestore; legacy boolean migrated) */
   private ragLevel = computed(() =>
     effectiveRagLevel(this.authService.currentUser()?.preferences)
   );
 
-  // Cache key for sessionStorage (includes locale for language-specific
-  // caching, and the RAG level so changing tiers regenerates instead of
-  // serving a stale cached summary).
-  //
-  // Read once per request, in the effect below, and then passed down. Never
-  // re-read after an await: it tracks live signals, so re-reading it at write
-  // time filed a finished summary under whatever the selector had moved to.
+  /**
+   * Cache key for sessionStorage (includes locale for language-specific
+   * caching, and the RAG level so changing tiers regenerates instead of
+   * serving a stale cached summary).
+   *
+   * Read once per request, in the effect below, and then passed down. Never
+   * re-read after an await: it tracks live signals, so re-reading it at write
+   * time filed a finished summary under whatever the selector had moved to.
+   */
   private cacheKey = computed(() => {
     // A fingerprint of every id and revision, not just the first few: the
     // period selector groups far more than five transactions, and a set that
@@ -130,16 +134,18 @@ export class AiSummaryComponent {
     return `ai-summary-${this.period()}-${locale}-${grounding}-${provider}-${goalsFingerprint}-${txFingerprint}`;
   });
 
-  // Check if any cloud AI provider is available
+  /** Check if any cloud AI provider is available */
   isAvailable = computed(() => this.cloudLLMProvider.hasAnyCloudProvider());
 
-  // Minimum transactions required for insights
+  /** Minimum transactions required for insights */
   hasEnoughData = computed(() => this.transactions().length >= 3);
 
-  // Prompt category names resolve through the categories signal (in the
-  // providers and RagContextService). Generating before it loads would label
-  // every category "Other" and cache that summary for an hour, so generation
-  // waits until the merged defaults+user list has arrived.
+  /**
+   * Prompt category names resolve through the categories signal (in the
+   * providers and RagContextService). Generating before it loads would label
+   * every category "Other" and cache that summary for an hour, so generation
+   * waits until the merged defaults+user list has arrived.
+   */
   private categoriesReady = computed(() => this.categoryService.categories().length > 0);
 
   constructor() {
@@ -376,7 +382,7 @@ export class AiSummaryComponent {
     }
   }
 
-  // Convert period key to human-readable string for AI prompts
+  /** Convert period key to human-readable string for AI prompts */
   private formatPeriod(period: string): string {
     const periodMap: Record<string, string> = {
       'thisMonth': 'this month',

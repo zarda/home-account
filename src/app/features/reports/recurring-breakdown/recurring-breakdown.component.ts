@@ -41,15 +41,17 @@ export class RecurringBreakdownComponent {
   private _transactions = signal<Transaction[]>([]);
   private _currency = signal('USD');
 
-  // Expose currency for template
+  /** Expose currency for template */
   get currencyCode(): string {
     return this._currency();
   }
 
-  // Base-currency value of a transaction for this card's totals. Reads the
-  // write-time snapshot (docs/money-snapshots.md) rather than converting at
-  // today's rate, so this card and the exported report of the same period
-  // total the same way.
+  /**
+   * Base-currency value of a transaction for this card's totals. Reads the
+   * write-time snapshot (docs/money-snapshots.md) rather than converting at
+   * today's rate, so this card and the exported report of the same period
+   * total the same way.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this._currency());
   }
@@ -90,7 +92,7 @@ export class RecurringBreakdownComponent {
 
   private totalExpenses = computed(() => this.recurringTotal() + this.oneOffTotal());
 
-  // Recurring as a percentage of total expenses, guarded against a zero total.
+  /** Recurring as a percentage of total expenses, guarded against a zero total. */
   recurringShare = computed(() => {
     const total = this.totalExpenses();
     return total > 0 ? (this.recurringTotal() / total) * 100 : 0;

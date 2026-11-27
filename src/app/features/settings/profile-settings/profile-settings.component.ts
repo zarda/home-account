@@ -79,21 +79,23 @@ export class ProfileSettingsComponent {
 
   currencies = SUPPORTED_CURRENCIES;
 
-  // Current profile
+  /** Current profile */
   displayName = signal(this.authService.currentUser()?.displayName || '');
 
-  // Current preferences
+  /** Current preferences */
   baseCurrency = baseCurrencyOf(this.authService.currentUser());
   theme: ThemePreference = this.authService.currentUser()?.preferences?.theme || 'system';
   dateFormat = this.dateFormatService.preference();
   language: SupportedLocale = (this.authService.currentUser()?.preferences?.language as SupportedLocale) || this.translationService.currentLocale();
 
-  // Pattern-only labels keep the select value from colliding with the arrow;
-  // the worked example moves to helper text below the field. The fixed
-  // patterns and their examples are the table the service writes with.
-  // Automatic is named by its key and translated in the template: a name
-  // translated here is never translated again, so it would stay in the
-  // language the page opened in after a language picked on it (ADR 0182).
+  /**
+   * Pattern-only labels keep the select value from colliding with the arrow;
+   * the worked example moves to helper text below the field. The fixed
+   * patterns and their examples are the table the service writes with.
+   * Automatic is named by its key and translated in the template: a name
+   * translated here is never translated again, so it would stay in the
+   * language the page opened in after a language picked on it (ADR 0182).
+   */
   dateFormats: DateFormatOption[] = [
     { value: DATE_FORMAT_AUTO, labelKey: 'settings.dateFormatAuto', example: '' },
     ...Object.entries(FIXED_FORMATS).map(([value, format]) => ({

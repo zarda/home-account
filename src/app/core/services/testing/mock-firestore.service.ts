@@ -11,7 +11,7 @@ import {
   type DocumentWithMetadata
 } from '../firestore.service';
 
-// Simple spy implementation that works without jasmine in production builds
+/** Simple spy implementation that works without jasmine in production builds */
 interface SpyCall {
   args: unknown[];
 }
@@ -195,11 +195,11 @@ class SimpleSpy {
  */
 @Injectable()
 export class MockFirestoreService {
-  // Store for mock data
+  /** Store for mock data */
   private mockData = new Map<string, unknown>();
   private mockCollections = new Map<string, unknown[]>();
 
-  // Spies for verifying calls
+  /** Spies for verifying calls */
   private _getDocumentSpy = new SimpleSpy();
   private _getCollectionSpy = new SimpleSpy();
   private _getCollectionFromServerSpy = new SimpleSpy();
@@ -282,12 +282,12 @@ export class MockFirestoreService {
    */
   refuseBatch?: (ops: readonly BatchOp[]) => unknown;
 
-  // Set mock data for a document path
+  /** Set mock data for a document path */
   setMockDocument(path: string, data: unknown): void {
     this.mockData.set(path, data);
   }
 
-  // Set mock data for a collection path
+  /** Set mock data for a collection path */
   setMockCollection(path: string, data: unknown[]): void {
     this.mockCollections.set(path, data);
   }
@@ -301,7 +301,7 @@ export class MockFirestoreService {
     this.mockAggregates.set(path, totals);
   }
 
-  // Clear all mock data
+  /** Clear all mock data */
   clearMocks(): void {
     this.mockData.clear();
     this.mockCollections.clear();
@@ -346,8 +346,10 @@ export class MockFirestoreService {
     return (this.mockData.get(path) as T) ?? null;
   }
 
-  // Serves from the same store as getDocument — the split spy is what
-  // matters, so specs can assert a read went to the server.
+  /**
+   * Serves from the same store as getDocument — the split spy is what
+   * matters, so specs can assert a read went to the server.
+   */
   async getDocumentFromServer<T>(path: string): Promise<T | null> {
     this.log('getDocumentFromServer', path);
     this._getDocumentFromServerSpy.call(path);
@@ -360,19 +362,23 @@ export class MockFirestoreService {
     return (this.mockCollections.get(collectionPath) as T[]) ?? [];
   }
 
-  // Serves from the same store as getCollection — the split spy is what
-  // matters, so specs can assert a read went through the server-only variant.
+  /**
+   * Serves from the same store as getCollection — the split spy is what
+   * matters, so specs can assert a read went through the server-only variant.
+   */
   async getCollectionFromServer<T>(collectionPath: string, options?: unknown): Promise<T[]> {
     this.log('getCollectionFromServer', collectionPath);
     this._getCollectionFromServerSpy.call(collectionPath, options);
     return (this.mockCollections.get(collectionPath) as T[]) ?? [];
   }
 
-  // Its own spy, not getCollection's: a count is an aggregate query that
-  // reads no documents, so a spec asserting "this path was swept" and one
-  // asserting "this path was only counted" are different statements. Sharing
-  // one spy made them indistinguishable, and five specs worked around it with
-  // `spyOn` instead.
+  /**
+   * Its own spy, not getCollection's: a count is an aggregate query that
+   * reads no documents, so a spec asserting "this path was swept" and one
+   * asserting "this path was only counted" are different statements. Sharing
+   * one spy made them indistinguishable, and five specs worked around it with
+   * `spyOn` instead.
+   */
   async countDocuments(collectionPath: string, options?: unknown): Promise<number> {
     this.log('countDocuments', collectionPath);
     this._countDocumentsSpy.call(collectionPath, options);
@@ -420,9 +426,11 @@ export class MockFirestoreService {
     return { count: matched.length, sum };
   }
 
-  // Cursor-paged reads over a collection seeded in query order via
-  // setMockCollection. Snapshot "cursors" are {id} stubs — callers must treat
-  // snapshots as opaque, so identity by id is enough here.
+  /**
+   * Cursor-paged reads over a collection seeded in query order via
+   * setMockCollection. Snapshot "cursors" are {id} stubs — callers must treat
+   * snapshots as opaque, so identity by id is enough here.
+   */
   async getPage<T>(
     collectionPath: string,
     options: {
@@ -489,7 +497,7 @@ export class MockFirestoreService {
     return of(data);
   }
 
-  // Answers as the server would: a seeded document, or a confirmed absence.
+  /** Answers as the server would: a seeded document, or a confirmed absence. */
   subscribeToDocumentWithMetadata<T>(path: string): Observable<DocumentWithMetadata<T>> {
     this.log('subscribeToDocumentWithMetadata', path);
     this._subscribeToDocumentWithMetadataSpy.call(path);
@@ -497,7 +505,7 @@ export class MockFirestoreService {
     return of({ data, fromCache: false, hasPendingWrites: false });
   }
 
-  // Answers as the server would: the seeded collection, confirmed.
+  /** Answers as the server would: the seeded collection, confirmed. */
   subscribeToCollectionWithMetadata<T>(collectionPath: string, options?: unknown): Observable<CollectionWithMetadata<T>> {
     this.log('subscribeToCollectionWithMetadata', collectionPath);
     this._subscribeToCollectionWithMetadataSpy.call(collectionPath, options);

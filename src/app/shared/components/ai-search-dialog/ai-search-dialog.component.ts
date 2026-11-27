@@ -100,8 +100,10 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   });
 
   historyPreview = computed(() => this.answerHistory.answers().slice(0, 5));
-  // The find survives deletion and refresh: the record is always read live
-  // from the subscription, so a deleted record simply closes the snapshot.
+  /**
+   * The find survives deletion and refresh: the record is always read live
+   * from the subscription, so a deleted record simply closes the snapshot.
+   */
   openedRecord = computed(() =>
     this.answerHistory.answers().find(r => r.id === this.openedRecordId()) ?? null);
   snapshotAnswer = computed(() => {

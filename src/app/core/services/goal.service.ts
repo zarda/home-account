@@ -46,10 +46,12 @@ export class GoalService {
     return `users/${userId}/goals`;
   }
 
-  // The ledger's path, addressed directly rather than through
-  // TransactionService: that service already reaches into goals for the
-  // linked counter, and injecting each into the other would close a cycle
-  // for the sake of a template literal.
+  /**
+   * The ledger's path, addressed directly rather than through
+   * TransactionService: that service already reaches into goals for the
+   * linked counter, and injecting each into the other would close a cycle
+   * for the sake of a template literal.
+   */
   private get userTransactionsPath(): string {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');

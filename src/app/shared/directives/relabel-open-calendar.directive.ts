@@ -53,10 +53,11 @@ export function openCalendarContent<D>(picker: MatDatepicker<D>): OpenCalendar |
  * `npm run material:check` fails one that does not. The app declares no
  * range picker, so the comparison label a calendar body copies the same way
  * is never read.
+ *
+ * The calendar's own element is the selector on purpose: a host cannot then
+ * declare a calendar and leave the attribute off it, only forget the import,
+ * which material:check fails.
  */
-// The calendar's own element is the selector on purpose: a host cannot then
-// declare a calendar and leave the attribute off it, only forget the import,
-// which material:check fails.
 // eslint-disable-next-line @angular-eslint/directive-selector -- the selector is the calendar's own element, so a host cannot declare a calendar and leave the attribute off it
 @Directive({ selector: 'mat-datepicker' })
 export class RelabelOpenCalendarDirective {

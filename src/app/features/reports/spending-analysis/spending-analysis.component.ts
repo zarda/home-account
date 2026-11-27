@@ -75,26 +75,28 @@ export class SpendingAnalysisComponent {
   private _dateRange = signal<{ start: Date; end: Date }>({ start: new Date(), end: new Date() });
   private _currency = signal('USD');
 
-  // Expose currency for template
+  /** Expose currency for template */
   get currencyCode(): string {
     return this._currency();
   }
 
   chartType = 'line' as const;
 
-  // Get currency symbol dynamically
+  /** Get currency symbol dynamically */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
     return info?.symbol || this._currency();
   }
 
-  // Base-currency value: write-time snapshot first (deterministic), live
-  // conversion only as a legacy fallback.
+  /**
+   * Base-currency value: write-time snapshot first (deterministic), live
+   * conversion only as a legacy fallback.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this._currency());
   }
 
-  // Chart options as computed signal to prevent re-renders
+  /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'line'>['options'] => {
     const symbol = this.getCurrencySymbol();
     const axis = this.chartTheme.axis();
@@ -160,7 +162,7 @@ export class SpendingAnalysisComponent {
     };
   });
 
-  // Computed: Monthly data aggregation
+  /** Computed: Monthly data aggregation */
   monthlyData = computed<MonthlyData[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
@@ -213,18 +215,22 @@ export class SpendingAnalysisComponent {
       .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
   });
 
-  // Span of the selected range in whole days — drives chart granularity.
+  /** Span of the selected range in whole days — drives chart granularity. */
   private daySpan = computed(() => {
     const r = this._dateRange();
     return Math.max(0, Math.round((r.end.getTime() - r.start.getTime()) / 86_400_000));
   });
 
-  // "This Month" (and shorter) charts daily so it reads as a cumulative line
-  // instead of two lone monthly dots; 3M/Year keep the monthly series.
+  /**
+   * "This Month" (and shorter) charts daily so it reads as a cumulative line
+   * instead of two lone monthly dots; 3M/Year keep the monthly series.
+   */
   granularity = computed<'day' | 'month'>(() => (this.daySpan() <= 45 ? 'day' : 'month'));
 
-  // Daily cumulative buckets across the range. Running totals mean a sparse
-  // month still draws a rising line rather than a scatter of isolated points.
+  /**
+   * Daily cumulative buckets across the range. Running totals mean a sparse
+   * month still draws a rising line rather than a scatter of isolated points.
+   */
   private dailyData = computed<MonthlyData[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
@@ -272,16 +278,18 @@ export class SpendingAnalysisComponent {
       });
   });
 
-  // The series actually plotted, resolved from the range's granularity.
+  /** The series actually plotted, resolved from the range's granularity. */
   trendData = computed<MonthlyData[]>(() =>
     this.granularity() === 'day' ? this.dailyData() : this.monthlyData()
   );
 
-  // Per-month savings rate as a percentage. Guarded on `income > 0` rather
-  // than `!== 0` so pathological negative income also yields null instead of
-  // a nonsensical rate; negative rates from expenses exceeding income are
-  // kept as real values. Month granularity only — the daily series is
-  // cumulative, so a per-day rate would be measuring something else.
+  /**
+   * Per-month savings rate as a percentage. Guarded on `income > 0` rather
+   * than `!== 0` so pathological negative income also yields null instead of
+   * a nonsensical rate; negative rates from expenses exceeding income are
+   * kept as real values. Month granularity only — the daily series is
+   * cumulative, so a per-day rate would be measuring something else.
+   */
   monthlySavingsRates = computed<(number | null)[]>(() =>
     this.monthlyData().map(({ income, expense }) =>
       income > 0 ? ((income - expense) / income) * 100 : null
@@ -302,7 +310,7 @@ export class SpendingAnalysisComponent {
       this.monthlySavingsRates().some(rate => rate !== null)
   );
 
-  // Chart data as computed signal to prevent re-renders
+  /** Chart data as computed signal to prevent re-renders */
   chartData = computed((): ChartData<'line'> => {
     const data = this.trendData();
     const palette = this.chartTheme.palette();
@@ -371,9 +379,11 @@ export class SpendingAnalysisComponent {
     return variance === 0 ? 0 : covariance / variance;
   }
 
-  // Improving/declining/steady badge for the savings-rate line. Month
-  // granularity only, and needs at least two real (non-null) months —
-  // a single point has no slope to speak of.
+  /**
+   * Improving/declining/steady badge for the savings-rate line. Month
+   * granularity only, and needs at least two real (non-null) months —
+   * a single point has no slope to speak of.
+   */
   savingsTrend = computed<'improving' | 'declining' | 'steady' | null>(() => {
     if (this.granularity() !== 'month') {
       return null;
@@ -393,7 +403,7 @@ export class SpendingAnalysisComponent {
     return 'steady';
   });
 
-  // Computed: Summary statistics (using dynamic conversion)
+  /** Computed: Summary statistics (using dynamic conversion) */
   totalIncome = computed(() => {
     return this._transactions()
       .filter(t => t.type === 'income')
@@ -414,9 +424,11 @@ export class SpendingAnalysisComponent {
     return (this.netSavings() / income) * 100;
   });
 
-  // Top spending categories (using dynamic conversion). The shared fold ranks
-  // them and breaks an exact tie by category id, so a tie at rank five shows
-  // the same category on every render.
+  /**
+   * Top spending categories (using dynamic conversion). The shared fold ranks
+   * them and breaks an exact tie by category id, so a tie at rank five shows
+   * the same category on every render.
+   */
   topCategories = computed(() => {
     const categories = this._categories();
     const totalExpense = this.totalExpenses();

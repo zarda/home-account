@@ -8,7 +8,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { DASHBOARD_CARD_IDS, DashboardCardId, DashboardLayout } from '../../../models';
 import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
 
-// The cards' own titles, so a name or an announcement reads as the card.
+/** The cards' own titles, so a name or an announcement reads as the card. */
 const TITLES: Record<string, string> = {
   'dashboard.recentTransactions': 'Recent Transactions',
   'dashboard.upcomingBills': 'Upcoming Bills',

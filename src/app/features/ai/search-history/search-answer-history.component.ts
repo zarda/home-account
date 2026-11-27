@@ -105,8 +105,10 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private subscription?: Subscription;
   private categoriesSub?: Subscription;
 
-  // Read live from the subscription: a record deleted elsewhere collapses
-  // instead of lingering as stale data.
+  /**
+   * Read live from the subscription: a record deleted elsewhere collapses
+   * instead of lingering as stale data.
+   */
   expandedRecord = computed(() =>
     this.history.answers().find(r => r.id === this.expandedId()) ?? null);
   expandedAnswer = computed(() => {

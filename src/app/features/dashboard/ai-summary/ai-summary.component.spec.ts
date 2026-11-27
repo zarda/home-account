@@ -505,8 +505,10 @@ describe('AiSummaryComponent', () => {
   });
 });
 
-// The card as the dashboard renders it: what carries `card-actions` is the
-// card's own menu.
+/**
+ * The card as the dashboard renders it: what carries `card-actions` is the
+ * card's own menu.
+ */
 @Component({
   standalone: true,
   imports: [AiSummaryComponent],

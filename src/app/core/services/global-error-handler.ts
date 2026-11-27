@@ -27,9 +27,11 @@ function isUnimplementedPluginCall(error: unknown): boolean {
  */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
-  // The handler is constructed before the app finishes bootstrapping, so its
-  // dependencies are resolved lazily: instantiating MatSnackBar eagerly here
-  // would pull Material into every bootstrap error path.
+  /**
+   * The handler is constructed before the app finishes bootstrapping, so its
+   * dependencies are resolved lazily: instantiating MatSnackBar eagerly here
+   * would pull Material into every bootstrap error path.
+   */
   private injector = inject(Injector);
   private lastNotifiedAt = 0;
 

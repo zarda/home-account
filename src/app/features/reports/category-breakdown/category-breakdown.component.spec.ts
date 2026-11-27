@@ -28,8 +28,10 @@ import {
   withTheme,
 } from '../../../core/services/testing';
 
-// Stands in for the reused donut when the real breakdown template is
-// rendered, so the drill-down wiring can be exercised without a live chart.
+/**
+ * Stands in for the reused donut when the real breakdown template is
+ * rendered, so the drill-down wiring can be exercised without a live chart.
+ */
 @Component({ selector: 'app-spending-chart', standalone: true, template: '' })
 class SpendingChartStubComponent {
   categoryTotals = input<{ categoryId: string; total: number; count: number }[]>([]);

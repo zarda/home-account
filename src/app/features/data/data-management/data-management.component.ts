@@ -236,7 +236,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Import Functions
+  /** Import Functions */
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -457,7 +457,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     this.importProgress.set(0);
   }
 
-  // Danger Zone
+  /** Danger Zone */
   deleteAllTransactions(): void {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {

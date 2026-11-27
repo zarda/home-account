@@ -347,8 +347,10 @@ const HOSTS = {
   openai: 'api.openai.com',
   claude: 'api.anthropic.com',
 };
-// Given to each client rather than left to the SDK, which would read
-// OPENAI_BASE_URL / ANTHROPIC_BASE_URL from the environment.
+/**
+ * Given to each client rather than left to the SDK, which would read
+ * OPENAI_BASE_URL / ANTHROPIC_BASE_URL from the environment.
+ */
 const BASE_URLS = {
   gemini: `https://${HOSTS.gemini}/v1beta`,
   openai: `https://${HOSTS.openai}/v1`,

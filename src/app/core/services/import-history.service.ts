@@ -18,7 +18,7 @@ export class ImportHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
 
-  // Signals
+  /** Signals */
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal<boolean>(false);
 

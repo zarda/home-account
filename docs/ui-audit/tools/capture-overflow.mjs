@@ -29,8 +29,10 @@ import fs from 'node:fs';
 import { HOSTILE } from './hostile-rows.mjs';
 
 const LABEL = process.argv[2] ?? 'shot';
-// localhost, not 127.0.0.1: `ng serve` binds to ::1 only on some setups, and
-// localhost resolves to whichever family is actually listening.
+/**
+ * localhost, not 127.0.0.1: `ng serve` binds to ::1 only on some setups, and
+ * localhost resolves to whichever family is actually listening.
+ */
 const APP = 'http://localhost:4200';
 const AUTH = 'http://127.0.0.1:9099';
 const FSTORE = 'http://127.0.0.1:8080/v1/projects/demo-home-account/databases/(default)/documents';
@@ -125,11 +127,14 @@ const FONT_FILES = {
   'pt-sans-latin-700-normal.woff2': `${NM}@fontsource/pt-sans/files/pt-sans-latin-700-normal.woff2`,
 };
 
-// ---- What is watched -------------------------------------------------------
-// Every entry is something the user needs to be able to see or press. Absence
-// is reported, never failed: `.col-actions` does not exist below 768px and
-// `.nav-label` does not exist above it, and a run that failed on that would
-// cry wolf at half its cells.
+/**
+ * What is watched
+ *
+ * Every entry is something the user needs to be able to see or press. Absence
+ * is reported, never failed: `.col-actions` does not exist below 768px and
+ * `.nav-label` does not exist above it, and a run that failed on that would
+ * cry wolf at half its cells.
+ */
 const WATCH = [
   { sel: '.row-actions button, .mobile-menu-btn', what: 'row overflow menu' },
   { sel: '.row-amount', what: 'row amount column' },
@@ -142,9 +147,11 @@ const WATCH = [
   { sel: '.stat-value', what: 'stat card value' },
 ];
 
-// 320 is the narrowest phone still in use and the width at which the two
-// min-width:300px dialog bodies overflow. 768 is where the desktop table
-// switches on and has the least room it will ever have. The rest bracket them.
+/**
+ * 320 is the narrowest phone still in use and the width at which the two
+ * min-width:300px dialog bodies overflow. 768 is where the desktop table
+ * switches on and has the least room it will ever have. The rest bracket them.
+ */
 const WIDTHS = [320, 375, 390, 600, 768, 1024, 1440];
 const ROUTES = [
   { route: '/transactions?showAll=true', name: 'transactions' },
@@ -330,7 +337,7 @@ await sweep('ja', { lang: 'ja' });
 await sweep('safe-area', { lang: 'en', safeArea: true });
 await setPref('preferences.language', 'en');
 
-// ---- Summary ---------------------------------------------------------------
+/** Summary */
 const failed = results.filter((r) => !r.ok && !r.error);
 const errored = results.filter((r) => r.error);
 const byKind = {};

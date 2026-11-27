@@ -71,11 +71,15 @@ import { LocationLabelPipe } from '../../../shared/pipes/location-label.pipe';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { FitTextDirective } from '../../../shared/directives/fit-text.directive';
 
-// How far outside the scroll container an edge may be and still trigger a
-// prefetch (matches the IntersectionObserver rootMargin).
+/**
+ * How far outside the scroll container an edge may be and still trigger a
+ * prefetch (matches the IntersectionObserver rootMargin).
+ */
 const PREFETCH_MARGIN_PX = 600;
-// Auto-fill cap per trigger: bounds how much history one search that matches
-// almost nothing can scan.
+/**
+ * Auto-fill cap per trigger: bounds how much history one search that matches
+ * almost nothing can scan.
+ */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
@@ -126,7 +130,7 @@ function placeOf(id: string, rows: readonly Transaction[]): RowPlace | null {
   },
 })
 export class TransactionListComponent {
-  // Modern Angular 21: signal-based inputs/outputs
+  /** Modern Angular 21: signal-based inputs/outputs */
   transactions = input<Transaction[]>([]);
   categories = input<Map<string, Category>>(new Map());
   dateSortDirection = input<WindowSortDirection>('desc');
@@ -152,8 +156,10 @@ export class TransactionListComponent {
   private announcer = inject(AnnouncerService);
   private analytics = inject(AnalyticsService);
 
-  // Where focus goes once a confirmed delete's row has left the list and
-  // taken the control that held focus with it (focusWhenRendered).
+  /**
+   * Where focus goes once a confirmed delete's row has left the list and
+   * taken the control that held focus with it (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: this.injector,
@@ -245,19 +251,23 @@ export class TransactionListComponent {
   /** Share with… and Stop sharing wait for a row, and for a run to finish. */
   readonly bulkHeld = computed(() => this.selectedCount() === 0 || this.bulkRunning());
 
-  // `read`, because the toggle is a MatButton host, whose reference is the
-  // component rather than the element.
+  /**
+   * `read`, because the toggle is a MatButton host, whose reference is the
+   * component rather than the element.
+   */
   private selectToggle = viewChild('selectToggle', { read: ElementRef<HTMLElement> });
 
   readonly displayedColumns = computed(() => this.inSelectMode() ? ['select', ...TABLE_COLUMNS] : TABLE_COLUMNS);
 
-  // Templates cannot call module functions, so the model helper is exposed
-  // through the component.
+  /**
+   * Templates cannot call module functions, so the model helper is exposed
+   * through the component.
+   */
   receiptCount(transaction: Transaction): number {
     return receiptImageCount(transaction);
   }
 
-  // At most three tag chips in the description cell; the rest fold into "+N".
+  /** At most three tag chips in the description cell; the rest fold into "+N". */
   visibleTags(transaction: Transaction): string[] {
     return transaction.tags?.slice(0, 3) ?? [];
   }
@@ -277,15 +287,19 @@ export class TransactionListComponent {
     return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`;
   }
 
-  // Only one of the two views is instantiated; previously both were rendered
-  // and the inactive one merely hidden with CSS, doubling the DOM.
+  /**
+   * Only one of the two views is instantiated; previously both were rendered
+   * and the inactive one merely hidden with CSS, doubling the DOM.
+   */
   isDesktopTable = toSignal(
     this.breakpointObserver.observe('(min-width: 768px)').pipe(map(result => result.matches)),
     { initialValue: false }
   );
 
-  // The whole filtered result set is loaded; client-side column sorts are only
-  // honest in this state.
+  /**
+   * The whole filtered result set is loaded; client-side column sorts are only
+   * honest in this state.
+   */
   fullyLoaded = computed(
     () => this.windowSource.reachedStart() && this.windowSource.reachedEnd()
   );
@@ -307,9 +321,11 @@ export class TransactionListComponent {
   private fetching = false;
   private fetchCheckScheduled = false;
 
-  // Sort state: 'date' delegates to the server-ordered window (pass-through);
-  // amount/description sort the loaded rows client-side and are enabled only
-  // when the window holds the complete result set.
+  /**
+   * Sort state: 'date' delegates to the server-ordered window (pass-through);
+   * amount/description sort the loaded rows client-side and are enabled only
+   * when the window holds the complete result set.
+   */
   private sortActive = signal<string>('date');
   private clientSortDirection = signal<'asc' | 'desc'>('desc');
 
@@ -442,14 +458,16 @@ export class TransactionListComponent {
     );
   }
 
-  // The empty-state CTA (shown both for a genuinely empty list and for
-  // filters that match nothing) opens the same quick-add seam as the bottom
-  // nav and the page's own add button.
+  /**
+   * The empty-state CTA (shown both for a genuinely empty list and for
+   * filters that match nothing) opens the same quick-add seam as the bottom
+   * nav and the page's own add button.
+   */
   onAddFromEmptyState(): void {
     this.quickAdd.openAddTransaction();
   }
 
-  // Helper methods - these are called from template, so they're fine as methods
+  /** Helper methods - these are called from template, so they're fine as methods */
   getCategoryName(categoryId: string): string {
     return this.categoryHelperService.getCategoryName(categoryId, this.categories());
   }
@@ -466,9 +484,11 @@ export class TransactionListComponent {
     return this.currencyService.formatCurrency(amount, currency);
   }
 
-  // Secondary line for foreign-currency rows: what the row counts as in the
-  // user's base currency (write-time snapshot; live conversion for legacy
-  // rows). Null for rows already in the base currency.
+  /**
+   * Secondary line for foreign-currency rows: what the row counts as in the
+   * user's base currency (write-time snapshot; live conversion for legacy
+   * rows). Null for rows already in the base currency.
+   */
   convertedAmount(transaction: Transaction): string | null {
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
     if (transaction.currency === baseCurrency) return null;
@@ -1041,10 +1061,12 @@ export class TransactionListComponent {
     );
   }
 
-  // Keep pulling pages while an edge is inside the prefetch margin. Covers
-  // fast flings (a batch lands, the edge is still near, fetch again) and
-  // batches emptied entirely by client-only filters (no height change, so the
-  // observer alone would never re-fire).
+  /**
+   * Keep pulling pages while an edge is inside the prefetch margin. Covers
+   * fast flings (a batch lands, the edge is still near, fetch again) and
+   * batches emptied entirely by client-only filters (no height change, so the
+   * observer alone would never re-fire).
+   */
   private async maybeFetch(): Promise<void> {
     if (this.fetching || this.windowSource.isInitialLoading()) return;
     this.fetching = true;
@@ -1085,12 +1107,14 @@ export class TransactionListComponent {
     );
   }
 
-  // Scroll-anchor compensation: measure the first row visible at the container
-  // top before the window mutates, re-measure it after render but before
-  // paint, and shift scrollTop by the drift. Handles prepend (positive delta),
-  // head-trim (negative) and append/tail-trim (zero) uniformly, with no
-  // fixed-row-height assumption. Trims always happen far outside the viewport
-  // (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+  /**
+   * Scroll-anchor compensation: measure the first row visible at the container
+   * top before the window mutates, re-measure it after render but before
+   * paint, and shift scrollTop by the drift. Handles prepend (positive delta),
+   * head-trim (negative) and append/tail-trim (zero) uniformly, with no
+   * fixed-row-height assumption. Trims always happen far outside the viewport
+   * (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+   */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
       ? this.scrollParent.getBoundingClientRect().top

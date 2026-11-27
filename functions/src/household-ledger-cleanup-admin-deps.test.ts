@@ -107,7 +107,7 @@ class FakeFirestore {
     };
   }
 
-  // Equality only, in document id order, over the collection's own documents.
+  /** Equality only, in document id order, over the collection's own documents. */
   private run(path: string, where: Clause[], limit?: number): string[] {
     const prefix = `${path}/`;
     const equal = (a: unknown, b: unknown) =>

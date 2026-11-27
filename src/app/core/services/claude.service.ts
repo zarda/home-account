@@ -12,7 +12,7 @@ export class ClaudeService extends CloudLLMProviderBase {
   private client: Anthropic | null = null;
   private currentApiKey: string | null = null;
 
-  // Selectable Claude model (all catalog entries are vision-capable)
+  /** Selectable Claude model (all catalog entries are vision-capable) */
   private model = DEFAULT_CLAUDE_MODEL;
 
   constructor() {
@@ -59,7 +59,7 @@ export class ClaudeService extends CloudLLMProviderBase {
     }
   }
 
-  // Seam for the on-demand SDK import so the load step can be substituted.
+  /** Seam for the on-demand SDK import so the load step can be substituted. */
   protected loadSdk(): Promise<typeof import('@anthropic-ai/sdk')> {
     return import('@anthropic-ai/sdk');
   }
@@ -86,7 +86,7 @@ export class ClaudeService extends CloudLLMProviderBase {
     }
   }
 
-  // Check if Claude is available
+  /** Check if Claude is available */
   isAvailable(): boolean {
     return this.client !== null;
   }
@@ -173,13 +173,13 @@ export class ClaudeService extends CloudLLMProviderBase {
     };
   }
 
-  // Helper: Extract text from Claude response
+  /** Helper: Extract text from Claude response */
   private extractTextFromResponse(response: Anthropic.Messages.Message): string {
     const textBlock = response.content.find((block) => block.type === 'text');
     return textBlock && textBlock.type === 'text' ? textBlock.text : '';
   }
 
-  // Helper: Get media type from base64 image
+  /** Helper: Get media type from base64 image */
   private getMediaType(
     imageBase64: string
   ): 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' {

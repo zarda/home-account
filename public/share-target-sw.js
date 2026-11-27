@@ -43,11 +43,13 @@ const SHARE_TARGET_PATH = '/share-target';
 const WIZARD_URL = '/import/file?source=share';
 const NOTIFICATION_ROUTE_MESSAGE = 'notification-route';
 
-// A copy of safeAppRoute in src/app/core/utils/notification-route.utils.ts,
-// which a worker cannot import; src/app/share-target-sw.spec.ts holds the two
-// to the same answers. `//host` is protocol-relative, a URL parser reads `\`
-// as `/`, and it drops tabs and newlines before parsing, so `/\t/host` would
-// open `//host`; every other control character is refused with them.
+/**
+ * A copy of safeAppRoute in src/app/core/utils/notification-route.utils.ts,
+ * which a worker cannot import; src/app/share-target-sw.spec.ts holds the two
+ * to the same answers. `//host` is protocol-relative, a URL parser reads `\`
+ * as `/`, and it drops tabs and newlines before parsing, so `/\t/host` would
+ * open `//host`; every other control character is refused with them.
+ */
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
 function safeAppRoute(candidate) {

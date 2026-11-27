@@ -171,18 +171,22 @@ let vocabularyListSeq = 0;
 })
 export class TransactionPreviewTableComponent implements AfterViewInit {
   private translationService = inject(TranslationService);
-  // Read at call time, not bound once, so a spec's spy on the service's `t`
-  // still reaches every sentence the card joins.
+  /**
+   * Read at call time, not bound once, so a spec's spy on the service's `t`
+   * still reaches every sentence the card joins.
+   */
   private readonly t = (key: string, params?: Record<string, string | number>) =>
     this.translationService.t(key, params);
   private currencyService = inject(CurrencyService);
   private currencySession = inject(CurrencyChoiceSessionService);
   private localeFormat = inject(LocaleFormatService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
-  // A swap's landing is a list of selectors because a control's usual place
-  // is not always on the card: the overrule's is absent while that row's
-  // description is being edited, and the header's bulk Keep may have no card
-  // left beneath it at all.
+  /**
+   * A swap's landing is a list of selectors because a control's usual place
+   * is not always on the card: the overrule's is absent while that row's
+   * description is being edited, and the header's bulk Keep may have no card
+   * left beneath it at all.
+   */
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: inject(Injector),
@@ -191,8 +195,10 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   private cdr = inject(ChangeDetectorRef);
   private notifications = inject(NotificationService);
   private announcer = inject(AnnouncerService);
-  // Root-provided, so no MatDialogModule: this template renders no dialog
-  // selector, and ADR 0128 keeps a module out of `imports` for that reason.
+  /**
+   * Root-provided, so no MatDialogModule: this template renders no dialog
+   * selector, and ADR 0128 keeps a module out of `imports` for that reason.
+   */
   private dialog = inject(MatDialog);
 
   @Input() transactions: CategorizedImportTransaction[] = [];
@@ -277,9 +283,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     this.viewInitialized = true;
   }
 
-  // Plain methods, not computed(): `transactions` is a regular @Input array,
-  // not a signal — a computed would evaluate once and
-  // cache stale selection state forever
+  /**
+   * Plain methods, not computed(): `transactions` is a regular `@Input` array,
+   * not a signal — a computed would evaluate once and
+   * cache stale selection state forever
+   */
   selectedCount(): number {
     return this.transactions.filter(t => t.selected).length;
   }
@@ -780,15 +788,17 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     ]);
   }
 
-  // `tags` is spread only when non-empty, so an emptied list is exactly "not
-  // written". The location is no longer that simple: since 0068 the mapper
-  // rebuilds one from `receiptCountry` when the row carries no location, so
-  // clearing the slot alone would let the country the user just dismissed
-  // walk back in. Both marks go, or removal does not mean removal.
-  //
-  // The chip leaves with its button, and the add trigger is what stands in
-  // its place — the same landing setCountry names — or the bare editor when
-  // the row's own place editor was open.
+  /**
+   * `tags` is spread only when non-empty, so an emptied list is exactly "not
+   * written". The location is no longer that simple: since 0068 the mapper
+   * rebuilds one from `receiptCountry` when the row carries no location, so
+   * clearing the slot alone would let the country the user just dismissed
+   * walk back in. Both marks go, or removal does not mean removal.
+   *
+   * The chip leaves with its button, and the add trigger is what stands in
+   * its place — the same landing setCountry names — or the bare editor when
+   * the row's own place editor was open.
+   */
   removeLocation(transaction: CategorizedImportTransaction): void {
     this.replaceRow(transaction, { location: undefined, receiptCountry: undefined, ...EDITED_ON_CARD });
     this.announcer.announce(
@@ -894,8 +904,10 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     focusWhenRendered(this.focus, [this.inRow(row, '.extra-country'), this.inRow(row, '.location-add')]);
   }
 
-  // The chip goes with the tag; the add trigger is the strip's unconditional
-  // control, or the bare input when that row's own tag editor was open.
+  /**
+   * The chip goes with the tag; the add trigger is the strip's unconditional
+   * control, or the bare input when that row's own tag editor was open.
+   */
   removeTag(transaction: CategorizedImportTransaction, tag: string): void {
     this.replaceRow(transaction, { tags: (transaction.tags ?? []).filter(t => t !== tag), ...EDITED_ON_CARD });
     this.announcer.announce(
@@ -1260,7 +1272,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   private editing = new Map<string, EditField>();
 
-  // A plain method rather than a computed, for the reason selectedCount gives.
+  /** A plain method rather than a computed, for the reason selectedCount gives. */
   isEditing(row: CategorizedImportTransaction, field: EditField): boolean {
     return this.editing.get(row.id) === field;
   }
@@ -1831,7 +1843,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   private draftNotes = new Map<string, string>();
 
-  // Plain methods, for the reason selectedCount gives.
+  /** Plain methods, for the reason selectedCount gives. */
   showsNotes(row: CategorizedImportTransaction): boolean {
     return !!row.notes || this.isEditing(row, 'notes');
   }

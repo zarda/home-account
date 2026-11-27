@@ -69,7 +69,7 @@ const NO_HOUSEHOLDS = { subscribeToCollection: () => of([]) };
 /** Quotation marks a sentence puts round a name: straight, curly and corner. */
 const QUOTES = /["“”「」『』]/;
 
-// Signal-based stand-in for the page-provided window source.
+/** Signal-based stand-in for the page-provided window source. */
 function createMockWindowSource() {
   const fetchingEdge = signal<'next' | 'prev' | null>(null);
   const scrollTarget = signal<{ id: string; seq: number } | null>(null);

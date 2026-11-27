@@ -32,7 +32,7 @@ export class CategoryService {
   private authService = inject(AuthService);
   private injector = inject(Injector);
 
-  // Signals
+  /** Signals */
   categories = signal<Category[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -46,7 +46,7 @@ export class CategoryService {
     });
   }
 
-  // Computed signals
+  /** Computed signals */
   expenseCategories = computed(() =>
     this.categories().filter(c => c.type !== 'income' && c.isActive)
   );
@@ -65,7 +65,7 @@ export class CategoryService {
     return `users/${userId}/categories`;
   }
 
-  // Load all categories (user + defaults)
+  /** Load all categories (user + defaults) */
   loadCategories(): Observable<Category[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -86,7 +86,7 @@ export class CategoryService {
     );
   }
 
-  // Get default system categories
+  /** Get default system categories */
   getDefaultCategories(): Category[] {
     return defaultCategories();
   }
@@ -106,12 +106,12 @@ export class CategoryService {
     return loaded.length > 0 ? loaded : this.getDefaultCategories();
   }
 
-  // Get category by ID
+  /** Get category by ID */
   getCategoryById(id: string): Category | undefined {
     return this.categories().find(c => c.id === id);
   }
 
-  // Get categories by type
+  /** Get categories by type */
   getCategoriesByType(type: 'income' | 'expense'): Category[] {
     return this.categories().filter(c =>
       c.isActive && (c.type === type || c.type === 'both')
@@ -337,9 +337,11 @@ export class CategoryService {
     );
   }
 
-  // Delete a category (soft delete - set isActive to false). Not handed to
-  // the copies: none shows the flag, and a copy is projected from a
-  // category whatever its flag, so every copy of a row in it stays equal.
+  /**
+   * Delete a category (soft delete - set isActive to false). Not handed to
+   * the copies: none shows the flag, and a copy is projected from a
+   * category whatever its flag, so every copy of a row in it stays equal.
+   */
   async deleteCategory(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -353,11 +355,13 @@ export class CategoryService {
     }
   }
 
-  // Hard delete a category. Its rows keep naming it, and their household
-  // copies keep the snapshot they hold until each row is next projected (its
-  // next edit, the journal's repair or the weekly full pass), which shows the
-  // row under the built-in it then counts under: the type's catch-all for a
-  // custom category, the built-in as shipped for an edited one.
+  /**
+   * Hard delete a category. Its rows keep naming it, and their household
+   * copies keep the snapshot they hold until each row is next projected (its
+   * next edit, the journal's repair or the weekly full pass), which shows the
+   * row under the built-in it then counts under: the type's catch-all for a
+   * custom category, the built-in as shipped for an edited one.
+   */
   async permanentlyDeleteCategory(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -370,9 +374,11 @@ export class CategoryService {
     }
   }
 
-  // Reorder categories. Built-ins in the list are materialized on the way
-  // (see materializeDefaultWith): the old per-id updateDocument rejected on
-  // the first default it met, so no order containing one could ever be saved.
+  /**
+   * Reorder categories. Built-ins in the list are materialized on the way
+   * (see materializeDefaultWith): the old per-id updateDocument rejected on
+   * the first default it met, so no order containing one could ever be saved.
+   */
   async reorderCategories(categoryIds: string[]): Promise<void> {
     this.isLoading.set(true);
 
@@ -388,17 +394,17 @@ export class CategoryService {
     }
   }
 
-  // Get expense category groups (for UI display)
+  /** Get expense category groups (for UI display) */
   getExpenseCategoryGroups(): CategoryGroup[] {
     return DEFAULT_EXPENSE_GROUPS;
   }
 
-  // Get income category groups (for UI display)
+  /** Get income category groups (for UI display) */
   getIncomeCategoryGroups(): CategoryGroup[] {
     return DEFAULT_INCOME_GROUPS;
   }
 
-  // Initialize default categories for a new user
+  /** Initialize default categories for a new user */
   async initializeDefaultCategories(): Promise<void> {
     const userId = this.authService.userId();
     if (!userId) return;
@@ -425,7 +431,7 @@ export class CategoryService {
     await Promise.all(createPromises);
   }
 
-  // Get parent categories (groups)
+  /** Get parent categories (groups) */
   getParentCategories(type?: 'income' | 'expense'): Category[] {
     let categories = this.categories().filter(c => !c.parentId && c.isActive);
 
@@ -436,7 +442,7 @@ export class CategoryService {
     return categories;
   }
 
-  // Get subcategories by parent ID
+  /** Get subcategories by parent ID */
   getSubcategories(parentId: string): Category[] {
     return this.categories().filter(
       c => c.parentId === parentId && c.isActive

@@ -130,7 +130,7 @@ export class GeminiService extends CloudLLMProviderBase {
     }
   }
 
-  // Seam for the on-demand SDK import so the load step can be substituted.
+  /** Seam for the on-demand SDK import so the load step can be substituted. */
   protected loadSdk(): Promise<typeof import('@google/generative-ai')> {
     return import('@google/generative-ai');
   }
@@ -160,7 +160,7 @@ export class GeminiService extends CloudLLMProviderBase {
     this.available.set(false);
   }
 
-  // Check if Gemini is available
+  /** Check if Gemini is available */
   isAvailable(): boolean {
     return this.genAI !== null && this.textModel !== null;
   }
@@ -514,7 +514,7 @@ export class GeminiService extends CloudLLMProviderBase {
     };
   }
 
-  // Helper: Extract JSON from response that might have markdown formatting or reasoning
+  /** Helper: Extract JSON from response that might have markdown formatting or reasoning */
   private extractJsonStrict(text: string): string {
     // Remove markdown code blocks if present
     let cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '');
@@ -634,9 +634,10 @@ export class GeminiService extends CloudLLMProviderBase {
     return cleaned.trim();
   }
 
-  // Helper: Filter reasoning context specifically for financial advice
-  // Aggressively removes all metadata, drafts, and reasoning to extract ONLY final advice
   /**
+   * Helper: Filter reasoning context specifically for financial advice
+   * Aggressively removes all metadata, drafts, and reasoning to extract ONLY final advice
+   *
    * Gemma 4's drafts and metadata are cut first. A Gemini model's output is cleaner, so it takes only
    * the light filtering every model gets.
    */
@@ -745,8 +746,10 @@ export class GeminiService extends CloudLLMProviderBase {
     return result.length > 20 ? result : text.trim();
   }
 
-  // Helper: Filter out reasoning context and thinking tokens from model responses
-  // Gemma 4 includes thinking/reasoning blocks that should be stripped
+  /**
+   * Helper: Filter out reasoning context and thinking tokens from model responses
+   * Gemma 4 includes thinking/reasoning blocks that should be stripped
+   */
   private filterReasoningContext(text: string): string {
     // Remove Gemma 4 thinking/channel tokens
     let cleaned = text
@@ -792,7 +795,7 @@ export class GeminiService extends CloudLLMProviderBase {
     return result.length > 5 ? result : text.trim();
   }
 
-  // Helper: Check if an error is a rate limit / quota exhaustion error
+  /** Helper: Check if an error is a rate limit / quota exhaustion error */
   private isRateLimitError(message: string): boolean {
     return isRateLimitMessage(message);
   }

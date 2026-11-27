@@ -49,8 +49,10 @@ export class SettingsComponent {
   userEmail = computed(() => this.authService.currentUser()?.email || '');
   userPhoto = computed(() => this.authService.currentUser()?.photoURL || '');
 
-  // Resets to unfailed whenever the photo URL itself changes, so a stale
-  // failure never survives a sign-in as a different account.
+  /**
+   * Resets to unfailed whenever the photo URL itself changes, so a stale
+   * failure never survives a sign-in as a different account.
+   */
   avatarFailed = linkedSignal({ source: () => this.userPhoto(), computation: () => false });
 
   /**
@@ -68,8 +70,10 @@ export class SettingsComponent {
   readonly dashboardExpanded = this.panel === 'dashboard';
   readonly preferencesExpanded = !this.categoriesExpanded && !this.dashboardExpanded;
 
-  // Sign Out lives on the profile card (and the header user menu), no longer
-  // buried in the destructive Danger Zone alongside delete-all-data.
+  /**
+   * Sign Out lives on the profile card (and the header user menu), no longer
+   * buried in the destructive Danger Zone alongside delete-all-data.
+   */
   signOut(): void {
     const data: ConfirmDialogData = {
       title: this.translationService.t('auth.signOut'),

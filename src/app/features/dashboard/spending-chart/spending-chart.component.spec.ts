@@ -34,8 +34,10 @@ import {
   withTheme,
 } from '../../../core/services/testing';
 
-// The card as the dashboard renders it: what carries `card-actions` is the
-// card's own menu, whose trigger is a 40 px box.
+/**
+ * The card as the dashboard renders it: what carries `card-actions` is the
+ * card's own menu, whose trigger is a 40 px box.
+ */
 @Component({
   standalone: true,
   imports: [SpendingChartComponent],

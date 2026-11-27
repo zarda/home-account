@@ -1,8 +1,10 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// The union is derived from the tuple so the two cannot drift: the form's
-// kind toggle and the Firestore rules enumeration both read GOAL_KINDS
-// rather than pinning the list a second time.
+/**
+ * The union is derived from the tuple so the two cannot drift: the form's
+ * kind toggle and the Firestore rules enumeration both read GOAL_KINDS
+ * rather than pinning the list a second time.
+ */
 export const GOAL_KINDS = ['saving', 'project'] as const;
 
 export type GoalKind = typeof GOAL_KINDS[number];

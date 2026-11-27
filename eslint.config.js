@@ -4,17 +4,19 @@ const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 
-// Two SDK families are confined to the files that own them: the analytics
-// SDKs to AnalyticsService and its wiring (ADR 0003), the model SDKs to the
-// three provider services (ADR 0005). A third ban has no owner at all: the
-// Material date modules, which no file may import (below). Flat config
-// resolves a rule key to the LAST matching config object's options, replaced
-// wholesale — two blocks that overlap on `files` and both set
-// no-restricted-imports silently disable each other, which is how the
-// analytics ban died once (#262, ADR 0038). So each ban is declared once here,
-// and every block below restates the full set that applies to its files.
-// scripts/check-lint-guards.mjs resolves the real config per file population
-// and fails the build when a ban stops applying.
+/**
+ * Two SDK families are confined to the files that own them: the analytics
+ * SDKs to AnalyticsService and its wiring (ADR 0003), the model SDKs to the
+ * three provider services (ADR 0005). A third ban has no owner at all: the
+ * Material date modules, which no file may import (below). Flat config
+ * resolves a rule key to the LAST matching config object's options, replaced
+ * wholesale — two blocks that overlap on `files` and both set
+ * no-restricted-imports silently disable each other, which is how the
+ * analytics ban died once (#262, ADR 0038). So each ban is declared once here,
+ * and every block below restates the full set that applies to its files.
+ * scripts/check-lint-guards.mjs resolves the real config per file population
+ * and fails the build when a ban stops applying.
+ */
 const ANALYTICS_IMPORT_PATHS = [
   {
     name: "@angular/fire/analytics",
@@ -33,22 +35,24 @@ const ANALYTICS_IMPORT_PATTERNS = [
       "Use AnalyticsService. It owns the consent gate, the no-op paths and the parameter allowlist.",
   },
 ];
-// Ban method names that read from Firestore listeners (ADR 0034,
-// docs/one-shot-reads.md, #427): firstValueFrom over one of these takes the
-// listener's first emission, which under the persistent cache is whatever
-// window the session happened to browse before — a plausible-looking
-// subset, not the collection. The names are TransactionService's Observable
-// methods, FirestoreService's (subscribeToCollection,
-// subscribeToCollectionWithMetadata, subscribeToDocument,
-// subscribeToDocumentWithMetadata — every household listener goes through
-// one of them), and watch — this selector flags them wherever they are
-// called, not just on those services. The names are anchored, so a longer
-// name sharing a prefix needs its own entry.
-// Every production call site now goes through a `…Once`/`…FromServer` sibling
-// that resolves once against the server; this bans the shape that read directly
-// from the listener so it cannot come back. scripts/check-lint-guards.mjs
-// re-derives the method list from TransactionService and FirestoreService
-// themselves and fails the build if the alternation falls behind either.
+/**
+ * Ban method names that read from Firestore listeners (ADR 0034,
+ * docs/one-shot-reads.md, #427): firstValueFrom over one of these takes the
+ * listener's first emission, which under the persistent cache is whatever
+ * window the session happened to browse before — a plausible-looking
+ * subset, not the collection. The names are TransactionService's Observable
+ * methods, FirestoreService's (subscribeToCollection,
+ * subscribeToCollectionWithMetadata, subscribeToDocument,
+ * subscribeToDocumentWithMetadata — every household listener goes through
+ * one of them), and watch — this selector flags them wherever they are
+ * called, not just on those services. The names are anchored, so a longer
+ * name sharing a prefix needs its own entry.
+ * Every production call site now goes through a `…Once`/`…FromServer` sibling
+ * that resolves once against the server; this bans the shape that read directly
+ * from the listener so it cannot come back. scripts/check-lint-guards.mjs
+ * re-derives the method list from TransactionService and FirestoreService
+ * themselves and fails the build if the alternation falls behind either.
+ */
 const LISTENER_METHOD_ALTERNATION =
   "getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|" +
   "getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|" +
@@ -78,14 +82,16 @@ const DYNAMIC_ANALYTICS_IMPORT_MESSAGE =
   "consent gate exactly as a static one does; NativeAnalyticsTransport is the " +
   "one file that may load it, and it takes the loader as an injected seam.";
 
-// A spec that listens for a rejection nobody caught on window hears nothing
-// under zone.js (docs/testing.md). Angular-compiled code runs on
-// ZoneAwarePromise, which reports an unhandled rejection through the zone's
-// own hook and never dispatches the DOM event; so such a spec passes
-// vacuously, or never reaches its assertion. Both selectors name the event
-// itself: the first reads any string literal equal to an event name (an
-// addEventListener / removeEventListener / fromEvent argument, or a constant
-// holding it), the second the `on…` handler properties.
+/**
+ * A spec that listens for a rejection nobody caught on window hears nothing
+ * under zone.js (docs/testing.md). Angular-compiled code runs on
+ * ZoneAwarePromise, which reports an unhandled rejection through the zone's
+ * own hook and never dispatches the DOM event; so such a spec passes
+ * vacuously, or never reaches its assertion. Both selectors name the event
+ * itself: the first reads any string literal equal to an event name (an
+ * addEventListener / removeEventListener / fromEvent argument, or a constant
+ * holding it), the second the `on…` handler properties.
+ */
 const REJECTION_EVENT_LITERAL_SELECTOR =
   "Literal[value=/^(unhandledrejection|rejectionhandled)$/]";
 const REJECTION_EVENT_HANDLER_SELECTOR =
@@ -96,17 +102,19 @@ const REJECTION_LISTENER_MESSAGE =
   "code created inside the Angular zone. Spy on the console or subscribe to " +
   "NgZone.onError (docs/testing.md).";
 
-// A transaction type read loosely: `x.type || 'expense'`, or the same with a
-// cast in front of the member. The right-hand default is the tell. It reads as
-// "expense unless told otherwise", but it keeps whatever truthy value the left
-// side holds, so a model that answered "Income", "refund" or "credit", or a
-// hand-edited file that did, goes on as that string: a row typed by a word no
-// category can sit under, and no gate asking about it (ADR 0162). Five sites
-// read a type this way until readTransactionType replaced them. The left side
-// is matched on its member name, so `transaction?.type || 'expense'` (an
-// optional chain, the transaction form's own seed) and `x.type ?? 'expense'`
-// (a test-data default) stay legal: neither is reading an answer off a model
-// or a file. scripts/check-lint-guards.mjs carries its own copy of the string.
+/**
+ * A transaction type read loosely: `x.type || 'expense'`, or the same with a
+ * cast in front of the member. The right-hand default is the tell. It reads as
+ * "expense unless told otherwise", but it keeps whatever truthy value the left
+ * side holds, so a model that answered "Income", "refund" or "credit", or a
+ * hand-edited file that did, goes on as that string: a row typed by a word no
+ * category can sit under, and no gate asking about it (ADR 0162). Five sites
+ * read a type this way until readTransactionType replaced them. The left side
+ * is matched on its member name, so `transaction?.type || 'expense'` (an
+ * optional chain, the transaction form's own seed) and `x.type ?? 'expense'`
+ * (a test-data default) stay legal: neither is reading an answer off a model
+ * or a file. scripts/check-lint-guards.mjs carries its own copy of the string.
+ */
 const LOOSE_TYPE_DEFAULT_SELECTOR =
   "LogicalExpression[operator='||'][right.value=/^(expense|income)$/]" +
   ":matches([left.type='MemberExpression'][left.property.name='type'], " +
@@ -165,21 +173,23 @@ const MODEL_IMPORT_PATHS = [
   },
 ];
 
-// The Material date modules, for every file under src/app, specs included.
-// Each one provides again, in the injector of whatever imports it, something
-// the app already provides once at the root: MatDatepickerModule its own
-// MatDatepickerIntl (the calendar's English labels), MatNativeDateModule the
-// native date adapter and Material's default formats, NativeDateModule the
-// native adapter alone. A page that imports any of them shadows the app's one
-// adapter (which reads the reader's language and date format) and the app's
-// one set of labels, and its calendar answers in the browser's locale again
-// (#500). The pickers import the standalone pieces instead (MatDatepicker,
-// MatDatepickerInput, MatDatepickerToggle), which provide nothing; a spec that
-// renders one provides an adapter itself, provideNativeDateAdapter() or
-// provideAppDatepickerForTests when it asserts date text. Only the module
-// names are banned: the rest of both entry points stays importable.
-// scripts/check-lint-guards.mjs keys each of these paths with its importNames,
-// so a name dropped from a list is a diff, not a quietly narrower ban.
+/**
+ * The Material date modules, for every file under src/app, specs included.
+ * Each one provides again, in the injector of whatever imports it, something
+ * the app already provides once at the root: MatDatepickerModule its own
+ * MatDatepickerIntl (the calendar's English labels), MatNativeDateModule the
+ * native date adapter and Material's default formats, NativeDateModule the
+ * native adapter alone. A page that imports any of them shadows the app's one
+ * adapter (which reads the reader's language and date format) and the app's
+ * one set of labels, and its calendar answers in the browser's locale again
+ * (#500). The pickers import the standalone pieces instead (MatDatepicker,
+ * MatDatepickerInput, MatDatepickerToggle), which provide nothing; a spec that
+ * renders one provides an adapter itself, provideNativeDateAdapter() or
+ * provideAppDatepickerForTests when it asserts date text. Only the module
+ * names are banned: the rest of both entry points stays importable.
+ * scripts/check-lint-guards.mjs keys each of these paths with its importNames,
+ * so a name dropped from a list is a diff, not a quietly narrower ban.
+ */
 const DATE_MODULE_IMPORT_PATHS = [
   {
     name: "@angular/material/datepicker",

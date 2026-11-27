@@ -45,7 +45,7 @@ export class DashboardLayoutService {
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
 
-  // Compared by structure: a preference write anywhere replaces the user object.
+  /** Compared by structure: a preference write anywhere replaces the user object. */
   private accountLayout = computed(
     () => effectiveDashboardLayout(this.auth.currentUser()?.preferences),
     { equal: sameLayout }
@@ -66,8 +66,10 @@ export class DashboardLayoutService {
   /** The generation the save now out was made in; null while none is out. */
   private readonly savingIn = signal<number | null>(null);
 
-  // The signal itself is the source, not a boolean derived from it: a save
-  // that starts and ends unread must still end the hold.
+  /**
+   * The signal itself is the source, not a boolean derived from it: a save
+   * that starts and ends unread must still end the hold.
+   */
   private readonly held = linkedSignal<
     { account: DashboardLayout; savingIn: number | null; generation: number },
     DashboardLayout

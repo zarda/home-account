@@ -14,7 +14,7 @@ import {
  * Factory functions for creating test data
  */
 
-// Counter for generating unique IDs
+/** Counter for generating unique IDs */
 let idCounter = 0;
 
 export function generateId(prefix = 'test'): string {

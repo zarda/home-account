@@ -40,7 +40,7 @@ export class SearchAnswerHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
 
-  // All records, lastUsedAt desc (the query order).
+  /** All records, lastUsedAt desc (the query order). */
   private allAnswers = signal<SearchRecord[]>([]);
 
   /**
@@ -217,7 +217,7 @@ export class SearchAnswerHistoryService {
     );
   }
 
-  // Re-opening a record refreshes its recency.
+  /** Re-opening a record refreshes its recency. */
   async touch(id: string): Promise<void> {
     await this.firestoreService.updateDocument<SearchRecord>(
       `${this.userAnswersPath}/${id}`,

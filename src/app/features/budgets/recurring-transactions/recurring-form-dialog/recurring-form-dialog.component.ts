@@ -77,12 +77,14 @@ export class RecurringFormDialogComponent implements OnInit {
   private translationService = inject(TranslationService);
   private destroyRef = inject(DestroyRef);
 
-  // The end date's control, present while the end date field is on screen. An
-  // end date is optional, so its model is a null whether the field is empty or
-  // holds text that names no day; only the control can tell the two apart.
+  /**
+   * The end date's control, present while the end date field is on screen. An
+   * end date is optional, so its model is a null whether the field is empty or
+   * holds text that names no day; only the control can tell the two apart.
+   */
   private endModel = viewChild<NgModel>('endModel');
 
-  // Form data
+  /** Form data */
   name = '';
   type: 'income' | 'expense' = 'expense';
   amount: number | null = null;
@@ -92,20 +94,24 @@ export class RecurringFormDialogComponent implements OnInit {
   frequencyType: FrequencyType = 'monthly';
   interval = 1;
   dayOfWeek: number | null = null;
-  // Null means "same day as the start date" — the default for a new rule
-  // and for one whose stored frequency never named a day. `showDayOfMonth`
-  // decides whether the field is on screen at all; this only decides what
-  // it starts at.
+  /**
+   * Null means "same day as the start date" — the default for a new rule
+   * and for one whose stored frequency never named a day. `showDayOfMonth`
+   * decides whether the field is on screen at all; this only decides what
+   * it starts at.
+   */
   dayOfMonth: number | null = null;
-  // Null once the field is emptied or holds text that is no day: the picker
-  // input hands its control a null for both. No rule can start on nothing, so
-  // `isValid` refuses it and the preview has no start day to name.
+  /**
+   * Null once the field is emptied or holds text that is no day: the picker
+   * input hands its control a null for both. No rule can start on nothing, so
+   * `isValid` refuses it and the preview has no start day to name.
+   */
   startDate: Date | null = new Date();
   endDate: Date | null = null;
   hasEndDate = false;
   remindDaysBefore: number | null = null;
 
-  // Options - computed for translation
+  /** Options - computed for translation */
   get frequencyOptions(): { value: FrequencyType; label: string }[] {
     return [
       { value: 'daily', label: this.translationService.t('frequency.daily') },
@@ -131,8 +137,10 @@ export class RecurringFormDialogComponent implements OnInit {
 
   reminderLeadDays = [0, 1, 2, 3, 7, 14, MAX_REMINDER_LEAD_DAYS];
 
-  // Off carries null, the value updateRecurring reads as "remove the stored
-  // lead"; every other entry is a number of days, zero included.
+  /**
+   * Off carries null, the value updateRecurring reads as "remove the stored
+   * lead"; every other entry is a number of days, zero included.
+   */
   get reminderOptions(): { value: number | null; label: string }[] {
     return [
       { value: null, label: this.translationService.t('settings.reminderOff') },
@@ -140,9 +148,11 @@ export class RecurringFormDialogComponent implements OnInit {
     ];
   }
 
-  // One key per grammatical shape rather than a count run through a plural
-  // rule: only en.json pluralizes, so a shared key reads "1 days before" in
-  // every other locale.
+  /**
+   * One key per grammatical shape rather than a count run through a plural
+   * rule: only en.json pluralizes, so a shared key reads "1 days before" in
+   * every other locale.
+   */
   private reminderLabel(days: number): string {
     const t = this.translationService.t.bind(this.translationService);
     if (days === 0) return t('settings.reminderSameDay');
@@ -154,7 +164,7 @@ export class RecurringFormDialogComponent implements OnInit {
   currencies = this.currencyService.currencies;
   categories = signal<Category[]>([]);
 
-  // Computed: filter categories by type
+  /** Computed: filter categories by type */
   filteredCategories = computed(() => {
     return this.categories().filter(c =>
       c.type === this.type || c.type === 'both'
@@ -177,9 +187,11 @@ export class RecurringFormDialogComponent implements OnInit {
     );
   }
 
-  // Text in the end field that names no day. Its model is the null that means
-  // "no end date", so a save from here would drop the end date the rule was
-  // stored with while the field beside it says the text is wrong.
+  /**
+   * Text in the end field that names no day. Its model is the null that means
+   * "no end date", so a save from here would drop the end date the rule was
+   * stored with while the field beside it says the text is wrong.
+   */
   private get endDateUnreadable(): boolean {
     return this.endModel()?.hasError('matDatepickerParse') === true;
   }

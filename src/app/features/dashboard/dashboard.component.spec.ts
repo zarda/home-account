@@ -80,8 +80,10 @@ function selection(option: PeriodSelection['option'], start: Date, end: Date): P
   return { option, start, end, label: '' };
 }
 
-// Stands in for the real summary component when the real dashboard template
-// is rendered, capturing exactly what the template binds to each input.
+/**
+ * Stands in for the real summary component when the real dashboard template
+ * is rendered, capturing exactly what the template binds to each input.
+ */
 @Component({ selector: 'app-financial-summary', standalone: true, template: '' })
 class FinancialSummaryStubComponent {
   income = input<number>(0);
@@ -92,9 +94,11 @@ class FinancialSummaryStubComponent {
   previousExpenses = input<number | null>(null);
 }
 
-// Stands in for the real upcoming-bills card when the real dashboard template
-// is rendered, capturing exactly what the template binds to each input. It
-// keeps the real card's menu slot, so the card's menu still renders.
+/**
+ * Stands in for the real upcoming-bills card when the real dashboard template
+ * is rendered, capturing exactly what the template binds to each input. It
+ * keeps the real card's menu slot, so the card's menu still renders.
+ */
 @Component({
   selector: 'app-upcoming-bills',
   standalone: true,
@@ -110,8 +114,10 @@ class UpcomingBillsStubComponent {
   ruleFocus = output<RuleFocusOutcome>();
 }
 
-// Same for the weekly recap card. The real one injects WeeklyRecapService,
-// which reaches Firestore, so it is swapped out here rather than provided for.
+/**
+ * Same for the weekly recap card. The real one injects WeeklyRecapService,
+ * which reaches Firestore, so it is swapped out here rather than provided for.
+ */
 @Component({ selector: 'app-weekly-recap', standalone: true, template: '' })
 class WeeklyRecapStubComponent {
   alerts = input<BudgetAlert[]>([]);

@@ -13,11 +13,13 @@ import {
 export type WindowSortDirection = 'asc' | 'desc';
 export type WindowLoadError = 'initial' | 'prev' | 'next';
 
-// The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
-// MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
-// scroll direction, and only then is a batch discarded from the opposite end.
-// A single direction flip therefore never refetches rows that were just
-// dropped, and drops always happen well outside the viewport.
+/**
+ * The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
+ * MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
+ * scroll direction, and only then is a batch discarded from the opposite end.
+ * A single direction flip therefore never refetches rows that were just
+ * dropped, and drops always happen well outside the viewport.
+ */
 export const MAX_WINDOW = 100;
 export const BATCH_SIZE = 25;
 export const INITIAL_BATCH = 50;
@@ -59,28 +61,36 @@ export class TransactionWindowService {
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
 
-  // Parallel arrays: items[i] corresponds to snaps[i], so after any trim the
-  // boundary cursors are always the snapshots of the boundary items.
+  /**
+   * Parallel arrays: items[i] corresponds to snaps[i], so after any trim the
+   * boundary cursors are always the snapshots of the boundary items.
+   */
   private items: Transaction[] = [];
   private snaps: PageCursor[] = [];
 
-  // Supersedes in-flight work: every async op captures the generation at start
-  // and discards its result if a reset/refresh/jump bumped it meanwhile.
+  /**
+   * Supersedes in-flight work: every async op captures the generation at start
+   * and discards its result if a reset/refresh/jump bumped it meanwhile.
+   */
   private generation = 0;
-  // Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
-  // a superseded fetch's cleanup cannot release it out from under the new op.
+  /**
+   * Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
+   * a superseded fetch's cleanup cannot release it out from under the new op.
+   */
   private currentOp: symbol | null = null;
 
-  // Backoff base for fetch retries; tests shrink this to keep specs fast.
+  /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
 
   private filters = signal<TransactionFilters>({});
   private sortDirection = signal<WindowSortDirection>('desc');
 
-  // Raw fetched rows in server query order.
+  /** Raw fetched rows in server query order. */
   readonly window = signal<Transaction[]>([]);
-  // categoryId -> display name as rendered, so search can match what the user
-  // sees. Tracks late category loads and locale switches.
+  /**
+   * categoryId -> display name as rendered, so search can match what the user
+   * sees. Tracks late category loads and locale switches.
+   */
   private categoryNames = computed(() => {
     const names = new Map<string, string>();
     for (const category of this.categoryService.categories()) {
@@ -88,24 +98,30 @@ export class TransactionWindowService {
     }
     return names;
   });
-  // What the list renders: the window minus client-only filters. Cursors always
-  // operate on the raw rows, so paging never skips server documents.
+  /**
+   * What the list renders: the window minus client-only filters. Cursors always
+   * operate on the raw rows, so paging never skips server documents.
+   */
   readonly visibleWindow = computed(() =>
     applyClientTransactionFilters(this.window(), this.filters(), {
       categoryNames: this.categoryNames()
     })
   );
 
-  // Starts true: the page renders before the filter bar emits its initial
-  // filter set (which triggers the first reset), and the spinner covers that gap.
+  /**
+   * Starts true: the page renders before the filter bar emits its initial
+   * filter set (which triggers the first reset), and the spinner covers that gap.
+   */
   readonly isInitialLoading = signal<boolean>(true);
-  // Which edge a scroll prefetch is currently loading (drives the edge spinners).
+  /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
   readonly fetchingEdge = signal<'next' | 'prev' | null>(null);
   readonly isFetching = computed(() => this.fetchingEdge() !== null);
   readonly reachedStart = signal<boolean>(true);
   readonly reachedEnd = signal<boolean>(false);
-  // Completed reset() count; consumers use it to react once per filter/sort
-  // change instead of once per scrolled page.
+  /**
+   * Completed reset() count; consumers use it to react once per filter/sort
+   * change instead of once per scrolled page.
+   */
   readonly resetSeq = signal<number>(0);
   readonly totalCount = signal<number | null>(null);
   /**
@@ -116,8 +132,10 @@ export class TransactionWindowService {
   readonly countBasis = signal<CountBasis | null>(null);
   private countReads = 0;
   readonly loadError = signal<WindowLoadError | null>(null);
-  // Row the list should scroll to and highlight once it is rendered (set
-  // after a mutation lands in the window). The list clears it when consumed.
+  /**
+   * Row the list should scroll to and highlight once it is rendered (set
+   * after a mutation lands in the window). The list clears it when consumed.
+   */
   readonly scrollTarget = signal<{ id: string; seq: number } | null>(null);
   private scrollSeq = 0;
 
@@ -145,10 +163,12 @@ export class TransactionWindowService {
     return `users/${userId}/transactions`;
   }
 
-  // Load the first page for a new filter/sort context. Existing rows stay
-  // visible until the replacement page arrives (matching the previous live
-  // query's behavior on filter changes); scroll fetches are blocked meanwhile
-  // by the operation lock, so stale cursors are never used with new filters.
+  /**
+   * Load the first page for a new filter/sort context. Existing rows stay
+   * visible until the replacement page arrives (matching the previous live
+   * query's behavior on filter changes); scroll fetches are blocked meanwhile
+   * by the operation lock, so stale cursors are never used with new filters.
+   */
   async reset(
     filters: TransactionFilters = {},
     sort: WindowSortDirection = 'desc'
@@ -189,14 +209,16 @@ export class TransactionWindowService {
     }
   }
 
-  // Append a batch below the window. Returns rows added (0 when guarded,
-  // already at the end, or the fetch failed).
+  /**
+   * Append a batch below the window. Returns rows added (0 when guarded,
+   * already at the end, or the fetch failed).
+   */
   async fetchNext(): Promise<number> {
     if (this.currentOp || this.reachedEnd() || this.snaps.length === 0) return 0;
     return this.fetchEdge('next');
   }
 
-  // Prepend a batch above the window (scrolling back up).
+  /** Prepend a batch above the window (scrolling back up). */
   async fetchPrev(): Promise<number> {
     if (this.currentOp || this.reachedStart() || this.snaps.length === 0) return 0;
     return this.fetchEdge('prev');
@@ -248,7 +270,7 @@ export class TransactionWindowService {
     }
   }
 
-  // Fallback entry point for the "couldn't load" UI: re-run whatever failed.
+  /** Fallback entry point for the "couldn't load" UI: re-run whatever failed. */
   async retry(): Promise<void> {
     const failed = this.loadError();
     if (!failed) return;
@@ -263,7 +285,7 @@ export class TransactionWindowService {
     }
   }
 
-  // Re-fetch the current view after a mutation, without blanking the list.
+  /** Re-fetch the current view after a mutation, without blanking the list. */
   async refresh(): Promise<void> {
     if (!this.authService.userId()) return;
 
@@ -311,8 +333,10 @@ export class TransactionWindowService {
     }
   }
 
-  // Re-seed the window around a date that lies outside the current range
-  // (e.g. an item added with a far-away date), so the list can show it.
+  /**
+   * Re-seed the window around a date that lies outside the current range
+   * (e.g. an item added with a far-away date), so the list can show it.
+   */
   async jumpTo(date: Timestamp): Promise<void> {
     if (!this.authService.userId()) return;
 
@@ -369,10 +393,12 @@ export class TransactionWindowService {
     }
   }
 
-  // Whether a date falls inside the currently loaded range — the caller uses
-  // this to choose refresh() (in range) vs jumpTo() (outside). A boundary the
-  // window has actually reached counts as in range, since a refresh from that
-  // edge will include the row.
+  /**
+   * Whether a date falls inside the currently loaded range — the caller uses
+   * this to choose refresh() (in range) vs jumpTo() (outside). A boundary the
+   * window has actually reached counts as in range, since a refresh from that
+   * edge will include the row.
+   */
   isInLoadedRange(date: Timestamp): boolean {
     if (this.items.length === 0) return this.reachedStart() && this.reachedEnd();
 

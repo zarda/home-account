@@ -155,8 +155,10 @@ export class DashboardComponent implements OnInit {
   };
 
   isLoading = signal(true);
-  // True once the first load has painted; keeps period-change refetches
-  // from tearing the whole page down to a spinner.
+  /**
+   * True once the first load has painted; keeps period-change refetches
+   * from tearing the whole page down to a spinner.
+   */
   private hasLoadedOnce = signal(false);
 
   /** Full-page spinner only on the very first load. */
@@ -164,51 +166,65 @@ export class DashboardComponent implements OnInit {
   /** Subtle indicator while refetching after content is already painted. */
   isRefetching = computed(() => this.isLoading() && this.hasLoadedOnce());
 
-  // Current selection from the shared period selector (calendar bounds).
+  /** Current selection from the shared period selector (calendar bounds). */
   private currentPeriod = signal<PeriodSelection>(defaultPeriodSelection());
 
-  // The oldest month the selector's pickers offer; null until read, and for
-  // good when the read fails.
+  /**
+   * The oldest month the selector's pickers offer; null until read, and for
+   * good when the read fails.
+   */
   pickerFloor = signal<Date | null>(null);
 
-  // Every stream below wraps a Firestore onSnapshot that never completes, so
-  // each period change must supersede the previous listener or they stack —
-  // and a write matching an old period would repaint the current one (the
-  // reports page holds priorYearSub for exactly this reason). takeUntilDestroyed
-  // covers leaving the page; these fields cover staying on it.
+  /**
+   * Every stream below wraps a Firestore onSnapshot that never completes, so
+   * each period change must supersede the previous listener or they stack —
+   * and a write matching an old period would repaint the current one (the
+   * reports page holds priorYearSub for exactly this reason). takeUntilDestroyed
+   * covers leaving the page; these fields cover staying on it.
+   */
   private periodSub?: Subscription;
   private prevPeriodSub?: Subscription;
   private baselineSub?: Subscription;
-  // These two follow no period. They are held so that a hidden card's
-  // listener can be closed when nothing else on the page reads it.
+  /**
+   * These two follow no period. They are held so that a hidden card's
+   * listener can be closed when nothing else on the page reads it.
+   */
   private recentSub?: Subscription;
   private upcomingSub?: Subscription;
 
-  // The period the loaded rows actually belong to — not the one the selector is
-  // on. It feeds the AI summary's cache key and prompt context, and the two have
-  // to name the same window: currentPeriod flips synchronously on click while
-  // `transactions` only flips when getByDateRange's snapshot lands, so binding
-  // the selection paired a new label with the previous period's rows for one
-  // change-detection pass. Long enough for the summary to describe last month
-  // using this month's data, and to cache the answer under the new key.
+  /**
+   * The period the loaded rows actually belong to — not the one the selector is
+   * on. It feeds the AI summary's cache key and prompt context, and the two have
+   * to name the same window: currentPeriod flips synchronously on click while
+   * `transactions` only flips when getByDateRange's snapshot lands, so binding
+   * the selection paired a new label with the previous period's rows for one
+   * change-detection pass. Long enough for the summary to describe last month
+   * using this month's data, and to cache the answer under the new key.
+   */
   publishedPeriodOption = signal<string>(defaultPeriodSelection().option);
 
-  // Counts this-month paints of the window above, and only those — not the
-  // shared transactions signal, which other code can write and which must
-  // not trigger a publish to the widget. publishedPeriodOption alone cannot
-  // gate the publishing effect below: it already starts at 'thisMonth', so a
-  // change to it can't be told apart from the initial, still-unloaded state.
+  /**
+   * Counts this-month paints of the window above, and only those — not the
+   * shared transactions signal, which other code can write and which must
+   * not trigger a publish to the widget. publishedPeriodOption alone cannot
+   * gate the publishing effect below: it already starts at 'thisMonth', so a
+   * change to it can't be told apart from the initial, still-unloaded state.
+   */
   private thisMonthPaints = signal(0);
 
-  // The first day of the window the last this-month paint summed: the month
-  // the widget is told its figures belong to. Not the clock's, which a page
-  // left open past the month's end has moved on from; and not
-  // currentPeriod's, which a click moves before the new period's rows land,
-  // and a failed load leaves moved while this month's rows stay on the page.
+  /**
+   * The first day of the window the last this-month paint summed: the month
+   * the widget is told its figures belong to. Not the clock's, which a page
+   * left open past the month's end has moved on from; and not
+   * currentPeriod's, which a click moves before the new period's rows land,
+   * and a failed load leaves moved while this month's rows stay on the page.
+   */
   private thisMonthPaintStart = this.currentPeriod().start;
 
-  // The welcome line, whole: the catalog writes the sentence around the first
-  // name, and the template prints it as it is.
+  /**
+   * The welcome line, whole: the catalog writes the sentence around the first
+   * name, and the template prints it as it is.
+   */
   greeting = computed(() =>
     welcomeGreeting(this.authService.currentUser()?.displayName, (key, params) =>
       this.translationService.t(key, params)
@@ -217,29 +233,33 @@ export class DashboardComponent implements OnInit {
 
   baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
-  // Transaction data
+  /** Transaction data */
   transactions = this.transactionService.transactions;
   recentTransactions = signal<Transaction[]>([]);
   previousPeriodData = signal<{ income: number; expense: number } | null>(null);
   previousPeriodByCategory = signal<CategoryTotal[] | null>(null);
-  // Trailing-window expenses feeding the AI anomaly baseline (window sized by tier)
+  /** Trailing-window expenses feeding the AI anomaly baseline (window sized by tier) */
   historicalExpenses = signal<Transaction[] | null>(null);
 
-  // RAG grounding depth; sizes the anomaly-baseline window below.
+  /** RAG grounding depth; sizes the anomaly-baseline window below. */
   private ragLevel = computed(() => effectiveRagLevel(this.authService.currentUser()?.preferences));
 
-  // Trailing window (in months) for the AI spending-anomaly baseline. 0 means
-  // the tier needs no history (off has no grounding; light has no anomaly
-  // section), so the Firestore query is skipped entirely.
+  /**
+   * Trailing window (in months) for the AI spending-anomaly baseline. 0 means
+   * the tier needs no history (off has no grounding; light has no anomaly
+   * section), so the Firestore query is skipped entirely.
+   */
   private baselineWindowMonths = computed(() => {
     const level = this.ragLevel();
     return level === 'off' ? 0 : RAG_TIER_CONFIGS[level].baselineWindowMonths;
   });
 
-  // Totals use the write-time base-currency snapshot (deterministic across
-  // loads), falling back to live conversion only for legacy rows. One fold —
-  // sumByType through amountInBase — shared with reports and the
-  // transactions header, so the surfaces cannot disagree.
+  /**
+   * Totals use the write-time base-currency snapshot (deterministic across
+   * loads), falling back to live conversion only for legacy rows. One fold —
+   * sumByType through amountInBase — shared with reports and the
+   * transactions header, so the surfaces cannot disagree.
+   */
   private typeTotals = computed(() =>
     sumByType(this.transactions(), t => this.currencyService.amountInBase(t, this.baseCurrency()))
   );
@@ -250,8 +270,10 @@ export class DashboardComponent implements OnInit {
 
   balance = computed(() => this.typeTotals().balance);
 
-  // The shared category fold, so an exact tie orders by category id rather
-  // than by whichever row the listener delivered first.
+  /**
+   * The shared category fold, so an exact tie orders by category id rather
+   * than by whichever row the listener delivered first.
+   */
   categoryTotals = computed(() => {
     const baseCurrency = this.baseCurrency();
     return groupExpensesByCategoryWithCounts(
@@ -260,7 +282,7 @@ export class DashboardComponent implements OnInit {
     );
   });
 
-  // Category data
+  /** Category data */
   categories = this.categoryService.categories;
 
   categoriesMap = computed(() => {
@@ -271,23 +293,29 @@ export class DashboardComponent implements OnInit {
     return map;
   });
 
-  // Budget data
+  /** Budget data */
   activeBudgets = this.budgetService.activeBudgets;
-  // The banner injects BudgetService and reads this for itself; the recap card
-  // is dumb like the rest of the page's children and takes it as an input.
+  /**
+   * The banner injects BudgetService and reads this for itself; the recap card
+   * is dumb like the rest of the page's children and takes it as an input.
+   */
   budgetAlerts = this.budgetService.budgetAlerts;
   activeGoals = this.goalService.activeGoals;
 
-  // The account's own arrangement of the five grid cards (#87). Absent
-  // preferences resolve to today's fixed order, so an account that has never
-  // opened the editor sees nothing different. Held while a change is saving,
-  // so a hidden card leaves the page at once rather than when its write lands.
+  /**
+   * The account's own arrangement of the five grid cards (#87). Absent
+   * preferences resolve to today's fixed order, so an account that has never
+   * opened the editor sees nothing different. Held while a change is saving,
+   * so a hidden card leaves the page at once rather than when its write lands.
+   */
   private layout = inject(DashboardLayoutService).layout;
 
-  // The cards actually rendered: the account's order, minus anything hidden,
-  // minus budgets when there is nothing to show it — the same condition the
-  // fixed layout applied via *ngIf today, now folded into one list so the
-  // desktop area math and the DOM agree on what exists.
+  /**
+   * The cards actually rendered: the account's order, minus anything hidden,
+   * minus budgets when there is nothing to show it — the same condition the
+   * fixed layout applied via *ngIf today, now folded into one list so the
+   * desktop area math and the DOM agree on what exists.
+   */
   arrangedCards = computed<DashboardCardId[]>(() => {
     const layout = this.layout();
     const hasBudgets = this.activeBudgets().length > 0;
@@ -296,9 +324,11 @@ export class DashboardComponent implements OnInit {
 
   insightsShown = computed(() => this.arrangedCards().includes('insights'));
 
-  // The insights card renders nothing without a provider, so it carries no
-  // menu then, and a move steps over it as over any card that renders
-  // nothing.
+  /**
+   * The insights card renders nothing without a provider, so it carries no
+   * menu then, and a move steps over it as over any card that renders
+   * nothing.
+   */
   insightsHasContent = computed(() => this.cloudLLM.hasAnyCloudProvider());
 
   /** The cards that carry a menu, in page order. */
@@ -306,15 +336,17 @@ export class DashboardComponent implements OnInit {
     this.arrangedCards().filter(id => id !== 'insights' || this.insightsHasContent())
   );
 
-  // The width at which the grid draws its two columns (dashboard.component.scss).
+  /** The width at which the grid draws its two columns (dashboard.component.scss). */
   private isDesktop = toSignal(
     inject(BreakpointObserver).observe(APP_BREAKPOINTS.desktop).pipe(map(result => result.matches)),
     { initialValue: false }
   );
 
-  // What each menu moves and counts over: the column its card is drawn in
-  // where the grid draws two (dashboardGridAreas), the page where it draws
-  // one. A step across columns would change nothing on screen.
+  /**
+   * What each menu moves and counts over: the column its card is drawn in
+   * where the grid draws two (dashboardGridAreas), the page where it draws
+   * one. A step across columns would change nothing on screen.
+   */
   private menuColumns = computed(() => {
     const cards = this.menuCards();
     if (!this.isDesktop()) return { main: cards, rail: cards };
@@ -330,10 +362,12 @@ export class DashboardComponent implements OnInit {
     return DASHBOARD_MAIN_COLUMN.includes(card) ? columns.main : columns.rail;
   }
 
-  // Booleans, so a change to another card or another preference never
-  // reopens a listener. The recent rows are read by their card alone. The
-  // upcoming window also feeds the recap; the widget reads it only while the
-  // card is shown, since it leaves out a card the account hid.
+  /**
+   * Booleans, so a change to another card or another preference never
+   * reopens a listener. The recent rows are read by their card alone. The
+   * upcoming window also feeds the recap; the widget reads it only while the
+   * card is shown, since it leaves out a card the account hid.
+   */
   private recentWanted = computed(() => !this.layout().hidden.includes('recent'));
   private upcomingWanted = computed(() =>
     !this.layout().hidden.includes('upcoming') ||
@@ -342,25 +376,33 @@ export class DashboardComponent implements OnInit {
 
   gridAreas = computed(() => dashboardGridAreas(this.arrangedCards()));
 
-  // Scheduled money for the next UPCOMING_WINDOW_DAYS, with the count of the
-  // occurrences that fell behind the window's floor. Occurrences dated before
-  // today are kept as far back as that floor: they are due but not yet
-  // posted, and dropping them would hide money about to move on exactly the
-  // occasion — a failed catch-up — when the user most needs to see it
-  // (ADR 0091). Older than the floor is a rule that stalled long ago, which
-  // the card names rather than lists (ADR 0141).
+  /**
+   * Scheduled money for the next UPCOMING_WINDOW_DAYS, with the count of the
+   * occurrences that fell behind the window's floor. Occurrences dated before
+   * today are kept as far back as that floor: they are due but not yet
+   * posted, and dropping them would hide money about to move on exactly the
+   * occasion — a failed catch-up — when the user most needs to see it
+   * (ADR 0091). Older than the floor is a rule that stalled long ago, which
+   * the card names rather than lists (ADR 0141).
+   */
   upcomingSchedule = signal<UpcomingSchedule>({ occurrences: [], olderCount: 0 });
 
-  // A bill link (#446) waits here for the upcoming listener's first emission:
-  // the signal's initial empty schedule would have the card answer "absent"
-  // for every rule. Reset whenever a listener is opened or closed.
+  /**
+   * A bill link (#446) waits here for the upcoming listener's first emission:
+   * the signal's initial empty schedule would have the card answer "absent"
+   * for every rule. Reset whenever a listener is opened or closed.
+   */
   private requestedBill: string | null = null;
   private upcomingArrived = false;
-  // The rule the server listed after the card first said "absent": a second
-  // "absent" for it is final, so the two never ask each other in a loop.
+  /**
+   * The rule the server listed after the card first said "absent": a second
+   * "absent" for it is final, so the two never ask each other in a loop.
+   */
   private billOnServer: string | null = null;
-  // Counts the links followed, so a server answer can tell that a later link
-  // has overtaken the one it was asked for.
+  /**
+   * Counts the links followed, so a server answer can tell that a later link
+   * has overtaken the one it was asked for.
+   */
   private linksFollowed = 0;
 
   /** The rule the upcoming card is asked to bring into view; cleared once it answers. */
@@ -368,10 +410,12 @@ export class DashboardComponent implements OnInit {
 
   upcomingOccurrences = computed(() => this.upcomingSchedule().occurrences);
 
-  // Live conversion, unlike every other total on this page: a scheduled
-  // occurrence has not been written yet, so there is no amountInBaseCurrency
-  // snapshot to prefer. Same idiom as the reports forecast, which projects
-  // the same stream.
+  /**
+   * Live conversion, unlike every other total on this page: a scheduled
+   * occurrence has not been written yet, so there is no amountInBaseCurrency
+   * snapshot to prefer. Same idiom as the reports forecast, which projects
+   * the same stream.
+   */
   upcomingNet = computed(() => {
     const baseCurrency = this.baseCurrency();
     const net = this.upcomingOccurrences().reduce((sum, occurrence) => {
@@ -524,8 +568,10 @@ export class DashboardComponent implements OnInit {
     this.loadData();
   }
 
-  // Read once: a period change does not move the oldest row. An account with
-  // no rows still gets this year, so the pickers are not left without a floor.
+  /**
+   * Read once: a period change does not move the oldest row. An account with
+   * no rows still gets this year, so the pickers are not left without a floor.
+   */
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
@@ -573,7 +619,7 @@ export class DashboardComponent implements OnInit {
     this.loadPreviousPeriodData();
   }
 
-  // The latest rows, whatever the selected period.
+  /** The latest rows, whatever the selected period. */
   private loadRecentTransactions(): void {
     this.recentSub?.unsubscribe();
     this.recentSub = this.transactionService.getRecentTransactions(5)
@@ -586,7 +632,7 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  // Anchored to today, not to the selected period.
+  /** Anchored to today, not to the selected period. */
   private loadUpcomingSchedule(): void {
     this.upcomingSub?.unsubscribe();
     this.upcomingArrived = false;
@@ -651,11 +697,13 @@ export class DashboardComponent implements OnInit {
     if (outcome === 'absent' && ruleId !== null) void this.confirmBillAbsent(ruleId);
   }
 
-  // The card answers from whatever the listener holds, and its first emission
-  // can be this device's cache from before the rule was made or moved into
-  // the fortnight. Sending the user away is done once, so "absent" is asked
-  // of the server before it is acted on (ADR 0139). Offline the read rejects
-  // and the rules page, which lists every rule there is, is still the answer.
+  /**
+   * The card answers from whatever the listener holds, and its first emission
+   * can be this device's cache from before the rule was made or moved into
+   * the fortnight. Sending the user away is done once, so "absent" is asked
+   * of the server before it is acted on (ADR 0139). Offline the read rejects
+   * and the rules page, which lists every rule there is, is still the answer.
+   */
   private async confirmBillAbsent(ruleId: string): Promise<void> {
     if (this.billOnServer !== ruleId) {
       const link = this.linksFollowed;
@@ -690,20 +738,22 @@ export class DashboardComponent implements OnInit {
     this.showRecurringRules(this.translationService.t('dashboard.billLinkNotUpcoming'));
   }
 
-  // Replacing the entry, so Back from the rules does not land on the link
-  // again and come straight back.
-  //
-  // The reason is said once the rules page is open, never before. The
-  // announcer places messages in the order it gets them. On a cold start the
-  // budgets chunk is fetched while the navigation is pending, and the recap's
-  // composition lands in that window and queues its own sentence: with the
-  // reason said first, the recap's sentence is placed after it and the live
-  // region ends on that stale one. After the landing the dashboard and its
-  // cards are gone, so nothing on them can follow the reason. A navigation
-  // that did not land (a newer one superseded it, or a guard refused it)
-  // resolves false, and the reason would then describe a page the user is not
-  // on, so it is not said. One a guard redirected resolves with the
-  // redirect's outcome.
+  /**
+   * Replacing the entry, so Back from the rules does not land on the link
+   * again and come straight back.
+   *
+   * The reason is said once the rules page is open, never before. The
+   * announcer places messages in the order it gets them. On a cold start the
+   * budgets chunk is fetched while the navigation is pending, and the recap's
+   * composition lands in that window and queues its own sentence: with the
+   * reason said first, the recap's sentence is placed after it and the live
+   * region ends on that stale one. After the landing the dashboard and its
+   * cards are gone, so nothing on them can follow the reason. A navigation
+   * that did not land (a newer one superseded it, or a guard refused it)
+   * resolves false, and the reason would then describe a page the user is not
+   * on, so it is not said. One a guard redirected resolves with the
+   * redirect's outcome.
+   */
   private showRecurringRules(reason: string): void {
     void this.router
       .navigate(['/budgets'], { queryParams: { tab: 'recurring' }, replaceUrl: true })
@@ -776,9 +826,11 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  // Trailing baseline window: from `months` before the current period's end up
-  // to that end, but never starting after the current period's start — so the
-  // window always covers the whole current period.
+  /**
+   * Trailing baseline window: from `months` before the current period's end up
+   * to that end, but never starting after the current period's start — so the
+   * window always covers the whole current period.
+   */
   private getBaselineWindowDates(months: number): DateWindow {
     const { start: periodStart, end } = this.getPeriodDates();
     const windowStart = monthWindow(
@@ -830,9 +882,11 @@ export class DashboardComponent implements OnInit {
     void this.router.navigate(['/transactions']);
   }
 
-  // The selector emits full calendar bounds; the dashboard clamps periods
-  // that extend into the future to end-of-today so period-over-period
-  // deltas compare like-for-like month-to-date windows.
+  /**
+   * The selector emits full calendar bounds; the dashboard clamps periods
+   * that extend into the future to end-of-today so period-over-period
+   * deltas compare like-for-like month-to-date windows.
+   */
   private getPeriodDates(): DateWindow {
     return clampWindowToNow(this.currentPeriod(), new Date());
   }

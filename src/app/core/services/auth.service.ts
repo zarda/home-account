@@ -140,7 +140,7 @@ export class AuthService {
   private pwa = inject(PwaService);
   private reloadPage = inject(PAGE_RELOAD);
 
-  // Signals for reactive state
+  /** Signals for reactive state */
   currentUser = signal<User | null>(null);
   firebaseUser = signal<FirebaseUser | null>(null);
   isLoading = signal<boolean>(true);
@@ -175,7 +175,7 @@ export class AuthService {
    */
   private ownChangesInFlight = 0;
 
-  // Computed signals
+  /** Computed signals */
   isAuthenticated = computed(() => !!this.currentUser());
   userId = computed(() => this.currentUser()?.id ?? null);
 

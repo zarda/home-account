@@ -47,28 +47,36 @@ export class CategorySuggestionComponent {
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
 
-  // Signal inputs, because every computed below reads them. A computed over a
-  // plain @Input() has no producer, so it evaluates once and caches for the
-  // life of the instance — and the review card's @for tracks rows by id, so
-  // the instance outlives every replaceRow. A corrected category moved the
-  // menu's selected mark and left the chip on the model's first guess.
+  /**
+   * Signal inputs, because every computed below reads them. A computed over a
+   * plain `@Input()` has no producer, so it evaluates once and caches for the
+   * life of the instance — and the review card's `@for` tracks rows by id, so
+   * the instance outlives every replaceRow. A corrected category moved the
+   * menu's selected mark and left the chip on the model's first guess.
+   */
   suggestedCategoryId = input.required<string>();
   confidence = input(0);
-  // Where the grade came from, as the row carries it. It picks the dot's
-  // sentence; the grade alone still picks the dot's colour. Left unset, the
-  // dot says a category was suggested and quotes nothing.
+  /**
+   * Where the grade came from, as the row carries it. It picks the dot's
+   * sentence; the grade alone still picks the dot's colour. Left unset, the
+   * dot says a category was suggested and quotes nothing.
+   */
   source = input<CategorySource | undefined>(undefined);
   categories = input<Category[]>([]);
-  // The side the row sits on. The card files a flipped row's category on its
-  // new side, so a menu still listing the other side would let the reviewer
-  // pick an expense category straight back onto an income row. Left unset,
-  // the menu offers every side, as it did for a host that never says.
+  /**
+   * The side the row sits on. The card files a flipped row's category on its
+   * new side, so a menu still listing the other side would let the reviewer
+   * pick an expense category straight back onto an income row. Left unset,
+   * the menu offers every side, as it did for a host that never says.
+   */
   rowType = input<CategoryRowType | undefined>(undefined);
   @Output() categoryChanged = new EventEmitter<string>();
 
-  // Only the menu is narrowed. The name, icon and colour below look the held
-  // id up in the whole list, so a category from the other side is still named
-  // on the chip until the reviewer picks another, never "Unknown".
+  /**
+   * Only the menu is narrowed. The name, icon and colour below look the held
+   * id up in the whole list, so a category from the other side is still named
+   * on the chip until the reviewer picks another, never "Unknown".
+   */
   sortedCategories = computed(() => {
     const type = this.rowType();
     return [...this.categories()]

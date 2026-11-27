@@ -99,7 +99,7 @@ class FakeFirestore {
     };
   }
 
-  // Firestore lists a collection in document id order.
+  /** Firestore lists a collection in document id order. */
   private query(path: string, filter?: { field: string; value: unknown }, limit?: number) {
     const prefix = `${path}/`;
     const docs = [...this.docs.keys()]

@@ -20,7 +20,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
-// Tiny valid JPEG (1×1) used as a receipt stand-in for input plumbing shots.
+/** Tiny valid JPEG (1×1) used as a receipt stand-in for input plumbing shots. */
 const TINY_JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a' +
   'HBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAA' +
@@ -28,7 +28,7 @@ const TINY_JPEG = Buffer.from(
   'base64'
 );
 
-// 1. Auth user + seed (same bootstrap as capture.mjs)
+/** 1. Auth user + seed (same bootstrap as capture.mjs) */
 const idpRes = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo-api-key`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },

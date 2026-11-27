@@ -81,8 +81,10 @@ function normalizePath(p: string): string {
     .replace(/\/\.?$/, '');
 }
 
-// Hosting publishes this directory; the build writes its browser files to
-// `<outputPath>/browser`, so the production output path is its parent.
+/**
+ * Hosting publishes this directory; the build writes its browser files to
+ * `<outputPath>/browser`, so the production output path is its parent.
+ */
 const HOSTING_PUBLIC = normalizePath((firebaseJson as { hosting: { public: string } }).hosting.public);
 const HOSTING_ROOT = HOSTING_PUBLIC.replace(/\/browser$/, '');
 

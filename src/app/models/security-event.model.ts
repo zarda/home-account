@@ -1,7 +1,9 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// Named alias rather than a bare literal so later entry kinds can be added
-// without reshaping documents that are already stored.
+/**
+ * Named alias rather than a bare literal so later entry kinds can be added
+ * without reshaping documents that are already stored.
+ */
 export type SecurityEventType = 'signIn';
 
 /**

@@ -158,15 +158,19 @@ export class AIImportService {
   private pwaService = inject(PwaService);
   private currencySession = inject(CurrencyChoiceSessionService);
 
-  // Processing state signals
+  /** Processing state signals */
   isProcessing = signal<boolean>(false);
-  // Named, never narrated: the processing step's line is a surface the user
-  // reads, so it lives in the catalogs and the wizard resolves this name
-  // through them (ADR 0036).
+  /**
+   * Named, never narrated: the processing step's line is a surface the user
+   * reads, so it lives in the catalogs and the wizard resolves this name
+   * through them (ADR 0036).
+   */
   processingStep = signal<ProcessingStep | null>(null);
   processingProgress = signal<number>(0);
-  // The confirm step renders this translated too, so the write's own progress
-  // is a structured fact rather than a sentence the service wrote (ADR 0114).
+  /**
+   * The confirm step renders this translated too, so the write's own progress
+   * is a structured fact rather than a sentence the service wrote (ADR 0114).
+   */
   processingRow = signal<{ done: number; total: number } | null>(null);
 
   isOfflineMode = computed(() => !this.pwaService.isOnline());

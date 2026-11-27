@@ -33,14 +33,18 @@ export class CloudLLMProviderService {
   private authService = inject(AuthService);
   private providerKeys = inject(ProviderKeyService);
 
-  // Supersedes a bring-up in flight: each one takes the next generation on
-  // entry, a reset bumps it, and a bring-up that finds it moved after an await
-  // makes no further arm call. A model switch only reads it.
+  /**
+   * Supersedes a bring-up in flight: each one takes the next generation on
+   * entry, a reset bumps it, and a bring-up that finds it moved after an await
+   * makes no further arm call. A model switch only reads it.
+   */
   private generation = 0;
 
-  // Provider availability is fully reactive: it flips when a provider's
-  // lazily-loaded SDK finishes initializing, instead of relying on
-  // imperative refreshes that could go stale
+  /**
+   * Provider availability is fully reactive: it flips when a provider's
+   * lazily-loaded SDK finishes initializing, instead of relying on
+   * imperative refreshes that could go stale
+   */
   providerStatus = computed<ProviderStatus>(() => ({
     gemini: this.geminiService.isAvailableSignal(),
     openai: this.openaiService.isAvailableSignal(),

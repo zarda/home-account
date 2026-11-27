@@ -16,19 +16,23 @@ import {
 } from '../../models';
 
 const CACHE_DURATION_MS = 12 * 60 * 60 * 1000; // 12 hours
-// Using ExchangeRate-API (free, no API key required, supports TWD/VND)
+/** Using ExchangeRate-API (free, no API key required, supports TWD/VND) */
 const CURRENCY_API_URL = 'https://open.er-api.com/v6/latest/USD';
-// Rates were cached in a shared /currencies/rates document that every signed-in
-// user could write, which let one account rewrite the rates converting every
-// other account's amounts. The cache is per-device now and that collection is
-// closed (firestore.rules); rates are global data, so there is nothing to gain
-// from storing them per account.
+/**
+ * Rates were cached in a shared /currencies/rates document that every signed-in
+ * user could write, which let one account rewrite the rates converting every
+ * other account's amounts. The cache is per-device now and that collection is
+ * closed (firestore.rules); rates are global data, so there is nothing to gain
+ * from storing them per account.
+ */
 const RATES_CACHE_KEY = 'home-account.exchangeRates';
 
-// A boot that lands on `expired`/`fallback` gets this many refetch attempts
-// across the session, spent one per `online` event — not per minute or per
-// retry backoff — so a connection that flaps cannot burn them all before the
-// user even notices the stale line.
+/**
+ * A boot that lands on `expired`/`fallback` gets this many refetch attempts
+ * across the session, spent one per `online` event — not per minute or per
+ * retry backoff — so a connection that flaps cannot burn them all before the
+ * user even notices the stale line.
+ */
 const RATE_RETRY_LIMIT = 3;
 
 @Injectable({ providedIn: 'root' })
@@ -37,37 +41,45 @@ export class CurrencyService {
   private pwaService = inject(PwaService);
   private destroyRef = inject(DestroyRef);
 
-  // Present only while a stale table (expired/fallback) is waiting on a
-  // reconnect to retry; armed once by initializeRates and torn down by
-  // whichever of retryOnReconnect and the constructor's DestroyRef.onDestroy
-  // callback ends the waiting first.
+  /**
+   * Present only while a stale table (expired/fallback) is waiting on a
+   * reconnect to retry; armed once by initializeRates and torn down by
+   * whichever of retryOnReconnect and the constructor's DestroyRef.onDestroy
+   * callback ends the waiting first.
+   */
   private onlineRetryHandler: (() => void) | null = null;
   private retryAttempts = 0;
-  // The offline-queue.service.ts syncInProgress idiom: a flaky reconnect can
-  // fire `online` twice before the first attempt's fetch settles, and without
-  // this a second event would start a concurrent refreshRates() against the
-  // same rate-limited API and double-spend the budget above.
+  /**
+   * The offline-queue.service.ts syncInProgress idiom: a flaky reconnect can
+   * fire `online` twice before the first attempt's fetch settles, and without
+   * this a second event would start a concurrent refreshRates() against the
+   * same rate-limited API and double-spend the budget above.
+   */
   private retryInFlight = false;
-  // The boot fetch can outlive the injector: initializeRates's `finally` only
-  // arms the listener once that fetch settles, which can land after
-  // DestroyRef.onDestroy already ran. Without this flag, arming would attach
-  // a `window` listener nothing is left registered to remove.
+  /**
+   * The boot fetch can outlive the injector: initializeRates's `finally` only
+   * arms the listener once that fetch settles, which can land after
+   * DestroyRef.onDestroy already ran. Without this flag, arming would attach
+   * a `window` listener nothing is left registered to remove.
+   */
   private destroyed = false;
 
-  // Signals
+  /** Signals */
   currencies = signal<CurrencyInfo[]>(SUPPORTED_CURRENCIES);
   exchangeRates = signal<Map<string, number>>(new Map([['USD', 1]]));
   isLoading = signal<boolean>(false);
   lastUpdated = signal<Date | null>(null);
-  // Which rung the loaded table came from, beside the stamp that says how old
-  // it is. Null means the ladder has not settled yet — not a rung of its own:
-  // nothing has chosen, and a reader that guesses during initialization would
-  // report the placeholder table as though it were a source.
+  /**
+   * Which rung the loaded table came from, beside the stamp that says how old
+   * it is. Null means the ladder has not settled yet — not a rung of its own:
+   * nothing has chosen, and a reader that guesses during initialization would
+   * report the placeholder table as though it were a source.
+   */
   rateSource = signal<RateSource | null>(null);
   private ratesInitialized = signal<boolean>(false);
   private initPromise: Promise<void> | null = null;
 
-  // Computed signals
+  /** Computed signals */
   supportedCurrencyCodes = computed(() =>
     this.currencies().map(c => c.code)
   );
@@ -80,11 +92,13 @@ export class CurrencyService {
     });
   }
 
-  // Initialize the rate table: a fresh cache is used as-is, otherwise a live
-  // fetch, and on any failure the ladder — the cache even when expired (real
-  // market data beats approximations), the compiled-in constants only when
-  // this device has never seen a successful fetch. The cache is read once,
-  // up front, so the catch can reuse it.
+  /**
+   * Initialize the rate table: a fresh cache is used as-is, otherwise a live
+   * fetch, and on any failure the ladder — the cache even when expired (real
+   * market data beats approximations), the compiled-in constants only when
+   * this device has never seen a successful fetch. The cache is read once,
+   * up front, so the catch can reuse it.
+   */
   private async initializeRates(): Promise<void> {
     const cached = this.getCachedRates();
 
@@ -108,12 +122,14 @@ export class CurrencyService {
     }
   }
 
-  // A boot that missed the live table gets no retry of its own — only a
-  // reconnect can still bring it current this session. `online` fires on the
-  // OS's say-so alone, so PwaService.isOnline() (the offline-queue.service.ts
-  // idiom) confirms the connection actually carries traffic before spending
-  // one of the limited attempts on a portal or a still-dead radio. A destroyed
-  // instance never arms: see `destroyed`.
+  /**
+   * A boot that missed the live table gets no retry of its own — only a
+   * reconnect can still bring it current this session. `online` fires on the
+   * OS's say-so alone, so PwaService.isOnline() (the offline-queue.service.ts
+   * idiom) confirms the connection actually carries traffic before spending
+   * one of the limited attempts on a portal or a still-dead radio. A destroyed
+   * instance never arms: see `destroyed`.
+   */
   private armOnlineRetryIfNeeded(): void {
     if (this.destroyed) return;
 
@@ -152,7 +168,7 @@ export class CurrencyService {
     this.onlineRetryHandler = null;
   }
 
-  // Wait for exchange rates to be initialized
+  /** Wait for exchange rates to be initialized */
   async ensureRatesLoaded(): Promise<void> {
     if (this.ratesInitialized()) {
       return;
@@ -162,12 +178,12 @@ export class CurrencyService {
     }
   }
 
-  // Load currencies (returns supported currencies list)
+  /** Load currencies (returns supported currencies list) */
   loadCurrencies(): Observable<CurrencyInfo[]> {
     return of(SUPPORTED_CURRENCIES);
   }
 
-  // Get exchange rate between two currencies
+  /** Get exchange rate between two currencies */
   getExchangeRate(from: string, to: string): number {
     if (from === to) return 1;
 
@@ -179,22 +195,24 @@ export class CurrencyService {
     return toRate / fromRate;
   }
 
-  // Convert amount from one currency to another
+  /** Convert amount from one currency to another */
   convert(amount: number, from: string, to: string): number {
     const rate = this.getExchangeRate(from, to);
     return amount * rate;
   }
 
-  // Base-currency value of a transaction for aggregation. Prefers the
-  // exchange-rate snapshot stored at write time so totals are deterministic
-  // (independent of whether live rates have finished loading), but only when
-  // the snapshot is trustworthy; otherwise converts live:
-  //  - no snapshot (legacy rows written before it existed);
-  //  - snapshot stamped against a different base currency (the preference
-  //    changed since the row was written);
-  //  - corrupt cross-currency snapshot: a 1:1 rate between two different
-  //    currencies can only come from unloaded rates at write time or a
-  //    since-changed base currency, never from a real market rate.
+  /**
+   * Base-currency value of a transaction for aggregation. Prefers the
+   * exchange-rate snapshot stored at write time so totals are deterministic
+   * (independent of whether live rates have finished loading), but only when
+   * the snapshot is trustworthy; otherwise converts live:
+   *  - no snapshot (legacy rows written before it existed);
+   *  - snapshot stamped against a different base currency (the preference
+   *    changed since the row was written);
+   *  - corrupt cross-currency snapshot: a 1:1 rate between two different
+   *    currencies can only come from unloaded rates at write time or a
+   *    since-changed base currency, never from a real market rate.
+   */
   amountInBase(
     transaction: {
       amount: number;
@@ -223,13 +241,15 @@ export class CurrencyService {
     return stampMismatch || corrupt ? liveConvert() : snapshot;
   }
 
-  // Refresh exchange rates from ExchangeRate-API (free, no key required).
-  // Rejects on any failure — transport, HTTP status, or an in-band error
-  // body — leaving the signals and the device cache untouched, so a caller's
-  // fallback runs against clean state. Nothing is caught here: the rejection
-  // is the report, and initializeRates walks the fallback ladder on it
-  // (ADR 0037, docs/exchange-rates.md) — a device that never reached the
-  // network is a state the signals already carry, not an error to print.
+  /**
+   * Refresh exchange rates from ExchangeRate-API (free, no key required).
+   * Rejects on any failure — transport, HTTP status, or an in-band error
+   * body — leaving the signals and the device cache untouched, so a caller's
+   * fallback runs against clean state. Nothing is caught here: the rejection
+   * is the report, and initializeRates walks the fallback ladder on it
+   * (ADR 0037, docs/exchange-rates.md) — a device that never reached the
+   * network is a state the signals already carry, not an error to print.
+   */
   async refreshRates(): Promise<void> {
     this.isLoading.set(true);
 
@@ -266,7 +286,7 @@ export class CurrencyService {
     }
   }
 
-  // Format currency amount for display
+  /** Format currency amount for display */
   formatCurrency(amount: number, currencyCode: string): string {
     const locale = this.translationService.getIntlLocale();
     const digits = currencyDecimalPlaces(currencyCode);
@@ -293,9 +313,11 @@ export class CurrencyService {
     return amount.toFixed(currencyDecimalPlaces(currencyCode));
   }
 
-  // Get currency info by code. Falls back to an ISO-code descriptor for the
-  // currencies the picker does not carry: extraction can hand back any of the
-  // 160+ codes the rates endpoint knows, and those must still render.
+  /**
+   * Get currency info by code. Falls back to an ISO-code descriptor for the
+   * currencies the picker does not carry: extraction can hand back any of the
+   * 160+ codes the rates endpoint knows, and those must still render.
+   */
   getCurrencyInfo(code: string): CurrencyInfo | undefined {
     return this.currencies().find(c => c.code === code) ?? currencyInfoFor(code);
   }
@@ -316,12 +338,12 @@ export class CurrencyService {
       || this.supportedCurrencyCodes().includes(normalized);
   }
 
-  // Get list of supported currencies (the picker's curated list)
+  /** Get list of supported currencies (the picker's curated list) */
   getSupportedCurrencies(): CurrencyInfo[] {
     return this.currencies();
   }
 
-  // Cache rates on the device
+  /** Cache rates on the device */
   private cacheRates(rates: ExchangeRates): void {
     try {
       localStorage.setItem(
@@ -335,7 +357,7 @@ export class CurrencyService {
     }
   }
 
-  // Get cached rates from the device
+  /** Get cached rates from the device */
   private getCachedRates(): CachedRates | null {
     try {
       const raw = localStorage.getItem(RATES_CACHE_KEY);
@@ -362,17 +384,19 @@ export class CurrencyService {
     }
   }
 
-  // Check if cached rates are expired
+  /** Check if cached rates are expired */
   private isExpired(lastUpdated: Timestamp): boolean {
     const updatedTime = lastUpdated.toDate().getTime();
     const now = Date.now();
     return now - updatedTime > CACHE_DURATION_MS;
   }
 
-  // Set rates from cache. The rung is passed in rather than re-derived here:
-  // both call sites already know whether this cache was fresh or is standing
-  // in for a failed fetch, and a second isExpired() call would answer against
-  // a later clock than the decision it is meant to report.
+  /**
+   * Set rates from cache. The rung is passed in rather than re-derived here:
+   * both call sites already know whether this cache was fresh or is standing
+   * in for a failed fetch, and a second isExpired() call would answer against
+   * a later clock than the decision it is meant to report.
+   */
   private setRatesFromCache(cached: CachedRates, source: RateSource): void {
     const rates = this.withBuiltInFallback(cached.rates);
     rates.set('USD', 1);
@@ -381,15 +405,17 @@ export class CurrencyService {
     this.rateSource.set(source);
   }
 
-  // A currency the compiled-in table knows (getDefaultRatesObject) that an
-  // accepted live or cached table is missing — sanitizeRates dropped its
-  // entry as malformed — keeps its compiled-in approximation here instead of
-  // falling through to getExchangeRate's `?? 1`: a dropped rate must not
-  // silently become a 1:1 conversion, the class of an earlier defect where
-  // every currency converted at par. A code the compiled-in table itself
-  // does not carry is untouched by this and still resolves via `?? 1` at
-  // read time. The accepted table's own values always win over the
-  // approximation, live or cached.
+  /**
+   * A currency the compiled-in table knows (getDefaultRatesObject) that an
+   * accepted live or cached table is missing — sanitizeRates dropped its
+   * entry as malformed — keeps its compiled-in approximation here instead of
+   * falling through to getExchangeRate's `?? 1`: a dropped rate must not
+   * silently become a 1:1 conversion, the class of an earlier defect where
+   * every currency converted at par. A code the compiled-in table itself
+   * does not carry is untouched by this and still resolves via `?? 1` at
+   * read time. The accepted table's own values always win over the
+   * approximation, live or cached.
+   */
   private withBuiltInFallback(rates: ExchangeRates): Map<string, number> {
     const merged = new Map<string, number>(Object.entries(this.getDefaultRatesObject()));
     for (const [code, value] of Object.entries(rates)) {
@@ -398,7 +424,7 @@ export class CurrencyService {
     return merged;
   }
 
-  // Get default rates as object (fallback when API is unavailable)
+  /** Get default rates as object (fallback when API is unavailable) */
   private getDefaultRatesObject(): Record<string, number> {
     return {
       USD: 1,
@@ -423,10 +449,12 @@ export class CurrencyService {
     };
   }
 
-  // Install the compiled-in approximations — the last rung of the fallback
-  // ladder, reached only when this device has never cached a real table.
-  // lastUpdated stays null on purpose: it reports when real market data
-  // arrived, and these numbers are not that.
+  /**
+   * Install the compiled-in approximations — the last rung of the fallback
+   * ladder, reached only when this device has never cached a real table.
+   * lastUpdated stays null on purpose: it reports when real market data
+   * arrived, and these numbers are not that.
+   */
   private setDefaultRates(): void {
     const approximateRates = this.getDefaultRatesObject();
     const defaultRates = new Map<string, number>(Object.entries(approximateRates));

@@ -20,26 +20,28 @@ const FONT_SCALE = '--app-font-scale';
 export class AccessibilityService {
   private document = inject(DOCUMENT);
 
-  // Stored account preferences
+  /** Stored account preferences */
   private _fontScale = signal<number>(DEFAULT_FONT_SCALE);
   private _highContrast = signal<boolean>(false);
   private _reducedMotionPref = signal<boolean>(false);
 
-  // System preference from the OS
+  /** System preference from the OS */
   private _systemReducedMotion = signal<boolean>(false);
 
-  // Media query for the system preference
+  /** Media query for the system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  // Public readonly signals
+  /** Public readonly signals */
   readonly fontScale = this._fontScale.asReadonly();
   readonly highContrast = this._highContrast.asReadonly();
 
-  // Reduced motion is honored whether the account asked for it or the OS did.
+  /** Reduced motion is honored whether the account asked for it or the OS did. */
   readonly reducedMotion = computed(() => this._reducedMotionPref() || this._systemReducedMotion());
 
-  // Tab-switch (and similar) animation length; collapses to instant when
-  // motion should be reduced.
+  /**
+   * Tab-switch (and similar) animation length; collapses to instant when
+   * motion should be reduced.
+   */
   readonly tabAnimationDuration = computed(() => (this.reducedMotion() ? '0ms' : '200ms'));
 
   /**

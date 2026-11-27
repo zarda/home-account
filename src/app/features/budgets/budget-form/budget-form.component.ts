@@ -76,7 +76,7 @@ export class BudgetFormComponent implements OnInit {
   currencies = this.currencyService.getSupportedCurrencies();
   expenseCategories = this.categoryService.expenseCategories;
 
-  // Computed signal for selected category (used by mat-select-trigger)
+  /** Computed signal for selected category (used by mat-select-trigger) */
   selectedCategory = computed(() => {
     const categoryId = this.categoryIdSignal();
     if (!categoryId) return null;

@@ -29,18 +29,18 @@ interface BeforeInstallPromptEvent extends Event {
  */
 @Injectable({ providedIn: 'root' })
 export class PwaService {
-  // Signals for PWA state
+  /** Signals for PWA state */
   private _isOnline = signal<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   private _isStandalone = signal<boolean>(false);
   private _isIOS = signal<boolean>(false);
   private _installPrompt = signal<BeforeInstallPromptEvent | null>(null);
 
-  // Reachability probe state
+  /** Reachability probe state */
   private probeInFlight: Promise<boolean> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelayMs = 0;
 
-  // Public computed signals
+  /** Public computed signals */
   isOnline = computed(() => this._isOnline());
   isStandalone = computed(() => this._isStandalone());
   isIOS = computed(() => this._isIOS());

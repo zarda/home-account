@@ -57,9 +57,11 @@ for (let mask = 1; mask < 1 << fields.length; mask++) {
 
 const declared = JSON.parse(readFileSync(INDEXES, 'utf8')).indexes ?? [];
 
-// Firestore accepts any order among an index's equality fields; only date
-// must come last with the right direction. Set-wise match, so a valid
-// permutation someone wrote by hand is not reported as missing.
+/**
+ * Firestore accepts any order among an index's equality fields; only date
+ * must come last with the right direction. Set-wise match, so a valid
+ * permutation someone wrote by hand is not reported as missing.
+ */
 function covers(entry, subset, direction) {
   if (entry.collectionGroup !== 'transactions') return false;
   const entryFields = entry.fields ?? [];

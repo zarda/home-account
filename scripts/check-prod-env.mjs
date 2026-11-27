@@ -59,9 +59,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// SELF is the repo-root-relative form used in human-facing messages; the
-// self-test's spawned child needs SCRIPT_PATH instead — an absolute path
-// that still resolves after the child's cwd is redirected into a tmpdir.
+/**
+ * SELF is the repo-root-relative form used in human-facing messages; the
+ * self-test's spawned child needs SCRIPT_PATH instead — an absolute path
+ * that still resolves after the child's cwd is redirected into a tmpdir.
+ */
 const SELF = 'scripts/check-prod-env.mjs';
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const ENV_FILE = 'src/environments/environment.prod-local.ts';

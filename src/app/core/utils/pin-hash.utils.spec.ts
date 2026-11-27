@@ -6,7 +6,7 @@ import {
   verifyPin,
 } from './pin-hash.utils';
 
-// Production derivation is deliberately expensive; specs use a low cost.
+/** Production derivation is deliberately expensive; specs use a low cost. */
 const TEST_ITERATIONS = 1000;
 
 describe('pin-hash.utils', () => {

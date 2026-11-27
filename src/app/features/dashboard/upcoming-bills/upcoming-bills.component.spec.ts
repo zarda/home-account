@@ -59,7 +59,7 @@ function occurrence(overrides: Partial<RecurringOccurrence> = {}): RecurringOccu
   };
 }
 
-// The card as the dashboard renders it, with its own menu in the header slot.
+/** The card as the dashboard renders it, with its own menu in the header slot. */
 @Component({
   standalone: true,
   imports: [UpcomingBillsComponent, DashboardCardMenuComponent],

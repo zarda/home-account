@@ -118,9 +118,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     destroyRef: this.destroyRef,
   };
 
-  // The layout gate for both the add affordance and the totals. The
-  // bottom-nav "+" that replaces the header FAB binds to this same query,
-  // so exactly one of the two is on screen at every width.
+  /**
+   * The layout gate for both the add affordance and the totals. The
+   * bottom-nav "+" that replaces the header FAB binds to this same query,
+   * so exactly one of the two is on screen at every width.
+   */
   readonly isMobileViewport = injectIsMobileViewport();
 
   /**
@@ -194,9 +196,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     return counted;
   });
 
-  // Header totals render state. 'ready' additionally requires a non-null
-  // fold, so a figure can never render from a sweep that was invalidated
-  // between the status settling and the template reading it.
+  /**
+   * Header totals render state. 'ready' additionally requires a non-null
+   * fold, so a figure can never render from a sweep that was invalidated
+   * between the status settling and the template reading it.
+   */
   readonly totalsState = computed<'hidden' | 'computing' | 'ready' | 'unavailable' | 'overCap'>(() => {
     switch (this.periodTotals.status().kind) {
       case 'idle':
@@ -212,9 +216,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     }
   });
 
-  // Under a type filter only the meaningful figure renders: with expenses
-  // only, Net is identically minus Spent; with income only, Spent would
-  // print a zero over a list of salary rows.
+  /**
+   * Under a type filter only the meaningful figure renders: with expenses
+   * only, Net is identically minus Spent; with income only, Spent would
+   * print a zero over a list of salary rows.
+   */
   readonly totalsFigures = computed<HeaderFigure[]>(() => {
     const totals = this.periodTotals.totals();
     if (this.totalsState() !== 'ready' || !totals) return [];
@@ -234,9 +240,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   private baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
-  // Which range the mobile figures describe. Rendered only when the filter
-  // carries both bounds — an open-ended or show-all set has no honest range
-  // caption, and the figures are still correct without one.
+  /**
+   * Which range the mobile figures describe. Rendered only when the filter
+   * carries both bounds — an open-ended or show-all set has no honest range
+   * caption, and the figures are still correct without one.
+   */
   readonly periodCaption = computed(() => {
     const { startDate, endDate } = this.currentFilters();
     return startDate && endDate ? this.localeFormat.formatRange(startDate, endDate, 'medium') : '';
@@ -258,18 +266,22 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   sortDirection = signal<WindowSortDirection>('desc');
   private categoriesSub?: Subscription;
   private lastAnnouncedResetSeq = 0;
-  // The transaction id named by ?tx=, read once at init and consumed after
-  // the first window seed (see onFiltersChanged) — a later filter change
-  // must not replay it.
+  /**
+   * The transaction id named by ?tx=, read once at init and consumed after
+   * the first window seed (see onFiltersChanged) — a later filter change
+   * must not replay it.
+   */
   private pendingOpenTxId: string | null = null;
 
   initialDate = signal<Date | undefined>(undefined);
   showAll = signal<boolean>(false);
   pickerFloor = signal<Date | null>(null);
 
-  // Filters pushed from outside the filters panel (insight chips, smart
-  // search). Always set with a fresh object so the panel's ngOnChanges fires
-  // even when the same filter set is applied twice.
+  /**
+   * Filters pushed from outside the filters panel (insight chips, smart
+   * search). Always set with a fresh object so the panel's ngOnChanges fires
+   * even when the same filter set is applied twice.
+   */
   externalFilters = signal<TransactionFilters | undefined>(undefined);
 
   constructor() {
@@ -401,14 +413,18 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     void this.pendingDelete.flush();
   }
 
-  // Hidden, the page may never be shown again (an app swiped away, a tab
-  // closed), so a delete waiting for its Undo window is made real now.
+  /**
+   * Hidden, the page may never be shown again (an app swiped away, a tab
+   * closed), so a delete waiting for its Undo window is made real now.
+   */
   onVisibilityChange(): void {
     if (this.document.visibilityState === 'hidden') void this.pendingDelete.flush();
   }
 
-  // Read once: a filter change does not move the oldest row. An account with
-  // no rows still gets this year, so the pickers are not left without a floor.
+  /**
+   * Read once: a filter change does not move the oldest row. An account with
+   * no rows still gets this year, so the pickers are not left without a floor.
+   */
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
@@ -417,10 +433,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     );
   }
 
-  // One-shot action params perform their action once; leaving them in the
-  // URL replays it on reload, and replaceUrl keeps Back pointing where the
-  // user came from rather than at the un-stripped URL. State-describing
-  // params (showAll, date) survive the merge untouched.
+  /**
+   * One-shot action params perform their action once; leaving them in the
+   * URL replays it on reload, and replaceUrl keeps Back pointing where the
+   * user came from rather than at the un-stripped URL. State-describing
+   * params (showAll, date) survive the merge untouched.
+   */
   private stripConsumedParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -480,9 +498,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     focusWhenRendered(this.focus, '.period-totals-slot, .period-totals-line', { onlyIfDropped: true });
   }
 
-  // The totals as translated prose. Amounts are spoken without the WORD
-  // JOINER, and a negative value becomes a translated word rather than a
-  // '−' glyph, which screen readers drop at default punctuation verbosity.
+  /**
+   * The totals as translated prose. Amounts are spoken without the WORD
+   * JOINER, and a negative value becomes a translated word rather than a
+   * '−' glyph, which screen readers drop at default punctuation verbosity.
+   */
   private totalsAnnouncementText(): string {
     const state = this.totalsState();
     if (state === 'overCap') {
@@ -537,10 +557,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Opens the transaction named by the tx query param (the import-history
-  // shortcut) once the window it lands in is settled. getTransactionOnce
-  // returns null for a deleted doc — an explicit tap earns an explicit toast,
-  // unlike the silent-skip precedent for passive lists.
+  /**
+   * Opens the transaction named by the tx query param (the import-history
+   * shortcut) once the window it lands in is settled. getTransactionOnce
+   * returns null for a deleted doc — an explicit tap earns an explicit toast,
+   * unlike the silent-skip precedent for passive lists.
+   */
   private async openLinkedTransaction(id: string): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
     if (!transaction) {

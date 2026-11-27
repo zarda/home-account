@@ -39,12 +39,14 @@ import {
   withTheme,
 } from '../../../../core/services/testing';
 
-// The real CurrencyService is root-provided and fetches rates from its
-// constructor, and the real AuthService injects Firebase `Auth` and
-// `Firestore`. Both suites below need the pair: the second one renders the
-// real template, so a missing fake fails it at construction rather than in an
-// assertion. The formatter's code-and-figure shape is what every expectation
-// here reads.
+/**
+ * The real CurrencyService is root-provided and fetches rates from its
+ * constructor, and the real AuthService injects Firebase `Auth` and
+ * `Firestore`. Both suites below need the pair: the second one renders the
+ * real template, so a missing fake fails it at construction rather than in an
+ * assertion. The formatter's code-and-figure shape is what every expectation
+ * here reads.
+ */
 const currencyStub = { formatCurrency: (amount: number, code: string) => `${code} ${amount}` };
 const authStub = { currentUser: () => ({ preferences: { baseCurrency: 'TWD' } }) };
 

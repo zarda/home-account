@@ -18,8 +18,10 @@ import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 
-// 'summary-csv'/'summary-pdf' are per-category totals. Unrelated to
-// ExportOptions.format: 'summary', which is a lossy per-transaction row set.
+/**
+ * 'summary-csv'/'summary-pdf' are per-category totals. Unrelated to
+ * ExportOptions.format: 'summary', which is a lossy per-transaction row set.
+ */
 type ExportFormat = 'csv' | 'pdf' | 'json' | 'summary-csv' | 'summary-pdf';
 
 interface ExportDialogData {
@@ -157,10 +159,12 @@ export class ExportDialogComponent {
     );
   }
 
-  // Base-currency value of a transaction for the report totals below. Reads
-  // the write-time snapshot (docs/money-snapshots.md) rather than converting
-  // at today's rate, so this report and every other screen that reads the
-  // same period's transactions total them the same way.
+  /**
+   * Base-currency value of a transaction for the report totals below. Reads
+   * the write-time snapshot (docs/money-snapshots.md) rather than converting
+   * at today's rate, so this report and every other screen that reads the
+   * same period's transactions total them the same way.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this.data.currency);
   }

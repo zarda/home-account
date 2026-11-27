@@ -76,13 +76,13 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     destroyRef: inject(DestroyRef),
   };
 
-  // Support for multiple captured images
+  /** Support for multiple captured images */
   capturedImages = signal<CapturedImage[]>([]);
   isProcessing = signal(false);
   processingStatus = signal<CaptureStatus | null>(null);
   error = signal<string | null>(null);
 
-  // Platform state
+  /** Platform state */
   isIOS = signal(false);
   isStandalone = signal(false);
 
@@ -99,7 +99,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    */
   isOnline = this.pwaService.isOnline;
 
-  // Computed signals
+  /** Computed signals */
   hasImages = computed(() => this.capturedImages().length > 0);
   imageCount = computed(() => this.capturedImages().length);
   canAddMore = computed(() => this.capturedImages().length < this.MAX_IMAGES);
@@ -121,7 +121,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     }
   });
 
-  // Show if a cloud provider is available and will be used
+  /** Show if a cloud provider is available and will be used */
   willUseCloudAI = computed(() => {
     if (!this.isOnline()) return false;
     return this.strategyService.canUseCloud();
@@ -143,10 +143,10 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     return labels[this.strategyService.receiptProvider() ?? ''] ?? '';
   });
 
-  // Show if native OCR is available (iOS)
+  /** Show if native OCR is available (iOS) */
   willUseNativeAI = computed(() => this.strategyService.canUseNative());
 
-  // Legacy single image support for backward compatibility
+  /** Legacy single image support for backward compatibility */
   capturedImage = computed(() => {
     const images = this.capturedImages();
     return images.length > 0 ? images[0].file : null;
@@ -157,7 +157,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     return images.length > 0 ? images[0].previewUrl : null;
   });
 
-  // Image compression settings for iOS
+  /** Image compression settings for iOS */
   readonly MAX_IMAGES = 10;
   private readonly MAX_IMAGE_SIZE = 1920; // Max dimension
   private readonly JPEG_QUALITY = 0.85;   // Compression quality

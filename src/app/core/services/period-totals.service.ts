@@ -14,7 +14,7 @@ import { sumByType, TypeTotals } from '../utils/transaction-aggregation.utils';
 
 /** Server count above which a sweep waits for an explicit ask. */
 export const AUTO_SWEEP_LIMIT = 1000;
-// 1000-row auto cap = at most 5 round trips.
+/** 1000-row auto cap = at most 5 round trips. */
 const SWEEP_PAGE = 200;
 const MAX_FETCH_ATTEMPTS = 3;
 
@@ -57,26 +57,34 @@ export class PeriodTotalsService {
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
 
-  // Backoff base for fetch retries; tests shrink this to keep specs fast.
+  /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
-  // Page size for the sweep; tests shrink it to exercise real paging.
+  /** Page size for the sweep; tests shrink it to exercise real paging. */
   sweepPageSize = SWEEP_PAGE;
 
-  // Supersedes in-flight work: every async op captures the generation at
-  // start and discards its result if a reset/refresh/calculate/retry bumped it.
+  /**
+   * Supersedes in-flight work: every async op captures the generation at
+   * start and discards its result if a reset/refresh/calculate/retry bumped it.
+   */
   private generation = 0;
 
   private filters = signal<TransactionFilters>({});
-  // Raw server rows of the completed sweep, in query order. null = no
-  // completed sweep for the current server-side constraints.
+  /**
+   * Raw server rows of the completed sweep, in query order. null = no
+   * completed sweep for the current server-side constraints.
+   */
   private sweptRows = signal<Transaction[] | null>(null);
-  // Identity of the server-side constraints sweptRows was fetched under. A
-  // reset that changes only client-side filters keeps the rows and refolds.
+  /**
+   * Identity of the server-side constraints sweptRows was fetched under. A
+   * reset that changes only client-side filters keeps the rows and refolds.
+   */
   private sweptWhereKey: string | null = null;
   private inFlightWhereKey: string | null = null;
-  // calculate() consent: survives refresh() so an over-cap set stays exact
-  // through mutations once the user asked; dies on reset() — new filters,
-  // new consent.
+  /**
+   * calculate() consent: survives refresh() so an over-cap set stays exact
+   * through mutations once the user asked; dies on reset() — new filters,
+   * new consent.
+   */
   private manualSweepArmed = false;
 
   readonly status = signal<PeriodTotalsStatus>({ kind: 'idle' });
@@ -91,8 +99,10 @@ export class PeriodTotalsService {
 
   private baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
-  // categoryId -> display name as rendered, so search matches what the user
-  // sees. Tracks late category loads and locale switches, same as the window.
+  /**
+   * categoryId -> display name as rendered, so search matches what the user
+   * sees. Tracks late category loads and locale switches, same as the window.
+   */
   private categoryNames = computed(() => {
     const names = new Map<string, string>();
     for (const category of this.categoryService.categories()) {
@@ -101,9 +111,11 @@ export class PeriodTotalsService {
     return names;
   });
 
-  // The single fold: the excluded rows out, client-only filters once over
-  // the rest of the swept set, then sumByType through amountInBase — the
-  // dashboard's own chokepoint, so the two surfaces cannot disagree.
+  /**
+   * The single fold: the excluded rows out, client-only filters once over
+   * the rest of the swept set, then sumByType through amountInBase — the
+   * dashboard's own chokepoint, so the two surfaces cannot disagree.
+   */
   readonly totals = computed<TypeTotals | null>(() => {
     const swept = this.sweptRows();
     if (swept === null) return null;

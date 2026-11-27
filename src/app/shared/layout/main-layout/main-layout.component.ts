@@ -90,8 +90,10 @@ export class MainLayoutComponent {
     });
   }
 
-  // The app's one breakpoint scale (core/layout/breakpoints.ts):
-  // <600 mobile · 600–1023 tablet (overlay drawer) · ≥1024 docked sidebar.
+  /**
+   * The app's one breakpoint scale (core/layout/breakpoints.ts):
+   * <600 mobile · 600–1023 tablet (overlay drawer) · ≥1024 docked sidebar.
+   */
   private breakpoint$ = this.breakpointObserver.observe([
     APP_BREAKPOINTS.mobile,
     APP_BREAKPOINTS.tablet,
@@ -113,7 +115,7 @@ export class MainLayoutComponent {
   isTablet = computed(() => this.breakpointSignal().isTablet);
   isDesktop = computed(() => this.breakpointSignal().isDesktop);
 
-  // Sidebar should be overlay mode on tablet and mobile
+  /** Sidebar should be overlay mode on tablet and mobile */
   isOverlayMode = computed(() => this.isMobile() || this.isTablet());
 
   /** Docked (non-modal) sidebar: desktop width and not collapsed away. */
@@ -143,10 +145,12 @@ export class MainLayoutComponent {
     }
   }
 
-  // A host binding's `$event` is typed `Event` however specific the key
-  // qualifier is, so these take `Event` and narrow. Declaring KeyboardEvent
-  // here compiles under the test tsconfig and fails `ng build`, which is how
-  // it got missed the first time.
+  /**
+   * A host binding's `$event` is typed `Event` however specific the key
+   * qualifier is, so these take `Event` and narrow. Declaring KeyboardEvent
+   * here compiles under the test tsconfig and fails `ng build`, which is how
+   * it got missed the first time.
+   */
   onAddHotkey(event: Event): void {
     this.keyboardShortcuts.handleAddHotkey(event as KeyboardEvent);
   }

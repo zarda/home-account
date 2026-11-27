@@ -15,13 +15,15 @@ import { getAuth, connectAuthEmulator } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator } from '@angular/fire/firestore';
 import { silenceFirebaseWarnings } from './silence-firebase-warnings';
 
-// This file is itself one of the harness files, so it silences for itself at
-// module scope like every other *.smoke.spec.ts.
-// Captured before silencing runs, so the second spec below can prove the
-// helper's console.warn swap was temporary rather than a lasting
-// monkey-patch — a broken restore would leave the patched closure in place
-// and fail this expectation. Independent of the spyOn in the first spec,
-// which jasmine restores automatically once that spec finishes.
+/**
+ * This file is itself one of the harness files, so it silences for itself at
+ * module scope like every other *.smoke.spec.ts.
+ * Captured before silencing runs, so the second spec below can prove the
+ * helper's console.warn swap was temporary rather than a lasting
+ * monkey-patch — a broken restore would leave the patched closure in place
+ * and fail this expectation. Independent of the spyOn in the first spec,
+ * which jasmine restores automatically once that spec finishes.
+ */
 const consoleWarnBeforeSilencing = console.warn;
 silenceFirebaseWarnings();
 

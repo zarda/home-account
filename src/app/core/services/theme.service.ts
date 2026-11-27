@@ -16,19 +16,19 @@ const THEME_COLOR: Record<EffectiveTheme, string> = {
 export class ThemeService {
   private document = inject(DOCUMENT);
 
-  // Current theme preference (what user selected)
+  /** Current theme preference (what user selected) */
   private _theme = signal<ThemePreference>('system');
 
-  // System preference from OS
+  /** System preference from OS */
   private _systemPreference = signal<EffectiveTheme>('light');
 
-  // Media query for system preference
+  /** Media query for system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  // Public readonly signals
+  /** Public readonly signals */
   readonly theme = this._theme.asReadonly();
 
-  // Computed effective theme (resolves 'system' to actual theme)
+  /** Computed effective theme (resolves 'system' to actual theme) */
   readonly effectiveTheme = computed<EffectiveTheme>(() => {
     const preference = this._theme();
     if (preference === 'system') {
@@ -37,7 +37,7 @@ export class ThemeService {
     return preference;
   });
 
-  // Whether dark mode is active
+  /** Whether dark mode is active */
   readonly isDark = computed(() => this.effectiveTheme() === 'dark');
 
   /**

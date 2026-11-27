@@ -20,16 +20,18 @@ import {
   baseCurrencyOf
 } from '../../models';
 
-// Result of atomically claiming a due rule on the server
+/** Result of atomically claiming a due rule on the server */
 interface ClaimResult {
   postedIds: string[];
   categoryId: string;
   type: TransactionType;
 }
 
-// A rule's two dates, coerced: the anchor every walk measures from and the
-// pointer the rule currently stands on. A null pointer means the stored value
-// was not a date the engine could read.
+/**
+ * A rule's two dates, coerced: the anchor every walk measures from and the
+ * pointer the rule currently stands on. A null pointer means the stored value
+ * was not a date the engine could read.
+ */
 interface RuleSchedule {
   start: Date;
   pointer: Date | null;
@@ -100,7 +102,7 @@ export class RecurringService {
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
 
-  // Signals
+  /** Signals */
   recurringTransactions = signal<RecurringTransaction[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -114,10 +116,10 @@ export class RecurringService {
     });
   }
 
-  // Shared promise so concurrent catch-up triggers run the engine only once
+  /** Shared promise so concurrent catch-up triggers run the engine only once */
   private catchUpInFlight: Promise<Transaction[]> | null = null;
 
-  // Computed signals
+  /** Computed signals */
   activeRecurring = computed(() =>
     this.recurringTransactions().filter(r => r.isActive)
   );
@@ -128,14 +130,17 @@ export class RecurringService {
     return `users/${userId}/recurring`;
   }
 
-  // Shared by the live listener, the export enumeration and the catch-up
-  // work list, so the three queries cannot drift.
+  /**
+   * Shared by the live listener, the export enumeration and the catch-up
+   * work list, so the three queries cannot drift.
+   */
   private recurringQueryOptions(): QueryOptions {
     return { orderBy: [{ field: 'nextOccurrence', direction: 'asc' }] };
   }
 
-  // Get all recurring transactions
   /**
+   * Get all recurring transactions
+   *
    * The live list of rules; publishes the signal. A listener that stops ends
    * the stream as a completion (listenerStopped), with the signal as it last
    * stood, and so does every read built on it (getNextOccurrences,
@@ -160,7 +165,7 @@ export class RecurringService {
     );
   }
 
-  // Get a single recurring transaction by ID
+  /** Get a single recurring transaction by ID */
   getRecurringById(id: string): Observable<RecurringTransaction | null> {
     return this.firestoreService.subscribeToDocument<RecurringTransaction>(
       `${this.userRecurringPath}/${id}`
@@ -293,7 +298,7 @@ export class RecurringService {
     }
   }
 
-  // Update an existing recurring transaction
+  /** Update an existing recurring transaction */
   async updateRecurring(
     id: string,
     data: Partial<CreateRecurringDTO>
@@ -390,7 +395,7 @@ export class RecurringService {
     }
   }
 
-  // Delete a recurring transaction
+  /** Delete a recurring transaction */
   async deleteRecurring(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -403,7 +408,7 @@ export class RecurringService {
     }
   }
 
-  // Pause a recurring transaction
+  /** Pause a recurring transaction */
   async pauseRecurring(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userRecurringPath}/${id}`,
@@ -411,7 +416,7 @@ export class RecurringService {
     );
   }
 
-  // Resume a recurring transaction
+  /** Resume a recurring transaction */
   async resumeRecurring(id: string): Promise<void> {
     const recurring = await this.firestoreService.getDocument<RecurringTransaction>(
       `${this.userRecurringPath}/${id}`
@@ -467,10 +472,12 @@ export class RecurringService {
     );
   }
 
-  // In-app catch-up: enumerate the rules, then post every occurrence due
-  // since the app was last open. Safe to call repeatedly; concurrent
-  // callers share one run, and repeated runs find nothing due because
-  // nextOccurrence has already advanced past now.
+  /**
+   * In-app catch-up: enumerate the rules, then post every occurrence due
+   * since the app was last open. Safe to call repeatedly; concurrent
+   * callers share one run, and repeated runs find nothing due because
+   * nextOccurrence has already advanced past now.
+   */
   catchUpRecurringTransactions(): Promise<Transaction[]> {
     if (!this.authService.userId()) return Promise.resolve([]);
     if (this.catchUpInFlight) return this.catchUpInFlight;
@@ -502,18 +509,20 @@ export class RecurringService {
     return this.catchUpInFlight;
   }
 
-  // Process due recurring transactions and create actual transactions.
-  // The rule set arrives as an argument so every caller names its source —
-  // the engine reads neither the recurringTransactions signal nor a
-  // listener, and it never writes the signal; the pages' own subscriptions
-  // maintain it. Each due rule is claimed on the SERVER inside a Firestore
-  // transaction: the rule doc is re-read fresh, every due occurrence is
-  // written and the rule's nextOccurrence is advanced in the same atomic
-  // commit. A racing device's transaction sees the advanced pointer and
-  // no-ops, so a stale entry in the work list can never double-post or
-  // overwrite user-edited occurrences — only a missing entry costs
-  // anything, which is why the catch-up enumerates rather than trusting
-  // shared state (ADR 0044).
+  /**
+   * Process due recurring transactions and create actual transactions.
+   * The rule set arrives as an argument so every caller names its source —
+   * the engine reads neither the recurringTransactions signal nor a
+   * listener, and it never writes the signal; the pages' own subscriptions
+   * maintain it. Each due rule is claimed on the SERVER inside a Firestore
+   * transaction: the rule doc is re-read fresh, every due occurrence is
+   * written and the rule's nextOccurrence is advanced in the same atomic
+   * commit. A racing device's transaction sees the advanced pointer and
+   * no-ops, so a stale entry in the work list can never double-post or
+   * overwrite user-edited occurrences — only a missing entry costs
+   * anything, which is why the catch-up enumerates rather than trusting
+   * shared state (ADR 0044).
+   */
   async processRecurringTransactions(rules: RecurringTransaction[]): Promise<Transaction[]> {
     this.isLoading.set(true);
 
@@ -595,9 +604,11 @@ export class RecurringService {
     }
   }
 
-  // Atomically claim a due rule and post its occurrences on the server.
-  // Returns null when there is nothing to claim (rule missing, paused, or a
-  // racing device already advanced nextOccurrence past now).
+  /**
+   * Atomically claim a due rule and post its occurrences on the server.
+   * Returns null when there is nothing to claim (rule missing, paused, or a
+   * racing device already advanced nextOccurrence past now).
+   */
   private async claimDueOccurrences(
     recurringId: string,
     userId: string,
@@ -754,8 +765,10 @@ export class RecurringService {
     });
   }
 
-  // Build an occurrence transaction document with the exact shape
-  // TransactionService.addTransaction persists for a recurring posting.
+  /**
+   * Build an occurrence transaction document with the exact shape
+   * TransactionService.addTransaction persists for a recurring posting.
+   */
   private buildOccurrenceDocument(
     rule: RecurringTransaction,
     occurrenceDate: Date,
@@ -1053,7 +1066,7 @@ export class RecurringService {
     }
   }
 
-  // Whether two frequencies describe the same schedule
+  /** Whether two frequencies describe the same schedule */
   private isSameFrequency(a: RecurringFrequency, b: RecurringFrequency): boolean {
     return a.type === b.type &&
       a.interval === b.interval &&
@@ -1062,7 +1075,7 @@ export class RecurringService {
       a.monthOfYear === b.monthOfYear;
   }
 
-  // Calculate next occurrence from today
+  /** Calculate next occurrence from today */
   private calculateNextOccurrence(startDate: Date, frequency: RecurringFrequency): Date {
     const now = new Date();
     let nextDate = new Date(startDate);
@@ -1153,9 +1166,11 @@ export class RecurringService {
     return next;
   }
 
-  // Helper: Get frequency display text (localized). Previously hardcoded
-  // English ("Every 2 months"), which leaked into ja/tc; now every branch
-  // routes through the translation catalog.
+  /**
+   * Helper: Get frequency display text (localized). Previously hardcoded
+   * English ("Every 2 months"), which leaked into ja/tc; now every branch
+   * routes through the translation catalog.
+   */
   getFrequencyText(frequency: RecurringFrequency): string {
     const interval = frequency.interval;
     const t = (key: string, params?: Record<string, string | number>) =>

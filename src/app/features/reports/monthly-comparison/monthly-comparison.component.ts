@@ -91,14 +91,14 @@ export class MonthlyComparisonComponent {
   private _dateRange = signal<{ start: Date; end: Date }>({ start: new Date(), end: new Date() });
   private _currency = signal('USD');
 
-  // Expose currency for template
+  /** Expose currency for template */
   get currencyCode(): string {
     return this._currency();
   }
 
   chartType = 'bar' as const;
 
-  // Mobile drops the Trend column so the table fits without a 500px scroll.
+  /** Mobile drops the Trend column so the table fits without a 500px scroll. */
   private isMobile = toSignal(
     this.breakpointObserver
       .observe(APP_BREAKPOINTS.mobile)
@@ -106,9 +106,11 @@ export class MonthlyComparisonComponent {
     { initialValue: false }
   );
 
-  // The year-over-year column follows the rule the chart already follows for
-  // its prior-year bars: with no history behind it, it is a permanent column
-  // of em-dashes in a table that is already 500px wide and scrolling.
+  /**
+   * The year-over-year column follows the rule the chart already follows for
+   * its prior-year bars: with no history behind it, it is a permanent column
+   * of em-dashes in a table that is already 500px wide and scrolling.
+   */
   displayedColumns = computed(() => {
     if (this.isMobile()) {
       return ['month', 'income', 'expense', 'balance'];
@@ -117,19 +119,21 @@ export class MonthlyComparisonComponent {
     return this.hasPriorYearData() ? [...columns, 'yoy'] : columns;
   });
 
-  // Get currency symbol dynamically
+  /** Get currency symbol dynamically */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
     return info?.symbol || this._currency();
   }
 
-  // Base-currency value: write-time snapshot first (deterministic), live
-  // conversion only as a legacy fallback.
+  /**
+   * Base-currency value: write-time snapshot first (deterministic), live
+   * conversion only as a legacy fallback.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this._currency());
   }
 
-  // Chart options as computed signal to prevent re-renders
+  /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'bar'>['options'] => {
     const symbol = this.getCurrencySymbol();
     const axis = this.chartTheme.axis();
@@ -171,9 +175,11 @@ export class MonthlyComparisonComponent {
     };
   });
 
-  // Prior-year rows bucketed by their OWN month, so a month with no history
-  // is a missing key rather than a zero — the two read very differently in a
-  // year-over-year column.
+  /**
+   * Prior-year rows bucketed by their OWN month, so a month with no history
+   * is a missing key rather than a zero — the two read very differently in a
+   * year-over-year column.
+   */
   private priorYearBuckets = computed<Map<string, { income: number; expense: number }>>(() => {
     const buckets = new Map<string, { income: number; expense: number }>();
 
@@ -203,7 +209,7 @@ export class MonthlyComparisonComponent {
     return monthKey(addMonths(new Date(parsed.year, parsed.month, 1), -12));
   }
 
-  // Computed: Monthly data
+  /** Computed: Monthly data */
   monthlyData = computed<MonthlyComparison[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
@@ -301,7 +307,7 @@ export class MonthlyComparisonComponent {
     return result;
   });
 
-  // Chart data as computed signal to prevent re-renders
+  /** Chart data as computed signal to prevent re-renders */
   chartData = computed((): ChartData<'bar'> => {
     const data = this.monthlyData();
     const palette = this.chartTheme.palette();
@@ -355,7 +361,7 @@ export class MonthlyComparisonComponent {
     };
   });
 
-  // Summary stats
+  /** Summary stats */
   averageIncome = computed(() => {
     const data = this.monthlyData();
     if (data.length === 0) return 0;

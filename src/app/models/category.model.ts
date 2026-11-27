@@ -49,8 +49,8 @@ export const CATEGORY_PALETTE: readonly string[] = [
 /** The colour painted for a category that is missing or has none: the seeded Other Expense grey. */
 export const CATEGORY_FALLBACK_COLOR = '#9E9E9E'; // colors:allow(category-data) a missing category's colour, the same in every theme
 
+/** Default Expense Category Groups */
 // colors:allow-start(category-data) a seeded category's colour is data: its own colour, the same in every theme
-// Default Expense Category Groups
 export const DEFAULT_EXPENSE_GROUPS: CategoryGroup[] = [
   {
     id: 'food',
@@ -264,7 +264,7 @@ export const DEFAULT_EXPENSE_GROUPS: CategoryGroup[] = [
   },
 ];
 
-// Default Income Category Groups
+/** Default Income Category Groups */
 export const DEFAULT_INCOME_GROUPS: CategoryGroup[] = [
   {
     id: 'employment',

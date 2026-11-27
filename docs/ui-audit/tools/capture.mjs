@@ -11,7 +11,7 @@ const OUT = new URL('./shots/', import.meta.url).pathname;
 const NM = new URL('./node_modules/', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
 
-// 1. Create/sign-in the Google-linked user in the auth emulator
+/** 1. Create/sign-in the Google-linked user in the auth emulator */
 const idpRes = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo-api-key`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -40,7 +40,7 @@ async function setPref(fieldPath, stringVal) {
   if (!res.ok) console.error('setPref failed', await res.text());
 }
 
-// Auth session payload for IndexedDB injection
+/** Auth session payload for IndexedDB injection */
 const authRecord = {
   uid,
   email: 'alex.chen@example.com',
@@ -143,7 +143,7 @@ const PAGES = [
   ['/search-history', 'search-history'],
 ];
 
-// ---- Desktop light ----
+/** Desktop light */
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
 await prepContext(desktop);
 const dp = await desktop.newPage();
@@ -217,7 +217,7 @@ await setPref('preferences.language', 'en');
 await setPref('preferences.theme', 'light');
 await desktop.close();
 
-// ---- Mobile light + dark ----
+/** Mobile light + dark */
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await prepContext(mobile);
 const mp = await mobile.newPage();

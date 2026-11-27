@@ -1,8 +1,10 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// One remembered transaction search. Pinned entries are user-labeled
-// shortcuts ("saved searches"); unpinned entries form the recent-search
-// history, capped and pruned by SearchHistoryService.
+/**
+ * One remembered transaction search. Pinned entries are user-labeled
+ * shortcuts ("saved searches"); unpinned entries form the recent-search
+ * history, capped and pruned by SearchHistoryService.
+ */
 export interface SavedSearch {
   id: string;
   userId: string;

@@ -61,7 +61,7 @@ export class AiSettingsPageComponent implements OnInit {
   private categoryMemory = inject(CategoryMemoryService);
   private tagMemory = inject(TagMemoryService);
 
-  // Form state
+  /** Form state */
   autoSync = signal<boolean>(true);
   /** Merchants the user has corrected, which imports reuse instead of re-asking the model. */
   readonly rememberedCategoryCount = this.categoryMemory.rememberedCount;
@@ -76,13 +76,13 @@ export class AiSettingsPageComponent implements OnInit {
   selectedOpenaiModel = signal<string>(DEFAULT_OPENAI_MODEL);
   selectedClaudeModel = signal<string>(DEFAULT_CLAUDE_MODEL);
 
-  // Available models (single source of truth in core/config/ai-models.ts)
+  /** Available models (single source of truth in core/config/ai-models.ts) */
   textModels = TEXT_MODELS;
   visionModels = VISION_MODELS;
   openaiModels = OPENAI_MODELS;
   claudeModels = CLAUDE_MODELS;
 
-  // API Keys for all providers
+  /** API Keys for all providers */
   geminiApiKey = signal('');
   openaiApiKey = signal('');
   claudeApiKey = signal('');
@@ -94,12 +94,14 @@ export class AiSettingsPageComponent implements OnInit {
    */
   keysLoaded = signal<boolean>(false);
 
-  // Provider preferences. A copy, never the constant itself: [(ngModel)] on
-  // the selects below writes through this field, and the shared default is
-  // what every unconfigured account starts from.
+  /**
+   * Provider preferences. A copy, never the constant itself: [(ngModel)] on
+   * the selects below writes through this field, and the shared default is
+   * what every unconfigured account starts from.
+   */
   llmProviderPreferences: LLMProviderPreferences = { ...DEFAULT_LLM_PROVIDER_PREFERENCES };
 
-  // Testing state for each provider
+  /** Testing state for each provider */
   isTestingGemini = signal(false);
   isTestingOpenai = signal(false);
   isTestingClaude = signal(false);
@@ -107,12 +109,14 @@ export class AiSettingsPageComponent implements OnInit {
   openaiTestResult = signal<'success' | 'error' | null>(null);
   claudeTestResult = signal<'success' | 'error' | null>(null);
 
-  // Available providers for selection, each with the full name its card's
-  // title and the preference selects' options show (`label`), and the short
-  // name the controls on its card are named by (`name`), so that one card's
-  // controls never read as another's. The key field's label and the model
-  // select's show it, and a full name there would be cut short by Material's
-  // label ellipsis in a field as wide as a phone.
+  /**
+   * Available providers for selection, each with the full name its card's
+   * title and the preference selects' options show (`label`), and the short
+   * name the controls on its card are named by (`name`), so that one card's
+   * controls never read as another's. The key field's label and the model
+   * select's show it, and a full name there would be cut short by Material's
+   * label ellipsis in a field as wide as a phone.
+   */
   allProviders: { value: LLMProvider; label: string; name: string }[] = [
     { value: 'gemini', label: 'Google Gemini', name: 'Gemini' },
     { value: 'openai', label: 'OpenAI (ChatGPT)', name: 'OpenAI' },
@@ -124,7 +128,7 @@ export class AiSettingsPageComponent implements OnInit {
     return this.allProviders.find(entry => entry.value === provider)?.name ?? provider;
   }
 
-  // Computed from services
+  /** Computed from services */
   isOnline = computed(() => this.pwaService.isOnline());
   canUseCloud = computed(() => this.strategyService.canUseCloud());
   canUseNative = computed(() => this.strategyService.canUseNative());
@@ -132,12 +136,16 @@ export class AiSettingsPageComponent implements OnInit {
   useNativeOCR = computed(() => this.strategyService.useNativeOCR());
   platform = computed(() => this.strategyService.platform());
   pendingQueueCount = computed(() => this.offlineQueue.pendingCount());
-  // Another tab closed this tab's connection to open a newer schema; nothing
-  // here can reopen it, so every write from here on is dropped and only the
-  // console says so.
+  /**
+   * Another tab closed this tab's connection to open a newer schema; nothing
+   * here can reopen it, so every write from here on is dropped and only the
+   * console says so.
+   */
   queueClosed = computed(() => this.offlineQueue.closedForUpgrade());
-  // A drain already running answers a second call with nothing synced, so a
-  // second press must not reach it and claim a sync of its own.
+  /**
+   * A drain already running answers a second call with nothing synced, so a
+   * second press must not reach it and claim a sync of its own.
+   */
   queueSyncing = computed(() => this.offlineQueue.isSyncing());
   configuredProviderCount = computed(() => {
     let count = 0;
@@ -147,7 +155,7 @@ export class AiSettingsPageComponent implements OnInit {
     return count;
   });
 
-  // AI status text (on Macs cloud AI is preferred over native OCR when configured)
+  /** AI status text (on Macs cloud AI is preferred over native OCR when configured) */
   aiStatusText = computed(() => {
     if (this.useNativeOCR()) {
       return this.canUseAppleIntelligence()
@@ -276,12 +284,12 @@ export class AiSettingsPageComponent implements OnInit {
     await this.savePreference({ ragInsightsLevel: level, enableRagInsights: level !== 'off' });
   }
 
-  // Check if provider is available
+  /** Check if provider is available */
   isProviderAvailable(provider: LLMProvider): boolean {
     return this.cloudLLMProvider.isProviderAvailable(provider);
   }
 
-  // Model selection handlers
+  /** Model selection handlers */
   onTextModelChange(modelId: string): void {
     // Validate model ID
     if (!this.textModels.some(m => m.id === modelId)) {
@@ -349,7 +357,7 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
-  // Gemini API Key handling
+  /** Gemini API Key handling */
   async onGeminiApiKeyChange(): Promise<void> {
     this.geminiTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -382,7 +390,7 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onGeminiApiKeyChange();
   }
 
-  // OpenAI API Key handling
+  /** OpenAI API Key handling */
   async onOpenaiApiKeyChange(): Promise<void> {
     this.openaiTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -415,7 +423,7 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onOpenaiApiKeyChange();
   }
 
-  // Claude API Key handling
+  /** Claude API Key handling */
   async onClaudeApiKeyChange(): Promise<void> {
     this.claudeTestResult.set(null);
     if (!this.keysLoaded()) return;
@@ -448,7 +456,7 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onClaudeApiKeyChange();
   }
 
-  // Provider preferences
+  /** Provider preferences */
   async onProviderPreferenceChange(): Promise<void> {
     await this.savePreference({ llmProviderPreferences: this.llmProviderPreferences });
   }

@@ -140,25 +140,33 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   dropzone = viewChild(FileDropzoneComponent);
 
-  // JSON here is the backup door (importFromJSON) — the share sheet stays
-  // shorter (share-intake.service.ts) since a share is never where a backup
-  // comes from.
+  /**
+   * JSON here is the backup door (importFromJSON) — the share sheet stays
+   * shorter (share-intake.service.ts) since a share is never where a backup
+   * comes from.
+   */
   acceptedFileTypes = '.csv,.pdf,.png,.jpg,.jpeg,.webp,.json';
 
-  // Flag to track if the review data arrived already extracted, via router
-  // state, rather than through this wizard's own processFiles.
+  /**
+   * Flag to track if the review data arrived already extracted, via router
+   * state, rather than through this wizard's own processFiles.
+   */
   fromCamera = false;
   isMultiImage = false;
   private cameraImportResult: ImportResult | null = null;
-  // A round of this wizard reached the history record, so rows may have
-  // landed: the handed-over review, which still holds them, must not go back
-  // into the history entry after a later round that never started.
+  /**
+   * A round of this wizard reached the history record, so rows may have
+   * landed: the handed-over review, which still holds them, must not go back
+   * into the history entry after a later round that never started.
+   */
   private recordReached = false;
-  // Which door actually ran the extraction the state carries — the camera
-  // dialog's own capture by default, since it is the door that predates
-  // this field; a producer that is not the camera (the transaction form's
-  // own multi-receipt review) names itself explicitly (#151). Only those two
-  // hand a review over: the queue drain confirms nothing a reviewer saw.
+  /**
+   * Which door actually ran the extraction the state carries — the camera
+   * dialog's own capture by default, since it is the door that predates
+   * this field; a producer that is not the camera (the transaction form's
+   * own multi-receipt review) names itself explicitly (#151). Only those two
+   * hand a review over: the queue drain confirms nothing a reviewer saw.
+   */
   private resultDoor: Exclude<ReceiptDoor, 'queue'> = 'camera';
 
   /**
@@ -177,7 +185,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /** How the image batch's engine ran, for the confirm-time record. Null when no image was processed. */
   private imageDiagnostics: ReceiptAttemptDiagnostics | null = null;
 
-  // State signals
+  /** State signals */
   selectedFiles = signal<File[]>([]);
   /**
    * What the selected images are, which decides how they are read.
@@ -286,10 +294,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   readonly rechecksInFlight = signal(0);
 
-  // Multi-image metadata
+  /** Multi-image metadata */
   multiImageMetadata = signal<MultiImageMetadata | null>(null);
 
-  // Service bindings
+  /** Service bindings */
   isProcessing = this.importService.isProcessing;
   processingStep = this.importService.processingStep;
   processingProgress = this.importService.processingProgress;
@@ -312,8 +320,9 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   imagePreviewUrls = signal<{ name: string; url: string }[]>([]);
 
-  // Computed
   /**
+   * Computed
+   *
    * The processing step's line, resolved from the name the service set.
    *
    * A switch of literal keys rather than a lookup table: check-i18n.mjs walks
@@ -365,14 +374,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * does.
    */
   unfilledRows = computed(() => this.extractedTransactions().filter(rowIsUnfilled).length);
-  // The linear stepper refuses next() on an incomplete step. The camera
-  // hand-off's stepper is not linear and lets the header jump straight to
-  // Confirm, which is why the Import button carries the same guard itself.
-  // Reads selectedCount() rather than selectedTransactionIds(): the latter is
-  // a mirror updated at each mutation's own call site, while selectedCount()
-  // is read live off extractedTransactions() the way unansweredDates(),
-  // unfilledRows() and the Import button's own guard already do — one row
-  // count behind every gate on this step, not two that merely agree so far.
+  /**
+   * The linear stepper refuses next() on an incomplete step. The camera
+   * hand-off's stepper is not linear and lets the header jump straight to
+   * Confirm, which is why the Import button carries the same guard itself.
+   * Reads selectedCount() rather than selectedTransactionIds(): the latter is
+   * a mirror updated at each mutation's own call site, while selectedCount()
+   * is read live off extractedTransactions() the way unansweredDates(),
+   * unfilledRows() and the Import button's own guard already do — one row
+   * count behind every gate on this step, not two that merely agree so far.
+   */
   reviewComplete = computed(() =>
     this.selectedCount() > 0 && this.unansweredDates() === 0 && this.unfilledRows() === 0
   );
@@ -438,7 +449,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.extractedTransactions().filter(t => t.isDuplicate && !t.selected).length;
   });
 
-  // Multi-image computed properties
+  /** Multi-image computed properties */
   mergedItemsCount = computed(() => {
     return this.extractedTransactions().filter(t => t.imageMetadata?.wasMerged).length;
   });
@@ -447,7 +458,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.multiImageMetadata() !== null && (this.multiImageMetadata()?.totalImages ?? 0) > 1;
   });
 
-  // Independent of the photo count: a single photo can hold several receipts
+  /** Independent of the photo count: a single photo can hold several receipts */
   receiptsDetectedCount = computed(() => {
     const ids = this.extractedTransactions()
       .map(t => t.imageMetadata?.receiptId)
@@ -666,10 +677,12 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  // Revoke before minting, so a re-pick releases the previous batch rather
-  // than leaving it alive with nothing pointing at it. Each tile is minted
-  // from its own File, never matched to an old one by name: two iOS
-  // captures are both image.jpg.
+  /**
+   * Revoke before minting, so a re-pick releases the previous batch rather
+   * than leaving it alive with nothing pointing at it. Each tile is minted
+   * from its own File, never matched to an old one by name: two iOS
+   * captures are both image.jpg.
+   */
   private showPreviewsOf(files: readonly File[]): void {
     this.revokePreviews();
     // A queue write that settles after the wizard is gone would mint tiles

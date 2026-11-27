@@ -209,18 +209,22 @@ const SYNTAX_RULE_KEY = 'no-restricted-syntax';
 const ANALYTICS_PATHS = ['@angular/fire/analytics', '@capacitor-firebase/analytics'];
 const ANALYTICS_PATTERNS = ['firebase/analytics', 'firebase/analytics/*', '@firebase/analytics'];
 const MODEL_PATHS = ['@google/generative-ai', 'openai', '@anthropic-ai/sdk'];
-// The Material date modules, keyed the way extractRestrictions keys a path that
-// bans only some of a module's exports: `name#A,B`, names sorted. Plain strings
-// here, not imported, so a name dropped from the config's list is a missing
-// entry below rather than a shared constant shrinking on both sides.
+/**
+ * The Material date modules, keyed the way extractRestrictions keys a path that
+ * bans only some of a module's exports: `name#A,B`, names sorted. Plain strings
+ * here, not imported, so a name dropped from the config's list is a missing
+ * entry below rather than a shared constant shrinking on both sides.
+ */
 const DATE_MODULE_PATHS = [
   '@angular/material/datepicker#MatDatepickerModule',
   '@angular/material/core#MatNativeDateModule,NativeDateModule',
 ];
 
-// One row per population eslint.config.js distinguishes; the files are
-// representative, not exhaustive. A rename fails loudly below rather than
-// silently narrowing coverage.
+/**
+ * One row per population eslint.config.js distinguishes; the files are
+ * representative, not exhaustive. A rename fails loudly below rather than
+ * silently narrowing coverage.
+ */
 const POPULATIONS = [
   {
     // Specs resolve the same way: a spec that renders a picker provides an
@@ -261,17 +265,19 @@ const POPULATIONS = [
   },
 ];
 
-// The alternation of listener methods the syntax ban names — kept here as a
-// plain string, not imported, so a drift between this file and
-// eslint.config.js shows up as a resolved-selector mismatch below rather than
-// disappearing behind a shared constant.
+/**
+ * The alternation of listener methods the syntax ban names — kept here as a
+ * plain string, not imported, so a drift between this file and
+ * eslint.config.js shows up as a resolved-selector mismatch below rather than
+ * disappearing behind a shared constant.
+ */
 const LISTENER_METHOD_ALTERNATION =
   'getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|' +
   'getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|' +
   'getTransactionDatesForMonth|getByDateRange|' +
   'subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|watch';
 
-// The services whose Observable methods are listeners the ban must name.
+/** The services whose Observable methods are listeners the ban must name. */
 const LISTENER_SOURCES = [
   'src/app/core/services/transaction.service.ts',
   'src/app/core/services/firestore.service.ts',
@@ -285,45 +291,55 @@ const PIPED_LISTENER_SELECTOR =
   `CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child` +
   `[callee.property.name='pipe'][callee.object.callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`;
 
-// The built-in formatting pipes ADR 0058 swept out of every template. All
-// three are at zero sites, so nothing would notice this ban dying — which is
-// exactly the condition the analytics ban died under. Kept as plain strings
-// here, not imported, so a drift from eslint.config.js shows up below.
+/**
+ * The built-in formatting pipes ADR 0058 swept out of every template. All
+ * three are at zero sites, so nothing would notice this ban dying — which is
+ * exactly the condition the analytics ban died under. Kept as plain strings
+ * here, not imported, so a drift from eslint.config.js shows up below.
+ */
 const TEMPLATE_DATE_SELECTOR = 'BindingPipe[name="date"]';
 const TEMPLATE_NUMBER_SELECTOR = 'BindingPipe[name="number"]';
 const TEMPLATE_CURRENCY_SELECTOR = 'BindingPipe[name="currency"]';
 
-// A sortable column header that binds no description for its action. Material
-// describes the sort button to a screen reader as the English word "Sort"
-// unless the template binds `sortActionDescription`, so a header without the
-// binding speaks English to every reader. Only a BINDING passes: a static
-// `sortActionDescription="…"` is written in one language for all of them.
+/**
+ * A sortable column header that binds no description for its action. Material
+ * describes the sort button to a screen reader as the English word "Sort"
+ * unless the template binds `sortActionDescription`, so a header without the
+ * binding speaks English to every reader. Only a BINDING passes: a static
+ * `sortActionDescription="…"` is written in one language for all of them.
+ */
 const TEMPLATE_SORT_HEADER_SELECTOR =
   'Element:has(> TextAttribute[name="mat-sort-header"], > BoundAttribute[name="mat-sort-header"])' +
   ':not(:has(> BoundAttribute[name="sortActionDescription"]))';
 
-// A `@for` that tracks its items by name (ADR 0186) or by preview (ADR 0187).
-// Two files can share a name, and two picks of one picture a preview read from
-// its bytes, so a list keyed by either hands one row and its preview to the
-// other.
-// The template parser keeps trailing whitespace in the track source, so the
-// pattern allows it. A plain string, not imported, so a drift from
-// eslint.config.js shows up as a resolved-selector mismatch below.
+/**
+ * A `@for` that tracks its items by name (ADR 0186) or by preview (ADR 0187).
+ * Two files can share a name, and two picks of one picture a preview read from
+ * its bytes, so a list keyed by either hands one row and its preview to the
+ * other.
+ * The template parser keeps trailing whitespace in the track source, so the
+ * pattern allows it. A plain string, not imported, so a drift from
+ * eslint.config.js shows up as a resolved-selector mismatch below.
+ */
 const TEMPLATE_TRACK_BY_NAME_SELECTOR = 'ForLoopBlock[trackBy.source=/\\.(name|preview)\\s*$/]';
 
-// The dynamic half of the analytics ban. no-restricted-imports reads static
-// declarations only, so import('@capacitor-firebase/analytics') passes it —
-// which is why this one is a syntax selector and why it lives in the same
-// array as the firstValueFrom pair rather than in a block of its own.
+/**
+ * The dynamic half of the analytics ban. no-restricted-imports reads static
+ * declarations only, so import('@capacitor-firebase/analytics') passes it —
+ * which is why this one is a syntax selector and why it lives in the same
+ * array as the firstValueFrom pair rather than in a block of its own.
+ */
 const DYNAMIC_ANALYTICS_IMPORT_SELECTOR =
   'ImportExpression[source.value=/^(@angular\\/fire\\/analytics|' +
   '@capacitor-firebase\\/analytics|@?firebase\\/analytics)/]';
 
-// A transaction type read with a default: `x.type || 'expense'`, plain or behind
-// a cast. A plain string, not imported, so a drift from eslint.config.js shows
-// up as a resolved-selector mismatch below rather than disappearing behind a
-// shared constant. It rides the app block's array with the three above and is
-// restated in the analytics transport's exemption block.
+/**
+ * A transaction type read with a default: `x.type || 'expense'`, plain or behind
+ * a cast. A plain string, not imported, so a drift from eslint.config.js shows
+ * up as a resolved-selector mismatch below rather than disappearing behind a
+ * shared constant. It rides the app block's array with the three above and is
+ * restated in the analytics transport's exemption block.
+ */
 const LOOSE_TYPE_DEFAULT_SELECTOR =
   "LogicalExpression[operator='||'][right.value=/^(expense|income)$/]" +
   ":matches([left.type='MemberExpression'][left.property.name='type'], " +
@@ -343,9 +359,11 @@ const RENDER_HOOK_FOCUS_SELECTOR =
   ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
   "CallExpression[callee.property.name='focus']";
 
-// The spec-only half: listening for a rejection nobody caught on window. Kept
-// as plain strings, not imported, so a drift from eslint.config.js shows up
-// as a resolved-selector mismatch below.
+/**
+ * The spec-only half: listening for a rejection nobody caught on window. Kept
+ * as plain strings, not imported, so a drift from eslint.config.js shows up
+ * as a resolved-selector mismatch below.
+ */
 const REJECTION_EVENT_LITERAL_SELECTOR =
   'Literal[value=/^(unhandledrejection|rejectionhandled)$/]';
 const REJECTION_EVENT_HANDLER_SELECTOR =

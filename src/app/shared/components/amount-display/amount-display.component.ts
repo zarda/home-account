@@ -25,9 +25,11 @@ import { CurrencyService } from '../../../core/services/currency.service';
   `,
 })
 export class AmountDisplayComponent {
-  // Signal inputs: the computeds below track them, so the rendered amount
-  // and color update when a bound input changes — with plain @Input fields
-  // the computeds captured no dependencies and never recomputed.
+  /**
+   * Signal inputs: the computeds below track them, so the rendered amount
+   * and color update when a bound input changes — with plain `@Input` fields
+   * the computeds captured no dependencies and never recomputed.
+   */
   amount = input.required<number>();
   currency = input('USD');
   type = input<'income' | 'expense' | 'neutral'>('neutral');
@@ -55,9 +57,11 @@ export class AmountDisplayComponent {
     return `${amount > 0 ? '+' : '-'}${this.formattedAmount()}`;
   });
 
-  // Token-backed utilities (tailwind.config.js maps these to the CSS
-  // custom properties), so amounts follow the one income/expense pair
-  // app-wide and adapt to the theme without dark: variants.
+  /**
+   * Token-backed utilities (tailwind.config.js maps these to the CSS
+   * custom properties), so amounts follow the one income/expense pair
+   * app-wide and adapt to the theme without dark: variants.
+   */
   colorClass = computed(() => {
     switch (this.type()) {
       case 'income':

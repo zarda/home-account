@@ -4,7 +4,7 @@ import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
-// Database schema
+/** Database schema */
 interface OfflineQueueDB extends DBSchema {
   'pending-images': {
     key: string;
@@ -129,7 +129,7 @@ export class OfflineQueueService implements OnDestroy {
   private syncInProgress = false;
   private onlineHandler: (() => void) | null = null;
 
-  // State signals
+  /** State signals */
   private _isReady = signal<boolean>(false);
   private _pendingCount = signal<number>(0);
   private _isSyncing = signal<boolean>(false);
@@ -137,7 +137,7 @@ export class OfflineQueueService implements OnDestroy {
   private _syncProgress = signal<number>(0);
   private _closedForUpgrade = signal<boolean>(false);
 
-  // Public computed signals
+  /** Public computed signals */
   isReady = computed(() => this._isReady());
   pendingCount = computed(() => this._pendingCount());
   isSyncing = computed(() => this._isSyncing());

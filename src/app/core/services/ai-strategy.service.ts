@@ -81,39 +81,43 @@ export class AIStrategyService {
   private nativeReceipt = inject(NativeReceiptService);
   private providerKeys = inject(ProviderKeyService);
 
-  // State signals
+  /** State signals */
   private _preferences = signal<AIPreferences>(this.loadPreferences());
   private _isProcessing = signal<boolean>(false);
   private _lastProcessingTime = signal<number>(0);
 
-  // Public computed signals
+  /** Public computed signals */
   preferences = computed(() => this._preferences());
   isProcessing = computed(() => this._isProcessing());
   lastProcessingTime = computed(() => this._lastProcessingTime());
 
-  // Platform detection
+  /** Platform detection */
   isNativePlatform = computed(() => Capacitor.isNativePlatform());
   platform = computed(() => Capacitor.getPlatform());
 
-  // True when the iOS build is running on macOS (Apple Silicon / Mac Catalyst)
+  /** True when the iOS build is running on macOS (Apple Silicon / Mac Catalyst) */
   isMacEnvironment = computed(() => this.visionOcr.isMacEnvironment());
 
-  // True when Apple's on-device foundation model (Apple Intelligence) is
-  // usable — iOS 26 / macOS 26 with Apple Intelligence enabled
+  /**
+   * True when Apple's on-device foundation model (Apple Intelligence) is
+   * usable — iOS 26 / macOS 26 with Apple Intelligence enabled
+   */
   canUseAppleIntelligence = computed(() => this.appleIntelligence.isModelAvailable());
 
-  // Computed: Can use cloud AI (any provider)
+  /** Computed: Can use cloud AI (any provider) */
   canUseCloud = computed(() =>
     this.pwaService.isOnline() && this.cloudLLMProvider.hasAnyCloudProvider()
   );
 
-  // Computed: Can use native AI (iOS and macOS via the Vision framework)
+  /** Computed: Can use native AI (iOS and macOS via the Vision framework) */
   canUseNative = computed(() => this.platform() === 'ios');
 
-  // Computed: Route receipts to the native pipeline. With Apple Intelligence
-  // the native pipeline (Vision OCR + on-device model) is preferred wherever
-  // it is available. Without it, Macs prefer the newer cloud models
-  // (Gemini 3.1 / Gemma 4) over the regex-based OCR parser.
+  /**
+   * Computed: Route receipts to the native pipeline. With Apple Intelligence
+   * the native pipeline (Vision OCR + on-device model) is preferred wherever
+   * it is available. Without it, Macs prefer the newer cloud models
+   * (Gemini 3.1 / Gemma 4) over the regex-based OCR parser.
+   */
   useNativeOCR = computed(() =>
     this.canUseNative() &&
     (this.canUseAppleIntelligence() || !(this.isMacEnvironment() && this.canUseCloud()))
@@ -134,7 +138,7 @@ export class AIStrategyService {
   /** An engine can actually run a scan right now. Gates issuing one. */
   canProcessNow = computed(() => this.canUseCloud() || this.useNativeOCR());
 
-  // Computed: Available cloud providers
+  /** Computed: Available cloud providers */
   availableCloudProviders = computed(() => this.cloudLLMProvider.availableProviders());
 
   /** The provider a receipt scan would actually go to, or null when none can. */

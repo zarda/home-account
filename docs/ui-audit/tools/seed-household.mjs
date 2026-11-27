@@ -49,7 +49,7 @@ const HDRS = { 'Authorization': 'Bearer owner', 'Content-Type': 'application/jso
 const API_KEY = 'demo-api-key';
 const SESSION_KEY = `firebase:authUser:${API_KEY}:[DEFAULT]`;
 
-// LEDGER_PROJECTION_VERSION in src/app/models/household-ledger.model.ts.
+/** LEDGER_PROJECTION_VERSION in src/app/models/household-ledger.model.ts. */
 const PROJECTION_VERSION = 1;
 
 /**
@@ -92,8 +92,10 @@ const HOUSEHOLDS = {
   'trip-fund': { name: 'Trip fund', owner: 'sam', member: 'kai', createdDaysAgo: 14 },
 };
 
-// Each account's rows this month, all expenses in its own base. `share`
-// names the households a row is shared into; a row without it is private.
+/**
+ * Each account's rows this month, all expenses in its own base. `share`
+ * names the households a row is shared into; a row without it is private.
+ */
 const USERS = {
   alex: {
     sub: 'demo-alex', email: 'alex.chen@example.com', name: 'Alex Chen', base: 'USD',
@@ -164,8 +166,10 @@ function repoRoots() {
 const outArg = process.argv[2];
 if (!outArg) { console.error('usage: node seed-household.mjs <sessions.json outside the repo>'); process.exit(1); }
 const outPath = realish(outArg);
-// The records carry live refresh tokens for the emulator accounts; inside a
-// checkout they are one `git add` away from being committed.
+/**
+ * The records carry live refresh tokens for the emulator accounts; inside a
+ * checkout they are one `git add` away from being committed.
+ */
 const holder = repoRoots().find((root) => outPath === root || outPath.startsWith(root + path.sep));
 if (holder) { console.error(`refusing to write sessions inside the repository (${holder}): ${outPath}`); process.exit(1); }
 
@@ -174,12 +178,16 @@ if (holder) { console.error(`refusing to write sessions inside the repository ($
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const now = new Date();
-// Local midnight on the 1st: a monthly budget starting here counts the
-// current calendar month, in this machine's time zone, which the browser
-// shares.
+/**
+ * Local midnight on the 1st: a monthly budget starting here counts the
+ * current calendar month, in this machine's time zone, which the browser
+ * shares.
+ */
 const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-// Every row falls between the month's start and now: never in the future,
-// never in last month, whatever day the seed runs.
+/**
+ * Every row falls between the month's start and now: never in the future,
+ * never in last month, whatever day the seed runs.
+ */
 const rowDate = (i, count) =>
   new Date(monthStart.getTime() + ((now.getTime() - monthStart.getTime()) * (i + 1)) / (count + 1));
 
@@ -244,10 +252,12 @@ function sessionRecord(user, idp) {
   };
 }
 
-// seed.mjs writes Alex's identity and a USD base onto every profile it seeds,
-// which would give Sam and Kai Alex's name, address and currency. One PATCH
-// with three mask paths sets each profile's own and leaves the rest of the
-// profile, the rest of `preferences` included, as seed.mjs wrote it.
+/**
+ * seed.mjs writes Alex's identity and a USD base onto every profile it seeds,
+ * which would give Sam and Kai Alex's name, address and currency. One PATCH
+ * with three mask paths sets each profile's own and leaves the rest of the
+ * profile, the rest of `preferences` included, as seed.mjs wrote it.
+ */
 async function patchIdentity(uid, user) {
   const mask = ['email', 'displayName', 'preferences.baseCurrency']
     .map((p) => `updateMask.fieldPaths=${encodeURIComponent(p)}`).join('&');

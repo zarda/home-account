@@ -41,7 +41,7 @@ import { locationSlot, toCreateTransactionDTO } from '../utils/import-dto.utils'
 import { resolveExactCategoryName } from '../utils/categorization.utils';
 import { categoryNameOrUnknown } from '../utils/category-display.utils';
 
-// File System Access API type declarations
+/** File System Access API type declarations */
 interface SaveFilePickerOptions {
   suggestedName?: string;
   types?: {
@@ -206,7 +206,7 @@ export class ExportService {
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
 
-  // Convert ArrayBuffer to base64 string (handles large binary data)
+  /** Convert ArrayBuffer to base64 string (handles large binary data) */
   private arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
     const chunkSize = 0x8000; // Process in 32KB chunks to avoid call stack issues
@@ -220,7 +220,7 @@ export class ExportService {
     return btoa(binary);
   }
 
-  // Font URLs for different languages
+  /** Font URLs for different languages */
   private readonly fontUrls: Record<string, string> = {
     // Noto Sans JP (Japanese) - covers hiragana, katakana, kanji
     ja: 'https://fonts.gstatic.com/s/notosansjp/v55/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFBEj75s.ttf',
@@ -228,10 +228,10 @@ export class ExportService {
     tc: 'https://fonts.gstatic.com/s/notosanstc/v38/-nFuOG829Oofr2wohFbTp9ifNAn722rq0MXz76Cy_Co.ttf',
   };
 
-  // Cache fonts by language
+  /** Cache fonts by language */
   private fontCache = new Map<string, string>();
 
-  // Load CJK font based on current language
+  /** Load CJK font based on current language */
   private async loadCJKFont(): Promise<string | null> {
     // Detect current language from translation service
     const currentLang = this.translationService.currentLocale();
@@ -265,14 +265,16 @@ export class ExportService {
     }
   }
 
-  // Helper: Get translated category name. A category the catalog lacks reads
-  // as the reader's own word for one, so every export names it the way the
-  // screens do.
+  /**
+   * Helper: Get translated category name. A category the catalog lacks reads
+   * as the reader's own word for one, so every export names it the way the
+   * screens do.
+   */
   private getCategoryName(category: Category | undefined): string {
     return categoryNameOrUnknown(category?.name, key => this.translationService.t(key));
   }
 
-  // Export transactions to CSV
+  /** Export transactions to CSV */
   exportToCSV(transactions: Transaction[], options?: ExportOptions): Blob {
     const categories = this.categoryService.categories();
 
@@ -328,7 +330,7 @@ export class ExportService {
     return new Blob([toCsvText(headers, rows)], { type: 'text/csv;charset=utf-8;' });
   }
 
-  // Helper: Get PDF translation
+  /** Helper: Get PDF translation */
   private pdfT(key: string): string {
     return this.translationService.t(`reports.pdf.${key}`);
   }
@@ -539,7 +541,7 @@ export class ExportService {
     }
   }
 
-  // Export report to PDF
+  /** Export report to PDF */
   async exportToPDF(report: ReportData): Promise<Blob> {
     const { jsPDF, autoTable } = await this.loadJsPdf();
     const doc = new jsPDF();
@@ -663,7 +665,7 @@ export class ExportService {
     return doc.output('blob');
   }
 
-  // Export full data to JSON (for backup)
+  /** Export full data to JSON (for backup) */
   exportToJSON(data: ExportData): Blob {
     const exportObject = {
       ...data,
@@ -682,7 +684,7 @@ export class ExportService {
     return new Blob([jsonString], { type: 'application/json' });
   }
 
-  // Import transactions from CSV
+  /** Import transactions from CSV */
   async importFromCSV(file: File): Promise<ImportedTransaction[]> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -716,7 +718,7 @@ export class ExportService {
     return raw.map(r => toCreateTransactionDTO(r, baseCurrency));
   }
 
-  // Helper: Filter transactions based on export options
+  /** Helper: Filter transactions based on export options */
   private filterTransactions(
     transactions: Transaction[],
     options?: ExportOptions
@@ -741,7 +743,7 @@ export class ExportService {
     );
   }
 
-  // Helper: Parse CSV text to raw transactions
+  /** Helper: Parse CSV text to raw transactions */
   private parseCSV(text: string): ImportedTransaction[] {
     // Parsed as one document rather than split on newlines first: a newline
     // inside a quoted note is content, and splitting first tore in half the
@@ -881,16 +883,20 @@ export class ExportService {
     return transactions;
   }
 
-  // Helper: Read a budget period, ignoring anything outside the enum the
-  // picker offers — a bank's "Statement Period" cell reads "2024-01 to
-  // 2024-02", and Firestore's rules would reject it on write anyway.
+  /**
+   * Helper: Read a budget period, ignoring anything outside the enum the
+   * picker offers — a bank's "Statement Period" cell reads "2024-01 to
+   * 2024-02", and Firestore's rules would reject it on write anyway.
+   */
   private readBudgetPeriod(value: string | undefined): BudgetPeriod | undefined {
     const normalized = (value ?? '').trim().toLowerCase();
     return isBudgetPeriod(normalized) ? normalized : undefined;
   }
 
-  // Helper: Read a boolean flag column. Absence and anything unrecognised mean
-  // "not set" rather than false, matching how period and currency behave.
+  /**
+   * Helper: Read a boolean flag column. Absence and anything unrecognised mean
+   * "not set" rather than false, matching how period and currency behave.
+   */
   private readFlag(value: string | undefined): true | undefined {
     const normalized = (value ?? '').trim().toLowerCase();
     return normalized === 'true' || normalized === 'yes' || normalized === '1'
@@ -898,7 +904,7 @@ export class ExportService {
       : undefined;
   }
 
-  // Helper: Find column index by possible names
+  /** Helper: Find column index by possible names */
   private findColumn(headers: string[], possibleNames: string[]): number {
     for (const name of possibleNames) {
       const index = headers.findIndex(h => h.includes(name));
@@ -907,7 +913,7 @@ export class ExportService {
     return -1;
   }
 
-  // Helper: Parse amount string to number
+  /** Helper: Parse amount string to number */
   private parseAmount(value: string): number {
     if (!value) return 0;
 
@@ -926,7 +932,7 @@ export class ExportService {
     return parseFloat(cleaned) || 0;
   }
 
-  // Helper: Parse date string to Date object
+  /** Helper: Parse date string to Date object */
   private parseDate(value: string): Date {
     if (!value) return new Date();
 
@@ -964,7 +970,7 @@ export class ExportService {
     return isNaN(parsed) ? new Date() : new Date(parsed);
   }
 
-  // Check if File System Access API is available
+  /** Check if File System Access API is available */
   isFileSystemAccessSupported(): boolean {
     return typeof window !== 'undefined' && 'showSaveFilePicker' in window;
   }
@@ -1026,7 +1032,7 @@ export class ExportService {
     return types[extension] ? [types[extension]] : [];
   }
 
-  // Legacy download helper (fallback for unsupported browsers)
+  /** Legacy download helper (fallback for unsupported browsers) */
   downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

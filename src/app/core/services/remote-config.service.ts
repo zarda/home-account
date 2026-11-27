@@ -32,7 +32,7 @@ const MIN_FETCH_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
 export class RemoteConfigService {
   private remoteConfig = inject(RemoteConfig, { optional: true });
 
-  // Bumps once remote values are activated so computed readers re-evaluate
+  /** Bumps once remote values are activated so computed readers re-evaluate */
   private activated = signal(false);
 
   /** Resolves when the initial fetch has settled (activated or failed). */
@@ -88,7 +88,7 @@ export class RemoteConfigService {
     return Number.isFinite(value) && value > 0 ? value : fallback;
   }
 
-  // SDK call seams so unit tests can substitute values without a Firebase app
+  /** SDK call seams so unit tests can substitute values without a Firebase app */
   protected fetchAndActivateConfig(remoteConfig: RemoteConfig): Promise<boolean> {
     return fetchAndActivate(remoteConfig);
   }

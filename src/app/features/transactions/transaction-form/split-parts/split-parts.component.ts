@@ -53,8 +53,10 @@ import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-
 })
 export class SplitPartsComponent {
   private currencyService = inject(CurrencyService);
-  // The rows re-render after an add, and the new row's select exists only
-  // then (focusWhenRendered).
+  /**
+   * The rows re-render after an add, and the new row's select exists only
+   * then (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),

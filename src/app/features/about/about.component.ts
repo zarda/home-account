@@ -82,14 +82,14 @@ export class AboutComponent implements OnInit, OnDestroy {
 
   currentYear = new Date().getFullYear();
   appVersion = packageJson.version;
-  // Derived from the dependency range so the "Built With" list can't go stale
+  /** Derived from the dependency range so the "Built With" list can't go stale */
   angularMajorVersion = parseInt(
     packageJson.dependencies['@angular/core'].replace(/^[^\d]*/, ''),
     10
   );
   donationUrl = (environment as { donationUrlPaypal?: string }).donationUrlPaypal || '';
 
-  // Hide donate link on native apps (iOS/Android) - only show on web
+  /** Hide donate link on native apps (iOS/Android) - only show on web */
   showDonateSection = computed(() => !Capacitor.isNativePlatform());
 
   /**
@@ -106,8 +106,10 @@ export class AboutComponent implements OnInit, OnDestroy {
     return this.pwa.isIOS() ? 'ios' : null;
   });
 
-  // This page is the stored kind's door (see STORED_DATA_KINDS), so the
-  // user's own sent feedback is listed here, live from the subscription.
+  /**
+   * This page is the stored kind's door (see STORED_DATA_KINDS), so the
+   * user's own sent feedback is listed here, live from the subscription.
+   */
   feedbackEntries = signal<FeedbackEntry[]>([]);
   feedbackLoading = signal<boolean>(true);
   feedbackError = signal<boolean>(false);

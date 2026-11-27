@@ -56,7 +56,7 @@ export class BudgetService {
   private transactionService = inject(TransactionService);
   private currencyService = inject(CurrencyService);
 
-  // Signals
+  /** Signals */
   budgets = signal<Budget[]>([]);
   isLoading = signal<boolean>(false);
 
@@ -70,7 +70,7 @@ export class BudgetService {
     });
   }
 
-  // Computed signals
+  /** Computed signals */
   activeBudgets = computed(() =>
     this.budgets().filter(b => b.isActive)
   );
@@ -83,7 +83,7 @@ export class BudgetService {
     this.activeBudgets().reduce((sum, b) => sum + b.spent, 0)
   );
 
-  // Alerts for active budgets over their thresholds, most severe first
+  /** Alerts for active budgets over their thresholds, most severe first */
   budgetAlerts = computed(() => {
     const alerts: BudgetAlert[] = [];
 
@@ -111,7 +111,7 @@ export class BudgetService {
     return `users/${userId}/budgets`;
   }
 
-  // Get all budgets
+  /** Get all budgets */
   getBudgets(): Observable<Budget[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -128,7 +128,7 @@ export class BudgetService {
     );
   }
 
-  // Get a single budget by ID
+  /** Get a single budget by ID */
   getBudgetById(id: string): Observable<Budget | null> {
     return this.firestoreService.subscribeToDocument<Budget>(
       `${this.userBudgetsPath}/${id}`
@@ -250,7 +250,7 @@ export class BudgetService {
     }
   }
 
-  // Update an existing budget
+  /** Update an existing budget */
   async updateBudget(id: string, data: Partial<CreateBudgetDTO>): Promise<void> {
     this.isLoading.set(true);
 
@@ -291,7 +291,7 @@ export class BudgetService {
     }
   }
 
-  // Delete a budget
+  /** Delete a budget */
   async deleteBudget(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -304,7 +304,7 @@ export class BudgetService {
     }
   }
 
-  // Deactivate a budget
+  /** Deactivate a budget */
   async deactivateBudget(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userBudgetsPath}/${id}`,
@@ -312,7 +312,7 @@ export class BudgetService {
     );
   }
 
-  // Activate a budget
+  /** Activate a budget */
   async activateBudget(id: string): Promise<void> {
     await this.firestoreService.updateDocument(
       `${this.userBudgetsPath}/${id}`,
@@ -320,7 +320,7 @@ export class BudgetService {
     );
   }
 
-  // Get budget progress/summary
+  /** Get budget progress/summary */
   getBudgetProgress(budgetId: string): Observable<BudgetSummary | null> {
     return this.getBudgetById(budgetId).pipe(
       map(budget => {
@@ -342,14 +342,14 @@ export class BudgetService {
     );
   }
 
-  // Check for budget alerts
+  /** Check for budget alerts */
   checkBudgetAlerts(): Observable<BudgetAlert[]> {
     // getBudgets() sets the budgets signal before this map runs,
     // so the derived budgetAlerts signal is already up to date.
     return this.getBudgets().pipe(map(() => this.budgetAlerts()));
   }
 
-  // Update spent amount for a budget (called when transactions change)
+  /** Update spent amount for a budget (called when transactions change) */
   async updateBudgetSpent(budgetId: string, spent: number, spentPeriod?: string): Promise<void> {
     const data: Partial<Budget> = spentPeriod === undefined ? { spent } : { spent, spentPeriod };
     await this.firestoreService.updateDocument(
@@ -358,7 +358,7 @@ export class BudgetService {
     );
   }
 
-  // Recalculate spent amount for a budget based on transactions
+  /** Recalculate spent amount for a budget based on transactions */
   async recalculateBudgetSpent(budgetId: string): Promise<void> {
     const budget = await this.firestoreService.getDocument<Budget>(
       `${this.userBudgetsPath}/${budgetId}`
@@ -425,7 +425,7 @@ export class BudgetService {
     }
   }
 
-  // Get budgets by category
+  /** Get budgets by category */
   getBudgetsByCategory(categoryId: string): Observable<Budget[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -441,7 +441,7 @@ export class BudgetService {
     );
   }
 
-  // Helper: Get default start date based on period
+  /** Helper: Get default start date based on period */
   private getDefaultStartDate(period: BudgetPeriod): Timestamp {
     return Timestamp.fromDate(defaultBudgetStart(period, new Date()));
   }

@@ -59,20 +59,22 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private rafPending = false;
   private rafId = 0;
 
-  // Auto-hide is a mobile pattern; on tablet/desktop the header stays put.
+  /** Auto-hide is a mobile pattern; on tablet/desktop the header stays put. */
   private isMobileViewport = toSignal(
     this.breakpointObserver.observe(APP_BREAKPOINTS.mobile).pipe(map((r) => r.matches)),
     { initialValue: false }
   );
 
-  // The '?' hint speaks to a keyboard, and the docked-desktop width is the
-  // one where the app assumes there is one.
+  /**
+   * The '?' hint speaks to a keyboard, and the docked-desktop width is the
+   * one where the app assumes there is one.
+   */
   private isDesktopViewport = toSignal(
     this.breakpointObserver.observe(APP_BREAKPOINTS.desktop).pipe(map((r) => r.matches)),
     { initialValue: false }
   );
 
-  // Per device, not per account: the hint teaches this device's keyboard.
+  /** Per device, not per account: the hint teaches this device's keyboard. */
   private shortcutsHintDismissed = signal(this.readShortcutsHintDismissed());
 
   /**
@@ -93,8 +95,10 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     accountDisplayName(this.currentUser()?.displayName, key => this.translation.t(key))
   );
 
-  // Resets to unfailed whenever the photo URL itself changes, so a stale
-  // failure never survives a sign-in as a different account.
+  /**
+   * Resets to unfailed whenever the photo URL itself changes, so a stale
+   * failure never survives a sign-in as a different account.
+   */
   avatarFailed = linkedSignal({ source: () => this.currentUser()?.photoURL, computation: () => false });
 
   @HostBinding('class.hidden')

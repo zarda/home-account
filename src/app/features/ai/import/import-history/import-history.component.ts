@@ -278,8 +278,10 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     }
   }
 
-  // fileType, not source: receipts and statement screenshots share
-  // source 'image' and are exactly the two kinds worth telling apart.
+  /**
+   * fileType, not source: receipts and statement screenshots share
+   * source 'image' and are exactly the two kinds worth telling apart.
+   */
   getFileTypeLabel(fileType: ImportFileType): string {
     switch (fileType) {
       case 'receipt_image':
@@ -429,8 +431,10 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     return [(amount > 0 ? sign : '') + this.currencyService.formatCurrency(amount, base)];
   }
 
-  // A record's size in the reader's language, through the formatter the
-  // upload area's rows read too.
+  /**
+   * A record's size in the reader's language, through the formatter the
+   * upload area's rows read too.
+   */
   formatFileSize(bytes: number): string {
     return this.localeFormat.formatFileSize(bytes);
   }
@@ -506,8 +510,10 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     this.router.navigate(['/settings/import']);
   }
 
-  // The menu's entries are positional — the record stores no per-row data —
-  // so every id, however it arrives, opens the same way.
+  /**
+   * The menu's entries are positional — the record stores no per-row data —
+   * so every id, however it arrives, opens the same way.
+   */
   openTransaction(id: string): void {
     this.router.navigate(['/transactions'], { queryParams: { tx: id } });
   }

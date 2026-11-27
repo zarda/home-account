@@ -9,17 +9,17 @@ import { MapPreferenceKey, PreferenceFieldWrites, withPreferenceFields } from '.
  */
 @Injectable()
 export class MockAuthService {
-  // Signals matching the real AuthService
+  /** Signals matching the real AuthService */
   currentUser = signal<User | null>(null);
   firebaseUser = signal<unknown | null>(null);
   isLoading = signal<boolean>(false);
   profileDegraded = signal<boolean>(false);
 
-  // Computed signals
+  /** Computed signals */
   isAuthenticated = computed(() => !!this.currentUser());
   userId = computed(() => this.currentUser()?.id ?? null);
 
-  // Spies for verifying calls
+  /** Spies for verifying calls */
   signInWithGoogleSpy = jasmine.createSpy('signInWithGoogle');
   signOutSpy = jasmine.createSpy('signOut');
   updateUserPreferencesSpy = jasmine.createSpy('updateUserPreferences');
@@ -36,12 +36,12 @@ export class MockAuthService {
     return this.userId() === uid;
   }
 
-  // Set a mock user for testing
+  /** Set a mock user for testing */
   setMockUser(user: User | null): void {
     this.currentUser.set(user);
   }
 
-  // Set authenticated state with default test user
+  /** Set authenticated state with default test user */
   setAuthenticated(authenticated: boolean, userId = 'test-user-123'): void {
     if (authenticated) {
       this.currentUser.set(createMockUser(userId));
@@ -50,7 +50,7 @@ export class MockAuthService {
     }
   }
 
-  // Clear mocks
+  /** Clear mocks */
   clearMocks(): void {
     this.currentUser.set(null);
     this.firebaseUser.set(null);

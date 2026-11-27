@@ -18,10 +18,12 @@ export interface CurrencyInfo {
   symbol: string;
 }
 
-// The currencies offered in the pickers: curated and short enough to scroll,
-// and the only ones with a translated name. It is NOT the set the app can
-// handle — receipt extraction reaches every code the rates endpoint carries
-// (see isCurrencyCode / currencyInfoFor).
+/**
+ * The currencies offered in the pickers: curated and short enough to scroll,
+ * and the only ones with a translated name. It is NOT the set the app can
+ * handle — receipt extraction reaches every code the rates endpoint carries
+ * (see isCurrencyCode / currencyInfoFor).
+ */
 export const SUPPORTED_CURRENCIES: CurrencyInfo[] = [
   { code: 'USD', nameKey: 'currencies.usd', symbol: '$' },
   { code: 'EUR', nameKey: 'currencies.eur', symbol: '€' },
@@ -56,9 +58,11 @@ const DECIMAL_PLACE_OVERRIDES: Readonly<Record<string, number>> = {
 /** Digits for a code Intl cannot resolve; two covers the overwhelming majority. */
 const DEFAULT_DECIMAL_PLACES = 2;
 
-// Digits are a property of the currency, not of who is reading, so the lookup
-// is pinned to one locale — a caller's broken locale string cannot turn JPY
-// back into a two-decimal currency.
+/**
+ * Digits are a property of the currency, not of who is reading, so the lookup
+ * is pinned to one locale — a caller's broken locale string cannot turn JPY
+ * back into a two-decimal currency.
+ */
 const DECIMAL_PLACE_LOCALE = 'en';
 
 const CURRENCY_CODE_PATTERN = /^[A-Za-z]{3}$/;

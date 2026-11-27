@@ -256,13 +256,15 @@ interface NativeAnalyticsPlugin {
  * once the stored preference resolves.
  */
 export class NativeAnalyticsTransport implements AnalyticsTransport {
-  // Never Promise<NativeAnalyticsPlugin>: registerPlugin()'s Proxy answers
-  // any unrecognised property — 'then' included — with a callable wrapper
-  // for a same-named native method, so a promise resolving TO the plugin
-  // gets adopted as a thenable, calls the wrapped "then" native method, and
-  // hangs forever (that wrapper never invokes the resolve/reject it is
-  // given). A plain box the promise carries has no 'then' of its own, so it
-  // settles normally.
+  /**
+   * Never Promise<NativeAnalyticsPlugin>: registerPlugin()'s Proxy answers
+   * any unrecognised property — 'then' included — with a callable wrapper
+   * for a same-named native method, so a promise resolving TO the plugin
+   * gets adopted as a thenable, calls the wrapped "then" native method, and
+   * hangs forever (that wrapper never invokes the resolve/reject it is
+   * given). A plain box the promise carries has no 'then' of its own, so it
+   * settles normally.
+   */
   private plugin: Promise<{ plugin: NativeAnalyticsPlugin }> | null = null;
   private enabled = false;
 

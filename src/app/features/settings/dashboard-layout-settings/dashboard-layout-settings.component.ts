@@ -45,8 +45,10 @@ export class DashboardLayoutSettingsComponent {
   private layoutService = inject(DashboardLayoutService);
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
-  // The rows re-render after a move, and the move button pressed may be
-  // disabled by then (focusWhenRendered).
+  /**
+   * The rows re-render after a move, and the move button pressed may be
+   * disabled by then (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),

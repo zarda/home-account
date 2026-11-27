@@ -1,5 +1,7 @@
-// Seed the Firestore emulator with realistic demo data for screenshots.
-// Usage: node seed.mjs <uid>
+/**
+ * Seed the Firestore emulator with realistic demo data for screenshots.
+ * Usage: node seed.mjs <uid>
+ */
 const uid = process.argv[2];
 if (!uid) { console.error('usage: node seed.mjs <uid>'); process.exit(1); }
 

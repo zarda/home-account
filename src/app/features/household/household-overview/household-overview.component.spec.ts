@@ -48,7 +48,7 @@ interface FakeLedger {
   setPeriod: jasmine.Spy;
 }
 
-// Alex is the viewer throughout.
+/** Alex is the viewer throughout. */
 const alex: HouseholdMemberIdentity = { uid: 'alex', displayName: 'Alex' };
 const sam: HouseholdMemberIdentity = { uid: 'sam', displayName: 'Sam Ito' };
 const kai: HouseholdMemberIdentity = { uid: 'kai', displayName: 'Kai' };

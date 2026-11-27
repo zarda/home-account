@@ -102,10 +102,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   private document = inject(DOCUMENT);
 
-  // 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch).
+  /** 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch). */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
-  // User info
+  /** User info */
   baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
   /**
@@ -114,17 +114,19 @@ export class ReportsComponent implements OnInit, OnDestroy {
    */
   selectedPeriod = signal<PeriodSelection>(defaultPeriodSelection());
 
-  // The oldest month the selector's pickers offer; null until read, and for
-  // good when the read fails.
+  /**
+   * The oldest month the selector's pickers offer; null until read, and for
+   * good when the read fails.
+   */
   pickerFloor = signal<Date | null>(null);
 
-  // Date range for child components; the shared period selector drives it.
+  /** Date range for child components; the shared period selector drives it. */
   dateRange = computed<{ start: Date; end: Date }>(() => {
     const selection = this.selectedPeriod();
     return { start: selection.start, end: selection.end };
   });
 
-  // Transaction data
+  /** Transaction data */
   transactions = this.transactionService.transactions;
   categories = this.categoryService.categories;
 
@@ -205,13 +207,15 @@ export class ReportsComponent implements OnInit, OnDestroy {
     return !!tab && tab.closest('mat-tab-group') === this.tabStripElement()?.nativeElement;
   }
 
-  // Base-currency value: write-time snapshot first (deterministic), live
-  // conversion only as a legacy fallback.
+  /**
+   * Base-currency value: write-time snapshot first (deterministic), live
+   * conversion only as a legacy fallback.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this.baseCurrency());
   }
 
-  // Computed totals (using dynamic conversion)
+  /** Computed totals (using dynamic conversion) */
   private typeTotals = computed(
     () => sumByType(this.transactions(), t => this.toBaseCurrency(t)));
 
@@ -280,8 +284,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.loadData();
   }
 
-  // Read once: a period change does not move the oldest row. An account with
-  // no rows still gets this year, so the pickers are not left without a floor.
+  /**
+   * Read once: a period change does not move the oldest row. An account with
+   * no rows still gets this year, so the pickers are not left without a floor.
+   */
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),

@@ -4,13 +4,17 @@ import { QueryOptions } from '../services/firestore.service';
 import { fuzzyQueryMatches } from './fuzzy-match.utils';
 import { endOfDay } from './transaction-date.utils';
 
-// Below this length the fuzzy pass adds nothing over the exact substring
-// test (short tokens get no edit budget), so skip it entirely.
+/**
+ * Below this length the fuzzy pass adds nothing over the exact substring
+ * test (short tokens get no edit budget), so skip it entirely.
+ */
 const MIN_FUZZY_QUERY_LENGTH = 3;
 
-// Server-side filter conditions shared by the live list query and the
-// windowed page queries. Keep both paths building identical constraints so
-// they hit the same composite indexes.
+/**
+ * Server-side filter conditions shared by the live list query and the
+ * windowed page queries. Keep both paths building identical constraints so
+ * they hit the same composite indexes.
+ */
 export function buildTransactionWhere(
   filters?: TransactionFilters
 ): NonNullable<QueryOptions['where']> | undefined {
@@ -113,13 +117,13 @@ function fieldOf(row: Transaction, path: string): unknown {
   return held;
 }
 
-// Cross-field data the search needs but a Transaction row doesn't carry.
+/** Cross-field data the search needs but a Transaction row doesn't carry. */
 export interface ClientFilterContext {
   // categoryId -> display name as the user currently sees it (translated).
   categoryNames?: Map<string, string>;
 }
 
-// Every text the search query is tested against for one transaction.
+/** Every text the search query is tested against for one transaction. */
 function searchableFields(t: Transaction, context?: ClientFilterContext): string[] {
   const fields = [t.description];
   if (t.note) fields.push(t.note);
@@ -130,8 +134,10 @@ function searchableFields(t: Transaction, context?: ClientFilterContext): string
   return fields;
 }
 
-// Filters Firestore cannot express on this query (amount range would need a
-// second inequality field; search is substring matching). Applied after fetch.
+/**
+ * Filters Firestore cannot express on this query (amount range would need a
+ * second inequality field; search is substring matching). Applied after fetch.
+ */
 export function applyClientTransactionFilters(
   transactions: Transaction[],
   filters?: TransactionFilters,

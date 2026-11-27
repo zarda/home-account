@@ -34,7 +34,7 @@ export class SpendingChartComponent {
   private authService = inject(AuthService);
   private chartTheme = inject(ChartThemeService);
 
-  // Modern Angular 21: signal-based inputs
+  /** Modern Angular 21: signal-based inputs */
   categoryTotals = input<CategoryTotal[]>([]);
   categories = input<Category[]>([]);
 

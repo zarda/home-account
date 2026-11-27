@@ -89,25 +89,31 @@ export class FileDropzoneComponent implements OnDestroy {
 
   isDragOver = signal(false);
   selectedFiles = signal<File[]>([]);
-  // What the banner refuses, not its words: the sentences are written as it
-  // renders, in the language the page is in then, so a reader who switches
-  // language with a refusal standing reads it in the new one. Writing a list
-  // equal to the standing one is no change and brings nothing into view; a
-  // fresh pick empties it first, so its refusals always do.
+  /**
+   * What the banner refuses, not its words: the sentences are written as it
+   * renders, in the language the page is in then, so a reader who switches
+   * language with a refusal standing reads it in the new one. Writing a list
+   * equal to the standing one is no change and brings nothing into view; a
+   * fresh pick empties it first, so its refusals always do.
+   */
   private readonly refusals = signal<readonly Refusal[]>([], { equal: sameRefusals });
   readonly hasError = computed(() => this.refusals().length > 0);
-  // One sentence a file, joined by the reader's own stop through
-  // joinSentences, the import area's one way to join two sentences: a Latin
-  // one and a space in en, 。 alone in ja and tc. None of the four sentences
-  // ends in a stop of its own in any catalog, so none is given up.
+  /**
+   * One sentence a file, joined by the reader's own stop through
+   * joinSentences, the import area's one way to join two sentences: a Latin
+   * one and a space in en, 。 alone in ja and tc. None of the four sentences
+   * ends in a stop of its own in any catalog, so none is given up.
+   */
   readonly errorMessage = computed(() =>
     this.refusals()
       .map(r => this.refusal(r.name, r.reason))
       .reduce((lead, next) => joinSentences((k, p) => this.translationService.t(k, p), lead, next), '')
   );
 
-  // Keyed by the File itself: two files can share a name (two iOS captures
-  // are both image.jpg), and each row shows its own photo.
+  /**
+   * Keyed by the File itself: two files can share a name (two iOS captures
+   * are both image.jpg), and each row shows its own photo.
+   */
   private filePreviews = new Map<File, string>();
 
   constructor() {
@@ -158,7 +164,7 @@ export class FileDropzoneComponent implements OnDestroy {
     return this.places().photos.size;
   }
 
-  // The badges, the arrows and the drag handles stand once two photos are listed.
+  /** The badges, the arrows and the drag handles stand once two photos are listed. */
   readonly hasMultipleImages = computed(() => this.photoCount() > 1);
 
   /** What Browse's aria-describedby names: the hint under the zone's title. */
@@ -249,13 +255,14 @@ export class FileDropzoneComponent implements OnDestroy {
     return taken;
   }
 
-  // Checks each file, writes what the banner refuses, mints the previews of
-  // what passed and lists it, then returns what it took. The banner starts
-  // empty, unless `keepStanding` asks to keep the refusals it already shows:
-  // the new ones, `upstream` first, are then added after those. Starting
-  // empty is a change of its own, so a file refused again, whose list equals
-  // the standing one, still brings the banner into view again.
   /**
+   * Checks each file, writes what the banner refuses, mints the previews of
+   * what passed and lists it, then returns what it took. The banner starts
+   * empty, unless `keepStanding` asks to keep the refusals it already shows:
+   * the new ones, `upstream` first, are then added after those. Starting
+   * empty is a change of its own, so a file refused again, whose list equals
+   * the standing one, still brings the banner into view again.
+   *
    * Lists what it takes with the photos above every other file: a new photo
    * goes in before the first file that is no photo, and each kind keeps the
    * order it came in. CDK slides the photos a drag passes by the dragged
@@ -317,10 +324,12 @@ export class FileDropzoneComponent implements OnDestroy {
     return kept;
   }
 
-  // Generates the previews of the images take() lists, and of no other: a
-  // blob for a file left off the list would live until the zone goes. The
-  // same File taken again would otherwise overwrite its entry and leave the
-  // old blob alive with nothing pointing at it.
+  /**
+   * Generates the previews of the images take() lists, and of no other: a
+   * blob for a file left off the list would live until the zone goes. The
+   * same File taken again would otherwise overwrite its entry and leave the
+   * old blob alive with nothing pointing at it.
+   */
   private mintPreviews(files: readonly File[]): void {
     for (const file of files) {
       if (this.isImageFile(file)) {
@@ -330,9 +339,11 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
-  // One sentence per reason, each under a literal key: the catalog check
-  // reads only literal `t(` arguments. The zone's own two refusals come
-  // through here too, so a file refused upstream reads as one refused here.
+  /**
+   * One sentence per reason, each under a literal key: the catalog check
+   * reads only literal `t(` arguments. The zone's own two refusals come
+   * through here too, so a file refused upstream reads as one refused here.
+   */
   private refusal(name: string, reason: ShareRefusalReason): string {
     switch (reason) {
       case 'tooLarge':
@@ -381,9 +392,11 @@ export class FileDropzoneComponent implements OnDestroy {
     return false;
   }
 
-  // The component holds blob URLs, so it has to release them when it goes:
-  // the wizard renders one of these, so a session without this leaked two
-  // sets of previews per image, not one.
+  /**
+   * The component holds blob URLs, so it has to release them when it goes:
+   * the wizard renders one of these, so a session without this leaked two
+   * sets of previews per image, not one.
+   */
   ngOnDestroy(): void {
     this.filePreviews.forEach(url => URL.revokeObjectURL(url));
     this.filePreviews.clear();
@@ -397,11 +410,13 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
-  // For a host that has already let these files go from its own selection:
-  // every change here emits the whole list, so a file this list still held
-  // would walk back into the host's with the next add, remove or reorder.
-  // It emits nothing: the host is the one asking, its selection is written
-  // already, and an emit would run its handler over that selection again.
+  /**
+   * For a host that has already let these files go from its own selection:
+   * every change here emits the whole list, so a file this list still held
+   * would walk back into the host's with the next add, remove or reorder.
+   * It emits nothing: the host is the one asking, its selection is written
+   * already, and an emit would run its handler over that selection again.
+   */
   forget(files: readonly File[]): void {
     const gone = this.selectedFiles().filter(f => files.includes(f));
     const kept = this.selectedFiles().filter(f => !gone.includes(f));
@@ -409,16 +424,18 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.set(kept);
   }
 
-  // For a host that received files elsewhere (a share reaches the wizard,
-  // not this zone): they join this list as a pick's would, so the next add,
-  // remove or reorder emits them with the rest, and the files a gate
-  // upstream refused are named in this banner, after any refusal it still
-  // shows. A file already listed, or repeated in the batch, is taken once.
-  // It emits nothing: the host is the one asking, its selection is written
-  // from this list once the call returns, and an emit would run its handler
-  // over that selection twice. The host asks after an await, so the zone
-  // can be gone by then, and a preview minted once it is has no destroy
-  // left to release it: it takes nothing.
+  /**
+   * For a host that received files elsewhere (a share reaches the wizard,
+   * not this zone): they join this list as a pick's would, so the next add,
+   * remove or reorder emits them with the rest, and the files a gate
+   * upstream refused are named in this banner, after any refusal it still
+   * shows. A file already listed, or repeated in the batch, is taken once.
+   * It emits nothing: the host is the one asking, its selection is written
+   * from this list once the call returns, and an emit would run its handler
+   * over that selection twice. The host asks after an await, so the zone
+   * can be gone by then, and a preview minted once it is has no destroy
+   * left to release it: it takes nothing.
+   */
   adopt(files: readonly File[], refused: readonly RefusedShare[] = []): File[] {
     if (this.destroyRef.destroyed) return [];
     const listed = this.selectedFiles();
@@ -581,8 +598,10 @@ export class FileDropzoneComponent implements OnDestroy {
     return extension || 'FILE';
   }
 
-  // A file's size, and the limit a refusal names, in the reader's language,
-  // through the app's one locale formatter.
+  /**
+   * A file's size, and the limit a refusal names, in the reader's language,
+   * through the app's one locale formatter.
+   */
   formatFileSize(bytes: number): string {
     return this.localeFormat.formatFileSize(bytes);
   }

@@ -186,14 +186,16 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   transactionType = signal<'expense' | 'income'>('expense');
   private categoryIdSignal = signal<string>('');
 
-  // AI Receipt Scanner signals
+  /** AI Receipt Scanner signals */
   isScanning = signal(false);
   scanError = signal<string | null>(null);
-  // Compressed receipt images queued for upload alongside the transaction,
-  // each with its preview data URL. On edit these append after the stored
-  // images — replacing one is remove-then-attach. Each entry is made once per
-  // pick and never copied, so the strip keys its rows by the entry: two picks
-  // of one picture share a preview.
+  /**
+   * Compressed receipt images queued for upload alongside the transaction,
+   * each with its preview data URL. On edit these append after the stored
+   * images — replacing one is remove-then-attach. Each entry is made once per
+   * pick and never copied, so the strip keys its rows by the entry: two picks
+   * of one picture share a preview.
+   */
   pendingReceipts = signal<{ file: File; preview: string }[]>([]);
 
   /**
@@ -208,7 +210,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * user then filled in by hand.
    */
   private filledByScan = false;
-  // The queued image the scan ran against; discarding it clears filledByScan.
+  /** The queued image the scan ran against; discarding it clears filledByScan. */
   private scannedReceipt: { file: File; preview: string } | null = null;
   /**
    * What the last scan said about the type, held for the save to report.
@@ -269,12 +271,16 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    */
   private categoryBlankedByType: string | null = null;
 
-  // Images already stored on the item being edited, by storage slot. Kept as
-  // local state so per-image removal and conversion update the strip without
-  // re-reading the document.
+  /**
+   * Images already stored on the item being edited, by storage slot. Kept as
+   * local state so per-image removal and conversion update the strip without
+   * re-reading the document.
+   */
   storedReceipts = signal<{ url: string; slot: number }[]>([]);
-  // Slot with an in-flight remove/convert, so one image's spinner does not
-  // lock its siblings.
+  /**
+   * Slot with an in-flight remove/convert, so one image's spinner does not
+   * lock its siblings.
+   */
   busyStoredSlot = signal<number | null>(null);
 
   /**
@@ -292,18 +298,20 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       MAX_RECEIPTS_PER_TRANSACTION
   );
 
-  // Tags live in a signal rather than a form control: Material's chip grid
-  // is not a value accessor for the array, it emits add/remove events.
+  /**
+   * Tags live in a signal rather than a form control: Material's chip grid
+   * is not a value accessor for the array, it emits add/remove events.
+   */
   tags = signal<string[]>([]);
   readonly tagSeparatorKeys = [ENTER, COMMA] as const;
 
-  // Coordinates captured for the location field; the name is a form control.
+  /** Coordinates captured for the location field; the name is a form control. */
   locationCoords = signal<{ lat: number; lng: number } | null>(null);
   isLocating = signal(false);
   /** Hide the capture button entirely where the API does not exist. */
   readonly geolocationAvailable = 'geolocation' in navigator;
 
-  // AI Category Suggestion signals
+  /** AI Category Suggestion signals */
   suggestedCategory = signal<Category | null>(null);
   isSuggesting = signal(false);
 
@@ -397,13 +405,17 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     ];
   }
 
-  // The form's current currency, mirrored into a signal (the categoryIdSignal
-  // pattern) so goal option labels can react to it under OnPush.
+  /**
+   * The form's current currency, mirrored into a signal (the categoryIdSignal
+   * pattern) so goal option labels can react to it under OnPush.
+   */
   readonly formCurrency = signal<string>('');
 
-  // Same mirror for the goal control: the split section's @if reads this
-  // rather than form.get('goalId')?.value, which would not re-run the
-  // template under OnPush when the control changes on its own.
+  /**
+   * Same mirror for the goal control: the split section's `@if` reads this
+   * rather than form.get('goalId')?.value, which would not re-run the
+   * template under OnPush when the control changes on its own.
+   */
   readonly goalIdSignal = signal<string | null>(null);
 
   /**
@@ -498,12 +510,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       : `${goal.name} (${goal.currency})`;
   }
 
-  // Store transaction dates for calendar highlighting - keyed by "year-month"
+  /** Store transaction dates for calendar highlighting - keyed by "year-month" */
   private transactionDatesCache = new Map<string, Map<string, 'income' | 'expense' | 'both'>>();
   private loadingMonths = new Set<string>();
   private datesSubs: Subscription[] = [];
 
-  // Computed signal that reacts to both type changes and category loading
+  /** Computed signal that reacts to both type changes and category loading */
   filteredCategories = computed(() => this.categoriesOfType(this.transactionType()));
 
   /** The categories a form of this type offers, whichever type the form stands on now. */
@@ -511,7 +523,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     return type === 'income' ? this.incomeCategories() : this.expenseCategories();
   }
 
-  // Computed signal for selected category (used by mat-select-trigger)
+  /** Computed signal for selected category (used by mat-select-trigger) */
   selectedCategory = computed(() => {
     const categoryId = this.categoryIdSignal();
     if (!categoryId) return null;

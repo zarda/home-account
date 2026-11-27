@@ -28,7 +28,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
   styleUrl: './recent-transactions.component.scss',
 })
 export class RecentTransactionsComponent {
-  // Modern Angular 21: signal-based inputs
+  /** Modern Angular 21: signal-based inputs */
   transactions = input<Transaction[]>([]);
   categories = input<Map<string, Category>>(new Map());
 

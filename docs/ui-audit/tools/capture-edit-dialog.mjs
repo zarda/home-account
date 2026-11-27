@@ -18,7 +18,7 @@ const OUT = new URL('./shots/', import.meta.url).pathname;
 const NM = new URL('./node_modules/', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
 
-// 1. Create/sign-in the Google-linked user in the auth emulator
+/** 1. Create/sign-in the Google-linked user in the auth emulator */
 const idpRes = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo-api-key`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },

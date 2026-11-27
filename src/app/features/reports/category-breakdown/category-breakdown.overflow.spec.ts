@@ -13,9 +13,11 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { provideNoMotion } from '../../../core/services/testing';
 
-// Stands in for the reused donut so the real template can render without
-// SpendingChartComponent's own provider chain — see the identical stub in
-// category-breakdown.component.spec.ts's "chart drill-down" suite.
+/**
+ * Stands in for the reused donut so the real template can render without
+ * SpendingChartComponent's own provider chain — see the identical stub in
+ * category-breakdown.component.spec.ts's "chart drill-down" suite.
+ */
 @Component({ selector: 'app-spending-chart', standalone: true, template: '' })
 class SpendingChartStubComponent {
   categoryTotals = input<{ categoryId: string; total: number; count: number }[]>([]);

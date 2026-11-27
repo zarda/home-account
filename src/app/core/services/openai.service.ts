@@ -12,9 +12,11 @@ export class OpenAIService extends CloudLLMProviderBase {
   private client: OpenAI | null = null;
   private currentApiKey: string | null = null;
 
-  // Models
-  // OpenAI models are multimodal — one selectable model serves both text
-  // and vision tasks via the Responses API
+  /**
+   * Models
+   * OpenAI models are multimodal — one selectable model serves both text
+   * and vision tasks via the Responses API
+   */
   private model = DEFAULT_OPENAI_MODEL;
 
   constructor() {
@@ -57,7 +59,7 @@ export class OpenAIService extends CloudLLMProviderBase {
     }
   }
 
-  // Seam for the on-demand SDK import so the load step can be substituted.
+  /** Seam for the on-demand SDK import so the load step can be substituted. */
   protected loadSdk(): Promise<typeof import('openai')> {
     return import('openai');
   }
@@ -84,7 +86,7 @@ export class OpenAIService extends CloudLLMProviderBase {
     }
   }
 
-  // Check if OpenAI is available
+  /** Check if OpenAI is available */
   isAvailable(): boolean {
     return this.client !== null;
   }

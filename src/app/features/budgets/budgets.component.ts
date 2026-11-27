@@ -104,8 +104,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   budgetCount = computed(() => this.budgets().length);
 
-  // 0ms when the user prefers reduced motion (Material tab slide runs via the
-  // Web Animations API, which the global CSS switch can't reach).
+  /**
+   * 0ms when the user prefers reduced motion (Material tab slide runs via the
+   * Web Animations API, which the global CSS switch can't reach).
+   */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
   /**

@@ -57,11 +57,15 @@ import { catalogTranslator, echoKey, provideNoMotion, styleRules, textLines } fr
   styles: ['.narrow { width: 256px; overflow: hidden; }'],
 })
 class PreviewOverflowProbeComponent {
-  // Empty by default, so every case but the one below still renders
-  // Unknown — the shape the fixture shipped with.
+  /**
+   * Empty by default, so every case but the one below still renders
+   * Unknown — the shape the fixture shipped with.
+   */
   categories = signal<Category[]>([]);
-  // r2 is the receipt row: dated on another day and under attention, so the
-  // not-today question is measured at this width alongside r1's assumed one.
+  /**
+   * r2 is the receipt row: dated on another day and under attention, so the
+   * not-today question is measured at this width alongside r1's assumed one.
+   */
   readonly attention: ReadonlySet<string> = new Set(['r2']);
   readonly rows: CategorizedImportTransaction[] = [
     {

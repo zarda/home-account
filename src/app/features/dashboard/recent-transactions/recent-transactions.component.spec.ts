@@ -39,7 +39,7 @@ import {
 } from '../../../core/services/testing';
 import { parseDayKey } from '../../../core/utils/transaction-date.utils';
 
-// The card as the dashboard renders it, with its own menu in the header slot.
+/** The card as the dashboard renders it, with its own menu in the header slot. */
 @Component({
   standalone: true,
   imports: [RecentTransactionsComponent, DashboardCardMenuComponent],

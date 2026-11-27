@@ -54,9 +54,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// SELF is the repo-root-relative form used in human-facing messages; the
-// self-test's spawned child needs SCRIPT_PATH, an absolute path that still
-// resolves wherever the child runs.
+/**
+ * SELF is the repo-root-relative form used in human-facing messages; the
+ * self-test's spawned child needs SCRIPT_PATH, an absolute path that still
+ * resolves wherever the child runs.
+ */
 const SELF = 'scripts/wait-for-indexes.mjs';
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const WORKFLOW = '.github/workflows/ci.yml';
@@ -65,14 +67,18 @@ const PROJECT = 'home-accounter';
 const DEFAULT_BASE_URL = 'https://firestore.googleapis.com';
 const INDEXES_PATH = `/v1/projects/${PROJECT}/databases/(default)/collectionGroups/-/indexes`;
 const CONSOLE_URL = `https://console.firebase.google.com/project/${PROJECT}/firestore/indexes`;
-// Both scopes: datastore is what the Firestore Admin API checks, and
-// cloud-platform is what the CLI's own credential path requests.
+/**
+ * Both scopes: datastore is what the Firestore Admin API checks, and
+ * cloud-platform is what the CLI's own credential path requests.
+ */
 const SCOPES = 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/cloud-platform';
 const JWT_BEARER_GRANT = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_INTERVAL_MS = 15 * 1000;
-// A server that keeps handing back a nextPageToken (a loop, not real
-// pagination) must not be allowed to page forever inside one poll attempt.
+/**
+ * A server that keeps handing back a nextPageToken (a loop, not real
+ * pagination) must not be allowed to page forever inside one poll attempt.
+ */
 const MAX_INDEX_PAGES = 50;
 
 // ---------------------------------------------------------------------------

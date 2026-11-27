@@ -88,8 +88,10 @@ type Stamp = () => unknown;
 
 type Overrides = Record<string, unknown>;
 
-// One well-formed document of each kind a household shares, as its owner
-// writes it.
+/**
+ * One well-formed document of each kind a household shares, as its owner
+ * writes it.
+ */
 const transactionFixture = (userId: string, now: Stamp, overrides: Overrides = {}) => ({
   userId,
   type: 'expense',

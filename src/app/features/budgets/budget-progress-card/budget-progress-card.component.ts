@@ -38,7 +38,7 @@ export class BudgetProgressCardComponent {
   private translationService = inject(TranslationService);
   private currencyService = inject(CurrencyService);
 
-  // Modern Angular 21: signal-based inputs/outputs
+  /** Modern Angular 21: signal-based inputs/outputs */
   budget = input.required<Budget>();
   category = input<Category | undefined>();
 
@@ -47,9 +47,11 @@ export class BudgetProgressCardComponent {
   edit = output<void>();
   delete = output<void>();
 
-  // True utilization — deliberately uncapped so overspend reads honestly
-  // ("117%" next to "$50.49 over"), with a capped companion for the
-  // progress bar's [value] binding.
+  /**
+   * True utilization — deliberately uncapped so overspend reads honestly
+   * ("117%" next to "$50.49 over"), with a capped companion for the
+   * progress bar's [value] binding.
+   */
   percentage = computed(() => {
     const budget = this.budget();
     if (!budget || budget.amount === 0) return 0;
@@ -72,10 +74,12 @@ export class BudgetProgressCardComponent {
     getBudgetAlertSeverity(this.percentage(), this.budget().alertThreshold)
   );
 
-  // Bar, percentage text and status chip all derive from the one severity
-  // above so the card can never send mixed signals for a single state. The
-  // bar's tone is a class the stylesheet colours, and none under the
-  // threshold.
+  /**
+   * Bar, percentage text and status chip all derive from the one severity
+   * above so the card can never send mixed signals for a single state. The
+   * bar's tone is a class the stylesheet colours, and none under the
+   * threshold.
+   */
   barTone = computed((): 'near' | 'over' | null => {
     switch (this.alertSeverity()) {
       case 'exceeded':
@@ -88,8 +92,10 @@ export class BudgetProgressCardComponent {
     }
   });
 
-  // Critical shares the warning colour, as the bar does: the theme has no
-  // orange text token, and the alert's own words name the severity.
+  /**
+   * Critical shares the warning colour, as the bar does: the theme has no
+   * orange text token, and the alert's own words name the severity.
+   */
   statusClass = computed(() => {
     switch (this.alertSeverity()) {
       case 'exceeded':
@@ -130,8 +136,10 @@ export class BudgetProgressCardComponent {
     }
   }
 
-  // Delegates to the app-wide formatter so budget cards can never drift
-  // from the canonical decimal rules ($93.10, never $93.1).
+  /**
+   * Delegates to the app-wide formatter so budget cards can never drift
+   * from the canonical decimal rules ($93.10, never $93.1).
+   */
   formatCurrency(amount: number): string {
     return this.currencyService.formatCurrency(amount, this.budget().currency);
   }

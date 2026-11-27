@@ -104,11 +104,13 @@ await ctx.addInitScript((rec) => {
 
 const page = await ctx.newPage();
 
-// Heights to test, tallest first. 844 is an ordinary portrait phone and is
-// here as the regression guard — a dialog that stops fitting there is a
-// worse bug than the one being fixed. 500 is portrait with iOS toolbars
-// showing; 390 and 330 are landscape on an iPhone-class device, where the
-// visible height collapses and the chrome+content arithmetic bites hardest.
+/**
+ * Heights to test, tallest first. 844 is an ordinary portrait phone and is
+ * here as the regression guard — a dialog that stops fitting there is a
+ * worse bug than the one being fixed. 500 is portrait with iOS toolbars
+ * showing; 390 and 330 are landscape on an iPhone-class device, where the
+ * visible height collapses and the chrome+content arithmetic bites hardest.
+ */
 const HEIGHTS = [844, 500, 390, 330];
 
 /** Measure the open dialog: is its last actions row inside the viewport? */

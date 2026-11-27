@@ -137,7 +137,7 @@ export class TransactionService {
   /** The sharing code once loaded, so a later write does not wait on the import. */
   private sharing: LedgerShareService | null = null;
 
-  // Helper to update budgets after transaction changes
+  /** Helper to update budgets after transaction changes */
   private async updateAffectedBudgets(categoryId: string): Promise<void> {
     // Lazy import to avoid circular dependency
     const { BudgetService } = await import('./budget.service');
@@ -228,13 +228,15 @@ export class TransactionService {
     }
   }
 
-  // Signals
+  /** Signals */
   transactions = signal<Transaction[]>([]);
   isLoading = signal<boolean>(false);
 
-  // Last successful write, for consumers that read via one-shot windowed
-  // queries instead of a live subscription (the transactions page). The seq
-  // makes back-to-back writes to the same document distinct signal values.
+  /**
+   * Last successful write, for consumers that read via one-shot windowed
+   * queries instead of a live subscription (the transactions page). The seq
+   * makes back-to-back writes to the same document distinct signal values.
+   */
   lastMutation = signal<TransactionMutation | null>(null);
   private mutationSeq = 0;
 
@@ -262,9 +264,11 @@ export class TransactionService {
     });
   }
 
-  // Computed signals. Totals go through amountInBase so rows whose stored
-  // snapshot is stale (base currency changed) or corrupt (written against
-  // unloaded rates) are converted live instead of summed as raw amounts.
+  /**
+   * Computed signals. Totals go through amountInBase so rows whose stored
+   * snapshot is stale (base currency changed) or corrupt (written against
+   * unloaded rates) are converted live instead of summed as raw amounts.
+   */
   totalIncome = computed(() => {
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
     return this.transactions()
@@ -287,21 +291,25 @@ export class TransactionService {
     return `users/${userId}/transactions`;
   }
 
-  // The goals collection, addressed directly rather than through
-  // GoalService: the linked counter must commit in the same Firestore
-  // transaction as the row write, GoalService reaches into transactions
-  // for its delete sweep, and injecting each service into the other would
-  // close a cycle for the sake of a template literal.
+  /**
+   * The goals collection, addressed directly rather than through
+   * GoalService: the linked counter must commit in the same Firestore
+   * transaction as the row write, GoalService reaches into transactions
+   * for its delete sweep, and injecting each service into the other would
+   * close a cycle for the sake of a template literal.
+   */
   private get userGoalsPath(): string {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');
     return `users/${userId}/goals`;
   }
 
-  // Get transactions with optional filters. A pure query: it never writes the
-  // shared `transactions` signal, so importers and detectors can run narrow
-  // windows without moving what the dashboard displays. Publishing is owned by
-  // getByDateRange alone.
+  /**
+   * Get transactions with optional filters. A pure query: it never writes the
+   * shared `transactions` signal, so importers and detectors can run narrow
+   * windows without moving what the dashboard displays. Publishing is owned by
+   * getByDateRange alone.
+   */
   getTransactions(filters?: TransactionFilters): Observable<Transaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -341,7 +349,7 @@ export class TransactionService {
     return applyClientTransactionFilters(transactions, filters);
   }
 
-  // Shared by the live and one-shot variants so the two queries cannot drift.
+  /** Shared by the live and one-shot variants so the two queries cannot drift. */
   private transactionsOptions(filters?: TransactionFilters): QueryOptions {
     const options: QueryOptions = {
       orderBy: [{ field: 'date', direction: 'desc' }]
@@ -355,7 +363,7 @@ export class TransactionService {
     return options;
   }
 
-  // Get a single transaction by ID
+  /** Get a single transaction by ID */
   getTransactionById(id: string): Observable<Transaction | null> {
     return this.firestoreService.subscribeToDocument<Transaction>(
       `${this.userTransactionsPath}/${id}`
@@ -1068,7 +1076,7 @@ export class TransactionService {
     this.followAll(ledger, changes);
   }
 
-  // Update an existing transaction
+  /** Update an existing transaction */
   async updateTransaction(
     id: string,
     data: Partial<CreateTransactionDTO>,
@@ -1529,7 +1537,7 @@ export class TransactionService {
     if (removed > 0) this.receiptQuota.noteImagesRemoved(removed);
   }
 
-  // Delete a transaction
+  /** Delete a transaction */
   async deleteTransaction(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -1775,10 +1783,12 @@ export class TransactionService {
     return purged;
   }
 
-  // Get transactions by date range. The ONE path that publishes the shared
-  // `transactions` signal the dashboard and reports render from — every other
-  // reader in this service is non-mutating by contract, so a query run for
-  // duplicate detection or AI import cannot repaint the visible window.
+  /**
+   * Get transactions by date range. The ONE path that publishes the shared
+   * `transactions` signal the dashboard and reports render from — every other
+   * reader in this service is non-mutating by contract, so a query run for
+   * duplicate detection or AI import cannot repaint the visible window.
+   */
   getByDateRange(start: Date, end: Date): Observable<Transaction[]> {
     return this.getTransactions({
       startDate: start,
@@ -1788,8 +1798,10 @@ export class TransactionService {
     );
   }
 
-  // Get period totals without updating the main transactions signal
-  // Used for comparing with previous periods
+  /**
+   * Get period totals without updating the main transactions signal
+   * Used for comparing with previous periods
+   */
   getPeriodTotals(start: Date, end: Date): Observable<{ income: number; expense: number }> {
     const userId = this.authService.userId();
     if (!userId) return of({ income: 0, expense: 0 });
@@ -1902,7 +1914,7 @@ export class TransactionService {
     return transactions.filter(t => t.type === 'expense');
   }
 
-  // Shared by the live and one-shot variants so the two queries cannot drift.
+  /** Shared by the live and one-shot variants so the two queries cannot drift. */
   private expensesInRangeOptions(start: Date, end: Date, categoryId?: string): QueryOptions {
     const options: QueryOptions = {
       orderBy: [{ field: 'date', direction: 'desc' }],
@@ -1996,7 +2008,7 @@ export class TransactionService {
     return oldest ? toDate(oldest.date) : null;
   }
 
-  // Shared by the live and one-shot variants so the three queries cannot drift.
+  /** Shared by the live and one-shot variants so the three queries cannot drift. */
   private transactionsInRangeOptions(start: Date, end: Date): QueryOptions {
     return {
       orderBy: [{ field: 'date', direction: 'desc' }],
@@ -2025,8 +2037,10 @@ export class TransactionService {
     );
   }
 
-  // Get every transaction with a stored receipt image, newest first.
-  // Backs the receipt image manager (quota housekeeping).
+  /**
+   * Get every transaction with a stored receipt image, newest first.
+   * Backs the receipt image manager (quota housekeeping).
+   */
   getTransactionsWithReceipts(): Observable<Transaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -2056,12 +2070,14 @@ export class TransactionService {
     return this.newestFirst(transactions);
   }
 
-  // Shared by the live and one-shot variants so the two queries cannot drift.
-  // Filters on receiptUrl, which stays a string even once a transaction can
-  // hold several images — it points at the first one. An inequality against
-  // a field that can hold an array would match every document, since
-  // Firestore orders arrays after strings. Ordering on the inequality field
-  // is implicit, so sort by date client-side instead.
+  /**
+   * Shared by the live and one-shot variants so the two queries cannot drift.
+   * Filters on receiptUrl, which stays a string even once a transaction can
+   * hold several images — it points at the first one. An inequality against
+   * a field that can hold an array would match every document, since
+   * Firestore orders arrays after strings. Ordering on the inequality field
+   * is implicit, so sort by date client-side instead.
+   */
   private receiptsOptions(): QueryOptions {
     return { where: [{ field: 'receiptUrl', op: '>', value: '' }] };
   }
@@ -2070,7 +2086,7 @@ export class TransactionService {
     return [...transactions].sort((a, b) => b.date.toMillis() - a.date.toMillis());
   }
 
-  // Get recent transactions
+  /** Get recent transactions */
   getRecentTransactions(count = 10): Observable<Transaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -2084,7 +2100,7 @@ export class TransactionService {
     );
   }
 
-  // Get transaction dates for a month (for calendar highlighting)
+  /** Get transaction dates for a month (for calendar highlighting) */
   getTransactionDatesForMonth(year: number, month: number): Observable<Map<string, 'income' | 'expense' | 'both'>> {
     const { start: startDate, end: endDate } = monthWindow({ year, month });
 

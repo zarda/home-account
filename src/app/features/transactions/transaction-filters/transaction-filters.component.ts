@@ -78,8 +78,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   searchHistory = inject(SearchHistoryService);
   private analytics = inject(AnalyticsService);
 
-  // Where focus goes once Clear all, a suggestion or the save-search box
-  // takes the control holding it off the page (focusWhenRendered).
+  /**
+   * Where focus goes once Clear all, a suggestion or the save-search box
+   * takes the control holding it off the page (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: this.elementRef.nativeElement,
     injector: inject(Injector),
@@ -151,36 +153,44 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     return countryOptions(this.localeFormat.locale, this.filters.country);
   }
 
-  // Store transaction dates for calendar highlighting - keyed by "year-month"
+  /** Store transaction dates for calendar highlighting - keyed by "year-month" */
   private transactionDatesCache = new Map<string, Map<string, 'income' | 'expense' | 'both'>>();
   private loadingMonths = new Set<string>();
   private datesSubs: Subscription[] = [];
 
   private initialFilterApplied = false;
 
-  // The two typed controls — search and the amount bounds — are debounced so a
-  // filter pass (and window refetch) runs once typing pauses, not per
-  // keystroke. Every control the user operates as a single decision (selects,
-  // date pickers, quick filters) still emits immediately.
+  /**
+   * The two typed controls — search and the amount bounds — are debounced so a
+   * filter pass (and window refetch) runs once typing pauses, not per
+   * keystroke. Every control the user operates as a single decision (selects,
+   * date pickers, quick filters) still emits immediately.
+   */
   private static readonly TYPING_DEBOUNCE_MS = 250;
   private searchInput$ = new Subject<void>();
   private searchSub?: Subscription;
   private searchHistorySub?: Subscription;
   private goalsSub?: Subscription;
-  // Last searchQuery included in any emission; a pending debounce tick whose
-  // value already went out (via Enter, blur, or another filter change) no-ops.
+  /**
+   * Last searchQuery included in any emission; a pending debounce tick whose
+   * value already went out (via Enter, blur, or another filter change) no-ops.
+   */
   private lastEmittedSearch = '';
 
-  // Typing 1500 into Min Amount used to run four window resets — four count
-  // aggregations and four page fetches — and scroll the list to the top under
-  // the cursor four times, filtering on 1, 15 and 150 along the way: three
-  // bounds nobody asked for.
+  /**
+   * Typing 1500 into Min Amount used to run four window resets — four count
+   * aggregations and four page fetches — and scroll the list to the top under
+   * the cursor four times, filtering on 1, 15 and 150 along the way: three
+   * bounds nobody asked for.
+   */
   private amountInput$ = new Subject<void>();
   private amountSub?: Subscription;
-  // Same contract as lastEmittedSearch, over the min/max pair.
+  /** Same contract as lastEmittedSearch, over the min/max pair. */
   private lastEmittedAmounts = '';
-  // Last query written to search history, so a repeated flush of the same
-  // text records it once.
+  /**
+   * Last query written to search history, so a repeated flush of the same
+   * text records it once.
+   */
   private lastRecordedQuery = '';
 
   searchFocused = signal(false);
@@ -255,8 +265,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.searchInput$.next();
   }
 
-  // Enter or leaving the search area commits the search immediately instead
-  // of waiting out the debounce, and remembers the settled query.
+  /**
+   * Enter or leaving the search area commits the search immediately instead
+   * of waiting out the debounce, and remembers the settled query.
+   */
   flushSearch(): void {
     this.commitSearch();
     this.recordSearch();
@@ -267,27 +279,33 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.flushSearch();
   }
 
-  // Saving hands focus to Save search, and a button presses itself on the
-  // keypress that follows Enter's keydown to whatever holds focus by then,
-  // so the Enter that saves is cancelled. One that ends a composition is the
-  // IME's and stays as it is. A held Enter's repeats never reach the box:
-  // focusWhenRendered drops them wherever the press that opened it handed
-  // focus.
+  /**
+   * Saving hands focus to Save search, and a button presses itself on the
+   * keypress that follows Enter's keydown to whatever holds focus by then,
+   * so the Enter that saves is cancelled. One that ends a composition is the
+   * IME's and stays as it is. A held Enter's repeats never reach the box:
+   * focusWhenRendered drops them wherever the press that opened it handed
+   * focus.
+   */
   onSaveLabelEnter(event: Event): void {
     if (isImeComposition(event)) return;
     event.preventDefault();
     this.confirmSaveSearch();
   }
 
-  // Escape closes the box onto Save search; one that ends a composition is
-  // the IME's.
+  /**
+   * Escape closes the box onto Save search; one that ends a composition is
+   * the IME's.
+   */
   onSaveLabelEscape(event: Event): void {
     if (isImeComposition(event)) return;
     this.closeSaveMode();
   }
 
-  // A keystroke in either amount box. Leaving the box commits straight away
-  // rather than waiting out the debounce, as the search area does on blur.
+  /**
+   * A keystroke in either amount box. Leaving the box commits straight away
+   * rather than waiting out the debounce, as the search area does on blur.
+   */
   onAmountInput(): void {
     this.amountInput$.next();
   }
@@ -306,9 +324,11 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.onFilterChange();
   }
 
-  // A cleared number input writes literal null through ngModel, so the key has
-  // to tell null from undefined from 0 — otherwise clearing a bound looks like
-  // no change and the window keeps the old one.
+  /**
+   * A cleared number input writes literal null through ngModel, so the key has
+   * to tell null from undefined from 0 — otherwise clearing a bound looks like
+   * no change and the window keeps the old one.
+   */
   private amountKey(): string {
     return `${this.filters.minAmount ?? ''}|${this.filters.maxAmount ?? ''}`;
   }
@@ -347,7 +367,7 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     );
   }
 
-  // The recents/saved dropdown renders under a focused, still-empty search box.
+  /** The recents/saved dropdown renders under a focused, still-empty search box. */
   showSearchPanel(): boolean {
     return (
       this.searchFocused() &&
@@ -361,9 +381,11 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.searchFocused.set(true);
   }
 
-  // Fired on the whole search wrapper: focus moving between the input and the
-  // suggestion buttons keeps the panel alive (Tab is how keyboard users reach
-  // it); leaving the area closes it and commits the query.
+  /**
+   * Fired on the whole search wrapper: focus moving between the input and the
+   * suggestion buttons keeps the panel alive (Tab is how keyboard users reach
+   * it); leaving the area closes it and commits the query.
+   */
   onSearchAreaFocusout(event: FocusEvent): void {
     const wrapper = event.currentTarget as HTMLElement;
     if (event.relatedTarget instanceof Node && wrapper.contains(event.relatedTarget)) {
@@ -399,8 +421,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     first.focus();
   }
 
-  // One tap on a remembered search: apply it immediately (no debounce wait)
-  // and refresh its recency instead of re-recording it.
+  /**
+   * One tap on a remembered search: apply it immediately (no debounce wait)
+   * and refresh its recency instead of re-recording it.
+   */
   applySearch(item: SavedSearch): void {
     this.filters.searchQuery = item.query;
     this.lastRecordedQuery = item.query;
@@ -417,10 +441,12 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     void this.searchHistory.deleteSearch(item.id);
   }
 
-  // Save search opens a box whose one job is the name, so focus goes into it,
-  // with the query it offers as the name selected. A second press closes it
-  // as Cancel does: a tap focuses nothing in WebKit, so focus is still in the
-  // box that press takes away.
+  /**
+   * Save search opens a box whose one job is the name, so focus goes into it,
+   * with the query it offers as the name selected. A second press closes it
+   * as Cancel does: a tap focuses nothing in WebKit, so focus is still in the
+   * box that press takes away.
+   */
   toggleSaveMode(): void {
     if (this.saveMode()) {
       this.closeSaveMode();
@@ -498,17 +524,17 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.loadTransactionDatesForMonth(nextYear, nextMonth);
   }
 
-  // Called when user navigates to a different month in the calendar
+  /** Called when user navigates to a different month in the calendar */
   onCalendarMonthChange(date: Date): void {
     this.preloadMonthsAround(date.getFullYear(), date.getMonth());
   }
 
-  // Called when user selects a different year
+  /** Called when user selects a different year */
   onCalendarYearChange(date: Date): void {
     this.preloadMonthsAround(date.getFullYear(), date.getMonth());
   }
 
-  // Load transaction dates for a specific month (with caching)
+  /** Load transaction dates for a specific month (with caching) */
   private loadTransactionDatesForMonth(year: number, month: number): void {
     const monthKey = `${year}-${month}`;
 
@@ -526,7 +552,7 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.datesSubs.push(sub);
   }
 
-  // Date class function for highlighting dates with transactions
+  /** Date class function for highlighting dates with transactions */
   dateClass = (date: Date): string => {
     const year = date.getFullYear();
     const month = date.getMonth();

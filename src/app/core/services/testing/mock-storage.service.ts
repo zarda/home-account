@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-// Simple spy implementation that works without jasmine in production builds
+/** Simple spy implementation that works without jasmine in production builds */
 interface SpyCall {
   args: unknown[];
 }
@@ -26,7 +26,7 @@ class SimpleSpy {
  */
 @Injectable()
 export class MockStorageService {
-  // Configurable behaviour
+  /** Configurable behaviour */
   uploadResult = 'https://storage.example.com/users/test-user-123/receipts/mock.jpg';
   uploadError: Error | null = null;
   /** When set, uploads at this slot (and beyond) reject — for batch rollback tests. */

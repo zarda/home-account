@@ -36,8 +36,10 @@ import {
   provideNoMotion,
 } from '../../../core/services/testing';
 
-// The card as the dashboard renders it: what carries `card-actions` is the
-// card's own menu.
+/**
+ * The card as the dashboard renders it: what carries `card-actions` is the
+ * card's own menu.
+ */
 @Component({
   standalone: true,
   imports: [BudgetProgressComponent],

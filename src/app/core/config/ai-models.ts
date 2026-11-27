@@ -32,8 +32,10 @@ export interface AIModelOption {
   acceptsSampling?: boolean;
 }
 
-// Every Gemini and Gemma model takes generationConfig.temperature, so all of
-// these carry the flag.
+/**
+ * Every Gemini and Gemma model takes generationConfig.temperature, so all of
+ * these carry the flag.
+ */
 export const TEXT_MODELS: AIModelOption[] = [
   { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (Recommended)', acceptsSampling: true },
   { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash', acceptsSampling: true },
@@ -52,14 +54,16 @@ export const VISION_MODELS: AIModelOption[] = [
 export const DEFAULT_TEXT_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_VISION_MODEL = 'gemini-3.5-flash-lite';
 
-// OpenAI models (multimodal — one model serves text and vision)
-// The app sends OpenAI no `temperature`, whatever `acceptsSampling` says: the
-// OpenAI transport never reads the flag. The vendor documents one only at
-// reasoning effort `none` on GPT-5.4, so no id is flagged, and sending one
-// takes a probe showing an id accepts it and the transport changing to spread
-// it (openai.service.ts), not a flag alone.
-// gpt-5.4-nano is deprecated (shutdown 2027-04-01, replacement gpt-6-luna) and
-// kept selectable. ADR 0177.
+/**
+ * OpenAI models (multimodal — one model serves text and vision)
+ * The app sends OpenAI no `temperature`, whatever `acceptsSampling` says: the
+ * OpenAI transport never reads the flag. The vendor documents one only at
+ * reasoning effort `none` on GPT-5.4, so no id is flagged, and sending one
+ * takes a probe showing an id accepts it and the transport changing to spread
+ * it (openai.service.ts), not a flag alone.
+ * gpt-5.4-nano is deprecated (shutdown 2027-04-01, replacement gpt-6-luna) and
+ * kept selectable. ADR 0177.
+ */
 export const OPENAI_MODELS: AIModelOption[] = [
   { id: 'gpt-5.4-mini', name: 'GPT-5.4 Mini (Recommended)' },
   { id: 'gpt-5.4', name: 'GPT-5.4' },
@@ -68,12 +72,14 @@ export const OPENAI_MODELS: AIModelOption[] = [
 ];
 export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 
-// Anthropic Claude models (multimodal)
-// The SDK types `temperature` @deprecated: models released after Claude Opus 4.6
-// do not support setting it, 1.0 is accepted for backwards compatibility, and any
-// other value is rejected with a 400. A model is flagged `acceptsSampling` only
-// once the vendor's page or a probe shows it takes one, and a newly added id
-// stays unflagged until then.
+/**
+ * Anthropic Claude models (multimodal)
+ * The SDK types `temperature` `@deprecated`: models released after Claude Opus 4.6
+ * do not support setting it, 1.0 is accepted for backwards compatibility, and any
+ * other value is rejected with a 400. A model is flagged `acceptsSampling` only
+ * once the vendor's page or a probe shows it takes one, and a newly added id
+ * stays unflagged until then.
+ */
 export const CLAUDE_MODELS: AIModelOption[] = [
   { id: 'claude-sonnet-5', name: 'Claude Sonnet 5 (Recommended)' },
   { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },

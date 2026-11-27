@@ -130,8 +130,10 @@ export class InsightsService {
   private failed = signal<boolean>(false);
   private windowState = signal<InsightWindow | null>(null);
   private windowTransactions = signal<Transaction[]>([]);
-  // The window stream never completes, so each load() must supersede the
-  // previous listener; takeUntilDestroyed alone only covers leaving the tab.
+  /**
+   * The window stream never completes, so each load() must supersede the
+   * previous listener; takeUntilDestroyed alone only covers leaving the tab.
+   */
   private loadSub?: Subscription;
 
   readonly isLoading = this.loading.asReadonly();
