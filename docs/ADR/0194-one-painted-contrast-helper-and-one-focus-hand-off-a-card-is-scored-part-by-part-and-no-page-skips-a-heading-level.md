@@ -1,6 +1,10 @@
 # 194. One painted-contrast helper and one focus hand-off, a card is scored part by part, and no page skips a heading level
 
-**Status:** Accepted, implemented · **Date:** 2026-11-19 · **Issues:** #544
+**Status:** Accepted, implemented; amended by
+[0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)
+and
+[0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)
+· **Date:** 2026-11-19 · **Issues:** #544
 
 Reference documentation lives in [../testing.md](../testing.md),
 [../accessibility.md](../accessibility.md),
@@ -331,6 +335,14 @@ The title keeps the look the app drew before it was a heading. The fix was
 a heading, not a restyle, and the twin comparison holds that the look did
 not move in either order.
 
+*Amended by
+[0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md#the-sign-in-title-is-set-like-every-pages-title):
+the card's own rule sets the title like every page's title, 24px / 700 / a
+32px line with 16px above it in either sheet order, where the app drew
+22px / 400 / 28px with none; the case named above gave way to its spec's
+*keeps its title's look, in both themes* and *draws its title in the app's
+sheet order as in Karma's, in both themes*.*
+
 ### A sweep reads the same wherever the page was left
 
 - **The plan dialogs' sweep runs from the page's top.** `auditPlanDialog`
@@ -403,7 +415,9 @@ not move in either order.
   reporter's foot, about 3,000px down by the end of a run.
 - **Restyling the sign-in title to its utilities.** It would change the look
   the app drew before the title was a heading, in a change that only made it
-  one.
+  one. *Amended by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the title is restyled, by the card's own rule, not its utilities.*
 
 ## Consequences
 
