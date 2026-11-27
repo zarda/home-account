@@ -19,6 +19,8 @@ enum ShareIntakeStore {
     }
 
     /// Every readable waiting file, WITHOUT deleting anything delivered.
+    /// A sidecar that cannot be parsed, or whose payload is gone, can never be
+    /// delivered, so it is swept rather than skipped and walked again on every call.
     static func collectPendingShares(in folder: URL) -> [[String: String]] {
         var files: [[String: String]] = []
 

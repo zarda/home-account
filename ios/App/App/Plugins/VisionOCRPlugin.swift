@@ -53,7 +53,9 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Shared so the languages isAvailable reports are the ones recognizeText
-    /// will actually use.
+    /// will actually use. It asks for the newest revision this OS offers, since
+    /// each has read more scripts than the last and automatic language detection
+    /// does nothing before revision 3.
     @available(iOS 13.0, *)
     private static func configure(_ request: VNRecognizeTextRequest) {
         request.recognitionLevel = .accurate

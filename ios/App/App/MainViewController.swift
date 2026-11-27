@@ -14,6 +14,8 @@ import Capacitor
 /// directly again, the plugins registered here silently go missing and every call to them
 /// rejects with `Unimplemented`.
 class MainViewController: CAPBridgeViewController {
+    /// Capacitor calls this after the bridge is built but before the web view
+    /// loads, so the plugins registered here are in place before any JS can call them.
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
 

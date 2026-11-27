@@ -16,6 +16,9 @@ final class BiometricOutcomeTests: XCTestCase {
         XCTAssertEqual(BiometricOutcome.code(for: LAError(.appCancel)), "cancelled")
     }
 
+    /// The fallback button is blanked out, so `.userFallback` arrives only when
+    /// the sheet is dismissed some other way, never as a request for a passcode
+    /// the app does not want the system to collect.
     func testUserFallbackIsCancelled() {
         // The fallback button is blanked out, so this only arrives when the
         // sheet is dismissed some other way — never as a request for a

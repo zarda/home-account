@@ -26,6 +26,8 @@ public class BiometricAuthPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Report whether biometry can be evaluated right now, and which kind the
     /// device offers, so the settings screen can name it before enrolling.
+    /// `biometryType` is `.none` until `canEvaluatePolicy` (not `evaluatePolicy`)
+    /// has run against the same context, so it is read after that call.
     @objc func isAvailable(_ call: CAPPluginCall) {
         let context = LAContext()
         var error: NSError?

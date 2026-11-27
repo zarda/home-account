@@ -71,6 +71,9 @@ public class AppleIntelligencePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Structure OCR receipt text into transaction data with the on-device model.
+    ///
+    /// The instructions name no language: listing three only ever gave the model
+    /// a reason to read a fourth as one of them (#145).
     @objc func parseReceiptText(_ call: CAPPluginCall) {
         guard let text = call.getString("text"), !text.isEmpty else {
             call.reject("Missing text parameter")

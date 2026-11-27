@@ -105,6 +105,8 @@ final class ShareStashWriterTests: XCTestCase {
         XCTAssertEqual([UInt8](payload), bytes)
     }
 
+    /// The source URL dies with loadFileRepresentation's handler, so a copy can
+    /// find nothing, and then it must leave no half-written entry behind.
     func testRollsBackBothHalvesWhenTheCopyFails() throws {
         // The source URL dies with loadFileRepresentation's handler; a copy
         // that finds nothing must leave no half-written entry behind.
