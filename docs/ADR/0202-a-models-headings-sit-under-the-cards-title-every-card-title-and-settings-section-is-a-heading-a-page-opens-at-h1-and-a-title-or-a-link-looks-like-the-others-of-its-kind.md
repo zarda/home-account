@@ -218,9 +218,11 @@ level under the Reports page's own heading*, the narrative's case above, and
 *titles both cards as h2, one level under the page's own heading* in
 spending analysis and monthly comparison. Each moved sheet holds a look case
 that fails if its element rule is left behind, among them *keeps both cards'
-titles in the tab's own size and weight whatever tag carries them, in both
-themes* and *keeps its title's own size, weight and line height whatever tag
-carries it, in both themes*. On the emulators, the walkthrough reads
+titles in the tab's own size and weight on the h2 that carries them, in both
+themes* and *keeps its title's own size, weight and line height on the h2
+that carries it, in both themes*. These read the title on the `h2` the
+template renders, so a rule moved to the `h2` tag would pass them; the
+narrative's case below puts a twin of another tag in the title's place. On the emulators, the walkthrough reads
 `/reports`' first tab as its `h1` and two `h2` card titles, and the import
 history's own smoke spec holds *reads each stored record's file name as an
 h2 under the page's h1*.

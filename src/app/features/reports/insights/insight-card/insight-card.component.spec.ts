@@ -327,7 +327,7 @@ describe('InsightCardComponent, through its own template', () => {
     expect(headingOutline(el())).toEqual(['h2 insights.trendRisingTitle']);
   });
 
-  it("keeps its title's own size, weight and line height whatever tag carries it, in both themes", () => {
+  it("keeps its title's own size, weight and line height on the h2 that carries it, in both themes", () => {
     render(insight());
     const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
     const size = tokenValue('--text-base', 'font-size');

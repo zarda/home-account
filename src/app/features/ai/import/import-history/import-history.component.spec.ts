@@ -977,7 +977,7 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }
   });
 
-  it("keeps each record's name in its own look whatever tag carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
+  it("keeps each record's name in its own look on the h2 that carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
     const titles = cards().map(card => card.querySelector('.mat-mdc-card-title') as HTMLElement);
     expect(titles.length).withContext('a name on each of the three records').toBe(3);
     for (const theme of THEMES) {

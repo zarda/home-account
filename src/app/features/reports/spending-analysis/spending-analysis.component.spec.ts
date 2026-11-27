@@ -784,7 +784,7 @@ describe('SpendingAnalysisComponent', () => {
       }
     });
 
-    it("keeps both cards' titles in the tab's own size and weight whatever tag carries them, in both themes", () => {
+    it("keeps both cards' titles in the tab's own size and weight on the h2 that carries them, in both themes", () => {
       const titles = Array.from((renderFixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
       expect(titles.length).withContext('the chart and the categories titles').toBe(2);
       for (const theme of THEMES) {

@@ -803,7 +803,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       }
     });
 
-    it("keeps both cards' titles in the tab's own size and weight whatever tag carries them, in both themes", () => {
+    it("keeps both cards' titles in the tab's own size and weight on the h2 that carries them, in both themes", () => {
       render(mockTransactionSet);
       const titles = Array.from(el().querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
       expect(titles.length).withContext('the chart and the table titles').toBe(2);
