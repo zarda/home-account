@@ -255,6 +255,7 @@ button.mdc-button {
 .mat-mdc-menu-item,
 .mat-mdc-tab,
 .mat-mdc-slide-toggle,
+.mat-mdc-slider,
 .mat-mdc-checkbox,
 .mat-mdc-radio-button,
 .mat-button-toggle,
@@ -273,6 +274,7 @@ button.mdc-button {
 .high-contrast .mat-mdc-menu-item,
 .high-contrast .mat-mdc-tab,
 .high-contrast .mat-mdc-slide-toggle,
+.high-contrast .mat-mdc-slider,
 .high-contrast .mat-mdc-checkbox,
 .high-contrast .mat-mdc-radio-button,
 .high-contrast .mat-button-toggle,
@@ -326,7 +328,8 @@ button.mdc-button {
   border-radius: 50%;
 }
 
-.mdc-switch--selected .mat-focus-indicator::before {
+.mdc-switch--selected .mat-focus-indicator::before,
+.mdc-slider__thumb .mat-focus-indicator::before {
   box-shadow: inset 0 0 0 var(--mat-focus-indicator-border-width) var(--mat-sys-on-primary);
 }
 
