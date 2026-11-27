@@ -44,11 +44,26 @@ words whole inside the name: `dashboard.clearPeriod`, *Clear Oct 2026*, ja
 *2026年10月をクリア*, tc *清除 2026年10月*. It read *Close* before.
 
 The chip and its button leave with the period. A clear that held focus
-hands it, once the render that removes the chip has checked it, to the
-quick range the period returns to, *This Month*; a clear made while focus is
-elsewhere leaves focus there. `period-selector.component.spec.ts` pins the
-three names and both hand-offs
-([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+hands it, through the app's one `focusWhenRendered` once the render that
+removes the chip has run, to the quick range the period returns to, *This
+Month*, and the repeats of an Enter or Space held through the clear press
+nothing there until the key comes up; a clear made while focus is elsewhere
+leaves focus there
+([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md),
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+The clear is a 24px box, and Material's 48px touch span round it takes a
+tap 20px from its centre each way, in a phone page's 16px gutter. The span
+also reaches over the label's last 10px, where a tap clears the period; that
+is accepted, since the label stands 2px from the box and a span that
+stopped short of it would be 28px at most. A month or year picked from the
+calendar button's menu hands focus back to the calendar button as the
+picker closes, by Escape or by a pick, and each picker opens under the
+button, from its left edge. `period-selector.component.spec.ts` pins the
+three names, both hand-offs and the held key (*keeps a held Enter's repeats,
+as Chrome sends them, from This Month's toggle once the clear has handed it
+focus*), the tap (*the chip's clear, a 24px box, takes a tap 20px from its
+centre each way, in a phone page's 16px gutter*), the picker's hand-back
+and where it opens.
 
 ## What each card reads
 
@@ -86,31 +101,54 @@ the period query already loaded.
 
 The page keeps five live reads open: budgets, goals and the categories,
 subscribed once in `ngOnInit()`, and the recent rows and the upcoming
-window, opened by their constructor effects. Each takes one error callback,
-`readStopped(read)` in `dashboard.component.ts`:
+window, opened by their constructor effects. Every one of them ends the same
+way when it stops, through `listenerStopped(owner, read)` in
+`core/utils/firebase-error.utils.ts`:
 
 - **Quiet** on `aborted`, which is Firestore shutting down, and on a refusal
   (`isRefused`, `permission-denied`), which is what an open listener hears
   when the account signs out under it.
 - **One warning** for anything else, through `console.warn`, with the
-  error: `[Dashboard] The <read> read stopped; the page keeps what it last showed:`.
+  error: `[<owner>] The <read> read stopped; the page keeps what it last
+  showed:`.
 - **Nothing else is touched.** Every card keeps what it last showed, and no
   new copy is shown. `upcomingArrived` stays as it was, so a waiting
   [`?bill` link](#links-from-a-notification-bill-and-recap) is not answered
   "absent" from a window that never emitted, and one followed after the
   window had painted and then failed is asked of the window the card shows.
 
-Without a callback, RxJS rethrew the failure from a timer in the Angular
-zone, where AngularFire runs every listener callback, and it reached the
-global error handler: a console error per read and the Error snackbar. A
-failed read is closed by its failure. Budgets, goals and the categories are
-not opened again while the page is open. The recent rows open again only
-once `recentWanted` has closed and opened again. The upcoming window opens
-again once `upcomingWanted` has, or when a `?bill` link's server read lists
-a rule the shown window lacks
-([step 4](#links-from-a-notification-bill-and-recap)). The period, previous-period and baseline reads
-had error paths of their own already
+Where the stream is a service's that many pages hold, the service ends it:
+`CategoryService.loadCategories()`, `GoalService.getGoals()` and
+`RecurringService`'s rules, which the upcoming window pipes from, catch the
+stop straight after their listener, call `listenerStopped` (*Categories*,
+*Goals*, *Recurring*) and answer an empty stream, so the read ends for every
+page as a completion and the dashboard subscribes the three with no error
+path of its own. The budgets and the recent rows are the page's alone and
+pass `listenerStopped('Dashboard', …)` as their error callback
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+
+Without that, RxJS rethrew the failure from a timer in the Angular zone,
+where AngularFire runs every listener callback, and it reached the global
+error handler: a console error per read and the Error snackbar. A stopped
+read is closed. Budgets, goals and the categories are not opened again while
+the page is open. The recent rows open again only once `recentWanted` has
+closed and opened again. The upcoming window opens again once
+`upcomingWanted` has, or when a `?bill` link's server read lists a rule the
+shown window lacks ([step 4](#links-from-a-notification-bill-and-recap))
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+
+**The period reads keep what they showed once they have answered.** The
+previous period's read and the AI baseline's read each keep an `answered`
+flag: one that answered and then stops on `aborted` or a refusal
+(`keepsWhatItShowed`) keeps what it published, so the summary keeps its *vs
+previous period* figures and AI Insights the baseline it was grounded on.
+One that stops before its first answer clears them, since a period change
+opens a new read without clearing them and until it answers they belong to
+the period left, and any other failure clears them too. The period's own
+window read touches no figure when it fails and lowers the spinner whatever
+the code. The insight chips above the transactions list, Spending Patterns'
+window read and Monthly Comparison's prior-year read take the same rule
+([insights.md](insights.md#when-the-tabs-read-stops), ADR 0204).
 
 ## The Upcoming window's floor
 
@@ -465,12 +503,23 @@ Customize dashboard."* (`dashboard.cardHidden`).
 
 - After a move, focus stays on the moved card's trigger. The grid reorders
   its cards by moving their hosts, and a moved element loses focus, so the
-  menu focuses its trigger again once the move has rendered.
+  menu hands focus back to its trigger through the app's one
+  `focusWhenRendered` once the move has rendered.
 - After a hide, the menu has gone with its card, so the dashboard decides:
-  `focusAfterHide(card)` focuses the trigger of the next card with a menu in
+  `focusAfterHide(card)` hands focus, through `focusWhenRendered` with the
+  landings listed at the call, to the trigger of the next card with a menu in
   page order, the focus order at every width, even where that card is drawn
   in the other column. Past the last, it focuses **Customize dashboard**:
   the link under the grid, or the empty state's once no card is left.
+- Either way, the repeats of an Enter held through the hand-off press nothing
+  where focus lands until the key comes up, so a held key cannot reopen the
+  menu and press its first entry again; nor can it press the weekly recap a
+  `?recap` link focuses
+  ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+  `dashboard.component.spec.ts` holds each: *cancels a held Enter's repeats
+  on the moved card's trigger*, *… on the next card's trigger after a hide*,
+  *… on the customize link after hiding the last card* and *… on the recap
+  it focused*.
 
 **A failed save** falls back once and the service's snackbar says so. Both
 of the menu's announcements were made before the save settled, so the menu
@@ -520,18 +569,32 @@ Upcoming Bills' day headers are `h3`, and an empty state inside a card stays
 an `h3`, under its card's title. The smoke walkthrough runs axe's
 `heading-order` once per page, and fails a page whose headings skip a level
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
+The model's own headings sit under AI Insights' title: `formatMarkdown`
+holds them under the `h2` through `holdHeadingsUnder(html, 2)`, on both of
+its render paths, so the summary's sections read as `h3`s, each keeping the
+look of the level it was written at
+([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
 
-Budget Progress's title wears the other cards' title look, from its own
-stylesheet's `.mat-mdc-card-title` rule: `--text-lg`, weight 600, a line one
-and a half times its size, normal tracking, in `--text-primary`. It read
-16px / 400 in the app before, beside the others' 18px / 600. The rule names
-Material's class, not the element, so it holds whichever tag carries the
-title, and with the component's attribute it outranks Material's. AI
-Insights' title keeps a look of its own, an eyebrow beside its glyph:
-`--text-sm`, weight 600, upper case and spaced, in `--color-primary-text`.
-So the dashboard holds two card-title looks; whether that one follows the
-others is not decided
-([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), Known gaps).
+**The dashboard has one card-title look**: `--text-lg`, weight 600, a line
+one and a half times its size, normal tracking, no capitals, in
+`--text-primary`. Budget Progress's title wears it from its own stylesheet's
+`.mat-mdc-card-title` rule; it read 16px / 400 in the app before, beside the
+others' 18px / 600. The rule names Material's class, not the element, so it
+holds whichever tag carries the title, and with the component's attribute it
+outranks Material's. AI Insights' title, the summary's `.title`, gave up its
+eyebrow (`--text-sm`, upper case and spaced, in `--color-primary-text`) and
+takes the same look; so does the Insights tab's narrative, its
+`.mat-mdc-card-title`. Their glyphs keep their colours, and the
+`auto_awesome` glyph, the gradient and the 1px border still mark both cards
+as a model's (ADR 0202).
+
+**Every card is padded and rounded alike.** Budget Progress's sheet pads its
+header 16px 16px 12px (14px 14px 10px at 480px and under) and its content
+Material's 0 16px 16px (14px sides at 480px and under), and its `.card`
+class rounds the corner at `--radius-lg`, as the other cards' do, where
+`!rounded-xl` gave 12px. The rules are in the sheet, not utilities, since
+`material:check` fails a card part whose utility Material's card sheet
+overrides ([performance.md](performance.md#what-a-component-declares)).
 
 **The two View All links name their card.** Each shows *View All* and is
 named `dashboard.viewAllNamed` with the card's title: *View All Recent
@@ -546,6 +609,22 @@ already that tall for the card's menu
 Each card's spec holds both, in its cases *names View All by the card's
 title in* en, ja and tc, and *gives View All a 40px target, clear of the
 menu beside it, its focus outline inside the card*.
+
+**Manage looks like View All.** `src/theme/_card-link.scss` holds one mixin,
+`view-all-link`, which Budget Progress, Recent Transactions and Upcoming
+Bills include. Budget Progress's **Manage** is `a.view-all-link` with a
+`chevron_right`, no longer a Material text button: `--color-accent`, 14px at
+500, a 40px row as its target, since its words are a 21px line and the link
+was no taller, and an 18px chevron sized by `font-size: var(--text-lg)` in a
+box of `1em`, since a type utility would also bring a line height taller than
+the font size and drop the glyph low. Hovered, the link moves a quarter of
+the way toward the text colour (`color-mix`), darker in light and lighter in
+dark, so the hover reads stronger in either theme; `--color-accent-light`,
+the lighter step, is under 3:1 on the light card. `MatButtonModule` left
+Budget Progress with it (ADR 0202). Budget Progress's spec holds *gives
+Manage the look of the other cards' View All*, and the other two cards'
+*draws View All in the dashboard's page-link look: --text-sm at 500, a 40px
+row, a --text-lg chevron*.
 
 ## What a hidden card skips
 
@@ -601,18 +680,32 @@ the editor shows it hidden").
 the parent map the SDK creates and a nested write over a stored value that
 is not a map.
 
-A failing read has no emulator case: shutting Firestore down in the smoke
-would break the app every later case shares. `dashboard.component.spec.ts`'s
-describe *a live read that fails* holds each of the five reads with
+A failing read has an emulator case of its own:
+`dashboard-shutdown.smoke.spec.ts`, *keeps every card and says nothing to
+the global handler when its Firestore shuts down*, opens the real route on a
+client the case owns, with focus on a row of Recent Transactions, terminates
+the client and waits until a listener of its own hears `aborted`. Budget
+Progress, the chart's legend, the summary's deltas, Recent Transactions,
+Upcoming and the insights card read the same before and after, nothing is
+announced, focus stays where it was, and nothing reaches the
+`ErrorHandler`, `NgZone.onError` or `console.error` beyond the SDK's own
+transport lines. Its `afterEach` deletes the client, since a terminated
+client takes no further call and the emulators hold six connections per
+origin (ADR 0204). `dashboard.component.spec.ts`'s describe *a live read that
+fails* holds the page's own two reads, budgets and the recent rows, with
 `unavailable`, `aborted` and `permission-denied`, delivered inside the
 Angular zone as AngularFire delivers them: nothing reaches `NgZone.onError`,
 the `ErrorHandler` double or `console.error`, and the card's last value is
-still shown. Its bill cases hold a waiting `?bill` link unanswered after the
-upcoming read fails, and answered from the window shown after one that
-painted first. In the browser, journey 123 in [e2e.md](e2e.md) ends by
-deleting the app's IndexedDB under `/dashboard`; run on 2026-11-19, it
-printed no `[GlobalErrorHandler]` line and showed no error notice, and the
-cards kept what they showed.
+still shown; the services' specs hold their own quiet end. Its bill cases
+hold a waiting `?bill` link unanswered after the upcoming read ends before
+its first emission, and answered from the window shown after one that
+painted first, and its period cases hold the comparison and the baseline
+kept or cleared as [When a read fails](#when-a-read-fails) says. In the
+browser, journey 123 in [e2e.md](e2e.md) ends by deleting the app's
+IndexedDB under `/dashboard`; run on 2026-11-19, it printed no
+`[GlobalErrorHandler]` line and showed no error notice, and the cards kept
+what they showed. Journey 130 drove the same shutdown on 2026-11-25, after
+the period reads learnt to keep what they showed.
 
 ## Known gaps
 
@@ -653,27 +746,29 @@ cards kept what they showed.
   covers everything behind the floor, so the card cannot say which rule
   stalled — and the walk producing it re-runs on every emission of the
   schedule listener, not only when the window itself moves.
-- **Other readers of the same streams still reach the global handler.**
-  Eleven readers of `loadCategories()` and two of `getGoals()` on other pages
-  and dialogs subscribe with no error path, so a failing listener there
-  still shows the Error snackbar. An error path on each, or one in the
-  services' streams, would close it; ADR 0196 lists them.
 - **A failed read says nothing on the page.** The cards keep what they last
   showed with nothing to say it may be stale, by decision; only an
-  unexpected code leaves a `[Dashboard]` line in the console.
-- **A key held through some of the page's hand-offs is passed on.** The card
-  menu's own hand-offs, `focusAfterHide` and the period chip's clear focus
-  from a render hook of their own rather than through `focusWhenRendered`, so
-  a held key's repeats press what focus lands on; on the card menu a held
-  Enter can reopen the menu and press its first entry again, read from the
-  code and not driven (ADR 0194).
-- **The "go to page" links keep two looks.** Budget Progress's **Manage** is
-  a Material text button in `--mat-sys-primary` with a 16px `arrow_forward`;
-  **View All** is a plain link in `--color-accent` with an 18px
-  `chevron_right`. Budget Progress also keeps its own padding, 12px above its
-  header, where the other cards have 16px (ADR 0194).
-- **The period chip's clear has a 24 × 24 box.** It is a `mat-icon-button`,
-  and nothing in `period-selector.component.scss` holds in Material's 48px
-  touch span, which the theme's density 0 keeps round the box; no spec
-  measures where that span reaches, so whether the target meets the 40px
-  floor the app's other targets keep is unread (ADR 0196).
+  unexpected code leaves a `[Dashboard]` (or `[Categories]`, `[Goals]`,
+  `[Recurring]`) line in the console.
+- **A period changed after Firestore has shut down spins for good.** The new
+  period's read opens a listener on the shut client, which neither answers
+  nor fails, so the page shows its loading state until a reload; journey
+  130 met the same on Spending Patterns' *Try again*. Drafted for filing as
+  the audit's
+  [F31](ui-audit/ledger-2026-11.md#f31-after-firestore-shuts-down-a-new-load-on-spending-patterns-spins-for-good)
+  (ADR 0204).
+- **No case drives a refusal under an open page.** The emulator case shuts
+  Firestore down; a sign-out under the page, and every code other than
+  `aborted`, are held over fakes in the unit specs (ADR 0204).
+- **The calendar button names no chosen period.** It is named *Select Month*
+  (`dashboard.selectMonth`), the words of its menu's first entry, with a
+  period chosen or not, and the chip beside it is no live region, so a
+  reader focus lands on after a pick hears nothing of the period. Naming what
+  it opens needs a key in each catalog and the owner's words; drafted for
+  filing as the audit's
+  [F36](ui-audit/ledger-2026-11.md#f36-the-period-selectors-calendar-button-names-no-chosen-period)
+  (ADR 0201).
+- **Under high contrast the cards come in two looks.** The totals are
+  bordered white cards and the content cards borderless Material cards
+  whose fill reads 1.02:1 on the page; drafted for filing as the audit's
+  [F9](ui-audit/ledger-2026-11.md#f9-high-contrast-leaves-materials-own-lines-and-surfaces-as-they-were-and-the-dashboards-cards-come-in-two-looks).

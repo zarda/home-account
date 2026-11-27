@@ -41,6 +41,12 @@ on a switch of language, with no second click on the header. An account in
 Traditional Chinese sees Han text before Latin, by stroke; one in Japanese
 sees it after, by reading. Comparisons of ids and keys stay bare, since no
 reader sees their order ([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+On the emulators, `transaction-sort.smoke.spec.ts` "orders descriptions
+through the Description header in the account's language, and re-orders on a
+switch": at 1440 px it clicks the header and reads *apple*, *家賃*, *東京* in
+en, then switches to tc and reads *東京*, *家賃*, *apple* with no second click
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+No gate fails a bare `localeCompare`.
 
 ### Dates take a named style, never a pattern
 
@@ -274,14 +280,35 @@ redraw. It does not close and reopen it: `open()` is ignored for the length
 of the exit animation, and the month the reader had moved to would be lost.
 Every component that declares a `<mat-datepicker>` imports the directive,
 and `npm run material:check` fails one that does not, since a missing import
-fails in silence ([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)). What still lags:
+fails in silence ([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+The same rule fails any range picker, a `<mat-date-range-picker>` in a
+template or a `MatDateRangePicker` created in code, whatever its component
+imports: its calendar copies more words once, as it opens, than the
+directive writes, and the directive cannot be handed to it, since it injects
+`MatDatepicker`. It fails a `MatDatepicker` created in code, through
+`createComponent(` or `new ComponentPortal(`, unless the call names the
+directive in its `directives`. Today ten components declare a calendar, none
+is created in code and none is a range picker
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+The rule cannot see a calendar created under another name: through an
+alias, a variable that holds the class, or a helper that wraps the call.
 
-- an open calendar's comparison label keeps the language it opened in,
-  because Material reads it once; the app declares no range picker, so
-  nothing reads it;
-- a field that holds unreadable text through a switch is cleared and keeps
-  its parse error until the next keystroke (a blur only reformats it), and
-  the recurring dialog's **Save** stays disabled until then;
+**A stale parse error goes with the switch.** The directive also listens to
+the adapter's `localeChanges`, which carries a change of date format as well
+as of language, and on each calls its input's `_validatorOnChange()`, the
+callback forms registers to revalidate the control. It calls it at once and
+again in a microtask, for an input declared after its calendar, which hears
+the change later. So a field that held unreadable text through a switch,
+cleared by the adapter, says no stale reason in the new language, and the
+recurring dialog's **Save** follows at once. The directive's spec pins both
+halves: "revalidates its input after a change of language: unreadable text
+holds no parse error" and "finds the revalidation where Material keeps it",
+which fails, with what to do, if Material moves the member.
+
+What still lags: an open range picker's comparison label and its two date
+descriptions would keep the language they opened in, because Material reads
+them once; the gate fails any range picker until the directive is widened
+for it.
 
 A spec provides the app's adapter through `provideAppDatepickerForTests`,
 never by hand ([testing.md](testing.md#shared-stubs)).
@@ -295,9 +322,9 @@ Two formatters are machine-facing and must not follow the UI language:
 - **`formatReceiptItemLines`** (`receipt-consolidation.ts`) builds text that
   is **persisted** onto a transaction note. Its format must not depend on
   whichever language happened to be active when the receipt was imported.
-  Its `toLocaleString('en', …)` is pinned on purpose, and the line carries a
-  comment pointing here. It is the one `toLocaleString(` left outside this
-  service.
+  Its `toLocaleString('en', …)` is pinned on purpose, and the function's
+  JSDoc says why and points here. It is the one `toLocaleString(` left
+  outside this service.
 
 The distinction to apply: formatting that is *rendered* follows the reader;
 formatting that is *stored or matched against* does not.
@@ -308,6 +335,7 @@ Reach for `LocaleFormatService`, or the two pipes in a template. If you find
 yourself writing `toLocaleDateString()`, `toLocaleTimeString()`,
 `toLocaleString()` or a `new Intl.…` in feature code, the question is which
 of the two kinds above it is. Rendered values belong here. Stored or matched
-values belong pinned, with a comment saying so — the three sites that called
+values belong pinned, with JSDoc saying so, since the code carries no
+comment ([code-comments.md](code-comments.md)) — the three sites that called
 `toLocale*` with no argument at all were following the *browser's* locale,
 which is neither.

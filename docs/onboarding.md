@@ -21,6 +21,27 @@ for the replay.
 
 The footer carries a `1/3` indicator, **Back** from pane 2 on, **Skip** until
 the last pane, and **Next** / **Done**. The header carries the usual close-X.
+The panes differ in height, so the content keeps a floor
+(`min-block-size: 180px`) and the footer does not jump as the reader steps
+through them.
+
+The outline is the dialog's title, `onboarding.title`, an `h2` through the
+shared dialog header, and each pane's title an `h3` under it
+(`onboarding.welcomeTitle`, `onboarding.waysTitle`, `onboarding.startTitle`),
+one pane at a time
+([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
+
+**Focus moves on when its button gives way.** On the last pane **Next**
+gives way to **Done**, and on the first **Back** is not offered, so pressing
+Next into the last pane or Back into the first used to take focus with the
+button and leave it on the page, with Done three Tabs on. `next()` and
+`back()` now hand focus to **Done**, or to **Next**, through
+`focusWhenRendered` with `onlyIfDropped`: where the button stays, it keeps
+focus, and focus the reader put elsewhere is left there (the audit's row
+A37 in
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md);
+the helper is
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)'s).
 
 The indicator is a `role="status"` region, which does two jobs at once. It is a
 polite live region, so advancing a pane — which otherwise swaps the content
@@ -202,7 +223,11 @@ first. The About card still opens the dialog there, because it never asks.
   It also asserts that each close reason persists the flag and that the two
   results reach `QuickAddService` after the close.
 - `onboarding-dialog.component.spec.ts` — the pane sequence, the Back/Skip/Done
-  visibility rules, the step indicator, and the two result values.
+  visibility rules, the step indicator, and the two result values; the
+  outline, "heads the welcome h2 and each pane h3"; and the two hand-offs,
+  "keeps focus on Next to the middle step, then hands it to Done as Next
+  gives way to it on the last" and "keeps focus on Back to the middle step,
+  then hands it to Next as Back gives way on the first".
 - `main-layout.component.spec.ts` — that the shell watches `shouldShow` and
   calls `show()`.
 - `about.component.spec.ts` — that the replay card renders with its translated

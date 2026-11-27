@@ -70,6 +70,11 @@ The taxonomy is JSON. Each event declares its parameters, and each parameter
 declares the complete list of values it may take. `AnalyticsService` drops any
 event carrying an unknown parameter or an unlisted value.
 
+*Superseded by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)
+as to the format: the taxonomy is a typed object; the allowlist and its drop
+stand.*
+
 This is the privacy boundary. Types vanish at runtime and call sites build
 payloads from signals and conditionals, so the compiler is not the guarantee —
 the runtime allowlist is. A parameter whose values cannot be listed in advance
@@ -88,6 +93,13 @@ The taxonomy is JSON rather than TypeScript so the compiler, the runtime
 validator and the CI registry check can all read the same source. A `.ts`
 source would have forced the Node script to regex-parse TypeScript, which
 breaks on a formatting change; JSON.parse does not.
+
+*Superseded by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+the taxonomy is a typed `as const` object in
+`src/app/core/config/analytics-events.ts`. The registry check loads it with
+TypeScript's own `transpileModule`, not a regex, and refuses an import in it;
+the compiler, the runtime check and the script still read one source.*
 
 ### Tag intent, not chokepoints
 

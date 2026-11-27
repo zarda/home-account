@@ -90,11 +90,11 @@ jobs:
       # Code carries no comment but JSDoc on a declaration and the directives
       # a tool reads, each with its reason (docs/code-comments.md). A comment
       # compiles, lints and passes every spec, so nothing else here refuses
-      # one. This reads every code file git tracks with its own language's
-      # parser, never a pattern over raw text, so a `//` inside a string or a
-      # URL is text, and fails on any comment the rule refuses, old or new:
-      # the tree has been swept, so nothing is frozen and there is no base
-      # to diff against. Its self-test runs first.
+      # one. This reads every code file git tracks or would track, never the
+      # gitignored stubs above, with its own language's parser, never a
+      # pattern over raw text, so a `//` inside a string or a URL is text,
+      # and fails on any comment the rule refuses, old or new: the tree has
+      # been swept, so nothing is frozen. Its self-test runs first.
       - name: Check code carries no comments
         run: npm run comments:check
 

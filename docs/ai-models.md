@@ -226,9 +226,13 @@ retired id survives with nothing anywhere reporting a problem.
    the first load of an older blob adds it, so an entry added now reaches only
    a blob written before the stamp existed, on a device that has not loaded the
    app since. When an id is shut down, add the entry anyway, keyed by the id
-   stored blobs may still hold, and comment *why* — shut down upstream, or
-   dropped from the catalog — because the two cases read identically in code.
-   Do not count on it to move anyone.
+   stored blobs may still hold, and record *why* — shut down upstream, or
+   dropped from the catalog — because the two cases read identically in code:
+   in the map's JSDoc or in the ADR that retires the id, never in a `//`
+   comment beside the entry, which `npm run comments:check` refuses
+   ([code-comments.md](code-comments.md)). The two entries there now are
+   [ADR 0041](ADR/0041-a-retired-model-id-migrates-once.md)'s. Do not count
+   on it to move anyone.
 4. **Leave `AI_PREFERENCES_SCHEMA_VERSION` alone** unless the blob's *shape*
    changed. It versions the structure, not the ids. Bumping it to make a new
    entry reach stamped blobs would re-run the pass over every blob, move every

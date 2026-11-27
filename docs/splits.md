@@ -126,13 +126,18 @@ Once confirmed, the part leaves the list, the header count and the period
 totals at once, focus goes to the row now in its place, or the one before
 it at the end of the list
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)),
-and a notice offers **Undo** for ten seconds, longer while it is hovered or
-holds focus. Only when that window ends is the part's document deleted.
+and a notice offers **Undo** for the window the account chose (ten seconds
+unless Settings says 30 seconds, 2 minutes or until the page is left),
+longer while it is hovered or holds focus or a dialog covers it
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+Only when that window ends is the part's document deleted.
 **Undo** shows the part again, badge and group field untouched, since
 nothing was written. One delete waits at a time, so deleting a second part
 makes the first one's delete real at once, and only the last part's Undo is
 offered. Leaving or hiding the page, and signing out, make a waiting delete
-real too.
+real too. A delete its page did not live to finish, a tab closed inside the
+window say, is kept on the device, and the account's next signed-in start
+there finishes it.
 
 ## Budgets and reports need nothing new
 

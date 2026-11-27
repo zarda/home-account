@@ -240,7 +240,11 @@ households: shared rows with their copies, private rows beside them, and the
 households' own budgets and goals with a contribution each
 ([ADR 0155](ADR/0155-journeys-that-need-two-accounts-run-against-the-emulators.md)).
 That venue shares the suite's own limits: the rules it loads are the
-repository's, not the deployed ones, and nothing in it is real mail.
+repository's, not the deployed ones, and nothing in it is real mail. What
+only WebKit on a phone shows is driven on the iPhone simulator
+([e2e.md](e2e.md#device-journeys)): Mobile Safari against the same emulator
+serve, and the native build, which signs in to production, with each of its
+writes listed and put back.
 
 ## Another tab is not something a suite can open (#469)
 
@@ -283,15 +287,23 @@ the other tab in
 with a holder in the same page, on the browser's real lock manager (*leaves
 a record another tab holds in the browser's own Web Locks, without waiting
 for it*), and `delete-undo.smoke.spec.ts` reads the page's own lock held
-and let go through `navigator.locks.query()`. A lock held by a real second
-tab, and the order in which that tab sees the lock asked for and the kept
-delete written, wait for a later browser run. Nor has any run read whether
-the iOS app's WebView offers Web Locks (`navigator.locks` under
-`capacitor://`). Where it does not, `LOCK_MANAGER` is null and a start
-skips only what its own page still holds, which
-`pending-delete-resume.spec.ts` holds (*skips a delete this page still
-holds where the browser has no Web Locks, and finishes it once its page
-has let it go*). A later device run reads it.
+and let go through `navigator.locks.query()`. Journey 129 in
+[e2e.md](e2e.md) opened a real second tab beside a delete waiting in the
+first, in the in-app browser behind a page-only shim that held the page
+visible, so diagnostic-grade: the second tab's `navigator.locks.query()`
+held the first tab's lock, its own start finished nothing, and after a
+sign-out there and a sign-in the next signed-in start finished the delete
+with its receipts; which tab finished it was not read. The order in which a
+second tab sees the lock asked for and the kept delete written was not
+read either
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+Nor has any run read whether the iOS app's WebView offers Web Locks
+(`navigator.locks` under `capacitor://`): no Web Inspector was attached to
+the device runs (D1 to D4 in [e2e.md](e2e.md#device-journeys)). Where it
+does not, `LOCK_MANAGER` is null and a start skips only what its own page
+still holds, which `pending-delete-resume.spec.ts` holds (*skips a delete
+this page still holds where the browser has no Web Locks, and finishes it
+once its page has let it go*).
 
 ## A page that closes inside the Undo window (#557)
 
@@ -330,8 +342,20 @@ The last three call `PendingDeleteResume.finishKeptDeletes` directly, and
 closed, or an app swiped away, inside the window, where the flush the
 transactions page makes when it is hidden races the close; nor the app's
 own multi-tab cache carrying a queued delete across a reload, since the
-cases' caches are one tab's, taken over at once. Those wait for a later
-browser run and a later device run.
+cases' caches are one tab's, taken over at once. Two runs closed a real tab
+since. Journey 129's re-drive in [e2e.md](e2e.md) closed the in-app
+browser's tab inside a two-minute window, behind a page-only shim
+(diagnostic-grade): the row stayed stored through the close, and the next
+page's resume deleted it under a second after it loaded. D3 closed Mobile
+Safari's tab from the tab overview on the iPhone simulator: the row stayed
+stored through the close, and the page opened again finished the delete
+within about five seconds, inside the window
+([e2e.md](e2e.md#d3-a-delete-its-page-did-not-finish-and-the-notice-above-the-tab-bar)).
+The flush made on hiding the page was held back by journey 129's shim by
+design; in D3 none landed as the tab closed, and whether one ran was not
+read. An app swiped away inside the window, and the multi-tab cache across a
+reload, are driven by no run
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 
 ## No connection, played on the emulators (#557)
 
@@ -362,7 +386,23 @@ the account has it, until the account answers otherwise or another account
 comes in*). The account holds a preference once Firestore answers its
 write, so a save made with no connection waits for one;
 `shortcuts.smoke.spec.ts` sets the preference through a stand-in for the
-session and saves nothing, and no run saves one with no connection.
+session and saves nothing, and no run saves one with no connection
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+
+## The header's count while a delete waits (#557)
+
+The transactions page's header counts what the server holds for its
+filters, less a row whose delete still waits. `delete-undo.smoke.spec.ts`
+reads it on the emulators through a filter change inside the window
+(*header equals the filtered server count less the waiting row after a
+filter change inside the window*) and from the confirm through the delete's
+refresh, with the row trimmed by a scroll (*holds the header steady from
+confirm through the delete's refresh, with the row trimmed by a scroll*).
+The emulators never fail a page read beside a count that lands, so a
+refreshed page that fails is held by `transaction-window.service.spec.ts`
+alone (*stays the count of the window it was read beside when the refreshed
+page fails*)
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 
 ## The callable the smoke run never starts (#71)
 
@@ -394,7 +434,15 @@ failed to bind it leaves the function private without anything local
 noticing — [household.md](household.md#operator-runbook) has the read-only
 checks and the repair. **Real mail**: the journeys' SMTP host is a port
 nothing listens on, so a mail that arrives is proved only by journey 78 on
-production, and only when a recipient is named for it.
+production, and only when a recipient is named for it. **A secret with no
+value** does not keep a function out of the functions emulator: with no
+`functions/.secret.local`, the emulator still loaded every function, asked
+Secret Manager for each secret the feedback mail declares (refused for the
+demo project) and ran `onFeedbackCreated` with empty values, twice, on the
+audit seed's two feedback entries, its mail refused at an empty host, in
+journey 130's functions half. So a journey that starts the functions
+emulator writes its secrets file first, with a host nothing listens on, or
+seeds no feedback.
 
 **The cleanup triggers**, `onHouseholdMemberDeleted` and
 `onHouseholdDissolved`, fire when a member document or a household is
@@ -446,17 +494,34 @@ sweep and nothing of theirs. They are covered in two pieces:
   holds the objects they delete to the names the app's `StorageService`
   gives them, and `index-wiring.test.ts` holds each to the transaction
   document it fires on, and to its retry.
-- **The real triggers on real writes** wait for a later browser run with
-  the functions emulator started beside the others.
+- **The real triggers on real writes** run in the functions half of
+  journey 130 in [e2e.md](e2e.md), with the functions emulator started
+  beside the others: a slot emptied over REST takes its object out of
+  Storage and leaves the other, and a row deleted over REST leaves no
+  object named for it. Its first run, on 25 November 2026, passed every
+  clause
+  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 
 Three things no local run has answered: whether an event's `time` is its
 commit's time, which decides whether an object written just after the
-commit is kept, and which the fakes take as given; whether a real bucket,
-or the storage emulator, keeps an object written again after a delete's
-read, as the generation each delete names (`ifGenerationMatch`) should,
-which only the fakes hold; and whether the functions' runtime service
-account may delete objects in the receipt bucket, which only the deployed
-project can say, after the first deploy that creates the triggers.
+commit is kept, and which the fakes take as given; whether a real bucket
+keeps an object written again after a delete's read, as the generation each
+delete names (`ifGenerationMatch`) should, which only the fakes hold; and
+whether the functions' runtime service account may delete objects in the
+receipt bucket, which only the deployed project can say, after the first
+deploy that creates the triggers. The storage emulator cannot answer the
+second: it ignores `ifGenerationMatch` on a delete, as journey 130's run
+found, so the generation guard is not showable there.
+
+**The quota's recount triggers never fire on the emulators.** Each object a
+receipt trigger deletes sets off the receipt quota's recount in production,
+but the two recount functions are bound to the production bucket
+(`RECEIPT_BUCKET`), and every object on the emulators lives in
+`demo-home-account.appspot.com`: the functions emulator loads both and runs
+neither, and the quota document did not move through journey 130's run. How
+the recount scopes a listing to one owner and reads an object's owner is
+pinned by the functions tests (`receipt-quota.test.ts`); the recount itself
+runs on production alone.
 
 ## The state that cannot be arranged (#432, #431)
 
@@ -530,8 +595,10 @@ The check is to read the producer, not the type. A field the type marks
 optional is a claim about the shape, not about who fills it, and the question
 a fixture has to answer is which call site writes it on the path under test.
 Where the answer is "none of them", the fixture specifies a reader that does
-not exist yet, which is a legitimate thing to pin — as long as it says so
-beside itself instead of passing for what the door receives today.
+not exist yet, which is a legitimate thing to pin — as long as it says so,
+in the case's title or the fixture's JSDoc, instead of passing for what the
+door receives today (code carries no comment:
+[code-comments.md](code-comments.md)).
 
 ## What the axe pass can and cannot see
 
@@ -651,7 +718,9 @@ what that can honestly mean:
   never opens: the AI page's spec runs the pass over its real row, with
   Material's empty label in place, and journey 121 in [e2e.md](e2e.md)
   reads its name in a browser
-  ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md)).
+  ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md));
+  journey 125 read the two Accessibility switches' names in en, ja and tc
+  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
 - **Each pass runs in both schemes, forced in the spec.** The walkthrough's
   account keeps the default `theme: 'system'`, which follows the
   `prefers-color-scheme` of the machine running Chrome: light on the CI
@@ -672,7 +741,8 @@ what that can honestly mean:
   no scheme leaks into the next smoke file. The page guard the test main
   loads (`core/services/testing/page-guard.ts`) fails a run in which any
   spec leaves one of the app's classes on `<html>`, or a font scale,
-  behind, and the whole `npm run smoke` runs under it. What the walkthrough
+  behind, and the whole `npm run smoke` runs under it
+  ([testing.md](testing.md#the-page-a-spec-starts-on)). What the walkthrough
   cannot reach is measured in both themes in a browser — journeys 45 and 57
   in [e2e.md](e2e.md) do.
 - **Colours are read at rest, not in motion.** `provideNoMotion` stops
@@ -695,7 +765,9 @@ what that can honestly mean:
   `runRefusingSkips`, the page passes, the in-view audits and the heading
   runs alike, and it throws `axe skipped <id> (<message>) on an error`
   instead, which fails the case it runs in: a green `npm run smoke` is one
-  in which no pass skipped a rule.
+  in which no pass skipped a rule
+  ([testing.md](testing.md#what-the-shared-axe-pass-runs),
+  [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
 
 **Each page's headings are ordered once.** After its passes in both schemes,
 `expectNoAxeViolations` runs `expectPageHeadingsInOrder` over the routed
@@ -709,7 +781,8 @@ practice, outside the two tags, so the pass itself never asks it
 cannot see the opening: it judges a root's first heading against the last
 heading before it in the document, Karma's page has none, and
 `page-has-heading-one` stays off with the other page rules
-([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
+([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
+[ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
 The run is made on every page `expectPage` opens, on both `/household`
 passes and on `/login`. With the Data page's first section put back from an
 `h2` to an `h3`, `npm run smoke` failed on `heading-order on /data` with
@@ -717,7 +790,9 @@ passes and on `/login`. With the Data page's first section put back from an
 page shows when it runs, and nothing the walkthrough reaches only in view.
 
 On `/reports` the walkthrough opens each tab after the first as well, and
-runs the same check over the page with that tab's body alone shown: the
+runs the same check over the page with that tab's body alone shown, since
+Material attaches only the active tab's body and the tab strip renders only
+once the page is past its loading gate: the
 categories tab; the monthly tab, with its cards and again on last month,
 when it draws its empty state; the insights tab; and the Forecast tab
 before its first rule and once its chart is drawn. These are heading runs
@@ -733,7 +808,9 @@ today meet no detector's data gate and no provider is set up, so the tab
 draws its getting-started state alone. Those levels are held by the
 outline cases of the tab's own component spec, and journey 124 in
 [e2e.md](e2e.md) reads the outline of all five tabs, and of `/ai`,
-`/search-history` and `/import/history`, in a browser.
+`/search-history` and `/import/history`, in a browser; journey 128 reads
+the five tabs, `/ai` and `/import/history` again, beside `/settings` and
+the welcome About replays.
 
 A pass audits whatever has rendered by then. `expectPage` waits for the
 page's landmark, for the data it is told to expect, and until no
@@ -1096,29 +1173,45 @@ over fakes
 and the deletion that sets the shutdown off in a browser, which the last
 step of journey 123 in [e2e.md](e2e.md) makes under `/dashboard`, reading no
 `[GlobalErrorHandler]` line, no error notice, and the cards as they were
-([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)),
+and which the first half of journey 130 makes again on `/dashboard`,
+`/transactions`, `/budgets` and `/reports`
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 
-**A household's share chip through a shutdown** is held by nothing. The
-dashboard case seeds no household, so no household's name is among what it
-compares, and its warning filter lets through the line `RowSharingService`
-prints when its index read ends `aborted`, *[RowSharing] The account's
-households were not read; no share controls are offered*, which the smoke
-run logs. `RowSharingService` answers no household for any error that read
-meets, `aborted` included, and `row-sharing.service.spec.ts`'s *lists
-nothing when the index cannot be read* holds that answer for a refusal. So
-on an account in a household, Recent Transactions, which names a shared
-row's household from those answers, would drop the row's share chip under
-the same shutdown. Journey 123's last step lists that warning among the
-lines it expects.
+**A household's share chip through a shutdown** is held by a unit case,
+and by no smoke case. Journey 130's first browser run found the chips gone:
+`RowSharingService` answered no household for any error its index read
+met, `aborted` included, so on an account in a household the transactions
+list dropped its share chips and its *Select* under the shutdown, and so
+did Recent Transactions its chips, read on a diagnostic-grade load that set
+the card's rows to two shared ones by hand
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+Since *fix: Select and the share marks stay when the households read
+stops*, a read that has answered keeps the households it read when it
+stops on a shutdown or a refusal, and says nothing;
+`row-sharing.service.spec.ts`'s *an index read that stops* holds both ways
+(*keeps the households it read when the read stops on a shutdown or a
+refusal, so Select and the share marks stay*; *lists nothing, and says why
+in the console, when the read stops on a shutdown or a refusal before it
+answered*), and a browser re-drive of `/transactions` read every chip,
+*Select* and the share marks kept, with no *[RowSharing]* line. The
+dashboard's smoke case still seeds no household, so no household's name is
+among what it compares, and Recent Transactions' chip under a shutdown has
+not been read again in a browser.
 
 ## What only a browser or a device shows (#557, #554)
 
 Some things the emulators answer too readily, and some never reach them:
 they live in the page, in WebKit, in the operating system or in a
-listener's ear. For each, what holds it locally and what waits for a driven
-run. A browser step that makes a failure inside the page itself, through a
-stand-in laid there, is diagnostic-grade: it proves how the page answers
-the failure, not that the failure happens.
+listener's ear. For each, what holds it locally and which driven run read
+it: journeys 125 to 131 in [e2e.md](e2e.md), whose first run was on 25
+November 2026 against the emulators in the in-app browser, and the device
+journeys D1 to D4 on the iPhone simulator
+([e2e.md](e2e.md#device-journeys)), on 26 and 27 November. A browser step
+that makes a failure inside the page itself, through a stand-in laid there,
+is diagnostic-grade: it proves how the page answers the failure, not that
+the failure happens
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
 
 - **An unavailable count on `/data`.** The data hub counts each stored kind
   through a server-side aggregate, and the emulator answers every one it is
@@ -1129,9 +1222,11 @@ the failure, not that the failure happens.
   unavailable count on the page, and to the row's link as its
   description*, and *reads one note in the same words for one unavailable
   count and for every count offline*, each in en, ja and tc; its colour in
-  the four palettes). In a browser, a request wrapper laid in the page
-  fails the counts' aggregation requests, a diagnostic-grade step of a
-  later run.
+  the four palettes). Journey 128 laid a request wrapper in the page that
+  fails the counts' aggregation requests (diagnostic-grade): thirteen rows
+  read the dash, each described by the note, in en, ja and tc, the
+  language switched through the account's preferences with no reload
+  ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
 - **A failure only the page can make.** The emulators never fail a
   household purge part-way, never answer for a provider (no provider runs
   against them), and serve every query they are asked, so the transaction
@@ -1143,10 +1238,14 @@ the failure, not that the failure happens.
   Retry when the failure replaces the button*) and
   `transaction-window.service.spec.ts` (*takes its own count when the
   first page of a reset fails*; *raises the error of a reset whose page
-  failed in the same step as its count*). A later browser run makes the
-  purge fail in the page and has the in-page provider arm
-  ([e2e.md](e2e.md#a-provider-that-answers-from-the-page)) refuse an answer,
-  both diagnostic-grade.
+  failed in the same step as its count*). Journey 125 made a removal's
+  purge fail in the page and read *Try again*, its name and its
+  description in en, ja and tc; journey 127 had the in-page provider arm
+  ([e2e.md](e2e.md#a-provider-that-answers-from-the-page)) refuse the note
+  lens's answer and read focus land on *Try again*; both diagnostic-grade
+  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md),
+  [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+  A list page that fails beside a count that lands is driven by no run.
 - **The busy state between a click and its answer.** The emulators answer
   in milliseconds, so no pass audits a control while it shows that it is
   busy. A busy state appears on the emulators only where a case holds the
@@ -1169,10 +1268,19 @@ the failure, not that the failure happens.
   handle with dispatched touch events (`dragByTouch`; *reorders photos by a
   touch drag on the handle, the CSV held still*), and stands in for a tap
   in WebKit, which focuses no button, by leaving focus on the page (*a pick
-  with body focused moves nothing*). The wizard's smoke drags with the
-  mouse (`dragByHandle`). WebKit's own answer to a finger, and what a tap
-  leaves focused there, wait for a later run in the iPhone simulator's
-  Mobile Safari, against the emulators.
+  with body focused moves nothing*; *moves no focus when an unfocused
+  remove is pressed, as a WebKit tap leaves it*). The wizard's smoke drags
+  with the mouse (`dragByHandle`). In the iPhone simulator's Mobile Safari,
+  against the emulators, D1 dragged a photo by a finger: the rows and their
+  badges took the new order, and neither the page nor the list scrolled.
+  D2 tapped a remove with nothing focused: the remove now in its place drew
+  the focus indicator, fixed by *fix: a tap on a remove that held no focus
+  moves none* and read again with none. What stays is WebKit's hover under
+  the finger, the row's hover look standing until the next tap elsewhere,
+  which no rule holds to a pointer that can hover
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
+  A tap on a photo's arrow, which still hands focus on, and where focus
+  stands after a drag, no device run read: no Web Inspector was attached.
 - **The Undo notice on a phone.** While the notice is up, a control that
   takes focus under it is scrolled clear of it, and on a phone the notice
   stands above the shell's bottom nav and the page gains room at its end,
@@ -1183,10 +1291,17 @@ the failure, not that the failure happens.
   while a notice with an action is up, so the last row scrolls clear of
   it*) measure them in Karma's window, the main-layout cases with
   `--safe-bottom` set to 34px by hand for a home indicator. The service
-  reads where focus landed after Chrome's own scroll into view; a real
-  safe area, the notice's lift over the bar and the room on a device, and
-  the order in which WebKit runs its own scroll into view and `focusin`,
-  wait for a later browser and device run.
+  reads where focus landed after Chrome's own scroll into view. Journey 127
+  deleted a row in the bottom band, and the last row, by keys at 375 by 812
+  in the in-app browser, and read the landing clear of the notice, 8px
+  above it and more. On the iPhone simulator the notice stood above the tab
+  bar in Mobile Safari (D3: its bottom at about 704pt, the bar's top at
+  about 712pt) and in the app's own web view at the account's text size
+  (D4: about 768pt and 777pt)
+  ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+  Where focus lands on a device, and the order in which WebKit runs its own
+  scroll into view and `focusin`, no run read: no Web Inspector was
+  attached.
 - **A service worker's message against the idle task.** On the web a
   notification tap reaches the page as a message from its service worker,
   and the page loads the service that opens its route only once the
@@ -1195,10 +1310,14 @@ the failure, not that the failure happens.
   `app.config.spec.ts` holds the order with a stand-in worker (*opens the
   route a worker message named before the idle task armed the service*;
   *removes its early listener once the service is armed*; *never throws
-  where the page refuses it the worker container, and logs why*), and a
-  later browser run dispatches the message on the page's own
-  `navigator.serviceWorker`, a diagnostic-grade step. A real worker's
-  message against a real idle callback is timed by no run.
+  where the page refuses it the worker container, and logs why*). Journey
+  131 dispatched the message, in the worker's shape, on the page's own
+  `navigator.serviceWorker` on `/reports` with Forecast chosen, twice
+  (diagnostic-grade): Insights became the active tab and the address stayed
+  `/reports`
+  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+  That page had long been armed; a real worker's message against a real
+  idle callback is timed by no run.
 - **A notification booked on a device.** `reminder.service.smoke.spec.ts`
   runs the real sweep over stored rules with the notifications plugin a
   spy, and reads the requests it makes: a rule's reminder pending for 09:00
@@ -1207,10 +1326,16 @@ the failure, not that the failure happens.
   again in the new language*), and the recap nudge booked once an expense
   this device adds gives a quiet fortnight news (*books the nudge once an
   expense this device adds gives a quiet fortnight news*). What iOS does
-  with them is in no smoke case: the `at` it hands back for a pending
-  request, an add under the same id replacing the request it holds, the
-  09:00 banner's words and the tap landing. Those wait for a later device
-  run on the native build.
+  with them is in no smoke case. D4, on the native build on the iPhone
+  simulator, read a rule's reminder pending for 09:00 the next morning, its
+  body and its route, the banner delivered at 09:00 in English, and a tap
+  on it landing on the dashboard scrolled to Upcoming Bills with the rule's
+  row in view. Not read there: the pending request's body in a language
+  switched before 09:00, since the morning half began after 09:00 (#560
+  holds what that read needs); whether an add under the same id replaces
+  the request iOS holds; and the row's focus after the tap, which drew no
+  indicator and which no Web Inspector read
+  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 - **Forced colours.** The smoke lanes run Chrome in its own colours. What
   forced colours keep is read by `npm run test:forced-colors` alone, which
   starts ChromeHeadless with `--force-high-contrast` over
@@ -1220,31 +1345,47 @@ the failure, not that the failure happens.
 - **What a screen reader speaks.** The specs compute a name or a
   description (`accessibleName`, `accessibleDescription`) and axe judges
   them, and what a page announces is read off `LiveAnnouncer`. No run
-  listens to what VoiceOver or another reader says, or when
+  listens to what VoiceOver or another reader says, or when: the iPhone
+  simulator has no VoiceOver, so where VoiceOver's place lands once a
+  removed row goes (D2) waits for a real iPhone
   ([accessibility.md](accessibility.md#known-gaps) keeps one such gap, the
   search box's placeholder).
 - **A real pointer.** Every click in the suites is dispatched, and no
   pointer ever rests on an element. A `:hover` fill is read from the
   stylesheet's rules with `hoverValue`
   (`core/services/testing/painted-contrast.ts`), set on the element and
-  measured, never painted under a pointer. Two answers turn on a real press
-  and are not determined: whether the import wizard's Review step header
-  matches `:focus-visible` after a real mouse Continue
-  (`import-wizard.component.spec.ts` holds no focus fill on it, focused by
-  Continue or by the keyboard: *lays no focus fill on the step header
-  Continue focuses, in every palette*), and whether focus stays on Browse
-  while the native file picker is open, which the hand-off to Add more
-  after a pick relies on (`file-dropzone.component.spec.ts`, *hands focus
-  to Add more once a pick through a focused Browse lists its files*). Both
-  wait for a later browser run.
+  measured, never painted under a pointer. Journey 126 put the in-app
+  browser's pointer over the upload area: the empty zone repainted in
+  `--surface-hover` with a primary dashed edge, a zone holding files did
+  not, and a row held under the pointer while another was dragged lifted
+  no shadow mid-hold
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
+  Two answers turn on a real press and are not determined: whether the
+  import wizard's Review step header matches `:focus-visible` after a real
+  mouse Continue (`import-wizard.component.spec.ts` holds no focus fill on
+  it, focused by Continue or by the keyboard: *lays no focus fill on the
+  step header Continue focuses, in every palette*), and whether focus stays
+  on Browse while the native file picker is open, which the hand-off to Add
+  more after a pick relies on (`file-dropzone.component.spec.ts`, *hands
+  focus to Add more once a pick through a focused Browse lists its files*).
+  Journey 126 reached Browse by a real Tab and handed the files to the
+  hidden input while Browse held focus, and read focus land on *Add more
+  files*; the in-app browser opens no file chooser, so the picker itself
+  was not open.
 - **A key the operating system sends.** Every key in the suites is a
   dispatched `KeyboardEvent`: Ctrl+K, Ctrl+Z, `n`, `?` and Escape, which
   carries its `keyCode`, 27, for the overlay that reads it. A real press on
   a Mac's Cmd, an input method's composition and a held key's repeats are
   in no case; the guard against a held key's repeat is held with
-  dispatched repeats (`pressKey(…, { repeat: true })`). A later browser run
-  presses the keys it can send and dispatches the rest
-  (diagnostic-grade); no pane or simulator can hold a key.
+  dispatched repeats (`pressKey(…, { repeat: true })`). The browser runs
+  press the keys the in-app browser can send and dispatch the rest: journey
+  129 pressed Cmd+Z, read as one trusted `keydown` (behind its shim, so
+  diagnostic-grade), and the browser's own undo in the search box was not
+  read, since the pane's key carries no editing command; journey 131
+  pressed `n` and dispatched `?`, which the pane cannot send; journey 127
+  dispatched a held Enter's repeat where focus landed after each hand-off
+  (diagnostic-grade). No pane or simulator can hold a key, and a real
+  Escape from the pane reaches no overlay.
 
 ## What has no emulator surface
 
@@ -1265,6 +1406,21 @@ close:
   change recorded with them does have a surface, the redirect case on
   `/login` (*What the axe pass can and cannot see*, above)
   ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)).
+- **The date run's wrapper, Tailwind's record and the stylesheet gates'
+  `url()` rule.** `scripts/quiet-run.mjs` reads Karma's output for the
+  zoned unit run, `stylesheet:check` builds Tailwind's layer in node, and
+  the five stylesheet gates read source text; none runs against the
+  emulators. The page guard does, since the test main loads it for every
+  run, the smoke lanes included (*What the axe pass can and cannot see*,
+  above)
+  ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
+- **The comment rule and its sweep.** `comments:check`, the conversion to
+  JSDoc and the strips run in node, in lint and in the build, and change no
+  behaviour; the whole `npm run smoke` passed its 950 cases after the app's
+  strip and again after the specs', as before, which is the emulators' part
+  of that proof
+  ([code-comments.md](code-comments.md),
+  [ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)).
 
 ## Summary
 
@@ -1277,20 +1433,22 @@ close:
 | Rules edits not deployed | the merge deploy + a browser pass against the live project (manual) | `deploy-web` in CI, checklist above |
 | Rules accept ≠ services send | one smoke case through the owning service per collection | `*.service.smoke.spec.ts` |
 | Storage `update` unreachable by upload | a metadata-update case, plus a named post-deploy check on the live project | `storage.service.smoke.spec.ts`, [receipt-quota.md](receipt-quota.md) |
-| Query composes but needs an index | multi-equality cases note the limit in their doc block | `transaction-window.service.smoke.spec.ts` |
+| Query composes but needs an index | multi-equality cases prove the composition on the emulator, which serves it indexed or not; the index each needs is held by the power-set check, not by them | `transaction-window.service.smoke.spec.ts`, `npm run indexes:check` |
 | Nothing renders, and no journey crosses a page | the driven browser journeys — a protocol, not a gate | [e2e.md](e2e.md), by hand, twice per branch |
 | A journey that needs several accounts | the same protocol on the emulator serve, with three seeded accounts in two households | [e2e.md](e2e.md) journeys 68–77 and 80, [ADR 0155](ADR/0155-journeys-that-need-two-accounts-run-against-the-emulators.md) |
 | Another tab of the origin, and a real reload | the SDK's transitions on one Auth instance with the reload as a spy; a same-origin frame writing the other tab's change; the two real tabs in a driven journey | `auth.service.smoke.spec.ts`, `app.config.smoke.spec.ts`, [e2e.md](e2e.md) journey 80, above |
-| Another tab's Web Lock on a row whose delete waits; whether the iOS app's WebView offers Web Locks | a holder in the same page on the browser's real lock manager; the page's own lock read held and let go in the smoke; a start with no Web Locks in the spec; a real second tab in a later browser run, and the native WebView's Web Locks in a later device run | `pending-delete-resume.spec.ts`, `delete-undo.smoke.spec.ts`, above |
-| A page closed inside the Undo window | the page's injector destroyed and its client deleted, the device's storage kept, and the next start a second client and a fresh injector over it; the real close in a later browser and device run | `delete-undo.smoke.spec.ts`, above |
+| Another tab's Web Lock on a row whose delete waits; whether the iOS app's WebView offers Web Locks | a holder in the same page on the browser's real lock manager; the page's own lock read held and let go in the smoke; a start with no Web Locks in the spec; a real second tab in a driven journey (diagnostic-grade); the native WebView's Web Locks read by no run | `pending-delete-resume.spec.ts`, `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129, above |
+| A page closed inside the Undo window | the page's injector destroyed and its client deleted, the device's storage kept, and the next start a second client and a fresh injector over it; a real tab closed in the in-app browser (diagnostic-grade) and in Mobile Safari on the iPhone simulator; an app swiped away by no run | `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129 and D3, above |
 | A device with no connection | a second client over the cache an online one filled, on a port the browser refuses, its network off before its first read (`disableNetwork` alone lets a transaction through) | `goal-link.smoke.spec.ts`, `delete-undo.smoke.spec.ts`, above |
 | A preference saved with no connection | the single-key switch acting on the device before its save and put back after a failed one, with the write held open in the specs; no run saves offline | `accessibility-settings.component.spec.ts`, `keyboard-shortcut.service.spec.ts`, above |
+| The header's count while a delete waits; a refreshed page that fails beside it | the count read on the emulators through a filter change and a trimming scroll; the failing page over fakes | `delete-undo.smoke.spec.ts`, `transaction-window.service.spec.ts`, above |
 | The invite callable is outside the smoke run | its decisions over fakes in the functions tests; its writes reproduced by the smoke specs; the real callable in the emulator journeys | `npm --prefix functions test`, `household.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 76, above |
 | The household cleanup triggers are outside the smoke run | their plans, handler and Admin deps over fakes in the functions tests; the clients' own deletes through the rules in the smoke specs; the real triggers in the emulator journeys | `npm --prefix functions test`, [e2e.md](e2e.md) journeys 74 and 75, above |
 | A Firestore trigger's deployed wiring | a read-only Eventarc listing after the deploy that creates it | [deploy.md](deploy.md#firestore-event-triggers) |
 | A callable's public invoker binding | a read-only IAM check before the first deploy and after it | [household.md](household.md#operator-runbook), [deploy.md](deploy.md) |
-| The receipt triggers are outside the smoke run | their handler and Admin deps over fakes in the functions tests, the object names held to the app's, the wiring held to the document and its retry; the real triggers in a later browser run with the functions emulator | `npm --prefix functions test`, above |
-| The receipt triggers against a real event, bucket and project: an event's `time` as its commit's, the generation each delete names, the functions' delete grant on the receipt bucket | nothing local: the fakes take the time as given and hold the generation; the deployed project answers the grant after the first deploy that creates the triggers | `receipt-reconcile-handler.test.ts`, `receipt-reconcile-admin-deps.test.ts`, above |
+| The receipt triggers are outside the smoke run | their handler and Admin deps over fakes in the functions tests, the object names held to the app's, the wiring held to the document and its retry; the real triggers with the functions emulator in a driven journey | `npm --prefix functions test`, [e2e.md](e2e.md) journey 130, above |
+| The receipt triggers against a real event, bucket and project: an event's `time` as its commit's, the generation each delete names, the functions' delete grant on the receipt bucket | nothing local: the fakes take the time as given and hold the generation, which the storage emulator ignores on a delete; the deployed project answers the grant after the first deploy that creates the triggers | `receipt-reconcile-handler.test.ts`, `receipt-reconcile-admin-deps.test.ts`, above |
+| The receipt quota's recount, bound to the production bucket | nothing local: the emulators' objects live in another bucket, so the recount never fires there; its owner and prefix reading in the functions tests | `receipt-quota.test.ts`, above |
 | The iOS App Group container and the widget extension: its sizes, its tap, its name in each language | `AppTests` for the decoder, the face every size draws, the hidden cards and the tap URL; `i18n:check`'s sixth scan for the name's string tables and their wiring; a signed simulator session for the rest, its file cross-checked against the app's own screens by hand and the run recorded | `WidgetSnapshotTests.swift`, [widget.md](widget.md#verifying-on-the-simulator) |
 | A stored shape no client write can produce | a unit fixture standing in for the value; the emulator seeds the nearest shape it can hold | `recurring.service.spec.ts`, `recurring.service.smoke.spec.ts` |
 | A document missing the field every read orders by | nothing, and nothing can — it is invisible until the form rewrites it | [ADR 0141](ADR/0141-a-recurring-rule-in-a-bad-state-is-repaired-where-its-data-allows-and-refused-where-it-does-not.md) |
@@ -1299,25 +1457,25 @@ close:
 | An accessibility defect nobody wrote a spec for | an axe-core pass over every route the walkthrough opens through `expectPage`, and over `/login` in the redirect case, in both schemes forced through `ThemeService`, at 756px with unserved i18n; above the frame's fold, plus fourteen nodes scrolled into view; then one heading run per page and per Reports tab, which also fails a page that opens below `h1`; every pass refusing a rule axe skipped | `app.smoke.spec.ts`, `core/services/testing/axe.ts`, above |
 | A row a dialog's own scroller clips in part, scored all the same | the palette's content area scrolled to its section's end before the pass in both schemes, the section's top held inside it | `shortcuts.smoke.spec.ts`, above |
 | A switch named by nothing but Material's hidden, empty label | `button-name` without its `explicit-label` check in every pass; seven Settings switches read by name against the words they show; the AI page's switch in its own spec | `core/services/testing/axe.ts`, `app.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
-| A heading on a page or state the walkthrough does not reach: `/lock`, `/ai`, `/search-history`, `/import/history`, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journey 124 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journey 124, above |
+| A heading on a page or state the walkthrough does not reach: `/lock`, `/ai`, `/search-history`, `/import/history`, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
 | Words on `/login` over a decorative gradient | the lead line's colour against its token in both schemes in the smoke, beside a pass that scores the sign-in button's words alone; the words over each gradient stop in the unit spec | `app.smoke.spec.ts`, `login.component.spec.ts`, above |
 | A tightened rule meeting data that already exists | a live owner-scoped read before the rule ships, and the clause written inside the `touched()` guard so a legacy row stays editable | above, [ADR 0146](ADR/0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md) |
 | A commit refused after the emulator's 2 s lock wait | the smoke lanes run through a ticker that keeps the emulator's lock waiters awake; a case that holds a goal with a refused commit fails with the ticker off | `scripts/emulator-ticker.mjs`, `household-plans.service.smoke.spec.ts`, above |
 | An SDK assertion from a CPU-starved run | nothing: re-run on an idle machine; the signature (`c050` hanging the suite, or `ca9` then `b815`) tells it apart | above |
 | A Firestore that shuts down under a page; a refusal under a live read; the IndexedDB deletion that sets the shutdown off | `terminate` on a client the case owns, under the dashboard and the goals read; the refusal over fakes; the deletion in a browser step | `dashboard-shutdown.smoke.spec.ts`, `goal.service.smoke.spec.ts`, `dashboard.component.spec.ts`, [e2e.md](e2e.md) journey 123, above |
-| A household's share chip through a Firestore shutdown | nothing: the shutdown case seeds no household and lets the `[RowSharing]` warning through, and the share targets answer no household once their read fails | `row-sharing.service.spec.ts`, above |
-| An unavailable count on `/data` | the note over a stand-in in the hub's spec; a request wrapper laid in the page in a later browser run (diagnostic-grade) | `data-hub.component.spec.ts`, above |
-| A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; diagnostic-grade steps in a later browser run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, above |
+| A household's share chip through a Firestore shutdown | a unit case: a read that answered keeps its households through a shutdown or a refusal; no smoke case seeds a household under one; a browser re-drive of `/transactions` | `row-sharing.service.spec.ts`, above |
+| An unavailable count on `/data` | the note over a stand-in in the hub's spec; a request wrapper laid in the page in a driven journey (diagnostic-grade) | `data-hub.component.spec.ts`, [e2e.md](e2e.md) journey 128, above |
+| A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; the purge and the refused answer in driven journeys (diagnostic-grade); the list page in no run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, [e2e.md](e2e.md) journeys 125 and 127, above |
 | The busy state between a click and its answer, and the spinner fourteen buttons draw inside themselves while busy | the specs that hold an answer open; no pass audits one, and one would fail each of the fourteen on `nested-interactive` | `login.component.spec.ts`, `import-wizard.smoke.spec.ts`, above |
-| WebKit's touch path: a touch drag, a tap that leaves no focus | dispatched touch events and a page-focused pick in Chromium; a later run in the simulator's Mobile Safari | `file-dropzone.component.spec.ts`, above |
-| The Undo notice on a phone: a focused control kept clear of it, its lift over the bottom nav, the last row's room | measured in Karma's window, the safe area set by hand; a real safe area and WebKit's order of its own scroll into view and `focusin` in a later browser and device run | `notification.service.spec.ts`, `main-layout.component.spec.ts`, above |
-| A service worker's message against the idle task | a stand-in worker in the spec; a dispatched message in a later browser run (diagnostic-grade) | `app.config.spec.ts`, above |
-| A notification booked on a device: the re-booked reminder, the recap nudge | the real sweep over stored rules with the plugin a spy; iOS's own answer in a later device run | `reminder.service.smoke.spec.ts`, above |
+| WebKit's touch path: a touch drag, a tap that leaves no focus | dispatched touch events and a page-focused pick in Chromium; a finger's drag and a tap on a remove in the simulator's Mobile Safari; a tap on an arrow, and focus after a drag, in no run | `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) D1 and D2, above |
+| The Undo notice on a phone: a focused control kept clear of it, its lift over the bottom nav, the last row's room | measured in Karma's window, the safe area set by hand; the landing clear of the notice at 375 by 812 in a driven journey; the notice above the tab bar in Mobile Safari and in the app's web view on the simulator; WebKit's order of its own scroll into view and `focusin` in no run | `notification.service.spec.ts`, `main-layout.component.spec.ts`, [e2e.md](e2e.md) journey 127, D3 and D4, above |
+| A service worker's message against the idle task | a stand-in worker in the spec; a message dispatched on an armed page in a driven journey (diagnostic-grade); a real worker against a real idle callback in no run | `app.config.spec.ts`, [e2e.md](e2e.md) journey 131, above |
+| A notification booked on a device: the re-booked reminder, the recap nudge | the real sweep over stored rules with the plugin a spy; the pending request, the banner and its tap on the native build on the simulator; the re-booked words in a new language on a device in no run (#560) | `reminder.service.smoke.spec.ts`, [e2e.md](e2e.md) D4, above |
 | Forced colours | a local lane over the focused button and the sidebar's links, which CI does not run | `npm run test:forced-colors`, above |
-| What a screen reader speaks | nothing listens: names and descriptions are computed, announcements read off `LiveAnnouncer` | above |
-| A real pointer: a hover fill, `:focus-visible` after a mouse press, focus while the file picker is open | `:hover` rules read from the stylesheet and measured; the focus hand-offs with dispatched presses; a later browser run | `painted-contrast.ts`, `import-wizard.component.spec.ts`, `file-dropzone.component.spec.ts`, above |
-| A key the operating system sends | dispatched `KeyboardEvent`s, a held key's repeat among them; real keys where a later browser run can send them | above |
-| Work with nothing for the emulator to read: the painted-contrast helpers, the test-main gate, the date specs' console, the opacity lexer | the specs and node gates that hold each | `painted-contrast.ts`, `npm run test-main:check`, `npm run opacity:check`, above |
+| What a screen reader speaks | nothing listens: names and descriptions are computed, announcements read off `LiveAnnouncer`; the simulator has no VoiceOver | above |
+| A real pointer: a hover fill, `:focus-visible` after a mouse press, focus while the file picker is open | `:hover` rules read from the stylesheet and measured; the focus hand-offs with dispatched presses; the upload area's hover under the in-app browser's pointer in a driven journey; the step header after a mouse press, and an open file picker, in no run | `painted-contrast.ts`, `import-wizard.component.spec.ts`, `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) journey 126, above |
+| A key the operating system sends | dispatched `KeyboardEvent`s, a held key's repeat among them; the keys the in-app browser can send, Cmd+Z and `n` among them, in driven journeys; a held key and an input method's composition in no run | [e2e.md](e2e.md) journeys 127, 129 and 131, above |
+| Work with nothing for the emulator to read: the painted-contrast helpers, the test-main gate, the date specs' console, the opacity lexer, the date run's wrapper, Tailwind's record, the comment rule | the specs and node gates that hold each; for the comment strips, the smoke run's 950 passing as before | `painted-contrast.ts`, `npm run test-main:check`, `npm run opacity:check`, `npm run test:dates`, `npm run stylesheet:check`, `npm run comments:check`, above |
 
 ## When you add another one
 
@@ -1344,8 +1502,8 @@ and the real behaviour needs a written post-deploy check.
 **A new correctness-bearing query anywhere else?** The emulator will serve it
 unindexed. If it composes more than one equality filter with an order-by, it
 either goes through `buildTransactionWhere`'s contract or it needs its own
-hand-listed entry — and the entry is reviewed, not tested, so say so in a
-comment next to the query.
+hand-listed entry — and the entry is reviewed, not tested, so say so in the
+JSDoc of the function that builds the query.
 
 **A new list under a household?** Declare it in `LEDGER_QUERY_SHAPES`, led
 by `gen ==`, build the query from that shape, and add its composite; `npm run

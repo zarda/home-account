@@ -116,6 +116,11 @@ dialog.
 and up, while `homeaccount.shortcuts-hint-dismissed` is absent from
 `localStorage`.
 
+*Amended by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+and while the account has the single-key shortcuts on; off, the hint stands
+down without being retired.*
+
 - **Per device.** The key lives in the device's storage, beside the
   sidebar's collapsed state, not on the account.
 - **Where.** It hangs off the palette button's start side, absolutely
@@ -292,3 +297,7 @@ event.
   reads no dismissal.
 - **No shortcut is rebindable**, `?` included, and the palette still lists
   destinations, not content. Both are 0073's, unchanged.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `n` and `?` can be turned off in Accessibility settings (WCAG 2.1.4);
+  nothing is rebound, and the palette still lists destinations.*

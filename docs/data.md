@@ -108,9 +108,18 @@ A few counts are worth reading carefully:
 A row for a kind managed inside a tab or a panel carries a query parameter:
 `/budgets?tab=recurring`, `/reports?tab=insights`, `/settings?panel=categories`.
 Budgets and Reports read it into their tab index through
-`tabIndexFromParam`; Settings expands the named panel and closes Preferences,
-because the accordion is `multi` and Preferences is long enough to push the
-requested panel below the fold.
+`tabIndexFromParam`, and follow it while they are open, not only as they are
+built: each one's `followTabLink` opens the tab a link names, moves the strip
+as well as the field, and then takes `tab` off the URL with `replaceUrl`, so a
+second tap on the same link is a navigation the router does not ignore
+([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)
+for Budgets,
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)
+for Reports). Reports also moves focus that sits on one of its tabs to the
+tab the link opens; Budgets leaves it on the old tab. Settings expands the
+named panel and closes Preferences, because the accordion is `multi` and
+Preferences is long enough to push the requested panel below the fold; it
+reads `?panel=` once, on arrival, and leaves it in the URL.
 
 A value naming no section opens the first one rather than nothing — `indexOf`
 returns -1 on a miss and a `MatTabGroup` handed -1 renders no tab at all, so a
@@ -120,7 +129,7 @@ value appears in the target page's exported list, and `app.smoke.spec.ts`
 asserts each list still has as many entries as the strip it describes.
 
 The transactions page carries a different-shaped set of its own. `showAll`
-and `date` describe state and persist like `?tab=`/`?panel=` do. `tx` and
+and `date` describe state and persist, as `?panel=` does. `tx` and
 `action` are one-shot actions instead — `tx` opens and highlights the
 transaction an import-history link names, `action=add` opens the quick-add
 dialog — and both strip themselves from the URL once consumed, navigating

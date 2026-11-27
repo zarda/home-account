@@ -76,7 +76,9 @@ comments and strings included. `tailwind.config.js`'s `content` reads
 `!./src/**/*.testing.ts`, `!./src/app/core/services/testing/**` and
 `!./src/test-main.ts` (Tailwind 3.4.19 reads a negated glob), so a word in a
 spec, a testing helper or the test main ships nothing. A word in an app
-template or `.ts` still ships its utility, a comment included: no such file
+template or `.ts` still ships its utility, a JSDoc included, the one kind of
+comment code keeps
+([code-comments.md](code-comments.md)): no such file
 holds *ring* standing alone, and `theme-aliases.spec.ts`'s case *ships no
 rule for a utility that only a spec names* fails when the sheet Karma builds
 from the same config holds a `.ring` selector. It first finds
@@ -107,6 +109,39 @@ left, `.flex-wrap`, `.invert`, `.line-through`, `.ordinal`, `.ring`,
 `.underline` and `.uppercase`, were each a word only a spec held, and a
 rule-by-rule diff of the two sheets shows nothing else changed. None came.
 
+**`npm run stylesheet:check`** (`scripts/check-stylesheet.mjs`, the CI step
+*Check Tailwind's layer against its record*, right after `colors:check`)
+holds Tailwind's layer to a record, so the next such word fails the commit
+that writes it rather than shipping a rule nothing uses. It rebuilds the
+layer in node, postcss running
+tailwindcss with the repository's config over the three `@tailwind`
+directives, in about a second and with no build, and compares the class
+selectors of its rules with `RECORDED`, a sorted list in the script. A token
+the record does not hold fails, naming the word and the content files that
+spell it standing alone: a word that names a utility by accident is
+reworded, and a class a template starts to use is recorded in the same
+commit. A recorded token the layer no longer ships fails too, so the record
+follows the sheet. The record holds the incidental utilities as well
+(`.blur` from the templates' `(blur)` bindings, `.filter`, `.static`), and
+nothing is tolerated beside it. A live run prints `Tailwind's layer ships
+the 128 class selectors scripts/check-stylesheet.mjs records, built in …
+ms.`, and its `--self-test`, 27 cases, pins each of the four `content`
+exclusions with a fixture tree of its own
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#stylesheetcheck-holds-tailwinds-layer-to-a-record)).
+
+`tailwind.config.js` block-lists `container` and `!container`. Two locals
+named `container` and negated, in `notification-tap.service.ts` and
+`swipe-reveal.directive.ts`, shipped six important `.\!container` rules, the
+bare one and one per breakpoint, and the word left in other files shipped
+`.container`, which no template uses. The locals are `serviceWorker` and
+`scope` now, and the blocklist keeps both rules out whatever a file names
+its things. It took twelve rules out of the initial stylesheet, 520 bytes
+(`styles-*.css` from 32,786 to 32,266, at `b71aaa84`). At the gate's commit
+the record held 129 class selectors, where the branch's base had shipped
+139: the blocklist took two, and eight had left with the branch's template
+commits. It holds 128 since the comment strip took the template comment that
+alone spelled `sticky` (`f730cf43`).
+
 ## What a component declares
 
 A Material module in a component's `imports: [...]` that its template never
@@ -125,7 +160,7 @@ reaches it.
 Two gates cover the two halves.
 
 **`npm run material:check`** (`scripts/check-material-imports.mjs`, a CI step
-after *Check direction*) holds three rules. The first parses each
+after *Check direction*) holds four rules. The first parses each
 `@Component`'s `imports:` array and the template it declares, and fails when
 a listed Material module contributes no selector that template uses. The
 second is about one select's empty option (below). The third fails a
@@ -133,15 +168,30 @@ component whose template declares a `<mat-datepicker>` without
 `RelabelOpenCalendarDirective` in its `imports`, since a calendar open across
 a change of language would keep its close button's old words and nothing else
 would say so ([locale-formatting.md](locale-formatting.md#what-a-datepicker-shows-and-reads),
-[ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)). What the first proves is bounded on purpose:
+[ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+It holds a calendar created in code to the same rule, a `createComponent(`
+or `new ComponentPortal(` of `MatDatepicker` that does not name the
+directive in its `directives`, and fails any range picker, in a template or
+in code, whose labels the directive cannot relabel
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md#the-calendar-rule-reaches-a-range-picker-and-a-calendar-made-in-code)).
+The fourth fails a card part (`mat-card-title`, `mat-card-subtitle`,
+`mat-card-header` or `mat-card-content`) whose `class` holds a Tailwind
+utility that Material's card sheet overrides in the built app: the app links
+the global sheet before the sheets components add as they render, while
+Karma links it last, so on a tie the utility wins in every spec and loses in
+the app. It reads each part's selectors and properties from the installed
+`card.mjs`, and what a utility sets from the installed tailwindcss over
+`tailwind.config.js`
+([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md#materialcheck-fails-a-utility-materials-own-card-styles-override)).
+What the first proves is bounded on purpose:
 
 - A table maps **28 Material modules** to their full transitively-exported
   selector sets, spelled as the installed `@angular/material` spells them.
   `--self-test` asserts every string in it against the selectors the
   installed package actually declares, plus the three re-export edges it
-  leans on (List → Divider, Input → FormField, Select → Option); its 70
-  cases cover the second and third rules' fixtures too, so it prints
-  `check-material-imports self-test: 70 passed`. A Material upgrade that
+  leans on (List → Divider, Input → FormField, Select → Option); its 91
+  cases cover the other three rules' fixtures too, so it prints
+  `check-material-imports self-test: 91 passed`. A Material upgrade that
   renames a selector fails the self-test, where the fix is the table — not
   the app, where the fix would look like deleting a live import.
 - Matching is lenient in every direction but one: an attribute selector
@@ -149,9 +199,12 @@ would say so ([locale-formatting.md](locale-formatting.md#what-a-datepicker-show
   commented-out markup counts as a use. Every leniency can only miss a dead
   entry, never invent one, so a clean run is a floor rather than a proof.
 - What it skips is **counted and named in the output**: any module not in
-  the table. A live run prints `Checked 343 Mat*Module entries across 103
+  the table. A live run prints `Checked 342 Mat*Module entries across 103
   components (0 with no template).`, `Skipped 0 entries outside the
-  table.`, `No unparsed files.` and the findings. It had a second skip, for
+  table.`, `No unparsed files.` and the findings; for the other rules it
+  prints `Checked 10 components that declare a calendar.`, `Checked 0
+  calendars created in code.` and `Checked 85 card parts (3 with a class)
+  against Material's card sheet.` It had a second skip, for
   provider-only modules, which held one, `MatNativeDateModule`; no component
   imports it now, and the skip went with it. A file whose
   `@Component(` count exceeds the decorators the parser could read is listed
@@ -186,7 +239,7 @@ In any template under `src/app`, a `<mat-select>` whose body holds a
 fails, and a bound expression is trusted. The body runs to the select's own
 `</mat-select>`, matched exactly, so a `<mat-select-trigger>` ahead of the
 options does not end it, and HTML comments are masked first. A live run
-prints `Checked 41 mat-select elements across 96 templates (8 offer a null or
+prints `Checked 42 mat-select elements across 96 templates (8 offer a null or
 undefined option).` It cannot see an option whose null comes from data (the
 reminder select's, which the dialog's real-template spec covers), an option
 bound to an expression that is undefined without naming it, such as
@@ -240,9 +293,12 @@ Two rules follow from it:
   assigned in a promise callback will not repaint the view. Fields written
   only from event handlers or `ngOnChanges` are fine — both already mark the
   view dirty.
-- **`markForCheck()` is for third-party imperative APIs only**, and gets a
-  comment naming the API. The two current uses are Material's datepicker,
-  which caches `dateClass` results outside anything Angular tracks.
+- **`markForCheck()` is for state nothing Angular tracks**, a third-party
+  imperative API's above all, and the reason goes in the JSDoc of the member
+  that calls it, since code carries no other comment
+  ([code-comments.md](code-comments.md)). Material's datepicker is the
+  first case: it caches `dateClass` results outside anything Angular
+  tracks.
 
 Note what this did *not* buy. Profiling one dashboard period toggle before
 and after showed 117 versus 122 template updates — noise. The app was
@@ -292,6 +348,57 @@ accepted and has not been measured.
 Against 2,427,920 bytes (JavaScript 2,396,227, stylesheet 31,693, in 64
 initial files), measured by `npm run build:analyze` from a production build
 of `26.11.186` on 2026-11-20.
+
+The work of #557, #554 and the comment rule (#558) ran the initial bundle
+past that warning as it was built: a build over the warning completes
+([Known gaps](#known-gaps)), and the warning moves once for the whole of it,
+in both configurations, by the rule at the end of this section. Each part
+measured the figure from a production build as it landed, against the
+2,428,000-byte warning, and the warning stood at 2.428 MB through all of it:
+
+| Part | Measured at | Over the warning | What moved, as the part measured it |
+|---|---|---|---|
+| One focus indicator on every Material control ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)) | `5d0d11b6` | 1.18 kB | the indicator's rules in the global stylesheet, 703 bytes (`styles-*.css` from 31,693 to 32,396) at `269977a1`, from 2,427,864 bytes before it; the part's later commits were not split input by input |
+| Headings and looks ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)) | `8e1b48c2` | 796 bytes | `MatButtonModule` left Budget Progress |
+| The count that knows what it counted ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) | `f4610331` | 1,259 bytes | +463, the matcher |
+| The kept delete (ADR 0203) | `4b3cce0b` | 3,673 bytes | +2,414: the store and the lock, then the arming and `holds`, then the session check; the resume is a lazy chunk, 1,838 bytes |
+| The reader's window, the dialog hold and Ctrl/Cmd+Z (ADR 0203) | `7040ed01` | 5,855 bytes | +2,182, which ADR 0203 splits by input |
+| Focus after a delete and clear of the notice (ADR 0201) | `9ad3a864` | 7,629 bytes | +1,774: the notice's listeners, its mark on the body, its height property and `keepClear`; the transaction list is lazy |
+| Reads that end quietly ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)) | `0c5242d4` | 8,200 bytes | +571 since before `452dec7a`: the client half, in the services it changes |
+| The restores the page guard asks for ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)) | `ce7f138c`, `d40f4c27` | 8,360 and 8,708 bytes | +160 for `ThemeService`'s, +348 for `AccessibilityService`'s |
+| The `container` blocklist (ADR 0205) | `b27da64d` | 8,188 bytes | −520, twelve rules out of the stylesheet ([above](#tailwinds-utilities-in-the-stylesheet)) |
+| #554 ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)) | `a169455c`, `8b90cd34`, `64d3b1d6`, `2a2baad3` | 8,481, 8,894, 8,892 and 11,451 bytes | +293 for the review sentences and the doubt, +413 for the reminder re-book's `stillPending`, −2 for the typed taxonomy, +2,559 for the rest (below) |
+| The fixes the first browser run asked for | `2e696db5` | 11.48 kB | — |
+| The whole-app audit's fixes ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)) | `7015ba0c`, `5d1cc9cb` | 12.24 and 13.48 kB | — |
+| The comment strip ([ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)) | `f730cf43` | 13.41 kB | the global sheet from 32,355 bytes to 32,309: its `@charset` gone and two adjacent `html` rules joined |
+
+#554's last 2,559 bytes, input by input over the initial outputs (summed
+`bytesInOutput`, esbuild's attribution before its final chunk pass, which
+sums higher than the total): `relabel-open-calendar.directive.ts` +175, and
+Material's `datepicker.mjs` +430, `select.mjs` +240 and `core.mjs` +88,
+since `MatDatepickerInput` is now referenced from an initial chunk, for the
+date field that drops a stale parse error (`ee3caaab`), beside the chunk
+regrouping that followed (the pseudo-checkbox +421, the option chunk −408,
+the CDK's selection model −249, `list.mjs` −146); `app.config.ts` +271
+and `notification-route.utils.ts` +150, for the tap heard before the app is
+idle (`59ee88f1`); `reminder.service.ts` +909, for the quiet week's watch
+(`75e05e32`); and for the single-key switch (`2a2baad3`) the palette's
+template +1,209, `keyboard-shortcut.service.ts` +572, `user.model.ts` +60
+and `analytics-events.ts` +27. `drag-drop.mjs` +907 against
+`ai-import.service.ts` −603 and `color-contrast.utils.ts` −172 is the
+minifier renaming once two chunks merged; no source of theirs changed.
+
+The `anyComponentStyle` budget did not move, and no build of the wave raised
+its warning. The review card's sheet, compiled by Sass and compressed, went
+from 10,922 bytes at `6933ef86` to 11,788 with the phone card
+(`06b518b9` to `37a40f01`), 212 under the 12,000-byte warning: each phone
+rule compiles twice, once under the viewport query and once under the
+table's container query
+([ui-overflow.md](ui-overflow.md#where-each-rule-is-enforced)), so a later
+one costs its bytes twice. The import wizard's went from 11,101 to 11,133
+with its phone gutter (`3e872610`) and to 11,191 with the step header's
+focus rules (`1e641950`). Since then only the comment strip (`f730cf43`) has
+touched either sheet.
 
 The warning went up, to 2.428 MB, when the work of #542, #543, #544, #545,
 #546 and #555
@@ -1089,7 +1196,9 @@ reaches without a route change: the `categoryGlyph` pipe the eagerly loaded
 transaction form uses, `AuthService`'s field-level preference writes and
 the re-read every writer merges through, the routes reminders carry and
 the arming of the tap service (from an idle task on the web, at once in
-the iOS app; the service itself is a dynamic import), the weekly recap's fold that the reminder sweep's nudge gate runs
+the iOS app; the service itself is a dynamic import; since #554 a listener
+in the first load also hears a tap that comes before the idle task, and its
+message reader is initial, [ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md#a-tap-heard-before-the-app-is-idle-lands)), the weekly recap's fold that the reminder sweep's nudge gate runs
 (`ReminderService` is built at startup), the `?` shortcut and the palette's
 inline Shortcuts section, the header's palette button and its one-time
 hint, and the install prompt `PwaService` now holds.
@@ -1146,10 +1255,15 @@ CI. The real run needs a production build, so it is local only
   catches growth past a threshold, not a steady creep beneath it, and
   `build:analyze` runs only when someone runs it.
 - The warning stops nothing. A build over it completes, as the builds of
-  the work of #542 to #546 and #555 did until the warning moved
-  ([the budget](#the-budget)); only the 2.7 MB error fails one.
-- Only `.ring` is read back from the stylesheet. A word in an app template
-  or `.ts` that names any other Tailwind utility, a comment included, ships
-  it, and nothing fails; three of the four `content` exclusions
-  (`*.testing.ts`, `core/services/testing/**`, `test-main.ts`) remove nothing
-  today and no case pins them (ADR 0195).
+  the work of #542 to #546 and #555 did until the warning moved, and as
+  those of #557, #554 and #558 did ([the budget](#the-budget)); only the
+  2.7 MB error fails one.
+- `stylesheet:check` holds Tailwind's layer, not the stylesheet the build
+  ships: `styles.scss`'s own rules and Material's are not read. The
+  incidental utilities its record holds (`.blur`, `.filter`, `.static` and
+  the rest) still ship bytes no template asks for, and its file lister is
+  the fast-glob tailwindcss installs, not a declared dependency, so a
+  Tailwind release without it breaks the gate's listing (ADR 0205). Three
+  of the four `content` exclusions (`*.testing.ts`,
+  `core/services/testing/**`, `test-main.ts`) still remove nothing today;
+  the gate's fixture cases now pin each.

@@ -282,15 +282,22 @@ has.
 
 ### Firestore event triggers
 
-`deploy-functions` also ships three functions set off by Firestore writes:
-`onFeedbackCreated` ([feedback.md](feedback.md)), and the two household
+`deploy-functions` also ships five functions set off by Firestore writes:
+`onFeedbackCreated` ([feedback.md](feedback.md)); the two household
 cleanups, `onHouseholdMemberDeleted` and `onHouseholdDissolved`, which
 delete what a deleted membership or household left in its generation
 ([household.md](household.md),
-[ADR 0161](ADR/0161-a-deleted-membership-or-household-is-swept-by-server-triggers-as-a-backstop.md)).
-All three are 2nd gen, run in asia-east1 under the global options, and are
-delivered through Eventarc. The two cleanups bind no secret and set
-`retry: true`, so a transient failure is delivered again.
+[ADR 0161](ADR/0161-a-deleted-membership-or-household-is-swept-by-server-triggers-as-a-backstop.md));
+and the two receipt sweeps, `onTransactionUpdated` and
+`onTransactionDeleted`, on `users/{uid}/transactions/{txId}`, which delete
+the receipt objects a transaction's update emptied or its delete left
+behind ([receipt-quota.md](receipt-quota.md),
+[ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+All five are 2nd gen, run in asia-east1 under the global options, and are
+delivered through Eventarc. The four sweeps bind no secret and set
+`retry: true`, so a transient failure is delivered again. The receipt
+sweeps run once per event: every edit of a transaction and every delete,
+one per row of a wipe or an account deletion.
 
 **An event trigger needs no public invoker.** Eventarc calls it as the
 Compute Engine default service account, not as the app, so nothing in
@@ -312,9 +319,10 @@ and re-run the failed job, as that first deploy did.
 new Cloud Run service and a new Eventarc trigger, which the CLI places in the
 database's own location, read from the live database at deploy time
 (`lib/deploy/functions/services/firestore.js`). The first `deploy-functions`
-run that carries the two cleanups creates both, so it runs longer than a run
-that only updates. A green job says they were created; that they exist and
-are wired is read after it:
+run that carries the two cleanups creates both, and the first that carries
+the two receipt sweeps creates those, so each runs longer than a run that
+only updates. A green job says they were created; that they exist and are
+wired is read after it:
 
 ```bash
 gcloud firestore databases describe --database='(default)' --project home-accounter --format='value(locationId)'
@@ -324,9 +332,9 @@ gcloud eventarc triggers list --location=asia-east1 --project home-accounter
 The first reads where the database is: `firebase.json` names asia-east1, but
 the CLI reads that value only to create a database that does not exist, so
 it is not a check. The second, in that location, lists a trigger for each of
-the three. A trigger missing there receives nothing, and nothing in the app
-notices, because the clients delete the same documents on their own paths:
-what is lost is the backstop.
+the five. A trigger missing there receives nothing, and nothing in the app
+notices, because the clients delete the same documents and receipt objects
+on their own paths: what is lost is the backstop.
 
 ## Index deletions never happen from CI
 

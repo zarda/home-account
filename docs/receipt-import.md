@@ -382,7 +382,12 @@ is added up from the lines that were*, *the printed total is far from the sum
 of the lines read* and *no date could be read, so today's is filled in*, where
 they read *only 50% sure* and *only 0% sure*. A cloud grade nobody reported
 and nothing explains reads the scan's sentence, with no figure
-([ADR 0190](ADR/0190-a-review-sentence-names-where-its-grade-came-from-and-quotes-a-percentage-only-where-a-model-reported-one.md)). The converter marks a row the device read, `readOnDevice`, from its
+([ADR 0190](ADR/0190-a-review-sentence-names-where-its-grade-came-from-and-quotes-a-percentage-only-where-a-model-reported-one.md)).
+A reason leaves with its grade: when the amount or the date is answered on
+the card, or a split or a merge drops the amount's grade, that field's
+`fieldDoubt` reason goes too (`withoutFieldDoubt`), and the other field's
+stays
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)). The converter marks a row the device read, `readOnDevice`, from its
 `source`, and the form reads the scan's own `source`
 ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
 
@@ -694,6 +699,15 @@ lower still, at the floor the categorization ladder already uses for rows
 nobody could answer. The last case is not rare — the fallback parser reads
 figures and never looks at what was bought, so every scan it handles lands
 there ([ADR 0051](ADR/0051-an-uncategorized-row-is-graded-where-it-is-coerced.md)).
+On the ladder's model rung `applyCategorizations` marks every answer it
+places by where its grade came from: `reported` when the categorizer gave a
+number of its own, which the chip quotes in a sentence that names the AI
+(*Suggested by the AI, which was 72% sure of it*), and `model` when it gave
+none, still graded 0.8, which the chip says as *Suggested by the AI — check
+that it fits*. An answer it could not place, a missing entry and the
+provider's failure fallback stay unmarked
+([import-fields.md](import-fields.md#what-the-chip-says-of-its-grade),
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
 The on-device path is no exception. The vocabulary Apple's foundation model
 receives is the same catalog rendering the cloud providers use — active
@@ -1205,6 +1219,20 @@ which also seals the stepper for the duration of the write — the header could
 be clicked back onto Review while rows were being written, onto a card editing
 rows the service had already snapshotted.
 
+**The step header Continue focuses takes no fill.** Continue moves focus to
+the next step's header through CDK's key manager, whose origin is *program*,
+and Material fills a header focused that way with a 12% tint of its text
+colour, so the Review header turned grey after a mouse Continue as well as
+after Enter. The wizard's `.modern-stepper` sets
+`--mat-stepper-header-focus-state-layer-color: transparent`, so it lays no
+fill however focus came, and a header focused from the keyboard shows the one
+focus indicator every Material control shows, inside the header, whose
+`overflow: hidden` cuts none of it ("lays no focus fill on the step header
+Continue focuses, in every palette" and "shows the focus indicator of the
+step header Continue focuses inside the header, which clips its overflow and
+cuts none of it off, in every palette";
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+
 **A photo never costs its transaction.** A receipt image is compressed to fit
 the 2 MB ceiling on its way into Storage — at `uploadReceipt`, the one call
 every door passes through, so no door can skip it (ADR 0067). What the model
@@ -1450,6 +1478,17 @@ still read as receipts, or, from *Statement*, falling back to receipts unseen.
 Both chips' words are measured as painted in the four palettes, picked and
 not, at AA on what each stands on, and the picked chip's checkmark at 3:1
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)).
+A focused chip is read too, its label at AA over its state layer at
+Material's 0.12, picked or not ("reads a focused receipt-or-statement chip's
+label at AA with its state layer over the fill, picked or not, in the four
+palettes"), and its focus indicator in its own text colour at 3:1, cut off by
+nothing. axe now scores both labels as well, in each scheme, with the chips'
+focus-indicator spans hidden for that pass alone, since with the spans shown
+axe leaves both labels undecided (`bgOverlap`): `` `scores the
+receipt-or-statement chips' labels for contrast with their focus-indicator
+spans hidden in the ${scheme} scheme` ``
+([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
 
 **A statement photo is refused rather than queued.** With *Statement* picked
 and no connection, the statement door says cloud AI could not be reached

@@ -109,6 +109,10 @@ root) receives a tap in a page that is already running.
   stays out of the initial bundle. On the web it waits for an idle task
   (`whenBrowserIdle`); in the iOS app it loads at once, from the app's own
   files (see *Things that only became apparent*).
+  *Amended by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  on the web, until the idle task arms the service, a listener on
+  `navigator.serviceWorker` hears a tap's message and arms it at once.*
 - **Web:** a `message` listener on `navigator.serviceWorker` that acts only
   on `notification-route`. The type is a literal on both sides. The
   listener is removed when its injector is destroyed, because the container
@@ -184,6 +188,10 @@ produces it and drops it unread, as 0096 decided, so it asks nothing there.
 - **One question at a time.** The answer is asked once at a time per account
   and week, and a yes is remembered for the session. A quiet answer is asked
   again on the next pass, since the next expense makes it news.
+  *Amended by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  while a quiet answer stands, this device's next add or update that can give
+  the week news starts that pass at once.*
 - **The pass waits for it.** A sweep closes the bill listener and numbers
   itself (`retireSweeps`) before the read. After it, a pass that a later
   pass or a cancel has overtaken stands down and resolves with the later
@@ -325,6 +333,10 @@ produces it and drops it unread, as 0096 decided, so it asks nothing there.
   ten-second timeout, or a three-second delay where the browser has none. A
   worker message that reaches a tab before then is dropped. A tap with no
   tab open is not affected, because the new tab opens at the route.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  until the service is armed, a listener on the worker container hears the
+  tap's message and arms it at once with the route.*
 - **A mounted `/budgets` keeps its tab.** The budgets page reads `?tab=`
   from the route snapshot when it is created. A budget alert tapped while
   the page shows Recurring or Goals reuses the mounted page, and the tab
@@ -339,6 +351,12 @@ produces it and drops it unread, as 0096 decided, so it asks nothing there.
   it, books nothing until the next sweep runs: a return to the foreground
   past the five-minute debounce, a settings toggle, or the next launch. If
   none runs before Monday at nine, there is no nudge.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  while a quiet answer stands, the first add or update this device saves in
+  the fortnight the gate reads sweeps at once and books the nudge; another
+  device's expense, one saved while the gate reads and a closed app still
+  wait.*
 - **A week that loses its news keeps its nudge for the session.** A yes is
   remembered per account and week. Deleting the only expense of the
   fortnight leaves the booked nudge in place until a later session asks
@@ -350,8 +368,16 @@ produces it and drops it unread, as 0096 decided, so it asks nothing there.
   the nudge's gate reach an iPhone only with a new native build. The web
   half ships with hosting. The iOS half is proven by unit specs only; no
   simulator run was made for it.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a reminder delivered in the native build on the simulator was tapped and the
+  app opened on the dashboard at the bill's row; its focus was not read.*
 - **No notification was tapped in a browser or on a device.** The browser
   run drove the links a tap opens, by URL. The worker's `notificationclick`
   cannot be raised there, and is proven by `share-target-sw.spec.ts`; the
   constructor's click and the native listener are proven by their unit
   specs.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  one was tapped on the simulator; in a browser the worker's
+  `notificationclick` is still not raised.*

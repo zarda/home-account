@@ -1,18 +1,22 @@
 # Keyboard shortcuts and the command palette
 
-Three global shortcuts, all scoped to the signed-in shell, and a palette that
+Four global shortcuts, all scoped to the signed-in shell, and a palette that
 lists them. The reasoning and the rejected alternatives are in
 [ADR 0073](ADR/0073-shortcuts-live-in-the-shell-and-the-palette-reads-the-sidebars-list.md);
 why `?`, the palette's Shortcuts section, the header's palette button and its
 one-time hint exist is in
-[ADR 0168](ADR/0168-the-palette-lists-the-shortcuts-and-the-header-opens-it-and-about-offers-to-install-the-app.md).
+[ADR 0168](ADR/0168-the-palette-lists-the-shortcuts-and-the-header-opens-it-and-about-offers-to-install-the-app.md);
+why `Ctrl/Cmd+Z` takes back a waiting delete is in
+[ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md);
+and why `n` and `?` can be turned off is in
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md).
 
 | Key | What it does |
 |---|---|
 | `n` | Opens the add-transaction dialog |
 | `Ctrl+K` / `Cmd+K` | Toggles the command palette |
 | `?` | Opens the command palette on its Shortcuts section |
-| `Ctrl+Z` / `Cmd+Z` | Takes back the delete still waiting for its Undo; in a text field, under a dialog or during a composition it is left to the browser |
+| `Ctrl+Z` / `Cmd+Z` | Takes back the delete still waiting for its Undo; in a text field, under a dialog or an overlay that covers the page, during a composition, or with no delete waiting, it is left to the browser |
 
 The header's palette button opens the same palette at every width, and is
 the only way in on a touch screen.
@@ -46,15 +50,21 @@ host: {
   '(document:keydown.meta.k)': 'onPaletteHotkey($event)',
   '(document:keydown.?)': 'onHelpHotkey($event)',
   '(document:keydown.shift.?)': 'onHelpHotkey($event)',
+  '(document:keydown.control.z)': 'onUndoHotkey($event)',
+  '(document:keydown.meta.z)': 'onUndoHotkey($event)',
 }
 ```
+
+The same map binds `(document:keydown.escape)` to `onEscape()`, which closes
+the drawer a phone or a tablet opens over the page, and is no shortcut.
 
 `/login` and `/lock` are top-level routes **outside** this layout, so a
 signed-out or locked session can never receive a shortcut. That is a property
 of the routing, not a check anybody has to remember to add.
 
-Two lines for the chord because Angular matches the modifier by name, not by
-platform: `control.k` is the Windows/Linux chord, `meta.k` the macOS one.
+Two lines for each chord because Angular matches the modifier by name, not by
+platform: `control.k` and `control.z` are the Windows/Linux chords, `meta.k`
+and `meta.z` the macOS ones.
 
 Two lines for `?` too, because Angular folds Shift into the key it matches: a
 US layout's Shift+/ arrives as `shift.?`, while a layout with an unshifted `?`
@@ -70,7 +80,7 @@ The handlers take `Event` and narrow to `KeyboardEvent`. A host binding's
 ## The guard chains
 
 They are different on purpose. Adding a guard to one is not a reason to add it
-to the other.
+to another.
 
 ### `n` — the account's switch, then three guards, in order
 
@@ -136,6 +146,35 @@ the key. Only then does it `preventDefault()` and open the palette with
 Its dialog config is exactly `{ width: '520px', maxWidth: '95vw' }`, with no
 data; only `?` passes a section.
 
+### `Ctrl/Cmd+Z` — six guards of its own, then the waiting delete
+
+`handleUndoHotkey` takes back the delete still waiting for its *Undo*, from
+wherever focus is: the list, the row that took the deleted row's place, the
+notice itself. It reads no account switch, since it is a chord, and it stands
+down, leaving the key to whatever has it, for:
+
+1. **An IME composition** committing the key (`isImeComposition`).
+2. **Shift or a repeat.** Shift makes the chord redo, and a held key repeats.
+3. **An open dialog** (`dialog.openDialogs.length > 0`), whose key it is.
+4. **An overlay that covers the page**: any `.cdk-overlay-backdrop` or
+   `[aria-modal="true"]` in the document (`COVERING_OVERLAY_SELECTOR`), so a
+   menu, a select's panel, a date picker or the phone's drawer.
+5. **A target that keeps typing**: a text input, a textarea, a select or an
+   editable region (`keepsTypingToUndo`), where the browser's own undo takes
+   back the typing. It is narrower than `n`'s `ownsTypedKey`: a checkbox, a
+   button, a closed select's trigger and the notice's own *Undo* keep the key
+   working.
+6. **No delete waiting.** `PendingDeleteService.undoWaiting()` takes back
+   the newest delete, and answers false when none waits or its flush has
+   begun. Only the newest can wait, since deferring a second makes the first
+   real.
+
+Only when a delete came back does it `preventDefault()`, as `n` claims its
+key only on the path that acts: with nothing waiting, the browser's own
+`Ctrl/Cmd+Z` is untouched. The delete service is looked up through the
+injector as the key is pressed, so building the shortcuts builds no delete
+service.
+
 ## The palette
 
 `Ctrl/Cmd+K`, type a few letters, Enter.
@@ -196,12 +235,18 @@ back.
 | `n` | `shortcuts.addTransaction` |
 | `Ctrl` + `K` / `⌘` `K` | `shortcuts.openPalette` |
 | `?` | `shortcuts.showShortcuts` |
+| `Ctrl` + `Z` / `⌘` `Z` | `shortcuts.undoDelete`, *Take back a delete while its Undo is shown* |
+
+While the account has the single-key shortcuts off, the `n` and `?` rows are
+not drawn, and a note under the list, `shortcuts.characterKeysOff`, says the
+two keys are off and where to turn them back on.
 
 - **It is never a command.** It is not in `filtered()`, and nothing in it is a
   `.palette-item` or focusable, so Enter in the search box and the arrow keys
   never reach it.
 - **Markup.** A `<section>` titled `palette.sectionShortcuts`, holding a `<dl>`
-  of three rows: a `<dt>` of `<kbd>` keys beside a `<dd>` saying what they do.
+  of four rows, or of the two chords and the note after it while `n` and `?`
+  are off: a `<dt>` of `<kbd>` keys beside a `<dd>` saying what they do.
 - **Both modifiers are shown**, because nothing in the app detects the
   platform. Each chord is one `.shortcut-chord` group that does not wrap, so
   the keys column wraps only between chords; a wrap inside one left `⌘` at the
@@ -212,7 +257,16 @@ back.
   missing from a first open made offline.
 - **Key caps** paint `--text-primary` on `--surface-muted` with a
   `--border-strong` edge, a pair `contrast:check` scores
-  ([accessibility.md](accessibility.md)).
+  ([accessibility.md](accessibility.md)). axe scores no text of punctuation
+  alone, as `?`, `+` and `/` are, nor a `⌘`, a technical symbol its
+  `nonBmp` reading sets aside, so the palette's spec paints every key, and
+  the `+` and `/` between keys, itself, in the four palettes.
+- **Its height.** The palette is held by the dialog pane's `90vh` cap: the
+  global `.mat-mdc-dialog-content { max-height: none !important }` undoes
+  `.palette-content`'s own `max-block-size: 60vh`. In a short window the
+  section runs under the content area's bottom, and is reached by scrolling
+  the content area or by moving focus into the commands; in Karma's 413 px
+  window the fourth row's end stood 7.31 px under the fold.
 
 ## The header's palette button, and the one-time hint
 
@@ -292,14 +346,20 @@ palette — so the dialog config lives in one place.
    `characterShortcuts()` before it and returns before `preventDefault()`
    while the switch is off, so the account's off switch covers it (WCAG
    2.1.4); a chord never reads it.
-4. **Then decide the other two deliberately.** Does an open dialog mean the key
-   should stand down (usually yes), and is the key something a person types
-   (a printable character: yes, so use `ownsTypedKey`; a chord: no)?
-5. **Decide whether to always `preventDefault()`.** If the chord is one the
-   browser owns, claim it on every path or not at all.
+4. **Then decide the others deliberately.** Does an open dialog, or an
+   overlay that covers the page, mean the key should stand down (usually
+   yes)? Is the key something a person types (a printable character: yes, so
+   use `ownsTypedKey`; a chord: no), or one a text field answers itself
+   (`Ctrl/Cmd+Z` undoes typing, so `keepsTypingToUndo` leaves it there)?
+5. **Decide when to `preventDefault()`.** A chord whose browser action the
+   shortcut replaces, as `Ctrl/Cmd+K` replaces the address bar's, is claimed
+   on every path or not at all; one whose browser action still serves when
+   the app has nothing to do, as `Ctrl/Cmd+Z` does, is claimed only when it
+   acts.
 6. **Spec the guards individually.** `keyboard-shortcut.service.spec.ts` has one
-   case per guard and one asserting the two chains have not been folded
-   together; that last one is the regression this design is most likely to take.
+   case per guard and one asserting the palette's chain has not been folded
+   into `n`'s ("does not fold the palette into the add-hotkey guard chain");
+   that last one is the regression this design is most likely to take.
 7. **List it in the Shortcuts section**, a row in the palette's
    `ng-template #shortcuts`, with its label under `shortcuts.*` in all three
    catalogs.
@@ -311,27 +371,59 @@ palette — so the dialog config lives in one place.
 
 - `keyboard-shortcut.service.spec.ts`: each guard of each chain; `?` opens the
   palette on its section and claims the key; the palette button's plain
-  config; `paletteOpened` after each door.
+  config; `paletteOpened` after each door. "Ctrl/Cmd+Z takes back the waiting
+  delete, but not in a text field, a composition or under a dialog" and
+  "stands down while a real select's panel is open, and acts once it has
+  closed"; with the Shift and repeat guard taken out, two cases fail. Under
+  "the account's switch for the single-key shortcuts (WCAG 2.1.4)": "n and ?
+  do nothing and stay unclaimed when character shortcuts are off; Ctrl+K
+  still opens the palette", "reads the switch as each key is pressed: n acts
+  again once the account turns the keys back on" and "holds the switch on
+  this device before the account has it, until the account answers otherwise
+  or another account comes in".
 - `main-layout.component.spec.ts`: a real `?` keydown, with and without Shift,
-  reaches the handler and nothing else.
+  reaches the handler and nothing else, and so does each `Z` chord
+  (`` `reaches the service on ${chord}, and only that handler` ``).
 - `command-palette.component.spec.ts`, in a describe that renders the real
   template: the section's place, its `<kbd>` rows, that it is never a command,
   "is in the DOM on the very first open, after one render and nothing
   awaited, and stays", and "never splits a chord across lines" at 520 px and
-  288 px.
+  288 px; "lists what the keys do on this device, which the switch sets
+  before the account has saved it", "lists only the chords, and says n and ?
+  are off and where to turn them on, when the account turned them off", and
+  "passes the axe sweep with n and ? off, in both schemes, and paints the
+  note as the section paints its quiet words"; and "paints every key, and the
+  + and / between keys, at AA, in the four palettes".
 - `header.component.spec.ts` and `header.overflow.spec.ts`: the button at every
   width; the hint at desktop only, its dismiss, its retirement when the button
   or `?` opens the palette, the focus hand-off, focus back on the palette
   button when a palette opened from the dismiss closes (through the real
   dialog), both storage failures, and the hint inside the toolbar band in en,
-  ja and tc at 1024 px.
+  ja and tc at 1024 px; "stands the hint down while the single-key shortcuts
+  are off, without retiring it, and keeps the button".
 - Against the emulators, `shortcuts.smoke.spec.ts` "opens the palette on its
-  Shortcuts section from '?', passes the axe sweep, and closes on Escape", and
-  `add-entrypoints.smoke.spec.ts` audits the header with the hint at 1440 px.
+  Shortcuts section from '?', passes the axe sweep, and closes on Escape":
+  it holds the section's top and title in view at open with the panel never
+  scrolling as a whole, scrolls the content area to the section's end, scores
+  every row's label there in each scheme, puts the scroll back, and moves
+  focus from the search box to bring what lay under the fold into view. Its
+  second case, "leaves n and ? to the page while the account has the
+  single-key shortcuts off, stands the '?' hint down, and still opens the
+  palette on Ctrl+K", runs with the switch off.
+  `delete-undo.smoke.spec.ts` "brings the row back by Ctrl+Z pressed from the
+  list, with no focus set by script", and `add-entrypoints.smoke.spec.ts`
+  audits the header with the hint at 1440 px.
 
 ## Known gaps
 
-- **None is rebindable.**
+- **None is rebindable.** `n` and `?` can be turned off, which is what WCAG
+  2.1.4 asks of a single-key shortcut; no key can be moved to another.
+- **The switch made on another device** reaches this one at its next profile
+  read: `AuthService` reads the profile with one `getDoc` as a session starts
+  (`getOrCreateUser`) and holds no live listener on it.
+- **Safari's own `Cmd+Z` outside a field**, which reopens a closed tab, is
+  left to Safari when no delete waits, since the chord is claimed only when a
+  delete comes back.
 - **The keys are keyboard-only.** On a touch screen the header's palette
   button is the way in, and the bottom nav's Add menu the touch path to the
   add form.

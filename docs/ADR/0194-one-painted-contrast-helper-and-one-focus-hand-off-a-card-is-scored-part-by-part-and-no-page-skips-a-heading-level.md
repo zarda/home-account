@@ -228,6 +228,15 @@ own state, with Karma's frame at 413px.
 | `shortcuts.smoke.spec.ts`, the palette | destinations below the palette's scroller, skipped | Nothing: the case pins the swept section in view, and the unit palette case scores the rest on the same surface |
 | `app.smoke.spec.ts`, the household switcher's panel | every option, `bgOverlap` | Nothing, and never scored (Known gaps) |
 
+*Amended by
+[0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+the words left undecided above are painted or swept now: the budget form's
+select values and slider value, the plan dialogs' values and suffixes, the
+category dialog's, a phone row's date, the palette's keys and marks, and the
+switcher's choices. Two cells are corrected: the contribution's `EUR` is the
+amount field's suffix, not a select value, and the palette's `?` and `/` are
+never applied, not undecided.*
+
 `auditPlanDialog` returns its `stops` and refuses, rather than reads clean,
 a dialog with no `.mat-mdc-dialog-content` and one whose last stop does not
 show the content's end; the budget dialog's two audit cases expect more than
@@ -674,6 +683,11 @@ The run met no defect on the screens this record owns.
   `household.component.ts`'s landings runs only when focus has already
   dropped by the time `land()` is called, and `land()` and its render run in
   one tick, so no spec can move focus between them.
+  *Corrected by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  an `earlyRead` render hook on the environment injector runs ahead of the
+  landing's `mixedReadWrite` hook in the same tick, so a spec can move focus
+  between the two checks; the household spec now does.*
 - **The destroy case pins where the hook registers, not the helper's body.**
   *cancels a hand-off the render had yet to run* stays green with the hook
   left uncleaned, since Angular ties it to the component's view, which is
@@ -688,11 +702,22 @@ The run met no defect on the screens this record owns.
   AI search dialog specs each hold a case that reads the node's colour in
   `expect(...)`, before the barrel settles motion for the token. Routing
   them through `expectPainted` would close it.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  `expectToken` settles a node and holds any property to its token, and the
+  reads made before any settle, in eleven spec files, go through it or
+  `expectPainted`.*
 - **Inline probes stay.** Probes of other properties (`surface`, `fill`,
   `tokenSize`), single-token probes written in a case, and the spending
   chart spec's `computedBackground` are not folded, and several cases still
   compare `getComputedStyle(x).color` with `tokenValue` and a ratio by hand
   rather than through `expectPainted`. A fold of call sites would close it.
+  *Narrowed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  `computedAs` is the shared probe and `tokenValue` reads through it; the
+  private probes and fourteen colour-and-ratio pairs fold onto the shared
+  helpers, while thirteen more pairs, the menu-panel probe and two reads under
+  a hover layer stay by hand.*
 - **Five files still focus straight from a render hook.**
   `dashboard-card-menu.component.ts`, `dashboard.component.ts`,
   `transactions.component.ts`, `transaction-list.component.ts` and
@@ -708,29 +733,67 @@ The run met no defect on the screens this record owns.
   hook, through `focusRule`, for a reminder's link. The row is no button, so
   a held key presses nothing there, and a lint rule that reads only the
   hook's own body would not see it.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the six calls in those five files go through `focusWhenRendered`, and lint
+  refuses a `.focus()` inside `afterNextRender` outside it. Upcoming Bills'
+  indirect focus stays outside, by decision.*
 - **One household landing has no pin of its `onlyIfDropped`**, for the
   reason under *Things that only became apparent*.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  an `earlyRead` render hook moves focus between the call's check and the
+  landing's, in the same tick, and the household case fails with the option
+  taken off.*
 - **No browser has read a held key, the split parts' hand-off or the note
   lens's.** The pane cannot hold a key, and the run's data offered neither a
   split purchase nor a translated note; the helper's and the components'
   specs hold all three.
+  *Narrowed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  journey 127 drove the split parts' hand-off and the note lens's three, the
+  lens through the page's provider arm (diagnostic-grade), and read the
+  held-key guard by a synthetic repeat with the real keyup held back. No real
+  key has been held.*
 
 ### The sweeps
 
 - **The household switcher's panel is never scored.** All five option texts
   are left undecided (`bgOverlap`): under the words stand the option, the
   panel's opaque fill, the pane and the CDK's transparent backdrop.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  every choice is painted at AA on the open panel, at rest, active and chosen,
+  in the four palettes, and the walkthrough paints the live choices in each
+  scheme; the setup choice moved to `--color-primary-text`.*
 - **Material's select values and the slider's value label** are left
   undecided by Material's layers in the budget form and the plan dialogs.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  the budget form's and the plan dialogs' values are painted against
+  `--mat-sys-on-surface` and the slider's value with its thumb focused; the
+  contribution's `EUR` is the amount field's suffix, not a select value, and
+  is held to its ratio.*
 - **The transaction list's phone row date** is left undecided by its
   pseudo-element (`pseudoContent`).
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  a picked row's date and an unpicked one are painted against `--text-muted`
+  in the four palettes.*
 - **The category form dialog's words are undecided**, and its case claims
   `button-name` only.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  the dialog stands on its surface, and its axe pass scores the title, the
+  labels and Cancel in both schemes.*
 - **Only the plan dialogs refuse a skipped rule.** The shared `runAxe` and
   `summarizeViolations` still read a pass in which axe skipped a rule on an
   error as clean. The same refusal in the shared pass would close it; a full
   diagnostic run found no rule skipped anywhere after the repair, so it would
   break nothing today.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  every axe pass in the testing helpers goes through `runRefusingSkips`.*
 - **No guard catches a spec that leaves the page behind for later specs.**
   Specs that build the real ThemeService leave `dark-theme` or `light-theme`
   on `<html>`, the axe harness's *either scheme* cases clear both classes
@@ -743,10 +806,20 @@ The run met no defect on the screens this record owns.
   guard can stand, with the test main held to the builder's init, is
   [0195](0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)'s
   gap. A printed seed would let a failing order be replayed.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  a page guard the test main imports puts the page back before each spec and
+  fails a run that left an app class or the font scale; the services and
+  helpers that stamp `<html>` put back what they found; a failing run prints
+  its seed; the three cases that walk every stop get 15 seconds.*
 - **One transaction list case measures a fixture row's viewport bottom.**
   *lands a page fetch quietly when the view was destroyed mid-flight* reads
   a value that goes negative only when the fixture lies above the viewport;
   a real run appends each fixture below, so it holds.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  the case scrolls its row into view first, and a twin runs it with the page
+  scrolled past the fixture.*
 
 ### Headings
 
@@ -755,24 +828,51 @@ The run met no defect on the screens this record owns.
   heading passes at any level, and `page-has-heading-one` stays disabled
   because Karma owns the document, so a page whose first heading were an
   `h2` with no `h1` would pass.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  `pageHeadingsOutOfOrder` adds a line when the first heading a reader reaches
+  on a page is not an `h1`, and the walkthrough's page pass and the sign-in
+  spec ask it.*
 - **The Reports tabs past the first get no heading run** in the walkthrough,
   which audits the Forecast tab only in view and never opens the category,
   monthly and insights tabs. Their unit outline cases and journey 124 hold
   them.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the walkthrough picks Categories, Monthly and Insights, reads Monthly again
+  on an empty month and Forecast before and after its first rule, and runs the
+  page's heading order on each.*
 - **Headings a model writes** into the AI summary and the insight narrative
   are not held.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  `holdHeadingsUnder` holds them under the card's title on both render paths,
+  a raw `<h1>` among them.*
 - **The Settings outline wants one decision.** The security activity's label
   is a span, like every Settings section's, while its empty state is an
   `h2`.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the seven section labels are `h2`s and Security activity's empty state an
+  `h3` under its own; the category manager's stays an `h2`.*
 - **Card titles that are no heading.** The AI page's nine cards, the import
   history's records, the insight cards and narrative, and the spending
   analysis's and monthly comparison's two cards each keep a bare
   `mat-card-title`. Nothing skips, but a reader who moves by headings does
   not find them.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  all sixteen are `<hN mat-card-title>`, one level under what heads them, and
+  no template holds a bare `mat-card-title`.*
 - **The sign-in title's utilities do nothing in the app.** `text-2xl
   font-bold mt-4` lose to the card's own rule there and win under Karma; the
   spec pins both. Any other `mat-card-title` whose typography utilities lose
   to the card's sheet in the app has not been looked for.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the card's own rule sets the title at every page title's 24px / 700 in
+  either sheet order, and a fourth `material:check` rule fails a card part's
+  utility that Material's card sheet overrides.*
 
 ### The audit's leftovers on these screens
 
@@ -780,8 +880,15 @@ The run met no defect on the screens this record owns.
   Manage is a Material text button in `--mat-sys-primary` with a 16px
   `arrow_forward`; View All is a plain link in `--color-accent` with an 18px
   `chevron_right`.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  Manage is a View All link, from one mixin the three cards include.*
 - **Budget Progress keeps its own padding**, 12px above its header and 12px
   around its content, where the other cards have 16px 16px 12px.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  it pads its header and content and rounds its corner as the other dashboard
+  cards do.*
 - **The AI insights card keeps an eyebrow title.** Its `h2` reads
   `--text-sm`, weight 600, upper case and spaced, in `--color-primary-text`
   beside its glyph, where the other cards' titles read `--text-lg`, weight
@@ -789,8 +896,21 @@ The run met no defect on the screens this record owns.
   Budget Progress moved onto the others' look. Whether the insights card
   follows them, or keeps its eyebrow as the mark of what a model wrote, is
   not decided.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the summary's and the narrative's titles take every card title's look; the
+  glyph, the gradient and the border mark them.*
 - **The Data page's note reads singular in English.** *Count unavailable —
   this needs a connection.* stands over the list for every unavailable count,
   and offline all of them are; a number-neutral key would close it.
+  *Closed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  the en line reads "Not counted — this needs a connection."; ja and tc are
+  unchanged.*
 - **No browser has shown an unavailable count.** The unit cases hold the
   note, the description and the hidden dash.
+  *Narrowed by
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md):
+  journey 128 showed the note behind a page-only wrapper that fails every
+  count request; one unavailable count beside ready ones, and a real lost
+  connection, are still unshown.*

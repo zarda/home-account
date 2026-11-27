@@ -52,10 +52,12 @@ the client's old Firestore-based count could not do, since an object no
 transaction referenced was invisible to it and still occupied storage.
 
 **A deleted transaction's images are counted out only once its delete is
-real.** A delete from the transactions list waits out a ten-second Undo
-window, longer while its notice is hovered or holds focus, before
-`deleteTransaction` sweeps the row's receipt objects
-([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+real.** A delete from the transactions list waits out its Undo window before
+`deleteTransaction` sweeps the row's receipt objects: ten seconds unless the
+account chose 30 seconds, 2 minutes or until the page is left, longer while
+its notice is hovered or holds focus or a dialog covers it
+([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md),
+[ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 Until then the objects stand and the recount holds them, and
 `ReceiptQuotaService` still finds the row with its `receiptUrl` and notes
 nothing removed. So an account at its limit that deletes a transaction to
@@ -64,6 +66,56 @@ the page, signing out or deleting another row makes the delete real at once.
 A flush takes the waiting delete once however many triggers arrive
 together, so a row's receipts are never counted out twice. Removing an image
 from its transaction does not wait.
+
+**A delete its page did not live to finish is finished at the next start.**
+The device keeps each confirmed delete, with the receipt slots that still
+held an image, until it settles, and that account's next signed-in start on
+the device finishes it. Where the row is already gone, its commit queued
+before the page went, the start does what the commit's chain did not live to
+do: `StorageService.deleteReceiptSlots` for the kept slots and
+`ReceiptQuotaService.invalidateCount()`, which drops the client's cached
+count so it is read again when next asked. That sweep is best-effort, as
+`deleteTransaction`'s own is: an
+object storage refuses to delete is left behind and keeps no record, and the
+server's sweep below takes it (ADR 0203).
+
+## The sweep triggers
+
+Two Firestore triggers, `onTransactionUpdated` and `onTransactionDeleted` in
+`functions/src/index.ts` (the body in `receipt-reconcile-handler.ts`, the
+Admin calls in `receipt-reconcile-admin-deps.ts`), delete the receipt objects
+no row names any more. The app's own sweeps stay, so the count moves at once;
+the triggers are the backstop. Each object they delete sets off the recount
+above once
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md#two-triggers-sweep-the-receipts-nothing-names)).
+
+- **An update that empties a slot** (a tombstone, a shortened array, or the
+  fields deleted with the last image; a legacy `receiptUrl` counts as slot 0)
+  reads that slot's object, and deletes it only if storage created it before
+  the event's time and the row, read once and only when such an object is
+  still there, does not name that slot again. An update that empties no slot
+  asks storage nothing.
+- **A delete** lists `users/{uid}/receipts/{txId}` and deletes each object
+  written before the delete whose name is exactly `{txId}` or `{txId}_<n>`, so
+  another id that starts with this one keeps its objects. It never reads the
+  deleted row's slots, which another device may have refilled.
+- **Each delete names the generation it read** (`ifGenerationMatch`), so an
+  object written again meanwhile is refused with 412 and stays; a 404 is no
+  error. A timeout, a rate limit, a server failure or a dropped socket is
+  rethrown for another delivery (`retry: true`); any other failure is logged
+  and the event let go.
+- **They write nothing to Firestore** and run in `asia-east1` under the
+  global options, unlike the two recount triggers, which follow the bucket to
+  `us-west1`. Under the Functions emulator `reconcileBucketName` answers the
+  demo project's own bucket.
+
+Each is one invocation per transaction edit, receipt or not, and per
+delete, one per row of a wipe or an account deletion. The functions tests
+hold them (`receipt-reconcile-handler.test.ts`,
+`receipt-reconcile-admin-deps.test.ts`, `index-wiring.test.ts` and
+`receipt-client-mirrors.test.ts`, which holds the names the triggers delete
+to the ones `storage.service.ts` writes). Journey 130 in [e2e.md](e2e.md)
+drove both on the emulators.
 
 **Both pin `region: 'us-west1'`**, overriding the workspace's global
 `asia-east1`. The bucket is `home-accounter.firebasestorage.app` and lives in
@@ -244,15 +296,34 @@ Two checks worth running with it, both quick:
   aggregates over transactions carrying a `receiptUrl`, which can differ from
   the authoritative count when an orphan object exists. The UI may therefore
   offer an upload the rules refuse. The refusal is the correct answer; the
-  mismatch is cosmetic and is not reconciled. One way an orphan comes about:
-  the three receipt sweeps ask storage only for the slots that still hold an
-  image, so an object a failed earlier sweep left in a slot already emptied
-  is never asked for again
-  ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
-  Another: a page suspended or killed inside the Undo window, after the
-  flush made as it was hidden has queued the delete's commit. The queued
-  write deletes the row and its household copies on the next start, but the
-  sweep that follows the commit never runs, so the row's receipt objects stay
-  with nothing naming them, counted by the recount and by nothing else; the
-  category budget's stored spent stays stale too
-  ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+  mismatch is cosmetic and is not reconciled. The two ways an orphan used to
+  come about are swept now. The three receipt sweeps ask storage only for
+  the slots that still hold an image, so an object a failed earlier sweep
+  left in a slot already emptied was never asked for again
+  ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md));
+  the update trigger now deletes the object of the slot that write emptied.
+  And a page suspended or killed inside the Undo window, after the flush made
+  as it was hidden had queued the delete's commit, left the row's receipt
+  objects with nothing naming them and its category budget's stored spent
+  stale
+  ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md));
+  the next start now finishes the kept delete, and the delete trigger takes
+  the objects whatever the client did
+  ([the sweep triggers](#the-sweep-triggers)).
+- **Objects older than the sweep triggers stay.** Nothing passes over the
+  bucket, so an orphan left before the deploy that first creates them keeps
+  counting against the quota. A pass over each account's prefix, run once
+  with a margin for appends in flight, would close it (ADR 0204).
+- **An append's uploads stay while no commit names them.** An image an
+  append uploaded and never committed sits in a slot no write empties, so
+  the update trigger never asks for it, and it counts until the row is
+  deleted; one written after its row's delete stays. An append that read the
+  row before a removal emptied its slot, uploaded before that removal
+  committed and commits after the update trigger read the row loses its
+  object, and the row then names an image that is gone (ADR 0204).
+- **The sweep triggers' delete right is unread against the deployed
+  project.** The functions only list the receipt bucket for the recount
+  today; the first deploy that creates the sweep triggers shows whether they
+  may delete there, and whether a live event's time and the generation guard
+  behave as the emulator and the tests assume (ADR 0204,
+  [deploy.md](deploy.md)).

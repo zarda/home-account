@@ -10,7 +10,7 @@ The app talks to three providers — Gemini, OpenAI and Claude — through `Clou
 |---|---|
 | Only Gemini's receipt prompt asked for `receiptCount` | With OpenAI or Claude configured, the multi-receipt review flow in `transaction-form.component.ts` could never trigger — the field it reads was never requested. |
 | Only Gemini's narrative prompt carried the language instruction | OpenAI and Claude described spending patterns in English regardless of the app's locale. |
-| The spending summary opened with two different sentences | Gemini was asked for "structured AI Insights" with every heading on its own `## ` line; the other two were asked for "a brief, helpful spending summary" with headings merely "in the same language". The renderer needs the headings. |
+| The spending summary opened with two different sentences | Gemini was asked for "structured AI Insights" with every heading on its own `## ` line; the other two were asked for "a brief, helpful spending summary" with headings merely "in the same language". The renderer needs the headings, and sets them under the card's title ([below](#the-headings-a-prose-answer-writes)). |
 | Claude's advice prompt was missing its closing instruction | Claude could prefix advice with preamble the other two were told to suppress. |
 | Gemini's CSV prompt was a compressed rewrite | It named the nine target fields without saying what any of them meant. |
 | Generation settings were written per call site per provider | Gemini categorized at `temperature: 0.05`; OpenAI and Claude sent no temperature at all. |
@@ -99,6 +99,10 @@ The check needs prompt *ids* and call sites, which a regex finds in `.ts` just a
 <!-- prompt-registry:end -->
 
 `Since` dates the prompt id, not its wording: a prompt whose text changes keeps the version it was registered in, as the four receipt prompts did when their wording for `type` arrived or changed.
+
+### The headings a prose answer writes
+
+`spendingSummary` asks for its sections on `## ` lines, and `patternNarrative` may write a `#` of its own. The prompt keeps its `## `; where the headings land is the renderer's business, not the prompt's. `AiSummaryComponent` and `InsightNarrativeComponent` pass the final HTML of either render path, `markdownToHtml`'s or the sanitiser's, through `holdHeadingsUnder(html, 2)` in `core/utils/markdown.utils.ts`, which moves the model's headings under the card's `h2` title: the first becomes an `h3`, each later one keeps its step down from the shallowest level the text uses but lands no more than one level under the one before, none goes past `h6`, and only the tag's name changes, so a markdown heading keeps its `markdown-hN` class and the look of the level it was written at. A raw `h4` to `h6` takes the summary's heading look (weight 600, `--text-primary`), as the other levels do. The function reads the markup token by token (`MARKUP_TOKEN`), as the HTML tokenizer splits a page's body, so only a tag the parser makes a heading is held: one inside a comment, on one line or split over markdown's lines, a quoted attribute value, or a raw-text or RCDATA element's words (a textarea's, a title's) stays as written and takes no level, and so does a heading written as text, in inline code or escaped in a code block. `markdown.utils.spec.ts` pins it, among them "passes over a comment, a quoted attribute value and the words of a textarea or title whole, and holds the headings around them" and "counts no heading inside a comment that markdown has split over its own lines, so the first shown heading is h3" ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)). It does not follow SVG or MathML foreign content or a select's own insertion rules, and `markdownToHtml` has no code fences, so a `## ` line between fences is a heading.
 
 ### Single-provider prompts
 

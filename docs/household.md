@@ -178,7 +178,13 @@ that carries one.
   leaves. At most **500** rows (`MAX_BULK_SHARE`) are chosen at once; the
   count and any rows left out are announced together. *Share with…* and
   *Stop sharing* run one household after another over the same rows, show
-  their progress, and report the result in one notification.
+  their progress, and report the result in one notification. The
+  households these controls offer come from one read of the account's own
+  index (`RowSharingService.memberships`). One that answered and then stops
+  on a shutdown (`aborted`) or a refusal ends quietly and keeps the list it
+  read, so *Select* and every *Shared · …* mark stay; one that never
+  answered, or fails another way, still offers none
+  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 - **What a share does.** `LedgerShareService.share` reads the account's
   index again and refuses a household that is not a live membership
   (`notMember`). That read is answered by the index listener from what it
@@ -215,12 +221,16 @@ that carries one.
   says, since a stale cache may not show the latest share — in the row's own
   commit, or in its own transaction for a row linked to a personal goal.
   A delete from the transactions list waits: the confirmed row leaves the
-  list at once, a notice offers *Undo* for ten seconds, and the row and its
-  copies are deleted only when that window ends, or sooner when the page is
-  left or hidden, another row is deleted or the account signs out. Until
-  then every member still sees the copy, and *Undo* leaves it as it was,
-  since nothing was written
+  list at once, a notice offers *Undo* for the window the account chose (ten
+  seconds unless Settings says 30 seconds, 2 minutes or until the page is
+  left), and the row and its copies are deleted only when that window ends,
+  or sooner when the page is left or hidden, another row is deleted or the
+  account signs out. Until then every member still sees the copy, and *Undo*
+  leaves it as it was, since nothing was written
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+  A delete its page did not live to make is kept on the device and made, in
+  full, copies included, at that account's next signed-in start there
+  ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 - **Delete all transactions** on the Data page deletes the rows, then takes
   the account's copies out of every household the index lists
   (`TransactionService.wipeTransactions`). When that purge fails after the
@@ -258,7 +268,11 @@ the invitee's index to refuse an account that already holds ten
   account belongs to a household, the setup included. It lists each live
   membership by name, *Owner* beside those the account owns, then *Start or
   join another household*. Arrow keys and typing on the closed switcher open
-  its list rather than stepping through the households one by one.
+  its list rather than stepping through the households one by one. The setup
+  choice is painted in `--color-primary-text`, 7.39:1 on the open panel's
+  active layer and 10.14:1 at rest in dark, where `--color-primary` read
+  3.46:1 active; light, where the two tokens share #3F51B5, is unchanged
+  (`17c76c63`).
 - **A switch** moves focus to the first heading of what came in: *Income and
   spending* for a household, *Invites for you* for the setup. A dialog
   opened for one household closes unanswered once another is shown.
@@ -456,6 +470,28 @@ admit. A repair that finds a membership over takes its copies and key out
 first, and leaves the index entry for the tidy
 ([Known gaps](#known-gaps)).
 
+**Names.** A button the page repeats per member, invite or goal is named by
+its item and holds the words it shows, whole, in each language, so a voice
+user tells one row's from the next:
+
+| Button | Key | en |
+|---|---|---|
+| *Remove*, a member | `household.members.removeNamed` | *Remove {{name}}* |
+| *Try again*, after a failed purge | `household.members.purgeRetryNamed` | *Try again for {{name}}* |
+| *Revoke*, a pending invite | `household.members.revokeNamed` | *Revoke the invite to {{email}}* |
+| *Add contribution*, a goal | `household.plans.addContributionTo` | *Add contribution to {{name}}* |
+| *Accept*, a received invite | `household.setup.acceptNamed` | *Accept the invite to {{name}}* |
+| *Decline*, a received invite | `household.setup.declineNamed` | *Decline the invite to {{name}}* |
+
+The descriptions that only repeated the item went; *Try again* keeps the
+line that says how the purge stands. A member with no name is *A member*
+(*a member* mid-sentence) on *Remove* and *Try again*, so two such members
+read alike there, and two received invites from households of one name read
+alike on *Accept* and *Decline* ([Known gaps](#known-gaps)). The members,
+plans and setup specs read each name through the real catalogs in en, ja and
+tc, and the walkthrough reads *Revoke* and *Add contribution* as slotted keys
+([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+
 **Focus.** No action leaves keyboard focus on the page itself. A button stays
 focusable while its action runs, marked unavailable, and the action in flight
 refuses a second press; a refused action leaves focus where it was. *Remove*
@@ -481,6 +517,12 @@ from; wherever else the viewer has put it, it stays. And it drops the
 repeats of an Enter or Space held down through the hand-off until the key
 comes up, so a key held on *Remove* asks about no other member
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
+The look after the render is reachable: a render hook in an earlier phase
+of the same tick can move focus between the call's own check and the
+landing's, so the landing that follows a lost household is held to leave
+such a move alone (*leaves focus a render hook moved after the household was
+lost, before its heading rendered*;
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
 
 ## The invite callable's answers
 
@@ -1183,12 +1225,16 @@ It must show `allUsers` on `roles/run.invoker`. A deploy whose binding failed
 logs *Unable to set the invoker for the IAM policy* or *Failed to set the IAM
 Policy on the Service*, and leaves the function **private**. Re-running the
 deploy does not repair it: an update never sets a callable's invoker. The
-repair, once the permission is granted, is one of:
+repair, once the permission is granted, is one of these two: bind the
+invoker by hand, or delete the function and let the next deploy create it
+again.
 
 ```bash
 gcloud functions add-invoker-policy-binding inviteToHousehold \
   --region=asia-east1 --member=allUsers --project home-accounter
-# or delete it, and let the next deploy create it again
+```
+
+```bash
 npx firebase functions:delete inviteToHousehold --region asia-east1 --project home-accounter
 ```
 
@@ -1303,7 +1349,13 @@ the first sign.
   the start-up sweep's arming, the routes, the page and its sections, and
   the share controls. Each section's hand-off of focus is held to leave
   focus where the viewer moved it meanwhile, and an Enter held through a
-  member's removal to ask about no one else. The accept disclosure is
+  member's removal to ask about no one else, and the landing after a lost
+  household to leave focus a render hook moved in the same tick. Each of
+  the six per-item buttons is held to its name in en, ja and tc, and the
+  switcher's open panel paints every choice's name and the owner's role at
+  AA, at rest, active and chosen, in the four palettes. The plans section's
+  axe pass and the plan dialogs' audit each leave `<html>` with the theme
+  they found. The accept disclosure is
   pinned to `LEDGER_COPY_FIELDS`: each field a copy carries is named by the word the
   dialog uses for it or marked as showing none of the row's content (who
   shared it, the stamps and the goal link), except the row's id, which says
@@ -1318,10 +1370,13 @@ the first sign.
   cascade across memberships. The walkthrough forms two households, shares a
   seeded row into one, makes a household budget and goal with a
   contribution, and the axe pass sweeps the setup, the member view before
-  and after the plans, and the switcher's open panel, whose five option
-  texts axe leaves undecided for contrast (`bgOverlap`), so the panel's
-  contrast is never scored
+  and after the plans, and the switcher's open panel, whose option texts axe
+  leaves undecided for contrast (`bgOverlap`)
   ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
+  After the panel's axe pass the walkthrough paints all three live choices,
+  each household's name, the owner's role and the setup choice, in each
+  scheme, so the panel's contrast is scored where axe leaves it
+  ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
   `delete-undo.smoke.spec.ts` deletes a row shared into a household from the
   list, finds its copy still stored while *Undo* is offered, and gone once
   the delete is flushed. No smoke case takes a client offline, since a
@@ -1502,12 +1557,25 @@ the first sign.
   shared row made in it leaves the row's copy as it was until a sweep on an
   updated device: the next check for a delete, the weekly full pass for an
   edit.
-- **A tab closed inside a delete's *Undo* window can keep the row, and its
-  copies with it.** The page makes the waiting delete real as it is hidden,
-  the last moment a closing tab gives it, but the delete still has to read
-  the row and its copies and commit before the page is gone, and nothing
-  waits for it
+- **A tab closed inside a delete's *Undo* window keeps the row, and its
+  copies with it, until that device's next start.** The page makes the
+  waiting delete real as it is hidden, the last moment a closing tab gives
+  it, but the delete still has to read the row and its copies and commit
+  before the page is gone, and nothing waits for it
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+  The device keeps the confirmed delete, and the account's next signed-in
+  start there finishes it, copies included; until then every member still
+  sees the copy, and a device the account never opens again never finishes
+  it
+  ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+- **Two nameless members, or two households of one name, read alike.**
+  *Remove* and *Try again* name a member by their display name, and two
+  members who gave none both read *a member*: a member carries no address to
+  tell them apart. *Accept* and *Decline* name the household alone, and an
+  account can hold invites from several households, so two from households
+  of one name read alike on both; naming the inviter too was raised and not
+  taken up
+  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
 - **Delete all transactions** takes the copies out after the rows; if that
   purge fails, the page says the households still show them, and copies of
   rows that no longer exist stay until it is run again or the next full

@@ -396,6 +396,13 @@ which is what an open listener hears when the account signs out under it.
 Anything else logs one warning, `[Dashboard] The <read> read stopped; the page
 keeps what it last showed:` with the error.
 
+*Amended by
+[0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+`readStopped` is `listenerStopped(owner, read)` in `firebase-error.utils.ts`
+now, and the category, goal, saved-search, stored-answer, snapshot and rules
+streams call it at their source; on the dashboard only budgets and recent
+transactions keep a callback.*
+
 Nothing else is touched. Every card keeps what it last showed, and no new copy
 is shown. `upcomingArrived` is left as it was, so a pending `?bill` link is not
 answered "absent" from a window that never emitted; a link followed after a
@@ -564,6 +571,10 @@ manager's name taken off, the gate fails at that template.
   rule.
 - **An emulator case for the dashboard shutdown.** A shutdown in the smoke
   would break the app every later case shares.
+  *Corrected by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  a case that owns its app shuts that app's Firestore down and no other, as
+  `dashboard-shutdown.smoke.spec.ts` and `goal.service.smoke.spec.ts` do.*
 - **Reusing `settings.period` for the period selector's group.** In tc it is
   a recurrence cycle.
 
@@ -592,6 +603,10 @@ manager's name taken off, the gate fails at that template.
   surface: a shutdown in the smoke would break the app every later case
   shares, so the unit cases hold it, and both browser runs read it, the
   first as its last step and the second with a reload after it (Run 2).
+  *Corrected by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  the shutdown has an emulator case, `dashboard-shutdown.smoke.spec.ts`, and
+  the period reads keep their figures through it.*
 - A delete, a wipe or a clear asks storage for no slot whose image was removed
   before, so the not-found line for such a slot is gone. A row that holds a
   receipt count but no URL, which is inconsistent data, used to be swept at
@@ -919,6 +934,10 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   either. The five reads take callbacks in `DashboardComponent`; the services'
   streams and their thirteen other consumers are unchanged (Known gaps).
   `permission-denied` is quiet too, beside the shutdown's `aborted`.
+  *Amended by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  the services' streams end in a `catchError` too, so their thirteen other
+  consumers end quietly.*
 - **"No `GlobalErrorHandler` call" is read on the zone.** Under TestBed a zone
   error never reaches an `ErrorHandler`: the fixture subscribes to
   `NgZone.onError` itself and rethrows. The cases read `NgZone.onError`, where
@@ -997,25 +1016,56 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   *Forget all* had that shape, and the ninth rule leaves it out by design. A
   rule that compares the text of two controls that can show together would
   close it.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the ninth rule reads controls named by their own text, the steps of one
+  stepper and the tabs of one tab group as apart; the import's header Back
+  reads Back to transactions beside a step's Back.*
 - **The ninth rule reads one template.** The shared dialog header's *Close*
   beside a dismiss in the form it heads is not read, nor any pair across two
   templates shown on one page.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  each page is read with the components it stamps once, and one action offered
+  twice under one name is no pair; the dashboard's two dismissals and the two
+  Retries are renamed, and the four dialogs' header ✕ and footer Close pass as
+  one action.*
 - **What else the ninth rule cannot see:** a name built in TypeScript; a field
   named by its `<mat-label>`, as the AI page's key fields and model selects
   are; a ternary nested in another; a menu trigger named by
   `common.moreActions`; and two blocks their conditions keep apart without an
   `@else`, such as two `@if`s on one signal and its negation, read as
   rendering together.
+  *Narrowed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  a field named by its `<mat-label>`, a nested ternary, a once-rendered
+  `common.moreActions` trigger and two `@if`s on a signal and its negation are
+  read. A name built in TypeScript stays its component spec's.*
 - **What the tenth rule cannot see:** a name or a role set in TypeScript or by
   a directive's host binding, or bound through `[attr.role]`; a `[multiple]`
   bound to an expression, read as multiple whatever it holds; and whether the
   name says what is chosen.
+  *Narrowed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  a role in host metadata is read, a bound role is refused and a bound
+  `[multiple]` needs a name. A name or role written at run time stays unread,
+  and whether a name says what is chosen waits for the native read of the
+  twelve groups' names.*
 - **No gate reads label in name.** The cases that use `holdsShownWords` hold
   the controls this record names; a control added later is held only if its
   spec adds such a case.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  an eleventh rule of `icon-labels:check` holds a name of catalog keys to the
+  words its control shows in en, ja and tc, an `aria-labelledby` read where it
+  points.*
 - **The app smoke cannot tell the two filter calendars apart.** No catalog is
   served there, so it reads `datepicker.openCalendarFor` twice; the unit specs
   hold the per-field words.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  an echoing `t` in the filter grid's step alone reads From and To apart, then
+  is lifted.*
 - **The new words want a native read in ja and tc.** The caption, the AI
   page's provider names (tc's *測試金鑰：{{provider}}* above all), the two
   memory clears, the calendar names, *Clear {{period}}* and the five group
@@ -1032,12 +1082,30 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   their surfaces here, and hand-rolled controls keep the app's outline. The
   import's Review step header, focused by Material after Continue, shows its
   focus state layer as a grey block in dark.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  chips, menu items, tabs, switches, checkboxes, radios, button toggles, step
+  headers, the sidebar's links, expansion panel headers, calendar cells and a
+  select's active option show Material's indicator, 2px in their own text
+  colour and 3px under high contrast, each read at 3:1 or better in the four
+  palettes; an on switch adds an on-primary band inside its line. The Review
+  step header takes no fill after Continue.*
 - **Forced colours are read from the stylesheet alone.** The spec finds the
   outline rule only under `forced-colors: none`; no run emulated forced
   colours.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  `npm run test:forced-colors`, a local Karma launcher started with
+  `--force-high-contrast`, renders forced colours on macOS, and a focused
+  Material button keeps its outline there. CI does not run it.*
 - **The upload area's drag handle is no button.** It is a `cdkDragHandle`
   element and takes no focus, so it has no indicator; the photo row's arrows
   and remove do.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  decided pointer-only, a photo's Move up and Move down being its keyboard
+  path, and pinned out of the tab order by a case in the upload area's spec
+  that lists every tab stop.*
 
 ### Focus after a delete
 
@@ -1045,10 +1113,18 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   row's leaving leaves neither, as after a first load that failed and was
   never retried, the hand-off waits until the next confirm or until the list
   is destroyed.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the hand-off waits only while the list loads, and a failed load's Retry is
+  its last landing, kept while that Retry leaves for its load.*
 - **A prefetch in the same change can still shift the place.** The index is
   read as the confirm closes and followed while the row is listed, so only
   rows that land in the same list change as the row's leaving can move the
   landing.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the arm keeps the ids of the rows on either side of the deleted row, and
+  focus lands on the row that followed, else the row before, else by index.*
 - **Two 32px boxes.** The run read the desktop row menu's `.action-btn` and
   the form's two `.suggestion-dismiss` buttons at 32 × 32. The figure is the
   box, not the target: `.action-btn` carries an `::after` overhang that
@@ -1056,8 +1132,17 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   dismissals are `mat-icon-button`s that keep Material's 48px touch span at
   the theme's density 0, since nothing in the form's stylesheet holds it in,
   and no spec measures where that span reaches.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  `expectTapsWithin` hit-tests the form's two dismissals and the row actions
+  trigger in their real templates: each takes a tap 20px from its centre each
+  way. No style changed.*
 - **0187's datepickers opened from a menu's entry** still give focus back to
   the detached entry.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the menu's button is focused before the picker opens, so the picker gives
+  focus back to it on Escape or a pick.*
 
 ### The dashboard's reads
 
@@ -1073,11 +1158,27 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   `transaction-filters.component.ts` and `transaction-form.component.ts`. A
   failing listener there still reaches the global handler. An error path on
   each, or one in the services' streams, would close it.
+  *Closed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  both streams end at their source in `listenerStopped` and `EMPTY`, so every
+  page that holds them sees a completion and keeps its list; five more readers
+  and Forecast's occurrences end the same way, and three form reads end with
+  their form.*
 - **What a card showed is checked on its signals.** For budgets, goals and
   categories the cases read the service-owned signals the cards bind, not the
   rendered cards.
+  *Narrowed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  an emulator case reads Budget Progress, the chart's legend and the summary's
+  deltas on the page through a real shutdown; a refusal and the other codes
+  are still read on signals, and goals feed no card.*
 - **No emulator case.** The shutdown is held by the unit cases and the two
   browser runs' reads (Consequences).
+  *Closed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  `dashboard-shutdown.smoke.spec.ts` and `goal.service.smoke.spec.ts` each
+  terminate a client their case owns, which errors every open listener
+  `aborted`.*
 
 ### The receipt sweep
 
@@ -1085,6 +1186,11 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   sweep never asks for a `''` slot again, so an object a failed earlier sweep
   left behind stays, a variant of 0007's failed-sweep gap. A reconciler, which
   0007 left to the server-side quota work, would close it.
+  *Closed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  a trigger on a transaction's update deletes the object of each slot the
+  write emptied, when it was written before the update; an orphan left before
+  the trigger's first deploy stays.*
 - **A slot refilled after a truncating removal can outlive its row.**
   `deleteTransaction` and `wipeTransactions` skip a slot that was an interior
   `''` when the row was read. If another device's removal truncates the array
@@ -1092,6 +1198,11 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   outlives the document with nothing naming it. The old full-span sweep
   deleted it, at the price of asking for every emptied slot; the same
   reconciler would close it.
+  *Closed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  a trigger on a transaction's delete lists the id's objects and deletes each
+  named exactly for it and written before the delete, a refilled slot's
+  included.*
 
 ### The rest
 
@@ -1099,9 +1210,19 @@ opened *Edit Transaction*, closed by Cancel with nothing changed.
   `clip-path`, which caniuse-lite lists as drawn unprefixed by iOS Safari
   from version 13; no simulator or device has shown the line there. A run on
   an iOS 15 simulator would close it.
+  *Corrected by
+  [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md):
+  the iOS targets deploy to 15.6, but the shipped bundle needs 16.4 and the
+  build targets Safari 17, so no iOS 15 WebView is known to run the app; the
+  read waits on the floor #559 asks the owner to settle.*
 - **The period chip's clear has a 24 × 24 box**, as the run read it. It is a
   `mat-icon-button`, and nothing in the period selector's stylesheet holds
   in Material's 48px touch span, which the theme's density 0 keeps round the
   box; no spec measures where that span reaches. Nothing here changed its
   size; a case that hit-tests the span would say whether it reaches the
   40px floor.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  Material's 48px touch span takes a tap 20px from the clear's centre each
+  way, hit-tested in its real template; a tap on the label's last 10px clears
+  the period, accepted.*

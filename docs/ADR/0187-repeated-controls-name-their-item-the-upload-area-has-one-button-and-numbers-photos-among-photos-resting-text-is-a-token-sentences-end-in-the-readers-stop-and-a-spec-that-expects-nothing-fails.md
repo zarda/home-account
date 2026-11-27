@@ -3101,6 +3101,11 @@ spec or a self-test case red before its fix.
   ('b' | translate))`, or a branch in doubled parentheses is not read, as
   `('a' | translate)` is not for one key. Tallying across switches on one
   item, and reading the wrapped spellings, would close them.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the per-item tally is keyed on the `@for`, so a key two switches on one item
+  each reach is reported, and a label wrapped whole in parentheses or a branch
+  in doubled parentheses is read.*
 - **No gate finds sibling controls that share one bare key as their whole
   name.** The sixth rule reads controls repeated per item, and a scan of
   one template for two controls under one key cannot tell controls shown
@@ -3260,21 +3265,43 @@ spec or a self-test case red before its fix.
   all six, the household guard as its `onlyIfDropped`, and every hand-off
   made through it drops a held key's repeats. The focus calls made straight
   from a render hook stay outside it.*
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the focus calls made straight from a render hook go through
+  `focusWhenRendered`, and lint refuses a new one outside it, with no freeze
+  list.*
 - **A pick made through Browse drops focus to the page.** Browse goes with
   the empty zone once a pick lands, and nothing asks for focus after a pick,
   so a reader who picked from a focused Browse is left on `<body>`. It is
   older than this wave. The remove's hand-off ends on Browse, so a remove
   that empties the list still lands there.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  a pick through a focused Browse or Add more now hands focus to Add more once
+  the render finds it dropped. A pointer click on the zone, a tap on WebKit
+  and a pick with focus elsewhere move none; a drop that takes a focused
+  Browse away still leaves focus on the page.*
 - **A tap's remove moves focus on WebKit.** A tap focuses no button there,
   and a remove still hands focus to the next remove, so Material's focus
   state layer moves onto it, as a tap on an arrow already did. A held Enter
   no longer walks down the removes (*What reading found*).
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  a remove hands focus on only when focus was in the zone as it was pressed
+  and the render finds it dropped, so a tap on WebKit moves none, as the
+  iPhone simulator showed once fixed. A tap on a photo's arrow still hands
+  focus on.*
 - **No gate reads a hidden file input inside the element whose click asks
   it.** The empty upload area and the Data page's backup area each had that
   shape, so every request asked the input twice, and reading found both. One
   template shows it, and no rule in `icon-labels:check` or the template lint
   reads it. A rule that fails an `<input type="file" #ref>` whose ancestor's
   `(click)` reads `ref` would close it.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  `icon-labels:check`'s twelfth rule fails an `<input type="file" #ref>`
+  inside an element whose `(click)` reads `ref`; a click bound on a host or in
+  code stays outside any template rule.*
 
 ### Focus and the tab strip
 
@@ -3299,6 +3326,12 @@ spec or a self-test case red before its fix.
   button of the row now in its place, else of the row before it, else to the
   empty state's button. The datepickers opened from a menu's entry still
   give focus back to the detached entry.*
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  the datepickers opened from a menu's entry give focus back to the menu's
+  button, which is focused before they open. The dialogs' rule still cannot
+  see a dialog closed before its menu has left, a submenu's entry or
+  `restoreFocus: false`, none of which the app has.*
 - **A keyboard-focused icon button is marked only by Material's state
   layer.** Material's icon button sets `outline: none`, which wins over the
   app's `:focus-visible` ring, and the strong focus indicator Material
@@ -3328,6 +3361,11 @@ spec or a self-test case red before its fix.
   and a synthetic repeat presses no button, so the held-key cases, through
   `pressKey`, are its only reading. A run in a shown view would read the
   first, and a key held down on a real keyboard the second.
+  *Narrowed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  journey 127 read the held-key guard after each hand-off by a synthetic
+  repeat, the real keyup held back (diagnostic-grade). A key held on a real
+  keyboard, and the late-label reveal, are still unread.*
 
 ### Contrast and the sweeps
 

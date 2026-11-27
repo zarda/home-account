@@ -27,11 +27,13 @@ size — a promise the container may not be able to keep. The item then refuses
 to shrink and pushes its neighbour out of the box instead, which in this app is
 usually a button.
 
-Say which one it is:
+Say which one it is: an item that may shrink to nothing and reflow declares
+`min-width: 0`, and one that keeps its content refuses to shrink and takes a
+cap instead.
 
 ```scss
-.details { flex: 1; min-width: 0; }        // I may shrink to nothing; I reflow
-.amount  { flex-shrink: 0; max-width: 50%; } // I keep my content; cap me instead
+.details { flex: 1; min-width: 0; }
+.amount  { flex-shrink: 0; max-width: 50%; }
 ```
 
 **Check:** every `flex: 1` / `flex: 1 1 …` block contains a `min-width` or a
@@ -101,9 +103,12 @@ size, so a column holding a long description is measured at the full width of
 that description, the line breaks early, and the item to its *left* is pushed
 onto a line of its own. Shrinking later cannot undo a line break already made.
 
+The first rule below is measured at its max-content and breaks the line; the
+second is measured at 112px, and then grows into the rest.
+
 ```scss
-.details { flex: 1 1 auto; min-width: 112px; }  // measured at max-content — breaks the line
-.details { flex: 1 1 0;    min-width: 112px; }  // measured at 112px, then grows into the rest
+.details { flex: 1 1 auto; min-width: 112px; }
+.details { flex: 1 1 0;    min-width: 112px; }
 ```
 
 The floor is what the zero basis is clamped up to, so it is still the only
@@ -148,8 +153,12 @@ being legible. Both groups answer this with a container query of their own
 (`container: … / inline-size` on the row, not the viewport, because a
 component does not know how wide its own container will be at the point it
 renders): below 420px, the option's label wraps onto a second line instead
-of overflowing. Hiding the checkmark's wrapper does not release the
-inline space Material reserves for it on the checked segment, so both
+of overflowing. In the accessibility settings the container is
+`.font-scale-row`, since that row's own width decides whether three
+labelled options fit, as `.theme-section` holds the theme toggle's; the
+section's other rows hold switches and take no container context. Hiding
+the checkmark's wrapper does not release the inline space Material reserves
+for it on the checked segment, so both
 groups also zero that segment's `padding-inline-start`
 (`accessibility-settings.component.scss`, `profile-settings.component.scss`);
 without it the selected option carries an empty strip its siblings do not.
@@ -223,8 +232,13 @@ rule, masked for comments, with a `--self-test` proving it hits the nested form
 (and the nested form under a `@media` line), hits a bare `1fr` written as a
 single track, inside a `repeat()`, beside a fixed column and beside a floored
 one, and misses `repeat(3, minmax(0, 1fr))`, `repeat(auto-fill, minmax(100px,
-1fr))`, `var(--frame-width)`, and either shape inside a comment. CI runs it
-between the truncation check and the direction check.
+1fr))`, `var(--frame-width)`, and either shape inside a comment. Its comment
+mask steps over an unquoted `url(…)`, blanking the address, so a `//` inside
+one opens no comment and hides nothing after it on its line, as the opacity
+gate's always has; the line a hit reports still shows the address. Its
+self-test holds 34 cases. CI runs it between the truncation check and the
+direction check
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#the-gates-that-read-stylesheets-step-over-an-unquoted-url-and-the-four-that-read-typescript-do-not)).
 
 The bare-`1fr` half strips every balanced `minmax(…)` out of the value and then
 looks for a surviving `fr`, rather than running the shell grep this rule shipped
@@ -253,6 +267,15 @@ word rather than a wrap ([below](#using-appfittext)).
 min-content size. `break-word` leaves the element still refusing to shrink,
 still pushing its neighbours out, and looking like a fix.
 
+**A select's chosen value wraps too.** Material's select trigger keeps its
+value on one line and ellipsizes it, which G3 forbids, so a select whose
+option can outgrow its field takes that back. The accessibility settings'
+*Time to undo a delete* (`.undo-window-field`) is the whole row's width up
+to 320px, and its value sets `white-space: normal` and
+`overflow-wrap: anywhere` on `.mat-mdc-select-value` and
+`.mat-mdc-select-value-text`, so no length is cut at the largest text size
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+
 **The one shape where `break-word` is the right answer: a *sentence* whose box
 is already free to shrink.** `anywhere` breaks greedily between characters, so
 every line ends mid-word — unreadable for prose, which is what the currency
@@ -267,6 +290,18 @@ That overflow is invisible wherever the word happens to fit, so it surfaces on
 whichever machine has the wider font fallback rather than on the one that
 shipped it. A spec can pin the wider face itself: see *Karma serves no fonts*
 in `docs/testing.md`.
+
+The currency offer's label is the worked example. With `normal` (until
+`05a235d2`) its box shrank to the room the strip left it while its ink ran
+past the card's edge, which a box measure (`getBoundingClientRect`,
+`scrollWidth`) cannot see: on the machine it was written on the card read a
+`scrollWidth` of 257 in a `clientWidth` of 256, inside a box assertion's
+1px tolerance, and only CI's fallback face, about 9px wider, turned it red.
+The review card's overflow spec holds it apart from the face, in
+*overflow guard: the currency offer label's ink, not just its box*: the
+label is a single unbreakable token, which `normal` overflows by hundreds of
+pixels under any metrics, and the case reads the painted text through
+`Range.getClientRects()`, not any element's box.
 
 **Four corollaries worth knowing, because between them they made five rules in
 this app dead code for a long time:**
@@ -309,7 +344,11 @@ npm run truncation:check
 
 `scripts/check-truncation.mjs`, which is the grep this section used to ask you
 to run by hand, masked for comments (`<!-- -->` in a template, `//` and `/* */`
-elsewhere) so the notes explaining a deleted rule do not trip it. It also reads
+elsewhere, JSDoc included) so a reason that names a deleted rule does not trip
+it. In a `.scss` or `.css` file the mask steps over an unquoted `url(…)`, as
+the grid gate's does; in a `.ts` file it does not, since there the rule would
+read `new URL(` as a url and swallow its template literal (ADR 0205). Its
+self-test holds 56 cases. It also reads
 Tailwind's `truncate` and `text-ellipsis` (and the older `overflow-ellipsis`),
 as an `@apply` token and as a class in a template or a component's host
 `class`, `[class.truncate]` included: each is `text-overflow: ellipsis` under
@@ -349,10 +388,15 @@ either end, room for the focus outline (2px out, 3px wide under high
 contrast) of an action that starts or ends a line and none for the dot, and
 24px out above and below, past the 20px at most that the actions' 40px tap
 overhang reaches. `overflow-x: clip` with a margin would not do: Chrome
-applies `overflow-clip-margin` only where both axes clip, and the iOS 15
-WebView knows no `clip` value, so every dot would show there. No browser on
-iOS 15 has drawn the line yet
+applies `overflow-clip-margin` only where both axes clip, and a WebView that
+knows no `clip` value, as iOS 15's does, would show every dot
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+Whether an iOS 15 WebView runs the app at all is open: the native targets
+say 15.6, but the bundle the iOS build ships holds class static blocks,
+which WebKit parses from 16.4, and with no browser list the build targets
+Safari 17 and up. No iOS 15 run is made until #559 settles the floor, and
+the same holds for every other iOS 15 reason on this page
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#nothing-runs-on-ios-15-until-the-floor-is-decided)).
 
 **A control is not reachable if its target is under 40px, and the ink is not
 the target.** Where the glyph can grow, grow it — the budget card's menu
@@ -394,8 +438,8 @@ icon's own em box — which is where this earns its keep.
 
 **40px is the floor, and it stays 40px**: no control moves to 44px
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)).
-24px is the minimum under which nothing goes. Two kinds of target are not
-the control's own box, and a probe reads them as they are drawn:
+24px is the minimum under which nothing goes. Some targets are not the
+control's own box, and a probe reads them as they are drawn:
 
 - **A chip's removal on the review card** is a 28 × 20px box whose target is
   its `::after`, `inset: -10px -6px`: 40 × 40. The overhang takes 10px over
@@ -406,6 +450,18 @@ the control's own box, and a probe reads them as they are drawn:
   wider, not taller.
   Hit-test the `::after` box; the button's own rect reads 28 × 20
   ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md)).
+- **The location chip's two glyph-only controls** reach 40 × 40 the same
+  way. The country button holds a country name where it has one, so it
+  takes the width that needs, with the removal's 28px as the floor of its
+  glyph-only shape (`min-inline-size: 28px`): 28 + 6 + 6 makes 40. Its 8px
+  trailing margin keeps its hit area and the removal's apart: each
+  overhangs 6px, so the chip's 4px gap alone would leave them overlapping by
+  8, and with the margin they meet exactly, the budget every other pair on
+  the chip keeps. The nameless place trigger, an `edit` glyph alone, floors
+  at 33px (`.country-chip .place-name`) and centres its glyph, and its
+  `::after` reaches 9px back and stops 2px in: 33 + 9 − 2 makes 40. Each
+  had read under the floor from the stylesheet, 32 and 21 wide
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
 - **The upload area's two reorder arrows** are 28px buttons stacked with no
   gap between them, and each holds its touch target to its own 28px
   (`--mat-icon-button-touch-target-size: 28px`): Material's 48px span
@@ -437,10 +493,23 @@ the box, not of the target. `.action-btn` carries the overhang above to
 40px, as the note and receipt buttons in the same table row do, and the
 transaction list's cases in the table below hold it there. All three are
 `mat-icon-button`s, which at the theme's density 0 keep Material's 48px
-touch span round the box, since no rule in their stylesheets holds it in;
-no spec measures the dismissals' or
-the clear's span, so where it reaches is unread
+touch span round the box, since no rule in their stylesheets holds it in
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+Each is now hit-tested where it stands, in its real template, by
+`expectTapsWithin` (`core/services/testing/hit-target.ts`), which brings the
+button to the window's middle and probes nine points with
+`elementFromPoint`, its centre, half the given width out on each axis (20px
+for the 40px floor) and the square's corners: *takes a tap 20px from the
+centre of each 32px suggestion dismiss, both offers shown*, where the span
+reaches 8px past each side; *the chip's
+clear, a 24px box, takes a tap 20px from its centre each way, in a phone
+page's 16px gutter*, where it reaches 12px past each side and over the
+label's last 10px, accepted; and *takes a tap 20px from the row actions
+trigger's centre each way, its box 32, in the page's 24px gutter*, where the
+overhang ends exactly 20px out and the span carries the right and lower
+points. With `--mat-icon-button-touch-target-display: none` set inline on
+each button, all three fail
+([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md#the-small-targets-are-hit-tested-where-they-stand)).
 
 **Material's touch target reaches past its button.** That 48px span is
 centred on a 40px icon button, 4px past it on every side, and it counts
@@ -558,10 +627,11 @@ error. `transaction-overflow.smoke.spec.ts` asserts the root is still
 
 iOS resolves `vh` against the *largest* viewport — the one with Safari's
 toolbars collapsed — so a `vh`-sized box is taller than what is on screen
-whenever they are showing.
+whenever they are showing. The `vh` line stays first as the fallback where
+`dvh` is unsupported, and the `dvh` line after it wins wherever it parses.
 
 ```scss
-min-height: 100vh; // fallback where dvh is unsupported
+min-height: 100vh;
 min-height: 100dvh;
 ```
 
@@ -623,13 +693,14 @@ up on different lines, and the one without the margin lands at the row's *left*
 edge.
 
 ```html
-<div class="row-trailing">   <!-- flex-shrink: 0; margin-left: auto -->
+<div class="row-trailing">
   <div class="row-amount">…</div>
   <div class="row-actions"><ng-content /></div>
 </div>
 ```
 
-Wrap them, put the auto margin on the wrapper, and they wrap together or not at
+Wrap them, put the auto margin on the wrapper (`.row-trailing` takes
+`flex-shrink: 0; margin-left: auto`), and they wrap together or not at
 all. The transaction row shipped them as two items and put its overflow menu —
 the only route to Delete — at the left edge of the row whenever the amount was
 wide enough to wrap away from it.
@@ -685,11 +756,15 @@ and a scroller.
   flex-wrap: nowrap;
   white-space: nowrap;
   overflow-x: auto;
-  overscroll-behavior-x: contain;   // a fling must not trigger the back-swipe
-  scrollbar-width: thin;            // thin is fine; none is G4
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
-.tag-chip { flex-shrink: 0; }       // chips queue, they do not squash
+.tag-chip { flex-shrink: 0; }
 ```
+
+`overscroll-behavior-x: contain` keeps a fling from setting off the back
+swipe; `thin` is fine, where `none` breaks G4; and the chips queue rather
+than squash.
 
 Every scrolling strip also keeps a 12px gutter under its content
 (`padding-block-end: 12px`, never `padding-bottom` — taller than an overlay bar, which paints bottom-aligned in the gutter and would otherwise sit on the content) so the bar it never hides
@@ -786,7 +861,7 @@ swipe keeps a non-gesture route — the pinned menu.
 |---|---|
 | `shared/directives/fit-text.directive.spec.ts` | the directive: scales, floors at 12px, writes nothing when the value fits, does not oscillate |
 | `shared/overflow-guard.spec.ts` | a hostile row keeps its menu, amount and `+N` inside the clipping card — and an ordinary row still does not reflow at 375px, bounded hard at 88px. Also positional, since containment was not enough: the menu pins to the row's top-right corner, the tile stays on the body's line, the strip stays one line and ends left of the menu, the dashboard shape reclaims the reserved corner, and the insight drill-down row does not truncate |
-| `features/ai/import/transaction-preview-table/transaction-preview-table.overflow.spec.ts` | the import review card at 288px with everything a receipt can put on it. 288px is a 320px phone less the layout's 16px gutter a side, and 32px more than such a phone gives the card: the wizard keeps a 16px gutter of its own inside the layout's, so a 320px page leaves the table 256px, or 248px beside the main container's 8px scrollbar, and the spec's header says so ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md), Known gaps). In that box: the amount stays whole beside the currency menu, the fallen-back marker, the suggestion chips and their remove buttons stay reachable, and the bulk currency button wraps rather than shoving the count badge off the header. Also every control the review step added — the date button and the currency chip keep their 6px gap along whichever axis the meta row wrapped onto, and the picker they open has no box in that row at all; the inline amount and description editors stay inside the clip with their triggers' width; the question chip's Keep and calendar halves are 40px controls that never reach into the row of chips below; and the duplicate badge's overrule is a 40px control on the badge that stays clear of the description. Also the controls that add rather than correct — the **Add tag** trigger, which is on every row, and its editor stay inside the clip (both probe rows carry a location, so **Add location**, which stands only where nothing was suggested, is not measured here), the **Add a row** control sits under the list and outside the rows' own scroller, the location chip's name and country reach 40px through an overhang the way its removal does, and (the file's one measurement taken at a desktop width, because at 288px the chips never stand beside it) the add trigger does not carry the chips sharing its line up to its own height. Also the two controls that change how many rows there are — **Split**, whose trigger stands on a filled row worth at least two of its currency's minor units and whose open editor is measured on the widest row the way the amount and description editors are, and **Merge…**, whose trigger renders only once two rows share a currency, so its case first overrules the second fixture row's flag through the badge's own control and re-denominates the row through its own currency menu (real edits, leaving the standing fixture and the offer chips it pins untouched) and then measures both triggers inside the clip, at 40px, and clear of the chips' hit boxes below them — by their own boxes, since an add trigger has no `::after` overhang for the chips' pass to read. Every chip removal's `::after` target is read at 40px both ways, its box 28px wide, once the overhang is held to be generated and absolutely placed against a positioned button, since its insets read back from the rule even where no box is drawn, under *gives every new control a 40px tap target without fattening the chips*, and *Notes* is a 40px target with room for its focus outline inside the card. Also the two things the 288px fixture cannot see on its own — the category suggestion chip measured on the 240px card journey 10 recorded (a 262px clip less the container's border and the list's padding), carrying a long real category name rather than the fixture's *Unknown* fallback, with the chip inside the clip, the card's `scrollWidth` inside its `clientWidth`, and the label's own `scrollWidth` inside its box at a font size no smaller than the 12px floor — and, at that width, the caret's computed `display` reading `none` while the desktop case reads it standing, with the label's own text measured at no more than three lines (five with the caret) by `Range.getClientRects()`. That pair is readable in a probe only because the rule is a container query on the card: a viewport query reads Karma's window, never a card clipped narrower than it, so the probe could neither see it nor be trusted when it did; and every chip hit box and add trigger measured a second time under `dir="rtl"` on the clip, each inset checked finite before it is compared, with the location chip's name trigger and country button read directly — the pair whose overhangs would meet if the insets were still physical |
+| `features/ai/import/transaction-preview-table/transaction-preview-table.overflow.spec.ts` | the import review card at 256px with everything a receipt can put on it, laid out as a phone lays it out. A 320px page leaves the table 288px, or 280px beside the main container's 8px scrollbar, since below 600px the wizard keeps no gutter of its own inside the shell's 16px; 256px is a floor 32px under that, where the probes stood at 288 until the phone card's commits. The phone card reaches the probe through the table's container query (`review-table`, 448px or less), which Karma reads where its 756px window never takes the viewport query, and *lays the phone card out by the same rules under the viewport query and the table's container query* holds the two copies of the rules to each other; the checkbox stands beside the top row and every row under it, the import failure's reason among them, takes the card's width, and the card changes between its desktop row and the phone card with nothing sliding ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)). Where a bare key alone would fail the floor, the probe stands en's words in (`STANDS_IN_EN`). In that box: the amount stays whole beside the currency menu, the fallen-back marker, the suggestion chips and their remove buttons stay reachable, and the bulk currency button wraps rather than shoving the count badge off the header. Also every control the review step added — the date button and the currency chip keep their 6px gap along whichever axis the meta row wrapped onto, and the picker they open has no box in that row at all; the inline amount and description editors stay inside the clip with their triggers' width; the question chip's Keep and calendar halves are 40px controls that never reach into the row of chips below; and the duplicate badge's overrule is a 40px control on the badge that stays clear of the description. Also the controls that add rather than correct — the **Add tag** trigger, which is on every row, and its editor stay inside the clip (both probe rows carry a location, so **Add location**, which stands only where nothing was suggested, is not measured here), the **Add a row** control sits under the list and outside the rows' own scroller, the location chip's name and country reach 40px both ways through an overhang the way its removal does, the glyph-only country and the nameless place trigger included, and a chip with a name and a country keeps its three hit areas apart, and (measured at 2400px, the one width where a chip stands beside it; a 900px case reads the card past its phone layout) the add trigger does not carry the chips sharing its line up to its own height. Also the two controls that change how many rows there are — **Split**, whose trigger stands on a filled row worth at least two of its currency's minor units and whose open editor is measured on the widest row the way the amount and description editors are, and **Merge…**, whose trigger renders only once two rows share a currency, so its case first overrules the second fixture row's flag through the badge's own control and re-denominates the row through its own currency menu (real edits, leaving the standing fixture and the offer chips it pins untouched) and then measures both triggers inside the clip, at 40px, and clear of the chips' hit boxes below them — by their own boxes, since an add trigger has no `::after` overhang for the chips' pass to read. Every chip removal's `::after` target is read at 40px both ways, its box 28px wide, once the overhang is held to be generated and absolutely placed against a positioned button, since its insets read back from the rule even where no box is drawn, under *gives every new control a 40px tap target without fattening the chips*, and *Notes* is a 40px target with room for its focus outline inside the card. Also the two things the fixture cannot see on its own — the category suggestion chip on the phone card the 256px table leaves (234px less the scrollbar the list reads back), carrying a long real category name rather than the fixture's *Unknown* fallback, with the chip inside the clip, the card's `scrollWidth` inside its `clientWidth`, and the label's own `scrollWidth` inside its box at a font size no smaller than the 12px floor — and, at that width, the caret's computed `display` reading `none` while the desktop case reads it standing, with the label's own text measured at no more than three lines (five with the caret) by `Range.getClientRects()`. That pair is readable in a probe only because the rule is a container query on the card: a viewport query reads Karma's window, never a card clipped narrower than it, so the probe could neither see it nor be trusted when it did; and every chip hit box and add trigger measured a second time under `dir="rtl"` on the clip, each inset checked finite before it is compared, with the location chip's name trigger and country button read directly — the pair whose overhangs would meet if the insets were still physical |
 | `shared/directives/swipe-reveal.directive.spec.ts` | the gesture: axis lock, strip exclusion, click suppression — the click after a drag a key was held down through included — one open row app-wide, snap and fling, pointercancel recovery, a disabled directive doing nothing, and the sticky `+N` staying pinned on a translated surface. Also the ways out of an open drawer, none of which activates the row: a tap on the surface, Escape from the row button, a pointerdown outside, and Enter on the row button, which puts the drawer back and leaves the next Enter to activate. `transaction-row.component.spec.ts` pins the same Enter stand-down on the real row, and Escape from any control in it |
 | `shared/safe-area.spec.ts` | `max()` not sum; one owner per inset, and the iOS web view never a second one; the Home Screen app's `html` and `body` floored at `100lvh`, and only there |
 | `features/transactions/add-affordance.spec.ts` | the transactions header's add FAB keeps its 48px while the period totals sharing its row yield — and, at every width, exactly one add affordance is on screen |
@@ -796,7 +871,7 @@ swipe keeps a non-gesture route — the pinned menu.
 | `scripts/check-truncation.mjs` | G3 across the whole source — a `text-overflow` declaration, and Tailwind's `truncate`/`text-ellipsis` as an `@apply` token, a template class or a host `class` — `npm run truncation:check`, after its `--self-test` |
 | `shared/directives/tab-strip-scroll.directive.spec.ts` | the strip mechanics on a 300px host: no chevrons on an overflowing strip, a label container that really scrolls, a newly selected tab brought into view, the tab the arrow keys walk to kept in view, and a clicked tab staying put after the reader scrolled to it — the case Material's focus reset breaks. And, under *when the labels change after the strip opens*, with the labels pinned to Verdana: the landing tab kept whole when a label before it widens, when the strip narrows, when the strip widens past its labels and narrows again, and when a label widens while the strip has no box; a tab the reader picked kept whole the same way; a strip the reader scrolled left where they left it; the tab the keys walked to kept in view rather than the selected one; the page around the strip never moved by a reveal; and the label row's observer let go when the strip is destroyed |
 | `features/budgets/budgets.overflow.spec.ts`, `features/reports/reports.overflow.spec.ts` | the two opted-in pages: the chevrons never appear, and a `?tab=` deep link opens on its tab already in view. On the budgets page at 343px, Goals is in view on landing and stays in view when the Budgets count arrives after the strip opened and widens the first tab |
-| `features/reports/<name>/<name>.overflow.spec.ts` for category-breakdown, monthly-comparison and spending-analysis, `features/settings/profile-settings/profile-settings.overflow.spec.ts`, and cases in `ai-settings-page.component.spec.ts` and `transaction-filters.component.spec.ts` | G2 as rendered: the column count of each repaired grid. Karma's window is 756px, so the three whose rules start at 768px or 1024px cannot be read as layout — those pin the repaired *declaration* through the CSSOM instead, where an invalid value serialises as an empty string. The filter grid's tracks now follow its width, so its case reads more than one column, which shows the declaration parses; the floor each track keeps, a date whole beside its calendar button, is pinned by the same file's *a filter date beside its calendar button*, which also reads the stylesheet for any media rule that would set the tracks |
+| `features/reports/<name>/<name>.overflow.spec.ts` for category-breakdown, monthly-comparison and spending-analysis, `features/settings/profile-settings/profile-settings.overflow.spec.ts`, and cases in `ai-settings-page.component.spec.ts` and `transaction-filters.component.spec.ts` | G2 as rendered: the column count of each repaired grid. Karma's window is 756px, so the rules that start at 768px or 1024px cannot be read as layout — those pin the repaired *declaration* through the CSSOM instead, where an invalid value serialises as an empty string. Monthly Comparison's four columns are no longer one of them: they follow the tab's own width (`@container monthly-comparison (min-width: 1000px)`), where a `min-width: 1024px` window rule had fired them at a 648px row beside the sidebar, and *sets the four cards side by side by the tab's own width, which a 1024px window leaves too narrow for them* lays the grid out at 648px and 1064px and reads the stylesheet for any four-column rule keyed on the window ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#what-the-audit-fixed), row A34). The filter grid's tracks now follow its width, so its case reads more than one column, which shows the declaration parses; the floor each track keeps, a date whole beside its calendar button, is pinned by the same file's *a filter date beside its calendar button*, which also reads the stylesheet for any media rule that would set the tracks |
 | cases in `import-wizard.component.spec.ts`, *the step headers under the phone rule* | a viewport rule no window of Karma's reaches, laid on the nodes it styles: the 599.98px rule that clips the wizard's step labels is found in the CSSOM with the shared `styleRules()` helper (`core/services/testing/style-rules.ts`, every style rule of the page's sheets in order, each with its innermost media condition), and its declarations are written inline on the rendered labels, then measured and swept — each step header as wide as the same header with its label at `display: none`, each label at most 1px, and axe over the tab list in both schemes finding nothing. Inline declarations skip the cascade, so the case proves what the rule declares; a 375px browser window is what proves the cascade ([accessibility.md](accessibility.md)) |
 | `scripts/check-grid-tracks.mjs` | both halves of G2 across the whole source — the nested `minmax()` and a bare `fr` track with no floor — `npm run grid:check` |
 | `shared/layout/bottom-nav/bottom-nav.overflow.spec.ts`, `shared/components/period-selector/period-selector.overflow.spec.ts` | the two rows the account's own font scale breaks: a gutter between two fitted nav labels at 1.3 and at the default, and the calendar button staying beside the toggle group at 1.3 while the group stops at its content width on a desktop row |
@@ -808,7 +883,7 @@ swipe keeps a non-gesture route — the pinned menu.
 | cases in `camera-capture.component.spec.ts`, *keeps its content inside a 500px dialog's 452px content box* and *sets no min-width on the container at any width* | the camera dialog's body in a 452px box, the content box of its 500px dialog, with the fonts pinned and the scan badge showing: with no photo and with four, the container no wider than the box, no element ending past its right edge and no sideways scroll; and, since Karma's window is 756px and the 768px query never applies, the container's rules read from the stylesheet, none of them setting a min-width |
 | cases in `transaction-form.component.spec.ts`, *keeps the toggle group and the checked segment's label where they stood when the type flag appears*, in the 500px dialog and at a 375px phone | the form's income/expense toggle with the fonts pinned, in the 500px dialog's column (24px padding) and in a 375px phone's 356px one (the form's own 16px phone padding, with no scrollbar, so a 324px column): the group at its 320px cap, and the group and the checked segment's label at the same left edge and width before and after the scan's type flag appears, with the flag drawn inside the group. The flag takes the trend icon's 24px box in the checked segment rather than standing beside the group, which at 375px fills the real dialog's 316px column, its content 348px beside the 8px scrollbar the spec's column does not draw (journey 104), and leaves no room for it. Karma's window is 756px, so the phone case sets the column and the padding inline; the dialog itself at 375px is journey 104's to measure |
 | cases in `import-history.component.spec.ts`, *keeps every tile of a record with photo counters inside the card at 343px* | an Import History card at 343px, #451's narrowest reported width, with the fonts pinned and every label its key, an unbroken run: a record carrying duplicates and both photo counters draws six tiles, the card does not scroll sideways, and every tile, its caption and its figure stay inside the card and the tile. The caption breaks anywhere (`overflow-wrap: anywhere`) and is centred over its figure. The two type tiles are not in this case; journey 107 reads every tile at 375px |
-| cases in `file-dropzone.component.spec.ts`, *at a phone's width*, and *gives the drag handle a 40px box and keeps each arrow's touch target off the other arrow, at 303px and 600px* and *lifts a dragged photo in its own two-line row, on the pointer and on the up-and-down axis* under *the pointer over the upload area* | the upload area's rows in a 303px zone, the width the wizard leaves at 375px beside an 8px scrollbar, with the fonts pinned: a row of a multi-image pick keeps its name a column of at least 100px on at most two lines, its size and type inside that column, its arrows, remove button and handle clear of the column and inside the row, and its buttons on screen in the order Tab reaches them; a lone photo's row, and a 600px zone's rows, keep their one line. The handle is a 40px box and neither arrow's 28px touch target reaches over the other, at 303px and at 600px. The rule is a container query on the list (`container: file-list / inline-size`), which below a 400px list puts the arrows and the remove button on a second line under the name, the handle beside the name, so the narrow host reaches it, and so does a photo lifted to be moved, which is drawn inside the list (`cdkDragPreviewContainer="parent"`) and keeps its two-line row; the 480px viewport query that trims the row's padding and preview does not, so the case measures the harder row, a 113px column against 129px on a phone. iOS 15's WebView has no container queries: there the row keeps its one line, and beside the 40px handle the name is a 37px column at 375px, where a 26px handle would leave it 51px. No `@supports not (container-type: inline-size)` rule gives that WebView the 26px handle back, since it would keep a target under the floor there alone; only the size and type's wrap, which sits outside the query, still holds ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)). The line count is read in the pinned face; the browser's PT Sans can take one line where Verdana takes two, while the column's width does not depend on the font ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md), where the browser run found it) |
+| cases in `file-dropzone.component.spec.ts`, *at a phone's width*, and *gives the drag handle a 40px box and keeps each arrow's touch target off the other arrow, at 303px and 600px* and *lifts a dragged photo in its own two-line row, on the pointer and on the up-and-down axis* under *the pointer over the upload area* | the upload area's rows in a 303px zone, with the fonts pinned. 303px is the zone the wizard left at 375px beside an 8px scrollbar while it kept a 16px gutter of its own; it keeps none below 600px now, so a 375px page leaves the zone 335px beside the scrollbar, and 303 is a floor 32px under it. At that width, before a multi-image row took two lines, its one line lent the name 51px beside the old 26px handle, and the name broke over four lines. The rows answer the list's own width, so the cases narrow the dropzone's host: a row of a multi-image pick keeps its name a column of at least 100px on at most two lines, its size and type inside that column, its arrows, remove button and handle clear of the column and inside the row, and its buttons on screen in the order Tab reaches them; a lone photo's row, and a 600px zone's rows, keep their one line. The handle is a 40px box and neither arrow's 28px touch target reaches over the other, at 303px and at 600px. The rule is a container query on the list (`container: file-list / inline-size`), which below a 400px list puts the arrows and the remove button on a second line under the name, the handle beside the name, so the narrow host reaches it, and so does a photo lifted to be moved, which is drawn inside the list (`cdkDragPreviewContainer="parent"`) and keeps its two-line row, its own `overflow: visible` read with CDK's reset layer taken out, since that reset is CDK's internal and may change in any release ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md#the-lifted-row-sets-its-own-overflow)); the 480px viewport query that trims the row's padding and preview does not, so the case measures the harder row: at 303px a 113px column, where the same zone on a phone, its row's padding and preview trimmed, gave 129px. The arithmetic: a row of a multi-image pick holds four controls beside its name, the preview (48px, 40 at a phone's width), the arrows (28), remove (40) and the handle (40), with four 12px gaps between five items, 204px in all and 196 on a phone. In a 259px list, the one the old 303px zone held, its content was 233px, which on one line left the name 37px. Below a 400px list, where one line would leave the name under 162px, the arrows and remove take a second line under the name and the handle, and remove goes under the arrows, not beside the name, because Tab reaches it after them: the handle takes no focus, so the buttons read on screen in the order Tab reaches them. A WebView with no container queries would skip the block whole and keep the one line, its name 37px wide beside the 40px handle, 14px narrower than beside the old one: the trade made for a handle a finger can hold. No `@supports not (container-type: inline-size)` rule gives such a WebView the 26px handle back, since it would keep a target under the floor there alone; only the size and type's wrap, which sits outside the query, would still hold. The trade was made for iOS 15's WebView, and no iOS 15 WebView is known to run the app (G4's totals line above; [ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md#ios-15), #559) ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)). The line count is read in the pinned face; the browser's PT Sans can take one line where Verdana takes two, while the column's width does not depend on the font ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md), where the browser run found it) |
 | cases in `budget-form.component.spec.ts`, *the period and the start date (real template)*, in `transaction-preview-table.component.spec.ts`, *the split field's hint*, and in `transaction-filters.component.spec.ts` and `transaction-form.component.spec.ts`, *the Tags field's hint* | three squeezes the browser runs found, each read in en, ja and tc with the fonts pinned: the budget dialog's period and start date, which wrap on their row's own room, read live with the host sized as the dialog is and the account's text size on the root, so in a phone's 356px dialog, and in the 480px desktop dialog at Large and Extra large, they stack, each as wide as the row with no gap between them, with the start date's label whole and none of it under its calendar button and its hint whole, while the 480px dialog at the default size keeps them side by side and a 560px host at Extra large still stacks them in en, which holds the basis's `rem` term; the review card's split hint on one line inside its 7em input, in a phone's 311px table and a 1280px window's 864px; and the Tags hint inside the room its input has, in the filter grid at 312px, at 944px and in the narrowest grid that keeps two columns, and in the form at 375px. A placeholder cannot wrap and its input's `scrollWidth` does not count it, so the hints are measured by the shared `placeholderWidthPx` against the room `contentWidthPx` reads (`core/services/testing/placeholder-width.ts`). What no case can read: at the default size in the 480px dialog, en's label meets the calendar button's box, 152.1px of words in PT Sans in the 152px its basis gives them, and Verdana sets it wider, so only a browser's reading holds it, and the third browser run read it, side by side in 1024px and 540px windows, as a 0.1px meet with the button's box, 7.9px clear of its glyph; on a 320px phone at Extra large, en's label stays about 12px under the button even stacked, its field too narrow for it; and the transaction and recurring forms' `.amount-row` still stacks on a `max-width: 480px` viewport rule that ignores the text size ([ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md), where the browser runs found them) |
 | cases in `transaction-filters.component.spec.ts`, *keeps each 40px suggestion remove and its touch target on its own row, and the panel never scrolls sideways* | the search box's saved and recent searches as rendered, two saved rows and one recent, with the face pinned, in the 712px host a 1024px pane gives (a 686px panel, whose `scrollWidth` the second browser run read as 690) and the 336px host a 375px phone gives: the panel's `scrollWidth` within its `clientWidth`, each row's scroll box within its client box both ways, each remove 40px square, and each remove's `.mat-mdc-button-touch-target` inside its row at the top, the bottom and the end, and clear of the row's apply at the start. Material's 48px touch target, centred on the remove at the panel's end, had scrolled the panel 4px (G4) |
 | cases in `transaction-filters.component.spec.ts`, *the save-search box's caption (real template)* and *Clear all at the 40px floor (real template)* | the save box's caption inside its pill, in en, ja and tc at a 336px host, the width a 375px phone gives: the caption whole, wrapping rather than cut (`overflow-wrap: anywhere`), and Save and Cancel 40 × 40 inside the pill. The caption makes the pill 60px tall where it was 48: 8px of padding, an 18px caption, a 2px gap and a 24px box; at that host it is 312 × 60, and the browser run read it 256 × 60 at a 280px host with the caption whole ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)). And *Clear all* a 40px target on one line, its focus outline inside the clipping container, in each language |
@@ -817,6 +892,7 @@ swipe keeps a non-gesture route — the pinned menu.
 | cases in `data-hub.component.spec.ts`, *DataHubComponent, in the words a reader sees* | the Data page's rows at a 320px page in en, ja and tc, the fonts pinned: each row's description given at least half the row and nothing running out of its box; and, at a tablet's page, the count kept at the row's end, level with its middle (G1) |
 | cases in `transactions.component.spec.ts`, *the phone's totals line, wrapped* | the phone's period totals: no line starts with a dot at a 320px page or where the first figure fills its line, in en, ja and tc, and an action that starts or ends a line keeps its whole focus outline, the first its tap overhang too. A hit test reads only a point inside the window, so the describe brings its line inside the window first and puts the page back after, and proves it again with 3000px of page above the fixture (G4) |
 | cases in `import-wizard.component.spec.ts`, *starts the upload area on a 320 x 568 phone's first screen*, under *what the import can do, over the steps* | the import's first screen on a phone: a 320 by 568 screen leaves 424px under the wizard's top, between the app bar, the page's gutter and the bottom nav, and at a 288px page the upload area and its 40px of padding start within it, in en, ja and tc, with the fonts pinned. The four features over the steps were Material chips, whose set wraps inside its own `.mdc-evolution-chip-set__chips`, so a `flex-wrap: nowrap` on the host never held and en's four stood one 32px row each; they are a list of words now, wrapping as words do, and in the pinned face, Verdana on the Mac, the upload area starts 358px under the wizard's top in en, 330 in ja and 294 in tc, where en's started at 480 and ja's at 434; the runner's DejaVu Sans wraps en's subtitle a line more, so under the wizard's 768px rule the word list stands 16px over the steps, not 24 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)) |
+| the cases the whole-app audit added, each red before its fix: in `category-breakdown.component.spec.ts`, *a row's header at a phone's width (real template)*, *an open row's four figures at a phone's width (real template)*, *sets the share and the count one under the other, each the grid's width, in a 287px tab (a 375px window) in en at text size 1, where two would fit* and *a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)*; in `spending-chart.component.spec.ts`, *keeps every name in whole words beside a six-figure amount in ${where}, a ${width}px row, the amount inside it*; in `category-manager.component.spec.ts`, *gives the name the whole width beside the handle, the tile and the menu, with the badge under it* and *the Default badge in the words of each catalog, as the text size grows*; in `budget-alert-banner.component.spec.ts`, *the message and the actions at a row's width, in the words a reader sees (real template)*; in `import-history.component.spec.ts`, *keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en*; in `recurring-list.component.spec.ts`, *a row's label, amount and controls at a row's width, in the words and figures a reader sees*; in `insights-tab.component.spec.ts`, *the history panel's header at a panel's width, in each catalog's words*; in `transaction-list.component.spec.ts`, *wraps a tag chip with no room left onto the next line whole, each chip's word on one line, in a 704 px table*; in `transaction-filters.component.spec.ts`, *the fields that share a row with the Tags field's words, each outline its own height (real template)*; and in `accessibility-settings.overflow.spec.ts` and `profile-settings.overflow.spec.ts`, *each option's press target, under the narrow container's rule* and *each option's press target beside a label that wraps, as the Text size group's below it* | the rows its walk found squeezed at 320 and 375px, at text size 1.3 and in ja and tc: a name that wraps beside its share, its badge or its amount rather than running under it or being cut, figures that take a row of their own where two do not fit, a time kept whole beside its AM or PM, and a toggle segment's press target the whole segment beside a neighbour whose words wrap ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#what-the-audit-fixed), whose table names each row's fix; the audit's ledger drafts the rest to file) |
 | `docs/ui-audit/tools/capture-overflow.mjs` | five pages × seven widths × (en, ja, faked insets), run before/after a layout change |
 
 Every row but the harness runs in CI: the unit specs through `test:ci`, the
@@ -843,27 +919,48 @@ window is 756px, so no rendered spec can apply it: the camera dialog's row in th
 table reads the container's rules from the stylesheet instead, and the dialog
 at 1024px is what the browser measures.
 
-**The import review at phone width has no row here.** Below 600px the wizard
-trims the 24px a side Material pads each step's content with
-(`import-wizard.component.scss`), which on top of the wizard's own 16px had
-left a review card at 375px a 141px column, every chip on a line of its own.
-It keeps 5px, the room a focus ring needs inside the step's clip, and takes
-those back out of its own gutter with a negative margin, so the card is 273px
-and its content 189px. That rule is a viewport query and Karma's window is
-756px, so no spec can apply it — the review card's 288px probe above clips
-the card itself and never goes through the stepper.
-Journey 79's 375px step in [e2e.md](e2e.md) is what measures it
-([ADR 0162](ADR/0162-a-refund-read-on-the-device-is-filed-as-income-and-the-review-asks-about-it.md),
-where the browser run found it). At 320px it is still narrow: the UX audit
-of 18 November 2026 read the card 218px of the page, and one row about 610px
-tall with every control on a line of its own; at 375px the browser run of
-19 November read it 281px of 375, with every control at 40px and nothing off
-the page. Trimming the card's own gutters still leaves every control on a
-line of its own: the rest of the width goes to the wizard's 16px gutter
-inside the shell's 16px and to the card's 40px checkbox column and its 10px
-gap beside the content. Widening it takes two components and a re-layout of
-that column, and is left open
-([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md)).
+**The import review at phone width.** Below 600px the wizard keeps no gutter
+of its own: `@media (max-width: 599.98px)` in `import-wizard.component.scss`,
+which stands after the wizard's 768px block and before its 480px one, opens
+with `.import-wizard { padding-inline: 0; }`, so the page's gutter is the
+shell's 16px alone, as on the dashboard. A 320px page leaves the review table
+288px and a 375px page 343, 280 and 335 beside an 8px scrollbar. The same
+block trims the 24px a side Material pads each step's content with to 5px
+and takes those back with `margin-inline: -5px`: Material's content
+container clips (`overflow: hidden`), and the focus indicator drawn round
+the upload area while Browse holds keyboard focus, the high-contrast one's
+3px outline at its 2px offset, needs those 5px inside the clip. The margin
+takes them out of the shell's padding, so the content keeps the full width.
+*drops the wizard's own gutter under the phone rule*, in the wizard spec,
+reads that rule through `styleRules()`, since the query is a viewport one
+and Karma's window is 756px: it declares the inline padding 0 and no block
+padding, it stands after the one 768px rule that pads the wizard, and no
+later rule puts inline padding back. The wizard used to keep 16px inside
+the shell's 16px, which left a review card 218px of a 320px page, one row
+about 610px tall with every control on a line of its own (the UX audit of
+18 November 2026, ADR 0192).
+
+On a phone the review card is a grid: two columns, `40px minmax(0, 1fr)`,
+the checkbox beside the top row and every row under it, the import
+failure's reason, the extras strip and the notes among them, across the
+card's whole content width, with `.card-main` at `display: contents` so its
+rows are the grid's items. The rules are one mixin included twice, under
+`@media (max-width: 600px)` and under `@container review-table (max-width:
+448px)` on `.table-container`, so a table that narrow takes the phone card
+whatever the viewport, and the overflow spec above reads it in Karma; 448px
+is under the table a 601px viewport leaves (worked out at 456px beside a 17px
+scrollbar, read at 465px beside the pane's 8px one), so nothing above 600px
+changes. A phone rule therefore costs its bytes twice, and a rule
+written in one copy alone fails the spec. The viewport copy keeps the phone
+card wherever the old 600px rule stood, every viewport from 481 to 600px
+among them, whose table is wider than 448px and which the container copy
+alone would put back on the desktop row (worked from the rules, not read);
+it was also kept for a WebView with no container queries, iOS 15's, a reason
+that waits on #559's floor (G4 above). Journey 126 in [e2e.md](e2e.md)
+read it at 320 by 568: columns `40px 166px` as drawn, `40px 182px` with the
+pane's scrollbars at no width
+([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
+which records what the card still leaves open at that width).
 
 ## Using `appFitText`
 

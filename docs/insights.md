@@ -256,6 +256,55 @@ The amount filter compares raw native amounts while a threshold is in base
 currency, so narrowing by amount is only honest when the two agree — the
 `filterSafe` flag.
 
+## When the tab's read stops
+
+The tab, *Spending Patterns* in the strip, reads its window through
+`InsightsService`, which the tab provides. A window read that has answered
+and then stops on a shutdown (`aborted`) or a refusal keeps the patterns it
+showed, as the dashboard's period reads do. Before, the tab traded them for
+*Could not load your insights*, whose *Try again* opened a read on the shut
+client that never answers. A read that never answered, or one that fails
+another way, still fails the tab. `insights.service.spec.ts` holds both:
+*keeps the patterns it showed when its window read stops on a shutdown or a
+refusal, and fails only a read that never answered* and *fails a read that
+answered when it then fails in a way other than a shutdown or a refusal*
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+
+## The insight chips on the transactions page
+
+The chips above the transactions list come from `InsightChipsService`, not
+from the detectors above: one live read, `getExpensesInRange` over the six
+months before this one and this one, and the anomaly and one-period delta
+helpers of `spending-insight.utils.ts` over its rows. Last month's totals per
+category, which a new-category chip needs, are folded from that read
+(`periodCategoryTotals`), so the chips hold one listener, not two, and
+`TransactionService.getPeriodCategoryTotals` has the dashboard as its only
+reader.
+
+- **A row whose delete waits is left out.** The page hands the chips
+  `periodTotals.exclude()`, the set its totals' fold leaves out
+  ([period-totals.md](period-totals.md#a-row-whose-delete-waits)), and the
+  chips are a `computed` over the rows read less those ids: a waiting row
+  leaves every chip, last month's totals included, at once and with no read,
+  and comes back on Undo the same way
+  ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+- **A read that stops after answering keeps the chips.** One that ends on a
+  shutdown (`aborted`, as when the site's storage is cleared under the open
+  page) or a refusal (the sign-in it was opened under has ended) keeps what
+  it answered, as the dashboard's period reads do; any other failure clears
+  them
+  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+
+`insight-chips.service.spec.ts` holds both: *leaves out the rows the page
+hides while their delete waits, and counts them again on Undo*, *folds last
+month from the six months it reads, with no live read of last month of its
+own*, *keeps the chips it found when its read stops on a shutdown or a
+refusal* and *finds no chips, and stops loading, when its read stops on a
+shutdown or a refusal before it answered*; and *folds last month from the
+six months the chips read to the totals its own live read answers, at each
+bound and for each kind of row* holds the fold to the totals that
+`getPeriodCategoryTotals`, the read it replaced, answers for the same month.
+
 ## Privacy: what leaves the device
 
 The rule-based layer sends nothing anywhere. The narrative is gated on **both** a

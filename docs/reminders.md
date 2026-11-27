@@ -75,6 +75,7 @@ means off, and only a literal `true` counts as on — `firestore.rules` validate
 | `visibilitychange` back to visible | WKWebView fires this when the installed app returns to the foreground, so one handler covers native and web |
 | Either settings toggle | an explicit sweep, deliberately outside the debounce |
 | Closing the recap card | an explicit sweep too, so a nudge booked for the week just put away is retired with the click |
+| An add or update this device saves into a week the recap gate called quiet | an explicit sweep, past the debounce, so the expense that gives the week news books its nudge ([below](#the-weekly-recap-nudge)) |
 
 **The gate is either preference.** Reminders on, the weekly recap on, or both
 — any of those sweeps. Both signals are read on every pass rather than
@@ -194,6 +195,16 @@ by any separate path would be retired by the next bill sweep.
   not remembered. A yes is remembered per account and week for the session;
   a quiet answer is asked again on the next pass. The web never books the
   nudge, so it never asks ([one-shot-reads.md](one-shot-reads.md)).
+- **A quiet week that gains an expense on this device books the nudge.**
+  While a quiet answer stands for the account, `watchOwnWrites` watches
+  `TransactionService.lastMutation`. The first add or update this device
+  saves that can give the week news (`mayGiveQuietWeekNews`: saved under that
+  account, the recap on, dated in the fortnight the gate reads for the week
+  announced at the write) drops the answer and sweeps at once, past the
+  debounce; that sweep asks the gate again. A delete never makes a week news,
+  and any other write starts nothing, so an import of last month's statement
+  asks the gate nothing however many rows it saves. A yes ends the watch
+  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 - 09:00 is built from that Monday's own local parts, so a week spanning a DST
   change still lands at nine.
 
@@ -266,14 +277,28 @@ not name the language. So the device also records, under
 `home-account.reminders.language.{uid}`, the language its pending reminders
 were booked in. When the catalog in use becomes the account's own and differs
 from that record, a sweep runs, and on a whole sweep the delivery books again
-every reminder that still has a moment ahead of it: the bills due later and
-the Monday nudge. The id is the key's, so the operating system replaces the
-pending notification; nothing is cancelled and no log entry is dropped
-([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+every reminder that still has a moment ahead of it: the bills due later, the
+Monday nudge, and a reminder still pending for 09:00 this morning. The id is
+the key's, so the operating system replaces the pending notification;
+nothing is cancelled and no log entry is dropped
+([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md),
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
-- **Only what is ahead.** A bill due today and a budget alert are raised with
-  no scheduled moment. They were raised when they were due, and a change of
-  language never raises them again.
+- **Only what is ahead.** A bill due today is produced with no scheduled
+  moment, and so is a budget alert. One whose notification was booked
+  yesterday for 09:00 and has not fired is still ahead, though: on a
+  re-booking sweep that has permission, `deliverNative` asks `stillPending`,
+  which reads `getPending()` once and takes each reminder the sweep produced
+  with no moment of its own and did not queue whose id is still pending at a
+  moment after now, set at that moment. It goes into the one schedule call
+  with the rest, in the new words, and replaces the pending request under the
+  same id. A moment that is not ahead is left alone, 09:00:00 sharp included,
+  since iOS raises such a request at once, a second banner. The moment is read
+  in both forms, the ISO string iOS hands back and a `Date`. A refused read,
+  or an answer with no list in it, books none of them and lets the rest of the
+  sweep go on, the language recorded all the same. A reminder with a moment of
+  its own is never taken from the list. What was raised when it was due is
+  never raised again.
 - **Only the account's own catalog counts.** A cold start loads the device's
   language first and the account's second. On a phone set to another language
   than its account's, that is no change of language, and nothing is booked
@@ -330,10 +355,19 @@ other stays armed. It is loaded by dynamic import,
 `armNotificationTaps` in `app.config.ts`, so it stays out of the initial
 bundle: from an idle task on the web, and at once in the iOS app, where a
 listener attached seconds after launch would open the held tap over wherever
-the user had gone meanwhile. A route `safeAppRoute` refuses is ignored and
-the app stays where it is. Before the router has completed its first
-navigation, the service waits for it to settle, because the start-up
-navigation, or the lock screen's redirect, would otherwise replace the tap's.
+the user had gone meanwhile. On the web, until the service is armed, a
+listener on `navigator.serviceWorker` hears the worker's message: the first
+tap loads and arms the service at once and hands it the route, the latest if
+several arrive while it loads, and the idle task then arms nothing a second
+time. The listener comes off once the service is armed, whether arming worked
+or not. The worker container is read inside the guard, since a frame
+sandboxed without `allow-same-origin` throws from its getter; such a page arms
+nothing and logs why. The message's reader, `workerMessageRoute`, lives in
+`notification-route.utils.ts`, so the service's chunk stays lazy. A route
+`safeAppRoute` refuses is ignored and the app stays where it is. Before the
+router has completed its first navigation, the service waits for it to
+settle, because the start-up navigation, or the lock screen's redirect, would
+otherwise replace the tap's.
 A tap that reaches a locked app goes through the lock screen and comes back
 with its query intact. So does a tap that arrives as the app relocks on its
 return from the background: the relock remembers the navigation in flight,
@@ -416,26 +450,36 @@ convenience.
   raises the notification, but nothing wakes it: a scheduled web reminder has
   nowhere to be scheduled, so a closed tab raises nothing and the ahead-of-time
   reminders are dropped rather than booked.
-- **A web tap in the first idle window after load only focuses the tab.**
-  `NotificationTapService` is armed from an idle task: an idle callback with a
-  ten-second timeout, or a three-second delay where the browser has none. A
-  worker message that reaches a tab before then is dropped. A tap with no tab
-  open is not affected: the new tab opens at the route.
-- **A reminder due the same morning keeps the old language.** On its day a
-  bill is produced with no scheduled moment, so a 09:00 notification still
-  pending when the language changes that morning is not booked again.
+- **The early tap's path was not shown in a browser.** Journey 131 found the
+  service already armed 4.5 seconds after a load, so the worker message that
+  reaches a tab before the idle task arms it is held by `app.config.spec.ts`
+  alone ("opens the route a worker message named before the idle task armed
+  the service").
+- **A refused or empty pending read leaves that morning's request in its old
+  words.** The language is recorded all the same, so no later sweep tries it
+  again; it fires as booked.
+- **A web reminder already shown stays in the words it was shown in.** The
+  web books nothing ahead, so it has nothing to book again.
 - **A switch of language made on another device arrives at the next start.**
   The account document is read once, at sign-in.
-- **Nothing here was read on a device.** The re-booking is held by the
-  service's spec and by an emulator case that books from stored rules, both
-  against the plugin's stand-in.
+- **The re-booked reminder in another language was not read on a device**
+  (#560). The re-booking is held by the service's spec and by an emulator
+  case that books from stored rules, both against the plugin's stand-in.
+  The native build on a
+  simulator read the booking the evening before, the 09:00 banner and its
+  tap landing on the bill's row, but its morning began after 09:00, so the
+  language was never switched before the moment
+  ([e2e.md](e2e.md#device-journeys), D4). No case pins that a granted
+  re-booking sweep reads the pending list exactly once, and no run put a
+  summer-time change of clock on the cases' dates.
 - **A notification raised before routes were carried opens `/`.** On the web
   the worker posts `/` to an open tab, which navigates there; on iOS such a
   tap carries no route and is ignored.
 - **The iOS half ships with a native build** (#446). The installed app runs
   the web bundle it was built with, so the routes in `extra`, the tap listener
   and the recap nudge's gate reach an iPhone only with a new native build.
-  They are proven by unit specs only.
+  A native build on a simulator read a bill's booked route and a tap landing
+  on its row (D4); the recap nudge's gate is proven by unit specs only.
 - **A budget reminder needs a page to have loaded budgets.** In practice the
   dashboard always has; a Settings-only session would raise none.
 - **Nothing checks the pending count against the 64 cap.** Scheduling only the
@@ -457,10 +501,14 @@ convenience.
   not open the app for a fortnight gets no Monday notification about either
   week. The same limit as every other reminder here, and the reason
   [weekly-recap.md](weekly-recap.md) lists it as a gap of the recap too.
-- **A week that gains news after the last sweep is not nudged.** A quiet
-  fortnight books nothing, and an expense recorded afterwards, on another
-  device or on this one with no sweep after it, books nothing until the next
-  sweep runs. If none runs before Monday at nine, there is no nudge.
+- **A week that gains news elsewhere waits for the next sweep.** An expense
+  this device adds or updates books the nudge at once, but one added on
+  another device, or saved here while the gate is reading, books nothing
+  until the next sweep runs, and a closed app runs nothing. If no sweep runs
+  before Monday at nine, there is no nudge. An income row in the week before
+  still starts a pass, though only spending there makes news: a mutation does
+  not say which kind of row it saved. The nudge an expense books was not read
+  on a device.
 - **A week that loses its news keeps its nudge for the session.** A yes is
   remembered per account and week, so deleting the only expense of the
   fortnight leaves the booked nudge in place until a later session asks

@@ -11,7 +11,9 @@ building, and there is no way to identify an individual account from what is
 sent.
 
 The reasoning behind how this is built — and what was rejected — is in
-[ADR/0003](ADR/0003-analytics-consent-and-taxonomy.md).
+[ADR/0003](ADR/0003-analytics-consent-and-taxonomy.md); the taxonomy's format,
+a typed object the compiler holds each value to rather than JSON, is
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)'s.
 
 ## Consent
 
@@ -96,7 +98,11 @@ the code disagree. `Since` covers the event, not its parameters —
 arrived in 1.18.95. `receipt_import`'s `path`, `engine`, `provider`, `failure`
 and `duration` arrived in 1.27.140. `household_action`'s `share`, `unshare`,
 `switch`, `plan_create`, `plan_delete`, `goal_link` and `contribute` arrived in
-26.10.169.
+26.10.169. `settings_change`'s `undo_window`, sent when the account chooses
+how long Undo waits after a delete, and `character_shortcuts`, sent when the
+single-key shortcuts are switched on or off, arrive in 26.11.187
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md),
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
 <!-- analytics-registry:start -->
 | Event | Trigger | Params | Source | Since |
@@ -442,8 +448,9 @@ itself: the list is what the setup tells whoever does it to register.
 
 ## The lint-guard check
 
-`npm run lint-guards:check` (`scripts/check-lint-guards.mjs`, in CI immediately
-after lint) resolves the real ESLint config for representative files of each
+`npm run lint-guards:check` (`scripts/check-lint-guards.mjs`, in CI right after
+the comment gate, which follows lint) resolves the real ESLint config for
+representative files of each
 population — ordinary app code, the analytics owners, the model providers —
 and verifies the import bans that should apply there actually do, in both
 directions: a ban missing where it belongs fails as loudly as a ban present

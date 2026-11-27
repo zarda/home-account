@@ -600,43 +600,89 @@ app.
   household's six buttons stay named by what they do, the same on every
   copy, and described by their item. A name that holds the item and the
   words each shows, then the exemption dropped, would close it.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the household's six buttons are named by slotted keys that hold the words
+  each shows and its item, the five descriptions that only repeated the item
+  are gone, and no spelling of `aria-describedby` exempts a control from the
+  sixth rule.*
 - **A constant bound to `aria-describedby` exempts too.**
   `[attr.aria-describedby]="hintId"` points every copy at one element and
   is read as bound. The upload area, the receipt viewer and the note lens
   carry such a binding, and none of them is a text-named control the
   exemption hides today.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the exemption is deleted with `describedByBound`, its only reader, so a
+  constant exempts nothing either.*
 - **Only one interpolation is read.** Text that is a bare key beside literal
   words or a second bare key, or beside a component or an `<img>` that adds
   to the name, is not read as bare.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  several bare keys, literal words and an `<img>` whose alt is a literal or a
+  bare key are read as one control's text.*
 - **What fills a slot is not judged.** A key with parameters passes, whether
   or not its slot tells two items apart; the import record's menu was such a
   control.
+  *Restated by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)
+  as a rule, not a gap: what fills a slot is the component spec's to judge,
+  and a self-test case pins the reading by design.*
 - **Label in name is held per component.** The hint asks to keep the
   visible words, and nothing holds an `aria-label` to the words its control
   shows but the component's own `holdsShownWords` cases. A new name that
   drops them passes the gate. A rule that reads both keys from the catalogs
   and checks one holds the other, per locale, would close it.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  an eleventh rule of `icon-labels:check` reads both keys from the catalogs
+  and holds a name to the words its control shows in en, ja and tc; names
+  built in TypeScript stay their specs', each held per locale.*
 - **0187's remaining blind spots of the sixth rule stand**: a key two
   switches on one item each reach in one case, and a label wrapped whole in
   parentheses.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the tally is keyed on the `@for`, so a key two switches on one item reach is
+  the sixth rule's, and a label wrapped whole in parentheses or a branch in
+  doubled parentheses is read.*
 
 ### The branch reading
 
 - **Cases that cover every value without an `@default` read as
   incomplete.** The gate cannot read the type; `@default never;` says so.
+  *Restated by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)
+  as a rule, not a gap: `@default never;` is how a switch says its cases cover
+  every value, and a case pins the reading by design.*
 - **Grouped cases with no body**, `@case ('a') @default { … }`, which
   Angular 22 allows, read as one `@case`, so the switch looks incomplete: a
   false hit, loud rather than silent. No template writes one.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  grouped cases and a bodiless `@default` are read as Angular groups them.*
 - **An `aria-label` bound to an expression that is null in some states is
   read as naming every state**, so what the control holds is not read. The
   camera's process button and the transaction form's submit button rely on
   their `@else` words while the label is null.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  such a label is absent in the state where it is null, and the control's own
+  words must name it there; the camera's and the form's buttons pass.*
 - **What it cannot read**: a `title`, which names a control only when
   nothing else does; a structural `*ngIf`, read as rendering always (no
   template uses one); an element hidden by a bound `[attr.aria-hidden]`,
   read as rendering; whether a component, a projection or a binding renders
   any words; and a chip or a button toggle, which neither rule counts as a
   control.
+  *Narrowed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  a child under a bound `aria-hidden` names its control only in the states
+  that show it, chips and button toggles are controls, a title is no name by
+  design and lint's ban on `*ngIf` is pinned. Whether a component, a
+  projection or a binding renders any words stays a limit, held at run time by
+  axe's `button-name`.*
 
 ### Switches
 
@@ -646,6 +692,11 @@ app.
   dashboard layout settings point `aria-labelledby` at the words each shows,
   and nothing would fail one that pointed elsewhere. A case or rule that
   holds each toggle's name to its projected words would close it.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the eleventh rule reads a literal `aria-labelledby` where it points, and the
+  accessibility settings' switches are held per locale by their spec and read
+  on the emulators.*
 
 ### The review card and the goal card
 
@@ -660,10 +711,24 @@ app.
   288px box, a 320px phone less the layout's gutters but not the wizard's,
   so every containment reading there gives the card 32px more than such a
   phone does; the spec's header says so.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  below 600px the wizard keeps no gutter of its own, so a 320px page leaves
+  the table 288px, and the card stands its checkbox beside the top row with
+  every row under it across the card. The overflow spec reads that card at
+  256px, now a floor 32px under the page.*
 - **Two more small targets on the review card's location chip**, read from
   the stylesheet and not measured: the country picker, when it shows only its
   glyph (`.extra-country`), is 20px wide with a hit area 32px wide, and the
   nameless place-name trigger's hit area is about 21px wide.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  both glyph-only shapes are 40px wide to the touch, measured in the overflow
+  spec and in the browser.*
 - **No spec pins the thumbnail's tooltip key.** The receipt manager's case
   reads the description as non-empty, as the tooltip's own message, and as
   not holding the transaction, so a change of wording passes it.
+  *Closed by
+  [0199](0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md):
+  the receipt manager's per-locale case holds the thumbnail's description to
+  the catalog's View image in en, ja and tc.*
