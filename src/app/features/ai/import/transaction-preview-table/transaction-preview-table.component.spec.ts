@@ -4426,10 +4426,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     describe("the split field's hint", () => {
       /**
-       * What each pane leaves the table: 311 px on a 375 px phone, less the
-       * shell's and the wizard's 16 px gutters a side, and 864 px in a 1280 px
-       * pane, the wizard's 960 px cap less its own 24 px padding and the stepper
-       * content's 24 px a side.
+       * What each pane leaves the table, or less: 311 px for a 375 px phone,
+       * the table it had while the wizard kept a 16 px gutter a side beside
+       * the shell's, now a floor 32 px under the 343 px the phone leaves it
+       * with the shell's gutter alone (335 beside an 8 px scrollbar); and
+       * 864 px in a 1280 px pane, the wizard's 960 px cap less its own 24 px
+       * padding and the stepper content's 24 px a side.
        */
       const HOST_WIDTHS_PX = [
         { pane: 375, host: 311 },
