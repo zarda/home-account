@@ -91,8 +91,9 @@ export class SettingsComponent {
 
   /**
    * Makes a waiting delete real, signs out, and then goes to the sign-in page, as the header menu's
-   * Sign Out does: the shell's guard stands on its parent route alone, so a reader left on Settings
-   * would stay on a signed-out page.
+   * Sign Out does, since a guard runs only on a navigation and nothing else moves a signed-out reader.
+   * The shell's guard standing on its parent route alone explains only why a link followed from a
+   * signed-out Settings still opened the page it named.
    */
   private async signOutConfirmed(): Promise<void> {
     await this.pendingDelete.flushBeforeSignOut();
