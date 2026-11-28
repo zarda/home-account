@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, Subject, map } from 'rxjs';
 import { HeaderComponent } from './header.component';
@@ -221,9 +222,24 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     component.evaluateScrollFrame();
   }
 
+  /** Focuses `target` as a key press does: FocusMonitor records the keyboard, and the browser draws its focus indicator. */
   function focus(target: HTMLElement): void {
-    target.focus();
+    TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
     expect(document.activeElement).withContext('focus took').toBe(target);
+    expect(target.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+  }
+
+  /**
+   * Focuses `target` as Material hands focus back to the User menu's button when its menu closes after a
+   * tap: through FocusMonitor with the touch as the origin, and with no focus indicator drawn. Karma's
+   * events are untrusted and never reach the browser's own heuristic, so `focusVisible: false` gives the
+   * button the state a tap leaves it in.
+   */
+  function focusAsAfterATap(target: HTMLElement): void {
+    const noIndicator: FocusOptions = { focusVisible: false };
+    TestBed.inject(FocusMonitor).focusVia(target, 'touch', noIndicator);
+    expect(document.activeElement).withContext('focus took').toBe(target);
+    expect(target.matches(':focus-visible')).withContext('no focus indicator, as after a tap').toBeFalse();
   }
 
   /**
@@ -307,6 +323,17 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     focus(pageControl);
     scrollTo(400);
     expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+  });
+
+  it('goes off screen on a downward scroll while focus a tap handed back to the User menu is inside it, as that focus shows no indicator', () => {
+    focusAsAfterATap(control('.user-menu-button'));
+    expect(shown()).withContext('focus entering it brings it back').toBeTrue();
+
+    scrollTo(400);
+    expect(shown()).withContext('the User menu holds focus a tap handed back, scrolled down to 400').toBeFalse();
+
+    scrollTo(300);
+    expect(shown()).withContext('an upward scroll brings it back').toBeTrue();
   });
 });
 
