@@ -6383,7 +6383,7 @@ function selfTest() {
     [
       unnamedTags(
         '<mat-button-toggle value="expense">\n  <mat-icon>trending_down</mat-icon>\n' +
-          "  {{ 'common.totalExpenses' | translate }}\n</mat-button-toggle>"
+          "  {{ 'common.expense' | translate }}\n</mat-button-toggle>"
       ),
       ...['aria-label="Grid"', 'aria-labelledby="t"', '[aria-label]="label()"', '[aria-labelledby]="labelId"'].map((name) =>
         unnamedTags(`<mat-button-toggle value="grid" ${name}>\n  <mat-icon>grid_view</mat-icon>\n</mat-button-toggle>`)
