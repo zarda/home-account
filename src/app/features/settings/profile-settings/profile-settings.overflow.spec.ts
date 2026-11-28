@@ -39,6 +39,8 @@ import { provideNoMotion, settleAnimations, styleRules, textLines } from '../../
  */
 const GROUP_WIDTH_AT_402_VIEWPORT = 320;
 const GROUP_WIDTH_AT_320_VIEWPORT = 238;
+/** The floor a group is narrowed to when a case needs a label wrapped and the runner's face is too narrow to wrap it at 320px's width. */
+const NARROWEST_WRAPPING_GROUP = 150;
 
 /** The three catalogs the requirement calls out, real strings — not keys. */
 const THEME_LABELS: Record<SupportedLocale, { light: string; dark: string; system: string }> = {
@@ -306,9 +308,13 @@ describe('overflow guard: the theme toggle', () => {
      * Lays the group out at the 320px window's width in `locale`'s words,
      * Light chosen, in the runner's face, pinned on the host and on the
      * tokens the toggles take theirs from, as docs/testing.md *Karma serves
-     * no fonts* says. ja's words take the machine's Japanese face either way.
+     * no fonts* says. ja's words take the machine's Japanese face either way,
+     * so a case that needs System on two lines asks for `systemWrapped`: where
+     * that face keeps it on one line at this width, the group is narrowed two
+     * pixels at a time until it wraps, on the element itself: the probe's
+     * binding is not read again once the group is laid out.
      */
-    async function layOutWithLightChosen(locale: SupportedLocale): Promise<void> {
+    async function layOutWithLightChosen(locale: SupportedLocale, { systemWrapped = false } = {}): Promise<void> {
       await setUp(locale);
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
@@ -319,6 +325,11 @@ describe('overflow guard: the theme toggle', () => {
       probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
       fixture.detectChanges();
       setThemeAndDetect('light');
+      const narrow = host.querySelector('.narrow') as HTMLElement;
+      while (systemWrapped && probe.width > NARROWEST_WRAPPING_GROUP && textLines(wordsOf('system')) < 2) {
+        probe.width -= 2;
+        narrow.style.width = `${probe.width}px`;
+      }
     }
 
     const wordsOf = (value: 'light' | 'dark' | 'system') =>
@@ -366,8 +377,8 @@ describe('overflow guard: the theme toggle', () => {
     describe("each option's press target beside a label that wraps, as the Text size group's below it", () => {
       for (const locale of ['ja', 'en'] as const) {
         const { system } = THEME_LABELS[locale];
-        it(`fills its segment, at least 40px tall with its words centred, and takes a press in its lower part, beside ${system} on two lines, in ${locale} at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
-          await layOutWithLightChosen(locale);
+        it(`fills its segment, at least 40px tall with its words centred, and takes a press in its lower part, beside ${system} on two lines, in ${locale} at 320px's ${GROUP_WIDTH_AT_320_VIEWPORT}px group or the widest under it that wraps it`, async () => {
+          await layOutWithLightChosen(locale, { systemWrapped: true });
 
           expect(textLines(wordsOf('system'))).withContext(`${system}, wrapped beside its neighbours`).toBeGreaterThan(1);
           for (const value of ['light', 'dark'] as const) {
@@ -384,8 +395,8 @@ describe('overflow guard: the theme toggle', () => {
     describe("a wrapped label's lines, as the Text size group below sets its own", () => {
       for (const locale of ['ja', 'en'] as const) {
         const { system } = THEME_LABELS[locale];
-        it(`sets ${system}'s lines a 1.2 line apart with 6px above and below them, in ${locale} at 320px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
-          await layOutWithLightChosen(locale);
+        it(`sets ${system}'s lines a 1.2 line apart with 6px above and below them, in ${locale} at 320px's ${GROUP_WIDTH_AT_320_VIEWPORT}px group or the widest under it that wraps it`, async () => {
+          await layOutWithLightChosen(locale, { systemWrapped: true });
 
           const words = wordsOf('system');
           const lines = textLines(words);
