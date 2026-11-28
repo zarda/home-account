@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,6 +42,7 @@ export class SettingsComponent {
   private pendingDelete = inject(PendingDeleteService);
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
+  private router = inject(Router);
 
   userName = computed(() =>
     accountDisplayName(this.authService.currentUser()?.displayName, key => this.translationService.t(key))
@@ -88,8 +89,14 @@ export class SettingsComponent {
     });
   }
 
+  /**
+   * Makes a waiting delete real, signs out, and then goes to the sign-in page, as the header menu's
+   * Sign Out does: the shell's guard stands on its parent route alone, so a reader left on Settings
+   * would stay on a signed-out page.
+   */
   private async signOutConfirmed(): Promise<void> {
     await this.pendingDelete.flushBeforeSignOut();
     await this.authService.signOut();
+    await this.router.navigate(['/login']);
   }
 }
