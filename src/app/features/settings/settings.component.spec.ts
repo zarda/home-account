@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 
@@ -134,6 +134,22 @@ describe('SettingsComponent', () => {
       settled();
       tick();
       expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+    }));
+
+    it('goes to the sign-in page once a confirmed sign-out has resolved, as the header menu does', fakeAsync(() => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      let signedOut!: () => void;
+      mockAuthService.signOut.and.returnValue(new Promise<void>(resolve => (signedOut = resolve)));
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+
+      component.signOut();
+      tick();
+      expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+      expect(navigate).withContext('while the sign-out is still out').not.toHaveBeenCalled();
+
+      signedOut();
+      tick();
+      expect(navigate).toHaveBeenCalledOnceWith(['/login']);
     }));
 
     it('makes no waiting delete real when the sign-out is cancelled', fakeAsync(() => {
