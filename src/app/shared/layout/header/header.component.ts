@@ -183,11 +183,16 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
 
   /**
    * On a phone a downward scroll past 64px takes the header off screen, and an upward one or the top
-   * of the page brings it back. While focus is inside it the scroll moves nothing, so the control that
-   * holds focus stays on screen; once focus has left, the scroll decides again.
+   * of the page brings it back. While a control inside it holds focus the browser draws its focus
+   * indicator for (a Tab, a Shift+Tab, focus handed back after a key press), the scroll moves nothing,
+   * so that control stays on screen. Focus handed back after a tap or a click draws none: Material gives
+   * it to the User menu's button each time its menu closes, and the drawer's focus trap to Toggle
+   * sidebar as the drawer goes. Then, as once focus has left, the scroll decides.
    */
   private computeVisibility(currentScrollY: number): boolean {
-    if (!this.isMobileViewport() || this.host.nativeElement.contains(document.activeElement)) {
+    const active = document.activeElement;
+    const holdsKeyboardFocus = active !== null && this.host.nativeElement.contains(active) && active.matches(':focus-visible');
+    if (!this.isMobileViewport() || holdsKeyboardFocus) {
       return true;
     }
     if (currentScrollY < 10) {
