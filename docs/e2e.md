@@ -2395,6 +2395,78 @@ to
 each record what the run read of their parts, under *What the browser runs
 found*. Journey 132 was not part of this run.
 
+The second run of journeys 125 to 132, on 2026-11-28, drove the same
+branch after its comment strip in this venue, served from that branch's own
+checkout and the bundle naming `demo-home-account` only, in two passes, each
+set up from check 1 and ended by [Teardown](#teardown): a first pass at
+`e34a7112`, from 19:01 UTC on the 27th to 00:25 UTC, and a re-drive at
+`85f9a75d`, with the fixes the first pass asked for, from 02:04 to 05:23
+UTC. In each the emulators started without the functions emulator, both
+seeds ran, the origin was cleared and Alex was signed in by his session
+record, the welcome skipped. The pane reported itself hidden throughout both
+while its page read `visible` and ran its frames, throttled
+([In a hidden pane](#in-a-hidden-pane)); every read followed a flush and
+finished animations, and what rests on paint or on a frame's timing is
+diagnostic-grade. Journeys 125, 126, 127, 129, 131 and 130's first half
+passed on every clause's sense. Journey 128 and the regressions failed on
+this protocol's text alone, on figures and words the branch or the venue had
+made stale and on scripts that read what their clauses did not mean, and
+their steps now give what was read: 86.5's four chords, 101.5's count from
+the header and its equality on the household seed alone, 121.7's cards as
+the venue's data and 121.8's reworded Japanese name, 123.1's ratios,
+124.2's Reset that cannot be pressed and 124.4's hidden origins, and 128.7's
+positions from the card's top. The passing journeys' text now gives what was
+read too: 126.9's figures by the helper's rounding, 127's hold on trusted
+keyups and its clause for steps 1 and 4 to 8, 129.3's bound and 129.9's
+count, and 131.6's dismissed hint. Journey 132 failed on readings the ledger
+did not hold. Journey 130's second half stopped at check 2, the checkout
+holding no `functions/.secret.local`, and check 2 now says how to write one.
+
+The regressions *When it runs* names for the branch followed in the first
+pass: journeys 86, 101, 112, 114, 121, 122, 123 and 124, each step driven
+where the branch touched its trigger by a change other than the comment
+strip and not driven twice where 125 to 131 had driven it; for the steps
+only the strip touched, the build stands in. Journey 121's first step was
+refused at its second row on the audit's seed, as before, and its later
+steps ran on the rows that were stored. The re-drive took what the first
+pass had left undriven, read on another element or not timed: journey 100's
+first step, 101.5 against the header's count, 101.6, 120.4 and 120.5,
+121.10 and 123.9.
+
+Three of the app defects the first pass met were fixed, each with its test
+first, recorded in the [ADRs](ADR/README.md) whose parts they were, and read
+again in the re-drive: Settings' Sign Out left the reader signed out on
+`/settings` (`1bec97d4`, `e3547506`), driven again at 1024 and 375; the
+phone header stayed off screen while keyboard focus moved inside it
+(`ead03a14`, `3327cce7`, `ef8f7e73`, `366366a5`), read again at 375 and 320,
+diagnostic-grade, since the header hides on a frame; and the category
+manager's kind toggle read *Total Expenses* (`caebabef`, `e9419f11`,
+`0f709001`, `157f385c`), driven again in en, ja and tc. The audit's P7 and
+P8 did not see the focus indicator Material draws beside a native
+checkbox's input, which paints, 2px at 15.49:1; the probes now look there
+(`324e24a9`). What both passes met above the size rule is drafted in
+[the ledger's *To file*](ui-audit/ledger-2026-11.md#to-file), F44 to F57,
+and F3, F20 and F25 are amended.
+
+Journey 130's second half ran last in the re-drive, from 05:08 to 05:15 UTC,
+the emulators stopped and started again with the functions emulator, on a
+placeholder secrets file of the shape check 2 now gives, five keys, host
+`127.0.0.1`, port `1`, mode 600 and gitignored, placed before the
+re-drive: all eight functions loaded, the feedback trigger's two sends were
+refused at `127.0.0.1:1`, and every clause held but two the readings could
+not settle: step 7's 1.5 s bound, which the poll's resolution could not
+judge on the trigger's first, cold delivery, the step now allowing two
+seconds; and step 12's *no notice*, which rests on two reads and no watch.
+Each pass was torn down as [Teardown](#teardown) says: the origin cleared
+on a static page, the 4300 and 4399 servers and the emulators stopped, the
+sessions file, the log and `firestore-debug.log` deleted, the ports check
+printing nothing; the teardown now names the static servers' ports and the
+debug log a redirected start still writes.
+[ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)
+to
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)
+each record what the second run read of their parts, under *Run 2*.
+
 ### Pre-flight
 
 Journeys 79 to 129, 131 and 132 call no function, and neither do 72 and 73;
@@ -2411,8 +2483,13 @@ trigger on an empty mail host (check 2).
 
    ```bash
    pgrep -f emulators:exec
-   lsof -nP -iTCP:8080 -iTCP:9099 -iTCP:9199 -iTCP:5001 -iTCP:4400 -iTCP:4500 -iTCP:4300 -sTCP:LISTEN
+   lsof -nP -iTCP:8080 -iTCP:9099 -iTCP:9199 -iTCP:5001 -iTCP:4400 -iTCP:4500 -iTCP:4300 -iTCP:4399 -iTCP:8123 -sTCP:LISTEN
    ```
+
+   4399 is a static server of `docs/ui-audit/tools/probes`, where a run
+   started one to load the probes, and 8123 the static server
+   [Fixtures](#fixtures) feeds files from: a static server left standing
+   from an earlier run is no emulator, and only its port shows it.
 
 2. **The emulator secrets exist.** `functions/.secret.local` (gitignored)
    gives the five feedback secrets emulator-only values: the feedback trigger
@@ -2426,7 +2503,24 @@ trigger on an empty mail host (check 2).
    (`ECONNREFUSED ::1:587`) with no recipient. Nothing listened there, so no
    mail left; with this file nothing depends on that. Its
    SMTP host is `127.0.0.1` and its port `1`, where nothing listens, so every
-   send fails fast and no mail leaves. Read the key names, never the values:
+   send fails fast and no mail leaves. A checkout without it is given one
+   before the functions emulator starts, mode 600, its other three values
+   placeholders that name no account:
+
+   ```bash
+   (umask 077; printf '%s\n' FEEDBACK_SMTP_HOST=127.0.0.1 FEEDBACK_SMTP_PORT=1 \
+     FEEDBACK_SMTP_USER=emulator FEEDBACK_SMTP_PASS=emulator \
+     FEEDBACK_EMAIL_TO=feedback@example.invalid > functions/.secret.local)
+   ```
+
+   `.gitignore`'s `functions/*.local` keeps it out of the repository, and
+   `functions.ignore` out of a deploy's upload. With such a file, the second
+   run of journey 130's second half, on 2026-11-28, read all eight functions
+   initialized, no log line on a secret and none on a 403, and
+   `onFeedbackCreated` running once on each of the audit seed's two feedback
+   entries, each send logged as *feedback mail failed Error: connect
+   ECONNREFUSED 127.0.0.1:1*: those are the lines expected, and the only
+   sends. Read the key names, never the values:
 
    ```bash
    grep -o '^[A-Z_]*=' functions/.secret.local
@@ -2685,6 +2779,21 @@ widened the first label (journey 120's run). Before calling such a reading a
 finding, set a probe observer on the same element and see whether it is told
 anything; if it is not, the reading is the venue's, and the spec that holds
 the behaviour is the evidence.
+
+**A pane reported hidden can still run its frames.** The pane can report
+itself hidden while its page reads `visibilityState` `'visible'`, its
+screenshots show what the DOM holds, and its frames run, throttled: in the
+second run of journeys 125 to 132, on 2026-11-28, two
+`requestAnimationFrame`s answered in 0.5 and 18.3 ms and a probe
+`ResizeObserver` was told twice at one start, and right after a reload at
+375 none answered for 1.5 s, until a screenshot. So probe the frames at the
+start and again before a reading that rests on one. Where they run, what the
+DOM, layout, focus, keys and hit tests give stands as read; what rests on
+paint, a shot, a hover's look or a colour sampled from a screenshot, or on
+when a frame comes, a hide run from a frame callback or a delay timed in the
+page, stays diagnostic-grade, since those frames are the pane's throttled
+ones and not a screen's. A record says which of the two each reading is:
+*layout-grade* is no grade here.
 
 The last line is for an open dialog. A dialog is a view tree of its own,
 attached to the application beside the page's, so the page's flush never
@@ -3056,15 +3165,17 @@ leave it: check 8 reloads because a sign-in follows, and here a reload
 boots the app again, signed out, and that boot opens its databases and
 writes its keys back. Cookies are out of scope: one set on `localhost` is
 shared by every port on it, and the session is not kept in one. Close the
-tabs, stop the 4300 server and the emulators — nothing is imported or
-exported, so they keep nothing — delete the sessions file, the file holding
-the empty account's session record where journey 124 made one, the note of
-journey 85's test PIN where one was kept, and the emulator log, and run the
-ports check again, both of pre-flight check 1's commands: they print
-nothing. Emulators started with their output left to firebase-tools,
-rather than sent to check 4's log, write `firebase-debug.log` and
-`firestore-debug.log` into the checkout's root instead; a clean stop
-removes the first, and the second is deleted here. Both are gitignored.
+tabs, stop the 4300 server, any static server that was started, the probes'
+on 4399 or a fixtures server on 8123, and the emulators — nothing is
+imported or exported, so they keep nothing — delete the sessions file, the
+file holding the empty account's session record where journey 124 made one,
+the note of journey 85's test PIN where one was kept, and the emulator log,
+and run the ports check again, both of pre-flight check 1's commands: they
+print nothing. The emulators write `firebase-debug.log` and
+`firestore-debug.log` into the checkout's root even with their output sent
+to check 4's log, the Firestore emulator logging at its `FINE` level; a
+clean stop removes the first, and the second stays until it is deleted
+here. Both are gitignored.
 
 ## The journeys
 
@@ -7791,9 +7902,12 @@ opened on this origin since, run
        .map(k => Math.round(k.getBoundingClientRect().top))).size);
    ```
 
-   **Pass:** `[1, 1]` at both widths: each chord stays on one line, and the
-   keys column wraps only between chords. The first run found ⌘ at the end
-   of one line and its K alone on the next. Close the palette.
+   **Pass:** `[1, 1, 1, 1]` at both widths, one count for each of *Ctrl+K*,
+   *⌘K*, *Ctrl+Z* and *⌘Z*, the undo chords listed since
+   [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+   each chord stays on one line, and the keys column wraps only between
+   chords. The first run found ⌘ at the end of one line and its K alone on
+   the next. Close the palette.
 6. **The install card.** `/about`. A real `beforeinstallprompt` cannot be
    seen in a pane, which is an embedded browser with no install UI of its
    own (ADR 0168's Known gaps), so hand the page a synthetic one with a
@@ -10656,19 +10770,24 @@ through its `MatDatepickerInput`, whose field is private, as above.
    format.
 5. **Typing, day first and year first.** Write the format past the rules the same way
    (`preferences.dateFormat`, `"DD/MM/YYYY"`), reload, open the panel and
-   read step 1's read. **Pass:** *開始* reads `'01/10/2026'`. Select that
+   read step 1's read. **Pass:** *開始* reads the first of the month, day
+   first: `'01/10/2026'` in October, `'01/11/2026'` in November. Select that
    field's text, type `05/03/2026` with the real keyboard and press Tab,
    then:
 
    ```js
    const start = ng.getComponent(document.querySelector('app-transaction-filters')).filters.startDate;
    [start && [start.getFullYear(), start.getMonth() + 1, start.getDate(), start.getHours(), start.getMinutes()],
-     ng.getComponent(document.querySelector('app-transactions')).transactions().length];
+     ng.getComponent(document.querySelector('app-transactions')).transactionCount()];
    ```
 
-   **Pass:** `[[2026, 3, 5, 0, 0], <rows>]`: 5 March, read day first, at
-   local midnight, and the list counting every row from then on: 58 in the
-   first run, since the seed's rows begin in May. Then `08/09/2026`:
+   The count is the header's, `transactionCount()`: `transactions()` is the
+   list's window, which opens at 50 rows and grows to no more than 100, so
+   its length counts a range of more than 50 rows as 50. **Pass:**
+   `[[2026, 3, 5, 0, 0], <rows>]`: 5 March, read day first, at
+   local midnight, and the list counting every row from then on to the To
+   date: 58 in the first run, since the seed's rows begin in May, and 68 on
+   both seeds on 2026-11-28. Then `08/09/2026`:
    `[2026, 9, 8, 0, 0]` and fewer rows, 10 in the first run, whose REST read
    of the account held no row from 8 to 30 September. Then `2026-03-05`,
    which a leading four-digit year reads year, month, day under every order: `[2026, 3, 5, 0, 0]` again, at midnight where the
@@ -10681,14 +10800,18 @@ through its `MatDatepickerInput`, whose field is private, as above.
      .find(f => f.querySelector('mat-label').textContent.trim() === '開始');
    [ng.getComponent(document.querySelector('app-transaction-filters')).filters.startDate,
      field.classList.contains('mat-form-field-invalid'), field.querySelector('mat-error') !== null,
-     ng.getComponent(document.querySelector('app-transactions')).transactions().length];
+     ng.getComponent(document.querySelector('app-transactions')).transactionCount()];
    ```
 
-   **Pass:** `[null, true, false, <rows>]`, with the count `05/03/2026`
-   gave, 58 in the first run: the text names no day in this order, so the
-   field is invalid and the filter is dropped. The error shows as the outline
-   alone, with no sentence: the filter's compact fields have no room for one,
-   which ADR 0182's *Known gaps* record. Clear the field.
+   **Pass:** `[null, true, false, <rows>]`, the count every row to the To
+   date: the text names no day in this order, so the field is invalid and
+   the filter is dropped. On the household seed alone, whose rows begin in
+   May, that is the count `05/03/2026` gave, 58 in the first run; the audit
+   seed's rows from 2024 and 2025 put it higher, 140 against 68 on
+   2026-11-28. No `mat-error` shows; since *fix: the filter dates tell a
+   screen reader why a date is refused* (`3cc7fde1`) the field is described
+   by its `.date-error` sentence, *正しい日付を入力してください。*, under
+   `filters-from-error-0`. Clear the field.
 6. **Quick add, switched live.** On `/transactions`, first read the insight
    chips above the list:
 
@@ -14690,10 +14813,16 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    and Traditional Chinese too.
 7. **Insight cards.** On `/reports`, a real click on the **Insights** tab,
    and the open tab body flushed ([In a hidden pane](#in-a-hidden-pane));
-   then `read('app-insight-card mat-card-actions button')`. **Pass:** among
-   them *View transactions: Falling (Groceries)* and *Show transactions:
-   Payday effect*, the cards the seed's rows raise, each `holds` `true`, in
-   Japanese and Traditional Chinese too.
+   then `read('app-insight-card mat-card-actions button')`. **Pass:** one
+   button for each card the seed's rows raise, each named by its card and
+   `holds` `true`, in Japanese and Traditional Chinese too. Which cards those
+   are is the venue's data, the day's included: the first run read *View
+   transactions: Falling (Groceries)* and *Show transactions: Payday effect*
+   among them, and on 2026-11-28, on both seeds, the tab read *View
+   transactions: Falling (Groceries)*,
+   *View transactions: Falling (Restaurants)*, *Show transactions: Month-end
+   spike* and *View transactions: Weekdays cost more*, and no *Payday
+   effect*.
 8. **The AI page.** Load `/ai`, and put a made-up value into each key's
    model, never into its field: nothing is typed, no field loses focus and
    nothing is pressed, so no key is saved and none is tested:
@@ -14723,7 +14852,9 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    `read('app-ai-settings-page button[mat-stroked-button]')`. **Pass:**
    among them *Forget all remembered categories* and *Forget all remembered
    tags*, each showing *Forget all*, `holds` `true`, 40px tall; in Japanese
-   *記憶したカテゴリをすべて削除* and *記憶されたタグをすべて忘れる*, in Traditional
+   *記憶したカテゴリをすべて忘れる* and *記憶されたタグをすべて忘れる*, worded alike
+   but for their object since *fix: the remembered categories and tags cards
+   count and forget in the same words* (`b0dc5bbc`), in Traditional
    Chinese *將已記住的分類全部忘記* and *將已記住的標籤全部忘記*. The first run met
    both named *Forget all*, the same in English and in Traditional Chinese
    and apart in Japanese only by the catalog's chance, before *fix: the AI
@@ -15292,21 +15423,23 @@ A row's document is read past the rules
    glyphs then keep the colours chosen for the service's theme
    ([Switching the theme](#switching-the-theme)),
    which no read here takes. **Pass:** the width `'3px'` in both
-   high-contrast palettes, and the first run's ratios, plain / high
-   contrast / dark / dark with high contrast:
+   high-contrast palettes, and these ratios, plain / high contrast / dark /
+   dark with high contrast, read on 2026-11-25 and again on 2026-11-28; the
+   first run read the FAB, **Select**, the footer **Close**, **Add Goal**
+   and **Contribute** lower, each still over 3:1:
 
    | Control | Where | Ratios |
    |---|---|---|
    | a row's menu, `.action-btn` | `/transactions` | 8.87 / 8.87 / 14.36 / 14.36 |
-   | the FAB, **Add Transaction** | `/transactions` | 5.97 / 5.97 / 5.52 / 5.52 |
-   | a text button, **Select** | `/transactions` | 5.02 / 5.02 / 8.71 / 8.71 |
+   | the FAB, **Add Transaction** | `/transactions` | 7.21 / 7.21 / 7.21 / 7.21 |
+   | a text button, **Select** | `/transactions` | 5.95 / 5.95 / 11.01 / 11.01 |
    | **Save search**, in its pill | the filters | 8.48 / 8.48 / 10.67 / 10.67 |
    | the period chip's clear | `/dashboard` | 8.34 / 8.34 / 6.96 / 6.96 |
    | the month picker, a month chosen | `/dashboard` | 6.29 / 6.29 / 5.95 / 5.95 |
    | the receipt viewer's header close | the viewer | 8.87 / 8.87 / 14.36 / 14.36 |
-   | the viewer's footer **Close**, a text button | the viewer | 5.19 / 5.19 / 8.57 / 8.57 |
-   | a flat button, **Add Goal** | `/budgets?tab=goals` | 4.95 / 4.95 / 6.29 / 6.29 |
-   | a stroked button, **Contribute** | `/budgets?tab=goals` | 4.94 / 4.94 / 7.77 / 7.77 |
+   | the viewer's footer **Close**, a text button | the viewer | 6.17 / 6.17 / 10.89 / 10.89 |
+   | a flat button, **Add Goal** | `/budgets?tab=goals` | 6.48 / 6.48 / 7.74 / 7.74 |
+   | a stroked button, **Contribute** | `/budgets?tab=goals` | 5.85 / 5.85 / 10.08 / 10.08 |
    | a pinned answer's pin, pressed | `/search-history` | 6.30 / 6.30 / 5.43 / 5.43 |
 
    The period chip and the month picker's fill need a month chosen, as
@@ -15560,8 +15693,13 @@ read gives the dialog's own outline then.
    down*, on the moved row, and *Recent Transactions moved to position 2 of
    5* said. Focus **Move Recent Transactions up** and press **Enter**.
    **Pass:** the row back at the top, its Move up disabled, and focus on
-   its *Move Recent Transactions down*. Press **Reset**, as journey 25
-   does, so no layout stays stored. Then the receipt viewer: on
+   its *Move Recent Transactions down*. The order is the default again, so
+   **Reset to default** is disabled and cannot be pressed, while the two
+   moves leave `preferences.dashboardLayout` stored as an empty map, read
+   past the rules: remove that field there,
+   `PATCH ?updateMask.fieldPaths=preferences.dashboardLayout` with an empty
+   body, so no layout stays stored, as the runs of 2026-11-25 and
+   2026-11-28 did. Then the receipt viewer: on
    `/transactions`, a real click on **View receipt for e2e two images**,
    flushed once open, and **Next image** focused and pressed with **Enter**
    until the last image. **Pass:** Next disabled there and focus on
@@ -15607,12 +15745,16 @@ read gives the dialog's own outline then.
 
    ```js
    [...document.querySelectorAll('.content-wrapper :is(button, a[href], input, [role=combobox], [role=switch])')]
-     .filter(el => el.checkVisibility())
+     .filter(el => el.checkVisibility({ visibilityProperty: true }))
      .filter(el => !(nameOf(el) || shown(el) || [...(el.labels ?? [])].map(l => l.textContent.trim()).join(' ')))
      .map(el => el.outerHTML.slice(0, 80));
    ```
 
-   reads `[]`; and
+   reads `[]`. `visibilityProperty` leaves out what `visibility: hidden`
+   hides, which is neither focusable nor in the accessibility tree: the
+   period pickers' two origin inputs under the calendar button, since
+   `c78dd79b`, which a bare `checkVisibility()` lists on the dashboard and
+   each Reports tab; and
    [Reading a painted colour](#reading-a-painted-colour)'s
    `lowest(document.querySelector('.content-wrapper'))` lists nothing under
    its bar. Shot: `124-empty-dashboard.png`.
@@ -16053,9 +16195,12 @@ pressed.
    the fill with the overlay composed on it, in the four palettes switched
    as journey 122 switches them; then one real **ArrowRight**, focus on
    **Statement**, the pick unchanged, and the same. **Pass:** the focused
-   chip's overlay `0.12`, the other's `0`; *Receipts*, picked, 6.02:1 in
-   both light palettes and 5.40:1 in both dark; *Statement*, not picked,
-   7.07:1 and 10.97:1: each label over 4.5:1 with the layer on it. Shot:
+   chip's overlay `0.12`, the other's `0`; by
+   [Reading a painted colour](#reading-a-painted-colour)'s helper, which
+   rounds each painted channel to a whole number, *Receipts*, picked, 6.01:1
+   in both light palettes and 5.39:1 in both dark; *Statement*, not picked,
+   7.07:1 and 10.95:1: each label over 4.5:1 with the layer on it. The first
+   run's 6.02, 5.40 and 10.97 are the same composite unrounded. Shot:
    `126-chip-focused.png`, dark with high contrast.
 10. **A long-named photo dragged, at 375 by 812.** Loaded at 375; the
     long-named photo, `rows.csv` and `b.png` picked, listed long, b, CSV.
@@ -16143,7 +16288,9 @@ press, a `keydown` and its `keyup` a few milliseconds apart, and a real
 the guard stands only those milliseconds, as it should. So each hand-off is
 pressed with its real `keyup` held back, standing in for a key still held
 down, by a capture listener on the window laid on each load before any
-guard, which logs each Enter:
+guard, which logs each Enter and holds back only a trusted `keyup`, the
+key tool's, so the script below can let the key go with a `keyup` of its
+own:
 
 ```js
 window.e2eKeys = [];
@@ -16152,10 +16299,15 @@ addEventListener('keydown', e => { if (e.key === 'Enter') window.e2eKeys.push(['
 addEventListener('keyup', e => {
   if (e.key !== 'Enter') return;
   window.e2eKeys.push(['keyup', Math.round(performance.now())]);
-  if (window.e2eHoldKeyup) e.stopImmediatePropagation();
+  if (window.e2eHoldKeyup && e.isTrusted) e.stopImmediatePropagation();
 }, true);
 'armed';
 ```
+
+Material's calendar picks a month or a day on the Enter's `keyup`, so a
+pick made with the hold on leaves the calendar open: set
+`window.e2eHoldKeyup = false` before a calendar's keys, in steps 1 and 3,
+and `true` again after the pick.
 
 After each hand-off, on the control it landed on:
 
@@ -16170,8 +16322,13 @@ t.dispatchEvent(b);
 ```
 
 No `keyCode` is passed, so no Material handler that reads one acts on
-either repeat. **Pass**, at every hand-off below: the repeat prevented,
-`true`, while the key is held, and not, `false`, once its `keyup` has come.
+either repeat. **Pass**, at every hand-off of steps 1 and 4 to 8: the
+repeat prevented, `true`, while the key is held, and not, `false`, once its
+`keyup` has come. Step 3's landings are `openPastTheMenu`'s and Material's
+own focus restore, which no guard holds, so the script is not run there.
+With a hold that held back every `keyup`, the script's own was held back too,
+and *Move down* read `['More actions for Upcoming Bills', true, true, true,
+true]` on 2026-11-28.
 
 1. **The dashboard: Move down, Hide, Hide on the last card, and the period
    chip's clear.** On `/dashboard`, *More actions for Upcoming Bills*
@@ -16372,11 +16529,15 @@ judged; both are recorded where they differ. A heading that carries a
 
    ```js
    const title = document.querySelector('app-login h1'), s = getComputedStyle(title);
-   const top = el => Math.round(el.getBoundingClientRect().top), bottom = el => Math.round(el.getBoundingClientRect().bottom);
+   const card = document.querySelector('app-login .login-card').getBoundingClientRect().top;
+   const top = el => Math.round(el.getBoundingClientRect().top - card), bottom = el => Math.round(el.getBoundingClientRect().bottom - card);
    [s.fontSize, s.fontWeight, s.lineHeight, s.margin, bottom(document.querySelector('app-login .icon-wrapper')), top(title),
      document.documentElement.scrollWidth === innerWidth];
    ```
 
+   The two positions are measured from the card's top, which the page
+   centres in the window: from the window they read 324 and 340 at 1024 by
+   768 and 216 and 232 at 320 by 568, the card's top at 210.5 and 102.5.
    **Pass:** the outline `['H1 Home Account']`, `true`, at each; and
    `['24px', '700', '32px', '16px 0px 0px', 113, 129, true]` at each: the
    title in every page title's size and weight, one line at 320, the logo
@@ -16590,8 +16751,9 @@ as journey 123 reads them, with the device's record beside them.
 3. **The resume of a stored row.** On `/transactions`, a record written by
    hand for a row still stored,
    `localStorage['transactions.pendingDeletes.<alex-uid>'] = '[{"id":"e2e-129-f47","slots":[],"type":"expense","categoryId":"family"}]'`,
-   then a full load. **Pass:** 404 about 1.3 s after the load began, the
-   key gone, the row not listed, no notice and no console line.
+   then a full load. **Pass:** 404 within two seconds of the load's start,
+   about 1.3 s in run 1 and 0.71 s on 2026-11-28, the key gone, the row not
+   listed, no notice and no console line.
 4. **A record for a row already gone, with a receipt.** A $10 row in the
    seed's *Board games & tabletop* with one receipt object, written with
    the script above,
@@ -16632,12 +16794,16 @@ as journey 123 reads them, with the device's record beside them.
    end first, by real wheel scrolls until the window service's
    `reachedEnd` reads `true`, a row deleted by real keys, then one real
    **Tab** at a time, each followed by one read of `document.activeElement`.
-   **Pass:** every press one stop, **Undo** last, `:focus-visible` on it;
-   the count run 1 read, 70 presses from the landing to **Undo** at 1024,
-   where each row holds one stop, and 143 at 375, where a row holds its
-   menu button and its own button and the bottom navigation five more; and
-   focus resting on **Undo** holding the window, `remainingMs` equal at two
-   reads seconds apart. Undo by **Enter**: focus on the row's menu button.
+   **Pass:** every press one stop, **Undo** last, `:focus-visible` on it,
+   the presses from the landing to **Undo**, at 1024, where each row holds
+   one stop, one for each row after it, then **Undo**, and at 375 one for
+   the landing row's own button, then two for each row after it, the row's
+   menu button and its own button, then the bottom navigation's five, then
+   **Undo**; and focus resting on **Undo** holding the window,
+   `remainingMs` equal at two reads seconds apart. The count follows where
+   the deleted row stood, which the step leaves open: run 1 read 70 at 1024
+   and 143 at 375, and on 2026-11-28 42 and 49. Undo by **Enter**: focus on
+   the row's menu button.
    Run 1 at 375 rested the pointer on the notice's text from press 94, since
    143 presses at the pane's pace outran two minutes, and moved it off
    before reading the window.
@@ -16797,8 +16963,13 @@ create, which no trigger answers.
    a removed last slot. **Pass:** the log's
    *Beginning execution of "asia-east1-onTransactionUpdated"* and its line
    *receipt sweep deleted objects no slot names*, `"deleted":1`; the
-   listing down to `e2e-130-two` alone, with its generation, within a
-   second and a half of the commit.
+   listing down to `e2e-130-two` alone, with its generation, within two
+   seconds of the commit. The first delivery after a start is cold: run 1
+   read the object gone 0.87 to 1.49 s after the commit, and on 2026-11-28,
+   as this step's write was the first update since the start, the listing
+   last showed both 1.40 s after the commit and first showed one at 1.61 s,
+   the handler having finished by about 1.55 s, where the trigger's later
+   deliveries began within about 0.13 s of their commits.
 8. **A row with `receiptUrl` alone, cleared.** `PATCH e2e-130-legacy` with
    `receiptUrl` and `receiptUrls` in the mask and absent, and
    `receiptCount` 0. **Pass:** its object gone, the log `"deleted":1`: a
@@ -16959,7 +17130,12 @@ device's: D4.
    The first run left focus on the old label, Enter choosing nothing, until
    *fix: a tab link followed while focus is on a tab moves focus to the tab
    it opens* (`ee60011d`). Shot: `131-tab-link.png`.
-6. **The single-key shortcuts off, then on.** On `/settings`, the
+6. **The single-key shortcuts off, then on.** The header's hint shows only
+   at a desktop width, with the keys on and the hint not dismissed on this
+   origin, and opening the palette dismisses it, so an earlier journey that
+   opened one has left it dismissed: first remove the browser's
+   `homeaccount.shortcuts-hint-dismissed` and reload, and read the hint
+   there before the switch. On `/settings`, the
    *Single-key shortcuts* switch, named by its label, `aria-checked`
    `true`; a bubble-phase `keydown` log on the window. A real click on it.
    **Pass:** `aria-checked` `false`, the header's *Press ? to see the

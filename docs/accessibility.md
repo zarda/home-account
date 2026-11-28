@@ -3095,7 +3095,9 @@ below.
   split parts' rows (`transactions.splitPartCategory`,
   `transactions.splitPartAmount`) read alike from row to row. The sixth rule
   counts them and fails none; a slotted `aria-label` per row, and a reading
-  of such fields, would close it. None of the audit's drafts holds it yet.
+  of such fields, would close it. The audit's
+  [F53](ui-audit/ledger-2026-11.md#f53-a-goals-checklist-fields-and-a-split-parts-fields-are-named-alike-on-every-row)
+  drafts it.
 - **The review card's type toggle names no item** (`typeToggleLabel`, the
   type alone), nor do its place and country buttons while unset (*Add a
   place name*, *Set country*), on every card alike. Each name is built in
@@ -3282,6 +3284,11 @@ below.
   with a container of their own. No other row or scroll container that
   holds an icon button has been checked for it
   ([ui-overflow.md](ui-overflow.md#g4--nothing-is-clipped-that-cannot-be-reached-another-way)).
+  Journey 132's second run found the spans of flush neighbours overlapping
+  on five more surfaces, the goal checklist, the budget banner, each saved
+  answer's pin and delete, the receipt manager's tiles and stacked tag chips,
+  drafted as
+  [F46](ui-audit/ledger-2026-11.md#f46-neighbouring-controls-on-five-surfaces-share-a-strip-of-their-48px-touch-spans).
 
 ### The Undo notice and its window
 

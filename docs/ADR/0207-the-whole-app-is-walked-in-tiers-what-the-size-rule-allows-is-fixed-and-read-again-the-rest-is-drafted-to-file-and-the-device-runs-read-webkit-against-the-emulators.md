@@ -15,8 +15,10 @@ how the browser and device runs were set up, and what a reading made through
 a stand-in is worth. It records what they found: 109 rows in the audit's
 ledger, of which 66 are fixed, 42 drafted to file and one not confirmed, in
 43 issue drafts to be filed after the merge; four journeys on the iPhone
-simulator, which moved code once and met six defects now drafted; and a
-question about which iOS runs the app at all, which is the owner's (#559).
+simulator, which moved code once and met six defects now drafted; a second
+browser run of the final tree, which fixed three defects and the audit's
+focus probes, and drafted fourteen more, 57 drafts in all; and a question
+about which iOS runs the app at all, which is the owner's (#559).
 
 Three rows were fixed by the work #557 was already doing on the same rules:
 the focus look of Material's controls and the pickers that hand focus back
@@ -246,9 +248,9 @@ records it.
 
 ### What is drafted to file
 
-The ledger's *To file* holds one draft a theme, F1 to F43, each with its
+The ledger's *To file* holds one draft a theme, F1 to F57, each with its
 summary, current state, proposed fix, acceptance criteria, the rows it rests
-on and suggested labels: one `priority: high`, 18 `priority: medium` and 24
+on and suggested labels: one `priority: high`, 20 `priority: medium` and 36
 `priority: low`. Nothing is filed before the merge, and then only on the
 owner's word.
 
@@ -305,6 +307,23 @@ owner's word.
   an earlier one's result shows the earlier row*; F41, *The on-device read of
   the Japanese fixture takes the tendered cash for its total*; F42, *In the
   native app, the drawer marks Dashboard on `/import/file`*.
+- **What the second browser run met.** F44, *A signed-out navigation to a
+  page inside the shell is let through*; F45, *The tag chip grids fail axe's
+  required-children rule*; F46, *Neighbouring controls on five surfaces share
+  a strip of their 48px touch spans*; F47, *P3 and P4 ignore a negative margin on an
+  `::after` target*; F48, *In Japanese and Chinese the household switcher is
+  as wide as its header text, not its column*; F49, *The review card's remove
+  for a place says suggested of a place typed by hand*; F50, *In dark the AI
+  page's provider marks fall under 3:1*; F51, *The import's summary step
+  signs its figures by hand, so a figure breaks after its sign and a zero is
+  signed*; F52, *A filter date already touched says it is refused at the
+  first keystroke of a new entry*; F53, *A goal's checklist fields and a
+  split part's fields are named alike on every row*; F54, *The account
+  deletion's two dialogs at 320 hold a region the keyboard cannot reach*;
+  F55, *End in Monthly Details scrolls the page, not the table*; F56, *The
+  tooltip focus opens on the returning phone header covers the button it
+  names*; F57, *The phone header's hidden class shares a Tailwind utility's
+  name*. F3, F20 and F25 are amended with its readings of them.
 
 ### Consent for the walk and the journeys was asked once
 
@@ -434,7 +453,7 @@ journey 127's synthetic repeat proves the guard.
   `docs/ui-audit/tools/`, the ledger beside them, and `capture.mjs`'s route
   list with `/data`, `/household` and `/search-history`. Journey 132 in
   `docs/e2e.md` walks the matrix again on the final tree.
-- **43 drafts and two open issues wait.** The drafts are filed after the
+- **57 drafts and two open issues wait.** The drafts are filed after the
   merge on the owner's word; #559 waits on the floor, and #560 on a device
   run that sets its own clock.
 
@@ -535,6 +554,129 @@ refreshed saved answer's stored remainder (F35).
   F37, F39, F40, F41 and F42. Every write was put back the same morning; a
   second morning, set up for the language's read, was withdrawn the same day,
   and #560 asks for a device run that sets its own clock.
+
+### Run 2 of the journeys, on 28 November 2026
+
+Journeys 125 to 132 and the regressions under *When it runs* ran again on
+the final tree, in two passes on one venue, each set up from pre-flight
+check 1 and ended by [Teardown](../e2e.md#teardown): the emulators started
+`--only auth,firestore,storage`, the 4300 server and the probes' static
+server on 127.0.0.1:4399 served from the branch's checkout, as `lsof` read
+it, every loaded script naming `demo-home-account` alone, both seeds, the
+origin cleared, Alex signed in by his session record and the dashboard
+opened first, which posted 16 rows from the four active rules, 124 to 140,
+and wrote 7 insight snapshots. The first pass drove `e34a7112` from 19:01
+UTC on 27 November to 00:25 UTC; the re-drive drove `85f9a75d`, the fixes
+the first pass asked for in, from 02:04 to 05:23 UTC. The pane reported
+itself hidden throughout both while its page read `visible`, and its frames
+ran, throttled: at one start two `requestAnimationFrame`s answered in 0.5
+and 18.3 ms and a probe `ResizeObserver` was told twice, and right after a
+reload at 375 none answered for 1.5 s, until a screenshot.
+
+**Journey 132, the first pass.**
+
+- **Step 1.** 124 transactions to 140, the 16 new rows posted by the four
+  active rules, August to November, each rule's next date moved on to
+  December, 7 snapshots, the paused rule untouched. **Pass.**
+- **Tier 1** (19:10 to 19:37 UTC). Every route read with P1 to P6 and P9 as
+  Alex at 1024 light, 375 dark and 320 light, `/login` and `/lock` among
+  them; P5, P6 and axe clean on every page; Robin's empty account; loading
+  on `/search-history` (A20 holds), an error held in the page on
+  `/transactions` (A79 holds), offline dispatched (A78, F25); about 30
+  dialogs and menus; focus walked through the whole dashboard at 1024, 39
+  stops, every one passing. Five defects the ledger did not hold. **Fail.**
+- **Tiers 2 to 5** (to 20:17 UTC). P5 found no unnamed control, P6 one `h1`
+  and no jump, and P9 no violation once the fit was flushed, at 320 in ja and
+  tc at 1.3, at 375 in both high-contrast palettes, and at 600, 768 and 1440;
+  23 dialogs at 1440 and 19 each at 768 and 600; reduced motion on charts,
+  tabs and dialogs; ten forms at 1.15. The phone header off screen under
+  keyboard focus, the tag grid's axe failure and the overlaps of tier 1 met
+  again. All four tiers **Fail**.
+- **Step 7, the fixed rows** (20:23 to 21:16 UTC). All 69 rows whose outcome
+  names commits, 66 of the walk and D129-1, D131-1 and D130-1: every driven
+  reading matched its *re-read* cell but A02's, where End does not scroll
+  Monthly Details sideways. Not driven: A06, whose deletes are writes later
+  journeys need; the parts of A18, A35, A75 and A77 that need a typed PIN;
+  and A62's recap half. **Fail.**
+- **Step 8, the matrix.** 660 screen reads, 22 screens at five widths, light
+  and dark, in en, ja and tc, each P5 `0/0`, one `h1` and axe 0; of 94
+  failing signatures every one was a category judged before or a ledger row
+  but two met at every width, palette and language, the goal checklist's
+  spans and the banner's and history pins' spans. **Fail.**
+
+**The re-drive.** It took again what the first pass had left partial,
+unquoted or read at another state, each at the state its row or step names:
+
+- **The goal checklist** (1024 light, real clicks put back): a click 2.5px
+  inside *Countertop*'s top edge toggled *Countertop*, the inputs at `z-index`
+  1 over their spans inside every box; the 48px spans overlap by 8px, and a
+  click at 317.44, 527.36, in the span's 4px side strip level with
+  *Cabinets*' box, toggled *Countertop*. The first pass's *toggles the row
+  above* from inside a box falls; the narrower overlap stands.
+- **The AI page's provider marks at 375 dark:** the white glyph against each
+  gradient's two painted stops, Gemini 2.72 and 2.43, OpenAI 2.12 and 2.99,
+  Claude 2.15 and 3.19, where the painted helper alone reads 18.54 against
+  the card, which is why P9 passes them.
+- **The dashboard at 375 dark, walked to the end:** 34 stops, every one P7
+  and P8 passing, the lowest 4.83, the 35th Tab wrapping to *Toggle
+  sidebar*.
+- **Offline on every route left** (diagnostic-grade): silent but `/ai`,
+  whose lines sit in no live region, and `/household/:hid`, `role="status"`.
+- **P3 and P4 printed in full** on `/dashboard`, `/search-history` and
+  `/budgets?tab=goals` at the ten states of tiers 2 to 5, 250 P3 rows and
+  257 P4 rows: the banner's and each answer's pin and delete `4x48` at every
+  state, the checklist's `48x8` in view at every state at text size 1 and
+  `48x2` at 1.3; the first pass's `48x5` at 600 was the shell's edge.
+- **57 dialog doors**, 56 of them read at tier 4 and 5 states the first pass
+  had skipped, each closed by its own Cancel or Close or a dispatched Escape,
+  the doors left unopened named with the reason; reduced motion read
+  `1e-05s` on every one. From 03:30 UTC these reads waited on timers in the
+  page, and are diagnostic-grade.
+- **The tag removes:** each 34 by 18 with an `::after` of 48 by 48, and
+  `elementFromPoint` 20px above, right of and below its centre answers the
+  remove, a walk of 40.5 by 47.5px, so the remove is no target under 40px;
+  P3 reads 34 by 24 because its `afterBox` ignores the negative margin.
+- **Step 7's disputed rows**, each at its cell's state: A77 after a full load
+  of `/lock`, a test PIN set and removed through Settings' own form, the PIN
+  input focused at 252 ms at 1024 and 433 ms at 375 and a real digit going in;
+  A35's *Save PIN* landing on *Change PIN* and *Remove PIN* on *Set a PIN*
+  at 1024 and 320; A74's third failure replacing the second's node with the
+  same sentence (held in the page, as its row is); A32's year picker at
+  557.4, 130.8 to 853.4, 484.8 under the calendar button; A10's bucket note
+  15.6px in ja and tc at 1.3 on This Year. Each first pass's Pass stands. A02,
+  logged key by key at 320 light, 375 dark and 320 ja 1.3: a real Tab on
+  the region, 40px a press by ArrowRight, *Balance* reached at 300 of 300;
+  End reaching the region and leaving its `scrollLeft` at 40, scrolling the
+  shell instead where it had room, 600 to 739. The Fail stands.
+- **Journey 100's first step:** Type, Category, Currency, Country and Goal,
+  each *All*, floated and whole.
+
+**Settings' Sign Out.** In tier 1, at 320 light: after the confirm the path
+stayed `/settings` at 2.5 s and 4 s, signed out, the page still the shell
+with the name field reading *Alex Chen*, and a navigation to `/dashboard`
+then opened it signed out: the shell's guard stands on its parent route
+alone. Fixed by `1bec97d4` and `e3547506`, its JSDoc by `85f9a75d`. Driven
+again at 1024 and 375: `/login` within 2.5 s, the `h1` *Home Account*, the
+shell gone and no session key. The guard is left as it is.
+
+**The focus probes.** P7 and P8 looked for `.mat-focus-indicator` on the
+focused element or inside it; Material draws a checkbox's and a radio's
+beside the native input, in the box they share. On *Cabinets*, focused by a
+real Tab at 768 light ja, its `::before` read `content: ""`, a solid 2px
+`rgb(26, 27, 34)` border round 40 by 40 at 64, 684.5, 15.49:1 on the card,
+and only the focused checkbox drew it; the probes read P7 `info` and no P8
+indicator row. With the probes looking beside those two inputs as well
+(`324e24a9`), the same focus read P7 `pass` and P8 `pass` at 15.49, and an
+icon button, a form field, a chip, its remove and a plain button read as
+before. No radio was focused on a page.
+
+With the fixes in, `npm run test:ci` executed 12,103 cases, all passing, and
+the build read no budget warning.
+
+**Found:** the three defects of the app fixed above and recorded in 0201,
+0202 and here; the probes' blind spot; and fourteen drafted for filing, F44
+to F57 (*What is drafted to file*). Two readings are left to the owner, not
+drafted (*Known gaps*).
 
 ## Departures from the plan
 
@@ -671,9 +813,17 @@ refreshed saved answer's stored remainder (F35).
 
 ### Not drafted, for the owner
 
-- **Four per-item fields named by a bare `mat-label`:** the goal form's item
-  name and amount, and the split parts' category and amount, so each row's
-  fields read alike.
+- **A refused *From* drops the list's lower bound.** Text that names no day
+  in the filters' *From* takes the filter off: the list went from 20 rows to
+  144 and *Month* unpressed, in both browser runs. No doc pins it either
+  way; whether a refused date keeps the last good bound is the owner's call.
+- **Firestore's lines on a database deletion grow with the page's
+  transactions.** The copy of `@firebase/firestore` the app runs, 4.8.0
+  under `@angular/fire`, adds a `versionchange` listener on every
+  `runTransaction`, so one deletion logged 70 pairs where an earlier one
+  logged 59, and its `close()` lets a queued transaction open the database
+  again. It is a note: whether it belongs in
+  [emulator-blind-spots.md](../emulator-blind-spots.md) is the owner's call.
 - **A case that reads the icon font.** A100's case asserts the glyph's name;
   one that reads the font's ligature table needs `src/assets/fonts` served in
   Karma.
@@ -695,9 +845,25 @@ refreshed saved answer's stored remainder (F35).
   (#560), and **the device's own sentence for a category,
   `import.categoryFromDevice`, was not reached**; ja and tc were not scanned.
 - **A functions emulator with no secrets file runs the feedback function**
-  with empty values. Nothing could leave this time; a run that seeds feedback
+  with empty values, which corrects
+  [0155](0155-journeys-that-need-two-accounts-run-against-the-emulators.md)'s
+  premise that a secret with no value keeps the functions out. Nothing could
+  leave this time; a run that seeds feedback
   wants the check 2 secrets file pointed at a closed port, or no feedback in
-  its seed.
+  its seed. Check 2 now says how the placeholder is written; on such a file,
+  placed before run 2's re-drive, every function loaded and each of the
+  seed's two sends was refused at `127.0.0.1:1`. A file that leaves one key
+  empty was not started.
+- **Run 2 left these readings open.** Journey 132's seventh step did not
+  read A06, whose deletes are writes later journeys need, A18's two PINs
+  that differ and A75's timing and digits, which want a typed PIN, or A62's
+  recap half, which writes the account, and none was read in the re-drive;
+  A65's ja and tc times were quoted as one, *2026/11/26 上午3:02*, and ja's
+  was not read on its own. Its eighth step did not take the 320 and 375
+  light ja and tc reads at text size 1, which tier 2, at 320 and 1.3 only,
+  cannot stand for; the re-drive's dialog reads from 03:30 UTC waited on
+  timers in a hidden pane, and are diagnostic-grade; journey 100's steps 2
+  to 5 were not driven; and the probes' radio half was not read on a page.
 
 ### iOS 15
 

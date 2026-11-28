@@ -358,8 +358,10 @@ rest of `main` −137 and other chunks −3). The resume's chunk measured
 1,838 B at `4b3cce0b`, and no string of it is in an initial file. The
 warning moved once for the whole wave, by the house rule, in both
 configurations: to 2.442 MB at `26.11.187`, over 2,441,415 bytes, 2,441,474
-since the fix that keys the sign-in card's alert by a field and 2,441,568
-since the alert slider's focus indicator.
+since the fix that keys the sign-in card's alert by a field, 2,441,568
+since the alert slider's focus indicator, and 2,441,750 since the phone
+header's hold on keyboard focus, 182 bytes of JavaScript, 250 under the
+warning.
 [../performance.md](../performance.md#the-budget) records the figure and its
 inputs against a clean build of `6933ef86`: there `pending-delete-store.ts`
 brought 1,565 B in a chunk of its own, and `pending-delete.service.ts` took
@@ -675,6 +677,66 @@ simulator, iOS 26.2.
   window brought it back. This is the lift read in a WKWebView, which
   0197's second run could read only in the pane's Chromium.
 
+### Run 2, on 28 November 2026
+
+The same venue, at `e34a7112`, journey 129 after the regressions. The pane
+reported itself hidden throughout, and its page turned
+`hidden` between evaluations, so every step of journey 129 that holds an
+Undo window, 1, 2 and 5 to 12, ran behind the journey's narrower page-only
+shim, laid after each load, and is diagnostic-grade; steps 3 and 4 hold no
+window and ran without it.
+
+- **Step 1.** Undo by a real Enter, which run 1 could not read: the record
+  `null`, the row back in its place.
+- **Step 2.** The row stayed 200 after a real tab close, the closing page
+  hearing `pagehide` and then `visibilitychange`, which the shim stopped;
+  404 0.95 s after the second tab loaded.
+- **Step 3.** 404 0.71 s after the load, where run 1 read about 1.3 s; the
+  step now reads *within two seconds*.
+- **Step 4.** The budget's `spent` from 70.49 to 60.49 and the row's
+  Storage object gone by 0.66 s.
+- **Step 5.** 200 at 12 s, 404 at 30.16 s, the delete called 30.006 s after
+  the announcement.
+- **Step 6.** *… stays available while this page is open* heard; a real
+  click on the bottom navigation at the mobile preset, 404 0.39 s after it.
+- **Step 7.** `remainingMs` held at 9742 while *Add Transaction* was open,
+  the row 200 at 15 s, and *Cancel*, then Undo, brought it back. In the
+  first try the `n` reached the page while the confirm was still closing,
+  the shortcut's open-dialog guard ignored it, and that row's window ran out.
+- **Step 8.** Cmd+Z prevented from the list and from a menu button, and not
+  in the search box.
+- **Step 9.** 42 presses to Undo at 1024 and 49 at 375, one stop each, Undo
+  last and `:focus-visible`, focus on Undo holding the window. Run 1's 70
+  and 143 were made on another row: the count follows where the deleted row
+  stood, which the step did not name and now says.
+- **Step 10.** The header read *(68)* against 69 stored, never *(69)*
+  through ten wheel scrolls, and *(69)* again after Cmd+Z.
+- **Step 11.** The sign-out in tab B reloaded tab A onto `/login`, the
+  record kept, the lock released and the row 200 throughout; signed in
+  again, 404 at 1.34 s and both objects gone at 1.85 s.
+- **Step 12.** The chip gone with the row left out and the header one
+  lower; Undo brought both back.
+
+**Journey 123 again, under *When it runs*.** Its steps held what they
+prove. The re-drive at `85f9a75d` timed step 9's sign-out inside the window,
+which the first pass had not: the delete deferred at 05:01:29.354Z with its
+timer due at 05:01:39.360Z; *Sign Out* clicked at 30.073 and
+`flushBeforeSignOut` calling the finish at 30.074; the row 200 at 30.138 and
+404 from 30.251, 9.1 s before the timer was due; `/login` at 30.539.
+Journey 132's seventh step read D129-1's fix again at 529 × 708, a notice
+raised in the page (diagnostic-grade): `elementFromPoint` answered
+*Dashboard*, *Transactions*, *Add*, *Budgets*, *Reports* and *Undo*, and a
+real click on *Dashboard* reached `/dashboard` within 100 ms.
+
+**The first load.** With the fixes the first pass asked for, the initial bundle
+read 2,441,750 bytes (JavaScript 2,409,347, stylesheet 32,403, in 63
+initial files), 250 under the 2.442 MB warning: the phone header's focus
+listener and its guard, the one fix in the first load, took 182 bytes over
+2,441,568, all JavaScript.
+
+**Found:** no defect of this record's. Two of journey 129's written
+figures were run 1's, and its steps 3 and 9 now say what holds.
+
 ## Departures from the issue
 
 - **The finish is proved on the resume module's spec, not on
@@ -802,7 +864,8 @@ simulator, iOS 26.2.
   takes its place, or when another row is deleted. The hint and the untimed
   sentence say the first; the timed sentences say none of them.
 - **Undo is last in the Tab order**: 70 presses at 1024 and 143 at 375 on
-  journey 129's list. Ctrl or Cmd+Z is the short path. Under a modal dialog
+  journey 129's list in run 1, and 42 and 49 from another row in run 2.
+  Ctrl or Cmd+Z is the short path. Under a modal dialog
   neither a pointer nor Tab reaches Undo; the hold keeps the delete waiting,
   and the chord stands down there too.
 - **Safari's own Cmd+Z outside a field**, which reopens a closed tab, is left

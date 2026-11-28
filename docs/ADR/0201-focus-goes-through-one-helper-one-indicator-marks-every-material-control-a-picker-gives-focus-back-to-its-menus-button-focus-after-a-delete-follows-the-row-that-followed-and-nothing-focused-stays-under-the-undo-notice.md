@@ -665,6 +665,109 @@ the rule's bill row in view and no indicator drawn on it: whether Upcoming
 Bills' `row.focus()` landed without `:focus-visible` matching, or did not
 land, is open. Nothing older than iOS 26.2 was run (#559).
 
+### Run 2, on 28 November 2026
+
+The same venue, at `e34a7112`: journey 127 from 22:04 to 22:20 UTC on 27
+November, steps 1 to 7 at the pane's 1024 × 768 and step 8 at 375 × 812, the
+pane reported hidden while its page read `visible`. Its nine shots are
+diagnostic-grade, and so, as the journey says, are the held-key reads, step
+3's dispatched Escape and step 7's provider arm.
+
+- **Hand-offs and the held key.** Move down, Hide and Hide on the last card
+  landed on the card's own menu, on Budget Progress's and on *Customize
+  dashboard*, each held-key read `true` and then `false`; the chip's clear on
+  the checked *This Month*; Reset to default left `dashboardLayout` absent
+  over REST. *Add part* put focus on the first part's *Category* select,
+  `:focus-visible`, `true` then `false`, with no panel opened; a real click
+  on *Add part* put focus on the second part's select with `:focus-visible`
+  `false`, and *Cancel* gave focus back to the FAB. The photo arrows gave
+  `[b, a, c]` and then `[b, c, a]`, the down arrow disabled and focus on
+  *Move photo 3 (a.png) up*. A member's
+  removal put focus on `#household-members-title`, Sam's member document and
+  both his copies 404 over REST, all three written back after.
+- **The indicator, in dark.** All four `display: block`, `content: ""`, a
+  solid 2px border in the control's own colour, the outline `none`; the
+  switch's band `rgb(8, 33, 138) 0px 0px 0px 2px inset`; the chip's indicator
+  4px outside the chip.
+- **Pickers from a menu.** After the Escape and after a month picked, focus
+  on *Custom* on `/transactions` and on `.picker-btn` on the dashboard; last
+  month showed *Transactions(4)*.
+- **The note lens.** After *Translate*, focus on *Show original*, one text
+  request logged; after *Show original*, on *Translate*; after an empty
+  answer, on *Try again* under *The translation came back cut short. Please
+  try again.*
+- **The notice at 375 × 812**, the window at 2 minutes: *Bookshop*'s menu at
+  644 to 684, 8px above the notice's top at 692, after `keepClear` scrolled
+  520 to 576; the last row's, *Monthly salary*'s, 51.2px clear, nothing
+  scrolled. Undo brought both back; the window went back to 10 seconds.
+
+**The protocol's text.** As written, the held-key read was swallowed by the
+journey's own capture listener, which held back the script's synthetic keyup
+too: with the hold still on, *Move down* read
+`['More actions for Upcoming Bills', true, true, true, true]`, and with it
+let go `[…, true, true, false, true]`. Material's calendar picks a month on
+the Enter's keyup, which the listener also held back, so a pick left the
+calendar open until the hold was let go. And step 3's landings are
+`openPastTheMenu`'s and Material's own focus restore, which no guard holds.
+Journey 127 now holds back trusted keyups alone, lets the hold go for a
+calendar's keys, and gives the held-key Pass for steps 1 and 4 to 8.
+
+**Journey 123 again.** Its first step's indicator on eleven kinds of button
+read over 3:1 in the four palettes; five rows read above the written table,
+as on 25 November, which now gives them: the FAB 7.21 in all four, *Select*
+5.95, 5.95, 11.01 and 11.01, the viewer's *Close* 6.17, 6.17, 10.89 and
+10.89, *Add Goal* 6.48, 6.48, 7.74 and 7.74, *Contribute* 5.85, 5.85, 10.08
+and 10.08.
+
+**The phone header and keyboard focus** (journey 132, tiers 2 and 3). With
+the page scrolled down, a Tab past the bottom bar's last item put focus on
+*Toggle sidebar*, *Command Palette*, *Smart Search* and the *User menu* with
+the header off screen: P7 read each covered, *out of view*, the *User menu*
+at 264, −52, 40 by 40, `app-header`'s class `hidden` and its transform
+`matrix(1, 0, 0, 1, 0, -64)`. Fixed by `ead03a14` and `3327cce7`, focus
+entering the header bringing it back and a scroll leaving it there while
+focus is inside; then by `ef8f7e73` and `366366a5`, the hold kept to focus
+that matches `:focus-visible`, since a menu closed by a tap hands focus back
+to its button with no indicator. Read again at `85f9a75d`, diagnostic-grade,
+the hide running on a frame callback in a pane whose frames were throttled:
+
+- At 375 × 812 and 320 × 568, a real wheel took the header off screen,
+  class `hidden`, its rect at −64; one real Tab focused *Toggle sidebar* and
+  the header came back, the button at 16, 11.5, 40 by 40 once the transition
+  had ended; a Tab back into the page, onto *Month*, and a wheel down hid
+  it again. After further wheels with focus on *Toggle sidebar* or the
+  *User menu* it was still on screen, which a frame not yet run in this
+  pane would also give, since the hide is decided on a frame: the hold
+  through a scroll rests on `3327cce7`'s Karma case, *stays on screen
+  through a further downward scroll while focus is inside it, as it moves
+  between its controls*.
+- The *User menu* opened by a click and closed by a click on its backdrop
+  gave focus back as `cdk-mouse-focused`, `:focus-visible` `false`, and a
+  wheel down took the header away.
+- At 1024 it never hid, at a scroll of 500 or 1500.
+
+Not driven: a real tap, since the pane's clicks are a mouse's; the
+drawer's focus restore to *Toggle sidebar*; and the Shift+Tab from the
+page's first control.
+
+**Found:** two defects of this record's kind, neither in its parts.
+
+- **The phone header** (above), fixed and read again.
+- **The tooltip keyboard focus opens on the returning header is placed
+  against the off-screen button** and covers it (diagnostic-grade): at 375
+  its pane read `top: 8px; left: 8px; transform: translateY(8px);`, its
+  surface at 8, 16.5, 96.19 by 24 over the focused button at 16, 11.5, and
+  `elementFromPoint` at the button's centre answered the tooltip's surface.
+  It was placed while the button stood at −52.5 and not moved after the
+  header's 0.3s transform. Drafted for filing as
+  [F56](../ui-audit/ledger-2026-11.md#f56-the-tooltip-focus-opens-on-the-returning-phone-header-covers-the-button-it-names).
+
+Two met beside journey 127's clauses are the ledger's already: the filters'
+*Pick a day* calendar pinned at 0, 0
+([F32](../ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input)),
+and the calendar button still named *Select Month* with *Oct 2026* chosen
+([F36](../ui-audit/ledger-2026-11.md#f36-the-period-selectors-calendar-button-names-no-chosen-period)).
+
 ## Departures from the issue
 
 - **Six calls, not five, and both remedies.** The issue counted five files
@@ -799,6 +902,18 @@ land, is open. Nothing older than iOS 26.2 was run (#559).
   tap included: `removeImage` reads no held focus, and its JSDoc still says
   the upload area's remove does the same, which has been false since
   `d8edc799`. ADR 0200 records it beside the upload area's remove.
+- **The phone header's release for focus a tap or the drawer hands back
+  was read only through a mouse click, or not at all**, and
+  diagnostic-grade; its hold through a scroll rests on Karma, since in the
+  pane it could not be told from a frame not yet run. Whether Chrome's and
+  WebKit's `:focus-visible` answer false after a real tap hands focus back
+  to the *User menu*, and after the drawer's `cdkTrapFocus` restores it to
+  *Toggle sidebar*, a plain `.focus()`, was not driven; nor was the
+  Shift+Tab from the page's first control. A tap on a device would read
+  both.
+- **The tooltip focus opens on the returning header covers its button**,
+  placed while the header was still off screen: drafted for filing as
+  [F56](../ui-audit/ledger-2026-11.md#f56-the-tooltip-focus-opens-on-the-returning-phone-header-covers-the-button-it-names).
 
 ### The focus indicator
 

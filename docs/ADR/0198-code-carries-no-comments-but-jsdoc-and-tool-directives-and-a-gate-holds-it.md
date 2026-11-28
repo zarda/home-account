@@ -489,14 +489,54 @@ runs on the iPhone simulator, on 26 and 27 November, also drove the tree
 before the sweep.
 
 **The swept tree.** At the date of this record no browser or device run has
-driven the tree after the sweep. What stands for the journeys that only the
-strip could change is the build: after the specs and Swift strips it is the
-build of the app's strip, whose JavaScript is the build before it but for
-the `@charset` lines and the chunk names they move, and whose stylesheet
+driven the tree after the sweep. Run 2, below, drove it in the browser on
+28 November, and no device run has. What stands for the journeys that only
+the strip could change is the build: after the specs and Swift strips it is
+the build of the app's strip, whose JavaScript is the build before it but
+for the `@charset` lines and the chunk names they move, and whose stylesheet
 differs as *Departures from the issue* sets out. For Swift it is the 59
 logic tests, the widget's typecheck at three floors and the App-scheme
 build, which compiled every app-side file; nothing was installed or
 launched.
+
+### Run 2, on 28 November 2026
+
+Emulators only, served from this branch's checkout with the bundle naming
+`demo-home-account` alone, as Alex, signed in by his session record: Auth,
+Firestore and Storage, and the Functions emulator as well for journey 130's
+second half. A first pass drove the swept tree at `e34a7112`, from 19:01 UTC
+on 27 November to 00:25 UTC the next day: journeys 125 to 132 but 130's
+second half, which its pre-flight stopped, and the regressions of the
+journeys before them. A re-drive at `85f9a75d`, from 02:04 to 05:23 UTC,
+read again the fixes the first pass had asked for, took again the readings
+the first pass had left partial or unquoted, and drove 130's second half.
+The pane reported itself hidden throughout both, while its page read
+`visible`.
+
+- **What was driven on the swept tree.** Every journey from 125 to 132, and
+  of the journeys before them each step whose trigger under *When it runs*
+  the branch, from `6933ef86` to `e34a7112`, touched by a change other than
+  the strip, unless one of 125 to 131 had already driven it that day: in
+  the first pass journeys 86, 101, 112, 114, 121, 122, 123 and 124; in the
+  re-drive 100's first step, 101.5 again, 101.6, 120.4, 120.5, 121.10 and
+  123.9, steps the first pass had left undriven, had read on another
+  element or had not timed.
+- **What the build stood in for.** The steps whose triggers only the strip
+  touched were not driven: 86.6 and the `/about` half of 86.7, the install
+  card, whose template and stylesheet the strip alone changed; and 101.1 to
+  101.4 and 101.9, the date adapter, its intl and its parse, the Settings
+  format select and the bottom bar's labels, which no commit but the strip
+  touched. For them the build stands in, as *When it runs* in
+  [../e2e.md](../e2e.md) says.
+- **The gate.** The one tracked change of the re-drive, to the
+  audit's probes P7 and P8
+  ([0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)),
+  read *comments:check: no comment but JSDoc and the listed directives,
+  across 1085 files in scope.* before it was committed; the change is in
+  each file's opening JSDoc and one expression.
+
+**Found:** nothing in this record's scope. Every defect met is
+another record's, and no reading turned on a comment the strip took.
 
 ## Departures from the issue
 

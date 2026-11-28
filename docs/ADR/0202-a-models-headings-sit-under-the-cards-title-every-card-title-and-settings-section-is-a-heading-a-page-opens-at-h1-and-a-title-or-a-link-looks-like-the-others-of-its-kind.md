@@ -582,6 +582,62 @@ written figures for the sign-in title, 22px / 400 / 28px, are the ones
 The device runs on the iPhone simulator, D1 to D4 in [../e2e.md](../e2e.md),
 read nothing this record owns.
 
+### Run 2, on 28 November 2026
+
+The same venue, at `e34a7112`: journey 128 from 22:23 to 22:35 UTC on 27
+November, the pane reported hidden while its page read `visible`, so its
+nine shots are diagnostic-grade, and step 9, as the journey says.
+
+- **Steps 1 to 6 and 8, as written.** The outlines of Settings, the
+  categories, `/ai`, Import History, Reports' five tabs and the welcome;
+  *Manage* and both *View All* identical at 320, 375 and 1024 in both
+  themes, and Budget Progress padded like its neighbours.
+- **Step 9.** The note read *Not counted — this needs a connection.*,
+  *件数を取得できません — 接続が必要です。* and *無法取得數量 — 需要連線。*,
+  each describing the 13 counted rows; the subtitle at 144 to 165, the note
+  at 177 to 198 and the list from 210.
+- **Step 7, the sign-in page.** The title in every page title's size and
+  weight, `24px` and `700`, one line at 320, the logo 16px clear above it,
+  the subtitle flush under it, a 400 by 347 card at 1024 and no sideways
+  scroll. Its script returned `324, 340` at 1024 × 768 and `216, 232` at 320
+  × 568 where the clause gives `113, 129`: those are measured from the card's
+  top, which stood at 210.5 and 102.5, and read exactly so at every size.
+  The step's script now measures from `.login-card`.
+
+Journey 124's outlines, driven again: Alex's pages in order, the Recurring
+tab's rules now at `H2` (`a25b03dc`), where the first run read `H1 Budget`
+alone; the empty account's, every first empty state under its page's `h1`;
+and at 375 in dark, each walked page in order with no sideways scroll.
+
+**The category manager's kind toggle** (journey 125). Its first choice read
+`common.totalExpenses`, *Total Expenses*, *総支出* and *總支出*, beside
+*Income*, where the group picks which kind of category is listed, and the
+transaction form's and the recurring rule's Type groups read *Expense* and
+*Income*. Fixed by `caebabef`, pinned by `e9419f11` and `157f385c`, and the
+icon-labels gate's self-test quoting it by `0f709001`. Driven again at
+`85f9a75d`, the language switched by real clicks on Settings' own select:
+*Expense* and *Income*, *支出* and *収入*, *支出* and *收入*, the group still a
+`radiogroup` named *Category type*, *カテゴリの種類* and *類別類型*. At 320 by
+568 and text size 1 its box is 240 wide in every language; in en its
+segments take 246 of the 238 inside it, *Income*'s segment running to
+282.7 past the edge at 275 while its words end at 270.7, whole with either
+choice; in ja and tc 207 of 238. P2 passed in all three. Reports' *Category
+Breakdown* pair still reads *Total Expenses* and *Income*, 274.8 wide in a
+232 card.
+
+**Found:** one defect, fixed and read again (above). Three readings beside
+this record's clauses are the ledger's: Spending Patterns' two pairs of
+`H2`s that read alike
+([F28](../ui-audit/ledger-2026-11.md#f28-two-pairs-of-insight-headings-read-alike));
+`/ai`'s `h1`, *AI Processing*, at 24px, 600 and a 36px line in
+`rgb(26, 27, 34)`, where the other titles read 24px, 700 and
+`rgb(17, 24, 39)`, A97 holding its weight and not its colour; and `/ai`'s
+card titles at 22px, 400 and a line height of `normal`, where Material's card
+title draws 22px, 400 and 28px in the app, as *The sign-in card* above reads
+it; nothing in the source was found to set `normal`. The last two are added
+to
+[F3](../ui-audit/ledger-2026-11.md#f3-pages-pad-inside-the-shells-padding-and-cap-their-own-width-so-their-content-is-narrower-and-lands-differently-on-each-route).
+
 ## Departures from the issue
 
 - **The sign-in title's look moves in the app.** #557 named the utilities
@@ -737,3 +793,11 @@ read nothing this record owns.
   page's unit cases hold one count and every count, in en, ja and tc.
 - **What a screen reader says on reaching a section by heading.** The runs
   read the outline, not a listener's ear.
+- **The category manager's renamed pair at 320 and text size 1.3.** Not read
+  after `caebabef`. By A59's own two figures only the words grow at 1.3, by
+  0.3 of their width, so the new words would take about 276 of the 238: an
+  estimate, which would leave it one of
+  [F20](../ui-audit/ledger-2026-11.md#f20-on-a-320px-phone-the-bottom-bar-and-the-toggle-groups-outgrow-their-rows)'s
+  groups. At text size 1, en's 7.7px overrun lies inside the 8px classic
+  scrollbar the pane's emulation draws, where a phone's takes no width; only
+  the as-drawn figure was read.

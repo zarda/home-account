@@ -785,6 +785,87 @@ listed and put back.
   four more findings of the run are drafted in the same ledger, F37, F39, F40
   and F42.
 
+### Run 2, on 28 November 2026
+
+The same venue at `e34a7112`: journey 131 from 22:38 to 22:50 UTC on 27
+November, at the pane's 1024 by 768 but step 4's 375 by 812, the pane
+reported hidden while its page read `visible`; every clause was read from
+the DOM, the components' signals and the database, and its eleven shots are
+diagnostic-grade.
+
+- **The dots (diagnostic-grade, the arm).** The arm answered
+  `[{gemini:true,openai:false,claude:false},'gemini',true]`; the rows read
+  `['e2e-131 numbered deli','food',0.72,'reported']` and
+  `['e2e-131 unnumbered kiosk','transport',0.8,'model']`, the medium dot
+  amber `rgb(180,83,9)` and the high one green `rgb(21,128,61)`, each name
+  equal to its tooltip in en, ja and tc; one request, the text handle, both
+  answers in its reply; the vendor read on the armed page `[]`.
+- **A field's doubt (diagnostic-grade).** After the camera's hand-off the
+  card read *-$15.00* with *Double-check this amount — no printed total was
+  read, so it is added up from the lines that were*; retyped by real keys to
+  16.40 and left by Tab, *-$16.40* and no flag, `fieldDoubt` undefined on the
+  card and in `extractedTransactions()`.
+- **The sort.** In ja a real click on *説明* gave `ascending`, the Latin rows
+  A to Z, then *家賃* and *東京*; after the switch to tc the header *描述*,
+  still `ascending`, the click counter 0, *東京* and *家賃* first.
+- **A stale parse error.** At 1024 from en to ja and at 375 from tc to en:
+  after the refusal `aria-invalid` `true`, described by *Enter a valid date.*
+  or *請輸入有效的日期。*, the outline `rgb(186,26,26)`; after the switch the
+  field empty and valid, `aria-invalid` `false`, with no keystroke logged.
+- **The tab link (diagnostic-grade).** The router logged Start
+  `/reports?tab=insights`, Cancel, Start `/reports`, End `/reports`; the
+  strip and the page on Spending Patterns, focus on its tab, and a real
+  Enter kept it.
+- **The single-key switch.** Off: `aria-checked` `false`, the hint gone,
+  `preferences.characterShortcuts` `false`; a real `n` and a dispatched `?`
+  not prevented; Ctrl+K's palette holding the two chords and *The n and ?
+  keys are off…*. On: a real `n` prevented and *Add Transaction* open. The
+  hint had been dismissed on this origin before, so the browser's
+  `homeaccount.shortcuts-hint-dismissed` was removed and the page reloaded
+  first; the step now names that precondition.
+
+**Journeys 101 and 120 again, under *When it runs*.** In the first pass
+101.5, 101.7, 101.8 and 101.10 held what they prove; in the re-drive at
+`85f9a75d`, 101.6 and journey 120's steps 4 and 5, which the first pass had
+not driven, passed as written.
+
+- **101.5.** *Aug 19 2026* invalid in ja with `DD/MM/YYYY`, the filter
+  dropped and no `mat-error`. Its count clause read the window, not the
+  list: `transactions().length` read 50, 20, 50 and 50 where the header,
+  `totalCount()` and the count past the rules read 68, 20, 68 and 140, the
+  window opening at 50 and capped at 100. The equality of *Aug 19 2026*'s
+  count with *05/03/2026*'s holds on the household seed alone, whose rows
+  begin in May; and the sentence after the Pass, *the outline alone, with no
+  sentence*, has not described the page since `3cc7fde1`, the `.date-error`
+  sentence *正しい日付を入力してください。* describing the field. The step
+  now reads the header's count and says both.
+- **101.6.** Quick add opened by `n` showing *28/11/2026*; after the switch
+  to `{tc, auto}`, `[true, '2026/11/28', '開啟日曆']` on the same dialog and
+  toggle, no error, the calendar in tc, the chip *本月新增: 電費*.
+- **120.4.** Before Tab `['', 'false', '']`, after Tab
+  `['Enter a valid date.', 'true', '']`, the outline `rgb(186, 26, 26)` once
+  the pointer was off, the describing span 1 by 1 under
+  `clip-path: inset(50%)` and `aria-live` `polite`, every rect of the grid as
+  before and nothing scrolling sideways; at 375 the same three values.
+- **120.5.** `[1, 'Close calendar', 'NOV 2026']`, then
+  `[1, 'カレンダーを閉じる', '2026年11月']` and `[1, '關閉日曆', '2026年11月']` and
+  back, the close button and the calendar's content the same elements.
+
+**Found:** one defect, older than this branch and beside this record's
+date field. **A filter date already touched shows its reason at the first
+keystroke of a new entry**, while focus is still in it: on *開始*, touched by
+earlier Tabs and emptied, one keystroke, `A` or `0`, read
+*正しい日付を入力してください。*, `aria-invalid` `"true"`, in its polite live
+span. 0191 says the reason shows once the reader has left the field; the
+filters' gate, `startModel.touched && hasError('matDatepickerParse')`, holds
+that for a first entry only, which is all 120.4 drives. It came with
+`3cc7fde1`. Drafted for filing as
+[F52](../ui-audit/ledger-2026-11.md#f52-a-filter-date-already-touched-says-it-is-refused-at-the-first-keystroke-of-a-new-entry).
+
+A refused *From* drops the list's lower bound, 20 rows to 144 with *Month*
+unpressed: read in both runs and judged in neither, it is left to the owner
+(0207).
+
 ## Departures from the issue
 
 - **Nothing is cancelled.** #554 proposes cancelling the pending reminder and
@@ -989,3 +1070,8 @@ listed and put back.
 - **A notification was never tapped in a browser**: the worker's
   `notificationclick` cannot be raised there, and journey 131 dispatched its
   message.
+- **Journey 120 was driven in part on the final tree.** Run 2 drove its
+  steps 4 and 5, the parts this record's date field touches, and 131's
+  fourth step and 125's ninth read 120.4's after-Tab half and 120.5's close
+  button again; 120.2's sort rests on 131's third step, and steps 1, 3 and
+  6 rest on journey 120's own earlier runs.

@@ -730,6 +730,76 @@ Inspector was attached, so focus is read only as the indicator a shot shows.
   border until the next tap elsewhere, and an emptied zone keeps its hover
   fill after a tap. A tap on an arrow was not read.
 
+### Run 2, on 28 November 2026
+
+Emulators only (Auth, Firestore and Storage), as Alex, signed in by his
+session record, served from this branch's checkout at `e34a7112`, every
+loaded script naming `demo-home-account` alone. Journey 126 ran from about
+21:47 to 22:00 UTC on 27 November, after journey 125. The pane reported
+itself hidden while its page read `visible` and ran frames, two
+`requestAnimationFrame` callbacks within 13 ms and one `ResizeObserver`
+delivery: so what rests on paint, the shots, the hover's fills, the lift
+and the chips' colours, is diagnostic-grade, and layout, focus, keys and
+hit tests stand as read. Widths of 320 by 568, 375 by 812 and 601 by 900
+were emulated, each followed by a load; under emulation each width was read
+as drawn and with the two 8px scrollbars at no width. Import was never
+pressed, and nothing was written.
+
+- **The card at 320, a grid.** `['grid', '40px 166px', 'contents', true]`
+  as drawn, `'40px 182px'` with the scrollbars at no width, each row
+  `['1 / -1', 44, 260]` inside the card's 44 to 260, nothing scrolling
+  sideways.
+- **The glyph-only controls and the committing Enter, at 320.** Each Enter
+  that committed a field closed its editor and left focus on its trigger,
+  read at 320 for the first time since D126-1's fix; *Set country*, 28 by
+  20, and *Add a place name*, 33 by 14, each answered 40 of 40 points across
+  and down; on card 2 the name trigger's target and the country button's
+  met at x 102 without overlapping.
+- **The page's width.** The table 280 as drawn and 288 with no scrollbars
+  at 320, 335 and 343 at 375, where the cards read 305 and 321 with grids of
+  `40px 221px` and `40px 237px`; padding `16px`, `0px`, 5px and −5px. At
+  601 the table is 465 wide and each card a row.
+- **At 1024.** The photos listed first, badged 1 to 3, the CSV last; only
+  the empty zone repaints under the pointer, `rgb(249, 250, 251)` with the
+  primary dashed edge; a real Tab lands on Browse and, after the pick, focus
+  on *Add more files*; no row lifts while a photo is held, b sliding 90px.
+- **The focused chips.** The overlay 0.12 on the focused chip. By the
+  protocol's helper, which rounds each painted channel to an integer,
+  *Receipts*, picked, reads 6.01:1 in both light palettes and 5.39:1 in both
+  dark, and *Statement* 7.07:1 and 10.95:1. Run 1's 6.02, 5.40 and 10.97 are
+  the same composite unrounded; journey 126's step 9 now gives the helper's
+  figures.
+- **At 375.** The long-named photo lifted, `[[1, 0]]`, a grid, `visible`,
+  291 by 111, its badge 5px past the corner each way; the jump of two rows
+  `[[2, 0]]`, a and b each slid 119px. Neither photo nor slot met the CSV's
+  row.
+
+**Journeys 112 and 122 again, under *When it runs*.** Every step not
+already 126's was driven and passed: a CSV handed before two photos, or
+between them, listed last; focus after a move to either end and after a
+remove; the CSV still and photo a slid mid-drag, and the pane's own drag; the
+upload area at 375 in dark; and the chips at rest.
+
+**The import's summary step**, reached in journey 125's re-drive at
+`85f9a75d`, in tc at 1024: the expense card's *-US$52.50* lay in two line
+boxes, the minus alone on the first, and the income card's *+US$0.00* ran
+17px past its content edge at 713; with the pane's 8px scrollbar taken away
+for one evaluation the break held. ja read *-$52.50* on one line.
+
+**Found:** two defects in this record's surfaces, neither made by it, both
+drafted for filing.
+
+- **A typed place's remove says *suggested*.** A place made by hand through
+  *Add location* on a CSV row gets a remove named *Remove the suggested
+  location from e2e-126 groceries from the corner shop on the high street*:
+  `import.removeLocation` reads the same whatever the place came from.
+  [F49](../ui-audit/ledger-2026-11.md#f49-the-review-cards-remove-for-a-place-says-suggested-of-a-place-typed-by-hand).
+- **The summary step writes a literal sign before each figure.** So
+  *-US$52.50* breaks after its minus in tc, both figures overrun their
+  cards, and an empty side reads *+US$0.00* in tc and *+$0.00* in ja, a sign
+  on a zero, which A46's fix took off the import history's card.
+  [F51](../ui-audit/ledger-2026-11.md#f51-the-imports-summary-step-signs-its-figures-by-hand-so-a-figure-breaks-after-its-sign-and-a-zero-is-signed).
+
 ## Departures from the issue
 
 - **The overflow spec measures at 256px, a floor 32px under the page.** The

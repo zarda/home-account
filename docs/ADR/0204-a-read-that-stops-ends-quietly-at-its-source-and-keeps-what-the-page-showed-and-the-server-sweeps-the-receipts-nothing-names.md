@@ -503,6 +503,73 @@ triggers, though no secrets file was present.
 D1 to D4 ([../e2e.md](../e2e.md#device-journeys)) did not touch this
 record's parts.
 
+### Run 2, on 28 November 2026
+
+Emulators only, as Alex, served from this branch's checkout, in a pane that
+reported itself hidden while its page read `visible`; English, light, text
+size 1, the pane's own 1024 × 768.
+
+**The first half** (22:54 to 23:05 UTC on 27 November, at `e34a7112`, the
+functions emulator not started). On each load the page's whole text and each
+named part were read, the origin's IndexedDB deleted with pre-flight check
+8's two lines, then the pane's own five-second wait, a flush and a second
+read: eleven deletions, under `/dashboard` twice, `/transactions`, the three
+Budgets tabs and the five Reports tabs, and every one left the text and the
+parts equal. Each load's log held only Firestore's own `versionchange` and
+*Terminating* pairs, 59 to 118 of each, and *[OfflineQueue] Closing so a
+newer version can open* once: no error-level line, no `[GlobalErrorHandler]`
+line, no `[RowSharing]` line, no window error and no notice. Steps 1 and 3
+to 6 were driven and step 2 is diagnostic-grade, as the journey allows; after
+the reload Alex was still signed in, his session in local storage. **Pass.**
+
+The re-drive at `85f9a75d` (04:45 to 04:48 UTC on 28 November) took again
+the Category Breakdown tab, whose log the first pass had given only as a
+count: 141 warning lines, 70 `versionchange` and *Terminating* pairs stamped
+04:46:51.318Z to .333Z after the deletion at .312Z, *[OfflineQueue] Closing
+…* once, no `[GlobalErrorHandler]` line, and at error level only the two
+`403` lines that were there before the load; the tab's text, its parts and
+the chart's labels and data the same. **Pass.**
+
+**The functions half.** The first pass stopped at pre-flight check 2: no
+`functions/.secret.local` in the checkout, and the protocol then gave no way
+to write one. The re-drive (05:08 to 05:15 UTC, at `85f9a75d`) ran it on a
+placeholder file of the five keys, its host `127.0.0.1` and its port `1`,
+mode 600 and gitignored: the log named all eight functions initialized, with
+no line on a secret and none on a 403; `onFeedbackCreated` ran twice, on the
+audit seed's two entries, each send refused, *connect ECONNREFUSED
+127.0.0.1:1*; no invite, household or storage trigger ran, and the receipt
+quota stayed at 198 as the seed wrote it.
+
+1. **A slot emptied:** `"deleted":1`, the listing down to `e2e-130-two`'s
+   remaining object alone, the other kept with its generation. The listing
+   last showed both 1.40 s after the commit and first showed one at 1.61 s,
+   the handler having finished, in 152 ms, by about 1.55 s, so whether the
+   object went inside 1.5 s is past the poll's resolution. That was the
+   trigger's first delivery since the start, which is cold; its later
+   deliveries began within about 0.13 s of their commits. Run 1 read 0.87
+   to 1.49 s. The journey's *within a second and a half* now reads *within
+   two seconds*, and says the first delivery after a start is cold.
+   **Pass** on the step's sense.
+2. **A legacy row cleared:** its object gone, `"deleted":1`. **Pass.**
+3. **A later append into the emptied slot:** kept, no sweep. **Pass.**
+4. **A race:** an object uploaded 38.7 ms after the emptying commit, kept.
+   **Pass.**
+5. **The row deleted:** `"deleted":2` for `e2e-130-two`, then `"deleted":1`
+   for `e2e-130-row`, `e2e-130-row2` keeping its object; the first delete a
+   cold start too, its listing settled about 1.44 to 1.56 s after the
+   `DELETE`. **Pass.**
+6. **`/transactions` after**, read from the page's text: the rows left
+   listed with their receipt marks and none of the deleted ones; no notice
+   at two reads, and no new console error. **Pass**, the notice clause on
+   those two reads (*Known gaps*).
+
+**Found:** no defect of the app. A note for the owner: the copy of
+`@firebase/firestore` the app runs, 4.8.0, nested under `@angular/fire`,
+adds a `versionchange` listener on every `runTransaction`, so the pairs a
+deletion logs grow with the page's transactions, 70 here against 59 in the
+first pass, and its `close()` lets a transaction still queued open the
+database again; the top-level 4.16.0 sets the handler once.
+
 ## Departures from the issue
 
 - **Six streams end quietly, not two.** #557 offered an error path on the
@@ -622,6 +689,16 @@ record's parts.
   event's `time` as its commit's on a live event; and the generation guard
   against Cloud Storage, which the emulator cannot show. The first deploy
   that creates the triggers answers them.
+- **The list after the triggers was read for a notice twice, not watched.**
+  Run 2's *no notice* on `/transactions` rests on two reads, at
+  05:14:30.875Z and 05:14:36.040Z; the load's own time was not recorded, and
+  a notice of three or five seconds raised and gone before the first read
+  would not be in them. The first half's observer on `body`, armed in the
+  first evaluation after the load, would watch it.
+- **A first delivery after the functions emulator starts is cold.** On it the
+  one timing the journey bounds fell after 1.40 s and by 1.61 s, the handler
+  done by about 1.55 s, and later deliveries began within about 0.13 s; a
+  deployed trigger's cold start was not read.
 - **Not driven in a browser:** the app's own removal and delete with the
   triggers running, an interior slot emptied, a write that empties two slots,
   a transient failure and its redelivery, a wipe or an account deletion

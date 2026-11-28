@@ -725,6 +725,44 @@ form's and the plan dialogs' painted values, a phone row's date and the
 category dialog's words. The device journeys,
 [D1 to D4](../e2e.md#device-journeys), read nothing of this record.
 
+### Run 2, on 28 November 2026
+
+The same venue at `e34a7112`, the pane reported hidden while its page read
+`visible`; the regressions from 23:12 to 23:50 UTC on 27 November, at 1024
+by 768, light, English, text size 1 unless a step says otherwise.
+
+- **Journey 124, the stylesheet.** On `/dashboard`:
+  `[980, 0, true, 'rgb(55, 65, 81)', 'rgb(55, 65, 81)']`, 980 rules, none
+  the bare `.ring`, `.text-fg-secondary` in the sheet, and the alias and the
+  token probe one colour. **Pass.**
+- **Journey 124, the sign-in page.** Robin signed out by real clicks: the
+  lead line painting the token probe's colour in each palette,
+  `rgb(55, 65, 81)`, `rgb(31, 41, 55)` in high contrast,
+  `rgb(229, 231, 235)` in dark and `rgb(243, 244, 246)` in dark high
+  contrast; none of the page's 425 rules `.ring`. **Pass.**
+- **Journey 86, the palette.** In dark, every `kbd` 13.77:1, each
+  `.shortcut-keys` and `.shortcut-or` 14.97:1 and each `.shortcut-label`
+  18.54:1, run 1's figures exactly; each chord on one line at 1024 and at
+  375 by 812, four chords now, *Ctrl+Z* and *⌘Z* beside *Ctrl+K* and *⌘K*,
+  which the journey's written `[1, 1]` had not counted.
+- **Journey 124's unnamed-controls read** listed the period pickers' two
+  origins on the empty account's dashboard and Reports' five tabs:
+  `visibility: hidden`, so neither focusable nor in the accessibility tree,
+  but kept by a `checkVisibility()` called without `visibilityProperty`.
+  With `{ visibilityProperty: true }` it read `[]` everywhere, and the
+  journey's script now passes it.
+
+**Found:** one defect of this record's kind, met building a fix, not in the
+pane. The phone header's host class is `hidden`, the name of a utility
+Tailwind's layer ships, `display: none`. Karma links the global stylesheet in
+the body, after the component's own `<style>` in the head, so `.hidden`
+outweighed `:host { display: block }` and focus could not enter the header
+in a spec; the build links the global stylesheet in the head, and the app's
+header stays laid out at `translateY(-64px)`. The header's spec lays its host
+out inline as the app does. Whether the hidden header stays laid out rests on
+the sheets' order: drafted for filing as
+[F57](../ui-audit/ledger-2026-11.md#f57-the-phone-headers-hidden-class-shares-a-tailwind-utilitys-name).
+
 ## Departures from the issue
 
 - **Three of the six unsettled reads take `expectToken`, not

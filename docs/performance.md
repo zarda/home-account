@@ -345,24 +345,31 @@ accepted and has not been measured.
 |---|---|---|
 | Initial bundle | 2.442 MB | 2.7 MB |
 
-Against 2,441,568 bytes (JavaScript 2,409,165, stylesheet 32,403, in 63
-initial files), measured by `npm run build:analyze` from a production build
-of `26.11.187` with the alert slider's focus indicator in, on 2026-11-28.
+Against 2,441,750 bytes (JavaScript 2,409,347, stylesheet 32,403, in 63
+initial files), summed from the initial files of a production build of
+`26.11.187` (`CI=1 npm run build`) with the phone header's hold on keyboard
+focus in, on 2026-11-28; 2,441,568 before it (JavaScript 2,409,165),
+measured by `npm run build:analyze` with the alert slider's focus indicator
+in, the same day.
 
 The warning went up, to 2.442 MB, when the work of #557, #554 and the
 comment rule (#558), whose parts the table below lists with their records,
 put the initial bundle at 2,441,415 bytes, 13,415 over the 2.428 MB it stood
 at. The fix that keys the sign-in card's alert by a field (`5d554a5b`) took
-59 more after the warning moved, all in `main`, and the alert slider's focus
+59 more after the warning moved, all in `main`, the alert slider's focus
 indicator (`1bd8c7e4`) 94 after that, all in the stylesheet (32,309 to
-32,403). Of the 13,653 bytes of the growth over a clean build of
-`6933ef86`, 12,943 are JavaScript, in code the
-first page already holds: the pending delete's store, lock and window,
-Ctrl/Cmd+Z and the palette's row for it, the count's matcher, the notice's
-focus listener, the reminder service's re-book and its watch on a quiet
-week, the typed taxonomy, the restores the page guard asks of two services,
-the reads that end quietly, and what the sign-in page, the welcome and the
-camera say and where they hand focus. The other 710 are the stylesheet's:
+32,403), and the phone header's focus listener and its guard (`ead03a14`,
+`ef8f7e73`), which the second browser run asked for, 182 after that, all
+JavaScript (2,409,165 to 2,409,347): the other two fixes it asked for, in
+Settings and the category manager, are lazy. Up to the slider's, of the
+13,653 bytes of the growth over a clean build of `6933ef86`, 12,943 are
+JavaScript, in code the first page already holds: the pending delete's
+store, lock and window, Ctrl/Cmd+Z and the palette's row for it, the
+count's matcher, the notice's focus listener, the reminder service's
+re-book and its watch on a quiet week, the typed taxonomy, the restores the
+page guard asks of two services, the reads that end quietly, and what the
+sign-in page, the welcome and the camera say and where they hand focus. The
+other 710 are the stylesheet's:
 the focus indicator's rules, the slider's among them, and the notice's,
 less the `container`
 blocklist, the utilities no template asks for any more and what the comment
@@ -370,8 +377,9 @@ strip took (the parts are below). The resume that finishes a kept delete,
 the transactions page and its list, the review card and the import wizard
 are lazy and are not in the figure. The warning moved to the whole kilobyte
 above the figure and no more, which left 585 bytes of headroom (2,442,000
-less 2,441,415), 526 since that fix (2,442,000 less 2,441,474), and 432
-since the slider's (2,442,000 less 2,441,568). Before
+less 2,441,415), 526 since that fix (2,442,000 less 2,441,474), 432
+since the slider's (2,442,000 less 2,441,568), and 250 since the header's
+(2,442,000 less 2,441,750). Before
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 

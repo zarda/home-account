@@ -573,6 +573,91 @@ disagree.
 The device runs on the iPhone simulator drove none of this record's parts;
 the simulator has no VoiceOver.
 
+### Run 2, on 28 November 2026
+
+Journey 125 drove this record's parts again in the second run's first pass,
+at `e34a7112`, from 21:19 to 21:45 UTC on 27 November, on the same venue: the
+emulators, the app served from this branch's checkout on port 4300, the
+bundle naming `demo-home-account` alone, Alex signed in by his session
+record, the pane's own 1024×768, light, text size 1. The pane reported
+itself hidden throughout while its page read `visible`. Each step was read
+in en, ja, tc and en again, names from the DOM after each flush; steps 3 and
+11 are diagnostic-grade, as the journey marks them, and the rest was driven
+by real clicks and keys.
+
+- **The household.** *Remove Sam Lee* 98 by 40, *Revoke* 93 by 40 and *Add
+  contribution to Holiday* 170 by 40, none with an `aria-describedby`; the
+  received invite's *Accept* 88 by 40 and *Decline* 96 by 40.
+- **Try again.** The page's household service made to fail the purge
+  against a made-up household, one purge asked: *Try again for Sam Lee*
+  holding *Try again*, 105 by 40 and described by its line, the error notice
+  in the same words; Sam's member document and the ledger's four copies as
+  before over REST.
+- **The import's Backs, the dismissals and the switches.** The header's back
+  40 by 40 with no words, the steps' Backs inert on the upload step; the
+  dashboard's two dismissals 40 by 40, named apart in all three languages;
+  the three switches named exactly by their labels and described by their
+  hints.
+- **Journey 121's fifth step, through the import.** Six names a card, each
+  holding its words, every control 40px tall; *Successfully imported 2
+  transactions*, landing on `/transactions?showAll=true`, and past the rules
+  the two rows and a completed record for `rows.csv`. Import history then
+  read *View transactions (2) from rows.csv (11/28/2026 5:30 AM)* and
+  *Delete rows.csv (11/28/2026 5:30 AM) from import history*.
+- **The filters' calendars.** *From* and *To* 40 by 40, each open calendar
+  named by its field's label in three languages, its close button following
+  a live switch.
+- **`/search-history`.** *Refresh* and *View matching transactions* holding
+  the seed's dates, 11/28/2026 for the sum and 11/27/2026 for the count;
+  `aria-expanded` `'true'` on the open answer and `'false'` on the other, and
+  none on the filter record's row.
+- **The Retries and the groups.** *Retry loading totals* 64 by 40 and *Retry
+  loading transactions* 99 by 40 in English; the twelve single-choice
+  groups `radiogroup`, none multiple, every one named in three languages.
+
+**Step 13's captures.** Two names had no capture in the first pass: the
+import's summary step's Back in ja and tc, and the calendars' close buttons,
+which Material hides from sight until they hold focus. The re-drive at
+`85f9a75d` took both. On the summary step, reached by real clicks on a fresh
+two-row CSV and left without pressing Import, the live Back is named by its
+own words, 返回 and 戻る, 96 by 40, beside the header's
+`["返回交易紀錄","",true,40,40]` and `["取引履歴に戻る","",true,40,40]`. Each
+close button, focused by one real Tab after a real click on its toggle, read
+`["","Close calendar",false,137,40]`, `["","カレンダーを閉じる",false,173,40]`
+and `["","關閉日曆",false,104,40]`, and each is captured in its language.
+
+**Journey 121 again, under *When it runs*.** Its steps 1 to 4, 7 to 11 and
+13 were driven and held what they prove, step 1 on the rows this seed lets it
+store, as before; steps 5, 6 and 12, the filters' calendars of step 10 and
+the hand-off of step 11 are 125's and 127's. Two failed as written on words
+the branch or the venue had made stale, and now give what was read:
+step 7's cards are the venue's data, *Falling (Groceries)*, *Falling
+(Restaurants)*, *Month-end spike* and *Weekdays cost more* on these seeds,
+no *Payday effect*, each holding its words in three languages; and step 8's
+first Japanese *Forget all* reads *記憶したカテゴリをすべて忘れる* since
+`b0dc5bbc`. In the re-drive step 10 read the household budget dialog's two
+date toggles, ja *カレンダーを開く：開始日* and *カレンダーを開く：終了日（任意）*,
+tc *開啟日曆：開始日期* and *開啟日曆：結束日期（選填）*, and the transaction
+form's one, `[['Open calendar', '', true, 40, 40]]`.
+
+**Found:** no defect of this record's own controls. Three were met beside
+them:
+
+- **Four per-item fields read alike** (journey 132, on Edit Goal for
+  *Kitchen renovation*, from 320 to 1440): P5 read `input[text]` *Item*
+  shared by 3 and `input[number]` *Amount* shared by 3. It is the first of
+  *Known gaps*' *Names in the app*, now drafted for filing as
+  [F53](../ui-audit/ledger-2026-11.md#f53-a-goals-checklist-fields-and-a-split-parts-fields-are-named-alike-on-every-row).
+- **The category manager's kind toggle read *Total Expenses*** (journey 125):
+  a name holding its words, but the wrong words for a choice of kind. Fixed
+  by `caebabef`;
+  [0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)
+  records it.
+- **The household switcher keeps its header's content width in ja and tc**
+  (journey 125, measured again in the re-drive), a look, not a name: drafted
+  for filing as
+  [F48](../ui-audit/ledger-2026-11.md#f48-in-japanese-and-chinese-the-household-switcher-is-as-wide-as-its-header-text-not-its-column).
+
 ## Departures from the issue
 
 - **The names' ja order.** In ja the shown verb ends a name
@@ -662,7 +747,9 @@ the simulator has no VoiceOver.
   `transactions.splitPartAmount`) read alike from row to row. The sixth rule
   does not read a per-item field and counts them, failing none. A slotted
   `aria-label` per row, and a sixth-rule reading of such fields, would close
-  it; none of the audit's drafts holds it yet.
+  it; the audit's
+  [F53](../ui-audit/ledger-2026-11.md#f53-a-goals-checklist-fields-and-a-split-parts-fields-are-named-alike-on-every-row)
+  drafts it, from the goal form as journey 132 read it on 28 November.
 - **The review card's type toggle names no item** (`typeToggleLabel`: the type
   alone), nor do its place and country buttons while unset (*Add a place
   name*, *Set country*), on every card alike. Each name is built in

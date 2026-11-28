@@ -621,7 +621,10 @@ async function seedSavedSearches() {
 /**
  * Two feedback entries as FeedbackService.add writes them
  * (src/app/core/services/feedback.service.ts, src/app/models/feedback.model.ts).
- * The functions emulator is not started, so no mail trigger runs for them.
+ * Without the functions emulator no mail trigger runs for them. With it, as
+ * in journey 130's second half, onFeedbackCreated runs once for each, and
+ * its send fails on the secrets file's dead mail host, 127.0.0.1 port 1
+ * (docs/e2e.md, pre-flight check 2).
  */
 async function seedFeedback() {
   const entries = [
