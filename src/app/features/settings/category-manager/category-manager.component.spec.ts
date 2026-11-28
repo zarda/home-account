@@ -14,7 +14,6 @@ import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
   catalogTranslationStub,
-  catalogTranslator,
   closeEveryDialog,
   createTranslationStub,
   expectPainted,
@@ -503,7 +502,8 @@ describe('CategoryManagerComponent, through its own template', () => {
 
   describe('its Expenses / Income group', () => {
     const pinned = { en: 'Category type', ja: 'カテゴリの種類', tc: '類別類型' } as const;
-    const group = () => el().querySelector('.manager-header mat-button-toggle-group') as HTMLElement;
+    const choices = { en: ['Expense', 'Income'], ja: ['支出', '収入'], tc: ['支出', '收入'] } as const;
+    const group =() => el().querySelector('.manager-header mat-button-toggle-group') as HTMLElement;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`is a radiogroup named for the category type, in ${locale}`, () => {
@@ -515,13 +515,12 @@ describe('CategoryManagerComponent, through its own template', () => {
       });
 
       it(`offers the kinds of category as its two choices, Expense and Income in the catalog's words, in ${locale}`, () => {
-        const words = catalogTranslator(locale, { strict: true });
         Object.assign(translation, catalogTranslationStub(locale));
         setUp(mockCategoryList);
 
         expect([accessibleName(toggle('expense')), accessibleName(toggle('income'))])
-          .withContext('the words every Type group reads, not a total')
-          .toEqual([words('common.expense'), words('common.income')]);
+          .withContext('the words the transaction form\'s and the recurring rule\'s Type groups read, not a total')
+          .toEqual([...choices[locale]]);
       });
     }
 
