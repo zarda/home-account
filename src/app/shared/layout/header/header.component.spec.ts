@@ -200,6 +200,116 @@ describe('HeaderComponent', () => {
   });
 });
 
+describe('HeaderComponent, keyboard focus inside the phone header a downward scroll took off screen', () => {
+  let fixture: ComponentFixture<HeaderComponent>;
+  let component: HeaderComponent;
+  let scrollTop = 0;
+  let pageControl: HTMLButtonElement;
+
+  const host = () => fixture.nativeElement as HTMLElement;
+  const control = (selector: string) => host().querySelector(selector) as HTMLButtonElement;
+
+  /** Whether the header is on screen, read from the host class its stylesheet moves it off screen by. */
+  function shown(): boolean {
+    fixture.detectChanges();
+    return !host().classList.contains('hidden');
+  }
+
+  /** The page's scroll as the header reads it: its frame, run as the existing cases run it. */
+  function scrollTo(y: number): void {
+    scrollTop = y;
+    component.evaluateScrollFrame();
+  }
+
+  function focus(target: HTMLElement): void {
+    target.focus();
+    expect(document.activeElement).withContext('focus took').toBe(target);
+  }
+
+  /**
+   * Karma links styles.css in the body, after the component's own sheet in the head, so Tailwind's
+   * `.hidden` (display: none) beats the header's `:host { display: block }` here, and no focus could
+   * enter a header the scroll took off screen. The build links styles.css in the head, before the
+   * component's sheet, and the app's header stays laid out while it is off screen: the second browser
+   * run read it at translateY(-64px), the User menu focused at y -52. The host's own display, set
+   * inline, gives this page the app's cascade.
+   */
+  function layOutAsTheAppDoes(): void {
+    host().style.display = 'block';
+  }
+
+  beforeEach(async () => {
+    scrollTop = 0;
+    const page = document.createElement('div');
+    page.className = 'main-container';
+    Object.defineProperty(page, 'scrollTop', { get: () => scrollTop, set: (v: number) => (scrollTop = v), configurable: true });
+    pageControl = document.createElement('button');
+    pageControl.textContent = 'A control on the page';
+    page.appendChild(pageControl);
+    document.body.appendChild(page);
+
+    await TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal<User | null>({ id: 'u1', displayName: 'Tester' } as User), signOut: jasmine.createSpy('signOut') },
+        },
+        provideNoPendingDelete(),
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: (query: string) =>
+              new BehaviorSubject<BreakpointState>({ matches: query === APP_BREAKPOINTS.mobile, breakpoints: {} }).asObservable(),
+          },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HeaderComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    layOutAsTheAppDoes();
+
+    scrollTo(200);
+    expect(shown()).withContext('a phone scrolled down past 64px takes the header off screen').toBeFalse();
+  });
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.querySelectorAll('.main-container').forEach(el => el.remove());
+  });
+
+  it('comes back on screen when keyboard focus enters it', () => {
+    focus(control('.menu-button'));
+
+    expect(shown()).withContext('Toggle sidebar holds focus').toBeTrue();
+  });
+
+  it('stays on screen through a further downward scroll while focus is inside it, as it moves between its controls', () => {
+    focus(control('.palette-button'));
+    scrollTo(400);
+    expect(shown()).withContext('Command Palette holds focus, scrolled to 400').toBeTrue();
+
+    focus(control('.user-menu-button'));
+    scrollTo(600);
+    expect(shown()).withContext('User menu holds focus, scrolled to 600').toBeTrue();
+  });
+
+  it('goes off screen again on a downward scroll once focus has left it', () => {
+    focus(control('.user-menu-button'));
+    expect(shown()).withContext('User menu holds focus').toBeTrue();
+
+    focus(pageControl);
+    scrollTo(400);
+    expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+  });
+});
+
 describe('HeaderComponent, through its own template', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let component: HeaderComponent;
