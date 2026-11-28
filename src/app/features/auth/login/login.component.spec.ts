@@ -537,6 +537,9 @@ describe('LoginComponent', () => {
   });
 
   describe('its axe pass (real template)', () => {
+    /** Room for the case's four axe passes (two states in two schemes) on a loaded runner, where jasmine's five seconds ran out. */
+    const FOUR_AXE_PASSES_TIMEOUT_MS = 20000;
+
     it("passes axe's wcag2a and wcag2aa rules in both schemes", async () => {
       const host = fixture.nativeElement as HTMLElement;
       const states: readonly (readonly [state: string, drawn: string, enter: () => void, leave: () => void])[] = [
@@ -575,7 +578,7 @@ describe('LoginComponent', () => {
           fixture.detectChanges();
         }
       }
-    });
+    }, FOUR_AXE_PASSES_TIMEOUT_MS);
   });
 
   describe('colours', () => {
