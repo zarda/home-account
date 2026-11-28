@@ -14,6 +14,7 @@ import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
   catalogTranslationStub,
+  catalogTranslator,
   closeEveryDialog,
   createTranslationStub,
   expectPainted,
@@ -511,6 +512,16 @@ describe('CategoryManagerComponent, through its own template', () => {
 
         expect(group().getAttribute('role')).toBe('radiogroup');
         expect(accessibleName(group())).withContext('the group\'s name').toBe(pinned[locale]);
+      });
+
+      it(`offers the kinds of category as its two choices, Expense and Income in the catalog's words, in ${locale}`, () => {
+        const words = catalogTranslator(locale, { strict: true });
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp(mockCategoryList);
+
+        expect([accessibleName(toggle('expense')), accessibleName(toggle('income'))])
+          .withContext('the words every Type group reads, not a total')
+          .toEqual([words('common.expense'), words('common.income')]);
       });
     }
 
