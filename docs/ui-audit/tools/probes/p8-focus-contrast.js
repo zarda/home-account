@@ -4,9 +4,12 @@
  * painted, lum and ratio, unchanged), run after one real Tab as P7 is. An
  * outline drawn outside the box (an offset of 0 or more) is scored against
  * the parent's chain and, beside it, against the element's own fill; an
- * inset outline, Material's `.mat-focus-indicator::before` and an inset
- * box-shadow against the element's chain; an outer box-shadow against the
- * parent's; a form field's edge against the chain under it; and the outline
+ * inset outline and an inset box-shadow against the element's chain;
+ * Material's `.mat-focus-indicator::before` against its own chain, found on
+ * or inside the element or, for Material's native checkbox and radio inputs,
+ * beside it in the box they share (`.mdc-checkbox`, `.mdc-radio`), where
+ * Material draws their ring; an outer box-shadow against the parent's; a
+ * form field's edge against the chain under it; and the outline
  * of the nearest ancestor drawn while it holds the focus (a11y.frame-ring's
  * frame) against the frame's own chain when it is inset, as the transaction
  * row's is, and its parent's when it is not. Each indicator is a row, passing
@@ -124,7 +127,9 @@
     }
   }
   const host = el.classList.contains('mat-focus-indicator') ? el
-    : el.querySelector(':scope > .mat-focus-indicator') ?? el.querySelector('.mat-focus-indicator');
+    : el.querySelector(':scope > .mat-focus-indicator') ?? el.querySelector('.mat-focus-indicator')
+      ?? (el.matches('.mdc-checkbox__native-control, .mdc-radio__native-control')
+        ? el.parentElement?.querySelector(':scope > .mat-focus-indicator') ?? null : null);
   if (host) {
     const b = getComputedStyle(host, '::before');
     if (b.display !== 'none' && b.content !== 'none' && b.borderTopStyle !== 'none' && parseFloat(b.borderTopWidth) > 0) {

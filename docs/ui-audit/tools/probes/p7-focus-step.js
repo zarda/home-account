@@ -8,11 +8,14 @@
  * indicators read: its own outline, marked invisible when the element is
  * painted at opacity 0 (Material's native checkbox and radio inputs, which
  * the app's outline still lands on); its box-shadow; Material's
- * `.mat-focus-indicator::before`; a form field's edge; the outline of the
- * nearest ancestor drawn while it holds the focus, a11y.frame-ring's frame
- * round a transaction row, the filter pills and the upload area; and the
- * state layer Material paints for focus on a menu item, a button toggle, a
- * chip, a tab, a switch, a checkbox or a radio. A step count kept on
+ * `.mat-focus-indicator::before`, on or inside the element or, for those
+ * native checkbox and radio inputs, beside it in the box they share
+ * (`.mdc-checkbox`, `.mdc-radio`), where Material draws their ring; a form
+ * field's edge; the outline of the nearest ancestor drawn while it holds the
+ * focus, a11y.frame-ring's frame round a transaction row, the filter pills
+ * and the upload area; and the state layer Material paints for focus on a
+ * menu item, a button toggle, a chip, a tab, a switch, a checkbox or a
+ * radio. A step count kept on
  * `window` numbers the reads of one page load. The one row passes when the
  * element is focus-visible, is not covered and paints a visible outline, a
  * drawn focus indicator, a focused field's edge or a frame outline. One
@@ -106,7 +109,9 @@
   }
   if (cs.boxShadow && cs.boxShadow !== 'none') indicators.push({ kind: 'box-shadow', value: cs.boxShadow });
   const host = el.classList.contains('mat-focus-indicator') ? el
-    : el.querySelector(':scope > .mat-focus-indicator') ?? el.querySelector('.mat-focus-indicator');
+    : el.querySelector(':scope > .mat-focus-indicator') ?? el.querySelector('.mat-focus-indicator')
+      ?? (el.matches('.mdc-checkbox__native-control, .mdc-radio__native-control')
+        ? el.parentElement?.querySelector(':scope > .mat-focus-indicator') ?? null : null);
   if (host) {
     const b = getComputedStyle(host, '::before');
     const drawn = b.display !== 'none' && b.content !== 'none' && b.borderTopStyle !== 'none' && parseFloat(b.borderTopWidth) > 0;
