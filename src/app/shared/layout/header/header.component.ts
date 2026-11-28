@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, EventEmitter, HostBinding, Input, NgZone, OnDestroy, OnInit, Output, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnDestroy, OnInit, Output, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 
 import { Router, RouterLink, NavigationEnd } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -44,6 +44,9 @@ const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
+  host: {
+    '(focusin)': 'showForFocus()',
+  },
 })
 export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   @Input() isSidebarOpen = true;
@@ -52,6 +55,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private authService = inject(AuthService);
   private pendingDelete = inject(PendingDeleteService);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
   private breakpointObserver = inject(BreakpointObserver);
   private dialog = inject(MatDialog);
@@ -168,8 +172,22 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  /**
+   * Focus entering the header brings it back on screen, so a Tab, a Shift+Tab or focus handed back to
+   * one of its controls never lands where a downward scroll took the header off screen on a phone
+   * (WCAG 2.4.7 and 2.4.11).
+   */
+  showForFocus(): void {
+    this.isVisible.set(true);
+  }
+
+  /**
+   * On a phone a downward scroll past 64px takes the header off screen, and an upward one or the top
+   * of the page brings it back. While focus is inside it the scroll moves nothing, so the control that
+   * holds focus stays on screen; once focus has left, the scroll decides again.
+   */
   private computeVisibility(currentScrollY: number): boolean {
-    if (!this.isMobileViewport()) {
+    if (!this.isMobileViewport() || this.host.nativeElement.contains(document.activeElement)) {
       return true;
     }
     if (currentScrollY < 10) {
