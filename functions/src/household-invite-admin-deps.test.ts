@@ -64,7 +64,6 @@ class FakeFirestore {
   }
 
   async getAll(...refs: { path: string }[]) {
-    // The Admin SDK refuses a batched read of nothing.
     if (refs.length === 0) throw new Error('getAll needs at least one document');
     this.batches.push(refs.map(ref => ref.path));
     return refs.map(ref => this.snapshot(ref.path));
@@ -99,7 +98,7 @@ class FakeFirestore {
     };
   }
 
-  // Firestore lists a collection in document id order.
+  /** Firestore lists a collection in document id order. */
   private query(path: string, filter?: { field: string; value: unknown }, limit?: number) {
     const prefix = `${path}/`;
     const docs = [...this.docs.keys()]
@@ -153,7 +152,6 @@ void test("the inviter's lookup count merges into the quota document it shares",
     firestore.sets.map(({ path, options }) => ({ path, options })),
     [{ path: 'inviteQuotas/owner-uid', options: { merge: true } }]
   );
-  // The recipient half of the same document survives the inviter's write.
   assert.equal(firestore.docs.get('inviteQuotas/owner-uid')?.['inbound'], 2);
 });
 
@@ -178,7 +176,6 @@ void test("a mail charge merges the recipient's counter and replaces the day's b
       { path: 'mailBudget/daily', options: undefined },
     ]
   );
-  // The inviter half of the same document survives the recipient's write.
   assert.equal(firestore.docs.get('inviteQuotas/sam-uid')?.['count'], 4);
 });
 
@@ -217,8 +214,6 @@ void test("the member step reads the invitee's member document here, and only it
 
 void test('an index entry is read with its member doc and household, not the profile', async () => {
   const { firestore, deps } = setup();
-  // A householdId on the profile is never read; entries come from the index,
-  // its member doc and its household.
   firestore.docs.set('users/sam-uid', { householdId: 'live' });
   const entries: Record<string, Data> = {
     live: { since: CREATED, role: 'member', name: 'Live' },
@@ -258,7 +253,6 @@ void test('an index entry is read with its member doc and household, not the pro
     ]
   );
   assert.ok(!firestore.reads.includes('users/sam-uid'), 'the profile was read');
-  // Every member doc and household in one batched read.
   assert.equal(firestore.batches.length, 1);
   assert.deepEqual(
     [...firestore.batches[0]].sort(),
@@ -268,8 +262,6 @@ void test('an index entry is read with its member doc and household, not the pro
   );
 });
 
-// The account writes its own index, so its length is the account's to choose;
-// one invite reads a bounded number of documents whatever it holds.
 void test('an index longer than the read bound is listed no further, in one batched read', async () => {
   const { firestore, deps } = setup();
   const total = MEMBERSHIP_READ_BOUND + 5;

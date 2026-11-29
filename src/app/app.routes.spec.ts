@@ -15,13 +15,12 @@ import { routedHouseholdId } from './features/household/household-route';
 })
 class StubPage {}
 
-/**
- * Where a page sits in the route table decides who can open it. A page
- * that is a child of the guarded layout route is signed-in only without a
- * guard of its own, and one declared anywhere else is open to anybody who
- * types its URL. Nothing on the page itself would show the difference.
- */
 describe('the route table', () => {
+  /**
+   * The empty-path route carrying authGuard. A page that is its child is
+   * signed-in only with no guard of its own, and one declared anywhere else is
+   * open to anybody who types its URL, with nothing on the page to show which.
+   */
   const layout = (): Route | undefined =>
     routes.find(route => route.path === '' && route.canActivate?.includes(authGuard));
 
@@ -67,13 +66,6 @@ describe('the route table', () => {
       expect(page && reflectComponentType(page)?.selector).toBe('app-household');
     });
 
-    /**
-     * /household/{hid} names the household the page shows. It is a child of
-     * /household with no component of its own, not a second route to the
-     * page: the router rebuilds a page whenever a navigation moves it to
-     * another route entry, so a switch between two entries would close every
-     * household listener, open them again, and take focus to the document.
-     */
     describe('/household/:hid', () => {
       const child = (): Route | undefined => household()?.children?.find(route => route.path === ':hid');
 

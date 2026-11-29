@@ -27,11 +27,6 @@
         <ul class="palette-list">
           @for (command of navResults(); track command.labelKey) {
             <li>
-              <!--
-                A button, not a link: the aria-current invariant in
-                app.smoke.spec counts `a.nav-item` elements, and Enter
-                activates a button without a keydown handler of our own.
-              -->
               <button
                 type="button"
                 class="palette-item"
@@ -80,19 +75,16 @@
   </mat-dialog-content>
 </div>
 
-<!--
-  Reference, not commands: nothing here is a .palette-item or focusable, so
-  Enter and the arrows never reach it. Both modifiers are shown because
-  nothing in the app detects the platform.
--->
 <ng-template #shortcuts>
   <section class="palette-section palette-shortcuts">
     <h3 class="palette-section-title">{{ 'palette.sectionShortcuts' | translate }}</h3>
     <dl class="shortcut-list">
-      <div class="shortcut-row">
-        <dt class="shortcut-keys"><kbd>n</kbd></dt>
-        <dd class="shortcut-label">{{ 'shortcuts.addTransaction' | translate }}</dd>
-      </div>
+      @if (characterShortcuts()) {
+        <div class="shortcut-row">
+          <dt class="shortcut-keys"><kbd>n</kbd></dt>
+          <dd class="shortcut-label">{{ 'shortcuts.addTransaction' | translate }}</dd>
+        </div>
+      }
       <div class="shortcut-row">
         <dt class="shortcut-keys">
           <span class="shortcut-chord"><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
@@ -101,10 +93,23 @@
         </dt>
         <dd class="shortcut-label">{{ 'shortcuts.openPalette' | translate }}</dd>
       </div>
+      @if (characterShortcuts()) {
+        <div class="shortcut-row">
+          <dt class="shortcut-keys"><kbd>?</kbd></dt>
+          <dd class="shortcut-label">{{ 'shortcuts.showShortcuts' | translate }}</dd>
+        </div>
+      }
       <div class="shortcut-row">
-        <dt class="shortcut-keys"><kbd>?</kbd></dt>
-        <dd class="shortcut-label">{{ 'shortcuts.showShortcuts' | translate }}</dd>
+        <dt class="shortcut-keys">
+          <span class="shortcut-chord"><kbd>Ctrl</kbd>+<kbd>Z</kbd></span>
+          <span class="shortcut-or">/</span>
+          <span class="shortcut-chord"><kbd>⌘</kbd><kbd>Z</kbd></span>
+        </dt>
+        <dd class="shortcut-label">{{ 'shortcuts.undoDelete' | translate }}</dd>
       </div>
     </dl>
+    @if (!characterShortcuts()) {
+      <p class="shortcut-note">{{ 'shortcuts.characterKeysOff' | translate }}</p>
+    }
   </section>
 </ng-template>

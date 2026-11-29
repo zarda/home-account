@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -36,26 +33,6 @@ import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createCategory } from './testing/test-data';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the goal- and budget-aware smart search against
- * the emulators.
- *
- * `replayAggregate()` never calls the model, so the whole aggregate path —
- * the ranged fetch, the scope narrowing, the arithmetic — is testable for
- * real. The unit spec feeds it a stubbed array; here the rows come back from
- * Firestore, which is what proves the goal scope survives a round trip
- * through stored documents rather than only through a fixture.
- *
- * The catalog half proves the other seam: the goal and budget lists reach the
- * model's context even when no page has warmed either signal, which is the
- * normal case for a search opened from the dashboard. The category catalog
- * does the same from a cold category signal, for the roll-up as well as for
- * the model's list.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('NlSearchService goal and budget scope, ties and the cold category catalog (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -85,10 +62,12 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     ...(goalId ? { goalId, goalAmount: amount } : {})
   });
 
-  // A row in a category and on a day of its own, in the same stored shape as
-  // `row`. Two cases write through it: the tie case in September, and the
-  // cold category catalog's roll-up in October. Neither month is the August
-  // window the goal and budget cases pin, so those never see these rows.
+  /**
+   * A row in a category and on a day of its own, in `row`'s stored shape, for
+   * the September tie case and the October cold-catalog roll-up. Neither month
+   * is the August window the goal and budget cases pin, so those never see
+   * these rows.
+   */
   const tieRow = (id: string, categoryId: string, amount: number, date: Date) => ({
     ...row(id, amount),
     categoryId,
@@ -127,7 +106,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Seeded with the raw SDK: beforeAll runs before the per-test TestBed.
     await Promise.all([
       ...SEEDED.map(({ id, ...data }) =>
         setDoc(doc(firestore, `users/${uid}/transactions/${id}`), { ...data, userId: uid })
@@ -185,8 +163,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // The model is the one thing that cannot run here; everything it
-        // would decide is fed in directly.
         { provide: CloudLLMProviderService, useValue: { interpretSearchQuery } },
         { provide: AIStrategyService, useValue: { canUseCloud: () => true } },
         { provide: PwaService, useValue: { isOnline: () => true } },
@@ -202,8 +178,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
         { provide: SearchHistoryService, useValue: { recordRecent: () => Promise.resolve() } },
         {
           provide: SearchAnswerHistoryService,
-          // A filter reading is recorded too; without recordFilter a search
-          // that interprets to a filter threw into the keyword fallback.
           useValue: { recordAnswer: () => Promise.resolve(), recordFilter: () => Promise.resolve() }
         },
         { provide: AnalyticsService, useValue: { trackAiAssistUsed: () => undefined } },
@@ -225,14 +199,11 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
       3
     );
 
-    // 100 + 40; the other goal's 999 and the unlinked 555 stay out.
     expect(answer.value).toBe(140);
     expect(answer.transactionCount).toBe(2);
   }, 30000);
 
   it('counts every row in the window when no goal narrows it', async () => {
-    // The control: without the goal scope the same window is much larger, so
-    // the assertion above cannot be passing by an empty fetch.
     const answer = await service.replayAggregate(
       'sum',
       { startDate: new Date(2026, 7, 1), endDate: new Date(2026, 7, 31, 23, 59, 59, 999) },
@@ -243,12 +214,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     expect(answer.value).toBe(1694);
   }, 30000);
 
-  // The figures a replay produces are written back to the account's stored
-  // answer, so they have to enumerate rather than take a live listener's
-  // first emission (docs/one-shot-reads.md). The emulator has no persistent
-  // cache, so what this proves is the door — that the rows arrive without a
-  // listener being opened at all; the cached-first emission itself is pinned
-  // in nl-search.service.spec.ts.
   it('reads the rows without opening a listener', async () => {
     const listener = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollection')
       .and.callThrough();
@@ -263,9 +228,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     expect(listener).not.toHaveBeenCalled();
   }, 30000);
 
-  // Rows come back date-descending, so the later 'tie-b-kid' row reaches the
-  // fold before 'tie-a' and its parent 'tie-b' is inserted first: with a sort
-  // on the total alone the limit keeps 'tie-b', the higher id, on arrival.
   it('ranks a tie among parents at the limit by category id', async () => {
     const rows = [
       tieRow('nl-smoke-tie-top', 'tie-top', 80, new Date(2026, 8, 10, 12)),
@@ -290,10 +252,12 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
         2
       );
 
-      expect(answer.groups).toEqual([
-        { categoryId: 'tie-top', total: 80 },
-        { categoryId: 'tie-a', total: 40 }
-      ]);
+      expect(answer.groups)
+        .withContext('rows arrive date-descending, so tie-b enters the fold first through its later child; a sort on the total alone would keep tie-b, the higher id')
+        .toEqual([
+          { categoryId: 'tie-top', total: 80 },
+          { categoryId: 'tie-a', total: 40 }
+        ]);
     } finally {
       await Promise.all(rows.map(t =>
         deleteDoc(doc(firestore, `users/${uid}/transactions/${t.id}`)).catch(() => undefined)
@@ -302,8 +266,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
   }, 30000);
 
   it('sends the active goal and budget catalogs to the model from cold signals', async () => {
-    // Nothing subscribed to GoalService or BudgetService in this TestBed, so
-    // both signals are empty and the one-shot reads are the only source.
     interpretSearchQuery.and.resolveTo({ kind: 'filter', filters: {} });
 
     await service.search('how much toward the japan trip');
@@ -313,7 +275,6 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     expect(context.goals).toContain(
       jasmine.objectContaining({ id: 'nl-smoke-goal-a', name: 'Japan trip' })
     );
-    // Deactivated goals are not offered as scope targets.
     expect(context.goals.some((g: { id: string }) => g.id === 'nl-smoke-goal-retired')).toBeFalse();
     expect(context.budgets).toContain(jasmine.objectContaining({
       id: 'nl-smoke-budget',
@@ -323,17 +284,10 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
     }));
   }, 30000);
 
-  // The category half of the same seam. Nothing in this TestBed subscribed to
-  // CategoryService, so its signal is empty and holds no built-in either: the
-  // rollup and the model's catalog come from one stored read merged over the
-  // built-ins. October holds these rows alone (every other case pins August or
-  // September), and the rows and the custom category are deleted in a `finally`.
   describe('from a cold category catalog', () => {
     const CHILD_ID = 'nl-smoke-cold-mine';
     const childPath = () => `users/${uid}/categories/${CHILD_ID}`;
 
-    // The shape categoryCreateValid accepts: every required field and the
-    // owner stamp, plus the parent the rollup follows.
     const customChild = () => ({
       userId: uid,
       name: 'Mine',
@@ -369,13 +323,10 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
           5
         );
 
-        // Four groups without the catalog: 'bills', 'bills_electricity', the
-        // custom id and 'transport'.
         expect(answer.groups).toEqual([
           { categoryId: 'bills', total: 70 },
           { categoryId: 'transport', total: 5 }
         ]);
-        // The read is one-shot: no listener opened to warm the signal.
         expect(listener).not.toHaveBeenCalled();
       } finally {
         await Promise.all([

@@ -1,39 +1,7 @@
-// Send the app's REAL prompts, with a real image for the receipt ones, to a
-// REAL model, read the answer the way the app does, and for the receipt
-// fixtures compare the result to a committed baseline.
-//
-// Why this exists: every other test in this repo feeds the extraction path a
-// canned response. Nothing proves the shipped prompt actually gets a usable
-// answer out of a live model, and nothing would notice if a model update
-// changed that. This is the only check that would.
-//
-// It is deliberately manual, never in CI: it spends real API quota and its
-// answers are not perfectly deterministic. Run it when a prompt changes, when
-// a default model changes, or when extraction looks wrong in the wild.
-//
-// Read-only with respect to your data: no app, no Firestore, no writes. The
-// only side effect is a handful of model requests.
-//
-// Usage (`--help` prints every flag):
-//   node probe.mjs                            Gemini on the receipt fixtures, against baseline.json
-//   node probe.mjs --provider openai|claude   the same fixtures through that vendor's SDK
-//   node probe.mjs --prompts small            the five smallest-budget prompts instead
-//   node probe.mjs --model <id>               probe a different model
-//   node probe.mjs --update                   rewrite baseline.json from this Gemini run
-//   node probe.mjs --sampling force           send OpenAI or Claude the declared temperature, flagged or not
-//   node probe.mjs --raw                      also print each full answer
-//   node probe.mjs --dry-run                  print every request envelope; read no key, send nothing
-//   node probe.mjs --self-test                check the probe itself, offline
-//
-// The arguments are parsed before anything else runs. Nothing reads a key,
-// renders a fixture or opens a connection until they have been, and an unknown
-// flag exits 2 with the usage.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-// The key variables, the two no option overrides, and the child environment
-// without them, shared with render.mjs.
 import {
   KEY_VARIABLES, UNOVERRIDABLE_VARIABLES, isKeyVariable, isHiddenVariable, childEnv,
 } from './key-variables.mjs';
@@ -42,10 +10,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
 const BASELINE = path.join(HERE, 'baseline.json');
 const BUILD = path.join(HERE, '.build');
-
-// ---------------------------------------------------------------------------
-// Arguments
-// ---------------------------------------------------------------------------
 
 const PROVIDERS = ['gemini', 'openai', 'claude'];
 const PROMPT_SETS = ['receipt', 'small'];
@@ -143,12 +107,6 @@ function parseArgs(argv) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Printing. Every line goes through the one redactor: the keys this run holds,
-// an auth header whatever its value, a ?key= parameter (no sender puts one in a
-// URL, so the mask is a second line), and anything shaped like a key.
-// ---------------------------------------------------------------------------
-
 const SECRETS = new Set();
 const KEY_SHAPE = /AIza[0-9A-Za-z_-]{20,}|\bsk-(?:ant-)?[A-Za-z0-9_-]{8,}/;
 const KEY_SHAPE_ALL = new RegExp(KEY_SHAPE.source, 'g');
@@ -193,10 +151,6 @@ if (ARGS.opts.help) {
   say(USAGE);
   process.exit(0);
 }
-
-// ---------------------------------------------------------------------------
-// What the probe sends, and what a correct answer looks like.
-// ---------------------------------------------------------------------------
 
 /**
  * What each receipt fixture is for, and what a correct answer looks like.
@@ -347,8 +301,10 @@ const HOSTS = {
   openai: 'api.openai.com',
   claude: 'api.anthropic.com',
 };
-// Given to each client rather than left to the SDK, which would read
-// OPENAI_BASE_URL / ANTHROPIC_BASE_URL from the environment.
+/**
+ * Given to each client rather than left to the SDK, which would read
+ * OPENAI_BASE_URL / ANTHROPIC_BASE_URL from the environment.
+ */
 const BASE_URLS = {
   gemini: `https://${HOSTS.gemini}/v1beta`,
   openai: `https://${HOSTS.openai}/v1`,
@@ -366,10 +322,6 @@ const PLACEHOLDER_KEYS = {
   openai: ['sk', 'probe', 'placeholder', 'not', 'a', 'key'].join('-'),
   claude: ['sk', 'ant', 'probe', 'placeholder', 'not', 'a', 'key'].join('-'),
 };
-
-// ---------------------------------------------------------------------------
-// Keys
-// ---------------------------------------------------------------------------
 
 let liveKeyReads = 0;
 
@@ -427,8 +379,6 @@ function readLiveKey(provider) {
  */
 function installKeyTripwire() {
   const reads = [];
-  // The unoverridable variables are hidden the same way, but a lookup of one is
-  // not a key read: the Anthropic constructor looks its one up on every call.
   const noteKeyRead = name => {
     if (isKeyVariable(name)) reads.push(name);
   };
@@ -451,10 +401,6 @@ function installKeyTripwire() {
   });
   return reads;
 }
-
-// ---------------------------------------------------------------------------
-// The app's own code
-// ---------------------------------------------------------------------------
 
 /**
  * Bundle the app's real prompt registry, validators and model catalog.
@@ -498,10 +444,6 @@ function defaultModel(api, provider, prompts) {
   return prompts === 'receipt' ? api.DEFAULT_VISION_MODEL : api.DEFAULT_TEXT_MODEL;
 }
 
-// ---------------------------------------------------------------------------
-// Rendering and envelopes
-// ---------------------------------------------------------------------------
-
 function renderedText(rendered) {
   return [rendered.system, rendered.user].filter(Boolean).join('\n\n');
 }
@@ -541,7 +483,6 @@ function buildEnvelope(provider, { model, rendered, images = [], effort, api, re
   const temperature = sampling === 'force' || api.acceptsSampling(model) ? { temperature: rendered.temperature } : {};
 
   if (provider === 'openai') {
-    // OpenAI's Responses API has no system field, so the transport folds it in.
     const text = rendered.system ? `${rendered.system}\n\n${rendered.user}` : rendered.user;
     return {
       model,
@@ -580,7 +521,6 @@ function buildEnvelope(provider, { model, rendered, images = [], effort, api, re
   }
 
   if (receipt) {
-    // The probe's original Gemini request, unchanged, so baseline.json stays comparable.
     return {
       contents: [{
         parts: [
@@ -597,8 +537,6 @@ function buildEnvelope(provider, { model, rendered, images = [], effort, api, re
     };
   }
 
-  // GeminiService's text request: the JSON preamble only for a JSON answer,
-  // and double room for a Gemma prose answer.
   const preamble = rendered.expects === 'json' ? `${api.JSON_ONLY_PREAMBLE}\n\n` : '';
   const system = rendered.system ? `${rendered.system}\n\n` : '';
   const draftsVerbosely = model.includes('gemma') && rendered.expects !== 'json';
@@ -628,11 +566,6 @@ function samplingOf(provider, body) {
   return provider === 'gemini' ? body.generationConfig?.temperature : body.temperature;
 }
 
-// ---------------------------------------------------------------------------
-// Senders. Every one takes its transport as an argument: a live run passes the
-// platform fetch, an offline one a recorder, and no sender reaches for a global.
-// ---------------------------------------------------------------------------
-
 class HttpError extends Error {
   constructor(status, body) {
     super(`HTTP ${status}`);
@@ -654,8 +587,6 @@ async function makeSender(provider, { key, transport }) {
   }
   holdSecret(key);
 
-  // Every option an SDK would otherwise take from the environment is given. What
-  // has no option is in UNOVERRIDABLE_VARIABLES.
   if (provider === 'openai') {
     const { default: OpenAI } = await import('openai');
     const client = new OpenAI({
@@ -676,7 +607,6 @@ async function makeSender(provider, { key, transport }) {
       authToken: null,
       webhookKey: null,
       baseURL: BASE_URLS.claude,
-      // ANTHROPIC_LOG would otherwise set it, and the SDK logs straight to the console, past the redactor.
       logLevel: 'off',
       fetch: transport,
       maxRetries: 0,
@@ -685,7 +615,6 @@ async function makeSender(provider, { key, transport }) {
   }
 
   return async (model, body) => {
-    // The key goes in a header, as the app's own SDK sends it: a URL is kept by proxies and logs.
     const res = await transport(`${BASE_URLS.gemini}/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -695,10 +624,6 @@ async function makeSender(provider, { key, transport }) {
     return readGemini(await res.json());
   };
 }
-
-// What one call came back with: the served model, why it stopped, the output
-// items or content blocks in order, the reasoning or thinking tokens, and the
-// text the app would read.
 
 function readOpenAI(response) {
   const reason = response.incomplete_details?.reason;
@@ -715,7 +640,6 @@ function readOpenAI(response) {
 }
 
 function readClaude(message) {
-  // The app reads the first text block, past any thinking block.
   const textBlock = (message.content ?? []).find(block => block.type === 'text');
   return {
     model: message.model,
@@ -755,10 +679,6 @@ function reportCallError(label, error) {
     say(`${label}: ${error?.message ?? error}\n`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// The recorder: the transport of every offline run.
-// ---------------------------------------------------------------------------
 
 /**
  * A fetch that records each request, answers with a canned JSON body and the
@@ -880,10 +800,6 @@ function printRequest(label, request) {
   say(`    body: ${JSON.stringify(request.body, elideImages, 2).replaceAll('\n', '\n    ')}`);
 }
 
-// ---------------------------------------------------------------------------
-// Answers
-// ---------------------------------------------------------------------------
-
 function extractJson(text) {
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fence ? fence[1] : text;
@@ -945,13 +861,8 @@ function baselineUpdate(model, recorded, runs) {
     .filter(([, records]) => !records.length || records.some(record => 'httpError' in record || 'error' in record))
     .map(([id]) => id);
   if (failed.length) return { failed };
-  // parseArgs refuses --update with --repeat, so each case holds exactly one run.
   return { baseline: { model, recorded, results: Object.fromEntries(Object.entries(runs).map(([id, records]) => [id, records[0]])) } };
 }
-
-// ---------------------------------------------------------------------------
-// The runs
-// ---------------------------------------------------------------------------
 
 /**
  * The receipt fixtures: drawn by render.mjs, then read as base64. render()
@@ -964,7 +875,6 @@ function baselineUpdate(model, recorded, runs) {
 async function renderedFixtures({ load = () => import('./render.mjs'), env = process.env } = {}) {
   const { render, CASE_IDS } = await load();
   say('rendering fixtures...');
-  // Chromium gets the child environment in every mode, a live run's included.
   await render({ quiet: true, env: childEnv(env) });
   return {
     ids: CASE_IDS,
@@ -986,7 +896,6 @@ async function runReceipts({ opts, api, model, send, recorder, fixtures = render
   say(`prompt: ${prompt.length} chars, asks for country: ${prompt.includes('"country"')}`);
   say(`config: ${JSON.stringify(config)}\n`);
 
-  // Every run of each case, in order: the drift block compares them all.
   const runs = Object.fromEntries(CASE_IDS.map(id => [id, []]));
   let failures = 0;
   let calls = 0;
@@ -1025,22 +934,16 @@ async function runReceipts({ opts, api, model, send, recorder, fixtures = render
       const answerParsed = isObject(parsed);
       if (!answerParsed) parsed = {};
 
-      // The app's own boundary, not a reimplementation of it.
       const country = api.readCountryCode(parsed.country);
       const currency = api.readCurrencyCode(parsed.currency);
       const total = api.readReceiptTotal(parsed.receiptTotal ?? parsed.amount);
       const conf = api.readFieldConfidence(parsed) ?? {};
       const location = api.readPrintedLocation(parsed.location, parsed.merchant);
-      // Strict: exactly "income" is income, and anything else — a synonym, another
-      // casing, no answer — is an expense. The model's own word is kept beside the
-      // reading, so a near miss the strict reader refuses is visible as such.
       const type = api.readTransactionType(parsed.type);
       const typeGrade = api.modelTypeGrade(type);
 
       const countryOk = country === expect.country;
       const currencyOk = currency === expect.currency;
-      // A receipt printing no total cannot be got "right" — what must hold is that
-      // the invented figure is flagged for the user rather than trusted.
       const totalOk = expect.total === null
         ? conf.amount !== undefined && conf.amount < VERIFY_FIELD_THRESHOLD
         : total === expect.total;
@@ -1080,8 +983,6 @@ async function runReceipts({ opts, api, model, send, recorder, fixtures = render
     return failures;
   }
 
-  // Drift against the recorded baseline. Expectations catch "wrong"; the baseline
-  // catches "different", which is what a model update looks like.
   if (fs.existsSync(BASELINE)) {
     const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
     const drift = driftLines(base.results, runs);
@@ -1165,8 +1066,6 @@ async function runOffline({ opts, api, fixtures }) {
 
 async function probe(opts) {
   if (opts.dryRun) {
-    // A dry run reads no key: it runs with the key variables unreadable, and
-    // runOffline gives its client a placeholder and the recorder.
     const keyReads = installKeyTripwire();
     const api = await loadAppApi();
     const recorder = await runOffline({ opts, api });
@@ -1178,7 +1077,6 @@ async function probe(opts) {
     return 0;
   }
 
-  // A live run cannot hide what its SDK reads unconditionally, so it stops first.
   const refusal = liveEnvironmentRefusal(opts.provider, process.env);
   if (refusal) throw new Stop(1, refusal);
   const api = await loadAppApi();
@@ -1186,10 +1084,6 @@ async function probe(opts) {
   const failures = await runLoop(opts)({ opts, api, model: runModel(api, opts), send, recorder: null });
   return failures ? 1 : 0;
 }
-
-// ---------------------------------------------------------------------------
-// The self-test: the probe's own unit, offline.
-// ---------------------------------------------------------------------------
 
 /** Everything this process writes, so the leak check covers what the SDKs print too. */
 function captureOutput() {
@@ -1241,9 +1135,6 @@ const MADE_UP_MODEL = 'claude-no-such-model';
 const CANARY = 'gw-canary';
 
 async function selfTest() {
-  // A sender handed the platform fetch would reach a vendor. For as long as the
-  // self-test runs, that fetch refuses and is counted instead, before anything
-  // else can call it.
   const platformFetch = globalThis.fetch;
   let platformFetches = 0;
   globalThis.fetch = async () => {
@@ -1251,9 +1142,7 @@ async function selfTest() {
     throw new Error('the self-test reached the platform fetch, which would have sent a request to a vendor');
   };
   const output = captureOutput();
-  // Importing render.mjs loads no browser: Chromium is imported at a launch alone.
   const { CASE_IDS: CASE_IDS_RENDERED } = await import('./render.mjs');
-  // The real environment, under the tripwire: a canary set here is what an SDK would find there.
   const underlyingEnv = process.env;
   const keyReads = installKeyTripwire();
   const results = [];
@@ -1264,12 +1153,10 @@ async function selfTest() {
 
   say('self-test: offline. No key is read, and every request goes to a recorder.\n');
 
-  // Arguments.
   const defaults = parseArgs([]).opts;
   check(defaults?.provider === 'gemini' && defaults.prompts === 'receipt' && defaults.repeat === 1 && !defaults.dryRun
     && defaults.sampling === 'auto',
   'no flag still means Gemini on the receipt fixtures, with temperature where the app sends it');
-  // Each case breaks exactly one rule, and must be refused by that rule's message.
   for (const [argv, why, because] of [
     [['--bogus'], 'an unknown flag', 'unknown argument'],
     [['receipt'], 'a bare word', 'unknown argument'],
@@ -1282,7 +1169,6 @@ async function selfTest() {
     [['--provider', 'openai', '--effort', 'low'], 'an effort other than none', 'takes only none'],
     [['--repeat', '0'], '--repeat 0', '--repeat must be'],
     [['--repeat', String(MAX_REPEAT + 1)], `--repeat ${MAX_REPEAT + 1}`, '--repeat must be'],
-    // Each of these is a number Number() reads inside 1 to MAX_REPEAT, so only the pattern refuses it.
     [['--repeat', '01'], '--repeat 01', '--repeat must be'],
     [['--repeat', '2.5'], '--repeat 2.5', '--repeat must be'],
     [['--repeat', '1e1'], '--repeat 1e1', '--repeat must be'],
@@ -1313,7 +1199,6 @@ async function selfTest() {
   check(parseArgs(['--repeat', String(MAX_REPEAT)]).opts?.repeat === MAX_REPEAT, `takes --repeat ${MAX_REPEAT}, the bound itself`);
   check(parseArgs(['--repeat', '2']).opts?.repeat === 2, 'takes --repeat 2');
 
-  // The redactor, one rule at a time.
   const looseOpenAI = ['sk', 'x'.repeat(24)].join('-');
   const looseClaude = ['sk', 'ant', 'y'.repeat(24)].join('-');
   const looseGemini = ['AIza', 'z'.repeat(35)].join('');
@@ -1327,21 +1212,18 @@ async function selfTest() {
 
   const api = await loadAppApi();
 
-  // --model is held to an id's shape, and no id the app names falls outside it.
   const namedIds = [...api.OPENAI_MODELS, ...api.CLAUDE_MODELS].map(m => m.id)
     .concat(api.DEFAULT_TEXT_MODEL, api.DEFAULT_VISION_MODEL, MADE_UP_MODEL);
   const refusedIds = namedIds.filter(id => parseArgs(['--model', id]).opts?.model !== id);
   check(namedIds.length > 2 && refusedIds.length === 0,
     `takes as --model every id the app's catalogs and defaults name${refusedIds.length ? ` (not ${refusedIds.join(', ')})` : ''}`);
 
-  // Renders and their guards.
   for (const [id, spec] of Object.entries(SMALL_PROMPTS)) {
     const rendered = api.renderPrompt(id, spec.input);
     check(rendered.maxOutputTokens === spec.budget, `${id}: renders with its ${spec.budget}-token budget (${rendered.maxOutputTokens})`);
     check(renderLooksRight(renderedText(rendered), spec.marker), `${id}: the render guard finds its marker`);
     check(spec.parses(spec.sample) && !spec.parses(''), `${id}: the parse check takes a well-formed answer and refuses an empty one`);
   }
-  // The list is the registry's smallest five: every prompt is ranked by the budget it renders.
   const ranked = [];
   const unranked = [];
   for (const id of api.PROMPT_IDS) {
@@ -1364,13 +1246,11 @@ async function selfTest() {
   const receipt = api.renderPrompt('receiptParse');
   check(renderLooksRight(renderedText(receipt), RECEIPT_GUARD.marker, RECEIPT_GUARD.minChars), 'receiptParse: the render guard finds "country" in 500+ characters');
   check(!renderLooksRight(String(receipt), RECEIPT_GUARD.marker, RECEIPT_GUARD.minChars), 'the render guard refuses a RenderedPrompt joined as a string');
-  // Long enough and carrying its marker, so only the [object Object] clause can refuse it.
   const objectField = `${renderedText(receipt)}\nmerchant: [object Object]`;
   check(objectField.length >= RECEIPT_GUARD.minChars && objectField.includes(RECEIPT_GUARD.marker)
     && !renderLooksRight(objectField, RECEIPT_GUARD.marker, RECEIPT_GUARD.minChars),
   'the render guard refuses a field rendered as [object Object] in an otherwise sound prompt');
 
-  // Envelopes: temperature only where the app sends one, reasoning only on --effort.
   const sample = api.renderPrompt('categorySuggestion', SMALL_PROMPTS.categorySuggestion.input);
   const flagged = list => list.find(m => m.acceptsSampling)?.id;
   const unflagged = list => list.find(m => !m.acceptsSampling)?.id;
@@ -1406,8 +1286,6 @@ async function selfTest() {
     `${tag}: ${c.effort ? `reasoning.effort ${c.effort}` : 'no reasoning or thinking key'}`);
   }
 
-  // --sampling force: an unflagged OpenAI or Claude id is sent the declared
-  // temperature with it, and none without it.
   for (const [provider, list] of [['openai', api.OPENAI_MODELS], ['claude', api.CLAUDE_MODELS]]) {
     const model = unflagged(list);
     if (!model) {
@@ -1420,13 +1298,6 @@ async function selfTest() {
       `${provider} ${model}: --sampling force sends temperature ${sample.temperature}, and without it none is sent`);
   }
 
-  // The run loops. The envelope cases above stay green when a loop stops passing an
-  // option on to buildEnvelope, and a keyed `--sampling force` run would then send no
-  // temperature and read as an id that accepts none. So these drive runSmall and
-  // runReceipts through runOffline, the wiring a --dry-run runs: options parsed from
-  // argv, a sender over the recorder, and fixture ids with a stand-in image in place
-  // of the browser render. What the loop prints is kept apart, so its envelopes do
-  // not bury the checks.
   const stubFixtures = async () => ({ ids: Object.keys(CASES), png: () => 'cG5n' });
   const loopLines = [];
   const driveLoop = async argv => {
@@ -1456,7 +1327,6 @@ async function selfTest() {
     { provider: 'openai', prompts: 'receipt', sampling: 'auto' },
   ];
   for (const c of loopCases) {
-    // An id the catalog flags takes a temperature without the lever, so only an unflagged one tells them apart.
     const model = unflagged(c.provider === 'openai' ? api.OPENAI_MODELS : api.CLAUDE_MODELS);
     if (!model) {
       say(`     (every ${c.provider} id is flagged in the catalog, so its --prompts ${c.prompts} --sampling ${c.sampling} loop case is skipped)`);
@@ -1481,15 +1351,12 @@ async function selfTest() {
     `${tag}: the loop's envelopes ${c.effort ? `carry reasoning.effort ${c.effort}` : 'carry no reasoning or thinking key'}`);
     check(lines.some(line => line.includes('sampling: force')) === (c.sampling === 'force'),
       `${tag}: the run header ${c.sampling === 'force' ? 'says' : 'does not say'} sampling is forced`);
-    // What the run prints about its temperature is built apart from the envelopes it sends, so it is read too.
     const small = c.prompts === 'small';
     const shown = lines.filter(line => (small ? /^[A-Za-z]+: budget \d+, temperature / : /^config: /).test(line));
     const printsTemperature = line => (small ? !line.endsWith('temperature not sent') : line.includes('"temperature"'));
     check(shown.length === (small ? smallIds.length : 1) && shown.every(line => printsTemperature(line) === (c.sampling === 'force')),
       `${tag}: what the run prints about temperature (${small ? 'per-prompt lines' : 'config line'}) ${c.sampling === 'force' ? 'says one is sent' : 'says none is sent'}, as the wire does`);
   }
-  // Chromium draws the receipt fixtures in every mode, a live one included, where no tripwire hides
-  // the key variables. So the environment it is handed is built from the one given, not the listing.
   const withKeys = {
     ...Object.fromEntries([...KEY_VARIABLES, ...Object.keys(UNOVERRIDABLE_VARIABLES)].map(name => [name, `${CANARY}-${name}`])),
     PATH: '/usr/bin',
@@ -1499,8 +1366,6 @@ async function selfTest() {
   const sortedEntries = env => Object.entries(env ?? {}).sort(([a], [b]) => a.localeCompare(b));
   check(sameList(sortedEntries(childEnv(withKeys)), keep),
     'a child process environment keeps everything but the key variables and the ones an SDK reads unconditionally');
-  // The real render, as far as Chromium's launch: the launcher stands in for Playwright's, records
-  // what it is handed and throws, so no browser starts and nothing is drawn.
   const { render: realRender, renderStandalone } = await import('./render.mjs');
   const launchStopped = new Error('the self-test stops the render at its launch');
   let launchedWith = null;
@@ -1528,14 +1393,12 @@ async function selfTest() {
   check(await launchesWithChildEnv(() => renderStandalone({ env: withKeys, launcher })),
     'render.mjs run on its own launches Chromium with that environment too');
 
-  // Gemini always gets a temperature, so the lever changes nothing there and the header must not claim it did.
   for (const prompts of ['small', 'receipt']) {
     const tag = `gemini --prompts ${prompts} --sampling force`;
     const { requests, lines } = await driveLoop(['--provider', 'gemini', '--prompts', prompts, '--sampling', 'force']);
     check(requests.length > 0 && requests.every(request => wireView('gemini', request).sampling),
       `${tag}: every envelope carries a temperature, as it does without the flag`);
     check(!lines.some(line => line.includes('sampling: force')), `${tag}: the run header does not claim sampling was forced`);
-    // The key goes in x-goog-api-key, as the app's SDK sends it, never in the URL, where a proxy or a log would keep it.
     check(requests.length > 0 && requests.every(request => {
       const url = new URL(request.url);
       return url.search === '' && !url.searchParams.has('key') && !request.url.includes(PLACEHOLDER_KEYS.gemini)
@@ -1547,8 +1410,6 @@ async function selfTest() {
     `${tag}: each printed request shows x-goog-api-key: <KEY> and a URL with no ?`);
   }
 
-  // --repeat: parseArgs takes the number, and only the loop turns it into requests. A loop that
-  // stopped reading it would send each prompt once and still print a header saying otherwise.
   {
     const { requests, lines } = await driveLoop(['--provider', 'gemini', '--prompts', 'small', '--repeat', '2']);
     check(requests.length === 2 * smallIds.length,
@@ -1557,7 +1418,6 @@ async function selfTest() {
       'gemini --prompts small --repeat 2: every prompt prints its second request as #2');
   }
 
-  // The readers, on the two shapes a starved answer takes.
   const cut = readOpenAI({
     model: 'm', status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
     output: [{ type: 'reasoning' }], usage: { output_tokens: 50, output_tokens_details: { reasoning_tokens: 50 } },
@@ -1571,9 +1431,6 @@ async function selfTest() {
   check(starved.stop === 'max_tokens' && starved.text === '' && sameList(starved.items, ['thinking']) && starved.reasoningTokens === 50,
     'a Claude answer that only thought records max_tokens, [thinking] and no text');
 
-  // The refund fixtures are sent like every other receipt, and judged on the
-  // direction too: the app's strict reader takes exactly "income" as income and
-  // every other word as an expense, so a near miss reads as the wrong side.
   check(sameList(Object.keys(CASES), CASE_IDS_RENDERED),
     'every fixture render.mjs draws has a case, the two refund slips included, and the probe sends each one');
   check(['refund', 'refund-tender'].every(id => CASES[id].type === 'income' && CASES[id].total === 14.03)
@@ -1585,22 +1442,18 @@ async function selfTest() {
   check(api.modelTypeGrade('income') !== undefined && api.modelTypeGrade('income') < VERIFY_FIELD_THRESHOLD && api.modelTypeGrade('expense') === undefined,
     'an income reading carries a grade under the review bar and an expense carries none');
 
-  // A repeated receipt case: the run that drifted is reported though the last one did not.
   const drift = driftLines(
     { jp: { country: 'JP', currency: 'JPY', total: 538 } },
     { jp: [{ country: 'KR', currency: 'JPY', total: 538 }, { country: 'JP', currency: 'JPY', total: 538 }] },
   );
   check(sameList(drift, ['  jp#1.country: baseline "JP" -> now "KR"']),
     'the drift block compares every run of a repeated receipt case, each under its own label');
-  // A baseline recorded before the type was read reads as a drift on every case, so a run against the
-  // old baseline says so once per case rather than passing a reading the baseline never held.
   const typeDrift = driftLines(
     { refund: { country: '', currency: 'USD', total: 14.03 } },
     { refund: [{ country: '', currency: 'USD', total: 14.03, type: 'income' }] },
   );
   check(sameList(typeDrift, ['  refund.type: baseline undefined -> now "income"']),
     'the drift block reports a type the baseline never recorded');
-  // And the run that drifted is the last one: a compare of the first run alone reads this as no drift.
   const lastDrift = driftLines(
     { jp: { country: 'JP', currency: 'JPY', total: 538 } },
     { jp: [{ country: 'JP', currency: 'JPY', total: 538 }, { country: 'KR', currency: 'JPY', total: 538 }] },
@@ -1608,8 +1461,6 @@ async function selfTest() {
   check(sameList(lastDrift, ['  jp#2.country: baseline "JP" -> now "KR"']),
     'the drift block reports a drift on the last run of a repeated receipt case, as #2');
 
-  // --update records answers. A failed call has none, and a baseline holding one would
-  // report drift against nothing on every later run.
   const answered = { jp: [{ country: 'JP', currency: 'JPY', total: 538 }], kr: [{ country: 'KR', currency: 'KRW', total: 10400 }] };
   const update = baselineUpdate('gemini-probe', '2026-10-14', answered);
   check(!update.failed && sameList(update.baseline, {
@@ -1619,9 +1470,7 @@ async function selfTest() {
   check(withFailures.baseline === undefined && sameList(withFailures.failed, ['none', 'long']),
     '--update writes no baseline when a call failed, and names the cases whose call failed');
 
-  // One small prompt through each sender, onto a recorder.
   const answer = SMALL_PROMPTS.categorySuggestion.sample;
-  // The forced cases show each SDK carries a temperature the catalog never flagged onto the wire.
   const sendCases = [
     { provider: 'openai', model: api.DEFAULT_OPENAI_MODEL },
     { provider: 'claude', model: flagged(api.CLAUDE_MODELS) ?? api.DEFAULT_CLAUDE_MODEL },
@@ -1673,18 +1522,6 @@ async function selfTest() {
     }
   }
 
-  // Every variable either SDK package reads, set to a canary on the real environment, but the four
-  // system ones the Anthropic credential chain finds its config folder with (HOME, XDG_CONFIG_HOME,
-  // APPDATA, USERPROFILE): the base URL each would otherwise take, at a host the recorder refuses;
-  // the keys, which the tripwire also hides; OpenAI's organization and project, which it sends as
-  // headers; Anthropic's webhook key, which never reaches the wire; both SDKs' logging; the header
-  // the Anthropic client adds to every request; the credential chain's, which an API key keeps the
-  // client from reaching; and those of the clients the probe never builds (Azure's, the
-  // environments worker's). OPENAI_LOG is a later SDK's and 4.104.0 does not read it. With all of
-  // them set, a request still goes to the vendor's public host, carries nothing from the
-  // environment, the SDK prints nothing of its own, and it looks up none of them but the two no
-  // option overrides: a lookup is what a dropped option shows, even where its value would never
-  // reach the wire.
   const canaries = {
     ...Object.fromEntries([
       'OPENAI_API_KEY', 'OPENAI_ORG_ID', 'OPENAI_PROJECT_ID',
@@ -1711,7 +1548,6 @@ async function selfTest() {
       const model = provider === 'claude' ? api.DEFAULT_CLAUDE_MODEL : api.DEFAULT_OPENAI_MODEL;
       const recorder = makeRecorder(HOSTS[provider], cannedAnswer(provider, answer));
       const printedBefore = output.text().length;
-      // Every lookup of a canary the client has an option for, from its construction to its answer.
       const lookedUp = new Set();
       const noteLookup = name => {
         if (optioned.includes(name)) lookedUp.add(name);
@@ -1757,8 +1593,6 @@ async function selfTest() {
     }
   }
 
-  // A printed request shows the headers the probe knows, hands an auth header to the redactor, and
-  // hides every other header's value, whatever put it there.
   const printedBefore = output.text().length;
   printRequest('a request carrying a header the probe does not know', {
     method: 'POST',
@@ -1778,7 +1612,6 @@ async function selfTest() {
     '    x-gateway-token: <hidden>', '    cookie: <hidden>'].every(line => printedHeaders.includes(line)) && !printedHeaders.includes(CANARY),
   'a printed request shows the headers the probe knows, masks the auth header, and prints every other as <hidden>');
 
-  // A live run cannot hide a variable no option overrides, so it refuses to start, naming the variable and never its value.
   const gateway = { ANTHROPIC_CUSTOM_HEADERS: `x-gateway-token: ${CANARY}-123`, PATH: '/usr/bin' };
   const claudeRefusal = liveEnvironmentRefusal('claude', gateway);
   check(typeof claudeRefusal === 'string' && claudeRefusal.includes('ANTHROPIC_CUSTOM_HEADERS') && !claudeRefusal.includes(CANARY),
@@ -1789,9 +1622,6 @@ async function selfTest() {
     && liveEnvironmentRefusal('claude', { PATH: '/usr/bin', DEBUG: 'true' }) === null,
   'a live run is refused only for a variable its own SDK reads');
 
-  // Both SDKs retry a 429 or a 5xx by default. In a live run that would hide the answer
-  // behind silent retries and spend quota, so each client is given no retries: one failed
-  // call is one request, and the send rejects with the status the vendor answered.
   for (const provider of ['openai', 'claude']) {
     for (const status of [500, 429]) {
       const model = provider === 'claude' ? api.DEFAULT_CLAUDE_MODEL : api.DEFAULT_OPENAI_MODEL;
@@ -1808,9 +1638,6 @@ async function selfTest() {
     }
   }
 
-  // A sender handed no transport would leave the SDK to pick its own: OpenAI 4.104.0 falls back to
-  // node-fetch, past the platform-fetch trap above. So makeSender refuses one before it builds a
-  // client. These cases only construct: no send is ever called, whatever makeSender returns.
   for (const provider of PROVIDERS) {
     const fetchesBefore = platformFetches;
     let refusal = null;
@@ -1823,8 +1650,6 @@ async function selfTest() {
       `${provider}: a sender handed no transport is refused before a client is built`);
   }
 
-  // The Gemini sender puts the model in its URL path and the key in a header. An id that reached
-  // it unencoded could end the path early and add a query or a fragment to the URL.
   const oddId = 'a#b?c';
   const geminiRecorder = makeRecorder(HOSTS.gemini, cannedAnswer('gemini', answer));
   const geminiSend = await makeSender('gemini', { key: PLACEHOLDER_KEYS.gemini, transport: geminiRecorder.fetch });
@@ -1845,7 +1670,6 @@ async function selfTest() {
   }
   check(refused && strict.requests.length === 0, 'the recorder throws on a host it was not made for');
 
-  // Key hygiene.
   check(keyReads.length === 0, `no key variable was read${keyReads.length ? ` (${[...new Set(keyReads)].join(', ')})` : ''}`);
   check(liveKeyReads === 0, 'the live key readers never ran');
   check(platformFetches === 0, `no request reached the platform fetch${platformFetches ? ` (${platformFetches})` : ''}`);
@@ -1861,10 +1685,6 @@ async function selfTest() {
   say(`\nself-test: ${results.length - failed} of ${results.length} checks passed`);
   return failed ? 1 : 0;
 }
-
-// ---------------------------------------------------------------------------
-// Dispatch
-// ---------------------------------------------------------------------------
 
 /** Exit once stdout and stderr have drained: a pipe is asynchronous on macOS. */
 function exitAfterFlush(code) {

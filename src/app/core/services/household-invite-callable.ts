@@ -55,8 +55,10 @@ export interface HouseholdInviteCallableOptions {
   loadSdk?: () => Promise<FunctionsSdk>;
 }
 
-// A dynamic import: the Functions SDK is needed only by an owner sending an
-// invite, so it stays out of the initial bundle.
+/**
+ * A dynamic import: the Functions SDK is needed only by an owner sending an
+ * invite, so it stays out of the initial bundle.
+ */
 const loadFunctionsSdk = (): Promise<FunctionsSdk> => import('@angular/fire/functions');
 
 /**

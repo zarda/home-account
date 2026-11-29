@@ -67,9 +67,6 @@ describe('OnboardingService', () => {
       expect(service.shouldShow()).toBeFalse();
     });
 
-    // The whole reason this gate is ADR material: a degraded session is
-    // running on the synthesized fallback profile, which carries no flag and
-    // a fresh createdAt whatever the account's real age.
     it('is false while the session runs on a degraded fallback profile', () => {
       profileDegraded.set(true);
       expect(service.shouldShow()).toBeFalse();
@@ -123,7 +120,6 @@ describe('OnboardingService', () => {
 
     it('marks the attempt before the dialog is opened, so a re-entrant read is false', () => {
       dialog.open.and.callFake(() => {
-        // Whatever re-enters while the dialog is opening must see the guard.
         expect(service.shouldShow()).toBeFalse();
         return { afterClosed: () => afterClosed$.asObservable() } as MatDialogRef<
           OnboardingDialogComponent
@@ -134,8 +130,6 @@ describe('OnboardingService', () => {
       expect(dialog.open).toHaveBeenCalled();
     });
 
-    // A first-run dialog that can come back is a nag: every close reason is a
-    // completed first run.
     for (const closeResult of [undefined, 'add', 'scan'] as const) {
       it(`persists the flag when the dialog closes with ${closeResult ?? 'no result'}`, async () => {
         service.show();

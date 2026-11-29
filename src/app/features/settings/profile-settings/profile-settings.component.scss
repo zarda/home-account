@@ -17,16 +17,11 @@
   }
 }
 
-// Theme Section
 .theme-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
 
-  // What decides whether three labelled options fit is this section's own
-  // width, not the viewport: the settings panel is narrower than the window
-  // by a fixed amount, and a probe can only clip the container. A named
-  // container the rule below queries keeps both honest.
   container: theme-toggle / inline-size;
 }
 
@@ -37,7 +32,6 @@
 }
 
 .theme-toggle {
-  // Cap the width so three options don't stretch edge to edge on desktop.
   max-width: 480px;
 
   mat-button-toggle {
@@ -49,7 +43,6 @@
     }
   }
 
-  // Primary-tinted selected state reads clearly in both themes.
   ::ng-deep .mat-button-toggle-checked {
     background: var(--color-primary-light, color-mix(in srgb, var(--color-accent) 14%, transparent));
 
@@ -60,12 +53,6 @@
   }
 }
 
-// A third of a phone's settings panel cannot hold a checkmark, an icon and a
-// word once the account asks for large text — and the word is the only part
-// that carries the meaning, so the two glyphs go and the label wraps rather
-// than losing its end (G3, G4). The tinted fill and the bolder weight still
-// mark the selection without colour alone. The threshold is in px because a
-// rem one would grow with the very font size this rule answers.
 @container theme-toggle (max-width: 420px) {
   .theme-toggle {
     mat-button-toggle mat-icon,
@@ -74,22 +61,23 @@
     }
 
     ::ng-deep .mat-button-toggle-label-content {
-      padding: 0 6px;
+      padding: 6px;
+      line-height: 1.2;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
-    // Hiding the checkmark's wrapper does not release the inline space
-    // Material reserves for it on the checked segment, so the selected
-    // option keeps an empty strip its siblings do not have. The font-size
-    // group answers this the same way.
+    ::ng-deep .mat-button-toggle-button {
+      min-height: var(--mat-button-toggle-height, 40px);
+      height: 100%;
+    }
+
     ::ng-deep .mat-button-toggle-checked.mat-button-toggle-appearance-standard .mat-button-toggle-button {
       padding-inline-start: 0;
     }
   }
 }
 
-// Actions
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -116,8 +104,6 @@
 }
 
 @media (min-width: 768px) {
-  // Two columns keep the four fields as a tidy 2×2 grid (three columns left
-  // Language orphaned on its own row).
   .settings-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

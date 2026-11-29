@@ -78,22 +78,46 @@ const NESTED_MINMAX = /minmax\([^()]*minmax\(/;
 const COLUMNS_DECLARATION = /grid-template-columns\s*:([^;}]*)([;}]?)/;
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. Its `//` (`url(http://…)`, `url(//cdn…)`) would open a line comment
+ * that blanks the rest of the line, a `grid-template-columns` after it
+ * included.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks comments while preserving every byte offset, so a line number taken
  * from the masked text still points at the real line. A nested `minmax`
  * written in a comment to explain what NOT to do is not itself the defect.
  * (Copied from check-direction.mjs, which copied it from check-truncation.mjs
- * — each gate script stays runnable on its own.)
+ * — each gate script stays runnable on its own.) In code, and only there, it
+ * also steps past an unquoted `url(…)` to its `)` and blanks the address, so
+ * the address's `//` opens no comment; a `url(` inside a comment stays
+ * comment. That step is check-opacity.mjs's, and this copy takes it whole
+ * because it masks stylesheets alone. `blankAddress: false` steps past the
+ * address the same way but keeps its bytes: the line a hit reports is read
+ * from that mask, so it shows the address as written.
  */
-function maskComments(source) {
+function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (c === 'u' || c === 'U') {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -158,12 +182,13 @@ export function hasBareFr(value) {
  */
 function scanScss(source) {
   const masked = maskComments(source);
+  const shown = maskComments(source, { blankAddress: false }).split('\n');
   const hits = [];
   let unbalanced = 0;
 
   masked.split('\n').forEach((line, index) => {
     if (NESTED_MINMAX.test(line)) {
-      hits.push({ line: index + 1, text: line.trim(), rule: 'nested' });
+      hits.push({ line: index + 1, text: shown[index].trim(), rule: 'nested' });
     }
     const declaration = line.match(COLUMNS_DECLARATION);
     if (declaration === null) return;
@@ -172,7 +197,7 @@ function scanScss(source) {
       return;
     }
     if (hasBareFr(declaration[1])) {
-      hits.push({ line: index + 1, text: line.trim(), rule: 'bare-fr' });
+      hits.push({ line: index + 1, text: shown[index].trim(), rule: 'bare-fr' });
     }
   });
 
@@ -256,7 +281,6 @@ function selfTest() {
   const hits = (source) => scanScss(source).hits.map((hit) => hit.text);
   const rules = (source) => scanScss(source).hits.map((hit) => hit.rule);
 
-  // --- must hit -----------------------------------------------------------
   check(
     'the nested shape',
     hits('.a { grid-template-columns: repeat(3, minmax(0, minmax(0, 1fr))); }'),
@@ -276,9 +300,6 @@ function selfTest() {
   check('a bare track beside a fixed one', rules('.a { grid-template-columns: 200px 1fr; }'), ['bare-fr']);
   check('a weighted bare track', rules('.a { grid-template-columns: 2fr 1fr; }'), ['bare-fr']);
   check('a fractional bare track', rules('.a { grid-template-columns: 0.5fr auto; }'), ['bare-fr']);
-  // The shell grep the rule shipped with judges the whole line, so a repaired
-  // track beside an unrepaired one — exactly how a half-done sweep leaves a
-  // file — reads as clean to it. Stripping judges each track.
   check(
     'a bare track hiding beside a floored one',
     rules('.a { grid-template-columns: minmax(0, 2fr) 1fr; }'),
@@ -295,7 +316,6 @@ function selfTest() {
     ['bare-fr']
   );
 
-  // --- must not hit ---------------------------------------------------------
   check(
     'a plain repeat is fine',
     hits('.a { grid-template-columns: repeat(3, minmax(0, 1fr)); }'),
@@ -321,8 +341,6 @@ function selfTest() {
     hits('.a { grid-template-columns: auto 200px max-content; }'),
     []
   );
-  // `fr` is a unit, not a word fragment: a custom property or a class name
-  // that happens to contain the letters is not a track.
   check(
     'a custom property whose name contains fr is not a track',
     hits('.a { grid-template-columns: var(--frame-width) minmax(0, 1fr); }'),
@@ -349,7 +367,6 @@ function selfTest() {
     []
   );
 
-  // --- the skipped value ----------------------------------------------------
   check(
     'a value wrapped across lines is skipped, not guessed at',
     scanScss('.a {\n  grid-template-columns:\n    repeat(3, 1fr);\n}'),
@@ -361,15 +378,56 @@ function selfTest() {
     0
   );
 
-  // --- the stripper ---------------------------------------------------------
   check('strips a plain minmax', withoutMinmax('repeat(3, minmax(0, 1fr))'), 'repeat(3, )');
   check('strips a nested minmax whole', withoutMinmax('minmax(0, minmax(0, 1fr))'), '');
   check('leaves a bare track behind', withoutMinmax('minmax(0, 2fr) 1fr'), ' 1fr');
   check('refuses an unbalanced value', withoutMinmax('repeat(3, minmax(0, 1fr)'), null);
 
-  // --- reporting ------------------------------------------------------------
   check('line numbers survive masking', scanScss('\n\n.a { grid-template-columns: repeat(2, minmax(0, minmax(0, 1fr))); }').hits[0].line, 3);
   check('each rule names what is wrong with it', Object.keys(ADVICE).sort(), ['bare-fr', 'nested']);
+  const lineRules = (source) => scanScss(source).hits.map((hit) => `${hit.line} ${hit.rule}`);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    lineRules(
+      '.a { background: url(https://x.test/a.png); grid-template-columns: 1fr; }\n' +
+        '.b { grid-template-columns: repeat(2, minmax(0, minmax(0, 1fr))); }'
+    ),
+    ['1 bare-fr', '2 nested']
+  );
+  check(
+    'nor does an upper-case URL( in a stylesheet',
+    lineRules('.a { background: URL(//cdn.x.test/a.png); grid-template-columns: 2fr 1fr; }'),
+    ['1 bare-fr']
+  );
+  check(
+    "nor is an unquoted url()'s address read as a grid-template-columns value",
+    scanScss('.a { background: url(/img/grid-template-columns:1fr;.png); }'),
+    { hits: [], unbalanced: 0 }
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    lineRules(
+      '.a { background: url("//x.test/a(1).png"); grid-template-columns: 1fr; }\n' +
+        '.b { grid-template-columns: minmax(0, 1fr); } // was repeat(2, minmax(0, minmax(0, 1fr)))'
+    ),
+    ['1 bare-fr']
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    lineRules('/* url(//x.test/a.png */ .a { grid-template-columns: 1fr; } /* ) */'),
+    ['1 bare-fr']
+  );
+  check(
+    "the line a hit reports keeps its unquoted url()'s address, its comments still blanked",
+    hits(
+      '.a { background: url(//x.test/a.png); grid-template-columns: 1fr; } /* was 2fr */\n' +
+        '.b { background: url(/img/b.png); grid-template-columns: repeat(2, minmax(0, minmax(0, 1fr))); }'
+    ),
+    [
+      '.a { background: url(//x.test/a.png); grid-template-columns: 1fr; }',
+      '.b { background: url(/img/b.png); grid-template-columns: repeat(2, minmax(0, minmax(0, 1fr))); }',
+    ]
+  );
 
   let failed = 0;
   for (const result of results) {

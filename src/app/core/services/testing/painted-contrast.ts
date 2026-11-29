@@ -1,28 +1,8 @@
 /// <reference types="jasmine" />
 import type { Rgb } from '../../utils/color-contrast.utils';
 import { settleAnimations } from './axe';
+import { PageSnapshot, pageSnapshot, putPageBack } from './page-state';
 import { styleRules } from './style-rules';
-
-/**
- * Contrast measured on what Chrome paints, for specs that hold a colour pair
- * to WCAG.
- *
- * A computed colour is not a painted one. A `color-mix()` with `transparent`
- * computes to `color(srgb … / 0.06)`, which a `[\d.]+` scrape reads as
- * channels 0–1 and an alpha it then drops; a translucent fill takes on
- * whatever is under it; an ancestor's `opacity` fades its whole subtree,
- * text and background alike; and a transition can hold the first colours
- * of a class change for as long as the spec runs. Each function here reads
- * the computed values and does that arithmetic, so a spec asserts on the
- * colour a user sees.
- *
- * What it does not see: background images and gradients, filters, blend
- * modes, and anything painted under the element by a sibling rather than an
- * ancestor. The walk follows the DOM parent chain, which is the painting
- * order for in-flow content and for an overlay pane under
- * `.cdk-overlay-container`, but not for an element positioned over an
- * unrelated one.
- */
 
 /** A parsed CSS colour: channels 0–255, unrounded, and an alpha of 0–1. */
 export interface Channels {
@@ -174,6 +154,30 @@ export function withTheme<T>(theme: 'light' | 'dark', fn: () => T): T {
 }
 
 /**
+ * Puts `<html>`'s app classes (page-state.ts's `APP_CLASSES`: the two theme
+ * classes, high contrast and reduced motion) and its font scale back as each case of the
+ * calling describe found them, as `keepThePageWhereFound` does for the
+ * scroll, which this leaves where it is. Called first in the describe's body:
+ * its `beforeEach` then records them before any other hook of the describe
+ * runs, and its `afterEach` puts them back after every other one.
+ *
+ * For a describe whose module outlives its cases (`teardown: {
+ * destroyAfterEach: false }`) and builds ThemeService or AccessibilityService.
+ * Each stamps on `<html>` what it resolves to, and a module kept alive never
+ * lets its injector go, so neither service puts back there what it found.
+ */
+export function keepTheThemeWhereFound(): void {
+  let found: PageSnapshot;
+  beforeEach(() => {
+    found = pageSnapshot();
+  });
+  afterEach(() => {
+    const { top, left } = pageSnapshot();
+    putPageBack({ ...found, top, left });
+  });
+}
+
+/**
  * Runs `fn` and returns what it returns, calling `restore` once it is done:
  * after the returned promise settles, resolved or rejected, when `fn` is
  * async, and at once otherwise, a throw included.
@@ -193,12 +197,16 @@ function thenRestore<T>(fn: () => T, restore: () => void): T {
 }
 
 /**
- * What `<property>: var(token)` computes to under the palette on <html> now,
- * read off a probe on the body once motion has settled.
+ * What `<property>: <value>` computes to under the palette on <html> now,
+ * read off a probe on the body once motion has settled: a raw colour as the
+ * browser computes it (a `color-mix()` with `transparent` stays in its own
+ * space), a gradient, or a size. A value taken from the page, such as
+ * `currentcolor`, reads what the page rests on, not a colour it passes
+ * through.
  */
-export function tokenValue(token: string, property = 'color'): string {
+export function computedAs(value: string, property = 'color'): string {
   const probe = document.createElement('span');
-  probe.style.setProperty(property, `var(${token})`);
+  probe.style.setProperty(property, value);
   document.body.appendChild(probe);
   try {
     settleAnimations(document);
@@ -206,6 +214,14 @@ export function tokenValue(token: string, property = 'color'): string {
   } finally {
     probe.remove();
   }
+}
+
+/**
+ * What `<property>: var(token)` computes to under the palette on <html> now,
+ * read off a probe on the body once motion has settled.
+ */
+export function tokenValue(token: string, property = 'color'): string {
+  return computedAs(`var(${token})`, property);
 }
 
 /** Throws unless the page draws `node`: rendered, not hidden, and of some size. */
@@ -268,6 +284,43 @@ export function expectPainted(node: Element | null, token: string, label: string
     .withContext(`${label} is painted ${verdict.colour}, and ${token} computes to ${verdict.tokenColour}`)
     .toBeTrue();
   expect(verdict.ratio).withContext(`${label} on what it sits on`).toBeGreaterThanOrEqual(floor);
+}
+
+/**
+ * `node`'s `property` computes to what `token` computes to as that property,
+ * once its motion has settled: a value read mid-transition is one the node
+ * only passes through, the colour it started from. For a value with no ratio
+ * to hold, such as an edge's colour (`'border-top-color'`); words held to a
+ * floor go through `expectPainted`, which checks their colour as well. Throws,
+ * as `expectPainted` does, when `node` is detached or the page does not draw
+ * it. `label` names the node in a failure.
+ *
+ * `property` is a hyphenated longhand, as `'border-top-color'`; anything else
+ * throws, because `'borderTopColor'` or a misspelt name reads '' on both sides
+ * and could never fail, and a shorthand such as `'border-top'` reads the
+ * probe's other longhands at their initial values and could never pass. It
+ * throws as well when no palette on <html> defines `token`: an undefined
+ * `var()` falls back to what the probe inherits, which a node can match by
+ * chance. A token that holds `currentcolor` is resolved on the body's probe,
+ * so it reads as the body's colour, not the node's own.
+ */
+export function expectToken(node: Element | null, token: string, label: string, property = 'color'): void {
+  expect(node).withContext(label).toBeTruthy();
+  if (!node) return;
+  drawn(settled(node));
+  const page = getComputedStyle(document.body);
+  if (!Array.from(page).includes(property)) {
+    throw new Error(
+      `painted-contrast: "${property}" is not a longhand the browser computes; name one hyphenated, ` +
+        `as 'border-top-color', not 'border-top' or 'borderTopColor'`
+    );
+  }
+  if (page.getPropertyValue(token).trim() === '') {
+    throw new Error(`painted-contrast: ${token} is not defined under the palette on <html>`);
+  }
+  expect(getComputedStyle(node).getPropertyValue(property))
+    .withContext(`${label}, its ${property} in ${token}`)
+    .toBe(tokenValue(token, property));
 }
 
 /**

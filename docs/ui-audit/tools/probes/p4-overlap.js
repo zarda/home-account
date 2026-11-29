@@ -1,0 +1,152 @@
+/**
+ * P4, overlapping touch spans. P3's pressable area for every shown control
+ * (box, Material's touch-target span and an `::after` that reaches past it,
+ * each cut to the ancestors whose overflow clips it, and a form field's
+ * wrapper for its text field, text area or select), then every pair of
+ * controls whose areas meet, neither inside the other nor one the other's
+ * label. A pair in two layers (an overlay pane over the page, or two panes)
+ * is skipped, since the upper one takes every press there by design, and so
+ * is a pair inside one form field (a field's own suffix button and its text
+ * field). Each pair left is a fail, read with the overlap's size and the
+ * control `elementFromPoint` gives at the overlap's centre: the one a press
+ * there reaches, the other being the one it misses. A dialog still opening or
+ * closing is refused, and running animations are finished first. Rows
+ * { probe, route, selector, reading, verdict }, the last one the summary.
+ */
+(() => {
+  const route = location.pathname + location.search;
+  const opening = document.querySelector('mat-dialog-container:not(.mdc-dialog--open)');
+  if (opening) {
+    return [{ probe: 'P4', route, selector: 'mat-dialog-container', reading: 'a dialog is still opening or closing (no mdc-dialog--open): read again in a later evaluation', verdict: 'error' }];
+  }
+  const sel = (el) => {
+    const parts = [];
+    for (let n = el; n && n.nodeType === 1 && n !== document.body && parts.length < 5; n = n.parentElement) {
+      if (n.id && !/^(mat-|cdk-)/.test(n.id)) { parts.unshift(`#${CSS.escape(n.id)}`); break; }
+      let part = n.tagName.toLowerCase();
+      const classes = [...n.classList].filter((c) => !/^(ng-|cdk-|mdc-|mat-mdc-|mat-focus)/.test(c)).slice(0, 2);
+      if (classes.length) part += `.${classes.map((c) => CSS.escape(c)).join('.')}`;
+      const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [];
+      if (same.length > 1) part += `:nth-of-type(${same.indexOf(n) + 1})`;
+      parts.unshift(part);
+    }
+    return parts.join(' > ') || el.tagName.toLowerCase();
+  };
+  const rows = [];
+  const add = (selector, reading, verdict) => rows.push({ probe: 'P4', route, selector, reading, verdict });
+
+  document.getAnimations().forEach(a => { try { a.finish(); } catch {} });
+
+  const CONTROLS = [
+    'a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea', 'summary',
+    '[role="button"]', '[role="link"]', '[role="tab"]', '[role="menuitem"]', '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]', '[role="option"]', '[role="checkbox"]', '[role="radio"]', '[role="switch"]',
+    '[role="slider"]', '[role="combobox"]', '[tabindex]:not([tabindex="-1"])',
+  ].join(', ');
+  const FIELD_CONTROLS = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [role="combobox"]';
+  const px = (v) => (/^-?[\d.]+px$/.test(v) ? parseFloat(v) : null);
+  const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  const join = (a, b) => (b ? {
+    left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
+  } : a);
+  const meet = (a, b) => {
+    const m = {
+      left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+      right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom),
+    };
+    return m.right > m.left && m.bottom > m.top ? m : null;
+  };
+  const clipped = (b, from) => {
+    for (let a = from; a && b && a !== document.documentElement; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.display === 'inline' || s.display === 'contents') continue;
+      const onX = s.overflowX !== 'visible';
+      const onY = s.overflowY !== 'visible';
+      if (!onX && !onY) continue;
+      const r = a.getBoundingClientRect();
+      const left = r.left + a.clientLeft;
+      const top = r.top + a.clientTop;
+      b = meet(b, {
+        left: onX ? left : -Infinity, right: onX ? left + a.clientWidth : Infinity,
+        top: onY ? top : -Infinity, bottom: onY ? top + a.clientHeight : Infinity,
+      });
+    }
+    return b;
+  };
+  const size = (b) => `${Math.round(b.right - b.left)}×${Math.round(b.bottom - b.top)}`;
+  const afterBox = (el, r) => {
+    const host = getComputedStyle(el);
+    const s = getComputedStyle(el, '::after');
+    if (s.content === 'none' || s.content === 'normal' || s.display === 'none' || s.position !== 'absolute') return null;
+    if (host.position === 'static') return null;
+    const pad = {
+      left: r.left + parseFloat(host.borderLeftWidth), right: r.right - parseFloat(host.borderRightWidth),
+      top: r.top + parseFloat(host.borderTopWidth), bottom: r.bottom - parseFloat(host.borderBottomWidth),
+    };
+    const [l, t, ri, bo, w, h] = [s.left, s.top, s.right, s.bottom, s.width, s.height].map(px);
+    const left = l !== null ? pad.left + l : (ri !== null && w !== null ? pad.right - ri - w : null);
+    const right = ri !== null ? pad.right - ri : (left !== null && w !== null ? left + w : null);
+    const top = t !== null ? pad.top + t : (bo !== null && h !== null ? pad.bottom - bo - h : null);
+    const bottom = bo !== null ? pad.bottom - bo : (top !== null && h !== null ? top + h : null);
+    if ([left, right, top, bottom].some((v) => v === null) || right <= left || bottom <= top) return null;
+    return clipped({ left, top, right, bottom }, el);
+  };
+  const touchSpans = (el) => {
+    const spans = [...el.querySelectorAll('[class*="touch-target"]')];
+    if (el.matches('input') && el.parentElement) spans.push(...el.parentElement.querySelectorAll(':scope > [class*="touch-target"]'));
+    return spans
+      .filter((s) => getComputedStyle(s).display !== 'none')
+      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement))
+      .filter((b) => b && b.right > b.left && b.bottom > b.top)
+      .reduce((all, b) => join(b, all), null);
+  };
+  const fieldWrapper = (el) => (el.matches(FIELD_CONTROLS)
+    ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
+    : null);
+  const layer = (n) => n.closest('.cdk-overlay-pane') ?? document.body;
+  const field = (n) => n.closest('.mat-mdc-form-field');
+  const labelled = (a, b) => [...(a.labels ?? [])].some((label) => label.contains(b))
+    || [...(b.labels ?? [])].some((label) => label.contains(a));
+
+  const targets = [];
+  for (const el of document.querySelectorAll(CONTROLS)) {
+    if (el.closest('[aria-hidden="true"], [inert]')) continue;
+    if (!el.checkVisibility({ visibilityProperty: true })) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    const wrapper = fieldWrapper(el);
+    const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
+    targets.push({ el, area, layer: layer(el), field: field(el) });
+  }
+
+  let pairs = 0;
+  for (let i = 0; i < targets.length; i++) {
+    for (let j = i + 1; j < targets.length; j++) {
+      const a = targets[i];
+      const b = targets[j];
+      if (a.el.contains(b.el) || b.el.contains(a.el) || labelled(a.el, b.el)) continue;
+      if (a.layer !== b.layer || (a.field && a.field === b.field)) continue;
+      const overlap = {
+        left: Math.max(a.area.left, b.area.left), top: Math.max(a.area.top, b.area.top),
+        right: Math.min(a.area.right, b.area.right), bottom: Math.min(a.area.bottom, b.area.bottom),
+      };
+      if (overlap.right - overlap.left < 1 || overlap.bottom - overlap.top < 1) continue;
+      pairs++;
+      const x = (overlap.left + overlap.right) / 2;
+      const y = (overlap.top + overlap.bottom) / 2;
+      const inView = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+      const hit = inView ? document.elementFromPoint(x, y) : null;
+      const winner = !inView ? 'unseen'
+        : hit && (a.el === hit || a.el.contains(hit)) ? 'first'
+          : hit && (b.el === hit || b.el.contains(hit)) ? 'second'
+            : hit ? sel(hit) : 'nothing';
+      if (pairs <= 60) {
+        add(`${sel(a.el)} | ${sel(b.el)}`, { overlap: size(overlap), first: size(a.area), second: size(b.area), centreGoesTo: winner }, 'fail');
+      }
+    }
+  }
+
+  add('(summary)', { targets: targets.length, overlapping: pairs, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
+  return rows;
+})()

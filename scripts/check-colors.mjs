@@ -106,7 +106,10 @@
  *     colour is not a colour. Markers are read from the raw text for that
  *     reason, and only where it was a comment: a string or an attribute
  *     value that spells one exempts nothing. An inline template is a string
- *     to the lexer, so it is marked by a `//` block around its property.
+ *     to the lexer, so it is marked by a `//` block around its property. In
+ *     a stylesheet and an inline `styles:` an unquoted `url(…)` is stepped
+ *     over whole, so its address's `//` opens no comment; TypeScript is
+ *     masked without that step, so `new URL(` stays code.
  *
  * What it deliberately cannot see:
  *   - A colour assembled at runtime from parts (`'#' + hex`, a computed
@@ -265,12 +268,12 @@ const ALLOWED = {
 
 /** The marker kinds, each a reason a colour may stay literal. */
 const KINDS = new Set([
-  'brand', // a provider's or the product's own mark, painted the same in every theme
-  'scrim', // a fixed dark veil over a photo or a camera feed, which has no theme
-  'category-data', // a category's colour as data: the seeded defaults, the picker's palette, a bar of that colour
-  'token-mirror', // a TS constant a spec holds to the stylesheet's value
-  'token-fallback', // what a canvas reads when the stylesheet has not loaded
-  'browser-chrome', // the <meta name="theme-color"> the browser paints its own toolbar with
+  'brand',
+  'scrim',
+  'category-data',
+  'token-mirror',
+  'token-fallback',
+  'browser-chrome',
 ]);
 
 /** Theme tokens whose declarations in src/styles.scss are the literals' home. */
@@ -377,7 +380,6 @@ function boundColour(name) {
   if (BOUND_STYLES.has(name)) return 'style';
   const style = /^\[style\.([\w-]+)\]$/.exec(name);
   if (style) {
-    // `webkitTextFillColor` and `WebkitTextFillColor` both name `-webkit-text-fill-color`.
     const property = style[1]
       .replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
       .replace(/^webkit-/, '-webkit-');
@@ -469,21 +471,49 @@ const ALIAS_ALPHA = new RegExp(
 );
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. In a stylesheet its `//` (`url(http://…)`, `url(//cdn…)`) would open
+ * a line comment that blanks the rest of the line, the `)` and the closing
+ * brace with it, so statements() would read the rule after it as part of the
+ * declaration.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks comments while preserving every byte offset, so a line number taken
  * from the masked text still points at the real line. (Copied from
  * check-direction.mjs, which copied it from check-truncation.mjs — each gate
- * script stays runnable on its own.)
+ * script stays runnable on its own.) With `css`, given for a stylesheet or a
+ * component's inline `styles:`, it also steps past an unquoted `url(…)` in
+ * code to its `)` and blanks the address, check-opacity.mjs's step: the
+ * address's `//` opens no comment, an escaped paren in it leaves statements()
+ * waiting on no paren, and a `url(` inside a comment stays comment. Without
+ * it, as for TypeScript, a `//` after `url(` is a comment, and `new URL(`
+ * stays code instead of swallowing the template literal it is given.
+ * `blankAddress: false` steps past the address the same way but keeps its
+ * bytes: review() reads a stylesheet's markers from that mask, where a blanked
+ * byte means a comment, so a marker spelled in an address exempts nothing.
  */
-export function maskComments(source) {
+export function maskComments(source, { css = false, blankAddress = css } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (css && (c === 'u' || c === 'U')) {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -566,13 +596,17 @@ export function lexTs(source) {
     if (source[i] === quote) i += 1;
   };
 
+  /**
+   * A line break before the closing slash means the slash was a division after
+   * all, so reading resumes just past it.
+   */
   const readRegex = () => {
     const start = i;
     let inClass = false;
     i += 1;
     while (i < source.length) {
       const c = source[i];
-      if (c === '\n') { i = start + 1; return; } // a division after all
+      if (c === '\n') { i = start + 1; return; }
       if (c === '\\') { i += 2; continue; }
       if (c === '[') inClass = true;
       else if (c === ']') inClass = false;
@@ -585,7 +619,6 @@ export function lexTs(source) {
     }
   };
 
-  // Declarations, not arrows: a template's `${…}` is code, and code holds templates.
   function readTemplate(record) {
     const start = i + 1;
     i += 1;
@@ -799,13 +832,22 @@ function isDeclared(name, declared) {
 
 let treeDeclaredCache = null;
 
+/**
+ * The custom properties one stylesheet declares, read with its comments
+ * masked and its unquoted `url(…)` addresses stepped over, so a declaration
+ * after a `url(//…)` on its line is still read.
+ */
+export function declaredIn(source) {
+  const masked = maskComments(source, { css: true });
+  return [...masked.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map((match) => match[1]);
+}
+
 /** Every custom property declared in a stylesheet under src. */
 function treeDeclared() {
   if (treeDeclaredCache) return treeDeclaredCache;
   const declared = new Set();
   for (const file of walk(STYLESHEET_ROOT, ['.scss'])) {
-    const masked = maskComments(readFileSync(file, 'utf8'));
-    for (const match of masked.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) declared.add(match[1]);
+    for (const name of declaredIn(readFileSync(file, 'utf8'))) declared.add(name);
   }
   treeDeclaredCache = declared;
   return declared;
@@ -843,8 +885,8 @@ function valueHits(value, offset, { declared, named, forced }) {
       if (/^(?:transparent|currentcolor)$/i.test(colour)) return false;
       const plainVar = colour.match(/^var\(\s*(--[\w-]+)\s*(?:,[\s\S]*)?\)$/);
       if (plainVar) return !isDeclared(plainVar[1], declared) && !hasColourLiteral(colour);
-      if (/^color-mix\(/i.test(colour)) return false; // judged on its own
-      return !hasColourLiteral(colour); // a literal is its own hit
+      if (/^color-mix\(/i.test(colour)) return false;
+      return !hasColourLiteral(colour);
     });
     if (!bad) continue;
     hits.push({ start: offset + match.index, end: offset + end, token: normalise(value.slice(match.index, end)), rule: 'color-mix' });
@@ -909,7 +951,7 @@ function statements(masked) {
  * exempt.
  */
 function stylesheetHits(source, { global, declared }) {
-  const masked = maskComments(source);
+  const masked = maskComments(source, { css: true });
   const forcedBlocks = new Set();
   const byBlock = new Map();
   const hits = [];
@@ -952,8 +994,6 @@ function stylesheetHits(source, { global, declared }) {
     hits.push(...found);
   }
 
-  // White on a fill that is a token: --text-inverse is the token that turns
-  // with it.
   for (const declarations of byBlock.values()) {
     const tokenFill = declarations.some(
       (d) => /^background(?:-color)?$/.test(d.property ?? '') && /var\(--/.test(d.value)
@@ -1209,7 +1249,7 @@ export function scanTs(source, { file = '', surfaces = surfaceKeys(), declared =
   for (const [start, end] of strings) {
     const text = source.slice(start, end);
     if (styles.has(start)) {
-      const css = text.replace(/\$\{[^}]*\}/g, (code) => ' '.repeat(code.length)); // `${…}` is code, not CSS
+      const css = text.replace(/\$\{[^}]*\}/g, (code) => ' '.repeat(code.length));
       hits.push(...stylesheetHits(css, { global: false, declared }).map((hit) => ({ ...hit, start: start + hit.start })));
       continue;
     }
@@ -1231,8 +1271,9 @@ const MARKER = /colors:allow(?:-(start|end))?(?:\(([^)]*)\))?(.*)$/;
 
 /**
  * The column of the first marker on a line that sits in a comment, or -1.
- * The masker keeps every byte outside a comment, so a marker it blanked is a
- * comment and one it kept is a string or an attribute value.
+ * The mask it is given keeps every byte outside a comment, a stylesheet's
+ * unquoted `url(…)` addresses included, so a marker it blanked is a comment
+ * and one it kept is a string, an attribute value or an address.
  */
 function markerColumn(rawLine, maskedLine) {
   for (let at = rawLine.indexOf('colors:allow'); at !== -1; at = rawLine.indexOf('colors:allow', at + 1)) {
@@ -1320,7 +1361,7 @@ export function review(
   let masked;
   if (flavour === 'scss') {
     hits = scanScss(source, { global, declared: declared ?? treeDeclared() });
-    masked = maskComments(source);
+    masked = maskComments(source, { css: true, blankAddress: false });
   } else if (flavour === 'html') {
     hits = scanHtml(source, { file, surfaces });
     masked = maskHtmlComments(source);
@@ -1578,6 +1619,13 @@ function run() {
   );
 }
 
+/**
+ * The must-not-hit half is the load-bearing one: each shape in it is a token, a
+ * utility that follows the theme, or a value that is not a colour, and a gate
+ * that fired on them would be switched off. Its stylesheet-comment cases put the
+ * colour inside a block and after a colon, where an unmasked comment would read
+ * as a declaration's value; before a rule it would only be a selector.
+ */
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
@@ -1589,8 +1637,10 @@ function selfTest() {
     });
   };
 
-  // A fixed declared set, so the fixtures do not depend on the tree's
-  // stylesheets. `--mat-sys-*` and the runtime names are declared by rule.
+  /**
+   * A fixed set, so the fixtures do not depend on the tree's stylesheets;
+   * `--mat-sys-*` and the runtime names are declared by rule.
+   */
   const declared = new Set([
     '--text-primary',
     '--text-muted',
@@ -1599,7 +1649,6 @@ function selfTest() {
     '--color-error',
     '--surface-card',
   ]);
-  // A fixed pair of surface keys, for the same reason.
   const surfaces = new Set(['panel', 'iconGrid']);
   const kept = (flavour, source, options = {}) =>
     review(flavour, source, { declared, ...options }).kept;
@@ -1609,7 +1658,6 @@ function selfTest() {
   const html = (source, options) => tokens('html', source, options);
   const ts = (source, options) => tokens('ts', source, options);
 
-  // --- must hit -----------------------------------------------------------
   check('a hex colour', scss('.a { color: #abc; }'), ['#abc']);
   check('a functional colour', scss('.a { background: rgba(0, 0, 0, 0.5); }'), ['rgba(0, 0, 0, 0.5)']);
   check('a named colour', scss('.a { border-color: red; }'), ['red']);
@@ -1667,7 +1715,6 @@ function selfTest() {
     '[attr.fill]',
     '[attr.stroke]',
   ]);
-  // Angular compiles each of the four below as the bracketed binding it spells.
   check('an interpolated style property', html('<div style.color="{{ cat.color }}"></div>'), ['style.color']);
   check('an interpolated colour attribute', html('<svg><rect attr.fill="{{ cat.color }}"></rect></svg>'), ['attr.fill']);
   check('a bind- colour binding', html('<div bind-style.background-color="cat.color"></div>'), [
@@ -1675,7 +1722,6 @@ function selfTest() {
   ]);
   check('an interpolated style', html('<div style="background-color: {{ cat.color }}"></div>'), ['style']);
   check('a bind- class list', html(`<p bind-ngClass="{ 'text-red-500': bad }">x</p>`), ['text-red-500']);
-  // An interpolation is converted to a string, so text beside it is joined on.
   check(
     'text beside an interpolated glyph pipe',
     html(`<mat-icon style.color="{{ c | categoryGlyph:'panel' }}80"></mat-icon>`, { surfaces }),
@@ -1712,7 +1758,6 @@ function selfTest() {
   ]);
   check('a named colour on a vendor-prefixed property', scss('.a { -webkit-text-fill-color: white; }'), ['white']);
   check('a [style] object is not a glyph', html('<div [style]="c | readableOn"></div>', { surfaces }), ['[style]']);
-  // Pins, the seven below: each was a hit before the pipe exemption existed; they keep it narrow, not show it.
   check(
     'a glyph pipe that is not the outermost',
     html(`<mat-icon [style.color]="(c | categoryGlyph:'panel') + '20'"></mat-icon>`, { surfaces }),
@@ -1734,14 +1779,12 @@ function selfTest() {
     ['[style.color]']
   );
   check('an or is not a pipe', html('<mat-icon [style.color]="c || d"></mat-icon>', { surfaces }), ['[style.color]']);
-  // A conditional's branches are pipes of their own: only `d` is corrected.
   check(
     'a glyph pipe on one branch of a conditional',
     html(`<mat-icon [style.color]="on ? c : d | categoryGlyph:'panel'"></mat-icon>`, { surfaces }),
     ['[style.color]']
   );
   check('a style object is not a glyph', html('<div [ngStyle]="c | readableOn"></div>', { surfaces }), ['[ngStyle]']);
-  // Neither pipe can read `#rrggbb80`: categoryGlyph hands it back as given, readableOn answers white.
   check(
     'an alpha joined on before the glyph pipe',
     html(`<mat-icon [style.color]="c + '80' | categoryGlyph:'panel'"></mat-icon>`, { surfaces }),
@@ -1778,7 +1821,6 @@ function selfTest() {
     scss('.a { border-color: color-mix(in srgb, var(--color-warn) 30%, white); }'),
     ['color-mix(in srgb, var(--color-warn) 30%, white)']
   );
-  // `#{` must not open a block, or the statement it ends is read as a selector.
   check('a palette utility before an interpolated !important', scss('.a { @apply text-gray-500 #{!important}; }'), [
     'text-gray-500',
   ]);
@@ -1799,7 +1841,6 @@ function selfTest() {
     ts('@Component({ template: `<mat-icon [style.color]="c">x</mat-icon>` })\nclass A {}'),
     ['[style.color]']
   );
-  // A component's inline styles are a stylesheet, and are read as one.
   check(
     'a color-mix() over an undeclared token in inline styles',
     ts('@Component({ styles: `.a { background: color-mix(in srgb, var(--nope) 10%, transparent); }` })\nclass A {}'),
@@ -1827,7 +1868,6 @@ function selfTest() {
     over: [['#abc', 2, 1]],
     under: [],
   });
-  // A formatter's spacing is not a swap; a hex keeps the length it was written in.
   check(
     'a reformat keeps its token',
     scss('.a { background: RGBA( 0,0 ,0,0.5 ); border-color: var(--text-muted,#666); }'),
@@ -1835,10 +1875,6 @@ function selfTest() {
   );
   check('a hex keeps its length', scss('.a { color: #FFF; background: #ffffff; }'), ['#fff', '#ffffff']);
 
-  // --- must not hit -------------------------------------------------------
-  // The load-bearing half: each shape below is a token, a utility that
-  // follows the theme, or a value that is not a colour. A gate that fired on
-  // these would be switched off.
   check('a token', scss('.a { color: var(--text-primary); }'), []);
   check('a token in a shorthand', scss('.a { border: 1px solid var(--border-primary); }'), []);
   check(
@@ -1857,7 +1893,6 @@ function selfTest() {
     []
   );
   check('the same utilities inside @apply', scss('.a { @apply text-xs bg-transparent border-current text-fg-muted; }'), []);
-  // Pins, the two below: neither was a hit before arbitrary values were scanned, and both keep that scan narrow.
   check(
     'arbitrary values that are not colours',
     scss(".a { @apply w-[calc(100%-1rem)] grid-cols-[repeat(2,minmax(0,1fr))] bg-[var(--surface-card)] font-['Tan'] data-[state=open]:text-fg; }"),
@@ -1885,8 +1920,6 @@ function selfTest() {
   check('a non-colour fallback', scss('html { font-size: calc(100% * var(--app-font-scale, 1)); }'), []);
   check('a Material token given a length', scss('.a { --mat-icon-button-state-layer-size: 40px; }'), []);
   check('an interpolated !important', scss('.a { @apply text-fg #{!important}; color: var(--text-primary) #{!important}; }'), []);
-  // Inside a block and after a colon, where an unmasked comment would read as
-  // a declaration's value; before a rule it would only be a selector.
   check(
     'an issue number on a block-comment continuation line',
     scss('.a {\n  /* the swatch used to be\n     white: issue #219 */\n  color: var(--text-primary);\n}'),
@@ -1925,7 +1958,6 @@ function selfTest() {
     html(`<mat-icon [style.color]="(sel === i ? c : '') | categoryGlyph:'iconGrid'"></mat-icon>`, { surfaces }),
     []
   );
-  // The pipe binds loosest, so it takes the whole `c || d` to its left.
   check(
     'an or under the glyph pipe',
     html(`<mat-icon [style.color]="c || d | categoryGlyph : 'panel'"></mat-icon>`, { surfaces }),
@@ -1936,14 +1968,12 @@ function selfTest() {
     html(`<mat-icon [style.color]="category()?.color ?? '' | categoryGlyph:'panel'"></mat-icon>`, { surfaces }),
     []
   );
-  // A pin: a sum inside an index picks a row and joins nothing on.
   check(
     'an index sum under the glyph pipe',
     html(`<mat-icon [style.color]="rows[i + 1].color | categoryGlyph:'panel'"></mat-icon>`, { surfaces }),
     []
   );
   check('a glyph on its fill through readableOn', html('<mat-icon [style.color]="cat.color | readableOn"></mat-icon>', { surfaces }), []);
-  // Pins, the eight below: none was a hit before the rules widened, and all eight keep them narrow.
   check(
     'an interpolated glyph pipe',
     html(`<mat-icon style.color="{{ c | categoryGlyph:'panel' }}"></mat-icon>`, { surfaces }),
@@ -2010,11 +2040,9 @@ function selfTest() {
     ),
     []
   );
-  // Pins, the two below: only a component's styles are read as a stylesheet.
   check('a color-mix() in any other string', ts("const s = 'color-mix(in srgb, var(--nope) 10%, transparent)';"), []);
   check('a styles object is not a stylesheet', ts("const t = { styles: { font: fontName, fontStyle: 'normal' } };"), []);
 
-  // --- category -----------------------------------------------------------
   check(
     'a category colour fallback is named as one',
     kept('ts', "return category?.color || '#9E9E9E';").map((hit) => [hit.token, hit.rule]),
@@ -2028,7 +2056,6 @@ function selfTest() {
   check('a bound colour is a binding', rules('html', '<div [style.color]="c"></div>'), ['binding']);
   check('any other literal is a literal', rules('ts', "const c = { borderColor: '#22c55e' };"), ['literal']);
 
-  // --- markers ------------------------------------------------------------
   check(
     'a marker counts what it exempts, by kind',
     review('ts', "const T = {\n  light: '#3F51B5', // colors:allow(browser-chrome) the browser paints it\n};", { declared })
@@ -2071,8 +2098,6 @@ function selfTest() {
       .length > 0,
     true
   );
-  // A marker is a comment. Text that spells one in a string or an attribute
-  // value is data, and exempts nothing.
   check(
     'a marker spelled inside a TypeScript string',
     ts("const s = 'colors:allow(brand) because'; const c = '#fff';"),
@@ -2094,7 +2119,6 @@ function selfTest() {
       .exempted,
     { brand: 1 }
   );
-  // An inline template is a string to the lexer, so it is marked from outside.
   check(
     'a block around an inline template',
     review(
@@ -2106,7 +2130,6 @@ function selfTest() {
     { 'category-data': 1 }
   );
 
-  // --- the surface table --------------------------------------------------
   check(
     'the surface keys are the table\'s own',
     categorySurfaceKeys(
@@ -2130,9 +2153,86 @@ function selfTest() {
   });
   check('no outermost pipe', outermostPipe("(c | categoryGlyph:'panel') + '20'"), null);
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanScss('/* one\n   two */\n.a { color: #abc; }', { declared })[0]?.line, 3);
   check('line numbers survive masking in a template', scanHtml('<!--\n-->\n<p style="color: red">x</p>')[0]?.line, 3);
+  const placed = (source) => kept('scss', source).map((hit) => [hit.line, hit.token, hit.rule]);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    placed(
+      '.a { background: url(https://x.test/a.png); color: #123456; }\n' +
+        '.b { background: var(--color-primary); color: white; }'
+    ),
+    [
+      [1, '#123456', 'literal'],
+      [2, 'white', 'white-on-token-fill'],
+    ]
+  );
+  check(
+    'nor does an upper-case URL( in a stylesheet',
+    placed('.a { background: URL(//cdn.x.test/a.png); color: #123456; }'),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    'nor does an escaped paren in its address hold the statements after it open',
+    placed('.a { background: url(a\\(b.png); }\n@media (forced-colors: active) {\n  .b { color: CanvasText; }\n}'),
+    []
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    placed(
+      '.a { background: url("//x.test/a(1).png"); color: #123456; }\n' +
+        '.b { color: var(--text-primary); } // was #654321'
+    ),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    placed('/* url(//x.test/a.png */ .a { color: #123456; } /* ) */'),
+    [[1, '#123456', 'literal']]
+  );
+  check(
+    'an unquoted url() in inline styles hides nothing after it on its line',
+    ts('@Component({\n  styles: `.a { background: url(https://x.test/a.png); color: #123456; }`,\n})\nclass A {}'),
+    ['#123456']
+  );
+  check(
+    'a custom property after an unquoted url() on its line is declared',
+    declaredIn('.a { background: url(//x.test/a.png); --brand-fill: #fff; }\n.b { --brand-ink: #000; }'),
+    ['--brand-fill', '--brand-ink']
+  );
+  check(
+    'a marker spelled in a string after an unquoted url() exempts nothing',
+    scss(".a { background: url(https://x.test/a.png); content: 'colors:allow(brand) the mark'; color: #abc; }"),
+    ['#abc']
+  );
+  check(
+    "a marker spelled in an unquoted url()'s address exempts nothing",
+    scss('.a { background: url(/img/colors:allow(brand).png); color: #abc; }'),
+    ['#abc']
+  );
+  check(
+    'nor does a colors:allow-start spelled in one open a block',
+    (({ kept: hits, errors }) => ({ kept: hits.map((hit) => hit.token), errors }))(
+      review(
+        'scss',
+        '.a { background: url(/img/colors:allow-start(brand) x.png); }\n.b { color: #abc; }\n/* colors:allow-end */',
+        { declared }
+      )
+    ),
+    { kept: ['#abc'], errors: ['line 3: colors:allow-end with no colors:allow-start before it'] }
+  );
+  check(
+    'a new URL( in TypeScript stays code',
+    categorySurfaceKeys(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI); ' +
+        '// was export const CATEGORY_SURFACES = { ghost: {} };\n' +
+        'export const CATEGORY_SURFACES = {\n' +
+        "  panel: { light: ['#f0f1f9'] }, // hover: not a key\n" +
+        "  iconGrid: { light: ['#fbf8ff'] },\n" +
+        '};'
+    ),
+    ['panel', 'iconGrid']
+  );
   check('a valid allowed row', allowedRowValid({ kind: 'brand', count: 2, reason: 'the provider mark' }), true);
   check('an allowed row with an empty reason', allowedRowValid({ kind: 'brand', count: 2, reason: '' }), false);
   check('an allowed row with an unknown kind', allowedRowValid({ kind: 'pretty', count: 2, reason: 'x' }), false);

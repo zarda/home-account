@@ -38,8 +38,6 @@ const DOC = 'docs/emulator-blind-spots.md';
 const source = readFileSync(SOURCE, 'utf8');
 const fields = [...source.matchAll(/\{\s*field:\s*'([^']+)',\s*op:\s*'=='/g)].map(m => m[1]);
 
-// Shape guard: the day buildTransactionWhere is refactored past this regex,
-// the checker must fail loudly rather than verify an empty contract.
 if (fields.length < 2) {
   console.error(
     `${SOURCE}: expected at least two equality fields in buildTransactionWhere, ` +
@@ -57,9 +55,11 @@ for (let mask = 1; mask < 1 << fields.length; mask++) {
 
 const declared = JSON.parse(readFileSync(INDEXES, 'utf8')).indexes ?? [];
 
-// Firestore accepts any order among an index's equality fields; only date
-// must come last with the right direction. Set-wise match, so a valid
-// permutation someone wrote by hand is not reported as missing.
+/**
+ * Firestore accepts any order among an index's equality fields; only date
+ * must come last with the right direction. Set-wise match, so a valid
+ * permutation someone wrote by hand is not reported as missing.
+ */
 function covers(entry, subset, direction) {
   if (entry.collectionGroup !== 'transactions') return false;
   const entryFields = entry.fields ?? [];

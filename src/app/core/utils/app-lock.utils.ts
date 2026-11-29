@@ -42,17 +42,18 @@ export function writePinRecord(userId: string, record: PinRecord): boolean {
     localStorage.setItem(appLockStorageKey(userId), JSON.stringify(record));
     return true;
   } catch {
-    // Private browsing and full quotas both throw; the caller reports that the
-    // PIN could not be saved rather than claiming a lock that will not hold.
     return false;
   }
 }
 
+/**
+ * Drops this device's credential. A store that refuses the removal leaves nothing to do: the record
+ * is unreadable either way.
+ */
 export function clearPinRecord(userId: string): void {
   try {
     localStorage.removeItem(appLockStorageKey(userId));
   } catch {
-    // Nothing to do — the record is unreadable either way.
   }
 }
 
@@ -69,6 +70,10 @@ export function readBiometricOptIn(userId: string): boolean {
   }
 }
 
+/**
+ * Records the biometric opt-in, or removes it. Storage refusing the write is let go: it only costs
+ * the opt-in surviving a reload.
+ */
 export function writeBiometricOptIn(userId: string, on: boolean): void {
   try {
     if (on) {
@@ -77,15 +82,14 @@ export function writeBiometricOptIn(userId: string, on: boolean): void {
       localStorage.removeItem(biometricOptInStorageKey(userId));
     }
   } catch {
-    // Storage refusing the write only costs the opt-in surviving a reload.
   }
 }
 
+/** Drops the biometric opt-in. A store that refuses the removal leaves nothing to do. */
 export function clearBiometricOptIn(userId: string): void {
   try {
     localStorage.removeItem(biometricOptInStorageKey(userId));
   } catch {
-    // Nothing to do.
   }
 }
 
@@ -121,19 +125,22 @@ export function readAttemptState(userId: string): AttemptState {
   }
 }
 
+/**
+ * Keeps the failed-attempt state across reloads. Storage refusing the write is let go: it only costs
+ * the cross-reload backoff.
+ */
 export function writeAttemptState(userId: string, state: AttemptState): void {
   try {
     localStorage.setItem(attemptStorageKey(userId), JSON.stringify(state));
   } catch {
-    // Storage refusing the write only costs the cross-reload backoff.
   }
 }
 
+/** Drops the failed-attempt state. A store that refuses the removal leaves nothing to do. */
 export function clearAttemptState(userId: string): void {
   try {
     localStorage.removeItem(attemptStorageKey(userId));
   } catch {
-    // Nothing to do.
   }
 }
 

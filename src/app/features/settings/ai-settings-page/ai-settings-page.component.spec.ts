@@ -18,10 +18,13 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   accessibleName,
   catalogTranslator,
+  computedAs,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   settleAnimations,
+  shownRuns,
   summarizeViolations,
   withTheme,
 } from '../../../core/services/testing';
@@ -39,7 +42,6 @@ describe('AiSettingsPageComponent', () => {
   let providerKeysMock: jasmine.SpyObj<ProviderKeyService>;
   let categoryMemoryMock: jasmine.SpyObj<CategoryMemoryService>;
   let tagMemoryMock: jasmine.SpyObj<TagMemoryService>;
-  // How many merchants each memory holds, which a case can raise.
   let rememberedCategories: WritableSignal<number>;
   let rememberedTags: WritableSignal<number>;
   let providerKeysLoadFailed: ReturnType<typeof signal<boolean>>;
@@ -91,8 +93,6 @@ describe('AiSettingsPageComponent', () => {
     cloudLLMProviderMock.isProviderAvailable.and.returnValue(false);
 
     providerKeysLoadFailed = signal(false);
-    // The keys the service holds for the account, which a refused save leaves
-    // as they were.
     providerKeysStored = signal<ProviderSecrets | null>(null);
     providerKeysMock = jasmine.createSpyObj<ProviderKeyService>(
       'ProviderKeyService',
@@ -130,7 +130,7 @@ describe('AiSettingsPageComponent', () => {
         theme: 'system',
         defaultCategories: [],
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
     } as any);
     authServiceMock.updateUserPreferences.and.returnValue(Promise.resolve());
 
@@ -185,21 +185,12 @@ describe('AiSettingsPageComponent', () => {
     });
   });
 
-  /**
-   * The Auto sync switch is Material's inner `role="switch"` button. Its words
-   * are the span beside the toggle, which names it through `aria-labelledby`:
-   * Material hands the host's to the button, as the dashboard layout's toggles
-   * are named. Each locale renders its catalog's words.
-   */
   describe('the Auto sync switch (real template)', () => {
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`is named by the words beside it, in ${locale}`, async () => {
         const translator = catalogTranslator(locale);
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(translator);
-        // The translate pipe memoises on the locale and the catalog version.
-        // The bump is what a catalog's arrival does, so en, the locale already
-        // set, is read again too.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         fixture.detectChanges();
@@ -209,8 +200,6 @@ describe('AiSettingsPageComponent', () => {
         expect(toggle).withContext('the switch').not.toBeNull();
         if (!row || !toggle) return;
         expect(accessibleName(toggle)).toBe(catalogTranslator(locale, { strict: true })('aiPage.autoSync'));
-        // Material's empty <label for> stays: the shared pass no longer takes
-        // a label it cannot see as the switch's name.
         const violations = summarizeViolations(await runAxe(row));
         expect(violations.filter(line => line.startsWith('button-name'))).withContext(locale).toEqual([]);
       });
@@ -228,7 +217,7 @@ describe('AiSettingsPageComponent', () => {
           defaultCategories: [],
           ...preferences,
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
       } as any);
       component.ngOnInit();
     }
@@ -271,8 +260,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('storage card', () => {
-    // .storage-icon also decorates the category- and tag-memory cards, so
-    // the title text is what actually singles out the Storage Info card.
     function findStorageCard(): HTMLElement {
       const cards = Array.from(
         fixture.nativeElement.querySelectorAll('mat-card')
@@ -280,7 +267,7 @@ describe('AiSettingsPageComponent', () => {
       const card = cards.find(
         (c) =>
           c.querySelector('.storage-icon') &&
-          c.querySelector('mat-card-title')?.textContent?.trim() === 'aiPage.storageInfo'
+          c.querySelector('.mat-mdc-card-title')?.textContent?.trim() === 'aiPage.storageInfo'
       );
       if (!card) throw new Error('Storage Info card not found');
       return card;
@@ -292,6 +279,32 @@ describe('AiSettingsPageComponent', () => {
       expect(rows.length).toBe(1);
       expect(rows[0].querySelector('.info-label')!.textContent!.trim()).toBe('aiPage.platform');
       expect(fixture.nativeElement.textContent).not.toContain('aiPage.totalCache');
+    });
+  });
+
+  describe('its headings (real template)', () => {
+    it('titles each card one level under what heads it: each provider h3 under Cloud AI Providers, every other card h2 under the page', () => {
+      cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+      const configured = TestBed.createComponent(AiSettingsPageComponent);
+      configured.detectChanges();
+      const page = configured.nativeElement as HTMLElement;
+
+      expect(headingOutline(page)).toEqual([
+        'h1 aiPage.title',
+        'h2 settings.cloudAiProviders',
+        'h3 Google Gemini',
+        'h3 OpenAI (ChatGPT)',
+        'h3 Anthropic Claude',
+        'h2 settings.providerPreferences',
+        'h2 aiPage.insightsSettings',
+        'h2 aiPage.offlineQueue',
+        'h2 aiPage.categoryMemoryTitle',
+        'h2 aiPage.tagMemoryTitle',
+        'h2 aiPage.storageInfo',
+      ]);
+      expect(Array.from(page.querySelectorAll('.mat-mdc-card-title'), title => title.tagName))
+        .withContext("every card's own title is one of those headings, Provider preferences shown as two providers are set")
+        .toEqual(['H3', 'H3', 'H3', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
     });
   });
 
@@ -326,10 +339,11 @@ describe('AiSettingsPageComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueClearFailed');
     });
 
-    // pendingQueueCount() already disables Sync at zero, so both cases below
-    // set it above zero first — a fresh component instance, because the
-    // mock's pendingCount is a plain spy rather than a signal, and the
-    // computed that reads it never recomputes after its first read.
+    /**
+     * A fresh page whose queue holds `pendingCount` items, since Sync is
+     * disabled at zero: the mock's pendingCount is a plain spy, not a signal,
+     * so the computed that reads it never reads it again.
+     */
     function renderWithQueue(pendingCount: number, closedForUpgrade: boolean): ComponentFixture<AiSettingsPageComponent> {
       offlineQueueServiceMock.pendingCount.and.returnValue(pendingCount);
       offlineQueueServiceMock.closedForUpgrade.and.returnValue(closedForUpgrade);
@@ -365,9 +379,6 @@ describe('AiSettingsPageComponent', () => {
       expect(findSyncButton(localFixture).disabled).toBeFalse();
     });
 
-    // Pin. A save in flight must not lock the drain's own button: the drain
-    // waits for the key's bring-up by itself, so Sync Now stays enabled while a
-    // key is being saved.
     it('leaves Sync enabled while a key save is still in flight', async () => {
       const f = renderWithQueue(3, false);
       await f.whenStable();
@@ -378,10 +389,10 @@ describe('AiSettingsPageComponent', () => {
         input.dispatchEvent(new Event('blur'));
 
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledWith('gemini', undefined);
-        // No auto-detect in a zone-mode fixture: without this the read below
-        // sees the template as it was before the save began.
         f.detectChanges();
-        expect(findSyncButton(f).disabled).toBeFalse();
+        expect(findSyncButton(f).disabled)
+          .withContext('Sync, read after detectChanges: a zone-mode fixture detects nothing by itself, and the template from before the save would pass')
+          .toBeFalse();
       } finally {
         release();
       }
@@ -394,9 +405,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('does not report a sync it did not run while one is already running', async () => {
-      // The disabled button is not the guard: a second press landing before
-      // the first one's render, or a keyboard activation, still reaches the
-      // method, and the service then returns early with nothing synced.
       const syncing = signal(true);
       offlineQueueServiceMock.isSyncing.and.callFake(syncing);
       const page = renderWithQueue(3, false).componentInstance;
@@ -406,8 +414,6 @@ describe('AiSettingsPageComponent', () => {
       expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
 
-      // Positive proof: the same page, once the running sync ends, does sync
-      // and says so.
       syncing.set(false);
       await page.syncQueue();
 
@@ -426,8 +432,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('does not report a queue it cannot reach as cleared', async () => {
-      // The disabled button is not the guard: a keyboard activation racing
-      // the close, or any other caller, still reaches the method.
       const closed = renderWithQueue(3, true).componentInstance;
 
       await closed.clearQueue();
@@ -476,8 +480,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('provider API keys', () => {
-    // The button's own aria-label names it in both states, so the spinner
-    // is hidden rather than named — see check-icon-labels.mjs.
     it('hides the test-button spinner from the accessibility tree', () => {
       component.isTestingGemini.set(true);
       fixture.detectChanges();
@@ -518,18 +520,6 @@ describe('AiSettingsPageComponent', () => {
       }
     });
 
-    /**
-     * The three provider cards stand side by side, each with a key field, a
-     * remove for its key, a Get API Key link and a Test Key button, so each
-     * of the four names its provider and none reads as another card's. The
-     * link and the button keep the words they show inside the name, so a
-     * voice user can say what they see (WCAG 2.5.3); the field is named by
-     * its label, which shows the provider. Every key is set, so every card
-     * shows its remove and an enabled Test Key. Once its provider is
-     * configured, the OpenAI card and the Claude card each show a model
-     * select too, named by its label as the field is; the Gemini card's two
-     * say what each picks a model for, and no other card has them.
-     */
     describe('each card names its provider (real template)', () => {
       const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
       /** The providers whose card holds one model select. */
@@ -562,7 +552,6 @@ describe('AiSettingsPageComponent', () => {
       function speak(locale: 'en' | 'ja' | 'tc'): HTMLElement[] {
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(catalogTranslator(locale));
-        // The translate pipe memoises on the locale and the catalog version.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         component.geminiApiKey.set('g-key');
@@ -619,7 +608,6 @@ describe('AiSettingsPageComponent', () => {
             .withContext('each link and Test Key shows its words as before')
             .toEqual(PROVIDERS.map(() => [t('settings.getApiKey'), t('settings.testApiKey')]));
 
-          // Busy, a Test Key shows a spinner in place of its words and keeps its name.
           component.isTestingGemini.set(true);
           component.isTestingOpenai.set(true);
           component.isTestingClaude.set(true);
@@ -634,7 +622,6 @@ describe('AiSettingsPageComponent', () => {
         });
 
         it(`names the OpenAI and Claude model selects by their provider, in ${locale}`, () => {
-          // A card shows its model select once its provider is configured.
           cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
           const cards = speak(locale);
           const selects = cards.slice(1).map(card => card.querySelector('.model-field mat-select'));
@@ -663,9 +650,6 @@ describe('AiSettingsPageComponent', () => {
       expect(component.openaiApiKey()).toBe('');
     });
 
-    // Keys go to the secrets document, never back onto the preferences map. The
-    // page hands the key to the strategy, which does the write itself and chains
-    // the bring-up; the page neither writes the document nor re-arms the provider.
     it('saves a key through the strategy, not the secrets store or user preferences', async () => {
       component.geminiApiKey.set('new-key');
 
@@ -696,8 +680,6 @@ describe('AiSettingsPageComponent', () => {
       expect(providerKeysMock.setKey).not.toHaveBeenCalled();
     });
 
-    // The fields render blank when the keys could not be read, so accepting a
-    // save here would write that blankness over the stored keys.
     it('saves nothing until the stored keys have actually been read', async () => {
       component.keysLoaded.set(false);
       component.geminiApiKey.set('');
@@ -738,10 +720,6 @@ describe('AiSettingsPageComponent', () => {
 
       it('lets no rejection out of a clear', async () => {
         strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
-        // Zone.js hands a rejection nobody caught to console.error as the bare
-        // value (no "Unhandled Promise rejection" prefix); it never reaches
-        // window's unhandledrejection. So the spy is the detector, and the
-        // page's own line must be the only one.
         const logged = spyOn(console, 'error');
         component.geminiApiKey.set('key');
 
@@ -749,15 +727,12 @@ describe('AiSettingsPageComponent', () => {
         await new Promise<void>(resolve => setTimeout(resolve, 0));
         await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-        // Positive proof that the clear reached the save and the notice, so the
-        // single line below is the whole story and not a rejection still in flight.
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('gemini', undefined);
         expect(notifications.error).toHaveBeenCalledOnceWith('aiPage.keySaveFailed');
         expect(logged.calls.allArgs()).toEqual([['[AI Settings] API key not saved:', jasmine.any(Error)]]);
       });
 
       it('shows the stored key again, with its clear button, after a refused clear', async () => {
-        // The key is still stored and armed; an empty field would say it was gone.
         strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
         spyOn(console, 'error');
         providerKeysStored.set({ gemini: 'stored-key' });
@@ -794,8 +769,6 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('leaves a field emptied by hand during a refused typed save empty', async () => {
-        // Only a refused clear shows the stored key again: the emptied field
-        // is the user's own edit, which its next blur saves.
         let refuse!: (error: Error) => void;
         strategyServiceMock.applyProviderKey.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
         spyOn(console, 'error');
@@ -860,10 +833,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('never hands a select the shared defaults to write into', () => {
-      // Until ngOnInit replaces it the field holds whatever the initialiser
-      // gave it, and [(ngModel)] writes straight through. Aliasing the
-      // constant made every later default assertion in the bundle read
-      // whatever a select on this page last chose.
       const fresh = TestBed.createComponent(AiSettingsPageComponent).componentInstance;
 
       expect(fresh.llmProviderPreferences).not.toBe(DEFAULT_LLM_PROVIDER_PREFERENCES);
@@ -873,8 +842,6 @@ describe('AiSettingsPageComponent', () => {
 
   describe('remembered tags', () => {
     it('loads what is already remembered when the page opens', () => {
-      // The count is display-only, so it is fetched alongside the keys rather
-      // than awaited ahead of them.
       expect(tagMemoryMock.ensureLoaded).toHaveBeenCalled();
     });
 
@@ -897,8 +864,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('grid tracks (#450)', () => {
-    // Both grids switch at 600px; Karma's headless window is what makes the
-    // switched rule (not the single-column default) the one under test.
     let configuredHost: HTMLElement | undefined;
 
     afterEach(() => {
@@ -971,8 +936,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('blames the network rather than the configuration when offline', () => {
-      // Offline with no cloud key is not the same statement as "you have not
-      // configured this": one is fixed by a key, the other by a signal.
       strategyServiceMock.useNativeOCR.and.returnValue(false);
       strategyServiceMock.canUseCloud.and.returnValue(false);
       pwaServiceMock.isOnline.and.returnValue(false);
@@ -1043,9 +1006,6 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('reverts the shown text model when storing it throws', () => {
-      // The select has already moved by the time the write fails, so the
-      // handler has to put the displayed value back or the page lies about
-      // what is stored.
       strategyServiceMock.preferences.and.returnValue({ autoSync: true, textModel: component.textModels[0].id });
       strategyServiceMock.updatePreferences.and.throwError('denied');
       const other = component.textModels[1].id;
@@ -1204,32 +1164,25 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('reports the failure and still lowers the flag', async () => {
-      // Raised before the call and lowered in a finally: a rejected clear
-      // that left it raised would freeze the button for the session.
       categoryMemoryMock.clear.and.rejectWith(new Error('denied'));
 
       await component.clearCategoryMemory();
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
-      expect(component.clearingCategoryMemory()).toBeFalse();
+      expect(component.clearingCategoryMemory())
+        .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
+        .toBeFalse();
     });
   });
 
-  /**
-   * The remembered-categories card and the remembered-tags card each end in a
-   * clear, and the two show together. Their words are the same in en and tc
-   * ("Forget all") and differ in ja only by chance, so each is named for what
-   * it forgets: its card's title, with the words it shows whole inside the
-   * name (WCAG 2.5.3), whether there is anything to forget or not.
-   */
-  describe('the two memory clears (real template)', () => {
+  describe("the two memory clears, which show together in the same words, so each is named by its card's title for what it forgets (real template)", () => {
     const CLEARS = [
       { title: 'aiPage.categoryMemoryTitle', shows: 'aiPage.categoryMemoryClear', label: 'aiPage.categoryMemoryClearLabel' },
       { title: 'aiPage.tagMemoryTitle', shows: 'aiPage.tagMemoryClear', label: 'aiPage.tagMemoryClearLabel' },
     ] as const;
     const pinned = {
       en: ['Forget all remembered categories', 'Forget all remembered tags'],
-      ja: ['記憶したカテゴリをすべて削除', '記憶されたタグをすべて忘れる'],
+      ja: ['記憶したカテゴリをすべて忘れる', '記憶されたタグをすべて忘れる'],
       tc: ['將已記住的分類全部忘記', '將已記住的標籤全部忘記'],
     } as const;
 
@@ -1241,7 +1194,6 @@ describe('AiSettingsPageComponent', () => {
       it(`names each clear for what it forgets, holding the words it shows, in ${locale}`, () => {
         const translation = TestBed.inject(TranslationService);
         spyOn(translation, 't').and.callFake(catalogTranslator(locale));
-        // The translate pipe memoises on the locale and the catalog version.
         translation.currentLocale.set(locale);
         translation.translationsVersion.update(version => version + 1);
         const t = catalogTranslator(locale);
@@ -1250,7 +1202,7 @@ describe('AiSettingsPageComponent', () => {
         /** The clear on the card whose title reads `titleKey`'s words. */
         const clearOn = (titleKey: string): HTMLButtonElement => {
           const card = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-card')).find(
-            found => found.querySelector('mat-card-title')?.textContent?.trim() === t(titleKey)
+            found => found.querySelector('.mat-mdc-card-title')?.textContent?.trim() === t(titleKey)
           );
           const button = card?.querySelector<HTMLButtonElement>('mat-card-actions button') ?? null;
           expect(button).withContext(`the clear on the card titled ${t(titleKey)}`).not.toBeNull();
@@ -1278,13 +1230,58 @@ describe('AiSettingsPageComponent', () => {
           expect(names).withContext(state).toEqual(CLEARS.map(clear => strict(clear.label)));
         };
 
-        // Nothing remembered: both clears are disabled and keep their names.
         read('nothing to forget', true);
 
         rememberedCategories.set(4);
         rememberedTags.set(2);
         fixture.detectChanges();
         read('something to forget', false);
+      });
+    }
+  });
+
+  describe('the remembered categories and remembered tags cards, side by side (real template)', () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`count their merchants and clear them in the same words, and neither the clear nor the notice it raises reads as a delete, in ${locale}`, async () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const translation = TestBed.inject(TranslationService);
+        spyOn(translation, 't').and.callFake(catalogTranslator(locale));
+        translation.currentLocale.set(locale);
+        translation.translationsVersion.update(version => version + 1);
+        rememberedCategories.set(3);
+        rememberedTags.set(2);
+        fixture.detectChanges();
+
+        const page = fixture.nativeElement as HTMLElement;
+        const cardTitled = (key: string) => Array.from(page.querySelectorAll('mat-card'))
+          .find(card => card.querySelector('h2')?.textContent?.trim() === t(key)) as HTMLElement;
+        const read = (card: HTMLElement) => {
+          const clear = card.querySelector('mat-card-actions button') as HTMLButtonElement;
+          const shown = shownRuns(clear).join(' ');
+          return { count: card.querySelector('.info-label')?.textContent?.trim(), shown, clear };
+        };
+        const categories = read(cardTitled('aiPage.categoryMemoryTitle'));
+        const tags = read(cardTitled('aiPage.tagMemoryTitle'));
+
+        expect(categories.count).withContext('the category card counts its merchants').toBeTruthy();
+        expect(tags.count).withContext('in the words the category card counts them').toBe(categories.count);
+        expect(categories.shown).withContext('the category card clears').toBeTruthy();
+        expect(tags.shown).withContext('in the words the category card clears').toBe(categories.shown);
+        for (const elsewhere of ['settings.deleteAll', 'import.clearHistory']) {
+          expect(categories.shown).withContext(`not in the words of ${elsewhere}, a delete`).not.toBe(t(elsewhere));
+        }
+
+        categories.clear.click();
+        tags.clear.click();
+        await fixture.whenStable();
+        const notices = notifications.success.calls.allArgs().map(([notice]) => notice);
+        expect(notices.length).withContext('a notice from each clear').toBe(2);
+        const deleted = t('common.delete').toLowerCase();
+        for (const notice of notices) {
+          expect(notice.toLowerCase())
+            .withContext(`"${notice}" says what was forgotten, not that it was deleted (${deleted})`)
+            .not.toContain(deleted);
+        }
       });
     }
   });
@@ -1300,19 +1297,6 @@ describe('AiSettingsPageComponent', () => {
   });
 
   describe('colours, as painted', () => {
-    /** What `box-shadow: <value>` computes to under the theme on <html> now. */
-    function shadowOf(value: string): string {
-      const probe = document.createElement('div');
-      probe.style.boxShadow = value;
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).boxShadow;
-      } finally {
-        probe.remove();
-      }
-    }
-
     it("rings a configured provider card in --mat-sys-primary, and in dark lifts it with the theme's --shadow-md", () => {
       cloudLLMProviderMock.isProviderAvailable.and.callFake(provider => provider === 'gemini');
       const configured = TestBed.createComponent(AiSettingsPageComponent);
@@ -1324,13 +1308,13 @@ describe('AiSettingsPageComponent', () => {
         settleAnimations(document);
         expect(getComputedStyle(card).boxShadow)
           .withContext('light')
-          .toBe(shadowOf('0 0 0 1px var(--mat-sys-primary)'));
+          .toBe(computedAs('0 0 0 1px var(--mat-sys-primary)', 'box-shadow'));
       });
       withTheme('dark', () => {
         settleAnimations(document);
         expect(getComputedStyle(card).boxShadow)
           .withContext('dark')
-          .toBe(shadowOf('0 0 0 1px var(--mat-sys-primary), var(--shadow-md)'));
+          .toBe(computedAs('0 0 0 1px var(--mat-sys-primary), var(--shadow-md)', 'box-shadow'));
       });
     });
   });

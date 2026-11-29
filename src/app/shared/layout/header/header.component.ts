@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, EventEmitter, HostBinding, Input, NgZone, OnDestroy, OnInit, Output, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnDestroy, OnInit, Output, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 
 import { Router, RouterLink, NavigationEnd } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -23,6 +23,11 @@ import { filter, map, Subscription } from 'rxjs';
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
 
+/**
+ * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
+ * menu have no other way in, and the title is ornament. appFitText scales it down whole, so a longer
+ * translation is made smaller rather than cut.
+ */
 @Component({
   selector: 'app-header',
   standalone: true,
@@ -39,6 +44,9 @@ const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
+  host: {
+    '(focusin)': 'showForFocus()',
+  },
 })
 export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   @Input() isSidebarOpen = true;
@@ -47,6 +55,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private authService = inject(AuthService);
   private pendingDelete = inject(PendingDeleteService);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
   private breakpointObserver = inject(BreakpointObserver);
   private dialog = inject(MatDialog);
@@ -59,23 +68,33 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private rafPending = false;
   private rafId = 0;
 
-  // Auto-hide is a mobile pattern; on tablet/desktop the header stays put.
+  /** Auto-hide is a mobile pattern; on tablet/desktop the header stays put. */
   private isMobileViewport = toSignal(
     this.breakpointObserver.observe(APP_BREAKPOINTS.mobile).pipe(map((r) => r.matches)),
     { initialValue: false }
   );
 
-  // The '?' hint speaks to a keyboard, and the docked-desktop width is the
-  // one where the app assumes there is one.
+  /**
+   * The '?' hint speaks to a keyboard, and the docked-desktop width is the
+   * one where the app assumes there is one.
+   */
   private isDesktopViewport = toSignal(
     this.breakpointObserver.observe(APP_BREAKPOINTS.desktop).pipe(map((r) => r.matches)),
     { initialValue: false }
   );
 
-  // Per device, not per account: the hint teaches this device's keyboard.
+  /** Per device, not per account: the hint teaches this device's keyboard. */
   private shortcutsHintDismissed = signal(this.readShortcutsHintDismissed());
 
-  showShortcutsHint = computed(() => this.isDesktopViewport() && !this.shortcutsHintDismissed());
+  /**
+   * The one-time '?' hint, at desktop width until it is retired, and only
+   * while the account lets '?' act: a hint for a key turned off would teach
+   * a key that does nothing. Standing down for the switch retires nothing,
+   * so the hint comes back with the keys.
+   */
+  showShortcutsHint = computed(
+    () => this.isDesktopViewport() && !this.shortcutsHintDismissed() && this.keyboardShortcuts.characterShortcuts()
+  );
 
   currentUser = computed(() => this.authService.currentUser());
   isVisible = signal(true);
@@ -85,8 +104,10 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     accountDisplayName(this.currentUser()?.displayName, key => this.translation.t(key))
   );
 
-  // Resets to unfailed whenever the photo URL itself changes, so a stale
-  // failure never survives a sign-in as a different account.
+  /**
+   * Resets to unfailed whenever the photo URL itself changes, so a stale
+   * failure never survives a sign-in as a different account.
+   */
   avatarFailed = linkedSignal({ source: () => this.currentUser()?.photoURL, computation: () => false });
 
   @HostBinding('class.hidden')
@@ -95,8 +116,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   constructor() {
-    // The palette lists every shortcut whenever its search is empty, so once
-    // it has opened, by the button or by a key, the hint has said its piece.
     effect(() => {
       if (this.keyboardShortcuts.paletteOpened()) {
         untracked(() => this.dismissShortcutsHint());
@@ -105,7 +124,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnInit(): void {
-    // Reset header visibility on route change
     this.routerSubscription = this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -117,14 +135,15 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
       });
   }
 
+  /**
+   * Listens to the content's scroll outside the zone, since scroll events fire constantly and must not
+   * run app-wide change detection; the zone is entered again only when the header's visibility flips.
+   */
   ngAfterViewInit(): void {
-    // Find the main-container which has the scrollable content
     this.scrollContainer = document.querySelector('.main-container');
 
     if (this.scrollContainer) {
       this.scrollHandler = () => this.scheduleScrollFrame();
-      // Outside the zone: scroll events fire constantly and must not run
-      // app-wide change detection; we re-enter only when visibility flips.
       this.ngZone.runOutsideAngular(() => {
         this.scrollContainer!.addEventListener('scroll', this.scrollHandler!, { passive: true });
       });
@@ -153,20 +172,36 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  /**
+   * Focus entering the header brings it back on screen, so a Tab, a Shift+Tab or focus handed back to
+   * one of its controls never lands where a downward scroll took the header off screen on a phone
+   * (WCAG 2.4.7 and 2.4.11).
+   */
+  showForFocus(): void {
+    this.isVisible.set(true);
+  }
+
+  /**
+   * On a phone a downward scroll past 64px takes the header off screen, and an upward one or the top
+   * of the page brings it back. While a control inside it holds focus the browser draws its focus
+   * indicator for (a Tab, a Shift+Tab, focus handed back after a key press), the scroll moves nothing,
+   * so that control stays on screen. Focus handed back after a tap or a click draws none: Material gives
+   * it to the User menu's button each time its menu closes, and the drawer's focus trap to Toggle
+   * sidebar as the drawer goes. Then, as once focus has left, the scroll decides.
+   */
   private computeVisibility(currentScrollY: number): boolean {
-    if (!this.isMobileViewport()) {
+    const active = document.activeElement;
+    const holdsKeyboardFocus = active !== null && this.host.nativeElement.contains(active) && active.matches(':focus-visible');
+    if (!this.isMobileViewport() || holdsKeyboardFocus) {
       return true;
     }
     if (currentScrollY < 10) {
-      // Always show at top of page
       return true;
     }
     if (currentScrollY > this.lastScrollY && currentScrollY > 64) {
-      // Scrolling down and past header height - hide
       return false;
     }
     if (currentScrollY < this.lastScrollY) {
-      // Scrolling up - show
       return true;
     }
     return this.isVisible();
@@ -184,16 +219,17 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     this.keyboardShortcuts.openPalette();
   }
 
+  /**
+   * Dismisses the shortcuts hint and remembers it on this device. When storage refuses the write the
+   * dismissal lasts only as long as this header, and a lock, which mounts a new one, shows the hint
+   * again: storage that reads but will not write is too rare to carry a session-wide flag for.
+   */
   dismissShortcutsHint(): void {
     if (this.shortcutsHintDismissed()) return;
     this.shortcutsHintDismissed.set(true);
     try {
       localStorage.setItem(SHORTCUTS_HINT_KEY, 'true');
     } catch {
-      // Storage refused the write: the dismissal lasts only as long as this
-      // header, and a lock, which mounts a new one, shows the hint again.
-      // Storage that reads but will not write is too rare to carry a
-      // session-wide flag for.
     }
   }
 
@@ -201,9 +237,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     try {
       return localStorage.getItem(SHORTCUTS_HINT_KEY) === 'true';
     } catch {
-      // Unreadable storage could never keep a dismissal either, so the hint
-      // would come back on every launch. The palette's button and its own
-      // list of shortcuts still teach the keys.
       return true;
     }
   }
@@ -216,7 +249,6 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async logout(): Promise<void> {
-    // A transaction delete still inside its Undo window is made real first.
     await this.pendingDelete.flushBeforeSignOut();
     await this.authService.signOut();
     this.router.navigate(['/login']);

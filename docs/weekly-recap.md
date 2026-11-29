@@ -190,6 +190,13 @@ the account has news for ([one-shot-reads.md](one-shot-reads.md)). So:
 - a yes is remembered per account and week for the session, and a quiet
   answer is asked again on the next pass, since the next expense makes it
   news;
+- while a quiet answer stands, the first add or update this device saves
+  that can give the week news (under that account, with the recap on, dated
+  in the fortnight the gate reads for the week announced at the write) drops
+  the answer and sweeps at once, past the debounce; a delete never makes a
+  week news, and any other write starts nothing
+  ([reminders.md](reminders.md#the-weekly-recap-nudge),
+  `watchOwnWrites` in `reminder.service.ts`);
 - the web never books the nudge, so it never asks.
 
 **Its tap opens the card.** The route is `/dashboard?recap={week key}`, the
@@ -293,10 +300,14 @@ narrative is bounded by its key.
   between the two leaves the nudge unbooked until the next sweep runs.
 - **An empty pair of weeks shows nothing**, so a quiet fortnight looks
   identical to the feature being off.
-- **A week that gains news after the last sweep is not nudged.** The gate is
-  asked by a sweep. An expense recorded after a quiet answer, on another
-  device or on this one with no sweep after it, books nothing until the next
-  sweep runs; if none runs before Monday at nine, there is no nudge.
+- **A week that gains news elsewhere waits for the next sweep.** An expense
+  this device adds or updates after a quiet answer sweeps at once and books
+  the nudge, but one added on another device, or saved here while the gate is
+  reading, books nothing until the next sweep runs, and a closed app runs
+  nothing; if no sweep runs before Monday at nine, there is no nudge. An
+  income row in the week before still starts a pass, since a mutation does
+  not say which kind of row it saved
+  ([reminders.md](reminders.md#known-gaps)).
 - **A week that loses its news keeps its nudge for the session.** A yes is
   remembered per account and week, so deleting the only expense of the
   fortnight leaves the booked nudge in place until a later session asks

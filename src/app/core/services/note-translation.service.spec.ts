@@ -15,6 +15,11 @@ describe('NoteTranslationService', () => {
   let service: NoteTranslationService;
   let translateText: jasmine.Spy;
   let analytics: jasmine.SpyObj<AnalyticsService>;
+  /**
+   * The façade's `hasAnyCloudProvider`, a signal rather than a spy's answer:
+   * `available` is a computed over it, and a double answering from a captured
+   * boolean would never invalidate it.
+   */
   let hasProvider: ReturnType<typeof signal<boolean>>;
   let provider: ReturnType<typeof signal<LLMProvider | null>>;
   let locale: ReturnType<typeof signal<SupportedLocale>>;
@@ -28,9 +33,6 @@ describe('NoteTranslationService', () => {
     locale = signal<SupportedLocale>('en');
     userId = signal<string | null>('user-1');
 
-    // The two availability members are read through signals rather than
-    // returned from spies: `available` is a computed over hasAnyCloudProvider,
-    // and a double answering from a captured boolean would never invalidate it.
     translateText = jasmine.createSpy('translateText').and.resolveTo(japanese);
     const cloudLLM = {
       translateText,
@@ -134,9 +136,6 @@ describe('NoteTranslationService', () => {
     });
 
     it('carries the value in the taxonomy', () => {
-      // The parameter is typed as `string` (derived from the JSON import), so
-      // nothing at compile time would catch the event being sent with a value
-      // AnalyticsService then drops on the floor at runtime.
       expect(ANALYTICS_EVENTS.ai_assist_used.params.feature).toContain('translation');
     });
   });

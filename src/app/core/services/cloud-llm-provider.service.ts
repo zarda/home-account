@@ -33,14 +33,18 @@ export class CloudLLMProviderService {
   private authService = inject(AuthService);
   private providerKeys = inject(ProviderKeyService);
 
-  // Supersedes a bring-up in flight: each one takes the next generation on
-  // entry, a reset bumps it, and a bring-up that finds it moved after an await
-  // makes no further arm call. A model switch only reads it.
+  /**
+   * Supersedes a bring-up in flight: each one takes the next generation on
+   * entry, a reset bumps it, and a bring-up that finds it moved after an await
+   * makes no further arm call. A model switch only reads it.
+   */
   private generation = 0;
 
-  // Provider availability is fully reactive: it flips when a provider's
-  // lazily-loaded SDK finishes initializing, instead of relying on
-  // imperative refreshes that could go stale
+  /**
+   * Provider availability is fully reactive: it flips when a provider's
+   * lazily-loaded SDK finishes initializing, instead of relying on
+   * imperative refreshes that could go stale
+   */
   providerStatus = computed<ProviderStatus>(() => ({
     gemini: this.geminiService.isAvailableSignal(),
     openai: this.openaiService.isAvailableSignal(),
@@ -104,26 +108,19 @@ export class CloudLLMProviderService {
    * wait reads the keys once more on it.
    */
   async initializeProviders(textModelId?: string, visionModelId?: string): Promise<BringUpOutcome> {
-    // Taking the next generation supersedes every bring-up before this one.
     const generation = ++this.generation;
     const { gemini, openai, claude } = await this.providerKeys.resolve();
-    // This read's own outcome: a failed read answers {} and sets the flag,
-    // so the flag is taken here, as the read lands, not later on.
     const outcome: BringUpOutcome = { keyReadFailed: this.providerKeys.loadFailed() };
-    // The key read landed after a reset or a newer bring-up.
     if (generation !== this.generation) return outcome;
 
     if (gemini) {
       await this.geminiService.reinitialize(gemini, textModelId, visionModelId);
-      // Superseded while Gemini armed: no fresh OpenAI or Claude arm.
       if (generation !== this.generation) return outcome;
     } else {
-      // Not reinitialize(undefined) — that re-arms from the environment key.
       this.geminiService.clear();
     }
 
     await this.openaiService.reinitialize(openai);
-    // Superseded while OpenAI armed: no fresh Claude arm.
     if (generation !== this.generation) return outcome;
     await this.claudeService.reinitialize(claude);
     return outcome;
@@ -156,10 +153,12 @@ export class CloudLLMProviderService {
    * A cleared Gemini key tears Gemini down. It is not handed to
    * reinitialize(undefined), which falls back to the build's environment key
    * and would leave Gemini armed after the user removed theirs.
+   *
+   * Resolves only once the arm has settled, after the provider's SDK has
+   * loaded when a key arms it, so an availability check made after awaiting
+   * it reads the new state rather than a stale false.
    */
   async updateProviderApiKey(provider: LLMProvider, apiKey: string | undefined): Promise<void> {
-    // Awaiting matters: initialization lazy-loads the provider SDK, and
-    // availability checks made before it resolves would read a stale false
     switch (provider) {
       case 'gemini':
         if (apiKey) {
@@ -201,7 +200,6 @@ export class CloudLLMProviderService {
   async reinitializeGemini(textModelId?: string, visionModelId?: string): Promise<void> {
     const generation = this.generation;
     const apiKey = await this.providerKeys.getKey('gemini');
-    // The key read landed after a reset or a newer bring-up.
     if (generation !== this.generation) return;
     if (!apiKey) {
       this.geminiService.clear();
@@ -323,15 +321,6 @@ export class CloudLLMProviderService {
     }
   }
 
-  // ============================================================
-  // Provider Features
-  //
-  // Every method resolves an adapter and calls it. There is no per-method
-  // switch any more: the adapter interface guarantees each provider offers
-  // the same surface, so adding a capability means adding it in one place
-  // rather than in eleven three-armed switches that nothing kept in step.
-  // ============================================================
-
   /**
    * The provider that should serve this feature, or a thrown error naming the
    * feature that has none.
@@ -363,8 +352,6 @@ export class CloudLLMProviderService {
       claude: this.claudeService,
     };
   }
-
-  // ---------------------------------------------- receipt scanning
 
   /** Parse a receipt image using the configured provider. */
   async parseReceipt(imageBase64: string, options?: AIRequestOptions): Promise<ParsedReceipt> {
@@ -427,8 +414,6 @@ export class CloudLLMProviderService {
     );
   }
 
-  // ---------------------------------------------- categorization
-
   /** Suggest a category for a transaction description. */
   async suggestCategory(description: string, categories: Category[]): Promise<string> {
     return this.resolve('categorization').suggestCategory(description, categories);
@@ -456,8 +441,6 @@ export class CloudLLMProviderService {
     return this.resolve('categorization').detectCSVMapping(headers, sampleRows);
   }
 
-  // ---------------------------------------------- search
-
   /**
    * Interpret a natural-language transaction search query into a structured
    * intent.
@@ -469,8 +452,6 @@ export class CloudLLMProviderService {
   async interpretSearchQuery(query: string, context: SearchQueryContext): Promise<SearchIntent> {
     return this.resolve('search').interpretSearchQuery(query, context);
   }
-
-  // ---------------------------------------------- insights
 
   /** Generate a spending summary. */
   async generateSpendingSummary(
@@ -511,8 +492,6 @@ export class CloudLLMProviderService {
     return this.resolve('insights').getFinancialAdvice(summary, baseCurrency, period);
   }
 
-  // ---------------------------------------------- translation
-
   /**
    * Read a note back in the app's own language.
    *
@@ -536,10 +515,6 @@ export class CloudLLMProviderService {
   ): Promise<NoteTranslation> {
     return this.resolveVision('translation').translateReceiptImage(imageBase64, options);
   }
-
-  // ============================================================
-  // Status and Info
-  // ============================================================
 
   /**
    * Get processing status across all providers.

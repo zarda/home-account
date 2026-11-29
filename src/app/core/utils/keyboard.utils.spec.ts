@@ -35,8 +35,6 @@ describe('ownsTypedKey', () => {
     });
   });
 
-  // Material's first-letter typeahead: none of these is a native control, so
-  // only the ARIA role or the overlay pane identifies them.
   describe('typeahead widgets', () => {
     it('owns the key on a closed select trigger', () => {
       expect(ownsTypedKey(withAttribute('role', 'combobox'))).toBeTrue();
@@ -75,7 +73,6 @@ describe('ownsTypedKey', () => {
       expect(ownsTypedKey(null)).toBeFalse();
     });
 
-    // A keydown dispatched on the document or window has no closest().
     it('leaves it free on a target that is not an element', () => {
       expect(ownsTypedKey(document)).toBeFalse();
       expect(ownsTypedKey(window)).toBeFalse();

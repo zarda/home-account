@@ -1,6 +1,6 @@
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import axe, { type AxeResults, type RunOptions, type Result } from 'axe-core';
+import axe, { type AxeResults, type ElementContext, type RunOptions, type Result } from 'axe-core';
 import type { EffectiveTheme, ThemeService } from '../theme.service';
 import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
 
@@ -38,7 +38,7 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  * Each is disabled by name rather than by dropping a whole tag, so everything
  * else in wcag2a/wcag2aa still runs — and the list is short enough to read.
  *
- * Three more limits would make a pass read clean where it never looked, and
+ * Four more limits would make a pass read clean where it never looked, and
  * each has a helper below rather than a caveat:
  *
  *   - **The fold.** Every page renders inside the shell's fixed scroller,
@@ -52,6 +52,10 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  *   - **The scheme.** A pass renders the host's `prefers-color-scheme`:
  *     dark on a dark Mac, light on CI. `withScheme` forces each of
  *     `AUDIT_SCHEMES` through the real ThemeService.
+ *   - **A rule that throws.** axe files it under `incomplete` with its
+ *     error and runs on, so the lines it never scored read clean.
+ *     `runRefusingSkips`, which every pass here goes through, throws
+ *     instead.
  *
  * What is deliberately NOT disabled:
  *   - **color-contrast.** `src/styles.scss` is in the Karma test target and
@@ -73,7 +77,6 @@ import { INTL_LOCALES, type SupportedLocale } from '../translation.service';
  *     heading.
  */
 export const DISABLED_RULES = [
-  // Karma's debug.html is the document: these all judge a whole page.
   'html-has-lang',
   'document-title',
   'landmark-one-main',
@@ -81,8 +84,6 @@ export const DISABLED_RULES = [
   'landmark-banner-is-top-level',
   'page-has-heading-one',
   'bypass',
-  // `region` wants every node inside a landmark. The routed element IS the
-  // main region's content, so its children are outside one by construction.
   'region',
 ] as const;
 
@@ -168,13 +169,45 @@ export function settleAnimations(doc: Document): void {
   }
 }
 
-/** Runs `options` over one element, once its motion has settled. */
-function runSettled(element: Element, options: RunOptions): Promise<AxeResults> {
-  settleAnimations(element.ownerDocument);
-  return axe.run(element, options);
+/**
+ * Each rule axe skipped on an error in `results`, as `<id> (<message>)`.
+ *
+ * axe does not fail a rule that throws. It files the rule under `incomplete`
+ * with its error and runs on, so the rule's lines are never scored, and a
+ * pass whose verdicts are read from `violations` or `passes` reads as clean
+ * where the rule never ran. The error is all that tells the two apart.
+ */
+export function skippedOnError(results: AxeResults): string[] {
+  return results.incomplete.flatMap(rule => (rule.error ? [`${rule.id} (${rule.error.message})`] : []));
 }
 
-/** Runs the shared pass over one element, once its motion has settled. */
+/**
+ * `axe.run` over `context` with `options`, refusing a pass in which axe
+ * skipped a rule on an error: it throws `axe skipped <id> (<message>) on an
+ * error`, each rule {@link skippedOnError} finds named in turn, rather than
+ * give results that read clean where the rule never ran. Every pass this file
+ * runs goes through it: the shared pass, the contrast sweep and the heading
+ * run.
+ */
+export async function runRefusingSkips(context: ElementContext, options: RunOptions): Promise<AxeResults> {
+  const results = await axe.run(context, options);
+  const skipped = skippedOnError(results);
+  if (skipped.length > 0) {
+    throw new Error(`axe skipped ${skipped.join(', ')} on an error`);
+  }
+  return results;
+}
+
+/** Runs `options` over one element, once its motion has settled, through {@link runRefusingSkips}. */
+function runSettled(element: Element, options: RunOptions): Promise<AxeResults> {
+  settleAnimations(element.ownerDocument);
+  return runRefusingSkips(element, options);
+}
+
+/**
+ * Runs the shared pass over one element, once its motion has settled. Throws,
+ * as {@link runRefusingSkips} does, when axe skipped a rule on an error.
+ */
 export function runAxe(element: Element): Promise<AxeResults> {
   return runSettled(element, axeOptions());
 }
@@ -205,13 +238,15 @@ export type ContrastPart = readonly [element: Element, label: string];
  *
  * A part's pass is a node of the rule's passes inside its element (the
  * element itself or a descendant), so a part is not held by the text of
- * another part, nor by text around it.
+ * another part, nor by text around it. A run in which axe skipped the rule on
+ * an error throws, as {@link runRefusingSkips} does, rather than read every
+ * part as unscored for no reason it can name.
  */
 export async function contrastUnscored(parts: readonly ContrastPart[]): Promise<string[]> {
   const [first] = parts;
   if (!first) return [];
   settleAnimations(first[0].ownerDocument);
-  const results = await axe.run({ include: parts.map(([element]) => element) }, contrastOptions());
+  const results = await runRefusingSkips({ include: parts.map(([element]) => element) }, contrastOptions());
   const inside = (element: Element, kind: Result[]) =>
     kind
       .find(result => result.id === 'color-contrast')
@@ -360,6 +395,25 @@ export function holdsShownWords(name: string, shown: string, locale: SupportedLo
   return false;
 }
 
+/**
+ * Each run of words `control` shows, as a voice user sees them (WCAG 2.5.3):
+ * its text nodes in document order, each on its own with its white space read
+ * as one space, past a mat-icon's ligature and whatever an aria-hidden element
+ * holds, which nobody reads as words. A node of white space alone is no run.
+ * A name built in TypeScript is read by no gate, so a spec holds each run in
+ * the control's name on its own, through {@link holdsShownWords}.
+ */
+export function shownRuns(control: Element): string[] {
+  const runs: string[] = [];
+  const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest('mat-icon, [aria-hidden="true"]')) continue;
+    const run = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (run) runs.push(run);
+  }
+  return runs;
+}
+
 /** A letter or a digit, in any script. */
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 /** A script written without spaces between its words. */
@@ -403,8 +457,6 @@ const HEADER_PX = 64;
  */
 export async function auditInView(node: Element): Promise<AxeResults> {
   const view = node.ownerDocument.defaultView ?? window;
-  // `instant`: a stylesheet's `scroll-behavior: smooth` would otherwise
-  // leave the node still travelling when the band is measured.
   node.scrollIntoView({ block: 'center', behavior: 'instant' });
   await new Promise<void>(resolve => view.requestAnimationFrame(() => resolve()));
 
@@ -480,18 +532,12 @@ export function withScheme<T>(themeService: ThemeService, scheme: EffectiveTheme
   try {
     themeService.setTheme(scheme);
     tickInZone();
-    // The service stamps a class only when the effective theme changes. A
-    // restore, or a spec's own cleanup, can have taken off the class it last
-    // stamped while it still resolves to `scheme`; passing through the other
-    // scheme makes it stamp again.
     if (!stamped()) {
       themeService.setTheme(other);
       tickInZone();
       themeService.setTheme(scheme);
       tickInZone();
     }
-    // A stubbed service, or one given a fake DOCUMENT, leaves the host's
-    // scheme on screen, and the pass would score it under the other's name.
     if (!stamped()) {
       throw new Error(`withScheme: ThemeService did not put .${scheme}-theme alone on <html>`);
     }
@@ -548,7 +594,9 @@ const NO_HEADING_FOUND = 'heading-order: no heading found';
  * A root with no heading leaves the rule inapplicable, and an inapplicable
  * rule reports no violation: a page whose headings had all gone would read
  * as ordered. So a run that neither passed nor failed a heading gives the
- * line `heading-order: no heading found`.
+ * line `heading-order: no heading found`. A run in which axe skipped the rule
+ * on an error throws, as {@link runRefusingSkips} does: it neither passed nor
+ * failed a heading, and would read as a page with none.
  *
  * axe orders every heading of the document and judges those inside `root`,
  * so the first heading in `root` is judged against the last one before it
@@ -556,7 +604,7 @@ const NO_HEADING_FOUND = 'heading-order: no heading found';
  * the document passes at any level.
  */
 export async function headingsOutOfOrder(root: Element): Promise<string[]> {
-  const results = await axe.run(root, headingOrderOptions());
+  const results = await runRefusingSkips(root, headingOrderOptions());
   const lines = summarizeViolations(results);
   const judged = [...results.passes, ...results.violations].some(result => result.id === 'heading-order');
   return judged ? lines : [...lines, NO_HEADING_FOUND];
@@ -571,9 +619,81 @@ export async function expectHeadingsInOrder(root: Element, where = 'the root'): 
 }
 
 /**
- * The headings under `root`, in document order, each as its level's tag and
- * its trimmed text: `h2 Budget Progress`. What a reader moving by heading
- * hears, for a spec to hold the outline whole.
+ * {@link headingsOutOfOrder}'s lines for a root that stands for a whole page,
+ * and one more when the page's first heading is not an h1:
+ * `heading-order: the page opens at h2, not h1`.
+ *
+ * axe judges the first heading of the document at any level, and Karma's
+ * page holds no heading of its own, so a routed page whose h1 had gone, or
+ * been made an h2, opened at h2 and read as ordered. `page-has-heading-one`
+ * asks for an h1, but it judges the whole document and is disabled here
+ * (DISABLED_RULES). The page's first heading is {@link firstReachableHeading},
+ * the first one `heading-order` itself orders, at the level
+ * {@link headingLevel} reads. A root with no heading gives only the line that
+ * says so.
+ */
+export async function pageHeadingsOutOfOrder(root: Element): Promise<string[]> {
+  const lines = await headingsOutOfOrder(root);
+  const opening = firstReachableHeading(root);
+  const level = opening === undefined ? undefined : headingLevel(opening);
+  return level === undefined || level === 1
+    ? lines
+    : [...lines, `heading-order: the page opens at h${level}, not h1`];
+}
+
+/**
+ * The first heading under `root` a reader can reach: an h1 to h6 or a
+ * `role="heading"` that {@link headingLevel} reads as a heading, is drawn and
+ * not `visibility: hidden`, and sits under no `inert` or `aria-hidden="true"`
+ * element. `heading-order` orders only the headings a screen reader reaches,
+ * so a hidden h1 ahead of a page's h2 does not open the page, and a hidden h2
+ * ahead of its h1 does not either. {@link headingOutline} lists every h1 to
+ * h6, reached or not.
+ */
+function firstReachableHeading(root: Element): Element | undefined {
+  return Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')).find(
+    heading =>
+      headingLevel(heading) !== undefined &&
+      heading.checkVisibility({ visibilityProperty: true }) &&
+      !heading.closest('[inert], [aria-hidden="true"]')
+  );
+}
+
+/**
+ * The level a reader hears for `element`, as `heading-order` reads it: its
+ * `aria-level` when that is a whole number from 1 up, else its tag's level,
+ * else 2 for a `role="heading"` that gives neither. Undefined when the first
+ * word of its `role` names another role, as an h1 with `role="presentation"`
+ * is heard as no heading.
+ */
+function headingLevel(element: Element): number | undefined {
+  const role = element.getAttribute('role')?.trim().toLowerCase().split(/\s+/)[0];
+  if (role && role !== 'heading') {
+    return undefined;
+  }
+  const ariaLevel = parseInt(element.getAttribute('aria-level') ?? '', 10);
+  if (ariaLevel >= 1) {
+    return ariaLevel;
+  }
+  const tagLevel = /^h([1-6])$/i.exec(element.tagName)?.[1];
+  return tagLevel === undefined ? 2 : Number(tagLevel);
+}
+
+/**
+ * Expects `root`, a whole page, to open at h1 and to hold headings none more
+ * than one level under the heading before it. `where` names the page in a
+ * failure.
+ */
+export async function expectPageHeadingsInOrder(root: Element, where = 'the page'): Promise<void> {
+  expect(await pageHeadingsOutOfOrder(root)).withContext(`heading-order on ${where}`).toEqual([]);
+}
+
+/**
+ * Every h1 to h6 under `root`, in document order, reached or not, each as
+ * its level's tag and its trimmed text: `h2 Budget Progress`, for a spec to
+ * hold the outline whole. It reads a heading's text, an icon's ligature
+ * included, not the name a reader moving by heading hears, so a heading
+ * whose words and name differ is read by a spec's own reader.
  */
 export function headingOutline(root: Element): string[] {
   return Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'), heading =>

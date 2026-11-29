@@ -1,5 +1,17 @@
-import { ChangeDetectionStrategy, Component, NgZone, Signal, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EnvironmentInjector,
+  NgZone,
+  Signal,
+  afterNextRender,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { Subject } from 'rxjs';
@@ -25,7 +37,15 @@ import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { TranslationService } from '../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../core/services/testing';
+import {
+  PALETTES,
+  createTranslationStub,
+  eachOptionState,
+  expectPainted,
+  inPalette,
+  type OptionState,
+  provideNoMotion
+} from '../../core/services/testing';
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
 import { HouseholdPageFocus } from './household-focus';
@@ -112,8 +132,6 @@ function membership(household: Household, overrides: Partial<HouseholdMembership
 /** The same shape as the app's household route, without the page the spec renders itself. */
 const ROUTES = [{ path: 'household', children: [{ path: ':hid', children: [] }] }];
 
-// Rendered throughout (ADR 0144): which state the page shows is the thing
-// under test, and only the template can say.
 describe('HouseholdComponent', () => {
   let fixture: ComponentFixture<HouseholdComponent>;
   let router: Router;
@@ -223,14 +241,9 @@ describe('HouseholdComponent', () => {
       setPlanWindow: jasmine.createSpy('setPlanWindow')
     };
     planListeners = new Map();
-    // The page's own plans service, watched: which household and which day
-    // the page hands it is the question, and its budgets' answer reaching the
-    // page's ledger.
     plansHousehold = spyOn(HouseholdPlansService.prototype, 'setHousehold').and.callThrough();
     plansNow = spyOn(HouseholdPlansService.prototype, 'setNow').and.callThrough();
     sharing = { reconcileAll: jasmine.createSpy('reconcileAll').and.resolveTo() };
-    // Straight to the fake: the case that needs the dynamic import itself
-    // lets it through.
     loader = spyOn(HouseholdComponent.prototype as unknown as SharingLoader, 'ledgerShare')
       .and.callFake(async () => sharing as unknown as LedgerShareService);
     catchUp = jasmine.createSpy('catchUpRecurringTransactions').and.resolveTo([]);
@@ -244,8 +257,6 @@ describe('HouseholdComponent', () => {
       selectedHouseholdId: selected,
       lostHouseholds,
       lostAccess: computed(() => lostHouseholds().size > 0),
-      // As the service does: a live membership becomes the selection, and its
-      // view loads afresh.
       select: jasmine.createSpy('select').and.callFake((householdId: string) => {
         const live = memberships().some(entry => entry.householdId === householdId && !entry.ended);
         if (!live || selected() === householdId) return;
@@ -314,14 +325,11 @@ describe('HouseholdComponent', () => {
       expect(service.disconnect).toHaveBeenCalledTimes(1);
     });
 
-    // A recurring rule's occurrences start private, and the page reads only
-    // what members shared, so posting them here would change nothing it shows.
     it("leaves the viewer's recurring rules to the pages that show their own records", () => {
       expect(catchUp).not.toHaveBeenCalled();
     });
   });
 
-  // Every swap of what the page shows takes the focused element with it.
   describe('where focus goes when an action swaps what the page shows', () => {
     it("moves to the member view's first heading once a create or join lands", async () => {
       status.set('none');
@@ -593,6 +601,72 @@ describe('HouseholdComponent', () => {
       expect(options()[1].textContent).not.toContain('household.members.roleOwner');
     });
 
+    /**
+     * Puts every choice of the open switcher through each state Material
+     * paints behind it (eachOptionState), in each of the four palettes, as
+     * high contrast overrides the role's --text-secondary: first with the
+     * household shown, then with the setup shown, so the setup choice is seen
+     * chosen as well as the household. `check` is given the choice, its state
+     * and the words a failure names it by.
+     */
+    async function eachChoicePainted(check: (choice: HTMLElement, state: OptionState, where: string) => void): Promise<void> {
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+      await settleRoute();
+      const select = fixture.debugElement.query(By.directive(MatSelect)).injector.get(MatSelect);
+      for (const shown of ['household', 'setup'] as const) {
+        if (shown === 'setup') {
+          choose('household.switcher.setup');
+          await settleRoute();
+        }
+        expect(switcherValue())
+          .withContext(`the ${shown} shown`)
+          .toBe(shown === 'setup' ? 'household.switcher.setup' : 'The Lins');
+        for (const { name, classes } of PALETTES) {
+          inPalette(classes, () =>
+            eachOptionState(select, render, (option, state) =>
+              check(option._getHostElement(), state, `${name}, the ${shown} shown, ${String(option.value)} ${state}`)
+            )
+          );
+        }
+      }
+    }
+
+    it("paints the setup choice in --color-primary-text at AA on the open panel, at rest and active, and in the chosen fill's own words once the setup shows, in the four palettes", async () => {
+      const read: string[] = [];
+      await eachChoicePainted((choice, state, where) => {
+        if (!choice.classList.contains('switcher-setup')) return;
+        read.push(where);
+        expectPainted(
+          choice.querySelector(':scope > .mdc-list-item__primary-text'),
+          state === 'selected' ? '--mat-sys-on-secondary-container' : '--color-primary-text',
+          `${where}: the setup choice`
+        );
+      });
+      expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
+    });
+
+    it("paints each household choice's name and the owner's role at AA on the open panel, at rest, active and chosen, with a household shown and with the setup shown, in the four palettes", async () => {
+      const names: string[] = [];
+      const roles: string[] = [];
+      await eachChoicePainted((choice, state, where) => {
+        if (choice.classList.contains('switcher-setup')) return;
+        names.push(where);
+        expectPainted(
+          choice.querySelector(':scope > .mdc-list-item__primary-text > span:not(.switcher-role)'),
+          state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface',
+          `${where}: its name`
+        );
+        const role = choice.querySelector('.switcher-role');
+        if (!role) return;
+        roles.push(where);
+        expectPainted(role, '--text-secondary', `${where}: its role`);
+      });
+      expect(names.length)
+        .withContext(`each name, chosen or at rest and active, in each palette with each shown: ${names.join('; ')}`)
+        .toBe(28);
+      expect(roles.length).withContext(`the owned household's role, in the same states: ${roles.join('; ')}`).toBe(12);
+    });
+
     it('shows with one membership, so starting or joining another stays one choice away', () => {
       showMember(HOUSEHOLD);
       openSwitcher();
@@ -655,7 +729,6 @@ describe('HouseholdComponent', () => {
       showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
       const select = switcher() as HTMLElement;
       select.focus();
-      // Material reads the legacy keyCode, which a constructed event leaves at 0.
       const keydown = (key: string, keyCode: number): KeyboardEvent => {
         const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
         Object.defineProperty(event, 'keyCode', { get: () => keyCode });
@@ -734,11 +807,6 @@ describe('HouseholdComponent', () => {
       });
     });
 
-    /**
-     * A switch is the viewer's own pick of another household, reported once
-     * its address is reached; which household it was would say more than
-     * the action.
-     */
     describe('household_action', () => {
       beforeEach(async () => {
         showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
@@ -867,8 +935,6 @@ describe('HouseholdComponent', () => {
         await settleRoute();
         status.set('unavailable');
         render();
-        // As the service does: a retry closes every listener, the index's
-        // with them, so nothing is selected until the index answers again.
         service.disconnect.and.callFake(() => {
           memberships.set([]);
           selected.set(null);
@@ -1083,8 +1149,6 @@ describe('HouseholdComponent', () => {
 
     describe('across midnight', () => {
       beforeEach(() => {
-        // The page the outer setup made armed a real timer; this one is made
-        // under the fake clock.
         fixture.destroy();
         plansNow.calls.reset();
         jasmine.clock().install();
@@ -1112,14 +1176,12 @@ describe('HouseholdComponent', () => {
       });
 
       it('are told the day the device wakes on when the page is shown again, however long its sleep held the timer back', () => {
-        // Asleep across midnight: the timer did not run.
         jasmine.clock().mockDate(new Date(2026, 8, 28, 7, 0, 0));
         document.dispatchEvent(new Event('visibilitychange'));
 
         expect(plansNow).toHaveBeenCalledTimes(2);
         expect(plansNow.calls.mostRecent().args[0]).toEqual(new Date(2026, 8, 28, 7, 0, 0));
 
-        // The wait is measured again from the time it woke at.
         jasmine.clock().tick(60_000);
         expect(plansNow).withContext("the night's timer does not run as well").toHaveBeenCalledTimes(2);
         jasmine.clock().tick(17 * 60 * 60 * 1000);
@@ -1278,8 +1340,6 @@ describe('HouseholdComponent', () => {
       household.set(HOUSEHOLD);
       status.set('member');
       render();
-      // The visit's own tidy aside (an index entry left from before): these
-      // count what a loss asks for.
       service.tidyEndedMemberships.calls.reset();
     });
 
@@ -1396,6 +1456,43 @@ describe('HouseholdComponent', () => {
         expect(document.activeElement).toBe(overviewTitle());
       });
 
+      it('leaves focus a render hook moved after the household was lost, before its heading rendered', async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        elsewhere.type = 'button';
+        try {
+          const leave = element().querySelector<HTMLButtonElement>('.stub-leave');
+          leave?.focus();
+          expect(document.activeElement).withContext('on the view about to be lost').toBe(leave);
+          loseAccess();
+          await settleFocus();
+          expect(document.activeElement).withContext('focus went with the view that was lost').toBe(document.body);
+
+          arrive(FLAT);
+          let seen: { active: Element | null; heading: boolean } | undefined;
+          afterNextRender(
+            {
+              earlyRead: () => {
+                seen = { active: document.activeElement, heading: !!overviewTitle() };
+                elsewhere.focus();
+              },
+            },
+            { injector: TestBed.inject(EnvironmentInjector) }
+          );
+          await settleFocus();
+
+          expect(seen)
+            .withContext('the hook ran once the heading rendered, before the landing looked')
+            .toEqual({ active: document.body, heading: true });
+          expect(overviewTitle()).withContext("the next household's first heading").not.toBeNull();
+          expect(pageFocus().awaited())
+            .withContext('the landing was asked for, focus having dropped when it was')
+            .toBeNull();
+          expect(document.activeElement).toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
       it("leaves the lost household's address for the next one's, in place", async () => {
         await router.navigateByUrl('/household/h1');
         await settleRoute();
@@ -1482,13 +1579,6 @@ describe('HouseholdComponent', () => {
     });
   });
 
-  /**
-   * An index entry whose membership ended while no page was listening, or
-   * while the page showed another household, is heard by no listener: a
-   * removal or a dissolve says nothing to a household the page does not
-   * follow, and a cold start reads the ended one as no membership with no
-   * loss seen. Nothing else would ever tidy it, so a visit tidies once.
-   */
   describe('an index entry left from before', () => {
     const TRIP = membership({ ...FLAT, id: 'h3', name: 'Trip' }, { ended: true });
 
@@ -1567,8 +1657,6 @@ describe('HouseholdComponent', () => {
       showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
       expect(service.tidyEndedMemberships).withContext("the visit's").toHaveBeenCalledTimes(1);
 
-      // Removed since, with its member document never held on this device:
-      // the server's null reads as no membership, and no loss is seen.
       service.select(FLAT.id);
       render();
       status.set('none');
@@ -1669,11 +1757,6 @@ describe('HouseholdComponent', () => {
       expect(service.tidyEndedMemberships).toHaveBeenCalledTimes(1);
     });
 
-    // The tidy runs from a component effect, created inside NgZone, so a
-    // rejection nobody caught is reported on NgZone.onError: window never
-    // hears a zone.js promise's rejection, and console.error is where one from
-    // the spec body's zone lands. The call records its zone, so a tidy run
-    // anywhere else could not pass this on an onError that had no chance to fire.
     it('lets a failed tidy pass without a word', async () => {
       const zoneErrors: unknown[] = [];
       const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
@@ -1733,14 +1816,8 @@ describe('HouseholdComponent', () => {
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // 375px less the app shell's 16px gutters; the page's own 16px padding
-      // leaves 311px for the header.
       host.style.display = 'block';
       host.style.width = '343px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels. Material's fields take their face from the
-      // --mat-sys tokens rather than from the host.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -1752,7 +1829,6 @@ describe('HouseholdComponent', () => {
     afterEach(() => host.remove());
 
     it('keeps the switcher, and a household name of the longest length, inside the page', async () => {
-      // One unbroken word: nothing to wrap on but the edge of the box.
       const longName = 'N'.repeat(HOUSEHOLD_NAME_MAX_LENGTH);
       const long: Household = { ...HOUSEHOLD, name: longName };
       showMember(long, [membership(long), membership(FLAT)]);
@@ -1775,10 +1851,6 @@ describe('HouseholdComponent', () => {
         expect(rect.left).withContext(`${label} starts inside`).toBeGreaterThanOrEqual(left - 0.5);
         expect(rect.right).withContext(`${label} ends inside`).toBeLessThanOrEqual(right + 0.5);
       }
-      // Material's own trigger CSS keeps its ellipsis declaration, which draws
-      // nothing once the name wraps: what shows a name is cut is text wider
-      // than its box. The select itself is not measured: its arrow glyph
-      // overhangs the arrow's own 10px box by design.
       for (const part of [valueBox, value]) {
         expect(getComputedStyle(part).whiteSpace).withContext(`${part.className} wraps`).not.toBe('nowrap');
         expect(part.scrollWidth).withContext(`nothing overflows ${part.className}`).toBeLessThanOrEqual(part.clientWidth + 1);
@@ -1789,8 +1861,6 @@ describe('HouseholdComponent', () => {
       expect(switcher()?.getBoundingClientRect().height)
         .withContext('a 40px target at least')
         .toBeGreaterThanOrEqual(40);
-      // Material lays a floated label out at up to 133% of its field and draws
-      // it at 75%; what must stay inside is the label as drawn.
       const floating = field.querySelector<HTMLElement>('.mdc-floating-label') as HTMLElement;
       expect(floating.classList).toContain('mdc-floating-label--float-above');
       expect(floating.getBoundingClientRect().right).toBeLessThanOrEqual(field.getBoundingClientRect().right + 0.5);
@@ -1801,7 +1871,6 @@ describe('HouseholdComponent', () => {
       const long: Household = { ...HOUSEHOLD, name: longName };
       showMember(long, [membership(long), membership(FLAT)]);
       openSwitcher();
-      // The phone's own edges, 16px out from the page on either side.
       const screenLeft = host.getBoundingClientRect().left - 16;
       const screenRight = screenLeft + 375;
 
@@ -1817,11 +1886,6 @@ describe('HouseholdComponent', () => {
   });
 });
 
-/**
- * The keys are asserted above; the English copy under them is asserted here,
- * in the catalog every other locale is kept at parity with. A household sees
- * only the rows its members share, and keeps budgets and goals of its own.
- */
 describe('the copy the household pages show', () => {
   const copy = en.household;
 

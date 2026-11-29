@@ -44,8 +44,6 @@ describe('DateFormatService', () => {
     service = TestBed.inject(DateFormatService);
   });
 
-  // A fresh service over a signed-in user holding this stored format. The
-  // locale is read per call, so a spec switches language on the mock.
   function withDateFormat(dateFormat: string): DateFormatService {
     return withUser({ preferences: { dateFormat } });
   }
@@ -68,14 +66,14 @@ describe('DateFormatService', () => {
 
   describe('formatDate', () => {
     it('should format a Date object', () => {
-      const date = new Date(2024, 0, 15); // Jan 15, 2024
+      const date = new Date(2024, 0, 15);
       const result = service.formatDate(date);
       expect(result).toBeTruthy();
       expect(typeof result).toBe('string');
     });
 
     it('should format a Firestore Timestamp', () => {
-      const date = new Date(2024, 5, 20); // Jun 20, 2024
+      const date = new Date(2024, 5, 20);
       const timestamp = {
         toDate: () => date,
         seconds: Math.floor(date.getTime() / 1000),
@@ -87,8 +85,6 @@ describe('DateFormatService', () => {
       expect(typeof result).toBe('string');
     });
 
-    // The three fixed patterns are a deliberate choice and must survive; only
-    // 'auto' — the default for new accounts — follows the language (#84).
     describe('against the stored preference', () => {
       const day = new Date(2024, 0, 15);
 
@@ -98,8 +94,6 @@ describe('DateFormatService', () => {
         expect(withDateFormat('YYYY-MM-DD').formatDate(day)).toBe('2024-01-15');
       });
 
-      // Pin: the numeric patterns zero-pad a single-digit day and month; they
-      // were padded by hand before they were split from `dayKey`.
       it('zero-pads a single-digit day and month in the numeric patterns', () => {
         const fifth = new Date(2026, 0, 5);
 
@@ -116,8 +110,6 @@ describe('DateFormatService', () => {
           }).format(day));
       });
 
-      // An account with nothing stored is a new one, and new accounts default
-      // to auto rather than to the old en-US pattern.
       it('treats an unset preference as auto', () => {
         mockTranslationService.getIntlLocale.and.returnValue('ja-JP');
         TestBed.resetTestingModule();
@@ -137,9 +129,6 @@ describe('DateFormatService', () => {
     });
   });
 
-  // The one read of what the user stored. The profile select seeds from it and
-  // whatever must follow the setting reads it, so "auto when absent" is
-  // written once (#500).
   describe('preference', () => {
     it('is the stored format', () => {
       expect(withDateFormat('DD/MM/YYYY').preference()).toBe('DD/MM/YYYY');
@@ -234,8 +223,6 @@ describe('DateFormatService', () => {
       expect(withDateFormat('MM/DD/YYYY').parseDate('2/31/2026')).toBeNull();
     });
 
-    // Every stored value is a string the account document held, so one that
-    // names an Object.prototype member must not be looked up as a format.
     it('reads a stored name that is an Object.prototype member as auto', () => {
       const day = new Date(2026, 7, 9);
       const autoText = new Intl.DateTimeFormat('en-US', {
@@ -251,8 +238,6 @@ describe('DateFormatService', () => {
       }
     });
 
-    // A reader who is shown a date and types it back must get the same day:
-    // the writer and the reader are two directions over one table.
     describe('round trip', () => {
       const days = [
         new Date(2026, 7, 9),
@@ -303,7 +288,6 @@ describe('DateFormatService', () => {
       const threeDaysAgo = new Date();
       threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
       const result = service.formatRelativeDate(threeDaysAgo);
-      // Should be a short weekday like "Mon", "Tue", etc.
       expect(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).toContain(result);
     });
 
@@ -311,7 +295,6 @@ describe('DateFormatService', () => {
       const oldDate = new Date();
       oldDate.setDate(oldDate.getDate() - 30);
       const result = service.formatRelativeDate(oldDate);
-      // Should be in format like "Dec 1" or "Nov 30"
       expect(result).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
     });
 

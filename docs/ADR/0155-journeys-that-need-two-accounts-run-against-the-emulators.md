@@ -128,6 +128,13 @@ few branches and its journeys have stopped moving.
   it is sent. The emulator's log is read for `Unable to access secret` and `No
   value found for secret parameter`: either means the callable is missing a
   secret it reads. `functions.ignore` keeps the file out of a deploy's upload.
+  *Corrected by
+  [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md):
+  with no `functions/.secret.local` the functions emulator loaded every
+  function and ran the feedback trigger with empty values, so the file is
+  there to point every send at the closed port, not to let the functions
+  load; pre-flight check 2 in [../e2e.md](../e2e.md) says how it is
+  written.*
 - **The venue is checked like the other one.** 0098's bundle check reads
   the project id out of every script the page loaded; in this venue it must
   be `demo-home-account`, and no script may carry `home-accounter`.

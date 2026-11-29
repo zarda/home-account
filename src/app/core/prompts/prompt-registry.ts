@@ -35,14 +35,10 @@ import { renderTranslateNote, renderTranslateReceiptImage } from './translation.
  * prompt is registered but unsent, or when a provider service grows a new inline
  * prompt literal instead of registering one.
  *
- * Why TypeScript and not JSON, when `analytics-events.json` deliberately went
- * the other way: that file is JSON because its consistency check has to read the
- * taxonomy's *values* — parameter names, allowed values — and compare them to a
- * markdown table, which needs `JSON.parse` from Node. This check only needs
- * prompt *ids* and call sites, which a regex finds in `.ts` just as well. And a
- * prompt in JSON is a `\n`-escaped single line whose diff is unreadable, which
- * would defeat the point: prompt wording is the thing reviewers most need to see
- * change.
+ * Why TypeScript and not JSON: the check only needs prompt *ids* and call sites,
+ * which a regex finds in `.ts` just as well. And a prompt in JSON is a
+ * `\n`-escaped single line whose diff is unreadable, which would defeat the
+ * point: prompt wording is the thing reviewers most need to see change.
  */
 export interface PromptDefinition<I = never> {
   /** Version this prompt id first shipped in. Mirrored in docs/prompts.md. */

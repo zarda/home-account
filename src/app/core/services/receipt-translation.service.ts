@@ -41,10 +41,6 @@ export class ReceiptTranslationService {
   readonly available = computed(() => this.cloudLLM.hasVisionProvider());
 
   constructor() {
-    // A receipt photo can carry the same personal detail as a note, so this
-    // cache is emptied on any account change and not only on sign-out: a
-    // shared device must never show one account's image under another's
-    // session.
     effect(() => {
       const userId = this.auth.userId();
       if (userId !== this.cachedFor) {
@@ -62,6 +58,10 @@ export class ReceiptTranslationService {
    * dropped connection or a failed download says nothing about the image,
    * and the retry the screen offers has to be able to reach the same slot
    * again.
+   *
+   * The use is reported after the cache check, so a hit costs nothing, and
+   * after the download, so a failed download (the CORS trap loadAsDataUrl
+   * documents) never reports a provider request that never happened.
    */
   async translate(transaction: Transaction, slot: number): Promise<NoteTranslation> {
     const key = this.cacheKey(transaction, slot);
@@ -72,9 +72,6 @@ export class ReceiptTranslationService {
 
     const dataUrl = await this.receiptImage.loadAsDataUrl(transaction, slot);
 
-    // After the cache check, so a hit costs nothing, and after the download,
-    // so a failed download — the CORS trap loadAsDataUrl documents — never
-    // reports a provider request that never happened.
     this.analytics.trackAiAssistUsed({ feature: 'translation' });
 
     const translated = await this.cloudLLM.translateReceiptImage(dataUrl);

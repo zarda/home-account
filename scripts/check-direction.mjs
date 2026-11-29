@@ -47,7 +47,8 @@
  * Comments are blanked before scanning, offsets preserved, so prose about
  * direction — and there is a lot of it in the converted stylesheets,
  * explaining what was there before — is not a direction violation. The
- * marker is read from the raw text for that exact reason.
+ * marker is read from the raw text for that exact reason. An unquoted
+ * `url(…)` is stepped over whole, so the `//` of its address opens no comment.
  *
  * `--print-baseline` prints the map for the current tree, sorted and
  * copy-pasteable; that is how the frozen baseline below was generated, and
@@ -197,8 +198,6 @@ const EQUIVALENTS = [
   [/^float\s*:\s*left/, 'float: inline-start'],
   [/^float\s*:\s*right/, 'float: inline-end'],
   [/^translateX\(/, 'an inset-inline offset, or a mirrored variant behind [dir="rtl"]'],
-  // `!?` so the important-prefixed forms the first utility pattern now
-  // matches still resolve to a suggestion rather than printing none.
   [/^!?-?ml-/, 'ms-*'],
   [/^!?-?mr-/, 'me-*'],
   [/^!?-?pl-/, 'ps-*'],
@@ -227,23 +226,47 @@ export function logicalEquivalent(match) {
 }
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. Its `//` (`url(http://…)`, `url(//cdn…)`) would open a line comment
+ * that blanks the rest of the line: a declaration after it, and a closing
+ * brace that markerRanges() counts.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks comments while preserving every byte offset, so a line number taken
  * from the masked text still points at the real line. Prose *about*
  * direction is not a direction violation: the converted stylesheets explain
  * at length which physical property used to be there, and those notes are
  * the reason the next person does not put it back. (Copied from
- * check-truncation.mjs, which needs the same thing for the same reason.)
+ * check-truncation.mjs, which needs the same thing for the same reason.) In
+ * code, and only there, it also steps past an unquoted `url(…)` to its `)`
+ * and blanks the address, so the address's `//` opens no comment; a `url(`
+ * inside a comment stays comment. That step is check-opacity.mjs's, and this
+ * copy takes it whole because it masks stylesheets alone. `blankAddress:
+ * false` steps past the address the same way but keeps its bytes: the line a
+ * hit reports is read from that mask, so it shows the address as written.
  */
-export function maskComments(source) {
+export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (c === 'u' || c === 'U') {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -325,7 +348,7 @@ export function markerRanges(raw, masked) {
         else if (c === '}') depth -= 1;
       }
       if (opened && depth <= 0) { end = j; break; }
-      if (!opened && depth < 0) break; // the enclosing block closed first
+      if (!opened && depth < 0) break;
     }
     ranges.push([i + 1, end + 1]);
   }
@@ -356,6 +379,7 @@ function matchesIn(line, patterns) {
 /** Hits in a stylesheet: the declaration patterns, plus utilities on `@apply` lines. */
 export function scanScss(source) {
   const masked = maskComments(source);
+  const shown = maskComments(source, { blankAddress: false }).split('\n');
   const ranges = markerRanges(source, masked);
   const hits = [];
 
@@ -367,7 +391,7 @@ export function scanScss(source) {
       ? [...SCSS_PATTERNS, ...UTILITY_PATTERNS]
       : SCSS_PATTERNS;
     for (const match of matchesIn(line, patterns)) {
-      hits.push({ line: lineNumber, match, text: line.trim() });
+      hits.push({ line: lineNumber, match, text: shown[index].trim() });
     }
   });
 
@@ -501,7 +525,6 @@ function selfTest() {
   const scssHits = (source) => scanScss(source).map((hit) => hit.match);
   const htmlHits = (source) => scanHtml(source).map((hit) => hit.match);
 
-  // --- must hit -----------------------------------------------------------
   check('a physical offset', scssHits('.a { left: 0; }'), ['left:']);
   check('the other physical offset', scssHits('.a { right: 4px; }'), ['right:']);
   check('a physical margin', scssHits('.a { margin-left: 8px; }'), ['margin-left:']);
@@ -517,8 +540,6 @@ function selfTest() {
   check('utilities inside @apply', scssHits('.a { @apply ml-2 text-right; }'), ['ml-2', 'text-right']);
   check('a physical margin utility', htmlHits('<div class="ml-2"></div>'), ['ml-2']);
   check('a negative physical margin utility', htmlHits('<div class="-mr-1"></div>'), ['-mr-1']);
-  // The important prefix is the house spelling for overriding Material, and
-  // `!-mr-2` is literally the form the conversion slice had to fix.
   check('an important-prefixed physical margin utility', htmlHits('<div class="!mr-2"></div>'), [
     '!mr-2',
   ]);
@@ -539,15 +560,12 @@ function selfTest() {
   ]);
   check('a physical border-side utility', htmlHits('<div class="border-r-2"></div>'), ['border-r-']);
 
-  // --- must not hit -------------------------------------------------------
   check('border-radius is not border-r', htmlHits('<div class="border-radius"></div>'), []);
   check('border-radius the declaration', scssHits('.a { border-radius: 8px; }'), []);
   check('rounded-lg is not rounded-l', htmlHits('<div class="rounded-lg rounded-full"></div>'), []);
   check('flex-start is not a side', scssHits('.a { align-items: flex-start; }'), []);
   check('flex-end is not a side', scssHits('.a { justify-content: flex-end; }'), []);
   check('the logical margin utilities', htmlHits('<div class="me-2 ms-2 ps-5 pe-3"></div>'), []);
-  // The converted spelling, important prefix and all: matching `!` must not
-  // drag `me`/`ms` into the alternation.
   check('the important-prefixed logical margin utility', htmlHits('<div class="!-me-2"></div>'), []);
   check('the important-prefixed logical utilities', htmlHits('<div class="!ms-2 !pe-3"></div>'), []);
   check('the logical margin utilities inside @apply', scssHits('.a { @apply ms-2 me-4; }'), []);
@@ -561,13 +579,10 @@ function selfTest() {
   check('prose in a block comment', scssHits('/* was margin-left: 8px before the sweep */\n.a { color: red; }'), []);
   check('prose in a line comment', scssHits('// text-align: right lived here\n.a { color: red; }'), []);
   check('prose in a template comment', htmlHits('<!-- the old markup used ml-2 -->\n<div></div>'), []);
-  // The `//` in an href is not a line comment: the template masker blanks
-  // `<!-- -->` and nothing else, so the rest of the line is still scanned.
   check('a url does not blank the rest of the line', htmlHits('<a href="https://x/y" class="ml-2">x</a>'), [
     'ml-2',
   ]);
 
-  // --- exemptions ---------------------------------------------------------
   check('a safe-area inset', scssHits('.a { padding-left: env(safe-area-inset-left); }'), []);
   check('a safe-area variable', scssHits('.a { left: var(--safe-left); }'), []);
   check(
@@ -606,13 +621,56 @@ function selfTest() {
     [[1, 5]]
   );
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanScss('\n\n.a { margin-left: 0; }')[0].line, 3);
   check('names the logical replacement', logicalEquivalent('margin-left:'), 'margin-inline-start');
   check('border-left resolves before border-l', logicalEquivalent('border-left:'), 'border-inline-start');
   check('rounded-tl resolves before rounded-l', logicalEquivalent('rounded-tl-'), 'rounded-ss-*');
   check('an offset keeps its colon', logicalEquivalent('left:'), 'inset-inline-start:');
   check('a negative utility resolves', logicalEquivalent('-mr-1'), 'me-*');
+  const lineHits = (source) => scanScss(source).map((hit) => `${hit.line} ${hit.match}`);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    lineHits('.a { background: url(https://x.test/a.png); margin-left: 0; }\n.b { padding-left: 0; }'),
+    ['1 margin-left:', '2 padding-left:']
+  );
+  check(
+    'nor does it stretch a direction:physical marker over the rule after the block it annotates',
+    lineHits(
+      '.wrap {\n  /* direction:physical */\n  .a { background: url(//x.test/a.png); }\n' +
+        '  .b { margin-left: 0; }\n}\n'
+    ),
+    ['4 margin-left:']
+  );
+  check(
+    'nor does an upper-case URL( in a stylesheet',
+    lineHits('.a { background: URL(//cdn.x.test/a.png); margin-left: 0; }'),
+    ['1 margin-left:']
+  );
+  check(
+    "nor is an unquoted url()'s address read as a declaration",
+    lineHits('.a { background: url(/img/left:0.png); }'),
+    []
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    lineHits(
+      '.a { background: url("//x.test/a(1).png"); margin-left: 0; }\n' +
+        '.b { padding-left: 0; } // was margin-right: 0'
+    ),
+    ['1 margin-left:', '2 padding-left:']
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    lineHits('/* url(//x.test/a.png */ .a { margin-left: 0; } /* ) */'),
+    ['1 margin-left:']
+  );
+  check(
+    "the line a hit reports keeps its unquoted url()'s address, its comments still blanked",
+    scanScss('.a { background: url(//x.test/arrow.png) no-repeat; margin-left: 0; } /* was left: 0 */').map(
+      (hit) => hit.text
+    ),
+    ['.a { background: url(//x.test/arrow.png) no-repeat; margin-left: 0; }']
+  );
 
   let failed = 0;
   for (const result of results) {

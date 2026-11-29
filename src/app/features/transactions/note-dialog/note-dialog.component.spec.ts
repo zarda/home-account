@@ -37,10 +37,6 @@ describe('NoteDialogComponent', () => {
     const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => key);
 
-    // The real lens is mounted here on purpose — hiding the original is a
-    // contract between the two components, not something either can prove
-    // alone. Its service is stubbed because the real one pulls the cloud-LLM
-    // graph in behind it, with no Firestore to build it from.
     await TestBed.configureTestingModule({
       imports: [NoteDialogComponent],
       providers: [
@@ -70,7 +66,6 @@ describe('NoteDialogComponent', () => {
   });
 
   it('keeps the note readable line by line', () => {
-    // A receipt read as one run-on paragraph is not the note that was written.
     expect(getComputedStyle(query('.note-text')!).whiteSpace).toBe('pre-wrap');
   });
 
@@ -87,8 +82,6 @@ describe('NoteDialogComponent', () => {
     expect(query('.note-text')).withContext('the original steps aside').toBeNull();
     expect(query('.translated-text')?.textContent).toContain('Rice ball 150');
 
-    // And comes back when the lens is closed, which is the whole point of the
-    // two-way binding between them.
     (query('.show-original-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -108,11 +101,6 @@ describe('NoteDialogComponent', () => {
   });
 });
 
-// The subtitle names the transaction as the list's rows do, from the
-// description it is handed as stored, so an untitled one reads the catalog's
-// words for one. A sibling of the describe above, not inside it: that one's
-// beforeEach has opened its note already, and the dialog's data is read once
-// per test.
 describe("NoteDialogComponent's subtitle, read in the catalog's words", () => {
   let fixture: ComponentFixture<NoteDialogComponent>;
   let dialogData: NoteDialogData;
@@ -125,7 +113,6 @@ describe("NoteDialogComponent's subtitle, read in the catalog's words", () => {
 
   beforeEach(async () => {
     locale = signal<'en' | 'ja'>('en');
-    // This stub's t reads a locale signal as the service's reads its catalog.
     translation = createTranslationStub({ t: (key, params) => catalogTranslator(locale())(key, params) });
 
     await TestBed.configureTestingModule({
@@ -169,18 +156,12 @@ describe("NoteDialogComponent's subtitle, read in the catalog's words", () => {
     });
   }
 
-  // A pin. Mutation: the subtitle reading the untitled words whatever the
-  // description (a titled one would read them too).
   it('still names a titled transaction by its description (pin)', () => {
     open('Family Mart');
 
     expect(subtitle()).toBe('Family Mart');
   });
 
-  // The template calls transactionName(), and the service's t reads its
-  // catalog signal, so a language switch made while the note is open redraws
-  // the subtitle under the header the pipe redraws. A pin. Mutation: the
-  // name read once, into a field, when the note opens.
   for (const blank of ['', '   ']) {
     it(`follows a language switch made while the note is open, for ${JSON.stringify(blank)} (pin)`, () => {
       open(blank);

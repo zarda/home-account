@@ -52,7 +52,6 @@ export async function pressMenuEntry(
   const ref = dialog.openDialogs.find(open => !before.has(open));
   expect(ref).withContext('the dialog the entry opened').toBeDefined();
   await firstValueFrom(ref!.afterOpened());
-  // The closed menu leaves the page a task later, its entry with it.
   await new Promise(resolve => setTimeout(resolve));
   expect(item!.isConnected).withContext('the entry, gone with its menu').toBeFalse();
   expect(document.getElementById(ref!.id)?.contains(document.activeElement))

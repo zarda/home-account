@@ -3,9 +3,6 @@ import { Capacitor } from '@capacitor/core';
 import { PwaService } from './pwa.service';
 
 describe('PwaService', () => {
-  // Every instance built here keeps its window listeners for the rest of the
-  // file, so a probe fired by one spec can still be in flight during the next.
-  // Stubbing fetch keeps them off the network and deterministic.
   let fetchSpy: jasmine.Spy<typeof fetch>;
 
   beforeEach(() => {
@@ -40,7 +37,6 @@ describe('PwaService', () => {
       retryTimer: unknown;
     }
 
-    // Leaves no backoff timer behind for the next spec.
     function settle(s: PwaService): void {
       (s as unknown as Internals).cancelReachabilityRetry();
     }
@@ -116,8 +112,6 @@ describe('PwaService', () => {
       await s.refreshOnlineStatus();
       expect(s.isOnline()).toBeFalse();
 
-      // The signal flips before the confirming probe resolves, so a probe that
-      // simply cannot work here can never pin the app offline.
       window.dispatchEvent(new Event('online'));
       expect(s.isOnline()).toBeTrue();
       settle(s);
@@ -157,8 +151,6 @@ describe('PwaService', () => {
       prompt: jasmine.Spy<() => Promise<void>>;
     }
 
-    // Chrome's BeforeInstallPromptEvent cannot be constructed, so a plain
-    // event carries the one member the service calls.
     function installPrompt(): FakeInstallPrompt {
       return Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
         prompt: jasmine.createSpy('prompt').and.resolveTo(),
@@ -166,8 +158,6 @@ describe('PwaService', () => {
     }
 
     it('captures beforeinstallprompt without preventDefault, so the browser keeps its own install UI', () => {
-      // A pin (ADR 0112): preventDefault would hide Chrome's install UI on
-      // every visit, including the pages that never offer the prompt.
       make();
       const event = installPrompt();
       spyOn(event, 'preventDefault');
@@ -191,7 +181,6 @@ describe('PwaService', () => {
       expect(event.prompt).toHaveBeenCalledTimes(1);
       expect(s.canPromptInstall()).toBeFalse();
 
-      // Chrome rejects a second prompt() on the same event.
       await s.promptInstall();
       expect(event.prompt).toHaveBeenCalledTimes(1);
     });
@@ -224,10 +213,6 @@ describe('PwaService', () => {
   });
 
   describe('service worker channel', () => {
-    // The channel is shared: the share-target worker posts notification routes
-    // on it and NotificationTapService reads them with its own listener, and
-    // anything else under this origin may post anything. This service has no
-    // message of its own to answer, so it stays off the channel.
     it('registers no message listener on the service worker container', () => {
       const addListener = spyOn(navigator.serviceWorker, 'addEventListener').and.callThrough();
 
@@ -236,7 +221,6 @@ describe('PwaService', () => {
       expect(addListener.calls.allArgs().map(([type]) => type)).not.toContain('message');
     });
 
-    // No worker here answers a sync event, so there is nothing to register.
     it('has no background-sync registration', () => {
       expect('registerBackgroundSync' in make()).toBeFalse();
     });
@@ -252,11 +236,6 @@ describe('PwaService', () => {
     });
 
     it('counts the native app as installed, so it never asks to be added to the Home Screen', () => {
-      // The iOS app's WKWebView does not match the standalone display-mode
-      // query and reports navigator.standalone as false, so only the shell
-      // itself can say the app is installed. The camera dialog read the web
-      // checks alone and told people already in the app to add it to their
-      // Home Screen.
       spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
 
@@ -264,17 +243,15 @@ describe('PwaService', () => {
     });
 
     it('still finds a plain browser tab not installed', () => {
-      // A pin: the native answer must not leak into a browser tab. In Safari
-      // the camera dialog's hint is what points to Add to Home Screen, which
-      // is the only way iOS installs the web app.
       spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
 
-      expect(make().isStandalone()).toBeFalse();
+      expect(make().isStandalone())
+        .withContext('the native answer must not reach a browser tab: in Safari the camera hint is what points to Add to Home Screen, the only way iOS installs the web app')
+        .toBeFalse();
     });
 
     describe('iPadOS (#446)', () => {
-      // What iPadOS Safari sends by default: it asks for the desktop site.
       const MAC_SAFARI_UA =
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
@@ -294,7 +271,6 @@ describe('PwaService', () => {
       });
 
       it('still finds a Mac, which has no touch points, not iOS', () => {
-        // A pin: the iPad answer must not reach a desktop Mac.
         withDevice(MAC_SAFARI_UA, 0);
         expect(make().isIOS()).toBeFalse();
       });

@@ -1,14 +1,32 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 
 import { AccessibilitySettingsComponent } from './accessibility-settings.component';
+import { validateAnalyticsParams } from '../../../core/config/analytics-events';
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { User, UserPreferences } from '../../../models';
-import { provideNoMotion } from '../../../core/services/testing';
+import {
+  TranslationStub,
+  Translator,
+  accessibleDescription,
+  accessibleName,
+  catalogTranslator,
+  createTranslationStub,
+  headingOutline,
+  holdsShownWords,
+  provideNoMotion,
+  runAxe,
+  summarizeViolations,
+  tokenValue,
+} from '../../../core/services/testing';
 
 describe('AccessibilitySettingsComponent', () => {
   let fixture: ComponentFixture<AccessibilitySettingsComponent>;
@@ -18,8 +36,12 @@ describe('AccessibilitySettingsComponent', () => {
   let mockAccessibilityService: jasmine.SpyObj<AccessibilityService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let analytics: jasmine.SpyObj<AnalyticsService>;
+  let quickAdd: jasmine.SpyObj<QuickAddService>;
   let fontScale: ReturnType<typeof signal<number>>;
   let highContrast: ReturnType<typeof signal<boolean>>;
+  /** The words the template is rendered in: the keys themselves, unless a case reads a catalog. */
+  let translate: Translator;
+  let translation: TranslationStub;
 
   const userWith = (preferences: Partial<UserPreferences>): User =>
     ({ id: 'user-1', preferences }) as User;
@@ -28,6 +50,8 @@ describe('AccessibilitySettingsComponent', () => {
     currentUser = signal<User | null>(userWith({}));
     fontScale = signal(1);
     highContrast = signal(false);
+    translate = (key: string) => key;
+    translation = createTranslationStub({ t: (key, params) => translate(key, params) });
 
     mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences'], {
       currentUser,
@@ -42,6 +66,7 @@ describe('AccessibilitySettingsComponent', () => {
 
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
     analytics = jasmine.createSpyObj('AnalyticsService', ['trackSettingsChange']);
+    quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
 
     await TestBed.configureTestingModule({
       imports: [AccessibilitySettingsComponent],
@@ -50,7 +75,8 @@ describe('AccessibilitySettingsComponent', () => {
         { provide: AccessibilityService, useValue: mockAccessibilityService },
         { provide: NotificationService, useValue: notifications },
         { provide: AnalyticsService, useValue: analytics },
-        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: QuickAddService, useValue: quickAdd },
+        { provide: TranslationService, useValue: translation },
         provideNoMotion(),
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -63,6 +89,22 @@ describe('AccessibilitySettingsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#accessibility-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 settings.accessibility']);
+    expect(label.tagName).withContext('the label, by its id').toBe('H2');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   describe('display state', () => {
@@ -173,6 +215,282 @@ describe('AccessibilitySettingsComponent', () => {
       await component.onReducedMotionChange(true);
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
+    });
+  });
+
+  describe('the time to undo a delete', () => {
+    const options = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+
+    it('saves the undo window chosen and reports undo_window', async () => {
+      translate = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key);
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger');
+      expect(trigger).withContext('the select under Accessibility').not.toBeNull();
+
+      trigger?.click();
+      fixture.detectChanges();
+      const thirty = options().find(option => option.textContent?.trim() === 'settings.undoWindowSeconds:{"seconds":30}');
+      expect(thirty).withContext('an option reading 30 seconds').toBeDefined();
+      thirty?.click();
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
+      expect(analytics.trackSettingsChange).toHaveBeenCalledOnceWith({ setting: 'undo_window' });
+      expect(validateAnalyticsParams('settings_change', { setting: 'undo_window' }))
+        .withContext('a value the taxonomy declares, or the report is dropped on its way out')
+        .toEqual({ setting: 'undo_window' });
+    });
+
+    /** The lengths offered, in the order offered, as each catalog's reader sees them. */
+    const LENGTHS = {
+      en: ['10 seconds', '30 seconds', '2 minutes', 'Until I leave the page'],
+      ja: ['10秒', '30秒', '2分', 'ページを離れるまで'],
+      tc: ['10 秒', '30 秒', '2 分鐘', '直到離開頁面'],
+    } as const;
+
+    /**
+     * Renders the section afresh in `l`'s words for an account with these
+     * preferences, and waits out the turn Material's select takes to mark the
+     * option its value names once its options are there.
+     */
+    async function renderIn(l: SupportedLocale, preferences: Partial<UserPreferences> = {}): Promise<HTMLElement> {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      currentUser.set(userWith(preferences));
+      translate = catalogTranslator(l);
+      translation.currentLocale.set(l);
+      fixture = TestBed.createComponent(AccessibilitySettingsComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names the select by the words its label shows, and lists each length in those words, in ${l}`, async () => {
+        const t = catalogTranslator(l, { strict: true });
+        const root = await renderIn(l);
+        const field = root.querySelector('.undo-window-field');
+        const select = field?.querySelector<HTMLElement>('mat-select') ?? null;
+        expect(select).withContext('the select').not.toBeNull();
+        const shown = field?.querySelector('mat-label')?.textContent?.trim() ?? '';
+
+        expect(shown).withContext('the words above the select').toBe(t('settings.undoWindow'));
+        expect(select!.getAttribute('role')).toBe('combobox');
+        expect(accessibleName(select!)).withContext("the select's name, its label alone").toBe(shown);
+        expect(holdsShownWords(accessibleName(select!), shown, l))
+          .withContext('the name holds the shown words')
+          .toBeTrue();
+        expect(field?.querySelector('mat-hint')?.textContent?.trim())
+          .withContext('the words under the select: what it changes and what ends it')
+          .toBe(t('settings.undoWindowHint'));
+        expect(accessibleDescription(select!))
+          .withContext('the hint under the select reaches it as its description, not its name')
+          .toBe(t('settings.undoWindowHint'));
+        expect(select!.querySelector('.mat-mdc-select-value')?.textContent?.trim())
+          .withContext('its value, read as its text: the length it holds now')
+          .toBe(LENGTHS[l][0]);
+        const names = summarizeViolations(await runAxe(root))
+          .filter(line => /^(aria-input-field-name|label|button-name)\b/.test(line));
+        expect(names).withContext('the name rules of the shared pass').toEqual([]);
+
+        select!.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+        fixture.detectChanges();
+        expect(options().map(option => option.textContent?.trim()))
+          .withContext('the lengths offered, in the order offered')
+          .toEqual([...LENGTHS[l]]);
+
+        document.querySelector('.mat-mdc-select-panel')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.querySelector('.mat-mdc-select-panel')).withContext('the panel, closed by Escape before the case ends').toBeNull();
+      });
+    }
+
+    it('shows the window the account has, follows a change made on another device, and the default for a length off the list', async () => {
+      const root = await renderIn('en', { undoWindowSeconds: 120 });
+      const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
+      const change = async (undoWindowSeconds: number) => {
+        currentUser.set(userWith({ undoWindowSeconds }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      expect(shown()).toBe('2 minutes');
+
+      await change(0);
+      expect(shown()).withContext('turned off on another device').toBe('Until I leave the page');
+
+      await change(45);
+      expect(shown()).withContext('a length this build does not offer').toBe('10 seconds');
+    });
+
+    it('shows the length the account holds again when its save is refused, and reports no change', async () => {
+      const root = await renderIn('en', { undoWindowSeconds: 120 });
+      const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+      expect(shown()).withContext('the length the account holds').toBe('2 minutes');
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+
+      root.querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
+      fixture.detectChanges();
+      const thirty = options().find(option => option.textContent?.trim() === '30 seconds');
+      expect(thirty).withContext('an option reading 30 seconds').toBeDefined();
+      thirty!.click();
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
+      expect(notifications.error).toHaveBeenCalledOnceWith(catalogTranslator('en', { strict: true })('common.error'));
+      expect(shown())
+        .withContext('a binding whose length never moved writes nothing, so only the select itself can be set back')
+        .toBe('2 minutes');
+      expect(select.value).withContext("the select's value, which the next open marks").toBe(120);
+      expect(analytics.trackSettingsChange)
+        .withContext('no undo_window change, for a length the account did not take')
+        .not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the single-key shortcuts (WCAG 2.1.4)', () => {
+    const shortcutsSwitch = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'mat-slide-toggle:has(#character-shortcuts-label) button[role="switch"]'
+      );
+
+    async function flip(): Promise<void> {
+      shortcutsSwitch()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('saves the switch and reports character_shortcuts', async () => {
+      expect(shortcutsSwitch()).withContext('the switch under Accessibility').not.toBeNull();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('on for an account that never chose')
+        .toBe('true');
+
+      await flip();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: false });
+      expect(analytics.trackSettingsChange).toHaveBeenCalledOnceWith({ setting: 'character_shortcuts' });
+      expect(validateAnalyticsParams('settings_change', { setting: 'character_shortcuts' }))
+        .withContext('a value the taxonomy declares, or the report is dropped on its way out')
+        .toEqual({ setting: 'character_shortcuts' });
+      expect(mockAccessibilityService.setHighContrast).withContext('no other switch moves').not.toHaveBeenCalled();
+      expect(mockAccessibilityService.setReducedMotion).withContext('no other switch moves').not.toHaveBeenCalled();
+    });
+
+    it('shows what the account holds, and says so when the save fails', async () => {
+      currentUser.set(userWith({ characterShortcuts: false }));
+      fixture.detectChanges();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('turned off on the account').toBe('false');
+
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+      await flip();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: true });
+      expect(notifications.error).toHaveBeenCalledWith('common.error');
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('back to what the account holds once its save has failed')
+        .toBe('false');
+      expect(TestBed.inject(KeyboardShortcutService).characterShortcuts())
+        .withContext('and so are the keys')
+        .toBeFalse();
+    });
+
+    it('puts the switch back when the save fails before the page has drawn the flip', async () => {
+      currentUser.set(userWith({ characterShortcuts: false }));
+      fixture.detectChanges();
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('no authenticated user')));
+
+      shortcutsSwitch()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(shortcutsSwitch()!.getAttribute('aria-checked'))
+        .withContext('a binding that ends where it began writes nothing, so only the switch itself can be set back')
+        .toBe('false');
+      expect(TestBed.inject(KeyboardShortcutService).characterShortcuts())
+        .withContext('and the keys read what the account holds')
+        .toBeFalse();
+    });
+
+    it('turns n and ? off on this device as it is switched, while the account is still saving it', () => {
+      mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>(() => undefined));
+      const keys = TestBed.inject(KeyboardShortcutService);
+
+      shortcutsSwitch()!.click();
+      fixture.detectChanges();
+
+      expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('the switch').toBe('false');
+      expect(keys.characterShortcuts()).withContext('what the keys read').toBeFalse();
+      const n = new KeyboardEvent('keydown', { key: 'n', cancelable: true });
+      Object.defineProperty(n, 'target', { value: document.body });
+      keys.handleAddHotkey(n);
+      expect(n.defaultPrevented).withContext('n, left to the page').toBeFalse();
+      expect(quickAdd.openAddTransaction).withContext('no add form from n').not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the switches' names (real template)", () => {
+    /**
+     * The three switches in the order they render, each with the key its own
+     * label shows and the key of the hint under it. Material hands a
+     * toggle's aria-labelledby to its role="switch" button in place of that
+     * label, so a pointer moved to the hint under it names the switch by the
+     * hint, and a voice user saying the words beside the switch reaches
+     * nothing (WCAG 2.5.3). Its aria-describedby reaches the same button, so
+     * the hint is read after the name, and a pointer dropped or moved to the
+     * label loses it or reads the name twice.
+     */
+    const SWITCHES = [
+      { name: 'high contrast', key: 'settings.highContrast', hint: 'settings.highContrastHint' },
+      { name: 'reduced motion', key: 'settings.reducedMotion', hint: 'settings.reducedMotionHint' },
+      { name: 'single-key shortcuts', key: 'settings.characterShortcuts', hint: 'settings.characterShortcutsHint' },
+    ] as const;
+
+    function renderIn(l: SupportedLocale): HTMLElement {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      translate = catalogTranslator(l);
+      translation.currentLocale.set(l);
+      fixture = TestBed.createComponent(AccessibilitySettingsComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    SWITCHES.forEach(({ name, key, hint }, index) => {
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`names the ${name} switch by the words its own label shows, not by its hint, which reaches it as its description, in ${l}`, async () => {
+          const t = catalogTranslator(l, { strict: true });
+          const root = renderIn(l);
+          const toggle = root.querySelectorAll('mat-slide-toggle')[index];
+          const control = toggle?.querySelector('button[role="switch"]');
+          expect(control).withContext(`the ${name} switch`).not.toBeNull();
+          const shown = toggle?.querySelector('label')?.textContent?.trim() ?? '';
+
+          expect(shown).withContext('the words beside the switch').toBe(t(key));
+          expect(accessibleName(control!)).withContext("the switch's name").toBe(t(key));
+          expect(holdsShownWords(accessibleName(control!), shown, l))
+            .withContext('the name holds the shown words')
+            .toBeTrue();
+          expect(accessibleDescription(control!))
+            .withContext('the hint under the switch reaches it as its description, not its name')
+            .toBe(t(hint));
+
+          const names = summarizeViolations(await runAxe(root))
+            .filter(line => line.startsWith('button-name') || line.startsWith('aria-toggle-field-name'));
+          expect(names).withContext('the name rules of the shared pass').toEqual([]);
+        });
+      }
     });
   });
 });

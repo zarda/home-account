@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { NgZone } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
+import { Observable, Subscriber } from 'rxjs';
 import { CategoryService } from './category.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
@@ -8,6 +10,7 @@ import { LedgerShareService } from './ledger-share.service';
 import { clearLedgerDeviceState, readLedgerJournal } from './ledger-journal';
 import { MockFirestoreService } from './testing/mock-firestore.service';
 import { MockAuthService } from './testing/mock-auth.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { createCategory, createCategoryHierarchy } from './testing/test-data';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { Category, DEFAULT_EXPENSE_GROUPS, DEFAULT_INCOME_GROUPS } from '../../models';
@@ -30,7 +33,6 @@ describe('CategoryService', () => {
     mockAuth = TestBed.inject(AuthService) as unknown as MockAuthService;
     service = TestBed.inject(CategoryService);
 
-    // Set up authenticated user
     mockAuth.setAuthenticated(true);
   });
 
@@ -61,14 +63,10 @@ describe('CategoryService', () => {
 
       await service.updateCategory(target.id, { name: 'Fancy Groceries' });
 
-      // No update to a document that does not exist — that was the silent
-      // NOT_FOUND this replaces.
       expect(mockFirestore.updateDocumentSpy.calls.length).toBe(0);
       const call = mockFirestore.setDocumentSpy.mostRecent()!;
       expect(call.args[0]).toBe(`users/test-user-123/categories/${target.id}`);
       const payload = call.args[1] as Record<string, unknown>;
-      // The rules treat a merge onto a missing document as a create and
-      // require the complete field set plus the owner stamp.
       expect(payload['userId']).toBe('test-user-123');
       expect(payload['name']).toBe('Fancy Groceries');
       for (const field of ['icon', 'color', 'type', 'order', 'isActive', 'isDefault']) {
@@ -94,10 +92,8 @@ describe('CategoryService', () => {
 
       await service.reorderCategories([mine.id, defaults[0].id, defaults[1].id]);
 
-      // The user document gets a plain order update...
       expect(mockFirestore.updateDocumentSpy.calls.length).toBe(1);
       expect(mockFirestore.updateDocumentSpy.mostRecent()!.args[1]).toEqual({ order: 0 });
-      // ...and each built-in is created whole, carrying its new order.
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(2);
       const orders = mockFirestore.setDocumentSpy.calls
         .map(c => (c.args[1] as { order: number }).order)
@@ -134,8 +130,6 @@ describe('CategoryService', () => {
       });
     });
 
-    // Transactions reference these ids, so a collision would silently merge two
-    // catalog entries into one.
     it('should generate a unique id for every default category', () => {
       const ids = service.getDefaultCategories().map(c => c.id);
       const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -162,9 +156,6 @@ describe('CategoryService', () => {
   });
 
   describe('categoriesOrDefaults', () => {
-    // A receipt read and a queued-photo drain can both run before the account's
-    // listener has answered. `loadCategories` always merges the built-ins in, so
-    // a non-empty cache is a loaded one, and an empty one is not loaded yet.
     it('answers the shipped catalogue until the account\'s has loaded, then the account\'s', () => {
       const custom = createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 });
       mockFirestore.setMockCollection('users/test-user-123/categories', [custom]);
@@ -187,7 +178,6 @@ describe('CategoryService', () => {
 
   describe('computed signals', () => {
     beforeEach(() => {
-      // Set up test categories
       const testCategories = createCategoryHierarchy();
       service.categories.set(testCategories);
     });
@@ -211,7 +201,6 @@ describe('CategoryService', () => {
     });
 
     it('activeCategories should filter by isActive', () => {
-      // Add an inactive category
       const categories = [...service.categories()];
       categories.push(createCategory({ id: 'inactive', isActive: false }));
       service.categories.set(categories);
@@ -375,11 +364,6 @@ describe('CategoryService', () => {
       return call!.args[1] as Record<string, unknown>;
     }
 
-    // The dialog returns only name, icon and colour, so parentId arrives
-    // undefined on every real call. ignoreUndefinedProperties is deliberately
-    // off, so writing the key at all fails the whole document — which is why
-    // "Add Category" never worked. The mock accepts anything, so assert on the
-    // payload rather than on the call.
     it('writes no undefined values when the optional parent is omitted', async () => {
       await service.addCategory({
         name: 'Bouldering',
@@ -388,7 +372,9 @@ describe('CategoryService', () => {
         type: 'expense'
       });
 
-      expect(findSerializationIssues(writtenPayload())).toEqual([]);
+      expect(findSerializationIssues(writtenPayload()))
+        .withContext('the category manager never names a parent, and one undefined field fails the whole write')
+        .toEqual([]);
     });
 
     it('omits the parentId key entirely rather than sending undefined', async () => {
@@ -439,10 +425,6 @@ describe('CategoryService', () => {
     });
 
     it('writes the order the caller names', async () => {
-      // A restore knows where each category sat. maxOrder reads the in-memory
-      // signal, so a restore loop that let this compute would not merely
-      // reshuffle the list — several categories would be handed the same
-      // number before any of them reached the signal.
       service.categories.set([createCategory({ id: 'c1', order: 1 })]);
 
       await service.addCategory(
@@ -549,8 +531,6 @@ describe('CategoryService', () => {
     });
 
     it('merges the stored categories over the built-ins and caches the result', () => {
-      // A stored row carrying a built-in's own id replaces that built-in
-      // rather than doubling it — that is what `isDefault` rows are for.
       const builtIn = service.getDefaultCategories()[0];
       const overridden = createCategory({
         id: builtIn.id, name: 'My Groceries', order: builtIn.order, isDefault: false,
@@ -563,7 +543,6 @@ describe('CategoryService', () => {
       expect(emitted.filter(c => c.id === builtIn.id).length).toBe(1);
       expect(emitted.find(c => c.id === builtIn.id)?.name).toBe('My Groceries');
       expect(emitted.find(c => c.id === 'custom-1')).toBeDefined();
-      // The subscription's merge is what fills the signal every consumer reads.
       expect(service.categories()).toEqual(emitted);
     });
 
@@ -591,6 +570,123 @@ describe('CategoryService', () => {
     });
   });
 
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[Categories] The categories read stopped; the page keeps what it last showed:';
+    const stored = createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 });
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[Categories]']);
+      errors = quietConsole('error', ['[Categories]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `rows` as
+     * it opens, and `fail` delivers an error inside the Angular zone, where
+     * ɵzoneWrap runs every callback, recording that it ran there.
+     */
+    function listener(rows: Category[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<Category[]> | undefined;
+      const stream = new Observable<Category[]>(subscriber => {
+        opened = subscriber;
+        subscriber.next(rows);
+      });
+      const fail = (error: unknown): void => {
+        const subscriber = opened;
+        if (!subscriber) throw new Error('the listener was never opened');
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, fail, inAngularZone };
+    }
+
+    /** Subscribes as a page does, and answers what the subscription heard. */
+    function subscribe() {
+      const heard = {
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      };
+      service.loadCategories().subscribe(heard);
+      return heard;
+    }
+
+    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener([stored]);
+        spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+        const heard = subscribe();
+        const shown = service.categories();
+        expect(shown.some(c => c.id === 'custom-1')).withContext('the stored row was shown').toBeTrue();
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.categories()).withContext('the list the pages showed').toBe(shown);
+        expect(consoleLines(warnings, '[Categories]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[Categories]')).withContext('console.error').toEqual([]);
+      });
+    }
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const live = listener(null as unknown as Category[]);
+      spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+
+      const heard = subscribe();
+      await settle();
+
+      expect(heard.error).withContext('the merge that could not read the rows').toHaveBeenCalledOnceWith(jasmine.any(TypeError));
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[Categories]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const added = createCategory({ id: 'custom-2', name: 'Garden', order: 10000 });
+      const first = listener([stored]);
+      const second = listener([stored, added]);
+      const opens = spyOn(mockFirestore, 'subscribeToCollection')
+        .and.returnValues(first.stream, second.stream);
+      const before = subscribe();
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = subscribe();
+
+      expect(opens).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.categories().some(c => c.id === 'custom-2'))
+        .withContext('the new listener published its list')
+        .toBeTrue();
+    });
+  });
+
   describe('deleting a category', () => {
     const path = 'users/test-user-123/categories';
 
@@ -613,9 +709,6 @@ describe('CategoryService', () => {
     });
 
     it('lowers the loading flag even when the write rejects', async () => {
-      // The flag is raised before the write and lowered in a finally: a
-      // rejected delete that left it raised would freeze the manager's
-      // spinner for the rest of the session.
       spyOn(mockFirestore, 'updateDocument').and.rejectWith(new Error('denied'));
 
       await expectAsync(service.deleteCategory('cat-1')).toBeRejected();
@@ -667,18 +760,6 @@ describe('CategoryService', () => {
   });
 });
 
-/**
- * A shared row's household copy shows its category's name, icon and colour,
- * and the category's parent decides the built-in the copy counts under in a
- * household budget. A category write that sets any of those is followed the
- * way a row's write is: issued, then the copies owed, then awaited. Each live
- * household in the account's index is marked for a full pass
- * (ledger-journal.ts), and the category is handed to
- * LedgerShareService.reprojectCategory, which rewrites each copy that
- * differs; its reads see the pending write, offline included. The sharing
- * code is reached only by a dynamic import, and only for an account whose
- * index names a live household.
- */
 describe('CategoryService and the household copies', () => {
   const UID = 'test-user-123';
   const INDEX = `users/${UID}/households`;
@@ -793,8 +874,6 @@ describe('CategoryService and the household copies', () => {
       await until(() => reprojected.length > 0, 'the reprojection');
 
       expect(reprojected).toEqual(['custom1']);
-      // The write first, then the index, then the code: the reads the
-      // reprojection makes see the write, landed or pending.
       const order = mockFirestore.callLog.map(call => `${call.method} ${call.path}`);
       expect(order.indexOf(`updateDocument ${CATEGORIES}/custom1`))
         .toBeLessThan(order.indexOf(`getCollection ${INDEX}`));
@@ -822,9 +901,6 @@ describe('CategoryService and the household copies', () => {
       await service.updateCategory('custom1', { name: 'Climbing' });
       await until(() => reprojected.length > 0, 'the reprojection');
 
-      // The mark outlives the page: the next sweep diffs the household in
-      // full and clears it, whatever became of the rewrite. An ended
-      // membership is owed nothing.
       expect(markedAtEachPass).toEqual([['h1']]);
       expect(marked()).toEqual(['h1']);
     });
@@ -862,17 +938,12 @@ describe('CategoryService and the household copies', () => {
       await expectAsync(updating).toBeRejectedWithError('permission-denied');
       await drained();
 
-      // The first pass is still running, so the second has not marked yet either.
       expect(markOf()).toBe(first);
       finishFirst();
       await until(() => reprojected.length === 2, 'the second pass');
     });
 
     it('reprojects the category when its parent changes, and owes the categories below it a full pass', async () => {
-      // A new parent moves the rows of the categories below it to another
-      // built-in too. reprojectCategory rewrites the category's own; the
-      // full pass the mark owes rewrites theirs (no form edits a parent: it
-      // sets the name, icon and colour).
       service.categories.set([
         ...service.getDefaultCategories(),
         mine(),
@@ -898,8 +969,6 @@ describe('CategoryService and the household copies', () => {
     });
 
     it('leaves the copies alone on a soft delete, which a copy does not show', async () => {
-      // The projection reads a category whatever its active flag (the merged
-      // list keeps a soft-deleted one), so every copy stays equal.
       await service.deleteCategory('custom1');
       await drained();
 
@@ -910,9 +979,6 @@ describe('CategoryService and the household copies', () => {
     });
 
     it('leaves the copies as they are on a permanent delete', async () => {
-      // No cascade: each copy keeps the snapshot it holds until its row is
-      // next projected (an edit of the row, the journal's repair or the
-      // weekly full pass), which shows it under the built-in it counts under.
       await service.permanentlyDeleteCategory('custom1');
       await drained();
 
@@ -956,7 +1022,6 @@ describe('CategoryService and the household copies', () => {
       const updating = service.updateCategory('custom1', { name: 'Climbing' }).then(() => { resolved = true; });
       await until(() => reprojected.length > 0, 'the reprojection');
 
-      // Issue, follow, await: the copy writes queue behind the category's.
       expect(issuedAtPass).toEqual([[`${CATEGORIES}/custom1`]]);
       expect(resolved).toBeFalse();
       expect(service.isLoading()).toBeTrue();
@@ -975,9 +1040,6 @@ describe('CategoryService and the household copies', () => {
       void service.updateCategory('food_groceries', { color: '#123456' });
       await until(() => reprojected.length === 2, 'both reprojections');
 
-      // Neither write has landed. A page closed at this point leaves the
-      // full pass owed, and the copy writes already issued sit in the
-      // persistent queue behind the category writes.
       expect(update.issued).toEqual([`${CATEGORIES}/custom1`]);
       expect(set.issued).toEqual([`${CATEGORIES}/food_groceries`]);
       expect([...reprojected].sort()).toEqual(['custom1', 'food_groceries']);
@@ -1000,9 +1062,6 @@ describe('CategoryService and the household copies', () => {
       await expectAsync(updating).toBeRejectedWithError('permission-denied');
       await drained();
 
-      // A refused edit is rolled back in the cache, and the first pass may
-      // have rewritten copies from it: the second waits for it, then
-      // projects them from the category as it stands.
       expect(reprojected).toEqual(['custom1']);
       finishFirst();
       await until(() => reprojected.length === 2, 'the second pass');
@@ -1070,8 +1129,6 @@ describe('CategoryService and the household copies', () => {
     });
 
     it('neither loads it nor marks a household for an account whose memberships have all ended', async () => {
-      // An ended membership's copies go with it (cleanupMembership), so none
-      // is rewritten and no sweep is owed one.
       mockFirestore.setMockCollection(INDEX, [
         { id: 'h2', since: G1, role: 'member', name: 'Old flat', joinedAt: G1, endedAt: G1 }
       ]);

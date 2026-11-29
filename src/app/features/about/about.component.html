@@ -1,7 +1,6 @@
 <div class="about-container">
   <app-page-header titleKey="about.title" subtitleKey="about.subtitle" class="header-section" />
 
-  <!-- App Info Card -->
   <mat-card class="info-card">
     <mat-card-content>
       <div class="app-info">
@@ -17,7 +16,6 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Copyright Card -->
   <mat-card class="copyright-card">
     <mat-card-content>
       <div class="copyright-content">
@@ -30,7 +28,6 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Privacy Card -->
   <mat-card class="privacy-card">
     <mat-card-content>
       <div class="privacy-content">
@@ -43,7 +40,6 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Welcome Card: replays the first-run welcome, unconditionally -->
   <mat-card class="welcome-card">
     <mat-card-content>
       <div class="welcome-content">
@@ -65,7 +61,6 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Install Card: styled by the welcome card's classes; install-* are hooks -->
   @if (installOffer(); as offer) {
     <mat-card class="welcome-card install-card">
       <mat-card-content>
@@ -84,9 +79,6 @@
               </ol>
             }
           </div>
-          <!-- The button leaves with the prompt it raises, so focus moves on
-               to the next stop, the feedback card's button, rather than
-               falling to the page while the browser's dialog is open. -->
           @if (offer === 'prompt') {
             <button
               mat-raised-button
@@ -103,7 +95,6 @@
     </mat-card>
   }
 
-  <!-- Feedback Card: the door for the stored feedback kind -->
   <mat-card class="feedback-card">
     <mat-card-content>
       <div class="feedback-content">
@@ -168,7 +159,6 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Donate Card (web only - hidden in native apps per App Store guidelines) -->
   @if (showDonateSection()) {
     <mat-card class="donate-card">
       <mat-card-content>
@@ -194,7 +184,6 @@
     </mat-card>
   }
 
-  <!-- Additional Info -->
   <mat-card class="tech-card">
     <mat-card-content>
       <h3 class="tech-title">{{ 'about.techStack' | translate }}</h3>

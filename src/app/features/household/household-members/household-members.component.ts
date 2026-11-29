@@ -96,10 +96,12 @@ interface Removal {
   /** The household the member was removed from. */
   household: Household;
   uid: string;
-  /** The member's name where a sentence opens with it: removed, and the purge that failed. */
-  name: string;
-  /** The same where a sentence carries it mid-way: the purge running, and done. */
-  nameInline: string;
+  /**
+   * The name the member gave, as it stood when they were removed. One who
+   * gave none is named by the catalog's word each time a line says them, so
+   * a language switch says that word anew.
+   */
+  displayName: string;
   state: 'running' | 'failed' | 'retrying';
   /** Copies purged, of those listed; 0 of 0 until they are. */
   done: number;
@@ -109,6 +111,14 @@ interface Removal {
 interface RemovalView extends Removal {
   /** The removal's key among those the section holds (removalKey). */
   key: string;
+  /** The member's name where a sentence opens with it: the purge that failed. */
+  name: string;
+  /**
+   * The same where a sentence carries it mid-way: the purge running, and Try
+   * again's name, which reads alike for two members who gave no name, as
+   * their Remove does.
+   */
+  nameInline: string;
   /** The line that says how the purge stands, which Try again is described by. */
   statusId: string;
   /** How far the purge has got, 0–100; null until its copies are listed. */
@@ -123,8 +133,12 @@ type InviteMailView = 'sent' | 'sending' | 'failed' | 'held';
 
 interface MemberView {
   member: HouseholdMember;
-  /** The DOM id of the member's name, which describes their Remove. */
-  nameId: string;
+  /**
+   * The member as a sentence carries them mid-way (memberDisplayName's inline
+   * form), which names their Remove. Two members who gave no name read alike:
+   * a member carries no address to tell them apart.
+   */
+  name: string;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
   removeId: string;
   owner: boolean;
@@ -134,8 +148,6 @@ interface MemberView {
 
 interface InviteView {
   invite: HouseholdInvite;
-  /** The DOM id of the invitee's address, which describes the Revoke. */
-  emailId: string;
   expired: boolean;
   expiry: string;
   mail: InviteMailView;
@@ -279,25 +291,38 @@ export class HouseholdMembersComponent {
   /** The callable's answers this session, by invite id. */
   private readonly answers = new Map<string, MailAnswer>();
 
-  /** The purges of the removals from the household shown. */
+  /**
+   * The purges of the removals from the household shown. Each member is
+   * named through the translation service, whose catalog is a signal, so a
+   * language switch renames a nameless member in the line and in Try again.
+   */
   readonly purges = computed<RemovalView[]>(() => {
     const shown = this.household.household();
+    const translate = (key: string) => this.t(key);
     return [...this.removals()]
       .filter(([, removal]) => sameShownHousehold(removal.household, shown))
       .map(([key, removal]) => ({
         ...removal,
         key,
+        name: memberDisplayName(removal.displayName, translate),
+        nameInline: memberDisplayName(removal.displayName, translate, 'inline'),
         statusId: `household-member-purge-${removal.uid}`,
         percent: removal.total > 0 ? Math.round((100 * removal.done) / removal.total) : null
       }));
   });
 
+  /**
+   * Each member's row. The name is read through the translation service,
+   * whose catalog is a signal, so a language switch renames a nameless
+   * member's Remove.
+   */
   readonly memberViews = computed<MemberView[]>(() => {
     const me = this.household.ownMember()?.uid;
     const owner = this.isOwner();
+    const translate = (key: string) => this.t(key);
     return this.household.members().map(member => ({
       member,
-      nameId: `household-member-${member.uid}`,
+      name: memberDisplayName(member.displayName, translate, 'inline'),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
@@ -333,7 +358,6 @@ export class HouseholdMembersComponent {
       }
       return {
         invite,
-        emailId: `household-invite-${invite.id}`,
         expired: invite.expiresAt.toMillis() <= now,
         expiry: this.dateFormat.formatDate(invite.expiresAt),
         mail: settlesAt ? 'sending' : (answered ?? invite.mail),
@@ -341,8 +365,6 @@ export class HouseholdMembersComponent {
       };
     });
 
-    // Forget what no listed invite can be read by again. An answer waiting
-    // for the document its call wrote is kept until the list shows it.
     for (const key of this.firstSeen.keys()) {
       if (!provisional.has(key)) this.firstSeen.delete(key);
     }
@@ -354,13 +376,13 @@ export class HouseholdMembersComponent {
   });
 
   constructor() {
-    // A `sending` that nothing corrects has to become `failed` on its own;
-    // the list is read again the moment the first such window closes.
     effect(onCleanup => {
       const settles = this.invites().map(view => view.settlesAt).filter(at => at > 0);
       if (settles.length === 0) return;
-      // Never more than one window away, so no reading of either clock can
-      // ask setTimeout for a delay past its range, which it would fire at once.
+      /**
+       * Never more than one window away, so no reading of either clock can ask
+       * setTimeout for a delay past its range, which it would fire at once.
+       */
       const delay = Math.min(INVITE_MAIL_SETTLE_MS, Math.max(0, Math.min(...settles) - Date.now()));
       const timer = setTimeout(() => this.reread.update(n => n + 1), delay);
       onCleanup(() => clearTimeout(timer));
@@ -380,8 +402,6 @@ export class HouseholdMembersComponent {
       });
     });
 
-    // The field follows the household's name until the owner starts editing
-    // it, so a rename made on another device shows here too.
     effect(() => {
       const name = this.household.household()?.name ?? '';
       untracked(() => {
@@ -407,8 +427,6 @@ export class HouseholdMembersComponent {
       const { inviteId, mail } = await this.household.invite(address);
       this.answers.set(inviteId, { mail, replaced: standing.get(inviteId) ?? null, createdAt: null });
       this.reread.update(n => n + 1);
-      // The field stays open while the call is out: whatever was typed since
-      // is kept.
       if (email.value.trim() === address) this.clearInvite();
       this.notification.success(
         mail === 'sent'
@@ -431,14 +449,12 @@ export class HouseholdMembersComponent {
     const input = this.inviteInput()?.nativeElement;
     if (!input || input !== input.ownerDocument.activeElement) return;
     const email = this.inviteForm.controls.email;
-    // Registered after the value accessor's own blur listener, so it runs
-    // after that touch and before the error state is read again.
+    /**
+     * Registered after the value accessor's own blur listener, so it runs after
+     * that touch and before the error state is read again.
+     */
     const settle = (): void => {
       if (email.pristine) email.markAsUntouched();
-      // A window or tab switch blurs the field yet leaves it the document's
-      // focused element, and focus comes back to it on return. A move within
-      // the page has already let go of it by the time blur fires. A typed
-      // field stays dirty until the next reset, which leaves nothing to undo.
       if (email.dirty || input.ownerDocument.activeElement !== input) {
         input.removeEventListener('blur', settle);
       }
@@ -473,8 +489,6 @@ export class HouseholdMembersComponent {
     const opened = this.shownHousehold();
     await this.run('rename', async () => {
       await this.household.rename(name, opened);
-      // Pristine again, so the field follows the name the listener brings,
-      // unless the owner typed on while the rename was out.
       if (control.value.trim() === name) this.renameDirective()?.resetForm({ name });
       this.notification.success(this.t('household.members.renamed'));
     });
@@ -492,10 +506,6 @@ export class HouseholdMembersComponent {
     if (this.pending() || this.refusedOffline()) return;
     const opened = this.household.household();
     const translate = (key: string) => this.t(key);
-    // A member with no name reads as a word, which is capitalised where a
-    // sentence opens with it and not where it carries them mid-way. Opening
-    // with them: removed, and the purge that failed. Carrying them: the title
-    // and the message that asks, and the purge running and done.
     const name = memberDisplayName(view.member.displayName, translate);
     const inline = memberDisplayName(view.member.displayName, translate, 'inline');
     const confirmed = await this.confirm({
@@ -507,8 +517,6 @@ export class HouseholdMembersComponent {
     }, opened);
     if (!confirmed || !opened) return;
 
-    // A confirm stands in front of every Remove, so focus may go on to the
-    // next one: pressing it asks again.
     const uid = view.member.uid;
     const removable = this.memberViews().filter(each => each.removable);
     const at = removable.findIndex(each => each.member.uid === uid);
@@ -520,7 +528,8 @@ export class HouseholdMembersComponent {
     await this.run('remove', async () => {
       this.departing.set({ key: `member:${uid}`, landings: [...landings, '#household-members-title'] });
       const earlier = this.removals().get(key);
-      this.setRemoval(key, { household: opened, uid, name, nameInline: inline, state: 'running', done: 0, total: 0 });
+      const { displayName } = view.member;
+      this.setRemoval(key, { household: opened, uid, displayName, state: 'running', done: 0, total: 0 });
       try {
         await this.household.remove(uid, opened, this.purgeProgress(key));
       } catch (error) {
@@ -546,7 +555,7 @@ export class HouseholdMembersComponent {
     const removal = this.removals().get(key);
     const shown = this.purges().some(view => view.key === key);
     if (!removal || !shown || removal.state !== 'failed' || this.pending() || this.refusedOffline()) return;
-    const { household, uid, nameInline } = removal;
+    const { household, uid, displayName } = removal;
     await this.hold(async () => {
       this.setRemoval(key, { ...removal, state: 'retrying', done: 0, total: 0 });
       try {
@@ -556,7 +565,9 @@ export class HouseholdMembersComponent {
         return;
       }
       this.setRemoval(key, undefined);
-      this.notification.success(this.t('household.members.purged', { name: nameInline }));
+      this.notification.success(
+        this.t('household.members.purged', { name: memberDisplayName(displayName, key => this.t(key), 'inline') })
+      );
       focusWhenRendered(this.focus, '#household-members-title', { onlyIfDropped: true });
     });
   }
@@ -683,7 +694,7 @@ export class HouseholdMembersComponent {
     this.setRemoval(key, { ...removal, state: 'failed' });
     this.notification.error(
       error instanceof HouseholdPurgeError
-        ? this.t('household.members.purgeFailed', { name: removal.name })
+        ? this.t('household.members.purgeFailed', { name: memberDisplayName(removal.displayName, key => this.t(key)) })
         : writeFailureMessage(error, key => this.t(key))
     );
   }

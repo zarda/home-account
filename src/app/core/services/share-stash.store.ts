@@ -55,8 +55,6 @@ export class ShareStashStore {
   private authService = inject(AuthService);
 
   constructor() {
-    // The worker stamps new rows with whatever the session row holds; only
-    // the app can know the session, so the app keeps that row current.
     effect(() => {
       const userId = this.authService.userId();
       untracked(() => void this.publishSessionOwner(userId));
@@ -73,7 +71,6 @@ export class ShareStashStore {
           db.createObjectStore(SHARE_STASH_SESSION_STORE, { keyPath: 'id' });
         }
         if (oldVersion > 0 && oldVersion < 2) {
-          // Pre-ownership rows: unattributable, so dropped, not guessed at.
           transaction.objectStore(SHARE_STASH_STORE).clear();
         }
       }
@@ -156,8 +153,13 @@ export class ShareStashStore {
     }
   }
 
+  /**
+   * Writes the signed-in account into the `session` row the worker stamps a
+   * share's owner from, and deletes that row when nobody is signed in. A store
+   * that refuses is logged and let go: IndexedDB being unavailable must never
+   * break an auth transition.
+   */
   private async publishSessionOwner(userId: string | null): Promise<void> {
-    // IndexedDB being unavailable must never break an auth transition.
     try {
       const db = await this.open();
       try {

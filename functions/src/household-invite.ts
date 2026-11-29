@@ -77,8 +77,6 @@ export interface Stamp {
 /** A stored quota or budget document, as Firestore hands it over. */
 export type StoredDoc = Readonly<Record<string, unknown>> | undefined;
 
-// --- values ------------------------------------------------------------------
-
 /**
  * The address as the lookup and the mail will use it, or null when it cannot
  * be one. A line break anywhere is refused rather than trimmed: the value ends
@@ -89,9 +87,6 @@ export function normalizeInviteEmail(value: unknown): string | null {
   if (typeof value !== 'string' || /[\r\n]/.test(value)) return null;
   const email = value.trim().toLowerCase();
   if (email.length === 0 || email.length > MAX_EMAIL_LENGTH) return null;
-  // No whitespace or control characters inside, exactly one @, and something
-  // on both sides of it: the shape the Admin SDK's own validator accepts, so
-  // a malformed address is refused here rather than thrown by the lookup.
   if (/[\s\u0000-\u001f\u007f]/.test(email)) return null;
   const parts = email.split('@');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
@@ -144,8 +139,6 @@ export function millisOf(value: unknown): number | null {
   return typeof millis === 'number' && Number.isFinite(millis) ? millis : null;
 }
 
-// --- the caller --------------------------------------------------------------
-
 /** The claims of a decoded ID token this module reads. */
 export interface CallerToken {
   email?: unknown;
@@ -192,8 +185,6 @@ export function callerOf(
         : '',
   };
 }
-
-// --- quotas ------------------------------------------------------------------
 
 export type QuotaVerdict<T> = { allowed: true; next: T } | { allowed: false };
 
@@ -295,8 +286,6 @@ export function nextMailCharge(
   if (!recipient.allowed || !budget.allowed) return { send: false };
   return { send: true, recipient: recipient.next, budget: budget.next };
 }
-
-// --- the ten steps -----------------------------------------------------------
 
 export interface HouseholdRecord {
   ownerId: string;
@@ -483,7 +472,8 @@ function isLive(membership: IndexedMembership): boolean {
  *  8. already a live member of this household, by its own member doc;
  *  9. members plus other pending invites fill every seat (asked again at the write);
  * 10. already a live member of MAX_HOUSEHOLDS_PER_ACCOUNT other households, or
- *     an index longer than MEMBERSHIP_READ_BOUND.
+ *     an index longer than MEMBERSHIP_READ_BOUND. This household's own entry
+ *     is never one more, since a join writes it again.
  */
 export function planInvite(facts: InviteFacts): InvitePlan {
   const { caller } = facts;
@@ -527,9 +517,7 @@ export function planInvite(facts: InviteFacts): InvitePlan {
   const seat = { inviteeUid: invitee.uid, generation: household.createdAt, now: facts.now };
   if (!hasSeat(standing, seat)) return refuse('failed-precondition', 'full');
 
-  // An index not read to its end cannot be shown to hold fewer than the most.
   if (standing.memberships.overflow) return refuse('failed-precondition', 'too-many');
-  // This household's own entry is never one more: a join writes it again.
   const others = standing.memberships.entries.filter(
     membership => membership.householdId !== householdId && isLive(membership)
   );

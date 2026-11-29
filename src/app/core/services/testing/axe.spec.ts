@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
-import axe, { type AxeResults } from 'axe-core';
+import axe, { type AxeResults, type ElementContext, type IncompleteResult, type RunOptions } from 'axe-core';
 import { type EffectiveTheme, ThemeService } from '../theme.service';
 import {
   AUDIT_SCHEMES,
@@ -16,10 +16,13 @@ import {
   expectContrastScored,
   expectEachContrastScored,
   expectHeadingsInOrder,
+  expectPageHeadingsInOrder,
   headingOutline,
   headingsOutOfOrder,
   holdsShownWords,
+  pageHeadingsOutOfOrder,
   runAxe,
+  shownRuns,
   standOnThePage,
   summarizeViolations,
   unexpectedViolations,
@@ -47,11 +50,8 @@ import { keepThePageWhereFound } from './page-scroll';
   selector: 'app-axe-broken-fixture',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // An image with no text alternative is the whole fixture: the lint rule
-  // that would normally stop it is the very defect axe has to find, so it is
-  // disabled here and nowhere else.
   template: `
-    <!-- eslint-disable-next-line @angular-eslint/template/alt-text -->
+    <!-- eslint-disable-next-line @angular-eslint/template/alt-text -- an image with no text alternative is the defect axe has to find -->
     <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
   `,
 })
@@ -154,6 +154,18 @@ class OutOfBandFixtureComponent {}
   `,
 })
 class BelowBodyFixtureComponent {}
+
+/** Words in a box fixed over the viewport, as a dialog's overlay pane stands over the page under it. */
+@Component({
+  selector: 'app-axe-overlay-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<p class="over">Total</p>',
+  styles: `
+    .over { position: fixed; top: 100px; inset-inline: 0; margin: 0; color: #000000; background: #ffffff; }
+  `,
+})
+class OverlayFixtureComponent {}
 
 /** Two parts whose words clear AA, and one whose words are not drawn. */
 @Component({
@@ -265,6 +277,52 @@ class SkippedHeadingFixtureComponent {}
 })
 class NestedHeadingFixtureComponent {}
 
+/** A card's heading and the one under it, with no page heading above them. */
+@Component({
+  selector: 'app-axe-opens-at-two-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h2>Export</h2><h3>Format</h3>',
+})
+class OpensAtTwoFixtureComponent {}
+
+/** A page whose every h1 is out of a reader's reach, so its card's h2 is the first heading heard. */
+@Component({
+  selector: 'app-axe-unreachable-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template:
+    '<h1 hidden>Data</h1><div aria-hidden="true"><h1>Data</h1></div><div inert><h1>Data</h1></div><h2>Export</h2>',
+})
+class UnreachableOpeningFixtureComponent {}
+
+/** A hidden card heading ahead of the page's h1, which is still the first heading heard. */
+@Component({
+  selector: 'app-axe-hidden-heading-first-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h2 hidden>Draft</h2><h1>Data</h1><h2>Export</h2>',
+})
+class HiddenHeadingFirstFixtureComponent {}
+
+/** A page titled by an element that takes the heading role at level 1, then its card's h2. */
+@Component({
+  selector: 'app-axe-heading-role-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<div role="heading" aria-level="1">Data</div><h2>Export</h2>',
+})
+class HeadingRoleOpeningFixtureComponent {}
+
+/** Two h1 tags a reader hears as no heading and as a level 2 one, then an h3 under the second. */
+@Component({
+  selector: 'app-axe-level-overridden-opening-fixture',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<h1 role="presentation">Data</h1><h1 aria-level="2">Export</h1><h3>Format</h3>',
+})
+class LevelOverriddenOpeningFixtureComponent {}
+
 /** Words and no heading at all. */
 @Component({
   selector: 'app-axe-headingless-fixture',
@@ -294,9 +352,6 @@ describe('the axe harness', () => {
     expect(await violationsOf(BrokenFixtureComponent)).toContain('image-alt');
   });
 
-  // The other half, and the one that matters: `alt=""` is WCAG's idiom for a
-  // decorative image. A pass that flagged it would be a pass every route
-  // fails, which is a pass that gets turned off.
   it('says nothing about a decorative image that declares itself', async () => {
     expect(await violationsOf(SoundFixtureComponent)).toEqual([]);
   });
@@ -306,8 +361,6 @@ describe('the axe harness', () => {
   });
 
   it('disables exactly the page-level rules Karma owns, and no others', () => {
-    // Read back as a set so a rule added here has to be added to the
-    // DISABLED_RULES comment's reasoning too, not slipped in.
     expect([...DISABLED_RULES].sort()).toEqual([
       'bypass',
       'document-title',
@@ -324,12 +377,6 @@ describe('the axe harness', () => {
     expect(axeOptions().rules?.['color-contrast']).toBeUndefined();
   });
 
-  // A contrast sweep reads one rule's result, so it runs that rule alone,
-  // and once for all its parts: run once per node, with the whole
-  // wcag2a/wcag2aa pass a sweep of fifteen outlasted jasmine's five seconds on
-  // a loaded full run, and with the one rule a sweep of twenty did once
-  // coverage was on. Each part's nodes are kept, with their elements, so
-  // each pass is read back to the part that holds it.
   it('scores every part with color-contrast alone, in one run that keeps each node\'s element', async () => {
     TestBed.configureTestingModule({ imports: [PartsFixtureComponent] });
     const fixture = TestBed.createComponent(PartsFixtureComponent);
@@ -343,7 +390,6 @@ describe('the axe harness', () => {
     ]);
 
     expect(run).withContext('one run for both parts').toHaveBeenCalledTimes(1);
-    // Typed by axe.run's last overload, the callback form, which returns void.
     const results = await (run.calls.mostRecent().returnValue as unknown as Promise<AxeResults>);
     expect([...results.passes, ...results.violations, ...results.incomplete, ...results.inapplicable].map(r => r.id))
       .withContext('the rules the pass ran')
@@ -353,10 +399,6 @@ describe('the axe harness', () => {
       .toEqual(['first', 'second']);
   });
 
-  // A pass is read back to the part whose element holds it, so a part whose
-  // own words are not drawn is reported though the part beside it passed in
-  // the same run. A pin. Mutation: a part's pass read from every node of
-  // the rule's passes, not only those inside its element.
   it('reports a part none of whose own words passed, though the part beside it did', async () => {
     TestBed.configureTestingModule({ imports: [PartsFixtureComponent] });
     const fixture = TestBed.createComponent(PartsFixtureComponent);
@@ -397,9 +439,6 @@ describe('the axe harness', () => {
       expect(rulesOf(await runAxe(host))).toEqual(['button-name']);
     });
 
-    // The gap the entry closes, proved on the same fixture: axe's
-    // explicit-label check takes a `<label for>` it cannot see as a name,
-    // whatever the label says, and Material's empty label is out of sight.
     it('passes the same switch without the entry, through the label it cannot see', async () => {
       const host = render(UnnamedSwitchFixtureComponent);
       const options = axeOptions();
@@ -413,9 +452,6 @@ describe('the axe harness', () => {
       expect(passed?.any.map(check => check.id)).withContext('the check that passed it').toEqual(['explicit-label']);
     });
 
-    // Every rule of the pass but contrast: the projected words' colours follow
-    // the machine's colour scheme here, so contrast is left to the sweeps that
-    // force a scheme. Any other rule a named switch trips is reported.
     it('reports nothing on a switch named by the words beside it or by the words it projects, contrast aside', async () => {
       for (const [component, how] of [
         [LabelledSwitchFixtureComponent, 'aria-labelledby'],
@@ -430,8 +466,6 @@ describe('the axe harness', () => {
       }
     });
 
-    // Five rules share explicit-label. Switched off for every rule, a field
-    // named by its `<label for>` alone would read as unnamed.
     it('turns explicit-label off for button-name alone, and leaves a field its label', async () => {
       const options = axeOptions();
       expect(options.rules?.['button-name'] as unknown).toEqual(BUTTON_NAME_ENTRY);
@@ -445,20 +479,11 @@ describe('the axe harness', () => {
       expect(rulesOf(await runAxe(field))).withContext('a field named by its label').not.toContain('label');
     });
 
-    // `enabled: true` runs button-name in the tag pass, where wcag2a already
-    // asks for it. A run cut to named rules runs those alone whatever the map
-    // enables, so the contrast sweep, built on the shared options, never meets
-    // an unnamed switch. Nor does the heading run, which is read here from
-    // the helper's own call: a tag run spread over the shared options, a
-    // best-practice one say, would carry button-name with it, since axe
-    // honours a rule's own `enabled` ahead of its tags, and the page pass
-    // would then report one switch twice.
     it('stays out of the contrast sweep and of the heading run', async () => {
       const host = render(UnnamedSwitchFixtureComponent);
       const run = spyOn(axe, 'run').and.callThrough();
 
       await contrastUnscored([[host, 'the switch']]);
-      // Typed by axe.run's last overload, the callback form, which returns void.
       const contrast = await (run.calls.mostRecent().returnValue as unknown as Promise<AxeResults>);
       expect(rulesRun(contrast)).withContext('the contrast sweep').toEqual(['color-contrast']);
 
@@ -481,9 +506,6 @@ describe('the axe harness', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    // heading-order is best practice, outside the tags of the shared pass,
-    // so the page pass never asks it: an h3 straight under the page's h1
-    // read clean on every route that had one.
     it('reports a heading that skips the level under the one before it', async () => {
       const host = render(SkippedHeadingFixtureComponent);
       expect(rulesOf(await runAxe(host))).withContext('the shared pass').toEqual([]);
@@ -491,9 +513,6 @@ describe('the axe harness', () => {
       expect(await headingsOutOfOrder(host)).toEqual(['heading-order (1): #axe-skipped-heading']);
     });
 
-    // A root with no heading leaves the rule inapplicable, which reports no
-    // violation either: a page whose headings all went would read as
-    // ordered. The run says so instead.
     it('says it found no heading under a root that has none, rather than reading clean', async () => {
       expect(await headingsOutOfOrder(render(HeadinglessFixtureComponent))).toEqual(['heading-order: no heading found']);
     });
@@ -506,13 +525,60 @@ describe('the axe harness', () => {
       expect(headingOutline(render(SkippedHeadingFixtureComponent))).toEqual(['h1 Data', 'h3 Export']);
       expect(headingOutline(document.createElement('div'))).withContext('no heading').toEqual([]);
     });
+
+    it('fails a page that opens at h2 with no h1', async () => {
+      const host = render(OpensAtTwoFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe passes the document's first heading at any level, and Karma's page has none of its own")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
+    });
+
+    it('passes a page that opens at h1', async () => {
+      await expectPageHeadingsInOrder(render(NestedHeadingFixtureComponent), 'a page that opens at h1');
+    });
+
+    it("keeps the run's own lines for a page that opens at h1", async () => {
+      const host = render(SkippedHeadingFixtureComponent);
+      const own = await headingsOutOfOrder(host);
+      expect(own).withContext("the root's run alone: the h3 skips under the h1").toEqual(['heading-order (1): #axe-skipped-heading']);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(own);
+    });
+
+    it('gives only the line that says no heading was found for a page with none', async () => {
+      expect(await pageHeadingsOutOfOrder(render(HeadinglessFixtureComponent))).toEqual(['heading-order: no heading found']);
+    });
+
+    it('fails a page whose only h1 is hidden, under aria-hidden or inert', async () => {
+      const host = render(UnreachableOpeningFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe orders only the headings a reader reaches, so the h2 is the document's first")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
+    });
+
+    it('passes a page whose h1 is the first heading a reader reaches, a hidden h2 before it', async () => {
+      await expectPageHeadingsInOrder(render(HiddenHeadingFirstFixtureComponent), 'a page with a hidden h2 before its h1');
+    });
+
+    it('passes a page opened by role="heading" at aria-level 1', async () => {
+      await expectPageHeadingsInOrder(render(HeadingRoleOpeningFixtureComponent), 'a page whose title is a role="heading"');
+    });
+
+    it("reads the opening's level as a reader hears it: aria-level over the tag, and an h1 that takes another role as no heading", async () => {
+      const host = render(LevelOverriddenOpeningFixtureComponent);
+      expect(await headingsOutOfOrder(host))
+        .withContext("the root's run alone: axe orders the level 2 heading, then the h3 one under it")
+        .toEqual([]);
+
+      expect(await pageHeadingsOutOfOrder(host)).toEqual(['heading-order: the page opens at h2, not h1']);
+    });
   });
 
   describe('motion', () => {
-    // Headless Chrome need not paint a frame between a class landing and the
-    // pass, so a transition can still sit on its first colours for the whole
-    // run. Scored there, a pair the page never rests on passes — which is how
-    // the quick filters' 3.45:1 dark pair passed runs it should have failed.
     it('scores the colours a transition is heading for, not the ones it is passing through', async () => {
       TestBed.configureTestingModule({ imports: [MovingFixtureComponent] });
       const fixture = TestBed.createComponent(MovingFixtureComponent);
@@ -532,8 +598,6 @@ describe('the axe harness', () => {
       expect(getComputedStyle(button).backgroundColor).toBe('rgb(136, 136, 136)');
     });
 
-    // finish() throws on an animation with no end, and a spinner or a
-    // skeleton pulse is on most pages while they load.
     it('leaves an animation with no end running rather than throwing on it', async () => {
       TestBed.configureTestingModule({ imports: [SpinnerFixtureComponent] });
       const fixture = TestBed.createComponent(SpinnerFixtureComponent);
@@ -565,9 +629,6 @@ describe('the axe harness', () => {
       expect(rulesOf(await auditInView(pair))).toContain('color-contrast');
     });
 
-    // A node the scroll cannot centre below the header would be scored only
-    // where it shows, or not at all, and read as clean. The guard makes that
-    // loud instead.
     it('refuses a node no scroll can bring into the band below the 64 px header', async () => {
       TestBed.configureTestingModule({ imports: [OutOfBandFixtureComponent] });
       const fixture = TestBed.createComponent(OutOfBandFixtureComponent);
@@ -586,10 +647,6 @@ describe('the axe harness', () => {
   describe('below body\'s box', () => {
     keepThePageWhereFound();
 
-    // Body paints the page's fill only as far down as its own box, so axe
-    // finds no background it can trust behind words further down, and
-    // leaves them incomplete rather than failing or passing them: a pass
-    // over a long fixture reads clean without having measured them.
     it('leaves words below body\'s box unscored until their host stands on the page\'s fill', async () => {
       TestBed.configureTestingModule({ imports: [BelowBodyFixtureComponent] });
       const fixture = TestBed.createComponent(BelowBodyFixtureComponent);
@@ -620,16 +677,99 @@ describe('the axe harness', () => {
     });
   });
 
+  describe('a rule axe skipped on an error', () => {
+    keepThePageWhereFound();
+
+    it('refuses a pass in which axe skipped a rule on an error', async () => {
+      TestBed.configureTestingModule({ imports: [NestedHeadingFixtureComponent] });
+      const fixture = TestBed.createComponent(NestedHeadingFixtureComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const run = axe.run.bind(axe) as (context: ElementContext, options: RunOptions) => Promise<AxeResults>;
+      let planted = '';
+      spyOn(axe, 'run').and.callFake(((context: ElementContext, options: RunOptions) =>
+        run(context, options).then(results => {
+          const skipped: Pick<IncompleteResult, 'id' | 'nodes' | 'error'> = {
+            id: planted,
+            nodes: [],
+            error: { name: 'TypeError', message: 'planted', stack: '' },
+          };
+          return { ...results, incomplete: [...results.incomplete, skipped as IncompleteResult] };
+        })) as unknown as typeof axe.run);
+
+      const passes: readonly (readonly [string, string, () => Promise<unknown>])[] = [
+        ['the shared pass', 'aria-allowed-attr', () => runAxe(host)],
+        ['the contrast sweep', 'color-contrast', () => contrastUnscored([[host, 'the page']])],
+        ['the heading run', 'heading-order', () => headingsOutOfOrder(host)],
+        ['the page heading run', 'heading-order', () => pageHeadingsOutOfOrder(host)],
+      ];
+      for (const [pass, rule, audit] of passes) {
+        planted = rule;
+        await expectAsync(audit())
+          .withContext(`${pass}, with ${rule} filed under incomplete with its error, as axe files a rule that threw`)
+          .toBeRejectedWithError(new RegExp(`^axe skipped ${rule} \\(planted\\) on an error$`));
+      }
+    });
+
+    it('refuses color-contrast thrown on a page pinned above the viewport', async () => {
+      TestBed.configureTestingModule({ imports: [OverlayFixtureComponent] });
+      const fixture = TestBed.createComponent(OverlayFixtureComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const root = document.documentElement;
+      const tall = document.body.appendChild(document.createElement('div'));
+      tall.style.height = '3000px';
+      const pinned = { position: 'fixed', width: '100%', 'overflow-y': 'scroll', top: '-1700px' };
+      root.classList.add('cdk-global-scrollblock');
+      for (const [name, value] of Object.entries(pinned)) root.style.setProperty(name, value);
+      try {
+        expect(document.body.getBoundingClientRect().bottom)
+          .withContext("body's box, with <html> pinned 1700px up as the CDK pins a page it found scrolled")
+          .toBeLessThan(0);
+        expect(host.querySelector('.over')?.getBoundingClientRect().top)
+          .withContext('the words, fixed over the viewport as an overlay pane is')
+          .toBe(100);
+
+        await expectAsync(runAxe(host))
+          .withContext("axe's own throw on color-contrast, ending as axe ends a rule it skipped, and no other rule skipped beside it")
+          .toBeRejectedWithError(/^axe skipped color-contrast \((?:(?!\), ).)+ Skipping color-contrast rule\.\) on an error$/);
+      } finally {
+        root.classList.remove('cdk-global-scrollblock');
+        for (const name of Object.keys(pinned)) root.style.removeProperty(name);
+        tall.remove();
+      }
+    });
+  });
+
   describe('either scheme', () => {
     const root = document.documentElement;
+    /** The theme classes <html> carried as the running case started, which this describe clears for the case. */
+    let found = { light: false, dark: false };
+
+    /**
+     * Tears the case's module down, then puts back the theme classes the case
+     * found. A ThemeService the case built puts back, as its injector goes,
+     * the classes it found: none, since this describe cleared them. TestBed's
+     * own teardown runs after every afterEach of this describe, so without
+     * the reset here it would clear them again. The classes go back even when
+     * a fixture's teardown throws, so a case that fails there still leaves the
+     * page as it found it.
+     */
+    function putBackTheClassesFound(): void {
+      try {
+        TestBed.resetTestingModule();
+      } finally {
+        root.classList.toggle('light-theme', found.light);
+        root.classList.toggle('dark-theme', found.dark);
+      }
+    }
 
     beforeEach(() => {
+      found = { light: root.classList.contains('light-theme'), dark: root.classList.contains('dark-theme') };
       root.classList.remove('light-theme', 'dark-theme');
     });
 
-    afterEach(() => {
-      root.classList.remove('light-theme', 'dark-theme');
-    });
+    afterEach(putBackTheClassesFound);
 
     function renderDarkOnly(): { theme: ThemeService; host: Element } {
       TestBed.configureTestingModule({ imports: [DarkOnlyFixtureComponent] });
@@ -660,9 +800,6 @@ describe('the axe harness', () => {
       expect(rulesOf(light)).not.toContain('color-contrast');
     });
 
-    // The service stamps a class only when the effective theme changes, and
-    // a restore puts back classes the service has no idea were taken off. A
-    // spec's second pass, in the scheme the host resolves to, starts there.
     it('forces the scheme the service already resolves to, once its class has been taken off', async () => {
       const { theme, host } = renderDarkOnly();
       TestBed.tick();
@@ -684,9 +821,11 @@ describe('the axe harness', () => {
       });
     });
 
-    // Forced to the scheme the host does not resolve to, so the restore to
-    // 'system' changes the effective theme and the service stamps a class
-    // again; only putting the classes back after that leaves none behind.
+    /**
+     * The scheme the host does not resolve to. Forced to it, a pass's restore
+     * to 'system' changes the effective theme and the service stamps a class
+     * again, so only putting the classes back after that leaves none behind.
+     */
     function hostOpposite(theme: ThemeService): EffectiveTheme {
       return theme.effectiveTheme() === 'dark' ? 'light' : 'dark';
     }
@@ -721,10 +860,6 @@ describe('the axe harness', () => {
       expect(theme.theme()).toBe('system');
     });
 
-    // A spec calls withScheme from outside the zone. Leaving the zone run the
-    // effect flushes in asks the zone scheduler for a tick while the forced
-    // one is still running; Angular refuses it and only logs the error, so a
-    // spec stays green while every flip is reported as a recursive tick.
     it('flips a theme a rendered component reads without a recursive tick', () => {
       TestBed.configureTestingModule({ imports: [ThemeReaderFixtureComponent] });
       const fixture = TestBed.createComponent(ThemeReaderFixtureComponent);
@@ -770,9 +905,6 @@ describe('the axe harness', () => {
       expect(unexpectedViolations(results, '/transactions', fixtureTable)).toEqual([]);
     });
 
-    // The load-bearing half: the freeze is per route and per rule, so the
-    // same violation on a route that never had it still fails, and so does a
-    // rule nobody listed.
     it('still reports a frozen rule on a route that did not carry it', () => {
       const results = {
         violations: [{ id: 'nested-interactive', nodes: [{ target: ['.a'] }] }],
@@ -871,6 +1003,27 @@ describe('the axe harness', () => {
       expect(holdsShownWords('新增目標', '目標', 'tc')).withContext('tc, beside Han').toBeTrue();
       expect(() => holdsShownWords('Receipt image 1 of 2 for Cafe', ' ', 'en'))
         .withContext('a control that shows no words').toThrowError(/shows no words/);
+    });
+
+    it("reads a control's shown runs as the preview table's, the legend's and the type toggle's own walkers did: each text node apart, its white space one space, past a mat-icon's ligature and whatever an aria-hidden element holds", () => {
+      const node = render(`
+        <button id="legend" type="button">
+          <mat-icon>restaurant</mat-icon>
+          <span>  Food
+            and   drink </span>
+          <span aria-hidden="true">·</span>
+          <span><b>$500.00</b>, <i>50%</i></span>
+          <span aria-hidden="true"><em>hidden deep</em></span>
+          <mat-icon><span>nested ligature</span></mat-icon>
+          Edit
+        </button>
+        <button id="glyph" type="button"><mat-icon>close</mat-icon> <span aria-hidden="true">×</span></button>
+      `);
+
+      expect(shownRuns(node('legend')))
+        .withContext('every run outside a mat-icon and aria-hidden, in document order')
+        .toEqual(['Food and drink', '$500.00', ',', '50%', 'Edit']);
+      expect(shownRuns(node('glyph'))).withContext('a control that shows only a glyph').toEqual([]);
     });
 
     it('refuses to read a name while a pass is still running, and leaves the pass whole', async () => {

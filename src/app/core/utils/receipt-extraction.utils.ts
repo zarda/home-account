@@ -38,8 +38,6 @@ const ISO_CURRENCY_CODES: ReadonlySet<string> = (() => {
   try {
     return new Set(Intl.supportedValuesOf('currency'));
   } catch {
-    // Older runtimes without supportedValuesOf: fall back to shape alone,
-    // which is weaker but still rejects prose and symbols.
     return new Set<string>();
   }
 })();
@@ -83,8 +81,6 @@ const REGION_NAMES: Intl.DisplayNames | null = (() => {
   try {
     return new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
   } catch {
-    // Older runtimes without DisplayNames: shape alone, which still rejects
-    // prose, alpha-3 codes and numbers.
     return null;
   }
 })();

@@ -2,7 +2,6 @@
   margin: 12px 0;
 }
 
-// Panel container
 .warning-panel {
   border-radius: var(--radius-md) !important;
   box-shadow: none !important;
@@ -10,7 +9,6 @@
   background: color-mix(in srgb, var(--color-warning) 5%, var(--surface-card));
 }
 
-// Override Material internal panel background
 ::ng-deep .warning-panel .mat-expansion-panel-body {
   background: transparent;
 }
@@ -37,8 +35,6 @@
   }
 }
 
-// The amber fill is under 2:1 on the panel's own tint of it, so the glyph
-// heading the warning takes its text step, as the row marks below do.
 .warning-icon {
   color: var(--color-warning-text);
   margin-right: 8px;
@@ -104,14 +100,11 @@ mat-panel-title {
   color: var(--color-error);
 }
 
-// The amber the warning family is named for is a fill, under 2:1 on the
-// white row, so a match the reader is asked to weigh takes its text step.
 .match-likely,
 .match-possible {
   color: var(--color-warning-text);
 }
 
-// Neither is a clash with an existing row, so they read as a note, not an alarm.
 .match-within_batch,
 .match-recurring_occurrence {
   color: var(--text-muted);

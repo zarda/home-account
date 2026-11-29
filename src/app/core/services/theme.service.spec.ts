@@ -12,7 +12,9 @@ describe('ThemeService', () => {
     mockHtmlElement = {
       classList: {
         add: jasmine.createSpy('add'),
-        remove: jasmine.createSpy('remove')
+        remove: jasmine.createSpy('remove'),
+        contains: jasmine.createSpy('contains').and.returnValue(false),
+        toggle: jasmine.createSpy('toggle')
       }
     } as unknown as HTMLElement;
 
@@ -23,8 +25,6 @@ describe('ThemeService', () => {
 
     mockDocument = {
       documentElement: mockHtmlElement,
-      // Only the theme-color query returns our fakes; other selectors
-      // (e.g. TestBed teardown queries) get an empty list.
       querySelectorAll: jasmine
         .createSpy('querySelectorAll')
         .and.callFake((selector: string) =>
@@ -137,4 +137,43 @@ describe('ThemeService', () => {
     });
   });
 
+});
+
+describe('ThemeService on the real document', () => {
+  const root = document.documentElement;
+  const THEME_CLASSES = ['light-theme', 'dark-theme'];
+  const themeClasses = () => THEME_CLASSES.filter(name => root.classList.contains(name));
+  const stamp = (classes: readonly string[]) => {
+    for (const name of THEME_CLASSES) root.classList.toggle(name, classes.includes(name));
+  };
+  let outside: string[];
+
+  beforeEach(() => {
+    outside = themeClasses();
+  });
+
+  afterEach(() => {
+    try {
+      TestBed.resetTestingModule();
+    } finally {
+      stamp(outside);
+    }
+  });
+
+  it('puts back the classes <html> had once its injector goes', () => {
+    const FOUND: readonly (readonly string[])[] = [[], ['light-theme'], ['dark-theme'], ['light-theme', 'dark-theme']];
+    for (const found of FOUND) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const when = `${scheme} forced on <html> found with [${found.join(', ')}]`;
+        stamp(found);
+        TestBed.configureTestingModule({});
+        TestBed.inject(ThemeService).setTheme(scheme);
+        TestBed.tick();
+        expect(themeClasses()).withContext(`while the service lives, ${when}`).toEqual([`${scheme}-theme`]);
+
+        TestBed.resetTestingModule();
+        expect(themeClasses()).withContext(`once its injector went, ${when}`).toEqual([...found]);
+      }
+    }
+  });
 });

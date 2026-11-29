@@ -133,7 +133,6 @@ describe('AppLockService', () => {
       expect(service.isLocked()).toBe(false);
     });
 
-    // Failing closed would strand a user with nothing to unlock with.
     it('stays unlocked when enabled but this device has no PIN', () => {
       setPreferences({ enableAppLock: true });
 
@@ -142,7 +141,6 @@ describe('AppLockService', () => {
       expect(service.isLocked()).toBe(false);
     });
 
-    // A fresh process is locked by construction: nothing records "unlocked".
     it('locks on a cold start when enabled with a PIN', async () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
@@ -152,9 +150,6 @@ describe('AppLockService', () => {
     });
   });
 
-  // The fallback profile cannot say whether the account asked for a lock. A
-  // PIN for this account on this device is the evidence that is left, so the
-  // lock takes it, and the real profile settles the question when it arrives.
   describe('a profile that could not be read', () => {
     it('locks a cold start when this device holds the account PIN', async () => {
       await seedPin();
@@ -164,8 +159,6 @@ describe('AppLockService', () => {
       expect(service.isLocked()).toBe(true);
     });
 
-    // The device rule is unchanged: with nothing here to unlock with, locking
-    // would strand the user exactly as it would on a loaded profile.
     it('stays unlocked when this device has no PIN', () => {
       degrade();
 
@@ -174,11 +167,6 @@ describe('AppLockService', () => {
       expect(service.isLocked()).toBe(false);
     });
 
-    // Not a path the SDK takes today: it hands the listener the same uid again
-    // only after a sign-out, which clears the unlocked state first, or as the
-    // registration's first emit repeats at start-up, before any unlock.
-    // Pinned so that a later read failing under a locked session never opens
-    // it.
     it('keeps a locked session locked when its profile turns degraded', async () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
@@ -187,13 +175,14 @@ describe('AppLockService', () => {
       degrade();
       TestBed.tick();
 
-      expect(service.isLocked()).toBe(true);
+      expect(service.isLocked())
+        .withContext('a pin, for a path the SDK does not take today: a profile read failing under a locked session never opens it')
+        .toBe(true);
     });
 
     it('keeps an unlock made while degraded once the real profile arrives with the lock on', async () => {
       await seedPin();
       degrade();
-      // The account effect clears the unlocked state on its first run.
       TestBed.tick();
       expect(service.isLocked()).toBe(true);
       expect(router.navigate).toHaveBeenCalledWith(['/lock']);
@@ -217,8 +206,6 @@ describe('AppLockService', () => {
       expect(service.isLocked()).toBe(false);
     });
 
-    // Settings reads isEnabled for its switch and its missing-PIN warning, so
-    // it keeps meaning what the account asked for, not what the lock does.
     it('leaves isEnabled to the account preference', async () => {
       await seedPin();
       degrade();
@@ -227,9 +214,6 @@ describe('AppLockService', () => {
     });
   });
 
-  // Nothing navigates when the real profile arrives, so lockGuard never sees
-  // a lock that came down with it: the service takes a lock screen that is
-  // showing down itself, as its relock effect puts one up.
   describe('standing the lock screen down', () => {
     function onLockScreen(): void {
       (Object.getOwnPropertyDescriptor(router, 'url')!.get as jasmine.Spy).and.returnValue('/lock');
@@ -238,8 +222,6 @@ describe('AppLockService', () => {
     beforeEach(async () => {
       await seedPin();
       degrade();
-      // Runs the effects on the degraded profile; the relock effect remembers
-      // the page it sent to /lock, which the case then replaces.
       TestBed.tick();
       service.rememberRedirect('/transactions');
     });
@@ -268,9 +250,6 @@ describe('AppLockService', () => {
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    // A cold start on the web can settle while its own navigation to /lock
-    // is still loading the screen: the stand-down waits for it rather than
-    // being lost to it.
     it('waits out a navigation under way, then leaves the lock screen it landed on', () => {
       currentNavigation.set({
         extractedUrl: new DefaultUrlSerializer().parse('/lock'),
@@ -299,8 +278,6 @@ describe('AppLockService', () => {
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    // Settled, then unknown again before the navigation it waited on landed:
-    // the lock holds once more, and the screen stays.
     it('stays when the profile is unknown again by the time a navigation under way lands', () => {
       currentNavigation.set({
         extractedUrl: new DefaultUrlSerializer().parse('/lock'),
@@ -332,8 +309,6 @@ describe('AppLockService', () => {
       expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
     });
 
-    // The listener's signed-out branch lowers the flag too; the sign-out's
-    // own navigation goes to /login.
     it('does nothing when the session ends', () => {
       onLockScreen();
       currentUser.set(null);
@@ -344,9 +319,6 @@ describe('AppLockService', () => {
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    // A sign-out from the lock screen clears the PIN before the session
-    // ends, and a retry can land in between: the lock is down then, but the
-    // real profile asks for it, so the screen is not the stand-down's to take.
     it('stays when the profile settles asking for the lock after the lock fell for another reason', () => {
       onLockScreen();
       service.clearCredential();
@@ -357,9 +329,6 @@ describe('AppLockService', () => {
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    // Only the profile settling takes the screen down. A PIN removed in
-    // another tab is, more often than not, a sign-out on its way there, and
-    // the reload it brings places the page.
     it('does not follow a lock that falls for any other reason', () => {
       onLockScreen();
       service.clearCredential();
@@ -400,14 +369,10 @@ describe('AppLockService', () => {
       await service.unlockWithPin('000000');
 
       expect(service.blockedForMs()).toBeGreaterThan(0);
-      // Even the correct PIN is refused while the backoff runs.
       await expectAsync(service.unlockWithPin(PIN)).toBeResolvedTo(false);
       expect(service.isLocked()).toBe(true);
     });
 
-    // Guesses made while throttled are refused outright, so they must not
-    // count towards the limit — otherwise hammering the button would burn
-    // through the allowance without a single PIN being checked.
     it('does not count attempts made while throttled', async () => {
       await service.unlockWithPin('000000');
       await service.unlockWithPin('000000');
@@ -426,7 +391,7 @@ describe('AppLockService', () => {
 
       for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) {
         await service.unlockWithPin('000000');
-        now += 60_000; // outlast the backoff so the next guess is evaluated
+        now += 60_000;
       }
 
       expect(service.attemptsExhausted()).toBe(true);
@@ -463,14 +428,12 @@ describe('AppLockService', () => {
       );
       TestBed.tick();
 
-      expect(service.isLocked()).toBe(false); // user-2 has no PIN on this device
+      expect(service.isLocked()).toBe(false);
       expect(service.method()).toBe('none');
     });
   });
 
   describe('recovery from a forgotten PIN', () => {
-    // Signing out is the only recovery reachable from the lock screen: the
-    // settings screen that removes a PIN sits behind the lock itself.
     it('clearing the credential unlocks the next sign-in', async () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
@@ -495,8 +458,6 @@ describe('AppLockService', () => {
   });
 
   describe('cross-tab recovery', () => {
-    // Another tab removing the PIN must not leave this one stuck on the lock
-    // screen with a credential that no longer exists and no PIN that works.
     it('unlocks when the credential is removed in another tab', async () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
@@ -528,8 +489,6 @@ describe('AppLockService', () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
       service.init();
-      // Read once so there is a memoized value an over-eager listener could
-      // invalidate; otherwise the next read would recompute regardless.
       expect(service.isLocked()).toBe(true);
 
       localStorage.removeItem(appLockStorageKey('user-1'));
@@ -541,8 +500,6 @@ describe('AppLockService', () => {
   });
 
   describe('throttle persistence', () => {
-    // A reload is a control the person holding the device already has, so an
-    // in-memory backoff would be no rate limit at all.
     it('survives a service restart', async () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
@@ -627,16 +584,10 @@ describe('AppLockService', () => {
       await seedPin();
       setPreferences({ enableAppLock: true });
       await service.unlockWithPin(PIN);
-      // The router is on /transactions: its url is the page the tap left.
-      // createSpyObj already spies the property's getter.
       (Object.getOwnPropertyDescriptor(router, 'url')!.get as jasmine.Spy).and.returnValue(
         '/transactions'
       );
-      // Flushes the effect; whichever state it first ran in, the reset below
-      // leaves a clean slate.
       TestBed.tick();
-      // The cold start above was locked until the PIN: the effect already
-      // sent that first lock to /lock, which is not what these cases count.
       router.navigate.calls.reset();
       service.consumeRedirect();
     });
@@ -653,9 +604,6 @@ describe('AppLockService', () => {
         .toBe('/dashboard?bill=r1');
     });
 
-    // A target that is not an app route (a scheme-relative `//evil.example`) is
-    // refused by safeAppRoute, so the relock falls back to the page the router
-    // is on: both the guard and the router.url fallback are held here.
     it('refuses a navigation target that is not an app route and remembers the page the router is on', () => {
       router.serializeUrl.and.returnValue('//evil.example');
       currentNavigation.set(inFlight('/dashboard'));
@@ -669,8 +617,6 @@ describe('AppLockService', () => {
         .toBe('/transactions');
     });
 
-    // The idle router has no navigation to read, so the page it is on stays
-    // the answer: this passed before the target was read from a navigation.
     it('remembers the page the router is on when nothing is in flight', () => {
       service.lockNow();
       TestBed.tick();
@@ -679,19 +625,15 @@ describe('AppLockService', () => {
       expect(service.consumeRedirect()).toBe('/transactions');
     });
 
-    // Read untracked. With this double's frozen url, a tracked read would run
-    // again when the /lock navigation ends and navigate a second time; on the
-    // real Router url is /lock by then, so this case guards the untracked read
-    // itself.
     it('runs once per lock, not again when a navigation starts or ends after it', () => {
       currentNavigation.set(inFlight('/dashboard?bill=r1'));
       service.lockNow();
       TestBed.tick();
       expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
 
-      currentNavigation.set(inFlight('/lock')); // the navigation to /lock itself
+      currentNavigation.set(inFlight('/lock'));
       TestBed.tick();
-      currentNavigation.set(null); // and its end
+      currentNavigation.set(null);
       TestBed.tick();
 
       expect(router.navigate).toHaveBeenCalledTimes(1);
@@ -706,9 +648,8 @@ describe('AppLockService', () => {
 
       expect(router.navigate).not.toHaveBeenCalled();
 
-      // The effect did run: the next relock, with nothing in flight, acts.
       await service.unlockWithPin(PIN);
-      TestBed.tick(); // the effect sees the unlock, so the next lock is a transition
+      TestBed.tick();
       currentNavigation.set(null);
       service.lockNow();
       TestBed.tick();
@@ -788,10 +729,6 @@ describe('AppLockService', () => {
       expect(service.failedAttempts()).toBe(0);
     });
 
-    // A cancelled or failed prompt is not a wrong PIN — the OS owns biometric lockout.
-    // Three failures (not one) so the backoff is actually running before the
-    // prompt fires — a single failure leaves blockedForMs() structurally 0 and
-    // the assertion could not tell a preserved throttle from a reset one.
     it('stays locked and leaves the PIN throttle untouched on cancel', async () => {
       const frozen = Date.now();
       spyOn(Date, 'now').and.returnValue(frozen);
@@ -802,7 +739,9 @@ describe('AppLockService', () => {
       const failedBefore = service.failedAttempts();
       const blockedBefore = service.blockedForMs();
       expect(failedBefore).toBe(3);
-      expect(blockedBefore).toBeGreaterThan(0);
+      expect(blockedBefore)
+        .withContext('three failures, so the backoff runs: after one it is 0, and a kept throttle could not be told from a reset one')
+        .toBeGreaterThan(0);
 
       biometric.authenticate.and.resolveTo('cancelled');
       await expectAsync(service.unlockWithBiometrics('reason')).toBeResolvedTo(false);
@@ -826,8 +765,6 @@ describe('AppLockService', () => {
       expect(biometric.authenticate).not.toHaveBeenCalled();
     });
 
-    // A 'lockedOut' from one account must not survive into the next account's
-    // lock screen — or word a lockout that no longer applies once relocked.
     it('clears the remembered outcome on lockNow', async () => {
       biometric.authenticate.and.resolveTo('lockedOut');
       await service.unlockWithBiometrics('reason');

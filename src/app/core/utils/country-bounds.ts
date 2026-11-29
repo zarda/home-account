@@ -34,7 +34,6 @@ interface CountryBox {
  * its box is smaller than the one that used to win.
  */
 const COUNTRY_BOXES: readonly CountryBox[] = [
-  // Asia
   { country: 'JP', south: 24.0, west: 122.9, north: 45.6, east: 145.9 },
   { country: 'KR', south: 33.1, west: 125.0, north: 38.6, east: 129.6 },
   { country: 'KP', south: 37.7, west: 124.2, north: 43.0, east: 130.7 },
@@ -64,8 +63,6 @@ const COUNTRY_BOXES: readonly CountryBox[] = [
   { country: 'IL', south: 29.5, west: 34.2, north: 33.3, east: 35.9 },
   { country: 'JO', south: 29.2, west: 34.9, north: 33.4, east: 39.3 },
 
-  // Europe — the eurozone entries below all resolve to EUR, so a box that
-  // strays across one of these borders cannot produce a wrong currency.
   { country: 'GB', south: 49.9, west: -8.6, north: 60.9, east: 1.8 },
   { country: 'IE', south: 51.4, west: -10.5, north: 55.4, east: -5.9 },
   { country: 'FR', south: 41.3, west: -5.1, north: 51.1, east: 9.6 },
@@ -93,7 +90,6 @@ const COUNTRY_BOXES: readonly CountryBox[] = [
   { country: 'RU', south: 41.2, west: 19.6, north: 77.7, east: 180.0 },
   { country: 'IS', south: 63.3, west: -24.6, north: 66.6, east: -13.5 },
 
-  // Americas
   { country: 'US', south: 24.5, west: -125.0, north: 49.4, east: -66.9 },
   { country: 'CA', south: 41.7, west: -141.0, north: 70.0, east: -52.6 },
   { country: 'MX', south: 14.5, west: -118.4, north: 32.7, east: -86.7 },
@@ -108,12 +104,10 @@ const COUNTRY_BOXES: readonly CountryBox[] = [
   { country: 'GT', south: 13.7, west: -92.2, north: 17.8, east: -88.2 },
   { country: 'DO', south: 17.5, west: -72.0, north: 19.9, east: -68.3 },
 
-  // Oceania — FJ is the antimeridian case: its east edge is west of its west.
   { country: 'AU', south: -43.7, west: 113.2, north: -10.1, east: 153.6 },
   { country: 'NZ', south: -47.3, west: 166.4, north: -34.4, east: 178.6 },
   { country: 'FJ', south: -19.2, west: 177.0, north: -16.1, east: -179.8 },
 
-  // Africa
   { country: 'ZA', south: -34.9, west: 16.4, north: -22.1, east: 32.9 },
   { country: 'EG', south: 22.0, west: 24.7, north: 31.7, east: 36.9 },
   { country: 'MA', south: 27.7, west: -13.2, north: 35.9, east: -1.0 },
@@ -163,9 +157,6 @@ function contains(box: CountryBox, lat: number, lng: number): boolean {
   if (lat < box.south || lat > box.north) {
     return false;
   }
-  // A box crossing the antimeridian wraps: its east edge is numerically west
-  // of its west edge, so the longitude test becomes an "or" rather than an
-  // "and". Fiji is the entry that exercises this.
   return box.east >= box.west
     ? lng >= box.west && lng <= box.east
     : lng >= box.west || lng <= box.east;

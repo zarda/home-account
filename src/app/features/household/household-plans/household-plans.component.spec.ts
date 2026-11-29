@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import axe, { type AxeResults, type RunOptions } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
 import { HouseholdPlansComponent } from './household-plans.component';
@@ -21,12 +22,17 @@ import {
   HouseholdGoalFigures,
   HouseholdPlansService
 } from '../../../core/services/household-plans.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
+  accessibleDescription,
+  accessibleName,
   afterTwoFrames,
+  catalogTranslationStub,
+  catalogTranslator,
   channels,
   createTranslationStub,
   createUser,
+  holdsShownWords,
   paintedBackground,
   provideNoMotion,
   ratio,
@@ -121,8 +127,6 @@ function goalFigures(overrides: Partial<HouseholdGoal> = {}, figures: Partial<Ho
   };
 }
 
-// Rendered (ADR 0144): what the section says, in which heading, and that it
-// says it inside the section at a phone's width, is the thing under test.
 describe('HouseholdPlansComponent', () => {
   let fixture: ComponentFixture<HouseholdPlansComponent>;
   let plans: {
@@ -338,12 +342,6 @@ describe('HouseholdPlansComponent', () => {
         expect(signals()).toEqual([[], [], '']);
       });
 
-      // Each severity at a spend of the 400 limit that reaches it under the
-      // default threshold. Material paints the indicator as the inner bar's
-      // top border. It is a graphic, so its floor is 3:1 (WCAG 1.4.11),
-      // against the track it runs along and the card around it. Past its
-      // limit the card says so in one red: the bar, the amount, the
-      // percentage and the alert.
       it("in the bar's own colour as well, at 3:1 or better on its track and the card, in both themes, and past its limit in the red its words read in", () => {
         const SEVERITIES = [
           { name: 'within budget', spent: 150, token: '--color-success-text' },
@@ -426,7 +424,6 @@ describe('HouseholdPlansComponent', () => {
 
       const card = element().querySelector('.plans-goals .plan-card');
       expect(text(card?.querySelector('.rate-caption'))).toBe('common.atTodaysRate');
-      // A goal counts contributions as well as shared rows, and says so.
       expect(readAs(card?.querySelector('.plan-incomplete'))).toBe('household.plans.goalIncomplete');
     });
 
@@ -481,9 +478,10 @@ describe('HouseholdPlansComponent', () => {
     render();
 
     expect(element().querySelector('app-budget-progress-card, app-goal-progress-card')).toBeNull();
-    // Material's progress bar carries tabindex="-1": reachable from script, never by Tab.
     const reachable = all('button, a, input, [tabindex]:not([tabindex="-1"])');
-    expect(reachable.map(node => node.outerHTML.slice(0, 120))).toEqual([]);
+    expect(reachable.map(node => node.outerHTML.slice(0, 120)))
+      .withContext('what Tab reaches; a progress bar\'s tabindex="-1" is reachable from script only')
+      .toEqual([]);
   });
 
   describe("a live member's controls", () => {
@@ -520,7 +518,6 @@ describe('HouseholdPlansComponent', () => {
 
     beforeEach(() => {
       dialog = TestBed.inject(MatDialog);
-      // A member, not the owner, unless a test says otherwise.
       own.set({ ...member('me', 'Alex'), role: 'member' });
       plans.budgets.set([budgetFigures(), budgetFigures({ id: 'b2', name: 'Fuel', createdBy: 'kai' })]);
       plans.goals.set([goalFigures(), goalFigures({ id: 'g2', name: 'Sofa', createdBy: 'kai' }, { contributions: [] })]);
@@ -564,7 +561,6 @@ describe('HouseholdPlansComponent', () => {
 
     it("offer a contribution's delete only to the member who recorded it or the owner", () => {
       const contributions = () => all('.contribution').map(each => !!each.querySelector('.contribution-delete'));
-      // Kai's first, then the viewer's.
       expect(contributions()).toEqual([false, true]);
       own.set(member('me', 'Alex'));
       render();
@@ -601,7 +597,6 @@ describe('HouseholdPlansComponent', () => {
         expect(notification.success).toHaveBeenCalledOnceWith('household.plans.budgetCreated');
         expect(document.activeElement).withContext('the dialog hands focus back to its button').toBe(origin);
 
-        // The card comes once the listener says so, and focus moves on to it.
         plans.budgets.update(budgets => [...budgets, budgetFigures({ id: 'b-new', name: 'Home' })]);
         render();
         await settle();
@@ -677,7 +672,6 @@ describe('HouseholdPlansComponent', () => {
       await ref.componentInstance.submit();
       await settle();
 
-      // Another member's edit to any other field, made meanwhile, stands.
       expect(writes.updateBudget).toHaveBeenCalledOnceWith('b2', { name: 'Fuel and parking', alertThreshold: 90 });
       expect(notification.success).toHaveBeenCalledOnceWith('household.plans.budgetSaved');
       expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
@@ -756,7 +750,6 @@ describe('HouseholdPlansComponent', () => {
         expect(analytics.trackHouseholdAction).toHaveBeenCalledOnceWith({ action: 'plan_delete' });
         expect(notification.success).toHaveBeenCalledOnceWith('household.plans.budgetDeleted');
 
-        // The card goes once the listener says so, taking focus with it.
         (document.activeElement as HTMLElement | null)?.blur();
         plans.budgets.update(budgets => budgets.filter(each => each.budget.id !== 'b1'));
         render();
@@ -780,7 +773,8 @@ describe('HouseholdPlansComponent', () => {
 
     it("add a contribution in the goal's currency, dated today unless chosen, counted and said", async () => {
       const add = button('.plan-contribute', card('Holiday'));
-      expect(add.getAttribute('aria-describedby')).toBe('household-goal-g1-name');
+      expect(add.getAttribute('aria-label')).withContext('named by its goal').toBe('household.plans.addContributionTo:{"name":"Holiday"}');
+      expect(add.hasAttribute('aria-describedby')).withContext('described by nothing that repeats the goal').toBeFalse();
       add.click();
       const ref = openDialog<HouseholdContributionDialogComponent>();
       expect(ref.componentInstance).toBeInstanceOf(HouseholdContributionDialogComponent);
@@ -841,13 +835,11 @@ describe('HouseholdPlansComponent', () => {
         remove.click();
         await answerConfirm(true);
         render();
-        // Focus fixup runs as the page next renders.
         await afterTwoFrames();
 
         expect(remove.getAttribute('aria-disabled')).withContext('it says it is not offered meanwhile').toBe('true');
         expect(document.activeElement).withContext('the confirm hands focus back, and the write keeps it there').toBe(remove);
 
-        // No card goes, so nothing lands focus anywhere else.
         refuse(new HouseholdError('household.errors.offline'));
         await new Promise(resolve => setTimeout(resolve));
         await settle();
@@ -946,9 +938,6 @@ describe('HouseholdPlansComponent', () => {
       await answerConfirm(true);
       render();
 
-      // Every control says it is not offered meanwhile, staying focusable so
-      // focus is not dropped on the document, and a press on one, or one
-      // reached from script, is refused.
       const enabled = all('.plans button').filter(each => each.getAttribute('aria-disabled') !== 'true');
       expect(enabled.map(each => each.className)).toEqual([]);
       button('.plans-new-budget').click();
@@ -959,7 +948,6 @@ describe('HouseholdPlansComponent', () => {
       expect(writes.deleteBudget).toHaveBeenCalledTimes(1);
 
       deleted();
-      // The write's chain settles over several turns; a task later it has.
       await new Promise(resolve => setTimeout(resolve));
       await settle();
       expect(button('.plans-new-goal').getAttribute('aria-disabled')).toBeNull();
@@ -980,12 +968,9 @@ describe('HouseholdPlansComponent', () => {
       }
       expect(new Set(headings.map(heading => heading.id)).size).withContext('no two ids alike').toBe(3);
       const goal = card('Odder');
-      const describedBy = button('.plan-contribute', goal).getAttribute('aria-describedby');
-      expect(element().querySelector(`#${describedBy}`)).toBe(goal?.querySelector('h4.plan-name') ?? null);
       const labelledBy = goal?.querySelector('ul.contributions')?.getAttribute('aria-labelledby');
       expect(element().querySelector(`#${labelledBy}`)?.classList).toContain('contributions-title');
 
-      // Focus lands on a plan made under such an id.
       writes.createGoal.and.resolveTo('g new#1');
       const host = element();
       document.body.appendChild(host);
@@ -1001,6 +986,36 @@ describe('HouseholdPlansComponent', () => {
         expect(readAs(document.activeElement)).toBe('Bike');
       } finally {
         host.remove();
+      }
+    });
+
+    describe('in the words a reader sees', () => {
+      function renderIn(l: SupportedLocale): void {
+        fixture.destroy();
+        (fixture.nativeElement as HTMLElement).remove();
+        Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(l));
+        fixture = TestBed.createComponent(HouseholdPlansComponent);
+        render();
+      }
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`name each Add contribution by its goal and the words it shows, in ${l}`, () => {
+          const t = catalogTranslator(l);
+          renderIn(l);
+          const goals = ['Holiday', 'Sofa'];
+          const adds = goals.map(goal => button('.plan-contribute', card(goal)));
+
+          adds.forEach((add, i) => {
+            const name = accessibleName(add);
+            const shown = text(add.querySelector('.mdc-button__label'));
+            expect(shown).withContext(`${goals[i]}'s Add contribution shows its words`).toBe(t('household.plans.addContribution'));
+            expect(name).withContext(`"${name}" names ${goals[i]}`).toContain(goals[i]);
+            expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+            expect(accessibleDescription(add)).withContext(`"${name}" is described by nothing that repeats ${goals[i]}`).toBe('');
+          });
+          const strict = catalogTranslator(l, { strict: true });
+          expect(adds.map(accessibleName)).toEqual(goals.map(name => strict('household.plans.addContributionTo', { name })));
+        });
       }
     });
 
@@ -1045,11 +1060,10 @@ describe('HouseholdPlansComponent', () => {
         it(`refuse a save made once the page shows ${what}, before anything is sent`, async () => {
           const ref = newBudget();
 
-          // Saved before the section has looked again.
           shown.set(next());
           await ref.componentInstance.submit();
 
-          expect(writes.createBudget).not.toHaveBeenCalled();
+          expect(writes.createBudget).withContext('saved before the section has looked again').not.toHaveBeenCalled();
           expect(notification.error).toHaveBeenCalledOnceWith('household.errors.refused');
           expect(notification.success).not.toHaveBeenCalled();
           expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
@@ -1082,10 +1096,8 @@ describe('HouseholdPlansComponent', () => {
     });
   });
 
-  describe('while the plans load', () => {
+  describe('while the plans load, the section made after the page has handed them the household', () => {
     beforeEach(() => {
-      // As the page shows it: the household is handed to the plans before
-      // the section is made, so its lists have not answered yet.
       fixture.destroy();
       plans.loading.set(true);
       fixture = TestBed.createComponent(HouseholdPlansComponent);
@@ -1113,7 +1125,6 @@ describe('HouseholdPlansComponent', () => {
       render();
       expect(all('.plan-card').length).toBe(1);
 
-      // A goal made later has its own listener to wait for.
       plans.loading.set(true);
       plans.goals.set([goalFigures()]);
       render();
@@ -1130,7 +1141,6 @@ describe('HouseholdPlansComponent', () => {
     });
 
     it("keeps a budget's last figures, rather than dropping them to nothing, until its copies are read again", () => {
-      // A new day, say: the window's copies are read afresh.
       plans.loading.set(true);
       plans.budgets.set([budgetFigures({ name: 'Food' }, { spent: 0, counting: true })]);
       render();
@@ -1148,7 +1158,6 @@ describe('HouseholdPlansComponent', () => {
     });
 
     it("keeps a goal's last figures and contributions until what it counts is read again", () => {
-      // Another goal made: every goal's linked copies are read afresh.
       plans.loading.set(true);
       plans.goals.set([
         goalFigures({}, { linked: 0, saved: 250, fraction: 0.25, counting: true }),
@@ -1161,7 +1170,6 @@ describe('HouseholdPlansComponent', () => {
       expect(text(held.querySelector('.plan-percent'))).toBe('35%');
       expect(held.querySelectorAll('li.contribution').length).toBe(2);
 
-      // Nothing was ever counted for the new one: it says it is counting, not 0%.
       expect(text(made.querySelector('h4.plan-name'))).toBe('Car');
       expect(text(made.querySelector('.plan-counting'))).toBe('household.plans.counting');
       expect(made.querySelector('.plan-figures')).toBeNull();
@@ -1247,7 +1255,27 @@ describe('HouseholdPlansComponent', () => {
     expect(element().querySelector('.plans-empty')).toBeNull();
   });
 
-  // In each theme class, for the reason PLAN_AUDIT_THEMES gives.
+  /**
+   * What axe reports over the rendered section in `theme`, the section
+   * standing on the page with `<html>` carrying that theme's class alone, and
+   * `<html>` left with the classes it had. The section runs on far below
+   * body's box, and its two subtitles and its New budget and New goal labels
+   * sit on the page with no fill of their own: unpainted, axe left all four
+   * undecided and the pass read clean.
+   */
+  async function auditSection(theme: (typeof PLAN_AUDIT_THEMES)[number]): Promise<string[]> {
+    const host = fixture.nativeElement as HTMLElement;
+    standOnThePage(host);
+    return withTheme(theme === 'dark-theme' ? 'dark' : 'light', async () => {
+      document.body.appendChild(host);
+      try {
+        return summarizeViolations(await runAxe(host));
+      } finally {
+        host.remove();
+      }
+    });
+  }
+
   for (const theme of PLAN_AUDIT_THEMES) {
     it(`gives axe nothing to report with budgets and goals shown, every note, caption and control included, in the ${theme}`, async () => {
       plans.incomplete.set(true);
@@ -1261,41 +1289,46 @@ describe('HouseholdPlansComponent', () => {
         goalFigures({ id: 'g2', targetDate: undefined }, { contributions: [] })
       ]);
       render();
-      // A plan made while the others are counted again.
       plans.loading.set(true);
       plans.goals.update(goals => [...goals, goalFigures({ id: 'g3' }, { counting: true })]);
       render();
       expect(all('.plan-counting').length).toBe(1);
       expect(all('.plan-edit, .plan-delete, .plan-contribute, .contribution-delete').length).toBeGreaterThan(0);
-      const host = fixture.nativeElement as HTMLElement;
-      // The section runs on far below body's box, and its two subtitles and
-      // its New budget and New goal labels sit on the page with no fill of
-      // their own: unpainted, axe left all four undecided and the pass read
-      // clean.
-      standOnThePage(host);
-      document.documentElement.classList.add(theme);
-      document.body.appendChild(host);
-
-      try {
-        expect(summarizeViolations(await runAxe(host))).toEqual([]);
-      } finally {
-        host.remove();
-        document.documentElement.classList.remove(theme);
-      }
+      expect(await auditSection(theme)).toEqual([]);
     });
   }
+
+  it("runs the section's axe pass under its theme's class alone, and leaves <html> with the classes it found", async () => {
+    const root = document.documentElement;
+    const themeClasses = () => ['light-theme', 'dark-theme'].filter(name => root.classList.contains(name));
+    const run = axe.run.bind(axe) as (context: Element, options: RunOptions) => Promise<AxeResults>;
+    let scored: string[][] = [];
+    spyOn(axe, 'run').and.callFake(((context: Element, options: RunOptions) => {
+      scored.push(themeClasses());
+      return run(context, options);
+    }) as unknown as typeof axe.run);
+    render();
+
+    await withTheme('dark', async () => {
+      scored = [];
+      await auditSection('dark-theme');
+      expect(scored).withContext('<html> at the axe pass of a dark audit on a dark page').toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a dark page').toEqual(['dark-theme']);
+    });
+    await withTheme('light', async () => {
+      scored = [];
+      await auditSection('dark-theme');
+      expect(scored).withContext('<html> at the axe pass of a dark audit on a light page').toEqual([['dark-theme']]);
+      expect(themeClasses()).withContext('<html> after a dark audit on a light page').toEqual(['light-theme']);
+    });
+  });
 
   describe('at a phone width', () => {
     let host: HTMLElement;
 
     beforeEach(() => {
       host = fixture.nativeElement as HTMLElement;
-      // 375px less the app shell's 16px gutters and the page's 16px gutters.
       host.style.width = '311px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels. Material takes its face from the --mat-sys
-      // tokens rather than from the host.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -1323,7 +1356,6 @@ describe('HouseholdPlansComponent', () => {
 
     it('keeps the heading and the note inside the section', () => {
       const translation = TestBed.inject(TranslationService) as unknown as ReturnType<typeof createTranslationStub>;
-      // Longer than any locale's copy, as one unbroken word.
       translation.t = key => (key === 'household.plans.empty' ? 'N'.repeat(120) : key);
       translation.translationsVersion.update(version => version + 1);
       render();
@@ -1333,9 +1365,6 @@ describe('HouseholdPlansComponent', () => {
     });
 
     it('keeps the longest names and figures inside each card', () => {
-      // A name at its longest, as one unbroken word, and figures past any
-      // household's: each wider than the card at its own size, so it fits
-      // only by scaling.
       const name = 'N'.repeat(100);
       const huge = 987_654_321_098_765_400_000;
       members.set([member('me', 'A'.repeat(100)), member('kai', 'K'.repeat(100))]);
@@ -1377,9 +1406,6 @@ describe('HouseholdPlansComponent', () => {
         '.plan-head',
         '.plan-actions',
         '.contribution-delete',
-        // Measured at their labels: an outlined button's own ripple layer sits
-        // a pixel out over its border, so its scroll size always leads its
-        // client size by one.
         '.plans-actions .mdc-button__label',
         '.plan-contribute .mdc-button__label'
       ]);
@@ -1390,7 +1416,6 @@ describe('HouseholdPlansComponent', () => {
         expect(label.right).withContext(`${outlined.className} holds its label`).toBeLessThanOrEqual(box.right + 0.5);
       }
 
-      // A figure scales to fit, and never breaks between its digits.
       for (const figure of all('.plan-amount, .plan-of, .plan-percent, .contribution-amount')) {
         const size = parseFloat(getComputedStyle(figure).fontSize);
         expect(figure.getBoundingClientRect().height)

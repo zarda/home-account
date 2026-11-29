@@ -1,9 +1,7 @@
 <mat-card class="card">
-  <!-- Header -->
   <div class="card-header">
     <h2 class="card-title">{{ 'dashboard.recentTransactions' | translate }}</h2>
     <div class="header-actions">
-      <!-- Upcoming Bills shows a View All beside this one, so each names its card. -->
       <a
         routerLink="/transactions"
         [queryParams]="{showAll: true}"
@@ -17,7 +15,6 @@
     </div>
   </div>
 
-  <!-- Content -->
   <div class="card-content">
     @if (transactions().length === 0) {
       <div class="empty-container">

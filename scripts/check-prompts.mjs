@@ -425,8 +425,6 @@ function run() {
     }
   }
 
-  // Per file rather than per prompt: every prompt declares a temperature, so
-  // what varies is which adapter carries it.
   for (const { provider, kind } of findSamplingGaps(sources, SAMPLING_EXEMPT)) {
     if (kind === 'dropped') {
       fail(
@@ -480,7 +478,6 @@ function run() {
       );
     }
 
-    // Parity: every prompt reaches every provider unless exempted.
     const expected = exemption ? [...exemption.providers].sort() : ALL_PROVIDERS;
     const missing = expected.filter(p => !senders.includes(p));
     const unexpected = senders.filter(p => !expected.includes(p));
@@ -540,7 +537,6 @@ function run() {
     }
   }
 
-  // The tripwire: a prompt written inline instead of registered.
   let literalCount = 0;
   for (const [key, source] of Object.entries(sources)) {
     for (const literal of findInlineLiterals(source)) {
@@ -576,8 +572,6 @@ function run() {
 
   console.log(`Every registered prompt is sent, documented and asserted.`);
 }
-
-// ------------------------------------------------------------------ self-test
 
 /**
  * Exercises the checker itself against fixtures, so a change that silently

@@ -73,8 +73,6 @@ describe('GlobalErrorHandler', () => {
     handler.handleError(new Error('second'));
     handler.handleError(new Error('third'));
 
-    // A broken subscription can reject on every emission; the user gets one
-    // snackbar, the log gets every occurrence.
     expect(notifications.error).toHaveBeenCalledTimes(1);
     expect(console.error).toHaveBeenCalledTimes(3);
 

@@ -10,7 +10,14 @@ import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdGoalInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
-import { catalogTranslationStub, createTranslationStub, provideAppDatepickerForTests, provideNoMotion } from '../../../../core/services/testing';
+import {
+  catalogTranslationStub,
+  createTranslationStub,
+  expectPainted,
+  provideAppDatepickerForTests,
+  provideNoMotion,
+  withTheme
+} from '../../../../core/services/testing';
 import { HouseholdGoal } from '../../../../models';
 import {
   PLAN_AUDIT_THEMES,
@@ -156,13 +163,13 @@ describe('HouseholdGoalDialogComponent', () => {
       try {
         const clear = element.querySelector<HTMLButtonElement>('.plan-dialog-clear-date')!;
         clear.focus();
-        // A key press on it is a click too, and the click reaches its form
-        // field, which focuses the field's input before the button goes.
         clear.click();
         fixture.detectChanges();
 
         expect(element.querySelector('.plan-dialog-clear-date')).withContext('the clear button goes').toBeNull();
-        expect(document.activeElement).toBe(element.querySelector('input[formcontrolname=targetDate]'));
+        expect(document.activeElement)
+          .withContext("a key press on the clear is a click too, which reaches its form field, and the field focuses its input before the button goes")
+          .toBe(element.querySelector('input[formcontrolname=targetDate]'));
       } finally {
         element.remove();
       }
@@ -202,11 +209,8 @@ describe('HouseholdGoalDialogComponent', () => {
     element.querySelector<HTMLButtonElement>('.dialog-header-close')!.click();
     component.cancel();
     expect(dialogRef.close).not.toHaveBeenCalled();
-    // Said, not native: focus on either stays inside the dialog.
     expect(element.querySelector('.plan-dialog-cancel')?.getAttribute('aria-disabled')).toBe('true');
     expect(element.querySelector('.plan-dialog-save')?.getAttribute('aria-disabled')).toBe('true');
-    // Both still take a press, so submit() and cancel() are what refuse it;
-    // requestSubmit stands in for Enter in a field.
     element.querySelector<HTMLButtonElement>('.plan-dialog-save')!.click();
     element.querySelector<HTMLButtonElement>('.plan-dialog-cancel')!.click();
     element.querySelector('form')!.requestSubmit();
@@ -296,8 +300,6 @@ describe('HouseholdGoalDialogComponent', () => {
       expect(Math.abs(row.amountOutline - row.currencyOutline))
         .withContext(`the target's outline (${row.amountOutline}px) against the currency's (${row.currencyOutline}px)`)
         .toBeLessThanOrEqual(0.5);
-      // The row's own height holds this whether or not the currency stretches
-      // with it; checked so the target date stays below the error.
       expect(error?.bottom).withContext('the error ends above the target date').toBeLessThanOrEqual(row.nextFieldTop + 0.5);
     } finally {
       dialog.close();
@@ -325,6 +327,19 @@ describe('HouseholdGoalDialogComponent', () => {
     expect(reading.shortestAction).withContext('the 40px floor').toBeGreaterThanOrEqual(40);
   });
 
+  it('paints its currency value at AA on the dialog, in both themes', async () => {
+    const dialog = await openPlanDialog(HouseholdGoalDialogComponent, { currency: 'USD', save }, {});
+    try {
+      const values = Array.from(dialog.container.querySelectorAll<HTMLElement>('.mat-mdc-select-value-text'));
+      expect(values.map(value => value.textContent?.trim())).withContext('its one select, the currency').toEqual(['USD']);
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => expectPainted(values[0] ?? null, '--mat-sys-on-surface', `${theme} the currency value on the dialog`));
+      }
+    } finally {
+      dialog.close();
+    }
+  });
+
   for (const theme of PLAN_AUDIT_THEMES) {
     it(`opens named by its title, and gives axe nothing to report, in the ${theme}`, async () => {
       const audit = await auditPlanDialog(HouseholdGoalDialogComponent, { goal: STORED, currency: 'USD', save }, theme);
@@ -334,8 +349,6 @@ describe('HouseholdGoalDialogComponent', () => {
   }
 });
 
-// The app's own adapter, reading a typed date in the order the account's
-// format names its fields. A second graph, so a describe of its own.
 describe("HouseholdGoalDialogComponent's target date, typed day first", () => {
   let fixture: ComponentFixture<HouseholdGoalDialogComponent>;
 
@@ -373,8 +386,6 @@ describe("HouseholdGoalDialogComponent's target date, typed day first", () => {
     expect(errors).withContext('the errors shown').toEqual([]);
   });
 
-  // Pin: Material's own reading refuses this text too. Bites when the typed
-  // date skips the round trip in localDateFromParts, which reads it as 3 March.
   it('refuses 31/02/2026, saying the date is not one (pin)', () => {
     const { value, errors } = enter('31/02/2026');
 

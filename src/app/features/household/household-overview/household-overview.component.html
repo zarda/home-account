@@ -1,7 +1,5 @@
 <section class="overview" aria-labelledby="household-overview-title">
   <div class="overview-head">
-    <!-- Script focuses it when the setup this view replaced took focus with
-         it; Tab passes it by. -->
     <h2 id="household-overview-title" class="overview-title" tabindex="-1">
       <mat-icon>account_balance_wallet</mat-icon>
       <span>{{ 'household.overview.title' | translate }}</span>
@@ -9,7 +7,6 @@
     <app-period-selector (selectionChange)="onPeriodSelection($event)" />
   </div>
 
-  <!-- Only beside figures: the card that takes their place says it. -->
   @if (incomplete() && state() === 'ready') {
     <p class="overview-note" role="status">
       <mat-icon>warning</mat-icon>
@@ -95,8 +92,6 @@
       </section>
 
       <section class="overview-card" aria-labelledby="household-rows-title">
-        <!-- Script focuses it when the rows' button goes with focus on it and
-             no row is left to take it; Tab passes it by. -->
         <h3 id="household-rows-title" class="overview-subtitle" tabindex="-1">
           {{ 'household.overview.transactionsTitle' | translate }}
         </h3>
@@ -109,8 +104,6 @@
             [description]="'household.overview.nothingShared' | translate"
           />
         } @else {
-          <!-- A list, so its length is read out: the rows themselves are
-               text, and only the viewer's own carry a control. -->
           <ul class="overview-rows">
             @for (view of rows(); track view.key) {
               <li class="overview-row" [attr.tabindex]="view.key === focusRowKey() ? -1 : null">
@@ -122,9 +115,6 @@
                   [swipeActions]="false"
                 >
                   @if (view.own && goalChoices().length > 0) {
-                    <!-- In the row's menu corner. Every row has one, so its
-                         name says which row it counts, by the name the
-                         transaction list gives it. -->
                     <button
                       mat-icon-button
                       type="button"
@@ -146,7 +136,6 @@
               </li>
             }
           </ul>
-          <!-- One menu for every row, handed the row it opened from. -->
           <mat-menu #goalMenu="matMenu" class="goal-link-menu">
             <ng-template matMenuContent let-view="view">
               @for (goal of goalChoices(); track goal.id) {

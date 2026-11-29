@@ -34,7 +34,9 @@
  * comments in stylesheets and TypeScript, `<!-- -->` in .html templates. A
  * template is not JavaScript, so a `//` in a URL in its text is text. An
  * HTML comment inside an inline `template:` string is still read, as the
- * TypeScript string it sits in.
+ * TypeScript string it sits in. In a stylesheet an unquoted `url(…)` is
+ * stepped over whole, so its address's `//` opens no comment; TypeScript is
+ * masked without that step, so `new URL(` stays code.
  *
  * What it deliberately cannot see:
  *   - A utility composed under another name: a plugin or a component class
@@ -67,22 +69,49 @@ const DOC = 'docs/ui-overflow.md';
 const ELLIPSIS_UTILITIES = new Set(['truncate', 'text-ellipsis', 'overflow-ellipsis']);
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. In a stylesheet its `//` (`url(http://…)`, `url(//cdn…)`) would open
+ * a line comment that blanks the rest of the line, a `text-overflow` after it
+ * included.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks the comments of a stylesheet or a TypeScript file while preserving
  * every byte offset, so a line number taken from the masked text still points
  * at the real line. Prose *about* truncation is not a truncation: several
  * stylesheets explain at length why their `text-overflow` was deleted, and
- * those notes are the reason the next person does not put it back.
+ * those notes are the reason the next person does not put it back. With
+ * `css`, given for a `.scss` or `.css` file, it also steps past an unquoted
+ * `url(…)` in code to its `)` and blanks the address, check-opacity.mjs's
+ * step, so the address's `//` opens no comment and a `url(` inside a comment
+ * stays comment. A `.ts` file is masked without it: there a `//` after `url(`
+ * is a comment, and `new URL(` stays code instead of swallowing the template
+ * literal it is given. A component's inline `styles:` is a string to this
+ * masker, so a `//` in it was never a comment. `blankAddress: false` steps
+ * past the address the same way but keeps its bytes: the line a hit reports
+ * is read from that mask, so it shows the address as written.
  */
-function maskComments(source) {
+function maskComments(source, { css = false, blankAddress = css } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (css && (c === 'u' || c === 'U')) {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -140,7 +169,9 @@ function* tokens(text, offset) {
  * offset into the source, `what` names what was seen.
  */
 function scanSource(source, extension) {
-  const masked = extension === '.html' ? maskHtmlComments(source) : maskComments(source);
+  const css = extension === '.scss' || extension === '.css';
+  const masked = extension === '.html' ? maskHtmlComments(source) : maskComments(source, { css });
+  const shown = css ? maskComments(source, { css, blankAddress: false }) : masked;
   const found = [];
   /** Reports each ellipsis utility among the class tokens of `value`. */
   const classList = (value, valueAt, label) => {
@@ -150,15 +181,10 @@ function scanSource(source, extension) {
     }
   };
 
-  // The declaration, not the word. `text-overflow` appears in prose in half
-  // a dozen comments explaining why it is gone, and those are masked above,
-  // but requiring the colon costs nothing and makes the intent obvious.
   for (const match of masked.matchAll(/text-overflow\s*:/g)) {
     found.push({ at: match.index, what: 'text-overflow' });
   }
 
-  // `@apply` in a stylesheet, or in a component's inline `styles`. The
-  // tokens run to the end of the declaration, which may span lines.
   for (const match of masked.matchAll(/@apply\b([^;{}]*)/g)) {
     const bodyAt = match.index + match[0].length - match[1].length;
     for (const { token, at } of tokens(match[1], bodyAt)) {
@@ -168,23 +194,16 @@ function scanSource(source, extension) {
   }
 
   if (TEMPLATE_EXTENSIONS.includes(extension)) {
-    // A static class list, in either quote. `[class]` and `ngClass` bind an
-    // expression, not a list, and do not match `class=` here.
     for (const match of masked.matchAll(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
       const value = match[1] ?? match[2];
       classList(value, match.index + match[0].length - value.length - 1, 'class');
     }
-    // Also a host binding, `host: { '[class.truncate]': 'long' }`. Read through
-    // a variant and the important flag, as a class list is.
     for (const match of masked.matchAll(/\[class\.([^\]\s]+)\]/g)) {
       const utility = utilityOf(match[1]);
       if (ELLIPSIS_UTILITIES.has(utility)) found.push({ at: match.index, what: `[class.${utility}]` });
     }
   }
 
-  // A component's host class, `host: { class: '…' }`: a static class list in
-  // a TypeScript string. A key with an unquoted value (`class: string` in a
-  // type) is not one.
   if (extension === '.ts') {
     for (const match of masked.matchAll(/(?:\bclass|'class'|"class")\s*:\s*(?:'([^'\n]*)'|"([^"\n]*)")/g)) {
       const value = match[1] ?? match[2];
@@ -192,7 +211,7 @@ function scanSource(source, extension) {
     }
   }
 
-  const lines = masked.split('\n');
+  const lines = shown.split('\n');
   return found
     .sort((a, b) => a.at - b.at)
     .map(({ at, what }) => {
@@ -254,7 +273,6 @@ function selfTest() {
 
   const hits = (source, extension) => scanSource(source, extension).map((hit) => hit.what);
 
-  // --- must hit -----------------------------------------------------------
   check('@apply truncate among other utilities', hits('.a { @apply text-sm font-medium truncate; }', '.scss'), [
     '@apply truncate',
   ]);
@@ -308,8 +326,6 @@ function selfTest() {
   check('a host [class.truncate] binding', hits("host: { '[class.truncate]': 'long' },", '.ts'), [
     '[class.truncate]',
   ]);
-  // A binding reads through a variant and the important flag, as a class
-  // list does: `md:truncate` and `!truncate` are the utility.
   check('a [class.md:truncate] binding', hits('<span [class.md:truncate]="x"></span>', '.html'), [
     '[class.truncate]',
   ]);
@@ -322,8 +338,6 @@ function selfTest() {
   check('a host [class.!truncate] binding', hits("host: { '[class.!truncate]': 'long' },", '.ts'), [
     '[class.truncate]',
   ]);
-  // A template is not JavaScript: `//` in a URL used to blank the rest of
-  // the line, and `/*` in text used to blank the rest of the file.
   check(
     'a class list after a URL in template text',
     hits('<p>see https://x.test <span class="truncate">x</span></p>', '.html'),
@@ -335,9 +349,6 @@ function selfTest() {
     ['class truncate']
   );
 
-  // --- must not hit -------------------------------------------------------
-  // The app has a `truncated-notice` class, and `truncated` is a word in
-  // strings and comments. A gate that fired on those would be turned off.
   check('a class named truncated-notice', hits('.truncated-notice {}', '.scss'), []);
   check('truncated-notice in a class list', hits('<p class="truncated-notice"></p>', '.html'), []);
   check('a line comment', hits('// truncate was here', '.scss'), []);
@@ -355,8 +366,6 @@ function selfTest() {
   check('an HTML comment over several lines', hits('<!--\n  <span class="truncate">\n-->', '.html'), []);
   check('a host class that only starts with truncate', hits("host: { class: 'probe-row truncated-notice' },", '.ts'), []);
   check('a class key typed, not valued', hits('interface Cell { class: string }', '.ts'), []);
-  // Blind by design, as the header says: the check does not parse
-  // expressions. These pin the gap so closing it is a decision.
   check('blind: a key of an [ngClass] object', hits('<span [ngClass]="{ truncate: long }"></span>', '.html'), []);
   check(
     'blind: a quoted token inside an interpolation',
@@ -364,7 +373,6 @@ function selfTest() {
     []
   );
 
-  // --- reporting ----------------------------------------------------------
   check(
     'line numbers survive masking',
     scanSource('/* one\n   two */\n.a { @apply truncate; }', '.scss').map((hit) => hit.line),
@@ -379,6 +387,52 @@ function selfTest() {
     'line numbers survive an HTML comment',
     scanSource('<!--\n  <span class="truncate">\n-->\n<span class="truncate"></span>', '.html').map((hit) => hit.line),
     [4]
+  );
+  const placed = (source, extension) => scanSource(source, extension).map((hit) => `${hit.line} ${hit.what}`);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    placed('.a { background: url(https://x.test/a.png); text-overflow: ellipsis; }\n.b { @apply truncate; }', '.scss'),
+    ['1 text-overflow', '2 @apply truncate']
+  );
+  check(
+    'nor does an upper-case URL( in a .css file',
+    placed('.a { background: URL(//cdn.x.test/a.png); text-overflow: ellipsis; }', '.css'),
+    ['1 text-overflow']
+  );
+  check(
+    "nor is an unquoted url()'s address read as a declaration",
+    placed('.a { background: url(/img/text-overflow:ellipsis.png); }', '.scss'),
+    []
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    placed(
+      '.a { background: url("//x.test/a(1).png"); text-overflow: ellipsis; }\n' +
+        '.b { overflow-wrap: anywhere; } // was text-overflow: ellipsis',
+      '.scss'
+    ),
+    ['1 text-overflow']
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    placed('/* url(//x.test/a.png */ .a { text-overflow: ellipsis; } /* ) */', '.scss'),
+    ['1 text-overflow']
+  );
+  check(
+    "the line a hit reports keeps its unquoted url()'s address, its comments still blanked",
+    scanSource('.a { background: url(//x.test/a.png); text-overflow: ellipsis; } /* was clip */', '.scss').map(
+      (hit) => hit.text
+    ),
+    ['.a { background: url(//x.test/a.png); text-overflow: ellipsis; }']
+  );
+  check(
+    'a new URL( in TypeScript stays code',
+    placed(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI); // was <span class="truncate">\n' +
+        '@Component({ template: `<p>see https://x.test <span class="truncate">x</span></p>` })',
+      '.ts'
+    ),
+    ['2 class truncate']
   );
 
   let failed = 0;

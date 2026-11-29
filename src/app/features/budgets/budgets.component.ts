@@ -1,4 +1,19 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 
@@ -26,6 +41,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { AccessibilityService } from '../../core/services/accessibility.service';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const BUDGET_TABS = ['budgets', 'recurring', 'goals'] as const;
@@ -61,6 +77,17 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The budget a confirmed delete takes off the page, and its card's place
+   * among the cards, from the confirm until the budgets come back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   budgets = this.budgetService.budgets;
   isLoading = signal(true);
@@ -77,8 +104,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   budgetCount = computed(() => this.budgets().length);
 
-  // 0ms when the user prefers reduced motion (Material tab slide runs via the
-  // Web Animations API, which the global CSS switch can't reach).
+  /**
+   * 0ms when the user prefers reduced motion (Material tab slide runs via the
+   * Web Animations API, which the global CSS switch can't reach).
+   */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
   /**
@@ -98,6 +127,12 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => this.followTabLink(params));
+
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.budgets().some(budget => budget.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
   }
 
   /**
@@ -106,17 +141,15 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * something to do once: left there, a change of any other parameter would
    * drag the reader back to it, and a second tap on the same alert would be a
    * navigation to the URL the page is already on, which the router ignores.
-   * The stripped URL comes back through here and does nothing.
+   * It sets the strip itself too, where it has rendered: the binding writes
+   * only a value that differs from the last it wrote, and a link that lands
+   * before the strip has reported the reader's own choice finds the field
+   * unchanged. The stripped URL comes back through here and does nothing.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
     const index = tabIndexFromParam(params.get('tab'), BUDGET_TABS);
     this.selectedTabIndex = index;
-    // And the strip itself, where it has rendered. The binding writes only a
-    // value that differs from the last one it wrote, and the strip reports a
-    // tab the reader chose a turn after it moves: a link that arrives inside
-    // that turn finds the field still on the tab the last link named, and
-    // the binding would write nothing.
     const strip = this.tabStrip();
     if (strip) strip.selectedIndex = index;
     this.cdr.markForCheck();
@@ -129,12 +162,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Load categories if not already loaded
     if (this.categories().length === 0) {
       this.categoriesSub = this.categoryService.loadCategories().subscribe();
     }
 
-    // Load budgets (real-time subscription)
     this.loadBudgets();
   }
 
@@ -163,7 +194,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'add' } as BudgetFormDialogData,
     });
 
-    // Real-time subscription auto-updates
     dialogRef.afterClosed().subscribe();
   }
 
@@ -175,7 +205,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'edit', budget } as BudgetFormDialogData,
     });
 
-    // Real-time subscription auto-updates
     dialogRef.afterClosed().subscribe();
   }
 
@@ -194,15 +223,30 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(async (confirmed) => {
       if (confirmed) {
+        this.leaving.set({ id: budget.id, index: this.budgets().findIndex(each => each.id === budget.id) });
         try {
           await this.budgetService.deleteBudget(budget.id);
         } catch (error) {
-          // The card stays on screen; the user has to be told the delete
-          // did not happen.
           console.error('[Budgets] Delete failed:', error);
           this.notifications.error(this.translationService.t('common.error'));
         }
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted budget's card has left the page: to the
+   * menu button of the card now in its place, else of the card before it,
+   * else to the empty state's Create Budget. The confirm gives focus back to
+   * the card's own menu button, which leaves with the card and drops focus
+   * to the document; only then does it move, and focus the reader has put
+   * anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const menuOf = (place: number) => `app-budget-progress-card:nth-of-type(${place}) .menu-btn`;
+    focusWhenRendered(this.focus, [menuOf(index + 1), menuOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 }

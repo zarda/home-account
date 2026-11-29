@@ -11,10 +11,12 @@ import { User, UserPreferences } from '../../../models';
 import {
   accessibleName,
   catalogTranslator,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   summarizeViolations,
+  tokenValue,
 } from '../../../core/services/testing';
 
 describe('SecuritySettingsComponent', () => {
@@ -51,8 +53,6 @@ describe('SecuritySettingsComponent', () => {
       { isEnabled, method }
     );
     appLock.setPin.and.resolveTo(true);
-    // Mirrors the real service: clearing the credential leaves no PIN record,
-    // so method() recomputes to 'none' and the biometric gate closes with it.
     appLock.clearCredential.and.callFake(() => method.set('none'));
 
     authService = jasmine.createSpyObj<AuthService>('AuthService', ['updateUserPreferences'], {
@@ -91,6 +91,23 @@ describe('SecuritySettingsComponent', () => {
     fixture = TestBed.createComponent(SecuritySettingsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#app-lock-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 appLock.settingsTitle']);
+    expect(label.tagName).withContext('the label the group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('[role="group"]')!)).withContext("the group's name").toBe('appLock.settingsTitle');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   it('renders the biometric toggle when the device offers biometry and a credential exists', () => {
@@ -146,15 +163,159 @@ describe('SecuritySettingsComponent', () => {
     expect(biometricToggleEl()).toBeNull();
   });
 
-  /**
-   * Material hands a toggle's aria-labelledby to its role="switch" button in
-   * place of its own label, which holds the words shown beside the switch.
-   * Pointed at the section's label, the lock's switch was named by the
-   * section and not by what it shows, so a voice user saying those words
-   * reached nothing (WCAG 2.5.3). The section names the group the switch
-   * stands in instead. Read with the real words, in a component of its own:
-   * the ids are the template's own, so the echo-worded one goes first.
-   */
+  describe('the PIN form, saying what Save PIN waits for', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const field = (name: 'newPin' | 'confirmPin'): HTMLInputElement =>
+      root().querySelector(`input[name="${name}"]`) as HTMLInputElement;
+    const formField = (name: 'newPin' | 'confirmPin'): HTMLElement =>
+      field(name).closest('mat-form-field') as HTMLElement;
+    const describedBy = (input: HTMLInputElement): string[] =>
+      (input.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map(id => root().querySelector(`#${id}`)?.textContent?.trim() ?? '');
+    const savePin = (): HTMLButtonElement =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('.pin-setup button')).find(b =>
+        (b.textContent ?? '').includes('appLock.savePin')
+      ) as HTMLButtonElement;
+
+    function type(name: 'newPin' | 'confirmPin', value: string): void {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      component.startPinSetup();
+      fixture.detectChanges();
+    });
+
+    it('states the length a PIN takes under New PIN, and describes the field by it', () => {
+      expect(formField('newPin').querySelector('mat-hint')?.textContent?.trim()).toBe('appLock.pinHint|{"length":6}');
+      expect(describedBy(field('newPin'))).toEqual(['appLock.pinHint|{"length":6}']);
+    });
+
+    it('says the two PINs differ under Confirm PIN once it holds as many digits as the new one', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123457');
+
+      expect(formField('confirmPin').querySelector('mat-error')?.textContent?.trim()).toBe('appLock.pinMismatch');
+      expect(field('confirmPin').getAttribute('aria-invalid')).toBe('true');
+      expect(describedBy(field('confirmPin'))).toEqual(['appLock.pinMismatch']);
+      expect(savePin().disabled).withContext('Save PIN').toBeTrue();
+    });
+
+    it('says the two PINs differ when Confirm PIN is left holding fewer digits than the new one', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123');
+      field('confirmPin').dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(formField('confirmPin').querySelector('mat-error')?.textContent?.trim()).toBe('appLock.pinMismatch');
+    });
+
+    it('says nothing of a difference while Confirm PIN is still being typed', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123');
+
+      expect(formField('confirmPin').querySelector('mat-error')).toBeNull();
+      expect(field('confirmPin').getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('says nothing once the two PINs match, and Save PIN is on', () => {
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      expect(formField('confirmPin').querySelector('mat-error')).toBeNull();
+      expect(savePin().disabled).withContext('Save PIN').toBeFalse();
+    });
+  });
+
+  describe('focus as the PIN form opens and shuts, the button that did it leaving with its branch', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const button = (label: string): HTMLButtonElement =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        (b.textContent ?? '').trim() === label
+      ) as HTMLButtonElement;
+    const field = (name: 'newPin' | 'confirmPin'): HTMLInputElement =>
+      root().querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+    async function press(label: string): Promise<void> {
+      const target = button(label);
+      expect(target).withContext(label).toBeTruthy();
+      target.focus();
+      target.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    function type(name: 'newPin' | 'confirmPin', value: string): void {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('lands in New PIN when Change PIN opens the form', async () => {
+      await press('appLock.changePin');
+
+      expect(document.activeElement).toBe(field('newPin'));
+    });
+
+    it('lands in New PIN when Set a PIN opens the form on a device with no PIN', async () => {
+      method.set('none');
+      fixture.detectChanges();
+
+      await press('appLock.setPin');
+
+      expect(document.activeElement).toBe(field('newPin'));
+    });
+
+    it('goes back to Change PIN when Cancel shuts the form', async () => {
+      await press('appLock.changePin');
+      await press('common.cancel');
+
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    it('goes back to Change PIN when Save PIN has saved and shut the form', async () => {
+      await press('appLock.changePin');
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      await press('appLock.savePin');
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    it('goes to Set a PIN when Remove PIN has taken itself away with the PIN', async () => {
+      await press('appLock.removePin');
+
+      expect(button('appLock.removePin')).withContext('Remove PIN').toBeUndefined();
+      expect(document.activeElement).toBe(button('appLock.setPin'));
+    });
+
+    it('leaves focus on the switch when turning the lock on opens the form, as a change of setting moves nothing', async () => {
+      isEnabled.set(false);
+      method.set('none');
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      fixture = TestBed.createComponent(SecuritySettingsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const toggle = root().querySelector('mat-slide-toggle:not(.biometric-toggle) button[role="switch"]') as HTMLButtonElement;
+
+      toggle.focus();
+      toggle.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(field('newPin')).withContext('the form the switch opened').toBeTruthy();
+      expect(document.activeElement).toBe(toggle);
+    });
+  });
+
   describe("the switches' names (real template)", () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the lock's switch by the words it shows, in a group named by the section, in ${l}`, async () => {
@@ -176,7 +337,6 @@ describe('SecuritySettingsComponent', () => {
         expect(group).withContext('the group the switch stands in').not.toBeNull();
         expect(accessibleName(group!)).withContext("the group's name").toBe(t('appLock.settingsTitle'));
 
-        // Pin: the biometric switch was always named by its own words.
         const biometric = biometricToggleEl()!.querySelector('button[role="switch"]') as HTMLButtonElement;
         expect(accessibleName(biometric))
           .withContext("the biometric switch's name")

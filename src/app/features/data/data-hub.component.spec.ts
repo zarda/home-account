@@ -74,8 +74,6 @@ describe('DataHubComponent', () => {
     fixture.detectChanges();
   });
 
-  // A kind's glyph is a graphic beside its label, so its floor is 3:1 (WCAG
-  // 1.4.11), on the row at rest and as hovering repaints the row under it.
   it('paints each kind glyph at 3:1 or better at rest and on hover, in both themes', () => {
     const link = fixture.nativeElement.querySelector('.kind-link') as HTMLElement;
     const icon = link.querySelector('.kind-icon mat-icon') as HTMLElement;
@@ -178,8 +176,6 @@ describe('DataHubComponent', () => {
       expect(countCellFor(countable[1].id)?.classList).toContain('is-loading');
     });
 
-    // A kind with nothing countable behind it must not sit on a placeholder
-    // forever, which is what a single number-or-null model would have done.
     it('shows nothing at all for a kind that has no count', () => {
       expect(uncountable.length).withContext('secrets is the uncountable kind').toBeGreaterThan(0);
       expect(countCellFor(uncountable[0].id)).toBeNull();
@@ -191,14 +187,9 @@ describe('DataHubComponent', () => {
   });
 });
 
-/**
- * The index in each catalog's own words, measured: the face is pinned as
- * docs/testing.md *Karma serves no fonts* says, and the host is the page a
- * screen lays out, less the main container's 8px scrollbar and the layout's
- * 16px gutter a side.
- */
 describe('DataHubComponent, in the words a reader sees', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  /** The page a 320px screen lays out, less the main container's 8px scrollbar and the layout's 16px gutter a side. */
   const PHONE_PAGE_PX = 320 - 8 - 2 * 16;
   /** Karma's frame is narrower than the page's 1024px cap; a tablet's page. */
   const WIDE_PAGE_PX = 720;
@@ -253,9 +244,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   }
 
-  // At 320px the label, the count and the chevron took their room beside
-  // the description, which was left a column of 51 to 62px: a word or two a
-  // line, and longer words ("Transactions", "Categories") ran out of it.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`gives each row's description at least half the row at a 320px page, nothing running out of its box, in ${locale}`, async () => {
       const host = await render(locale, PHONE_PAGE_PX, allCounted());
@@ -300,8 +288,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     });
   }
 
-  // Pin: where the row has the room, the count stays at its end beside the
-  // chevron, level with the row's middle, and the description beside the icon.
   it('keeps the count at the row\'s end, level with its middle, at a tablet\'s page (pin)', async () => {
     const host = await render('en', WIDE_PAGE_PX, allCounted());
     for (const row of rowsIn(host)) {
@@ -319,9 +305,6 @@ describe('DataHubComponent, in the words a reader sees', () => {
     }
   });
 
-  // A count that could not be fetched shows a dash. Its reason was a title
-  // on the dash: shown to a pointer that rests there, to no keyboard and to
-  // no screen reader, the dash itself read out as a bare symbol.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`explains an unavailable count on the page, and to the row's link as its description, in ${locale}`, async () => {
       const t = catalogTranslator(locale, { strict: true });
@@ -348,6 +331,45 @@ describe('DataHubComponent, in the words a reader sees', () => {
     });
   }
 
+  it('words one note for every unavailable count', async () => {
+    const [first, second] = countable;
+    const host = await render('en', PHONE_PAGE_PX, { [first.id]: null, [second.id]: null } as StoredDataCounts);
+    const notes = host.querySelectorAll<HTMLElement>('.count-note');
+    expect(notes.length).withContext('one note over the list, however many counts it explains').toBe(1);
+    const words = notes[0]?.textContent?.trim();
+    expect(words)
+      .withContext('the words each unavailable row takes as its description, with no number in them')
+      .toBe('Not counted — this needs a connection.');
+    expect(words).withContext("the en catalog's line").toBe(catalogTranslator('en', { strict: true })('data.countUnavailable'));
+    for (const kind of [first, second]) {
+      const link = rowsIn(host)[STORED_DATA_KINDS.findIndex(each => each.id === kind.id)];
+      expect(accessibleDescription(link)).withContext(`the ${kind.id} row's description`).toBe(words!);
+    }
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`reads one note in the same words for one unavailable count and for every count offline, in ${locale}`, async () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const [lost, ...rest] = countable;
+      const host = await render(locale, PHONE_PAGE_PX, {
+        [lost.id]: null,
+        ...Object.fromEntries(rest.map(kind => [kind.id, 3])),
+      } as StoredDataCounts);
+      const notes = () => Array.from(host.querySelectorAll<HTMLElement>('.count-note'), note => note.textContent?.trim());
+      expect(notes()).withContext('one count unavailable').toEqual([t('data.countUnavailable')]);
+
+      counts.set(Object.fromEntries(countable.map(kind => [kind.id, null])) as StoredDataCounts);
+      fixture.detectChanges();
+      expect(notes()).withContext('every count unavailable, as offline').toEqual([t('data.countUnavailable')]);
+      rowsIn(host).forEach((link, i) => {
+        const kind = STORED_DATA_KINDS[i];
+        expect(accessibleDescription(link))
+          .withContext(`offline, the ${kind.id} row's description`)
+          .toBe(kind.subcollection === null ? '' : t('data.countUnavailable'));
+      });
+    });
+  }
+
   it('shows no note while no count is unavailable, the loading ones included', async () => {
     const host = await render('en', PHONE_PAGE_PX, { [countable[0].id]: 3 } as StoredDataCounts);
     expect(host.querySelector('.count-note')).withContext('the note, with one count in and the rest loading').toBeNull();
@@ -355,6 +377,22 @@ describe('DataHubComponent, in the words a reader sees', () => {
     counts.set({ [countable[0].id]: null } as StoredDataCounts);
     fixture.detectChanges();
     expect(host.querySelector('.count-note')).withContext('the note, once one is unavailable').not.toBeNull();
+  });
+
+  it('sets the count note apart from the page\'s subtitle, as far below it as the list is below the note', async () => {
+    const host = await render('en', WIDE_PAGE_PX, { [countable[0].id]: null } as StoredDataCounts);
+    const edges = (selector: string) => host.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+    const subtitle = edges('app-page-header .page-subtitle');
+    const note = edges('.count-note');
+    const list = edges('.kind-list');
+    expect([subtitle, note, list].every(Boolean)).withContext('the subtitle, the note and the list, each shown').toBeTrue();
+    if (!subtitle || !note || !list) return;
+
+    const underNote = list.top - note.bottom;
+    expect(underNote).withContext('the room between the note and the list under it').toBeCloseTo(12, 0);
+    expect(note.top - subtitle.bottom)
+      .withContext(`the room between the subtitle and the note, against the ${underNote}px between the note and the list`)
+      .toBeCloseTo(underNote, 0);
   });
 
   it('paints the note in --text-secondary, at AA on the page, in the four palettes', async () => {

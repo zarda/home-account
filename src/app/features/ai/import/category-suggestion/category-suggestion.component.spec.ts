@@ -17,6 +17,7 @@ import {
   paintedColor,
   ratio,
   settleAnimations,
+  tokenValue,
   withScheme,
   withTheme,
   provideNoMotion,
@@ -82,6 +83,93 @@ const mockCategories: Category[] = [
   }
 ];
 
+/**
+ * How each catalog names the categorizer behind a sentence, how it quotes the
+ * number the categorizer gave, and the words that would claim a confidence on
+ * its behalf. One rule in every locale: a claim word may stand only in a
+ * quote, as the measure of that number ("72% sure", "confidence was 72%",
+ * 確信度72%, 信心 72%). Anywhere else it vouches for the answer: "the AI is
+ * sure", 確信しています, 很有信心, or a band label such as "High confidence",
+ * 信頼度：高 and 信心度高. "Make sure", 確認, 確かめて and 請確定 ask the reader to
+ * check, and claim nothing.
+ */
+const CATEGORIZER_WORDS = {
+  en: {
+    source: /\bthe AI\b/i,
+    quote: /\b\d+ ?% (?:sure|certain|confident|confidence|certainty)\b|(?<!(?:high|medium|low) )\b(?:confidence|certainty) (?:was |is |of |at )?(?:only )?\d+ ?%/gi,
+    claim: /confiden|(?<!make )\bsure\b|\bcertain/i,
+  },
+  ja: {
+    source: /AI/,
+    quote: /(?:確信度|信頼度|自信度)(?:は|：|:)?\s*\d+\s*[%％]|\d+\s*[%％]\s*の?(?:確信度?|信頼度|自信)/g,
+    claim: /自信|確信|信頼|確実|間違いな/,
+  },
+  tc: {
+    source: /AI/,
+    quote: /(?:信心|把握)度?(?:僅有|只有|僅|為|是|：|:)?\s*\d+\s*[%％]|\d+\s*[%％]\s*的?(?:信心|把握)度?/g,
+    claim: /信心|把握|確信|肯定|(?:很|十分|非常|相當|完全)確定/,
+  },
+} as const;
+
+/** The sentence with each quote of the categorizer's own number taken out, by its locale's rule. */
+function unquoted(locale: keyof typeof CATEGORIZER_WORDS, sentence: string): string {
+  return sentence.replace(CATEGORIZER_WORDS[locale].quote, '');
+}
+
+/**
+ * Sentences that would bring #554's claim back in other words, and sentences
+ * that only quote the categorizer's number, in each locale. The first claim
+ * in each is the high band sentence #554 replaced.
+ */
+const CLAIMS_AND_QUOTES: Record<keyof typeof CATEGORIZER_WORDS, { claims: string[]; quotes: string[] }> = {
+  en: {
+    claims: [
+      'High confidence (72%) — the AI is confident about this category',
+      'The AI is sure this is the right category (72%)',
+      'The AI is certain of this category',
+      'High confidence 72%',
+    ],
+    quotes: [
+      'The AI\'s confidence was 72%',
+      'Suggested by the AI, which was 72% confident — make sure it fits',
+    ],
+  },
+  ja: {
+    claims: [
+      '信頼度：高（72%）— AIはこのカテゴリに自信があります',
+      'AIはこのカテゴリを確信しています（72%）',
+    ],
+    quotes: [
+      'AIの確信度は72%でした',
+      'AIはこのカテゴリに72%の自信がありました — 合っているか確かめてください',
+    ],
+  },
+  tc: {
+    claims: [
+      '信心度高（72%）— AI 對此類別很有把握',
+      'AI 對此類別很有信心（72%）',
+      'AI 很確定是這個類別（72%）',
+    ],
+    quotes: [
+      'AI 對此類別有 72% 的信心',
+      'AI 的把握度為 72% — 請確定是否合適',
+    ],
+  },
+};
+
+/**
+ * How each catalog says the AI's number was only so much, and how it asks the
+ * reader to check a category: the words its low band and its other review
+ * sentences already use. The medium and low bands say both, so a weak number
+ * reads as weak in every language, and a low one asks the reader to check the
+ * category the chip still shows, never to pick one as if none were there.
+ */
+const BAND_WORDS: Record<keyof typeof CATEGORIZER_WORDS, { only: RegExp; check: RegExp }> = {
+  en: { only: /\bonly \d+ ?%/, check: /\bcheck\b/i },
+  ja: { only: /\d+\s*[%％]にとどま/, check: /確認/ },
+  tc: { only: /僅有\s*\d+\s*[%％]/, check: /確認/ },
+};
+
 describe('CategorySuggestionComponent', () => {
   let component: CategorySuggestionComponent;
   let fixture: ComponentFixture<CategorySuggestionComponent>;
@@ -135,8 +223,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('orders the names with the account\'s collator, not the device\'s', () => {
-      // Pin. Mutation: go back to a bare localeCompare. The stand-in orders
-      // backwards, which no device locale does.
       spyOn(TestBed.inject(LocaleFormatService), 'compare').and.callFake((a, b) => (a < b ? 1 : a > b ? -1 : 0));
       fixture.componentRef.setInput('categories', mockCategories);
       fixture.detectChanges();
@@ -146,7 +232,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('the row\'s side', () => {
-    // A category the user made can serve either side; no default does.
     const sides: Category[] = [
       ...mockCategories,
       {
@@ -169,9 +254,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('offers only the categories that fit an income row, and those that fit both', () => {
-      // The card's flip moves a category that no longer fits to the income
-      // side's catch-all; a menu that still listed food would let the
-      // reviewer pick it straight back.
       fixture.componentRef.setInput('rowType', 'income');
       TestBed.tick();
 
@@ -186,17 +268,12 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('offers every side when the row\'s type is not given', () => {
-      // A pin: a host that never says which side its row is on gets the menu
-      // it always had.
       TestBed.tick();
 
       expect(offered()).toEqual(['food', 'salary', 'shared', 'transport']);
     });
 
     it('still names a held category that does not fit, rather than calling it Unknown', () => {
-      // A pin: only the menu is narrowed. A category the row already holds is
-      // looked up in the whole list, so one from the other side is still
-      // named on the chip, never "Unknown", until the reviewer picks another.
       fixture.componentRef.setInput('rowType', 'income');
       TestBed.tick();
 
@@ -216,8 +293,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('names a category the catalog lacks in the reader\'s language', () => {
-      // The catalog's own word, as the Japanese catalog has it: an English
-      // literal in its place reads as neither.
       spyOn(TestBed.inject(TranslationService), 't').and.callFake((key: string) =>
         key === 'common.unknownCategory' ? '不明' : key
       );
@@ -266,10 +341,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('a correction after the first check', () => {
-    // The review card's @for tracks rows by id and reuses this instance when
-    // a row is replaced, so the chip has to follow a changed id on the same
-    // instance — a computed over a plain @Input() evaluated once and stayed on
-    // the model's first guess for the rest of the review.
     it('moves the name, the icon and the colour to the corrected category', () => {
       fixture.componentRef.setInput('categories', mockCategories);
       fixture.componentRef.setInput('suggestedCategoryId', 'food');
@@ -365,9 +436,6 @@ describe('CategorySuggestionComponent', () => {
   });
 
   describe('confidenceTooltip', () => {
-    // The tooltip is now translated; the real TranslationService returns the
-    // key when the locale bundle isn't loaded in unit tests, so assert on the
-    // per-level key the component picks.
     beforeEach(() => fixture.componentRef.setInput('source', 'reported'));
 
     it('should return the high confidence key', () => {
@@ -392,9 +460,6 @@ describe('CategorySuggestionComponent', () => {
     });
   });
 
-  // A percentage is a claim that something measured the category. Only a
-  // categorizer answer that carried its own number is one, so the sentence
-  // chooses on where the grade came from and never on its value (#535).
   describe('confidenceTooltip, by the source of the grade', () => {
     const tooltip = (confidence: number, source?: CategorySource) => {
       fixture.componentRef.setInput('confidence', confidence);
@@ -410,7 +475,7 @@ describe('CategorySuggestionComponent', () => {
       expect(tooltip(1, 'file')).toBe('import.categoryFromFile');
       expect(tooltip(0.8, 'reader')).toBe('import.categoryFromReader');
       expect(tooltip(0.92, 'device')).toBe('import.categoryFromDevice');
-      // The band moves the dot's colour and not the sentence.
+      expect(tooltip(0.8, 'model')).toBe('import.categoryFromModel');
       expect(tooltip(0.4, 'device')).toBe('import.categoryFromDevice');
     });
 
@@ -421,8 +486,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('says a category was suggested, or that none could be, where nothing names the source', () => {
-      // The 0.8 a categorizer answer earns with no number of its own, and
-      // the floors: none is a confidence anything reported.
       expect(tooltip(0.8)).toBe('import.categorySuggested');
       expect(tooltip(0.5)).toBe('import.categorySuggested');
       expect(tooltip(0.3)).toBe('import.categoryUnresolved');
@@ -431,7 +494,6 @@ describe('CategorySuggestionComponent', () => {
     });
 
     it('leaves the dot\'s band to the grade alone', () => {
-      // Pin: the source changes the words, never the colour or a count.
       tooltip(0.95, 'memory');
       expect(component.confidenceClass()).toBe('high-confidence');
       tooltip(0.4, 'device');
@@ -446,15 +508,64 @@ describe('CategorySuggestionComponent', () => {
         const sourced = [
           'import.categoryFromMemory', 'import.categoryByYou', 'import.categoryFromBackup',
           'import.categoryFromFile', 'import.categoryFromReader', 'import.categoryFromDevice',
-          'import.categorySuggested', 'import.categoryUnresolved',
+          'import.categoryFromModel', 'import.categorySuggested', 'import.categoryUnresolved',
         ].map(key => t(key, { percent: 95 }));
         for (const sentence of sourced) {
           expect(sentence).not.toMatch(/[0-9０-９%％]/);
           expect(sentence).not.toContain('{{');
         }
-        expect(new Set(sourced).size).withContext('eight sources, eight sentences').toBe(8);
+        expect(new Set(sourced).size).withContext('nine sentences, no two alike').toBe(9);
         for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
           expect(t(key, { percent: 95 })).toContain('95');
+        }
+      });
+
+      it(`names the AI in every sentence of a categorizer's answer, and claims no confidence of it, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { source, claim } = CATEGORIZER_WORDS[locale];
+        const keys = ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow', 'import.categoryFromModel'];
+        for (const key of keys) {
+          const sentence = t(key, { percent: 72 });
+          expect(sentence).withContext(`${key} names the AI`).toMatch(source);
+          expect(unquoted(locale, sentence)).withContext(`${key} claims no confidence`).not.toMatch(claim);
+        }
+      });
+
+      it(`tells a claim of confidence from a quote of the AI's own number, in ${locale}`, () => {
+        const { claim } = CATEGORIZER_WORDS[locale];
+        for (const sentence of CLAIMS_AND_QUOTES[locale].claims) {
+          expect(unquoted(locale, sentence)).withContext(`refuses: ${sentence}`).toMatch(claim);
+        }
+        for (const sentence of CLAIMS_AND_QUOTES[locale].quotes) {
+          expect(unquoted(locale, sentence)).withContext(`lets pass: ${sentence}`).not.toMatch(claim);
+        }
+      });
+
+      it(`says the AI's number was only so much in the medium and low bands, and not in the high one, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { only } = BAND_WORDS[locale];
+        expect(t('import.confidenceHigh', { percent: 85 })).withContext('import.confidenceHigh').not.toMatch(only);
+        expect(t('import.confidenceMedium', { percent: 72 })).withContext('import.confidenceMedium').toMatch(only);
+        expect(t('import.confidenceLow', { percent: 30 })).withContext('import.confidenceLow').toMatch(only);
+      });
+
+      it(`asks the reader to check the category the chip shows in the medium and low bands, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const { check } = BAND_WORDS[locale];
+        expect(t('import.confidenceMedium', { percent: 72 })).withContext('import.confidenceMedium').toMatch(check);
+        expect(t('import.confidenceLow', { percent: 30 }))
+          .withContext('import.confidenceLow: the chip shows the AI\'s category, so the sentence asks for a check, not a pick')
+          .toMatch(check);
+      });
+    }
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`sets the dash straight after the full-width bracket that quotes the AI's number, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        for (const key of ['import.confidenceHigh', 'import.confidenceMedium', 'import.confidenceLow']) {
+          expect(t(key, { percent: 72 }))
+            .withContext(`${key}: a full-width bracket carries its own space, as every other one before a dash in the catalog does`)
+            .not.toMatch(/[）」』]\s+—/);
         }
       });
     }
@@ -472,13 +583,6 @@ describe('CategorySuggestionComponent', () => {
   });
 });
 
-/**
- * Every case above blanks the template and reads the computeds directly, so
- * none of them can tell whether the rendered chip follows what they read.
- * This is the one place the chip's own template is rendered and the DOM is
- * asserted after the inputs move — what the review card does to this
- * component every time a category is corrected.
- */
 describe('CategorySuggestionComponent, the chip through its own template', () => {
   let fixture: ComponentFixture<CategorySuggestionComponent>;
 
@@ -537,7 +641,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
   });
 
   it('turns the dot green once the reviewer has confirmed the category', () => {
-    // updateCategory on the card stamps 1.0 on a corrected row.
     expect(dot().classList.contains('low-confidence')).withContext('the model\'s own grade').toBeTrue();
 
     fixture.componentRef.setInput('confidence', 1);
@@ -545,8 +648,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
 
     expect(dot().classList.contains('high-confidence')).toBeTrue();
     expect(dot().classList.contains('low-confidence')).toBeFalse();
-    // A grade with no source: the dot says a category was suggested, and
-    // quotes no 100% nothing measured.
     expect(dot().getAttribute('aria-label')).toBe('import.categorySuggested');
 
     fixture.componentRef.setInput('source', 'reviewer');
@@ -555,12 +656,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     expect(dot().getAttribute('aria-label')).toBe('import.categoryByYou');
   });
 
-  // The dot is a graphic with a name of its own, not decoration beside a
-  // label that says the same, so it owes 3:1 to the review card around it
-  // (WCAG 1.4.11). The success and warning fills measure about 2.1:1 and
-  // 1.8:1 on the light cards, so those two levels draw in their text steps.
-  // An unchecked card is the page's own fill; a checked or flagged one has a
-  // surface of its own.
   it('draws each confidence level\'s dot in its token at 3:1 or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.display = 'block';
@@ -571,18 +666,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     ] as const;
     const cards = ['--surface-background', '--surface-review-selected', '--surface-review-duplicate'];
 
-    /** What `background-color: var(token)` computes to under the theme on <html> now. */
-    const fill = (token: string) => {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = `var(${token})`;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    };
-
     for (const [confidence, level, token] of levels) {
       fixture.componentRef.setInput('confidence', confidence);
       fixture.detectChanges();
@@ -592,7 +675,7 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
             settleAnimations(document);
-            expect(getComputedStyle(dot()).backgroundColor).withContext(`${theme} ${level}`).toBe(fill(token));
+            expect(getComputedStyle(dot()).backgroundColor).withContext(`${theme} ${level}`).toBe(tokenValue(token, 'background-color'));
             expect(ratio(paintedBackground(dot()), paintedBackground(dot().parentElement!)))
               .withContext(`${theme} ${level} dot on ${card}`)
               .toBeGreaterThanOrEqual(3);
@@ -602,10 +685,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     }
   });
 
-  // The caret is a glyph, owed a graphic's 3:1 (WCAG 1.4.11). Karma serves no
-  // icon font, so axe scores its ligature as text, and a resting glyph is held
-  // to text's 4.5:1 here as elsewhere. It rests at full strength in the
-  // button's own colour, the colour the category's name is painted in.
   it('draws the caret in the name\'s colour at AA or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.display = 'block';
@@ -635,23 +714,9 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
   });
 
   describe('the open menu', () => {
-    // The panel renders in the CDK overlay, outside the fixture.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
-
-    /** What `background-color: var(token)` computes to under the theme on <html> now. */
-    function surface(token: string): string {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = `var(${token})`;
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    }
 
     /** A computed colour as the whole channels it is painted in. */
     function rounded(computed: string): Rgb {
@@ -659,10 +724,6 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
       return [Math.round(r), Math.round(g), Math.round(b)];
     }
 
-    // A category's glyph owes contrast to the surface it sits on, so the
-    // current item has to paint a surface the stylesheet declares. The menu
-    // focuses its first item on opening, whose state layer would cover the
-    // fill under test, so the current category here is the last one.
     it('marks the current category on --surface-menu-current, in both themes', () => {
       fixture.componentRef.setInput('suggestedCategoryId', 'transport');
       fixture.detectChanges();
@@ -680,17 +741,14 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
           settleAnimations(document);
           expect(getComputedStyle(current!).backgroundColor)
             .withContext(`${theme} the item's own fill`)
-            .toBe(surface('--surface-menu-current'));
+            .toBe(tokenValue('--surface-menu-current', 'background-color'));
           expect(paintedBackground(current!))
             .withContext(`${theme} the item as painted`)
-            .toEqual(rounded(surface('--surface-menu-current')));
+            .toEqual(rounded(tokenValue('--surface-menu-current', 'background-color')));
         });
       }
     });
 
-    // Every item's glyph is corrected for the menu, so it reads on an item at
-    // rest, on the current item and on the item the keyboard is on, whichever
-    // category is current. Each item is focused from the keyboard in turn.
     it('draws each glyph at AA or better on an item at rest, on the current item and on a keyboard-focused item, in both themes', () => {
       const probes: Category[] = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color], i) => ({
         ...mockCategories[0],

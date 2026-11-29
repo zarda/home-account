@@ -1,17 +1,30 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular/core';
 import { LoginComponent } from './login.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../../core/services/auth.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
+  expectToken,
   paintedBackground,
   paintedColor,
   ratio,
-  tokenValue,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
-import { expectHeadingsInOrder, provideNoMotion } from '../../../core/services/testing';
+import {
+  AUDIT_SCHEMES,
+  catalogTranslator,
+  consoleLines,
+  expectContrastScored,
+  expectPageHeadingsInOrder,
+  provideNoMotion,
+  quietConsole,
+  runAxe,
+  settleAnimations,
+  shownRuns,
+  summarizeViolations,
+} from '../../../core/services/testing';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -67,13 +80,11 @@ describe('LoginComponent', () => {
 
   it('should display app title', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    // Check for translation key or translated text
     expect(compiled.textContent?.includes('Home Account') || compiled.textContent?.includes('app.title')).toBe(true);
   });
 
   it('should display sign in button', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    // Check for translation key or translated text
     expect(compiled.textContent?.includes('Sign in with Google') || compiled.textContent?.includes('auth.signInWithGoogle')).toBe(true);
   });
 
@@ -142,14 +153,12 @@ describe('LoginComponent', () => {
     });
 
     it('should clear previous error on new sign in attempt', async () => {
-      // First, set an error
       mockAuthService.signInWithGoogle.and.returnValue(
         Promise.reject({ code: 'auth/user-cancelled' })
       );
       await component.signInWithGoogle();
       expect(component.error()).not.toBeNull();
 
-      // Then try again successfully
       mockAuthService.signInWithGoogle.and.returnValue(Promise.resolve());
       await component.signInWithGoogle();
 
@@ -178,15 +187,10 @@ describe('LoginComponent', () => {
 
       const button = fixture.nativeElement.querySelector('button[mat-raised-button]');
       expect(button.disabled).toBe(true);
-      // The visible "Loading..." label beside it already announces the
-      // state, so the spinner itself stays out of the accessibility tree.
       expect(button.querySelector('mat-spinner').getAttribute('aria-hidden')).toBe('true');
 
       tick(100);
       fixture.detectChanges();
-
-      // Button stays disabled because redirect doesn't reset loading in normal flow
-      // Only errors reset the loading state
     }));
 
     it('should display error message when error exists', async () => {
@@ -203,17 +207,160 @@ describe('LoginComponent', () => {
     });
   });
 
+  describe("a failed sign-in's words, which a screen reader hears as they come (real template)", () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+
+    /** Presses Sign in with Google, lets the sign-in reject with `code`, and renders what follows. */
+    async function pressAndFail(code: string): Promise<void> {
+      mockAuthService.signInWithGoogle.and.returnValue(Promise.reject({ code }));
+      (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('says a network failure in an alert, its glyph left out of the words', async () => {
+      await pressAndFail('auth/network-request-failed');
+
+      const error = host().querySelector('.error-message');
+      expect(error).withContext('the error shown').not.toBeNull();
+      if (!error) return;
+      expect(error.getAttribute('role')).withContext("the error's role, which a screen reader says at once").toBe('alert');
+      expect(error.querySelector('mat-icon')?.getAttribute('aria-hidden')).withContext("the error's glyph").toBe('true');
+      expect(shownRuns(error)).withContext('the words the alert holds').toEqual(['Network error. Please check your connection.']);
+    });
+
+    it('says each failure again, the alert leaving while the next sign-in runs', async () => {
+      await pressAndFail('auth/network-request-failed');
+      const first = host().querySelector('.error-message');
+      expect(first?.getAttribute('role')).withContext('the first failure').toBe('alert');
+
+      await pressAndFail('auth/unknown-error');
+      const second = host().querySelector('.error-message');
+      expect(second?.getAttribute('role')).withContext('the second failure').toBe('alert');
+      expect(second).withContext('a new alert, which a screen reader says as it comes, not the first one rewritten').not.toBe(first);
+      expect(second ? shownRuns(second) : []).withContext('the words the second alert holds').toEqual(['Failed to sign in. Please try again.']);
+    });
+
+    it('says the same failure again in a new alert when the next press fails before the card is drawn again, as a pop-up block does', async () => {
+      mockAuthService.signInWithGoogle.and.callFake(() => Promise.reject({ code: 'auth/popup-blocked' }));
+      const pressAndFailUndrawn = async () => {
+        (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      await pressAndFailUndrawn();
+      const first = host().querySelector('.error-message');
+      const words = first ? shownRuns(first) : [];
+      expect(first?.getAttribute('role')).withContext('the first block').toBe('alert');
+      expect(words.length).withContext('the words the first alert holds').toBe(1);
+
+      await pressAndFailUndrawn();
+      const second = host().querySelector('.error-message');
+      expect(second?.getAttribute('role')).withContext('the second block').toBe('alert');
+      expect(second)
+        .withContext('a new alert for the same words, which a screen reader says as it comes; the first one kept, its words unchanged, says nothing')
+        .not.toBe(first);
+      expect(second ? shownRuns(second) : []).withContext('the words the second alert holds, the same as the first').toEqual(words);
+    });
+
+    it("draws the alert anew for the same failure with no warning from Angular that a list tracked by identity was drawn again whole", async () => {
+      const warn = quietConsole('warn', ['NG0956']);
+      mockAuthService.signInWithGoogle.and.callFake(() => Promise.reject({ code: 'auth/popup-blocked' }));
+      const pressAndFailUndrawn = async () => {
+        (host().querySelector('button.google-btn') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+
+      await pressAndFailUndrawn();
+      const first = host().querySelector('.error-message');
+      await pressAndFailUndrawn();
+      const second = host().querySelector('.error-message');
+
+      expect(second?.getAttribute('role')).withContext('the second block').toBe('alert');
+      expect(second).withContext('a new alert for the same words').not.toBe(first);
+      expect(consoleLines(warn, 'NG0956'))
+        .withContext("Angular's development warning that tracking by identity drew the whole list again, which a list keyed by a field never raises")
+        .toEqual([]);
+    });
+
+    /**
+     * A sign-in the browser's pop-up blocker stops fails the same way on every try, so the generic
+     * "try again" sends the reader round the same block; the words name the blocker and the way past it.
+     */
+    const POPUP_BLOCKED: readonly (readonly [locale: SupportedLocale, words: string])[] = [
+      ['en', 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.'],
+      ['ja', 'ブラウザがログイン用のウィンドウをブロックしました。このサイトのポップアップを許可してから、もう一度お試しください。'],
+      ['tc', '瀏覽器已封鎖登入視窗。請允許此網站的彈出式視窗，然後重試。'],
+    ];
+
+    for (const [locale, words] of POPUP_BLOCKED) {
+      it(`says the pop-up blocker stopped the sign-in, and to allow pop-ups, in ${locale}`, async () => {
+        const translate = catalogTranslator(locale, { strict: true });
+        mockTranslationService.t.and.callFake(translate);
+
+        await pressAndFail('auth/popup-blocked');
+
+        const error = host().querySelector('.error-message');
+        expect(error?.getAttribute('role')).withContext('the error, an alert').toBe('alert');
+        expect(error ? shownRuns(error) : []).withContext(`${locale}: the words the alert holds`).toEqual([words]);
+        expect(words).withContext(`${locale}: not the failure that names no reason`).not.toBe(translate('auth.signInFailed'));
+      });
+    }
+  });
+
   /**
-   * /login is a page of its own, outside the shell, and its title is the only
-   * words that say where the reader is. A reader who moves by headings found
-   * none there: the title was a plain mat-card-title.
+   * Runs `read` with Material's card sheet moved after the global sheet, the order those two sheets
+   * have in the built app, then puts each sheet back where Karma put it. The built app links the
+   * global sheet in the head, before the sheets components add, so there a Material rule as heavy
+   * as a utility wins; Karma links the global sheet in its body, after them, so there the utility
+   * wins. The card sheet is the one whose rule is `.mat-mdc-card-title` alone, and the global sheet
+   * the one that holds `.text-center`. Every other component sheet, the login card's own among
+   * them, stays ahead of the global sheet where Karma put it, though the built app has it after:
+   * a case that rests on a tie between such a sheet and a utility still reads Karma's answer here.
+   * A sheet from another origin keeps its rules to itself, so it is passed over.
    */
+  function inTheAppSheetOrder(read: () => void): void {
+    const sheetsHolding = (selector: string): Element[] =>
+      Array.from(document.styleSheets)
+        .filter(sheet => {
+          try {
+            return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
+          } catch {
+            return false;
+          }
+        })
+        .map(sheet => sheet.ownerNode as Element);
+    const cardSheets = sheetsHolding('.mat-mdc-card-title');
+    const globalSheets = sheetsHolding('.text-center');
+    expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
+    expect(globalSheets.length).withContext('the global sheet, which holds the utilities').toBeGreaterThan(0);
+    if (cardSheets.length === 0 || globalSheets.length === 0) return;
+
+    const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
+    const karmaOrder = sheetOrder();
+    const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
+    globalSheets[globalSheets.length - 1].after(...cardSheets);
+    try {
+      read();
+    } finally {
+      for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
+    }
+    const restored = sheetOrder();
+    expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
+      .withContext("the page's sheets, back in Karma's order")
+      .toBeTrue();
+  }
+
   describe('its heading (real template)', () => {
     const host = () => fixture.nativeElement as HTMLElement;
     const title = () => host().querySelector('.mat-mdc-card-title') as HTMLElement | null;
 
     /** What a reader sees of a title: its type and its spacing, and its colour. */
     function look(el: Element) {
+      settleAnimations(el.ownerDocument);
       const style = getComputedStyle(el);
       return {
         fontSize: style.fontSize,
@@ -228,12 +375,10 @@ describe('LoginComponent', () => {
       const h1s = Array.from(host().querySelectorAll('h1'));
 
       expect(h1s.length).withContext('the h1s on the page').toBe(1);
-      // The page asked for the title's key, and its h1 reads the words it was
-      // given for it.
       expect(mockTranslationService.t).toHaveBeenCalledWith('app.title', undefined);
       expect(h1s[0]?.textContent?.trim()).toBe(mockTranslationService.t('app.title'));
       expect(h1s[0]).withContext('the h1 is the card title').toBe(title() as HTMLHeadingElement);
-      await expectHeadingsInOrder(host(), 'the sign-in page');
+      await expectPageHeadingsInOrder(host(), 'the sign-in page');
     });
 
     /** The look of a mat-card-title twin put in the heading's place, then taken out again. */
@@ -249,23 +394,6 @@ describe('LoginComponent', () => {
       }
     }
 
-    /**
-     * The title became its heading with nothing redrawn: an h1 draws what the
-     * mat-card-title drew. That claim is read from a mat-card-title twin put in
-     * the h1's place, so a rule that reaches an h1 and not the card title (an
-     * element selector in the component's stylesheet, Tailwind's preflight,
-     * Material's own) fails here. Mutation: an `h1 { margin-bottom: 1rem }` in
-     * login.component.scss.
-     *
-     * The pinned figures, 24px / 700 / 32px with a 16px top margin, are what
-     * Karma's sheet order gives, not what the app shows. Karma's page links the
-     * global stylesheet in its body, after the sheets components add to the
-     * head, so the template's utilities win over the card's own rule. The
-     * built app links the global sheet in the head, before them, so the card's
-     * sheet wins: there the same h1, and a twin beside it, read 22px / 400 /
-     * 28px with no margin. The twin comparison holds in both orders; the next
-     * case reads it in the app's.
-     */
     it("keeps its title's look, in both themes", () => {
       const heading = title();
       expect(heading).withContext('the card title').toBeTruthy();
@@ -275,68 +403,182 @@ describe('LoginComponent', () => {
         withTheme(theme, () => {
           const drawn = look(heading);
           expect({ ...drawn, color: undefined })
-            .withContext(`${theme}: the title's type and spacing in Karma's sheet order, utilities last`)
+            .withContext(`${theme}: the title's type and spacing in Karma's sheet order, the global sheet last`)
             .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
-          expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
+          expectToken(heading, '--text-primary', `${theme}: the title's colour`);
           expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
         });
       }
     });
 
-    /**
-     * The same claim in the app's sheet order. The real sheet that holds the
-     * card title's rule is moved after the one that holds the utilities, as
-     * the built app orders them, both elements are read again, and the sheet
-     * goes back where it was. The figures are then the card's own, as read in
-     * the running app, and the h1 still draws what its twin draws. Mutations:
-     * the same `h1 { margin-bottom: 1rem }`; leaving the sheet where Karma put
-     * it fails the figures.
-     */
-    it("keeps its title's look in the app's sheet order, in both themes", () => {
+    it("draws its title in the app's sheet order as in Karma's, in both themes", () => {
       const heading = title();
       expect(heading).withContext('the card title').toBeTruthy();
       if (!heading) return;
 
-      const sheetsHolding = (selector: string): Element[] =>
-        Array.from(document.styleSheets)
-          .filter(sheet => {
-            try {
-              return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
-            } catch {
-              // A sheet from another origin keeps its rules to itself.
-              return false;
-            }
-          })
-          .map(sheet => sheet.ownerNode as Element);
-      const cardSheets = sheetsHolding('.mat-mdc-card-title');
-      const utilitySheets = sheetsHolding('.text-2xl');
-      expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
-      expect(utilitySheets.length).withContext('the sheets that hold the utilities').toBeGreaterThan(0);
-      if (cardSheets.length === 0 || utilitySheets.length === 0) return;
-
-      const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
-      const karmaOrder = sheetOrder();
-      const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
-      utilitySheets[utilitySheets.length - 1].after(...cardSheets);
-      try {
+      inTheAppSheetOrder(() => {
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
             const drawn = look(heading);
             expect({ ...drawn, color: undefined })
-              .withContext(`${theme}: the title's type and spacing in the app's sheet order, the card's own`)
-              .toEqual({ fontSize: '22px', fontWeight: '400', lineHeight: '28px', margin: '0px 0px 0px 0px', color: undefined });
-            expect(drawn.color).withContext(`${theme}: the title's colour`).toBe(tokenValue('--text-primary'));
+              .withContext(`${theme}: the title's type and spacing in the app's sheet order, Material's card sheet last`)
+              .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
+            expectToken(heading, '--text-primary', `${theme}: the title's colour`);
             expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
           });
         }
-      } finally {
-        for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
-      }
-      const restored = sheetOrder();
-      expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
-        .withContext("the page's sheets, back in Karma's order")
-        .toBeTrue();
+      });
     });
+
+    it('draws the logo above its title', () => {
+      const logo = host().querySelector('.icon-wrapper') as HTMLElement | null;
+      const heading = title();
+      expect(logo).withContext('the logo').toBeTruthy();
+      expect(heading).withContext('the card title').toBeTruthy();
+      if (!logo || !heading) return;
+
+      const expectLogoFirst = (order: string) => {
+        const logoBox = logo.getBoundingClientRect();
+        const titleBox = heading.getBoundingClientRect();
+        const boxes = `logo ${logoBox.top}–${logoBox.bottom}, title ${titleBox.top}–${titleBox.bottom}`;
+        expect(logoBox.bottom).withContext(`${order}: the logo's foot at or above the title's top (${boxes})`).toBeLessThanOrEqual(titleBox.top);
+        expect(titleBox.top - logoBox.bottom)
+          .withContext(`${order}: the space from the logo to the title, its 16px top margin, to a hundredth of a pixel, since the card's entrance slide can move both edges by a fraction that the page's float boxes round apart where a power of two lies between them (${boxes})`)
+          .toBeCloseTo(16, 2);
+      };
+      expectLogoFirst("Karma's sheet order");
+      inTheAppSheetOrder(() => expectLogoFirst("the app's sheet order"));
+    });
+
+    it("sets its title in the size and weight of every page's title, at text sizes 1 and 1.3, in both sheet orders", () => {
+      const heading = title();
+      expect(heading).withContext('the card title').toBeTruthy();
+      if (!heading) return;
+
+      const hostElement = document.createElement('div');
+      document.body.appendChild(hostElement);
+      const pageHeader = createComponent(PageHeaderComponent, {
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+        hostElement,
+      });
+      pageHeader.setInput('titleKey', 'app.title');
+      pageHeader.changeDetectorRef.detectChanges();
+      const pageTitle = hostElement.querySelector('.page-title') as HTMLElement;
+      const type = (el: Element) => ({ fontSize: getComputedStyle(el).fontSize, fontWeight: getComputedStyle(el).fontWeight });
+      const root = document.documentElement;
+      const scaleBefore = root.style.getPropertyValue('--app-font-scale');
+      try {
+        root.style.removeProperty('--app-font-scale');
+        const pageAtOne = parseFloat(type(pageTitle).fontSize);
+        for (const scale of ['1', '1.3']) {
+          root.style.setProperty('--app-font-scale', scale);
+          expect(parseFloat(type(pageTitle).fontSize))
+            .withContext(`text size ${scale}: the page header's h1 grows with the text size`)
+            .toBeCloseTo(pageAtOne * Number(scale), 1);
+          expect(type(heading))
+            .withContext(`text size ${scale}, Karma's sheet order: the sign-in title beside the page header's h1`)
+            .toEqual(type(pageTitle));
+          inTheAppSheetOrder(() =>
+            expect(type(heading))
+              .withContext(`text size ${scale}, the app's sheet order: the sign-in title beside the page header's h1`)
+              .toEqual(type(pageTitle))
+          );
+        }
+      } finally {
+        if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+        else root.style.removeProperty('--app-font-scale');
+        pageHeader.destroy();
+        hostElement.remove();
+      }
+    });
+  });
+
+  describe('its subtitle and content (real template)', () => {
+    it('draws its subtitle and content alike in both sheet orders', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const card = host.querySelector('.login-card') as HTMLElement | null;
+      const subtitle = host.querySelector('.mat-mdc-card-subtitle') as HTMLElement | null;
+      const content = host.querySelector('.mat-mdc-card-content') as HTMLElement | null;
+      expect(card).withContext('the card').toBeTruthy();
+      expect(subtitle).withContext('the subtitle').toBeTruthy();
+      expect(content).withContext('the content').toBeTruthy();
+      if (!card || !subtitle || !content) return;
+
+      const margin = (style: CSSStyleDeclaration) =>
+        [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft].join(' ');
+      const padding = (style: CSSStyleDeclaration) =>
+        [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].join(' ');
+      const box = (el: Element) => {
+        const edge = card.getBoundingClientRect();
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return { left: left - edge.left, top: top - edge.top, width, height };
+      };
+      const drawn = () => ({
+        subtitleMargin: margin(getComputedStyle(subtitle)),
+        contentDisplay: getComputedStyle(content).display,
+        contentPadding: padding(getComputedStyle(content)),
+        boxes: [card, subtitle, content, ...Array.from(content.children)].map(box),
+      });
+
+      const inKarmasOrder = drawn();
+      const inTheAppsOrder: ReturnType<typeof drawn>[] = [];
+      inTheAppSheetOrder(() => inTheAppsOrder.push(drawn()));
+      const [app] = inTheAppsOrder;
+      expect(app).withContext("the page read in the app's sheet order").toBeDefined();
+      if (!app) return;
+
+      expect({ subtitleMargin: app.subtitleMargin, contentDisplay: app.contentDisplay, contentPadding: app.contentPadding })
+        .withContext("the app's sheet order, Material's card sheet last: the subtitle's margin and the content's display and padding as the app shows them")
+        .toEqual({ subtitleMargin: '0px 0px 0px 0px', contentDisplay: 'block', contentPadding: '0px 16px 0px 16px' });
+      expect(inKarmasOrder)
+        .withContext("Karma's sheet order, the global sheet last, beside the app's: the same margin, display and padding, and each box, read from the card's corner so its entrance slide is left out, where it was")
+        .toEqual(app);
+    });
+  });
+
+  describe('its axe pass (real template)', () => {
+    /** Room for the case's four axe passes (two states in two schemes) on a loaded runner, where jasmine's five seconds ran out. */
+    const FOUR_AXE_PASSES_TIMEOUT_MS = 20000;
+
+    it("passes axe's wcag2a and wcag2aa rules in both schemes", async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const states: readonly (readonly [state: string, drawn: string, enter: () => void, leave: () => void])[] = [
+        ['at rest', '.google-btn .btn-content', () => undefined, () => undefined],
+        [
+          'with its error shown',
+          '.error-message',
+          () => component.error.set(mockTranslationService.t('auth.signInFailed')),
+          () => component.error.set(null),
+        ],
+      ];
+
+      for (const [state, drawn, enter, leave] of states) {
+        enter();
+        fixture.detectChanges();
+        try {
+          expect(host.querySelector(drawn)).withContext(`the sign-in page ${state} draws ${drawn}`).not.toBeNull();
+          const words = host.querySelector('.google-btn .btn-content span');
+          expect(words).withContext(`the sign-in button's words, ${state}`).not.toBeNull();
+          for (const scheme of AUDIT_SCHEMES) {
+            await withTheme(scheme, async () => {
+              const results = await runAxe(host);
+              expect(results.passes.map(rule => rule.id))
+                .withContext(`the rules axe scored on the sign-in page ${state} in the ${scheme} scheme hold the sign-in button's name`)
+                .toContain('button-name');
+              expect(summarizeViolations(results))
+                .withContext(`axe-core (wcag2a, wcag2aa) violations on the sign-in page ${state} in the ${scheme} scheme; the card's words are left incomplete over the gradient (bgGradient) and held per stop under 'colours'`)
+                .toEqual([]);
+              if (words) {
+                await expectContrastScored(words, `the sign-in button's words, on its own opaque fill, ${state} in the ${scheme} scheme`);
+              }
+            });
+          }
+        } finally {
+          leave();
+          fixture.detectChanges();
+        }
+      }
+    }, FOUR_AXE_PASSES_TIMEOUT_MS);
   });
 
   describe('colours', () => {

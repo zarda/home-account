@@ -75,7 +75,6 @@ describe('SwitchOnChoiceDirective', () => {
     fixture = TestBed.createComponent(SwitcherProbeComponent);
     probe = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
-    // The panel is positioned against the select, which needs a layout box.
     document.body.appendChild(host);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -126,12 +125,11 @@ describe('SwitchOnChoiceDirective', () => {
     ] as const) {
       it(`opens the list on ${label} instead of typing ahead to a choice`, async () => {
         const event = await press(keydown(key, 70, init));
-        // Material's typeahead picks after a pause; nothing may land after it.
         await new Promise(resolve => setTimeout(resolve, 300));
         fixture.detectChanges();
 
         expect(select.panelOpen).toBeTrue();
-        expect(probe.value()).toBe('h2');
+        expect(probe.value()).withContext("nothing picked once Material's typeahead pause has passed").toBe('h2');
         expect(event.defaultPrevented).toBeTrue();
         expect(passed).toEqual([]);
       });

@@ -1,16 +1,12 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// The unit specs mock both ExportService.importFromCSV and parseImportedData,
-// so nothing in that suite can prove the actual write: that a CSV round trip
-// through this door keeps a row's real category and a tag containing the
-// join separator. Only a real parse against a real, emulator-backed catalog
-// — the shape CategoryService actually loads it in, not a fixture with
-// predictable ids — can show that.
-//
-// Runs only under the emulators:
-//   npx firebase emulators:exec --only auth,storage,firestore --project demo-home-account \
-//     "npx ng test --watch=false --browsers=ChromeHeadless --include='**/csv-round-trip.smoke.spec.ts'"
+/**
+ * The unit specs mock ExportService.importFromCSV and parseImportedData, so
+ * only a real parse against an emulator-backed catalog, in the shape
+ * CategoryService loads it, can show that a CSV round trip through the
+ * data-management door keeps a row's real category and a tag holding the join
+ * separator. Firebase comes through @angular/fire for the reason
+ * app.smoke.spec.ts's overview gives, and the file runs only under the
+ * emulators (`npm run smoke`).
+ */
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
@@ -97,10 +93,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Real, emulator-assigned ids — not the predictable fixture ids a unit
-    // spec's CategoryService stub hands out — so a name collision with a
-    // shipped default can't hide a resolver bug that only shows up once ids
-    // stop lining up with names by construction.
     const expenseCategory = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
       name: `Ramen Shops ${run}`,
@@ -145,11 +137,11 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(uid));
 
-    // The template that would read `imageCount` is never rendered here, so
-    // the stub only has to answer what the constructor's best-effort refresh
-    // reaches — but that call chains `.catch` straight off the return value
-    // with no `await`, so an unresolved spy throws synchronously before the
-    // component even finishes constructing.
+    /**
+     * No template renders here, so only the constructor's best-effort refresh
+     * reaches it. That call chains `.catch` straight off `refreshCount`'s
+     * return, so an unresolved spy throws before the component is constructed.
+     */
     const receiptQuota = jasmine.createSpyObj('ReceiptQuotaService', [
       'refreshCount', 'hasUnlimitedImages', 'imageLimit',
       'canAddImages', 'noteImagesAdded', 'noteImagesRemoved', 'invalidateCount',
@@ -164,9 +156,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
         { provide: Auth, useValue: auth },
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: mockAuth },
-        // Every row here is USD-in-USD; stubbed the same way the backup
-        // restore smoke test stubs it, purely to keep the rates fetch off
-        // the network rather than to test any conversion.
         {
           provide: CurrencyService,
           useValue: {
@@ -196,10 +185,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
       ],
     });
 
-    // Every other dependency — ExportService, TransactionService,
-    // CategoryService, their own FirestoreService/StorageService — is
-    // root-provided and constructed for real against the emulator instances
-    // above: this suite is about what the real parse and the real write do.
     component = TestBed.createComponent(DataManagementComponent).componentInstance;
     transactionService = TestBed.inject(TransactionService);
     categoryService = TestBed.inject(CategoryService);
@@ -220,10 +205,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
   }
 
   it('keeps both categories and a tag containing the join separator through export and reimport', async () => {
-    // This case drives the page's methods without running its lifecycle, so
-    // nothing else in it would put the two docs written above onto the
-    // shared signal parseCSV reads. A one-shot server read, not the live
-    // listener: nothing here needs to react to a later write.
     categoryService.categories.set(await categoryService.exportAll());
 
     const exportService = TestBed.inject(ExportService);
@@ -247,8 +228,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
     });
     createdTransactionIds.push(sourceExpenseId, sourceIncomeId);
 
-    // Read back what was actually stored — the export has to reflect the
-    // written documents, not the in-memory DTOs used to create them.
     const [expenseSource, incomeSource] = await Promise.all([
       transactionService.getTransactionOnce(sourceExpenseId),
       transactionService.getTransactionOnce(sourceIncomeId),
@@ -286,9 +265,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
   }, 30000);
 
   it('names each row\'s category in the transactions CSV from the catalog the page loads itself', async () => {
-    // The page's own lifecycle fills the catalog, never a hand-set signal:
-    // on /data nothing else subscribes to it, and a page that skipped it
-    // exported every row under the unknown fallback.
     const exportService = TestBed.inject(ExportService);
     const shipped = defaultCategories().find(c => c.type === 'expense' && c.parentId);
     if (!shipped) {
@@ -327,9 +303,6 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
       const csvText = await (download.calls.mostRecent().args[0] as Blob).text();
       const rowFor = (description: string) => csvText.split('\n').find(line => line.includes(description));
 
-      // Karma serves no catalogs, so the translation stub hands back the key
-      // it is given: the seeded row's own name, and the shipped row's
-      // translation key — never the unknown fallback.
       const seededRow = rowFor(seededDescription);
       const shippedRow = rowFor(shippedDescription);
       expect(seededRow).toContain(`Ramen Shops ${run}`);

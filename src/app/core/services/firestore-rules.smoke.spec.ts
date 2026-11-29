@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -88,8 +85,10 @@ type Stamp = () => unknown;
 
 type Overrides = Record<string, unknown>;
 
-// One well-formed document of each kind a household shares, as its owner
-// writes it.
+/**
+ * One well-formed document of each kind a household shares, as its owner
+ * writes it.
+ */
 const transactionFixture = (userId: string, now: Stamp, overrides: Overrides = {}) => ({
   userId,
   type: 'expense',
@@ -143,25 +142,15 @@ const goalFixture = (userId: string, overrides: Overrides = {}) => ({
   ...overrides
 });
 
-/**
- * Enforcement tests for firestore.rules against the Firestore emulator.
- *
- * Two things make these worth having. First, the rules validate field shapes,
- * and a validator that is too strict breaks the app while a validator that is
- * too loose fails to protect it — so every collection asserts both a rejected
- * malformed write AND an accepted legitimate one, including the partial
- * updates the services actually issue. Second, rules are additive: the
- * catch-all under /users/{userId} would re-grant write access to collections
- * the explicit blocks validate, so the carve-out has its own regression test.
- *
- * Runs only under the emulators:
- *   npm run smoke
- */
 describe('firestore.rules (emulator smoke test)', () => {
   let app: FirebaseApp;
   let auth: Auth;
   let firestore: Firestore;
   let uid: string;
+  /**
+   * A second anonymous account's uid, signed in and out in beforeAll before
+   * the account every case runs as; the cross-tenant cases write under it.
+   */
   let otherUid: string;
 
   const now = () => Timestamp.now();
@@ -222,8 +211,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     firestore = getFirestore(app);
     connectFirestoreEmulator(firestore, FIRESTORE_HOST, FIRESTORE_PORT);
 
-    // A second anonymous account, captured before signing in as the account
-    // every test runs as. Its uid is what the cross-tenant cases write.
     const stranger = await signInAnonymously(auth);
     otherUid = stranger.user.uid;
 
@@ -309,8 +296,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a country that is not a two-letter code', async () => {
-      // The rule used to accept any map at all, so nothing stopped a client
-      // writing prose into a field the reports will later group by.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           location: { name: 'Aoyama Market', country: 'Japan' }
@@ -329,8 +314,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts a location carrying only a country', async () => {
-      // 0068: a receipt can name its country through a tax number, a phone
-      // format or its own script and print no address at all.
       await expectAllowed(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           location: { country: 'KR' }
@@ -340,8 +323,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects an empty location map', async () => {
-      // A map that says nothing is not a location. It passed the truthy
-      // spread and the old rule alike.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           location: {}
@@ -351,7 +332,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a location with only coordinates', async () => {
-      // Nothing renders a bare fix, and locationSlot refuses to build one.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           location: { lat: 35.66, lng: 139.71 }
@@ -411,7 +391,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a goalAmount without its goalId', async () => {
-      // An orphan figure has nothing to be backed out of.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({ goalAmount: 12.5 })),
         'orphan goalAmount'
@@ -445,8 +424,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a budget period outside that enum', async () => {
-      // The field reached no write until now, so the rule accepted anything a
-      // client cared to put there while budgets pinned the same enum.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({ period: 'quarterly' })),
         'period quarterly'
@@ -512,11 +489,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a receiptUrl that is not a string', async () => {
-      // The whole image quota rests on this: the count query filters on
-      // `receiptUrl > ''`, and Firestore range filters only match values of
-      // the operand's type — an array smuggled into this field would drop
-      // the row out of the count entirely, and multi-image users would sail
-      // past the limit with nothing throwing.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           receiptUrl: ['https://example.test/r0.png']
@@ -570,8 +542,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a receiptUrls array past the per-transaction cap', async () => {
-      // Client code caps at MAX_RECEIPTS_PER_TRANSACTION; this asserts the
-      // cap holds server-side, so a direct SDK write cannot walk past it.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           receiptUrl: 'https://example.test/r0.png',
@@ -583,8 +553,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('constrains the receiptUrl scheme in both directions', async () => {
-      // javascript: and data: payloads are stopped at the boundary rather
-      // than relying solely on Angular's URL sanitizer.
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           receiptUrl: 'javascript:alert(1)'
@@ -603,9 +571,6 @@ describe('firestore.rules (emulator smoke test)', () => {
         })),
         'https receiptUrl'
       );
-      // Plain http must stay allowed: the storage emulator issues
-      // http://127.0.0.1:9199 download URLs and this same rules file runs
-      // against it.
       await expectAllowed(
         setDoc(doc(firestore, path('transactions')), validTransaction({
           receiptUrl: 'http://127.0.0.1:9199/v0/b/demo/o/receipt.png?alt=media'
@@ -686,13 +651,7 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectDenied(updateDoc(doc(firestore, p), { userId: otherUid }), 'update to foreign userId');
     });
 
-    // A category id is required on create and may never be blanked. An empty
-    // string passed the type check, and every category reader then buckets the
-    // row under '' — a category that cannot be named, edited or filtered on.
-    // The update clause sits inside the touched() guard on purpose: a row that
-    // somehow already carries '' stays editable for every other field rather
-    // than becoming permanently unwritable.
-    it('rejects an empty categoryId', async () => {
+    it('rejects an empty categoryId, which would file the row under a category no one can name, edit or filter on', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('transactions')), validTransaction({ categoryId: '' })),
         'empty categoryId on create'
@@ -734,7 +693,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectDenied(setDoc(doc(firestore, path('budgets')), validBudget({ amount: 0 })), 'zero amount');
     });
 
-    // recalculateBudgetSpent writes this after every expense.
     it('accepts the { spent } partial update', async () => {
       const p = path('budgets');
       await setDoc(doc(firestore, p), validBudget());
@@ -747,7 +705,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectAllowed(updateDoc(doc(firestore, p), { isActive: false }), 'isActive update');
     });
 
-    // The rollover freshen path stamps spent with the period it was computed for.
     it('accepts the { spent, spentPeriod } partial update', async () => {
       const p = path('budgets');
       await setDoc(doc(firestore, p), validBudget());
@@ -766,9 +723,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // A category id is required on create and may never be blanked. The update
-    // clause sits inside the touched() guard on purpose: a row that somehow
-    // already carries '' stays editable for every other field.
     it('rejects an empty categoryId', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('budgets')), validBudget({ categoryId: '' })),
@@ -809,8 +763,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // This is also the carve-out regression: without the goals entry in the
-    // catch-all exclusion list, an invalid kind sails through the catch-all.
     it('rejects a kind outside the enum', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('goals')), validGoal({ kind: 'wishlist' })),
@@ -881,7 +833,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectAllowed(setDoc(doc(firestore, path('categories')), validCategory()), 'valid create');
     });
 
-    // Materializing a built-in spreads the in-memory row, which carries id.
     it('tolerates the id copy that materialized defaults carry', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('categories')), validCategory({ id: 'food_groceries' })),
@@ -889,10 +840,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The first edit of a built-in category is a merge write onto a document
-    // that does not exist yet — a create to the rules, which demand the full
-    // field set plus the owner stamp. These two cases pin why
-    // materializeDefaultWith must send the whole row, not just the edits.
     it('accepts a full-row merge create for a built-in id', async () => {
       await expectAllowed(
         setDoc(
@@ -961,10 +908,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // An interval below one schedules nothing: it asks for a date no further
-    // on than the one before it, which is what turned a rule's occurrence
-    // walk into a loop with no exit. The client refuses it, but a restore, an
-    // older build or a raw SDK call all reach this document directly.
     it('rejects a zero interval', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('recurring')), validRecurring({ frequency: { type: 'monthly', interval: 0 } })),
@@ -979,13 +922,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // A day or a month below one lands on or before the date it was built
-    // from, so a rule carrying it never moves past its start and is due
-    // forever; a day, month or weekday above its range advances, but on a date
-    // the rule was not given. The service refuses all of them, but a restore,
-    // an older build or a raw SDK call reach this document directly. Each key
-    // is optional, and once present it is a number inside its range: a `null`,
-    // a string and NaN are out of it.
     describe('schedule bounds', () => {
       const OUT_OF_RANGE: readonly (readonly [string, Record<string, unknown>])[] = [
         ['a dayOfMonth of 0', { type: 'monthly', interval: 1, dayOfMonth: 0 }],
@@ -999,8 +935,6 @@ describe('firestore.rules (emulator smoke test)', () => {
         ['a dayOfWeek of 7', { type: 'weekly', interval: 1, dayOfWeek: 7 }]
       ];
 
-      // Pin: today's rules read none of the three keys, so every value on the
-      // boundary passes before and after the clauses land.
       const IN_RANGE: readonly (readonly [string, Record<string, unknown>])[] = [
         ['a dayOfMonth of 1', { type: 'monthly', interval: 1, dayOfMonth: 1 }],
         ['a dayOfMonth of 31', { type: 'monthly', interval: 1, dayOfMonth: 31 }],
@@ -1042,12 +976,12 @@ describe('firestore.rules (emulator smoke test)', () => {
         });
       }
 
-      // A rule stored before the bounds can hold any day, and the clauses sit
-      // behind touched('frequency'): every write that leaves the schedule
-      // alone keeps passing. The rule is written whole with the client and
-      // its day is broken afterwards with an owner patch, because the create
-      // clause would refuse it.
       describe('on a rule stored outside them', () => {
+        /**
+         * Stores a rule whose day is -60: written whole through the client,
+         * then broken with an owner patch, since the create clause would
+         * refuse it.
+         */
         const seedStalled = async (p: string): Promise<void> => {
           await setDoc(doc(firestore, p), validRecurring());
           await patchFieldsAsOwner(p, {
@@ -1057,13 +991,10 @@ describe('firestore.rules (emulator smoke test)', () => {
               dayOfMonth: integerField(-60)
             })
           });
-          // The seed has to have landed, or every pin below would pass for
-          // want of a bad rule to be tolerant of.
           expect((await getDoc(doc(firestore, p))).data()?.['frequency'])
             .toEqual({ type: 'monthly', interval: 1, dayOfMonth: -60 });
         };
 
-        // Pin: the occurrence claim touches the pointer and the stamps only.
         it('accepts the occurrence claim update', async () => {
           const p = path('recurring');
           await seedStalled(p);
@@ -1077,14 +1008,12 @@ describe('firestore.rules (emulator smoke test)', () => {
           );
         });
 
-        // Pin: a rename leaves the schedule alone.
         it('accepts a rename', async () => {
           const p = path('recurring');
           await seedStalled(p);
           await expectAllowed(updateDoc(doc(firestore, p), { name: 'Renamed' }), 'a rename beside a day of -60');
         });
 
-        // Pin: the way out is an edit that names a schedule inside the ranges.
         it('accepts rewriting the frequency into range', async () => {
           const p = path('recurring');
           await seedStalled(p);
@@ -1105,8 +1034,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       });
     });
 
-    // The occurrence claim runs inside a transaction; a rejection there would
-    // stall recurring posting rather than fail a single row.
     it('accepts the occurrence claim update', async () => {
       const p = path('recurring');
       await setDoc(doc(firestore, p), validRecurring());
@@ -1120,9 +1047,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Rewriting an unreadable pointer touches neither the posting stamp nor
-    // anything else: a rule left inert by a bad restore is repaired by this
-    // write alone, so the rules have to accept it on its own.
     it('allows an update touching only nextOccurrence', async () => {
       const p = path('recurring');
       await setDoc(doc(firestore, p), validRecurring());
@@ -1142,8 +1066,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Zero is "remind me on the day" — a lead like any other, and the one a
-    // rule with no notice at all shares a shape with.
     it('accepts a zero reminder lead time', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('recurring')), validRecurring({ remindDaysBefore: 0 })),
@@ -1189,9 +1111,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectAllowed(updateDoc(doc(firestore, p), { endDate: deleteField() }), 'endDate deletion');
     });
 
-    // A category id is required on create and may never be blanked. The update
-    // clause sits inside the touched() guard on purpose: a row that somehow
-    // already carries '' stays editable for every other field.
     it('rejects an empty categoryId', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('recurring')), validRecurring({ categoryId: '' })),
@@ -1214,10 +1133,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The salt keys the ids a rule's postings are written under, so it is held
-    // to the one shape the client draws: 32 lower-case hex characters. The key
-    // is optional (a rule written before the field has none until its next
-    // posting) and removable.
     describe('salt', () => {
       const SEED = '0123456789abcdef0123456789abcdef';
       const NOT_SEEDS: readonly (readonly [string, unknown])[] = [
@@ -1246,8 +1161,6 @@ describe('firestore.rules (emulator smoke test)', () => {
         });
       }
 
-      // Pin: today's rules accept any key, so a well-formed salt passes before
-      // and after the clauses land.
       it('accepts a create with a well-formed salt', async () => {
         await expectAllowed(
           setDoc(doc(firestore, path('recurring')), validRecurring({ salt: SEED })),
@@ -1255,15 +1168,12 @@ describe('firestore.rules (emulator smoke test)', () => {
         );
       });
 
-      // Pin: a rule written before the field carries none.
       it('accepts a create with no salt', async () => {
         const rule = validRecurring();
         expect('salt' in rule).toBeFalse();
         await expectAllowed(setDoc(doc(firestore, path('recurring')), rule), 'a create with no salt');
       });
 
-      // Pin: the first posting of an older rule adds the salt in the claim's
-      // own update.
       it('accepts the occurrence claim update adding a well-formed salt', async () => {
         const p = path('recurring');
         await setDoc(doc(firestore, p), validRecurring());
@@ -1278,17 +1188,12 @@ describe('firestore.rules (emulator smoke test)', () => {
         );
       });
 
-      // Pin: a deleted key is no key, so removal needs no clause of its own.
       it('accepts an update removing the salt', async () => {
         const p = path('recurring');
         await setDoc(doc(firestore, p), validRecurring({ salt: SEED }));
         await expectAllowed(updateDoc(doc(firestore, p), { salt: deleteField() }), 'the salt removed');
       });
 
-      // Pin: the clause sits behind touched(), so a rule that already holds a
-      // malformed salt stays editable for every other field. The rule is
-      // written whole with the client and the salt is broken afterwards,
-      // because the create clause would refuse it.
       it('accepts a rename on a rule already holding a malformed salt', async () => {
         const p = path('recurring');
         await setDoc(doc(firestore, p), validRecurring());
@@ -1318,7 +1223,6 @@ describe('firestore.rules (emulator smoke test)', () => {
   });
 
   describe('searchAnswers', () => {
-    // A filter record: the question and its scope, and none of the figures.
     const validFilter = (overrides: Record<string, unknown> = {}) => ({
       userId: uid,
       schemaVersion: 2,
@@ -1404,8 +1308,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('still rejects an unknown scope key, so the allowlist widened by one', async () => {
-      // A budget never reaches the stored scope — it resolves to a category
-      // and a window first — so budgetId must remain unwritable.
       await expectDenied(
         setDoc(doc(firestore, path('searchAnswers')), validAnswer({
           scope: { startDate: '2026-08-01', endDate: '2026-08-31', budgetId: 'b1' }
@@ -1420,8 +1322,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectAllowed(updateDoc(doc(firestore, p), { lastUsedAt: Timestamp.now() }), 'touch');
     });
 
-    // The exact shape SearchAnswerHistoryService issues on refresh: figures
-    // replaced, vanished optionals cleared with deleteField sentinels.
     it('accepts the refresh update with cleared optionals', async () => {
       const p = path('searchAnswers');
       await setDoc(doc(firestore, p), validAnswer({ operation: 'max', extremeTransactionId: 'tx-1' }));
@@ -1472,8 +1372,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Pinning is a decision about the record, not part of the identity a
-    // refresh must not disturb, so unlike query/scope it stays writable.
     it('accepts toggling the pin on an existing record', async () => {
       const p = path('searchAnswers');
       await setDoc(doc(firestore, p), validAnswer({ pinned: false }));
@@ -1486,8 +1384,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectDenied(updateDoc(doc(firestore, p), { pinned: 1 }), 'non-boolean pin toggle');
     });
 
-    // The required set is the kind's, which is the part only the emulator can
-    // check: a mistake here rejects every filter write silently in production.
     it('accepts a filter record with no figures', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('searchAnswers')), validFilter()),
@@ -1548,9 +1444,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // #250: a filter question that names no dates stores a scope with none.
-    // The bounds requirement is the aggregate's; a present bound must still
-    // be a day key for either kind.
     it('accepts a dateless filter scope', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('searchAnswers')),
@@ -1575,8 +1468,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // #275: the update rule re-checks the pairing the create rule enforces,
-    // so a filter record cannot grow figures after the fact.
     it('rejects an update that adds figures to a filter record', async () => {
       const p = path('searchAnswers');
       await setDoc(doc(firestore, p), validFilter());
@@ -1603,8 +1494,6 @@ describe('firestore.rules (emulator smoke test)', () => {
   });
 
   describe('categoryMemory', () => {
-    // The document id is the merchant key, so these build paths by hand rather
-    // than using path(), which mints an arbitrary id.
     const memoryPath = (key: string, owner = uid) => `users/${owner}/categoryMemory/${key}`;
     const validMemory = (overrides: Record<string, unknown> = {}) => ({
       merchantKey: 'starbucks',
@@ -1622,8 +1511,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects an entry filed under a different merchant than it claims', async () => {
-      // Otherwise a row could be written under one key while claiming another,
-      // and the lookup map would answer for a merchant it was never taught.
       await expectDenied(
         setDoc(doc(firestore, memoryPath('starbucks')), validMemory({ merchantKey: 'costa' })),
         'merchantKey disagreeing with the document id'
@@ -1669,8 +1556,6 @@ describe('firestore.rules (emulator smoke test)', () => {
   });
 
   describe('tagMemory', () => {
-    // Same key-as-document-id contract as category memory, so the paths are
-    // built by hand here too rather than through path().
     const tagPath = (key: string, owner = uid) => `users/${owner}/tagMemory/${key}`;
     const validTagMemory = (overrides: Record<string, unknown> = {}) => ({
       merchantKey: 'starbucks',
@@ -1689,8 +1574,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts an entry that keeps nothing and refuses nothing yet', async () => {
-      // Both lists are allowed to be empty: a merchant can be remembered for
-      // its refusals alone, and a confirm can strip the last kept tag.
       await expectAllowed(
         setDoc(doc(firestore, tagPath('costa')), validTagMemory({ merchantKey: 'costa', tags: [] })),
         'entry with empty lists'
@@ -1698,8 +1581,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects an entry filed under a different merchant than it claims', async () => {
-      // Otherwise a row could be written under one key while claiming another,
-      // and the lookup map would answer for a merchant it was never taught.
       await expectDenied(
         setDoc(doc(firestore, tagPath('starbucks')), validTagMemory({ merchantKey: 'costa' })),
         'merchantKey disagreeing with the document id'
@@ -1721,8 +1602,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a missing refusal list', async () => {
-      // Both lists are required, so an entry cannot leave the refusals off
-      // and have them read as "none refused".
       await expectDenied(
         setDoc(doc(firestore, tagPath('starbucks')), {
           merchantKey: 'starbucks',
@@ -1805,9 +1684,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts a cut-off answer as a failure class of its own', async () => {
-      // Added with the class itself (#331): the enumeration is duplicated in
-      // the rules, and a value the app writes but the rules do not list fails
-      // the write silently — the record simply never appears.
       await expectAllowed(
         setDoc(doc(firestore, path('imports')), validImport({
           source: 'image', fileType: 'receipt_image', fileName: 'r.jpg', status: 'failed',
@@ -1819,8 +1695,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts the photo counters a photo-less save records', async () => {
-      // Both figures mean "the row saved, its photo did not" — one for the
-      // account's image quota, one for an upload that failed (#334).
       await expectAllowed(
         setDoc(doc(firestore, path('imports')), validImport({
           source: 'image', fileType: 'receipt_image', fileName: 'r.jpg',
@@ -1842,9 +1716,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a type count that is not a count', async () => {
-      // The counts of rows whose type the reader flagged, and of those the
-      // ones that now stand on the other side. Whole numbers, never prose or
-      // a sign.
       await expectDenied(
         setDoc(doc(firestore, path('imports')), validImport({ typesFlagged: -1 })),
         'negative flagged count'
@@ -1856,8 +1727,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('rejects a type count that is not a count on the completion update', async () => {
-      // The completion write is an update of the pending record, so it runs
-      // through importUpdateValid: the same validator has to hold there.
       const p = path('imports');
       await setDoc(doc(firestore, p), validImport({ status: 'processing' }));
       await expectDenied(
@@ -1939,15 +1808,10 @@ describe('firestore.rules (emulator smoke test)', () => {
       preferences: { baseCurrency: 'USD', language: 'en' }
     });
 
-    // An update against a document that does not exist evaluates the update
-    // rule with no `resource`, so touched() errors and the write is denied.
-    // Specs run in random order, so every update case seeds the profile first.
     beforeEach(async () => {
       await setDoc(doc(firestore, `users/${uid}`), profile());
     });
 
-    // The beforeEach seeded the profile, so a bare setDoc here would be an
-    // update and exercise userUpdateValid; the delete makes the write a create.
     it('accepts the profile shape sign-in creates', async () => {
       await deleteDoc(doc(firestore, `users/${uid}`));
 
@@ -1957,8 +1821,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     it('accepts the profile a nameless sign-in creates', async () => {
       await deleteDoc(doc(firestore, `users/${uid}`));
 
-      // The key is required (hasAll) but its value may be empty: a sign-in
-      // that names nobody stores '' and every display reads a catalog word.
       await expectAllowed(
         setDoc(doc(firestore, `users/${uid}`), { ...profile(), displayName: '' }),
         'nameless profile create'
@@ -2010,8 +1872,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts the field delete a dashboard reset writes', async () => {
-      // The seeded profile has no layout, so a bare delete would touch
-      // nothing and prove nothing — write one first, then delete it.
       await expectAllowed(
         updateDoc(doc(firestore, `users/${uid}`), {
           'preferences.dashboardLayout': {
@@ -2028,8 +1888,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts the nested field writes and deletes a dashboard change sends', async () => {
-      // The seeded profile has no layout, so the first write also has the
-      // SDK create the parent map.
       const layoutPath = (field: string) => `preferences.dashboardLayout.${field}`;
       await expectAllowed(
         updateDoc(doc(firestore, `users/${uid}`), { [layoutPath('hidden')]: ['insights', 'future-card'] }),
@@ -2055,11 +1913,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts the whole provider map the note-translation picker writes', async () => {
-      // The shape the picker really sends: it hands updateUserPreferences the
-      // entire llmProviderPreferences object, which becomes one dotted update
-      // of that field carrying every feature's provider, not just the one the
-      // user touched. Proven rather than assumed — the picker writes through
-      // updateDoc and a rule that refused a nested map would fail silently.
       await expectAllowed(
         updateDoc(doc(firestore, `users/${uid}`), {
           'preferences.llmProviderPreferences': {
@@ -2075,9 +1928,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('accepts a dotted update reaching one provider field two levels down', async () => {
-      // No caller writes this today. It is here so the rules are known to be
-      // indifferent to the depth of the path rather than to the one depth the
-      // app happens to use.
       await expectAllowed(
         updateDoc(doc(firestore, `users/${uid}`), {
           'preferences.llmProviderPreferences.translation': 'claude',
@@ -2148,8 +1998,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Deletes carry no request.resource, so they need their own grant —
-    // account deletion purges the key document through this path.
     it('allows the owner to delete a key document', async () => {
       const p = `users/${uid}/secrets/providers-delete-probe`;
       await setDoc(doc(firestore, p), { gemini: 'g-key' });
@@ -2201,8 +2049,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Anything not in the closed set could be used to smuggle in a field the
-    // log is specifically meant not to carry.
     it('rejects extra fields outside the closed set', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('securityEvents')), validEvent({ ipAddress: '203.0.113.4' })),
@@ -2210,8 +2056,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The log stays unrewritable: whoever holds the credentials must not be
-    // able to change what their own sign-in record says.
     it('denies updating an existing entry', async () => {
       const p = path('securityEvents');
       await setDoc(doc(firestore, p), validEvent());
@@ -2224,10 +2068,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       await expectDenied(setDoc(doc(firestore, p), validEvent({ platform: 'ios' })), 'entry overwrite');
     });
 
-    // Deletion is the one exception: account deletion has to be able to empty
-    // the log, and a rule cannot tell "delete my account" apart from "delete
-    // one event". A credential thief gains nothing new here — the whole
-    // account was already theirs to delete.
     it('allows the owner to delete an entry', async () => {
       const p = path('securityEvents');
       await setDoc(doc(firestore, p), validEvent());
@@ -2315,8 +2155,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The account email rides in the mail the function composes, never in
-    // the stored record; anything outside the closed set could smuggle it.
     it('rejects extra fields outside the closed set', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('feedback')), validFeedback({ email: 'x@example.com' })),
@@ -2331,8 +2169,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The operator is mailed a copy on create, so a rewrite would make the
-    // stored record diverge from the mail already sent.
     it('denies updating an existing entry', async () => {
       const p = path('feedback');
       await setDoc(doc(firestore, p), validFeedback());
@@ -2416,8 +2252,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // The month key is both the document id and a stored field; if they can
-    // disagree, a snapshot can be filed under the wrong month.
     it('rejects a monthKey that disagrees with the document id', async () => {
       await expectDenied(
         setDoc(doc(firestore, snapshotPath('2026-03')), validSnapshot('2026-04')),
@@ -2480,8 +2314,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // A regeneration has to be recorded rather than history being silently
-    // amended, so a rewrite must advance the revision.
     it('denies an overwrite that does not advance the revision', async () => {
       const p = snapshotPath('2026-10');
       await setDoc(doc(firestore, p), validSnapshot('2026-10'));
@@ -2500,8 +2332,6 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
-    // Deliberately allowed, unlike securityEvents: account deletion has to
-    // remove these, and a rule cannot tell that apart from deleting one.
     it('allows the owner to delete a snapshot', async () => {
       const p = snapshotPath('2026-12');
       await setDoc(doc(firestore, p), validSnapshot('2026-12'));
@@ -2566,11 +2396,6 @@ describe('firestore.rules (emulator smoke test)', () => {
   });
 
   describe('receipt image quota', () => {
-    // Written only by the storage triggers, through the Admin SDK, which
-    // bypasses rules. The owner may read the figure enforced against them;
-    // no client may write it, or the limit would be a number the client
-    // picks. Seeded here through the emulator's owner credential, since the
-    // rules under test are exactly what stops the SDK from doing it.
     const quotaPath = (owner = uid) => `users/${owner}/quota/receiptImages`;
 
     const seed = (owner = uid) =>
@@ -2580,9 +2405,6 @@ describe('firestore.rules (emulator smoke test)', () => {
         updatedAt: timestampField()
       });
 
-    // Seeded through a door the rules cannot close, so nothing here removes
-    // itself: both accounts' documents are swept by hand, the stranger's
-    // included — it belongs to a uid no other case owns.
     afterAll(async () => {
       await deleteDocumentAsOwner(quotaPath()).catch(() => undefined);
       await deleteDocumentAsOwner(quotaPath(otherUid)).catch(() => undefined);
@@ -2623,8 +2445,6 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('denies raising the limit', async () => {
-      // The whole point of moving the figure server-side: a client that can
-      // rewrite its own ceiling is not subject to one.
       await seed();
       await expectDenied(
         updateDoc(doc(firestore, quotaPath()), { limit: 0 }),
@@ -2633,17 +2453,12 @@ describe('firestore.rules (emulator smoke test)', () => {
     });
 
     it('denies a client delete', async () => {
-      // Deleting is as good as raising the limit — a missing document is the
-      // bootstrap case, which storage.rules deliberately fails open on.
       await seed();
       await expectDenied(deleteDoc(doc(firestore, quotaPath())), 'client delete of the quota');
     });
   });
 
   describe('catch-all carve-out', () => {
-    // Rules are additive, so the catch-all must exclude every validated
-    // collection. Without the exclusion list these writes succeed and every
-    // field validator above becomes decorative.
     const validated = [
       'transactions', 'budgets', 'categories', 'goals',
       'recurring', 'savedSearches', 'imports', 'securityEvents', 'secrets',
@@ -2660,10 +2475,7 @@ describe('firestore.rules (emulator smoke test)', () => {
       });
     }
 
-    // Deliberately a name that will never become a real feature: this case has
-    // to keep testing the catch-all itself, and it previously used
-    // insightSnapshots, which then became a validated collection.
-    it('still allows owner writes to collections with no validator', async () => {
+    it('still allows owner writes to collections with no validator, probed at a name no feature will take', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('unvalidatedProbe')), { anything: true }),
         'write to an unvalidated subcollection'
@@ -2679,29 +2491,6 @@ describe('firestore.rules (emulator smoke test)', () => {
   });
 });
 
-/**
- * Households (#71): a membership, named in an index its account owns, and
- * nothing of the other members' own records.
- *
- * Three accounts, each signed in through its own app, rather than the suite
- * above's single app, which signs its anonymous stranger out and cannot sign
- * it back in. Every case here needs all three signed in at once: one forms
- * the household, one joins it, one stays outside. Specs run in random order,
- * so every case starts from pointer-free profiles and builds the state it
- * needs. Households are keyed by fresh ids, so whatever an earlier case left
- * behind, index documents included, is never in the way.
- *
- * Every membership write goes through the client SDK as one commit of the
- * shape the rules require, so an allowed case proves that exact commit is
- * admissible, not just that some write is.
- *
- * The three clients use Firestore Lite: one request per call, no streams.
- * A full client holds a listen and a write stream open against the emulator,
- * and Chrome allows six connections per host, so three of them fill the pool
- * and the next request — the admin REST seeding, or a client's own send —
- * waits until a stream's long poll lapses, tens of seconds later. The rules
- * evaluate a Lite request exactly as they do a full client's.
- */
 describe('firestore.rules households (emulator smoke test)', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -2743,10 +2532,12 @@ describe('firestore.rules households (emulator smoke test)', () => {
     return account;
   }
 
-  // A stamp the client picks, a minute in the past, for the cases a rule
-  // refuses because a field must be the request time. A client `now()` is no
-  // such stamp: the runner's browser and emulator share one clock, and a now()
-  // read in the millisecond the emulator stamps the request equals it.
+  /**
+   * A stamp the client picks, a minute in the past, for the cases a rule
+   * refuses because a field must be the request time. A client `now()` is no
+   * such stamp: the browser and the emulator share one clock, and a now() read
+   * in the millisecond the emulator stamps the request equals it.
+   */
   const chosenStamp = () => lite.Timestamp.fromMillis(Date.now() - 60_000);
 
   /** One row of each of the four kinds, written by its own account. */
@@ -2818,7 +2609,12 @@ describe('firestore.rules households (emulator smoke test)', () => {
     extra?: (batch: lite.WriteBatch) => void;
   }
 
-  /** The create commit: household, the owner's member document, the owner's index document. */
+  /**
+   * The create commit: household, the owner's member document, the owner's
+   * index document. Sent through the client SDK as one commit of the shape the
+   * rules require, as every membership write here is, so an allowed case
+   * proves that exact commit admissible.
+   */
   function createCommit(account: Account, householdId: string, parts: CreateParts = {}): Promise<void> {
     const batch = lite.writeBatch(account.db);
     batch.set(householdRef(account, householdId), householdBody(account, parts.household));
@@ -3001,8 +2797,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     }
   });
 
-  // The profile is rewritten whole through the client, which drops a pointer
-  // a case seeded past the rules and restores a profile a case deleted.
   beforeEach(async () => {
     for (const account of [owner, peer, stranger]) {
       await lite.setDoc(profileRef(account), profile(account));
@@ -3031,9 +2825,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       );
     });
 
-    // An account with no display name is shared as an empty one, and the
-    // pages show a word for it (person-name.utils): the rules must not ask
-    // for a name the app has none to give.
     it('accepts a member who gave no name when forming (pin)', async () => {
       const householdId = newAutoId();
 
@@ -3099,7 +2890,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       await leaveCommit(peer, householdId);
       await seedInvite(householdId, peer);
 
-      // The ended index document is still there: the join's set replaces it whole.
       await expectAllowed(joinCommit(peer, householdId), 'a rejoin over an ended index document');
       expect((await getDocumentAsOwner(`users/${peer.uid}/households/${householdId}`))?.['endedAt']).toBeUndefined();
     });
@@ -3187,7 +2977,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       const householdId = await formWithPeer();
       await expectAllowed(leaveCommit(peer, householdId), 'the leave commit');
       await expectAllowed(dropIndex(peer, householdId), 'the index delete after leaving');
-      // A retry finds nothing left and is let through.
       await expectAllowed(dropIndex(peer, householdId), 'the index delete retried');
       expect(await getDocumentAsOwner(`users/${peer.uid}/households/${householdId}`)).toBeNull();
     });
@@ -3222,7 +3011,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
 
     it('lets a live member and a live owner delete their profiles', async () => {
-      // A profile names no membership, so nothing about one holds it back.
       await formWithPeer();
 
       await expectAllowed(lite.deleteDoc(profileRef(peer)), "a live member's profile delete");
@@ -3367,8 +3155,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
 
     it("refuses an owner's index document stamped with anything but the request time", async () => {
-      // A minute back: on one machine a client stamp taken now can fall in
-      // the same millisecond as the request time.
       await expectDenied(
         createCommit(owner, newAutoId(), { index: { since: lite.Timestamp.fromMillis(Date.now() - 60_000) } }),
         'an index document with a client-chosen since'
@@ -3383,10 +3169,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
 
     it('refuses a createdAt that is not the request time', async () => {
-      // The member and index documents carry the same client stamp, so their
-      // own since-checks pass and only the generation rules are left. A
-      // minute back: on one machine a client stamp taken now can fall in the
-      // same millisecond as the request time.
       const stamp = lite.Timestamp.fromMillis(Date.now() - 60_000);
       await expectDenied(
         createCommit(owner, newAutoId(), {
@@ -3418,9 +3200,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     it('refuses an owner member document in a household that already exists', async () => {
       const householdId = await formHousehold(owner);
       const createdAt = await liveCreatedAt(owner, householdId);
-      // Everything else about the write holds (the index document, since,
-      // ownerId), so the only clause left to refuse it is "the household is
-      // new".
       await deleteDocumentAsOwner(`households/${householdId}/members/${owner.uid}`);
 
       await expectDenied(
@@ -3448,8 +3227,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
 
     it('refuses an invite made out to another account', async () => {
-      // Filed under the stranger's id and deletable by it as the inviter, so
-      // the invite's own rules pass; only the named invitee is wrong.
       await seedInvite(householdId, stranger, {
         inviteeUid: stringField(peer.uid),
         inviterUid: stringField(stranger.uid)
@@ -3663,7 +3440,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     it('refuses a malformed index document at the join, and a malformed update after it', async () => {
       const householdId = await formHousehold(owner);
       await seedInvite(householdId, peer);
-      // Each refused join lands nothing, so the invite is there for the next.
       const cases: [string, Record<string, unknown>][] = [
         ['an extra key', { plan: 'premium' }],
         ['an empty name', { name: '' }],
@@ -3767,8 +3543,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       await removeCommit(owner, householdId, [peer.uid]);
       await dissolveCommit(owner, householdId);
 
-      // What an interrupted sweep leaves: both member documents of the dead
-      // generation, and both index documents still naming it.
       for (const account of [owner, peer]) {
         await setDocumentAsOwner(`households/${householdId}/members/${account.uid}`, {
           uid: stringField(account.uid),
@@ -3779,7 +3553,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         });
       }
 
-      // A new generation under the same id.
       await createCommit(stranger, householdId);
       expect(timestampOf(await storedHousehold(householdId), 'createdAt')).not.toEqual(earlier);
       const live = await liveCreatedAt(stranger, householdId);
@@ -3792,9 +3565,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         );
       }
 
-      // The new owner is a live member, yet the orphans stay out of its
-      // sight: a list that does not filter on its generation, or a get of an
-      // orphan's document, is refused, and the filtered list holds only itself.
       await expectDenied(lite.getDocs(membersOf(stranger, householdId)), 'the new owner listing every generation');
       await expectDenied(
         lite.getDoc(memberRef(stranger, householdId, peer.uid)),
@@ -3803,12 +3573,8 @@ describe('firestore.rules households (emulator smoke test)', () => {
       const members = await lite.getDocs(membersSince(stranger, householdId, live));
       expect(members.docs.map(entry => entry.id)).toEqual([stranger.uid]);
 
-      // The new generation itself still reads, so the refusals above are
-      // about the orphans, not about the id.
       await expectAllowed(lite.getDoc(householdRef(stranger, householdId)), 'the new owner getting its household');
 
-      // An orphan's index document names a generation its household no
-      // longer has, and goes with the orphan member document it stands for.
       const batch = lite.writeBatch(peer.db);
       batch.delete(memberRef(peer, householdId));
       batch.delete(indexRef(peer, householdId));
@@ -3925,8 +3691,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
 
   describe('shapes, refused', () => {
     it('refuses a role outside owner and member', async () => {
-      // Through the join, where a valid invite satisfies everything but the
-      // enum: an owner create would also fail the founding-owner clause.
       const householdId = await formHousehold(owner);
       await seedInvite(householdId, peer);
       await expectDenied(joinCommit(peer, householdId, { member: { role: 'admin' } }), 'role admin');
@@ -3947,8 +3711,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
 
     it("refuses a photo URL on any host but Google's account-picture hosts", async () => {
-      // Every member's browser loads the picture: its host would learn each
-      // viewer's address and when they open the household page.
       for (const photoURL of [
         'https://example.test/me.png',
         'https://lh3.googleusercontent.com.example.test/a/me',
@@ -4029,14 +3791,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
   });
 
-  /**
-   * A household sees a row only as the copy its author writes under
-   * households/{hid}/ledger/{author}_{row}, and only while the row names the
-   * household. The writes are the ones the app sends: the row first, through
-   * the author's own rules, then the copy in a commit of its own. One case
-   * puts both in one commit, to show the copy is judged against the row as
-   * that commit leaves it.
-   */
   describe('the ledger', () => {
     let householdId: string;
     /** The household's createdAt, as a member reads it: the generation a copy is stamped with. */
@@ -4140,9 +3894,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         await expectAllowed(writeCopy(peer, row), 'a faithful copy');
       });
 
-      // A pin: recurring postings and queued scans now name their rows by a
-      // 32-hex digest (#466), and the rules take such a row, its copy and a
-      // probe for a copy not yet written exactly as they take an auto-id's.
       it('lets a member copy a row whose id is an opaque digest, and probe and clear a missing one', async () => {
         const seed = newAutoId();
         const row = await writeRow(peer, [householdId], {}, await opaqueRowId('scan', seed, 0));
@@ -4204,8 +3955,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         const row = await writeRow(peer, [householdId]);
         await expectDenied(writeCopy(peer, row, { amount: 99 }), 'a copy with a changed amount');
         await expectDenied(writeCopy(peer, row, { description: 'something else' }), 'a copy with a changed description');
-        // Each value is of the shape copyShapeValid admits, so only the
-        // equality with the row refuses it.
         await expectDenied(writeCopy(peer, row, { type: 'income' }), 'a copy with a changed type');
         await expectDenied(writeCopy(peer, row, { currency: 'EUR' }), 'a copy with a changed currency');
         await expectDenied(writeCopy(peer, row, { date: lite.Timestamp.fromMillis(0) }), 'a copy with a changed date');
@@ -4234,7 +3983,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
 
       it('holds each string of the category snapshot to its bound', async () => {
         const row = await writeRow(peer, [householdId]);
-        // Non-ASCII, so a bound counted in bytes would refuse it.
         const atBounds = {
           name: '\u20ac'.repeat(LEDGER_SNAPSHOT_MAX_LENGTH.name),
           icon: 'i'.repeat(LEDGER_SNAPSHOT_MAX_LENGTH.icon),
@@ -4410,15 +4158,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
     });
   });
 
-  /**
-   * The household's own budgets and goals, and the contributions its members
-   * record on a goal. Any live member makes and edits a plan; its maker,
-   * while a member, or the owner deletes it. A contribution is written once
-   * by its member and deleted by that member or the owner. Only live members
-   * read any of them, and only in the live generation. The writes are the
-   * ones the app sends: a whole document at creation, stamped by the server,
-   * and an edit of some fields that restamps updatedAt.
-   */
   describe("the household's budgets, goals and contributions", () => {
     let householdId: string;
     /** The household's createdAt, as a member reads it: the generation every plan is stamped with. */
@@ -4582,7 +4321,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
           `${HOUSEHOLD_PLAN_CATEGORY_ID_LENGTH.max} characters, at every place in a full list`,
         async () => {
           const { min, max } = HOUSEHOLD_PLAN_CATEGORY_ID_LENGTH;
-          // Distinct valid ids, the first and last at the bounds.
           const valid = Array.from({ length: HOUSEHOLD_PLAN_CATEGORY_MAX }, (_, i) =>
             i === 0 ? 'a'.repeat(min) : i === HOUSEHOLD_PLAN_CATEGORY_MAX - 1 ? 'z'.repeat(max) : `category${i}`
           );
@@ -4606,7 +4344,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
 
       for (const kind of PLAN_KINDS) {
         it(`holds the name of ${kind} to ${HOUSEHOLD_PLAN_NAME_LENGTH.min} to ${HOUSEHOLD_PLAN_NAME_LENGTH.max} characters`, async () => {
-          // Non-ASCII, so a bound counted in bytes would refuse it.
           await expectAllowed(
             writePlan(peer, kind, { name: '€'.repeat(HOUSEHOLD_PLAN_NAME_LENGTH.max) }),
             'a name at its bound'
@@ -4673,8 +4410,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         for (const [kind, overrides, what] of cases) {
           await expectDenied(writePlan(peer, kind, overrides), what);
         }
-        // The rules hold a currency to the shape of a code, not to the codes
-        // a rate table holds.
         await expectAllowed(writePlan(peer, 'budgets', { currency: 'ZZZ' }), 'a well-formed code no rate table holds');
       });
     });
@@ -4714,9 +4449,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         );
       });
 
-      // The generation is fixed as well, but on a live plan the shape
-      // already refuses any gen but the live one; only adopting an orphan
-      // tests the fixed gen, below, where a household is formed again.
       const fixed: [string, () => unknown][] = [
         ['createdBy', () => owner.uid],
         ['currency', () => 'USD'],
@@ -4915,8 +4647,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         await expectAllowed(lite.deleteDoc(contributionRef(peer, goalId, peers)), 'the author deleting its contribution');
         await expectAllowed(lite.deleteDoc(contributionRef(owner, goalId, peersOther)), "the owner deleting the peer's contribution");
 
-        // An ex-member can list neither its contributions nor the goals they
-        // sit under, so only an id its client held before leaving reaches this.
         await leaveCommit(peer, householdId);
         await expectAllowed(
           lite.deleteDoc(contributionRef(peer, goalId, peersLast)),
@@ -4929,8 +4659,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         await expectDenied(lite.deleteDoc(contributionRef(stranger, goalId, 'missing')), 'a stranger deleting a missing contribution');
       });
 
-      // A goal's delete cannot reach its contributions, so its maker, not
-      // the owner here, takes the others' with it in the same commit.
       it("lets a goal's maker delete it with another member's contributions in one commit, and refuses those while it stands", async () => {
         const peersGoal = await makePlan(peer, 'goals');
         const owners = await contribute(owner, peersGoal);
@@ -4949,12 +4677,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         expect(await getDocumentAsOwner(`households/${householdId}/goals/${peersGoal}/contributions/${owners}`)).toBeNull();
       });
 
-      // HouseholdPlansService.deleteGoal's heaviest commit: the goal and a
-      // full chunk of another member's contributions, by a maker who does
-      // not own the household. The emulator admits far larger commits of
-      // this shape as well, so the lookup ceiling the chunk is sized for
-      // rests on the arithmetic in HOUSEHOLD_CONTRIBUTION_DELETE_CHUNK's
-      // doc, not on this case.
       it("lets a goal's maker delete it with a full chunk of another member's contributions in one commit", async () => {
         const peersGoal = await makePlan(peer, 'goals');
         const owners: string[] = [];
@@ -4975,7 +4697,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       it('lets a live member clear the contributions a gone goal left, and refuses a stranger and an ex-member', async () => {
         const owners = await contribute(owner, goalId);
         const ownersOther = await contribute(owner, goalId);
-        // The owner deletes the goal alone, as an interrupted delete would.
         await lite.deleteDoc(planRef(owner, 'goals', goalId));
 
         await expectDenied(
@@ -5014,7 +4735,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
       await removeCommit(owner, householdId, [peer.uid]);
       await dissolveCommit(owner, householdId);
 
-      // A new generation under the same id, the old one's plans not swept.
       await createCommit(stranger, householdId);
       const live = await liveCreatedAt(stranger, householdId);
       expect(live.isEqual(earlier)).toBe(false);
@@ -5037,8 +4757,6 @@ describe('firestore.rules households (emulator smoke test)', () => {
         lite.updateDoc(planRef(stranger, 'budgets', budgetId), edit({ name: 'Adopted' })),
         'the new owner editing an orphan budget'
       );
-      // Moving an orphan into the live generation passes the shape, whose gen
-      // is then the live one; only the fixed gen refuses it.
       const orphans: Record<PlanKind, string> = { budgets: budgetId, goals: goalId };
       for (const kind of PLAN_KINDS) {
         await expectDenied(

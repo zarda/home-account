@@ -78,22 +78,14 @@ export class AnalyticsService {
     usageAnalyticsEnabled(this.auth?.currentUser?.())
   );
 
+  /**
+   * The effect reads the auth signals through optional calls, since component
+   * specs across the app stub AuthService with only the members they use; an
+   * absent signal reads as settled and signed out, which is off.
+   */
   constructor() {
-    // Reacts to the toggle, to a sign-out, and to a change made on another
-    // device, all through one signal. Mirrors the preference-sync effect in
-    // AuthService.
     effect(() => {
       const granted = this.collectionEnabled();
-      // Native collection persists across launches, so pushing before the auth
-      // state settles would either restart the session for a consenting user
-      // or briefly contradict the stored preference.
-      //
-      // Both signals are read through optional calls. This service is
-      // constructed by any component that tags anything, and the component
-      // specs across the app stub AuthService with only the members they
-      // themselves need — a hard call here turns every one of them red for a
-      // service they never asked about. An absent signal reads as "settled,
-      // signed out", which is off.
       if (this.auth?.isLoading?.()) {
         return;
       }
@@ -200,11 +192,13 @@ export class AnalyticsService {
    *
    * Typed wrappers rather than a public generic log() so the compiler rejects
    * an unknown event or an undeclared parameter at the call site, and so the
-   * registry check can read an event name it can trust. It does not reject an
-   * off-taxonomy value: the taxonomy is JSON, whose arrays the compiler reads
-   * as string[], so a value's type is string. The runtime validation below is
-   * the only thing that holds a value, and the registry check holds the
-   * reverse, that every declared value is written somewhere.
+   * registry check can read an event name it can trust. A wrapper typed from
+   * the taxonomy also refuses an off-taxonomy value, since each parameter's
+   * type is the union of its declared values. A cast, or a boolean or a
+   * number a wrapper takes in place of the listed strings, gets past the
+   * type, so the runtime validation below is what holds every value on its
+   * way out, and the registry check holds the reverse, that every declared
+   * value is written by something its event's senders import.
    */
   protected send(name: AnalyticsEventName, params: Record<string, unknown>): void {
     if (!this.collectionEnabled()) {
@@ -213,10 +207,6 @@ export class AnalyticsService {
 
     const validated = validateAnalyticsParams(name, params);
     if (!validated) {
-      // Dropped whole rather than trimmed: a value nobody enumerated suggests
-      // the call site is passing something derived from user data, and sending
-      // the event without it would bury that. The value itself is not logged,
-      // for the same reason it is not sent.
       console.warn(`[Analytics] Dropped ${name}: parameters outside the taxonomy`);
       return;
     }
@@ -227,9 +217,6 @@ export class AnalyticsService {
   }
 
   private async applyConsent(granted: boolean, generation: number): Promise<void> {
-    // Superseded while queued. Turning collection on for a preference the
-    // account has already moved off is worse than being a beat late, so the
-    // stale enable is dropped rather than applied and corrected.
     if (generation !== this.consentGeneration) {
       return;
     }
@@ -285,8 +272,6 @@ export class AnalyticsService {
       return;
     }
     const screen = currentScreenView(this.router);
-    // A navigation that lands on the same route — a query-parameter change,
-    // say — is not a new screen.
     if (!screen || screen.screenName === this.lastScreenName) {
       return;
     }
@@ -318,8 +303,6 @@ export class AnalyticsService {
   }
 
   private swallow(error: unknown): void {
-    // A blocked script, a rejected plugin call or an offline start must not
-    // surface anywhere. Same rule as the security audit log.
     console.warn('[Analytics] Could not apply usage statistics:', error);
   }
 }

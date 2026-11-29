@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Capacitor } from '@capacitor/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { of } from 'rxjs';
+import { Subject, firstValueFrom, of } from 'rxjs';
 import { AboutComponent } from './about.component';
 import { FeedbackDialogComponent } from './feedback-dialog/feedback-dialog.component';
 import { AuthService } from '../../core/services/auth.service';
@@ -13,11 +13,15 @@ import { OnboardingService } from '../../core/services/onboarding.service';
 import { PwaService } from '../../core/services/pwa.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { provideAppDialogs } from '../../core/config/dialog.config';
 import { FeedbackEntry } from '../../models';
 import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  closeEveryDialog,
+  computedAs,
+  createTranslationStub,
   echoTranslation,
   expectEachContrastScored,
   expectPainted,
@@ -62,15 +66,12 @@ describe('AboutComponent', () => {
     const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
     dateFormat.formatDate.and.returnValue('2026-08-15');
     mockOnboarding = jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']);
-    // A browser with nothing to offer by default: no held prompt, not iOS,
-    // not installed.
     mockPwa = {
       canPromptInstall: signal(false),
       isIOS: signal(false),
       isStandalone: signal(false),
       promptInstall: jasmine.createSpy('promptInstall'),
     };
-    // As the service does: an event prompts once, so it is let go.
     mockPwa.promptInstall.and.callFake(async () => mockPwa.canPromptInstall.set(false));
 
     await TestBed.configureTestingModule({
@@ -127,16 +128,6 @@ describe('AboutComponent', () => {
     expect(fixture.componentInstance.showDonateSection()).toBeFalse();
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content), so a block padding a component gives one
-   * becomes height. 12 px above and below the donate button's label would
-   * make it 48 px where Material draws 40. It pads only its inline sides, so
-   * the rule's 4 px applies: a 24 px line plus 8 is 32 px at the default
-   * scale, and 31.2 plus 8 is 39.2 at Extra large, each inside Material's 40.
-   *
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   describe('the donate button', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
@@ -177,11 +168,6 @@ describe('AboutComponent', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  /**
-   * The card is the unconditional replay path (ADR 0072 covers the
-   * first-run gate itself) — no shouldShow check on this button, since a
-   * user reaching for the card is deliberately asking to see it again.
-   */
   describe('welcome replay card', () => {
     it('renders with its translated replay button', () => {
       fixture.detectChanges();
@@ -199,11 +185,6 @@ describe('AboutComponent', () => {
     });
   });
 
-  /**
-   * Three states: the browser's own prompt where it handed one over, the
-   * Home Screen steps on iOS, which has no prompt, and no card at all once
-   * the app is installed or where the browser offers neither (#446).
-   */
   describe('install card', () => {
     const card = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.install-card');
     const installButton = () => card()?.querySelector<HTMLButtonElement>('.install-button') ?? null;
@@ -303,12 +284,6 @@ describe('AboutComponent', () => {
       },
     };
 
-    // Each part's pass is read back to its words (expectEachContrastScored):
-    // one pass over the whole card held color-contrast as soon as any one
-    // node there cleared it, whether or not the rest were measured. That pass
-    // still guards the text outside the listed parts: none of it may be left
-    // undecided. The scheme is forced through the real ThemeService
-    // (withScheme), not just stamped as classes.
     for (const [name, { state, words }] of Object.entries(SHOWN)) {
       for (const scheme of AUDIT_SCHEMES) {
         it(`passes the axe sweep over the ${name} card and scores the words of each part, in the ${scheme} scheme`, async () => {
@@ -380,10 +355,6 @@ describe('AboutComponent', () => {
     expect(item.querySelector('.feedback-item-date')?.textContent).toContain('2026-08-15');
   });
 
-  /**
-   * The rules always permitted an owner delete; the list never offered one
-   * (#306, ADR 0056).
-   */
   describe('deleting an entry', () => {
     const entry: FeedbackEntry = {
       id: 'f1',
@@ -437,8 +408,6 @@ describe('AboutComponent', () => {
       expect(mockFeedback.delete).not.toHaveBeenCalled();
     });
 
-    // The operator was mailed a copy on create and it is not recalled, so
-    // the confirm has to say so rather than read like an unsend.
     it('tells the user the sent mail is not recalled', () => {
       renderWithEntry();
       answerConfirm(false);
@@ -449,11 +418,6 @@ describe('AboutComponent', () => {
       expect(data.message).toBe('about.feedback.deleteMessage');
     });
 
-    /**
-     * One delete per sent entry, so a screen reader moving down the list hears
-     * which entry each one removes: its place in the list and its category,
-     * the two things the row shows before its message.
-     */
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`names each delete by its entry's place and category in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
@@ -473,21 +437,28 @@ describe('AboutComponent', () => {
     }
   });
 
+  describe("the page's name, which the sidebar, the command palette and the data hub repeat (real template)", () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names what the page is about, not a particle with nothing before it, and the other places name it alike, in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale));
+        fixture = TestBed.createComponent(AboutComponent);
+        fixture.detectChanges();
+
+        const title = (fixture.nativeElement.querySelector('h1') as HTMLElement).textContent?.trim() ?? '';
+        expect(title).withContext('the h1 reads the page title').toBe(t('about.title'));
+        expect(title).withContext(`"${title}" opens on について, a particle that needs a noun before it`).not.toMatch(/^について/);
+        expect(t('nav.about')).withContext('the sidebar and the palette name the page as its h1 does').toBe(title);
+        expect(t('data.kinds.feedback.description'))
+          .withContext("the data hub's feedback row names the page as its h1 does")
+          .toContain(title);
+      });
+    }
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
-
-    /** What `<property>: <value>` computes to under the theme on <html> now. */
-    function computedAs(value: string, property = 'color'): string {
-      const probe = document.createElement('span');
-      probe.style.setProperty(property, value);
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).getPropertyValue(property);
-      } finally {
-        probe.remove();
-      }
-    }
 
     function renderDonateCard(): HTMLElement {
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
@@ -498,7 +469,6 @@ describe('AboutComponent', () => {
       return card;
     }
 
-    // 12px semibold copy on the hover fill, so text's 4.5.
     it("paints a sent entry's category in --color-primary-text, at AA on its chip, in both themes", () => {
       mockFeedback.watchOwn.and.returnValue(
         of([
@@ -526,8 +496,6 @@ describe('AboutComponent', () => {
       }
     });
 
-    // The badge's glyph is held to text's 4.5 rather than a graphic's 3:1:
-    // it is the card's one visual mark.
     it('paints the donate badge glyph in --text-inverse, at AA on its accent bubble, in both themes', () => {
       const card = renderDonateCard();
       const bubble = card.querySelector('.donate-icon') as HTMLElement;
@@ -543,10 +511,6 @@ describe('AboutComponent', () => {
       }
     });
 
-    /**
-     * The painted helpers do not see a gradient, so each end of it is laid
-     * under the card in turn as a flat fill, and the copy is measured on both.
-     */
     it('tints the donate card from accent to primary over the card, edged in the accent, its copy at AA at both ends, in both themes', () => {
       const card = renderDonateCard();
       const ends = {
@@ -578,5 +542,156 @@ describe('AboutComponent', () => {
         });
       }
     });
+  });
+});
+
+describe("AboutComponent, focus after a sent entry's delete, confirmed in the app's own confirm, takes its row and the delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<AboutComponent>;
+  let sent: Subject<FeedbackEntry[]>;
+  let deleteEntry: jasmine.Spy;
+
+  /** A sent entry whose message is `message`. */
+  function entry(id: string, message: string): FeedbackEntry {
+    return {
+      id,
+      userId: 'user-1',
+      category: 'bug',
+      message,
+      appVersion: packageJson.version,
+      platform: 'web',
+      locale: 'en',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  }
+
+  const chart = entry('f1', 'the chart is upside down');
+  const widget = entry('f2', 'a widget would be nice');
+  const dates = entry('f3', 'the dates read oddly');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these entries sent. */
+  function render(list: FeedbackEntry[]): void {
+    fixture = TestBed.createComponent(AboutComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The entries' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: FeedbackEntry[]): void {
+    sent.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The delete of the entry whose message is `message`. */
+  function deleteOf(message: string): HTMLElement {
+    const row = Array.from(el().querySelectorAll<HTMLElement>('.feedback-item'))
+      .find(each => each.querySelector('.feedback-item-message')?.textContent?.trim() === message);
+    expect(row).withContext(`the row of "${message}"`).toBeDefined();
+    return row!.querySelector<HTMLElement>('.feedback-item-delete')!;
+  }
+
+  /**
+   * Presses the delete of the entry whose message is `message` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its row is still listed.
+   */
+  async function confirmDeleteOf(message: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(message);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteEntry).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the entry's delete while its row is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    sent = new Subject<FeedbackEntry[]>();
+    deleteEntry = jasmine.createSpy('delete').and.resolveTo();
+    const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
+    dateFormat.formatDate.and.returnValue('2026-08-15');
+
+    await TestBed.configureTestingModule({
+      imports: [AboutComponent],
+      providers: [
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: FeedbackService, useValue: { watchOwn: () => sent.asObservable(), delete: deleteEntry } },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: OnboardingService, useValue: jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']) },
+        { provide: AuthService, useValue: { userId: () => 'user-1' } },
+        {
+          provide: PwaService,
+          useValue: {
+            canPromptInstall: signal(false),
+            isIOS: signal(false),
+            isStandalone: signal(false),
+            promptInstall: jasmine.createSpy('promptInstall'),
+          },
+        },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the delete of the entry now in its place', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('a widget would be nice', 'f2');
+    answer([chart, dates]);
+
+    expect(document.activeElement).withContext('the delete of the dates entry').toBe(deleteOf('the dates read oddly'));
+  });
+
+  it('hands focus to the delete of the entry before it when the last entry goes', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('the dates read oddly', 'f3');
+    answer([chart, widget]);
+
+    expect(document.activeElement).withContext('the delete of the widget entry').toBe(deleteOf('a widget would be nice'));
+  });
+
+  it("hands focus to the card's Send feedback when the only entry goes", async () => {
+    render([chart]);
+
+    await confirmDeleteOf('the chart is upside down', 'f1');
+    answer([]);
+
+    expect(el().querySelector('.feedback-note')?.textContent).withContext('the empty note').toContain('about.feedback.historyEmpty');
+    expect(document.activeElement).withContext('Send feedback').toBe(el().querySelector('.feedback-button'));
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([chart, widget, dates]);
+
+    await confirmDeleteOf('a widget would be nice', 'f2');
+    const send = el().querySelector<HTMLElement>('.feedback-button')!;
+    send.focus();
+    answer([chart, dates]);
+
+    expect(document.activeElement).withContext('Send feedback, where the reader put focus').toBe(send);
   });
 });

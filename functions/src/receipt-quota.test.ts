@@ -38,8 +38,6 @@ void test('receiptPrefixFor scopes the listing to one owner', () => {
 
 void test('every object the prefix listing counts resolves to that same owner', () => {
   const uid = 'user-1';
-  // '/x' makes the doubled separator of 'users/user-1/receipts//x'. The prefix
-  // listing counts that object, so the guard has to admit it.
   for (const name of ['tx-1', 'tx-1_2', 'nested/deep.jpg', '/x']) {
     assert.equal(receiptOwnerOf(`${receiptPrefixFor(uid)}${name}`), uid);
   }
@@ -70,11 +68,9 @@ void test('a name missing segments is not a receipt', () => {
   assert.equal(receiptOwnerOf('users/user-1/receipts'), null);
   assert.equal(receiptOwnerOf('users/user-1/receipts/'), null);
   assert.equal(receiptOwnerOf('users//receipts/tx-1'), null);
-  // Long enough to pass the length check, but 'receipts' is in the wrong slot.
   assert.equal(receiptOwnerOf('users/user-1/b/receipts/tx-1'), null);
 });
 
-// A uid is opaque; a relative segment would redirect the quota write.
 void test('a relative path segment is not an owner', () => {
   assert.equal(receiptOwnerOf('users/./receipts/tx-1'), null);
   assert.equal(receiptOwnerOf('users/../receipts/tx-1'), null);
@@ -88,7 +84,6 @@ void test('an empty template falls back on both keys', () => {
   assert.deepEqual(limitsFromTemplate({}), fallbacks);
 });
 
-// The two keys are independent: a typo in one must not drag the other down.
 void test('an unusable value falls back per key', () => {
   assert.deepEqual(limitsFromTemplate(template('unlimited', '5000')), {
     free: FALLBACK_FREE_LIMIT,
@@ -110,8 +105,6 @@ void test('a negative value falls back', () => {
   assert.deepEqual(limitsFromTemplate(template('-1', '-1')), fallbacks);
 });
 
-// 0 is the unlimited sentinel for premium only. A free limit of 0 would lock
-// every free account out of its own feature, so it is treated as unusable.
 void test('zero is a premium value and a free fallback', () => {
   assert.deepEqual(limitsFromTemplate(template('0', '0')), {
     free: FALLBACK_FREE_LIMIT,
@@ -123,8 +116,6 @@ void test('a fractional value falls back — a limit counts whole images', () =>
   assert.deepEqual(limitsFromTemplate(template('12.5', '12.5')), fallbacks);
 });
 
-// Only defaultValue is readable server-side: conditions are evaluated against
-// a client's context, which a trigger does not have.
 void test('a parameter with no explicit default falls back', () => {
   assert.deepEqual(
     limitsFromTemplate({
@@ -152,8 +143,6 @@ void test('the free tier gets the free limit', () => {
   assert.equal(limitForTier('free', { free: 200, premium: 0 }), 200);
 });
 
-// No subscription record means the free tier, and so does anything the client
-// union does not cover — an unreadable tier must not hand out the paid limit.
 void test('an unknown or absent tier gets the free limit', () => {
   const limits: TierLimits = { free: 200, premium: 0 };
   for (const tier of [undefined, null, '', 'Premium', 'PREMIUM', 'gold', 1, true, {}]) {

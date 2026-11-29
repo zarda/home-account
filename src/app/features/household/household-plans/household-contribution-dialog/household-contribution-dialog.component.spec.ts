@@ -9,12 +9,19 @@ import {
 import { HouseholdError } from '../../../../core/services/household.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
-import { catalogTranslationStub, createTranslationStub, provideNoMotion } from '../../../../core/services/testing';
+import {
+  catalogTranslationStub,
+  createTranslationStub,
+  paintedVerdict,
+  provideNoMotion,
+  withTheme
+} from '../../../../core/services/testing';
 import { startOfDay } from '../../../../core/utils/transaction-date.utils';
 import {
   PLAN_AUDIT_THEMES,
   auditPlanDialog,
   measurePinnedActions,
+  openPlanDialog,
   readAtEveryScale,
   readReservedRows,
   readSubscripts,
@@ -46,10 +53,12 @@ describe('HouseholdContributionDialogComponent', () => {
     }).compileComponents();
   });
 
-  // Each case that renders the dialog on its own creates it. One that opens it
-  // as the plans section does must not: the page injects Material's dialog
-  // styles before the dialog's own, and a component created first reverses
-  // that order.
+  /**
+   * Renders the dialog on its own, for the cases that call it. A case that
+   * opens the dialog as the plans section does never calls it, since a
+   * component created first reverses the order the page injects Material's
+   * dialog styles and the dialog's own in.
+   */
   function create(): void {
     fixture = TestBed.createComponent(HouseholdContributionDialogComponent);
     component = fixture.componentInstance;
@@ -94,8 +103,6 @@ describe('HouseholdContributionDialogComponent', () => {
     const errors = (): (string | undefined)[] =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-error'), error => error.textContent?.trim());
 
-    // The control then holds null, so the required error is there too: the
-    // parse error has to take precedence over it.
     it('says a date it cannot read is not one, in the date field alone', () => {
       create();
       expect(errors()).toEqual([]);
@@ -129,11 +136,8 @@ describe('HouseholdContributionDialogComponent', () => {
     element.querySelector<HTMLButtonElement>('.dialog-header-close')!.click();
     component.cancel();
     expect(dialogRef.close).not.toHaveBeenCalled();
-    // Said, not native: focus on either stays inside the dialog.
     expect(element.querySelector('.plan-dialog-cancel')?.getAttribute('aria-disabled')).toBe('true');
     expect(element.querySelector('.plan-dialog-save')?.getAttribute('aria-disabled')).toBe('true');
-    // Both still take a press, so submit() and cancel() are what refuse it;
-    // requestSubmit stands in for Enter in a field.
     element.querySelector<HTMLButtonElement>('.plan-dialog-save')!.click();
     element.querySelector<HTMLButtonElement>('.plan-dialog-cancel')!.click();
     element.querySelector('form')!.requestSubmit();
@@ -197,6 +201,25 @@ describe('HouseholdContributionDialogComponent', () => {
     expect(reading.surfaceScrolls).withContext('the surface scrolls, taking the actions with it').toBeFalse();
     expect(reading.actionsOutside).withContext('actions out of view').toEqual([]);
     expect(reading.shortestAction).withContext('the 40px floor').toBeGreaterThanOrEqual(40);
+  });
+
+  it("paints its amount's currency suffix at AA on the dialog, in both themes", async () => {
+    const dialog = await openPlanDialog(HouseholdContributionDialogComponent, { goalName: 'Holiday', currency: 'EUR', save }, {});
+    try {
+      const suffix = dialog.container.querySelector<HTMLElement>('.mat-mdc-form-field-text-suffix');
+      expect(suffix?.textContent?.trim()).withContext("the amount's suffix, the goal's currency").toBe('EUR');
+      expect(suffix?.checkVisibility({ visibilityProperty: true })).withContext('the suffix is drawn').toBeTrue();
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          if (!suffix) return;
+          expect(paintedVerdict(suffix, '--mat-sys-on-surface-variant').ratio)
+            .withContext(`${theme} EUR, inherited from the dialog's supporting text, Material giving a suffix no colour of its own`)
+            .toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    } finally {
+      dialog.close();
+    }
   });
 
   for (const theme of PLAN_AUDIT_THEMES) {

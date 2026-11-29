@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,6 +42,7 @@ export class SettingsComponent {
   private pendingDelete = inject(PendingDeleteService);
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
+  private router = inject(Router);
 
   userName = computed(() =>
     accountDisplayName(this.authService.currentUser()?.displayName, key => this.translationService.t(key))
@@ -49,8 +50,10 @@ export class SettingsComponent {
   userEmail = computed(() => this.authService.currentUser()?.email || '');
   userPhoto = computed(() => this.authService.currentUser()?.photoURL || '');
 
-  // Resets to unfailed whenever the photo URL itself changes, so a stale
-  // failure never survives a sign-in as a different account.
+  /**
+   * Resets to unfailed whenever the photo URL itself changes, so a stale
+   * failure never survives a sign-in as a different account.
+   */
   avatarFailed = linkedSignal({ source: () => this.userPhoto(), computation: () => false });
 
   /**
@@ -68,8 +71,10 @@ export class SettingsComponent {
   readonly dashboardExpanded = this.panel === 'dashboard';
   readonly preferencesExpanded = !this.categoriesExpanded && !this.dashboardExpanded;
 
-  // Sign Out lives on the profile card (and the header user menu), no longer
-  // buried in the destructive Danger Zone alongside delete-all-data.
+  /**
+   * Sign Out lives on the profile card (and the header user menu), no longer
+   * buried in the destructive Danger Zone alongside delete-all-data.
+   */
   signOut(): void {
     const data: ConfirmDialogData = {
       title: this.translationService.t('auth.signOut'),
@@ -84,9 +89,15 @@ export class SettingsComponent {
     });
   }
 
+  /**
+   * Makes a waiting delete real, signs out, and then goes to the sign-in page, as the header menu's
+   * Sign Out does, since a guard runs only on a navigation and nothing else moves a signed-out reader.
+   * The shell's guard standing on its parent route alone explains only why a link followed from a
+   * signed-out Settings still opened the page it named.
+   */
   private async signOutConfirmed(): Promise<void> {
-    // A transaction delete still inside its Undo window is made real first.
     await this.pendingDelete.flushBeforeSignOut();
     await this.authService.signOut();
+    await this.router.navigate(['/login']);
   }
 }

@@ -33,11 +33,13 @@ export class TranslatePipe implements PipeTransform {
   private lastVersion: number | undefined;
   private lastValue = '';
 
+  /**
+   * Reads the locale and the catalog version only where the service holds
+   * them as signals, so a test double that stubs t() without them still works.
+   * Such a double loses the invalidations it leaves out, which the specs that
+   * use one never exercise.
+   */
   transform(key: string, params?: Record<string, string | number>): string {
-    // currentLocale and translationsVersion are signals on the real service;
-    // guard the reads so a partial test mock that stubs only t() still works
-    // (it simply loses those cache invalidations, which such tests never
-    // exercise).
     const localeSignal = this.translationService.currentLocale;
     const locale = typeof localeSignal === 'function' ? localeSignal() : undefined;
     const versionSignal = this.translationService.translationsVersion;

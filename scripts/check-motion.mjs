@@ -122,22 +122,47 @@ export function allowedRowValid(row) {
 }
 
 /**
+ * An unquoted `url(…)` that closes on its own line, read from where a `url`
+ * starts. Its `//` (`url(http://…)`, `url(//cdn…)`) would open a line comment
+ * that blanks the rest of the line: a declaration after it, and a closing
+ * brace the scan's depth counts, so a reduced-motion block would run on past
+ * its end.
+ */
+const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
+
+/**
  * Blanks comments while preserving every byte offset, so a line number taken
  * from the masked text still points at the real line, and a brace inside a
  * comment cannot open or close a block. (Copied from check-direction.mjs,
  * which copied it from check-truncation.mjs — each gate script stays
- * runnable on its own.)
+ * runnable on its own.) In code, and only there, it also steps past an
+ * unquoted `url(…)` to its `)` and blanks the address, so the address's `//`
+ * opens no comment; a `url(` inside a comment stays comment. That step is
+ * check-opacity.mjs's, and this copy takes it whole because it masks
+ * stylesheets alone. `blankAddress: false` steps past the address the same
+ * way but keeps its bytes: the line a hit reports is read from that mask, so
+ * it shows the address as written.
  */
-export function maskComments(source) {
+export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
     if (state === 'code') {
       if (c === '/' && next === '*') { state = 'block'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c === '/' && next === '/') { state = 'line'; out[i] = out[i + 1] = ' '; i += 2; continue; }
+      if (c === 'u' || c === 'U') {
+        UNQUOTED_URL.lastIndex = i;
+        const url = UNQUOTED_URL.exec(source);
+        if (url !== null) {
+          const close = i + url[0].length - 1;
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          i = close + 1;
+          continue;
+        }
+      }
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
@@ -194,7 +219,6 @@ export function killSwitches(source) {
     if (at === -1) return { label, found: false, missing: [], unflagged: [], selectors: [] };
     const outer = blockAfter(masked, at);
     if (outer === null) return { label, found: false, missing: [], unflagged: [], selectors: [] };
-    // A media query wraps one more rule; a class rule is the rule itself.
     const inner = label === 'media' ? blockAfter(masked, outer.open + 1) : outer;
     const selectorText =
       label === 'media'
@@ -231,6 +255,7 @@ export function killSwitches(source) {
  */
 export function scanComponent(source) {
   const masked = maskComments(source);
+  const shown = maskComments(source, { blankAddress: false }).split('\n');
   const hits = [];
   let depth = 0;
   let cooperatingFrom = null;
@@ -248,7 +273,7 @@ export function scanComponent(source) {
         if (!value.includes('!important')) continue;
         const duration = shortestDuration(value);
         if (duration === null || duration <= COLLAPSED_MS) continue;
-        hits.push({ line: index + 1, text: line.trim() });
+        hits.push({ line: index + 1, text: shown[index].trim() });
       }
     }
 
@@ -410,7 +435,6 @@ function selfTest() {
     '  scroll-behavior: auto !important;\n' +
     '}\n';
 
-  // --- must hit -----------------------------------------------------------
   check('an important transition shorthand', hits('.a { transition: all 0.2s ease !important; }'), [
     '.a { transition: all 0.2s ease !important; }',
   ]);
@@ -448,10 +472,6 @@ function selfTest() {
     ['*::after']
   );
 
-  // --- must not hit -------------------------------------------------------
-  // The load-bearing half: every shape below is either the kill-switch's own
-  // spelling or an ordinary component declaration that cannot reach it. A
-  // gate that fired on these would be turned off within a week.
   check('the intact pair passes', killSwitches(INTACT).flatMap((s) => [...s.missing, ...s.unflagged, ...s.selectors]), []);
   check('both switches are found in the intact pair', killSwitches(INTACT).map((s) => s.found), [true, true]);
   check('a transition without the flag', hits('.a { transition: all 0.2s ease; }'), []);
@@ -485,7 +505,6 @@ function selfTest() {
   check('a commented-out declaration', hits('// .a { transition: all 2s !important; }'), []);
   check('a block-commented declaration', hits('/* .a { transition: all 2s !important; } */'), []);
 
-  // --- reporting ----------------------------------------------------------
   check('line numbers survive masking', scanComponent('\n\n.a { transition: all 2s !important; }')[0].line, 3);
   check('the shortest duration wins', shortestDuration('all 0.01ms, opacity 2s'), 0.01);
   check('seconds convert to milliseconds', shortestDuration('all 0.2s ease'), 200);
@@ -495,6 +514,53 @@ function selfTest() {
   check('an allowed row missing a reason', allowedRowValid({ hits: 1 }), false);
   check('an allowed row with an empty reason', allowedRowValid({ hits: 1, reason: '' }), false);
   check('every allowed row carries a reason', Object.values(ALLOWED).every(allowedRowValid), true);
+  const lines = (source) => scanComponent(source).map((hit) => hit.line);
+  check(
+    "an unquoted url()'s // does not hide a hit after it on its line",
+    lines(
+      '.a { background: url(https://x.test/a.png); transition: all 2s !important; }\n' +
+        '.b { animation: float 3s infinite !important; }'
+    ),
+    [1, 2]
+  );
+  check(
+    "nor does it hold the file's own reduced-motion block open past its closing brace",
+    lines(
+      '@media (prefers-reduced-motion: reduce) {\n' +
+        '  .a { background: url(//x.test/a.png); animation: none; }\n' +
+        '}\n' +
+        '.b { transition: all 2s !important; }'
+    ),
+    [4]
+  );
+  check(
+    'nor does an upper-case URL( in a stylesheet',
+    lines('.a { background: URL(//cdn.x.test/a.png); transition: all 2s !important; }'),
+    [1]
+  );
+  check(
+    "nor is an unquoted url()'s address read as a declaration",
+    lines('.a { background: url(/img/transition:2s!important.png); }'),
+    []
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    lines(
+      '.a { background: url("//x.test/a(1).png"); transition: all 2s !important; }\n' +
+        '.b { transition: none; } // was transition: all 2s !important'
+    ),
+    [1]
+  );
+  check(
+    "a url( in a comment does not reach past the comment's end",
+    lines('/* url(//x.test/a.png */ .a { transition: all 2s !important; } /* ) */'),
+    [1]
+  );
+  check(
+    "the line a hit reports keeps its unquoted url()'s address, its comments still blanked",
+    hits('.a { background: url(//x.test/a.png); transition: all 2s !important; } /* was 0.2s */'),
+    ['.a { background: url(//x.test/a.png); transition: all 2s !important; }']
+  );
 
   let failed = 0;
   for (const result of results) {

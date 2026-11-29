@@ -46,9 +46,6 @@ describe('split-purchase.utils', () => {
     });
 
     it('refuses a part that rounds to nothing in the currency', () => {
-      // 0.4 clears a >0 guard on the way in, but JPY has no sliver smaller
-      // than a whole yen, so it rounds to zero and is refused the same way
-      // a part typed as zero outright would be.
       expect(splitRemainder(100, [{ categoryId: 'b', amount: 0.4 }], 'JPY')).toBeNull();
     });
 

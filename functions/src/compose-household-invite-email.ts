@@ -83,8 +83,6 @@ const MAILS: Record<'en' | 'ja' | 'tc', Compose> = {
 
 export function composeHouseholdInviteEmail(input: HouseholdInviteMailInput): ComposedInviteMail {
   const compose = input.locale === 'ja' || input.locale === 'tc' ? MAILS[input.locale] : MAILS.en;
-  // A verified address carries no line break, but the subject is a header and
-  // a break there would start another one.
   const inviter = input.inviterEmail.replace(/[\r\n]+/g, ' ');
   return compose(inviter, input.expiresAt.toISOString().slice(0, 10));
 }

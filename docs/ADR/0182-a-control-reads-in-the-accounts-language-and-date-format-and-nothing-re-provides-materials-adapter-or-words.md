@@ -702,12 +702,21 @@ wizard shows its review step only after **続ける** on the processing step
   [0191](0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md):
   a directive on the calendar writes the new close label into an open one.
   The comparison label, which nothing in the app reads, stays.*
+  *Narrowed further by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `material:check` fails any range picker, so the comparison label is read by
+  no page.*
 - **A switch leaves a stale parse error.** When the language or the format
   changes while a field holds unreadable text, Material reformats the field
   from its model, which is empty, and marks the value valid without
   running the validators again, so the error stays until the next
   keystroke, and the recurring dialog's **Save** stays disabled until then.
   A blur only reformats the field and marks it touched.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `RelabelOpenCalendarDirective` revalidates its input on the adapter's
+  `localeChanges`, which a change of language or of date format sends, so the
+  error and its reason go and a dialog's Save comes back.*
 - **Two sorts collate without a locale.** The transaction list's
   description sort and the category suggestion list call `localeCompare`
   with no locale, so their order follows the device.

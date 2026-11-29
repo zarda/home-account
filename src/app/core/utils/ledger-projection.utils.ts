@@ -11,10 +11,6 @@ import {
 } from '../../models';
 import { defaultCategories } from './category-merge.utils';
 import { fallbackCategoryFor } from './categorization.utils';
-// The stamp test HouseholdService judges a membership by, so a copy's
-// generation and a membership's are equal by one test; and the cut it
-// bounds a member's name by, so every string the household rules bound is
-// cut alike.
 import { clampText, isStamp, sameStamp } from './household-index.utils';
 
 /** Where a row counts in a household budget: see LedgerCopy.bucket. */
@@ -82,9 +78,11 @@ function bucketCategory(
   return fallback[type];
 }
 
+/**
+ * A built-in's bucket and group, the group read off the catalog and never off
+ * an override's stored parent: a household budget names catalog ids.
+ */
 function bucketFromBuiltIn(builtIn: Category): LedgerBucket {
-  // A built-in's group is the catalog's, never an override's stored parent:
-  // a household budget names catalog ids.
   return { bucket: builtIn.id, bucketGroup: builtIn.parentId ?? builtIn.id };
 }
 

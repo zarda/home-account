@@ -1,6 +1,5 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
@@ -14,9 +13,12 @@ import {
 } from '../utils/spending-insight.utils';
 import { groupExpensesByCategoryWithCounts } from '../utils/transaction-aggregation.utils';
 import {
+  DateWindow,
   dateOf,
   monthWindow,
 } from '../utils/transaction-date.utils';
+import { matchesTransactionWhere } from '../utils/transaction-query.utils';
+import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 export type InsightChipKind = 'anomaly' | 'newCategory' | 'topCategory';
 
@@ -36,6 +38,36 @@ export interface InsightChip {
  * kept as its id and named only when the chip is read.
  */
 type InsightFinding = Omit<InsightChip, 'labelParams'> & { categoryId: string };
+
+/** The expense rows of the chips' one read, with the bounds of last month and of this one. */
+interface ChipRead {
+  readonly rows: Transaction[];
+  readonly previous: DateWindow;
+  readonly monthStart: Date;
+  readonly monthEnd: Date;
+}
+
+/**
+ * Expense totals by category over the rows whose date `window` holds, as
+ * `TransactionService.getPeriodCategoryTotals` answers for the same window: the window is the
+ * clauses that query sends (`matchesTransactionWhere`, a Timestamp compared to the nanosecond), only
+ * an expense row counts, each through `toBase`, summed in row order and left unrounded, a category
+ * listed where its first row stands. Over the rows of a wider read, so a month the chips already hold
+ * is folded from them rather than read again.
+ */
+export function periodCategoryTotals(
+  rows: readonly Transaction[],
+  window: DateWindow,
+  toBase: (row: Transaction) => number,
+): CategoryTotal[] {
+  const filters: TransactionFilters = { startDate: window.start, endDate: window.end };
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    if (row.type !== 'expense' || !matchesTransactionWhere(row, filters)) continue;
+    totals.set(row.categoryId, (totals.get(row.categoryId) ?? 0) + toBase(row));
+  }
+  return [...totals].map(([categoryId, total]) => ({ categoryId, total }));
+}
 
 /**
  * Turns the spending analysis behind the AI-insights grounding (amount
@@ -60,7 +92,29 @@ export class InsightChipsService {
   /** A top-category chip needs at least this many transactions to matter. */
   private static readonly TOP_CATEGORY_MIN_COUNT = 3;
 
-  private readonly findings = signal<InsightFinding[]>([]);
+  /**
+   * What the one read answered, with the months it is cut into; null until it answers, and once it
+   * fails. A read that answered and then stops on a shutdown (`aborted`, as when the site's storage is
+   * cleared under the open page) or a refusal (the sign-in it was opened under has ended) has not
+   * failed: it keeps what it answered, as the dashboard's period reads do, so the chips stay.
+   */
+  private readonly read = signal<ChipRead | null>(null);
+
+  /** The ids every chip leaves out: the rows the page hides while their delete waits. Handed in by `load`. */
+  private exclude: Signal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * The chips as found, before they are worded, over the rows read less the ids left out: a row the
+   * page hides leaves every chip, last month's totals included, at once and with no read, and is back
+   * on Undo the same way.
+   */
+  private readonly findings = computed<InsightFinding[]>(() => {
+    const read = this.read();
+    if (!read) return [];
+    const exclude = this.exclude();
+    const rows = exclude.size === 0 ? read.rows : read.rows.filter(row => !exclude.has(row.id));
+    return this.findChips(rows, read.previous, read.monthStart, read.monthEnd);
+  });
 
   /**
    * The chips as a reader sees them. The category inside each one is named
@@ -82,39 +136,40 @@ export class InsightChipsService {
   });
   readonly isLoading = signal<boolean>(false);
 
-  load(): void {
+  /**
+   * Reads the six months before this one and this one through one live read, and finds the chips over
+   * its rows less the ids `exclude` holds, again whenever either moves.
+   */
+  load(exclude: Signal<ReadonlySet<string>> = signal<ReadonlySet<string>>(new Set())): void {
+    this.exclude = exclude;
     const now = new Date();
     const { start: monthStart, end: monthEnd } = monthWindow(now);
-    // Same trailing window the standard RAG tier uses for its anomaly baseline.
     const baselineMonths = RAG_TIER_CONFIGS.standard.baselineWindowMonths;
     const baselineStart = monthWindow(
       { year: now.getFullYear(), month: now.getMonth() - baselineMonths }).start;
-    const { start: prevStart, end: prevEnd } = monthWindow(
-      { year: now.getFullYear(), month: now.getMonth() - 1 });
+    const previous = monthWindow({ year: now.getFullYear(), month: now.getMonth() - 1 });
 
     this.isLoading.set(true);
-    combineLatest([
-      this.transactionService.getExpensesInRange(baselineStart, monthEnd),
-      this.transactionService.getPeriodCategoryTotals(prevStart, prevEnd),
-    ])
+    let answered = false;
+    this.transactionService.getExpensesInRange(baselineStart, monthEnd)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ([baselineExpenses, previousTotals]) => {
+        next: rows => {
+          answered = true;
           this.isLoading.set(false);
-          this.findings.set(
-            this.findChips(baselineExpenses, previousTotals.byCategory, monthStart, monthEnd)
-          );
+          this.read.set({ rows, previous, monthStart, monthEnd });
         },
-        error: () => {
+        error: error => {
+          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
           this.isLoading.set(false);
-          this.findings.set([]);
+          this.read.set(null);
         },
       });
   }
 
   private findChips(
     baselineExpenses: Transaction[],
-    previousByCategory: CategoryTotal[],
+    previous: DateWindow,
     monthStart: Date,
     monthEnd: Date,
   ): InsightFinding[] {
@@ -134,7 +189,6 @@ export class InsightChipsService {
     const chips: InsightFinding[] = [];
     const usedCategories = new Set<string>();
 
-    // Unusual amounts: one chip per anomalous category, largest amount first.
     const anomalies = computeAmountAnomalies(
       currentExpenses, baselineExpenses, toBase, RAG_TIER_CONFIGS.standard.anomalies);
     for (const anomaly of anomalies) {
@@ -143,8 +197,6 @@ export class InsightChipsService {
       usedCategories.add(categoryId);
 
       const filters: TransactionFilters = { ...monthFilters, categoryId };
-      // minAmount filters raw native-currency amounts while the threshold is
-      // in base currency; only narrow by amount when they are comparable.
       if (this.categoryAllInCurrency(currentExpenses, categoryId, baseCurrency)) {
         filters.minAmount = Math.floor(anomaly.threshold);
       }
@@ -160,9 +212,11 @@ export class InsightChipsService {
       if (chips.length >= InsightChipsService.MAX_ANOMALY_CHIPS) break;
     }
 
-    // First category that appeared this month without previous-period spending.
     const deltas = computeCategoryDeltas(
-      currentExpenses, previousByCategory, toBase, RAG_TIER_CONFIGS.standard.categoryDeltas);
+      currentExpenses,
+      periodCategoryTotals(baselineExpenses, previous, toBase),
+      toBase,
+      RAG_TIER_CONFIGS.standard.categoryDeltas);
     const emerged = deltas.find(d => d.isNew && d.current > 0 && !usedCategories.has(d.categoryId));
     if (emerged) {
       usedCategories.add(emerged.categoryId);
@@ -176,9 +230,6 @@ export class InsightChipsService {
       });
     }
 
-    // Biggest spending category of the month, when it has enough activity.
-    // The shared fold breaks an exact tie by category id, so a tie names the
-    // same category on every load.
     const [top] = groupExpensesByCategoryWithCounts(currentExpenses, toBase);
     if (
       top &&

@@ -24,3 +24,5 @@ export * from './menu-dialog';
 export * from './fake-notice';
 export * from './no-pending-delete';
 export * from './console-quiet';
+export * from './hit-target';
+export * from './fake-media-matcher';

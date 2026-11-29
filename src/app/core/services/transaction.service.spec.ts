@@ -41,9 +41,6 @@ import {
 } from './testing/test-data';
 import { Timestamp, deleteField } from '@angular/fire/firestore';
 
-// deleteField() runs here outside any injector, in the specs and in the
-// service under test, where the zone wrapper would print its advisory into
-// the run's output.
 silenceFirebaseWarnings();
 
 describe('TransactionService', () => {
@@ -55,9 +52,6 @@ describe('TransactionService', () => {
   let currencyService: CurrencyService;
 
   beforeEach(() => {
-    // A rates cache leaked from another spec file would win over the
-    // constants under the initialization ladder and clobber the seeded
-    // table below a microtask after the seed. Start clean.
     localStorage.removeItem('home-account.exchangeRates');
 
     mockQuota = jasmine.createSpyObj<ReceiptQuotaService>('ReceiptQuotaService', [
@@ -65,11 +59,6 @@ describe('TransactionService', () => {
     ]);
     mockQuota.canAddImages.and.resolveTo(true);
 
-    // The real CurrencyService starts a rates refresh in its constructor.
-    // On CI runners that fetch can actually succeed and then write cached
-    // rates through the Firestore mock mid-test (a phantom setDocument on
-    // 'currencies/rates') and clobber the seeded rate table with live
-    // values. Reject it so specs stay deterministic.
     spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
 
     TestBed.configureTestingModule({
@@ -89,18 +78,13 @@ describe('TransactionService', () => {
     currencyService = TestBed.inject(CurrencyService);
     service = TestBed.inject(TransactionService);
 
-    // Set up authenticated user
     mockAuth.setAuthenticated(true);
 
-    // Set up exchange rates
     currencyService.exchangeRates.set(new Map([
       ['USD', 1],
       ['EUR', 0.92],
       ['THB', 34.5]
     ]));
-    // Keep the write path's rates-loaded guard from hitting the real
-    // initialization chain (network fetch + default rates would clobber the
-    // seeded map above). Individual specs re-stub this to test the guard.
     spyOn(currencyService, 'ensureRatesLoaded').and.resolveTo();
   });
 
@@ -126,7 +110,6 @@ describe('TransactionService', () => {
 
   describe('computed signals', () => {
     beforeEach(() => {
-      // Set up mixed transactions
       const transactions = createMixedTransactions();
       service.transactions.set(transactions);
     });
@@ -153,7 +136,6 @@ describe('TransactionService', () => {
     it('balance should update when transactions change', () => {
       const initialBalance = service.balance();
 
-      // Add another income transaction
       const newIncome = createTransaction({ type: 'income', amount: 1000, amountInBaseCurrency: 1000 });
       service.transactions.set([...service.transactions(), newIncome]);
 
@@ -164,7 +146,6 @@ describe('TransactionService', () => {
   describe('resnapshotBaseCurrency', () => {
     it('rewrites stale snapshots against the new base currency', async () => {
       currencyService.exchangeRates.set(new Map([['USD', 1], ['TWD', 31.5]]));
-      // Written while base was USD; user switches base to TWD.
       mockFirestore.setMockCollection('users/test-user-123/transactions', [
         createTransaction({
           id: 'txn-usd',
@@ -274,14 +255,10 @@ describe('TransactionService', () => {
         date: new Date()
       });
 
-      // Not `period: undefined` — the SDK rejects the whole write for that.
       const written = mockFirestore.addDocumentSpy.mostRecent()?.args[1] as Record<string, unknown>;
       expect('period' in written).toBeFalse();
     });
 
-    // A restore rebuilds a stored row's DTO field by field (recurringId's
-    // shape) rather than sourcing this from a split write, so the composer
-    // has to carry it through the plain path too.
     it('carries splitGroupId onto the row the way recurringId does', async () => {
       await service.addTransaction({
         type: 'expense',
@@ -307,7 +284,6 @@ describe('TransactionService', () => {
         date: new Date()
       });
 
-      // isLoading should be set (may be false by the time we check due to async)
       await addPromise;
       expect(service.isLoading()).toBe(false);
     });
@@ -330,10 +306,6 @@ describe('TransactionService', () => {
     });
 
     it('waits for exchange rates before persisting the base-currency snapshot', async () => {
-      // Simulate rates that only become available while the write is in
-      // flight: without awaiting the guard, the snapshot is computed against
-      // the not-yet-loaded table (JPY missing -> 1:1) and the raw foreign
-      // amount is persisted as the base amount.
       currencyService.exchangeRates.set(new Map([['USD', 1]]));
       let resolveRates!: () => void;
       (currencyService.ensureRatesLoaded as jasmine.Spy).and.returnValue(
@@ -360,8 +332,6 @@ describe('TransactionService', () => {
       };
       expect(written.exchangeRate).toBeCloseTo(1 / 149.5, 6);
       expect(written.amountInBaseCurrency).toBeCloseTo(3800 / 149.5, 2);
-      // The snapshot is stamped with the base it was computed against, so a
-      // later base-currency change can invalidate it.
       expect(written.baseCurrency).toBe('USD');
     });
 
@@ -380,7 +350,6 @@ describe('TransactionService', () => {
         receiptFiles: files
       });
 
-      // Each file lands in its own slot under the generated transaction id.
       expect(mockStorage.uploadReceiptSpy.calls.length).toBe(3);
       mockStorage.uploadReceiptSpy.calls.forEach((call, i) => {
         expect(call.args[0]).toBe('test-user-123');
@@ -389,8 +358,6 @@ describe('TransactionService', () => {
         expect(call.args[3]).toBe(i);
       });
 
-      // Saved with setDocument (id pre-generated); the pointer is the first
-      // entry of the array and the count matches.
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(1);
       const setArgs = mockFirestore.setDocumentSpy.mostRecent()?.args ?? [];
       const savedDoc = setArgs[1] as Record<string, unknown>;
@@ -399,7 +366,6 @@ describe('TransactionService', () => {
       expect(savedDoc['receiptUrl']).toBe(urls[0]);
       expect(savedDoc['receiptCount']).toBe(3);
 
-      // The new images are recorded against the quota.
       expect(mockQuota.noteImagesAdded).toHaveBeenCalledWith(3);
     });
 
@@ -443,9 +409,6 @@ describe('TransactionService', () => {
     });
 
     it('carries why the upload failed alongside the sentinel', async () => {
-      // The sentinel is what every caller matches on, so it must not change;
-      // the cause is what makes the next failure diagnosable instead of
-      // reaching the user as "could not be saved" with no reason (#334).
       mockStorage.failFromSlot = 0;
       const files = [new File(['r0'], 'r0.jpg', { type: 'image/jpeg' })];
 
@@ -464,7 +427,6 @@ describe('TransactionService', () => {
     });
 
     it('writes nothing and rolls back landed uploads when one in the batch fails', async () => {
-      // Slot 1 (and beyond) reject; slot 0 lands and must be swept.
       mockStorage.failFromSlot = 1;
       const files = [0, 1, 2].map(
         i => new File([`receipt-${i}`], `receipt-${i}.jpg`, { type: 'image/jpeg' })
@@ -480,12 +442,10 @@ describe('TransactionService', () => {
         receiptFiles: files
       })).toBeRejectedWithError(RECEIPT_ATTACH_FAILED);
 
-      // No document was created and the quota never moved.
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
       expect(mockFirestore.addDocumentSpy.calls.length).toBe(0);
       expect(mockQuota.noteImagesAdded).not.toHaveBeenCalled();
 
-      // The slot that landed was deleted best-effort.
       expect(mockStorage.deleteReceiptSlotsSpy.calls.length).toBe(1);
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args[2]).toEqual([0]);
     });
@@ -501,7 +461,6 @@ describe('TransactionService', () => {
       });
 
       expect(mockStorage.uploadReceiptSpy.calls.length).toBe(0);
-      // Falls back to the auto-id addDocument path.
       expect(mockFirestore.addDocumentSpy.calls.length).toBe(1);
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
     });
@@ -524,14 +483,9 @@ describe('TransactionService', () => {
       expect(mockFirestore.setDocumentSpy.mostRecent()?.args[0]).toBe(
         'users/test-user-123/transactions/rec-r1-123'
       );
-      // The auto-id path must not run when a deterministic id is supplied.
       expect(mockFirestore.addDocumentSpy.calls.length).toBe(0);
     });
 
-    // A restore writes over rows that are still there, and a replacing write
-    // erased the receipt fields they carried. Storage objects are reachable
-    // only through the transaction that names them, so those bytes could
-    // never be reclaimed by any delete path afterwards.
     it('merges at the caller-supplied id when the caller asks for it', async () => {
       await service.addTransaction(
         {
@@ -564,9 +518,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.setDocumentSpy.mostRecent()?.args[2]).toBeFalse();
     });
 
-    // Without an id the write goes through addDocument, which has no merge to
-    // pass — the flag would be dropped in silence, and silence is how the
-    // receipt erasure survived a spec suite in the first place.
     it('refuses a merge with no id to merge into', async () => {
       await expectAsync(service.addTransaction(
         {
@@ -584,9 +535,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.addDocumentSpy.calls.length).toBe(0);
     });
 
-    // A goal link routes through createWithGoalLink, whose set() inside
-    // runTransaction replaces the document outright — the merge would be
-    // dropped and the row rewritten, which is the write being fixed.
     it('refuses a merge combined with a goal link', async () => {
       await expectAsync(service.addTransaction(
         {
@@ -605,8 +553,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
     });
 
-    // Stamping today restamped every pre-existing row, so restoring one file
-    // twice produced different documents each time.
     it('writes a caller-supplied createdAt instead of stamping now', async () => {
       const stored = Timestamp.fromDate(new Date('2026-06-15T00:00:00Z'));
 
@@ -661,9 +607,6 @@ describe('TransactionService', () => {
         { id: 'img_1-0' }
       );
 
-      // The caller's id is as good a storage-slot key as a generated one —
-      // the object path is the id either way — so a replayed queue row
-      // re-uploads into the same slot instead of a fresh, orphaned one.
       expect(mockStorage.uploadReceiptSpy.mostRecent()?.args[1]).toBe('img_1-0');
       expect(mockFirestore.setDocumentSpy.mostRecent()?.args[0]).toMatch(/\/img_1-0$/);
       const written = mockFirestore.setDocumentSpy.mostRecent()
@@ -688,8 +631,6 @@ describe('TransactionService', () => {
         { id: 'img_1-0', merge: true }
       )).toBeRejectedWithError('A merge write cannot be combined with receipt files');
 
-      // A merge is a restore's write and carries URLs, never files; honouring
-      // it here would re-point receiptUrls at slot 0 over stale keys.
       expect(mockStorage.uploadReceiptSpy.calls.length).toBe(0);
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
     });
@@ -717,9 +658,6 @@ describe('TransactionService', () => {
     });
 
     it('recalculates affected budgets after posting an expense', async () => {
-      // Seed only the collection: the recalculation enumerates it, so an
-      // empty budgets signal (a session that never mounted the dashboard)
-      // must not stop the spent update.
       const budget = createBudget({ id: 'b1', categoryId: 'food' });
       mockFirestore.setMockCollection('users/test-user-123/budgets', [budget]);
       mockFirestore.setMockDocument('users/test-user-123/budgets/b1', budget);
@@ -807,7 +745,6 @@ describe('TransactionService', () => {
 
   describe('updateTransaction', () => {
     it('should update transaction', async () => {
-      // Set up existing transaction
       mockFirestore.setMockDocument('users/test-user-123/transactions/txn-1', createTransaction({ id: 'txn-1' }));
 
       await service.updateTransaction('txn-1', {
@@ -837,7 +774,6 @@ describe('TransactionService', () => {
       await service.updateTransaction('txn-1', { location: undefined });
 
       const updateData = (mockFirestore.updateDocumentSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // Key present but not a map: the deleteField() sentinel.
       expect('location' in updateData).toBeTrue();
       expect(updateData['location']).not.toEqual({ name: 'Aoyama Market' });
     });
@@ -875,7 +811,6 @@ describe('TransactionService', () => {
       await service.updateTransaction('txn-1', { period: undefined });
 
       const updateData = (mockFirestore.updateDocumentSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // Key present but not a period string: the deleteField() sentinel.
       expect('period' in updateData).toBeTrue();
       expect(updateData['period']).not.toBe('monthly');
     });
@@ -903,7 +838,6 @@ describe('TransactionService', () => {
       expect(uploadArgs[1]).toBe('txn-1');
       expect(uploadArgs[3]).toBe(0);
 
-      // Appends commit through a transaction, not a blind update.
       const updateArgs = mockFirestore.txUpdateSpy.mostRecent()?.args ?? [];
       const updateData = updateArgs[1] as Record<string, unknown>;
       expect(updateData['receiptUrl']).toBe(mockStorage.uploadResult);
@@ -923,7 +857,6 @@ describe('TransactionService', () => {
     });
 
     it('appends after a legacy single-image row, keeping its stored URL', async () => {
-      // A row written before receiptUrls existed: its one image is slot 0.
       mockFirestore.setMockDocument(
         'users/test-user-123/transactions/txn-1',
         createTransaction({ id: 'txn-1', receiptUrl: 'https://storage.example.com/old.jpg' })
@@ -932,7 +865,6 @@ describe('TransactionService', () => {
 
       await service.updateTransaction('txn-1', { receiptFiles: [receiptFile] });
 
-      // The new image lands at slot 1; slot 0's object is never touched.
       const uploadArgs = mockStorage.uploadReceiptSpy.mostRecent()?.args ?? [];
       expect(uploadArgs[3]).toBe(1);
 
@@ -975,7 +907,6 @@ describe('TransactionService', () => {
           receiptCount: 1
         })
       );
-      // The append targets slots 1..2; slot 2 rejects.
       mockStorage.failFromSlot = 2;
       const files = [0, 1].map(
         i => new File([`r${i}`], `r${i}.jpg`, { type: 'image/jpeg' })
@@ -984,7 +915,6 @@ describe('TransactionService', () => {
       await expectAsync(service.updateTransaction('txn-1', { receiptFiles: files }))
         .toBeRejectedWithError(RECEIPT_ATTACH_FAILED);
 
-      // No update reached Firestore and the landed slot was swept.
       expect(mockFirestore.updateDocumentSpy.calls.length).toBe(0);
       expect(mockFirestore.txUpdateSpy.calls.length).toBe(0);
       expect(mockQuota.noteImagesAdded).not.toHaveBeenCalled();
@@ -996,7 +926,6 @@ describe('TransactionService', () => {
         'users/test-user-123/transactions/txn-1',
         createTransaction({ id: 'txn-1', receiptUrl: 'u0', receiptUrls: ['u0'], receiptCount: 1 })
       );
-      // A rival appended at slot 1 after our optimistic read chose it.
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument(
           'users/test-user-123/transactions/txn-1',
@@ -1013,15 +942,12 @@ describe('TransactionService', () => {
 
       await service.updateTransaction('txn-1', { receiptFiles: [file] });
 
-      // First upload at the contested slot 1, retry at the fresh slot 2.
       expect(mockStorage.uploadReceiptSpy.calls.map(c => c.args[3])).toEqual([1, 2]);
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
       expect(updateData['receiptUrls']).toEqual(['u0', 'rival', `${mockStorage.uploadResult}_2`]);
       expect(updateData['receiptCount']).toBe(3);
-      // One image landed, counted once, after the commit.
       expect(mockQuota.noteImagesAdded).toHaveBeenCalledTimes(1);
       expect(mockQuota.noteImagesAdded).toHaveBeenCalledWith(1);
-      // The contested slot belongs to the rival now — it is never swept.
       expect(mockStorage.deleteReceiptSlotsSpy.calls.length).toBe(0);
     });
 
@@ -1035,8 +961,6 @@ describe('TransactionService', () => {
           receiptCount: 2
         })
       );
-      // A rival removed slot 1 (truncating the array) while our upload
-      // targeted slot 2.
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument(
           'users/test-user-123/transactions/txn-1',
@@ -1049,8 +973,6 @@ describe('TransactionService', () => {
       await service.updateTransaction('txn-1', { receiptFiles: [file] });
 
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // Slot 1 is padded back as a tombstone so index == storage slot holds
-      // for the image uploaded at slot 2.
       expect(updateData['receiptUrls']).toEqual(['u0', '', `${mockStorage.uploadResult}_2`]);
       expect(updateData['receiptUrl']).toBe('u0');
       expect(updateData['receiptCount']).toBe(2);
@@ -1061,7 +983,6 @@ describe('TransactionService', () => {
         'users/test-user-123/transactions/txn-1',
         createTransaction({ id: 'txn-1', receiptUrl: 'u0', receiptUrls: ['u0'], receiptCount: 1 })
       );
-      // The transaction was deleted between our read and our commit.
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument('users/test-user-123/transactions/txn-1', undefined);
       };
@@ -1070,8 +991,6 @@ describe('TransactionService', () => {
       await expectAsync(service.updateTransaction('txn-1', { receiptFiles: [file] }))
         .toBeRejectedWithError(RECEIPT_ATTACH_FAILED);
 
-      // Nothing committed, the orphaned upload at slot 1 was swept, and the
-      // quota never counted an image that never landed.
       expect(mockFirestore.txUpdateSpy.calls.length).toBe(0);
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args[2]).toEqual([1]);
       expect(mockQuota.noteImagesAdded).not.toHaveBeenCalled();
@@ -1092,7 +1011,6 @@ describe('TransactionService', () => {
 
       await service.removeReceiptAt('txn-1', 1);
 
-      // Only slot 1's object is deleted.
       expect(mockStorage.deleteReceiptSpy.calls.length).toBe(1);
       expect(mockStorage.deleteReceiptSpy.mostRecent()?.args).toEqual(['test-user-123', 'txn-1', 1]);
 
@@ -1117,8 +1035,6 @@ describe('TransactionService', () => {
       await service.removeReceiptAt('txn-1', 0);
 
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // The pointer follows the first live image so the quota query and the
-      // single-image read sites keep resolving.
       expect(updateData['receiptUrl']).toBe('u1');
       expect(updateData['receiptUrls']).toEqual(['', 'u1']);
       expect(updateData['receiptCount']).toBe(1);
@@ -1138,8 +1054,6 @@ describe('TransactionService', () => {
       await service.removeReceiptAt('txn-1', 2);
 
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // deleteField() sentinels, not empty strings — the row must drop out
-      // of the receiptUrl > '' quota query.
       expect('receiptUrl' in updateData).toBeTrue();
       expect('receiptUrls' in updateData).toBeTrue();
       expect(updateData['receiptCount']).toBe(0);
@@ -1190,8 +1104,6 @@ describe('TransactionService', () => {
           receiptCount: 3
         })
       );
-      // A rival removed slot 2 (with truncation) between our pre-check read
-      // and our transaction.
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument(
           'users/test-user-123/transactions/txn-1',
@@ -1207,7 +1119,6 @@ describe('TransactionService', () => {
       await service.removeReceiptAt('txn-1', 1);
 
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
-      // Committed against the rival's array: u2 is not resurrected.
       expect(updateData['receiptUrls']).toEqual(['u0']);
       expect(updateData['receiptCount']).toBe(1);
       expect(mockQuota.noteImagesRemoved).toHaveBeenCalledWith(1);
@@ -1237,9 +1148,6 @@ describe('TransactionService', () => {
 
       await service.removeReceiptAt('txn-1', 1);
 
-      // The storage delete already happened (idempotent, object-not-found is
-      // success), but the rival's commit owns the tombstone and its quota
-      // decrement — ours must not double-count.
       expect(mockStorage.deleteReceiptSpy.calls.length).toBe(1);
       expect(mockFirestore.txUpdateSpy.calls.length).toBe(0);
       expect(mockQuota.noteImagesRemoved).not.toHaveBeenCalled();
@@ -1258,8 +1166,6 @@ describe('TransactionService', () => {
 
       await service.removeReceiptAt('txn-1', 1);
 
-      // tx.update bypasses the wrapper's automatic updatedAt injection, so
-      // the transactional path has to stamp it itself.
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
       expect(updateData['updatedAt'] instanceof Timestamp).toBeTrue();
     });
@@ -1279,9 +1185,6 @@ describe('TransactionService', () => {
 
       await service.removeAllReceipts('txn-1');
 
-      // Slot 1's image was removed before, its object with it, so storage is
-      // asked only for the two slots that still hold one: a request for slot 1
-      // would answer not-found.
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-1', [0, 2]
       ]);
@@ -1291,7 +1194,6 @@ describe('TransactionService', () => {
       const updateData = updateArgs[1] as Record<string, unknown>;
       expect(updateData['receiptCount']).toBe(0);
 
-      // Two live images freed.
       expect(mockQuota.noteImagesRemoved).toHaveBeenCalledWith(2);
     });
 
@@ -1319,7 +1221,6 @@ describe('TransactionService', () => {
           receiptCount: 2
         })
       );
-      // A rival appended at slot 2 after our read chose the sweep span [0, 1].
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument(
           'users/test-user-123/transactions/txn-1',
@@ -1334,17 +1235,13 @@ describe('TransactionService', () => {
 
       await service.removeAllReceipts('txn-1');
 
-      // The sweep stayed inside the span seen at read time, so the rival's
-      // object at slot 2 was never deleted...
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-1', [0, 1]
       ]);
-      // ...and its committed entry survives the clear.
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
       expect(updateData['receiptUrls']).toEqual(['', '', 'u2']);
       expect(updateData['receiptUrl']).toBe('u2');
       expect(updateData['receiptCount']).toBe(1);
-      // Only what this call actually tombstoned is decremented.
       expect(mockQuota.noteImagesRemoved).toHaveBeenCalledWith(2);
     });
 
@@ -1358,8 +1255,6 @@ describe('TransactionService', () => {
           receiptCount: 2
         })
       );
-      // After our read, another device removed slot 2, which truncated the
-      // array to ['u0'], then appended a new image at slot 1.
       mockFirestore.beforeTransaction = () => {
         mockFirestore.setMockDocument(
           'users/test-user-123/transactions/txn-1',
@@ -1374,13 +1269,9 @@ describe('TransactionService', () => {
 
       await service.removeAllReceipts('txn-1');
 
-      // Slot 1 was empty when this call read the row, so its new object was
-      // never asked for...
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-1', [0, 2]
       ]);
-      // ...and its entry is not tombstoned either, so the image keeps its
-      // object instead of leaving the row while the object stays in storage.
       const updateData = (mockFirestore.txUpdateSpy.mostRecent()?.args ?? [])[1] as Record<string, unknown>;
       expect(updateData['receiptUrls']).toEqual(['', 'n1']);
       expect(updateData['receiptUrl']).toBe('n1');
@@ -1414,7 +1305,6 @@ describe('TransactionService', () => {
 
       await service.deleteTransaction('txn-1');
 
-      // A legacy row spans one slot.
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-1', [0]
       ]);
@@ -1434,12 +1324,9 @@ describe('TransactionService', () => {
 
       await service.deleteTransaction('txn-1');
 
-      // The gap at slot 1 is an image removed earlier, whose object went with
-      // it, so storage is asked for slots 0 and 2 and nothing for slot 1.
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-1', [0, 2]
       ]);
-      // Only the live images count against the quota.
       expect(mockQuota.noteImagesRemoved).toHaveBeenCalledWith(2);
     });
 
@@ -1465,10 +1352,6 @@ describe('TransactionService', () => {
       );
     }
 
-    // The regression. The `transactions` signal only ever holds whatever the
-    // last live query published — usually the current month, and nothing at
-    // all when the user deep-links to Settings without visiting the dashboard.
-    // Enumerating it deleted a slice of the account and reported success.
     it('deletes the whole collection even when the signal is empty', async () => {
       seedCollection(6);
       expect(service.transactions().length).toBe(0);
@@ -1497,8 +1380,6 @@ describe('TransactionService', () => {
 
       await service.deleteAllTransactions();
 
-      // First call: the wipe's enumeration (the goal-counter sweep queries
-      // the goals collection afterwards).
       expect(mockFirestore.getCollectionSpy.calls[0]?.args[0]).toBe(path);
     });
 
@@ -1543,15 +1424,12 @@ describe('TransactionService', () => {
 
       await service.deleteAllTransactions();
 
-      // The empty slot's object went with its image, so it is not asked for.
       expect(mockStorage.deleteReceiptSlotsSpy.calls.length).toBe(1);
       expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
         'test-user-123', 'txn-0', [0, 2]
       ]);
     });
 
-    // One refresh for the whole wipe, not one per row: the transactions page
-    // reacts to every emission by refreshing its window.
     it('emits exactly one delete mutation for the whole wipe', async () => {
       seedCollection(4);
 
@@ -1575,7 +1453,7 @@ describe('TransactionService', () => {
       mockFirestore.setMockCollection('users/test-user-123/goals', [
         { id: 'g1', linkedAmount: 50 },
         { id: 'g2', linkedAmount: 0 },
-        { id: 'g3' } // pre-link document: nothing to zero
+        { id: 'g3' }
       ]);
 
       await service.deleteAllTransactions();
@@ -1600,17 +1478,12 @@ describe('TransactionService', () => {
       const call = mockFirestore.getCollectionFromServerSpy.mostRecent();
       expect(call?.args[0]).toBe(path);
       expect(call?.args[1]).toEqual({ orderBy: [{ field: 'date', direction: 'desc' }] });
-      // The export used to take a live listener's first emission, which a
-      // warm cache serves as whatever subset the session browsed. It must
-      // never open a listener at all.
       expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
     });
 
     it('is immune to a live source that would emit a partial window first', async () => {
       const all = createMixedTransactions();
       mockFirestore.setMockCollection(path, all);
-      // A warm cache's listener raises a partial snapshot before the server
-      // one; prove the export never consults any listener.
       const listener = spyOn(mockFirestore, 'subscribeToCollection')
         .and.returnValue(of(all.slice(0, 1)));
 
@@ -1630,8 +1503,6 @@ describe('TransactionService', () => {
     });
 
     it('propagates a server-read failure instead of resolving a subset', async () => {
-      // Offline, getDocsFromServer rejects; the export must surface that so
-      // the backup reports failure rather than success on partial data.
       spyOn(mockFirestore, 'getCollectionFromServer')
         .and.rejectWith(new Error('unavailable'));
 
@@ -1644,12 +1515,6 @@ describe('TransactionService', () => {
     const start = new Date(2026, 7, 1);
     const end = new Date(2026, 7, 31);
 
-    // The smart-search aggregate is computed from these rows and then
-    // persisted — recordAnswer on a live search, refreshAnswer on a Refresh.
-    // It used to await one emission of the live listener, which a warm cache
-    // serves as whatever window the session browsed; on a page that never
-    // browsed this range that is empty, so Refresh wrote a zeroed answer back
-    // over a good one. See docs/one-shot-reads.md.
     it('enumerates the collection without opening a listener', async () => {
       const rows = [
         createTransaction({ id: 'txn-a', date: Timestamp.fromDate(new Date(2026, 7, 3)) }),
@@ -1664,9 +1529,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
     });
 
-    // Plain getCollection, not the server-only variant: a stored answer is a
-    // snapshot the user can refresh again, so nothing here gates an
-    // irreversible action and an offline replay may answer from the cache.
     it('reads through getCollection rather than the server-only variant', async () => {
       mockFirestore.setMockCollection(path, []);
 
@@ -1676,7 +1538,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.getCollectionFromServerSpy.calls.length).toBe(0);
     });
 
-    // One options builder feeds both variants so the queries cannot drift.
     it('queries the same window as the live variant', async () => {
       mockFirestore.setMockCollection(path, []);
 
@@ -1713,8 +1574,6 @@ describe('TransactionService', () => {
       expect(mockFirestore.getCollectionSpy.calls.length).toBe(0);
     });
 
-    // One options builder feeds the listener and both one-shot variants so
-    // none of the three queries can drift apart.
     it('queries the same window as the live listener and the cache-tolerant one-shot', async () => {
       mockFirestore.setMockCollection(path, []);
 
@@ -1828,7 +1687,6 @@ describe('TransactionService', () => {
 
         const id = await service.addTransaction(dto('g1'));
 
-        // The linked path never uses the plain writes.
         expect(mockFirestore.addDocumentSpy.calls.length).toBe(0);
         expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
 
@@ -1836,7 +1694,6 @@ describe('TransactionService', () => {
           (mockFirestore.txSetSpy.mostRecent()?.args ?? []) as [string, Record<string, unknown>];
         expect(rowPath).toBe(`${TX}/${id}`);
         expect(written['goalId']).toBe('g1');
-        // 100 USD into a EUR goal at the seeded 0.92.
         expect(written['goalAmount']).toBe(92);
         expect((await goalDoc('g1'))?.['linkedAmount']).toBe(102);
       });
@@ -1864,7 +1721,6 @@ describe('TransactionService', () => {
           goalSnapshot: { goalId: 'g1', goalAmount: 55 }
         });
 
-        // The verbatim path is a plain set — no transaction, no counter.
         expect(mockFirestore.runTransactionSpy.calls.length).toBe(0);
         const written =
           mockFirestore.setDocumentSpy.mostRecent()?.args[1] as Record<string, unknown>;
@@ -1945,8 +1801,6 @@ describe('TransactionService', () => {
 
         await service.updateTransaction('txn-1', { note: 'monthly top-up' });
 
-        // A conversion at today's rates would move a counter the user never
-        // touched; the link must ride along unchanged.
         expect('goalAmount' in rowUpdatePayload()).toBeFalse();
         expect(goalUpdatePayload('g1')).toBeUndefined();
         expect((await goalDoc('g1'))?.['linkedAmount']).toBe(92);
@@ -1972,14 +1826,13 @@ describe('TransactionService', () => {
 
         await expectAsync(service.updateTransaction('txn-1', { goalId: 'g1' }))
           .toBeRejectedWithError(GOAL_LINK_INVALID);
-        // The aborted transaction committed nothing to the row either.
         const row = await mockFirestore.getDocument<Transaction>(`${TX}/txn-1`);
         expect(row?.goalId).toBeUndefined();
       });
 
       it('clamps a back-out at zero rather than blocking the edit', async () => {
         seedRow({ goalId: 'g1', goalAmount: 92 });
-        seedGoal('g1', { linkedAmount: 50 }); // drifted below the stored figure
+        seedGoal('g1', { linkedAmount: 50 });
 
         await service.updateTransaction('txn-1', { goalId: undefined });
 
@@ -2034,8 +1887,6 @@ describe('TransactionService', () => {
           })
         ).toBeRejectedWithError(GOAL_LINK_INVALID);
 
-        // The upload landed before the aborted transaction; nothing
-        // references it, so it must be swept like any failed attach.
         expect(mockStorage.deleteReceiptSlotsSpy.calls.length).toBe(1);
         expect(mockStorage.deleteReceiptSlotsSpy.mostRecent()?.args).toEqual([
           'test-user-123', 'txn-1', [0]
@@ -2056,8 +1907,6 @@ describe('TransactionService', () => {
 
         expect(await mockFirestore.getDocument(`${TX}/txn-1`)).toBeNull();
         expect((await goalDoc('g1'))?.['linkedAmount']).toBe(8);
-        // The linked path deletes inside the transaction, not via the
-        // plain (offline-capable) helper.
         expect(mockFirestore.deleteDocumentSpy.calls.length).toBe(0);
       });
 
@@ -2072,6 +1921,29 @@ describe('TransactionService', () => {
         expect(await mockFirestore.getDocument(`${TX}/txn-1`)).toBeNull();
       });
 
+      it('rejects a goal-linked delete offline, deleting nothing and backing nothing out', async () => {
+        mockFirestore.setMockDocument(
+          `${TX}/txn-1`,
+          createTransaction({ id: 'txn-1', type: 'expense', goalId: 'g1', goalAmount: 92, receiptUrls: ['https://receipts/0'] })
+        );
+        seedGoal('g1', { linkedAmount: 100 });
+        const offline = Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' });
+        mockFirestore.beforeTransaction = () => {
+          throw offline;
+        };
+
+        await expectAsync(service.deleteTransaction('txn-1')).withContext('its transaction needs the network').toBeRejectedWith(offline);
+
+        expect(await mockFirestore.getDocument(`${TX}/txn-1`)).withContext('the row, still stored').not.toBeNull();
+        expect((await goalDoc('g1'))?.['linkedAmount']).withContext('the goal\'s counter, as it stood').toBe(100);
+        expect(mockFirestore.deleteDocumentSpy.calls.length).withContext('no plain delete in its place').toBe(0);
+        expect(mockFirestore.commitBatchSpy.calls.length).withContext('no batch in its place').toBe(0);
+        expect(mockStorage.deleteReceiptSlotsSpy.calls.length).withContext('its receipts, kept').toBe(0);
+        expect(mockQuota.noteImagesRemoved).not.toHaveBeenCalled();
+        expect(service.lastMutation()).withContext('no delete told to the page').toBeNull();
+        expect(service.isLoading()).toBeFalse();
+      });
+
       it('keeps the plain delete path for unlinked rows', async () => {
         mockFirestore.setMockDocument(`${TX}/txn-1`, createTransaction({ id: 'txn-1' }));
 
@@ -2083,13 +1955,6 @@ describe('TransactionService', () => {
     });
   });
 
-  /**
-   * The guards in updateTransaction ask "did this change?" and the answer has
-   * to come from the stored row, because the only editor the app ships sends
-   * every key on every edit. Specs that call updateTransaction with a narrow
-   * object ({ note }) prove the guards against a shape the app never produces.
-   * Everything here drives the literal DTO TransactionForm.onSubmit builds.
-   */
   describe('the edit DTO the transaction form actually sends', () => {
     const TX = 'users/test-user-123/transactions';
     const GOALS = 'users/test-user-123/goals';
@@ -2175,13 +2040,7 @@ describe('TransactionService', () => {
     }
 
     beforeEach(async () => {
-      // The constructor starts a rates refresh; its stubbed fetch rejects and
-      // the fallback writes the compiled-in table on a later microtask. Let
-      // that land before seeding, or it overwrites the rates below — the
-      // blocks above only survive it because 0.92 is also the compiled-in EUR.
       await new Promise(resolve => setTimeout(resolve, 0));
-      // Rates have moved since the row was written: EUR now buys 1.25 dollars,
-      // so any recomputation shows up rather than reproducing the stored figure.
       currencyService.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.8]]));
     });
 
@@ -2192,7 +2051,6 @@ describe('TransactionService', () => {
 
       const payload = plainUpdatePayload();
       expect(payload['description']).toBe('Dinner in Lisbon, with Ana');
-      // The five fields the snapshot is made of, none of them this edit's business.
       expect('exchangeRate' in payload).toBeFalse();
       expect('amountInBaseCurrency' in payload).toBeFalse();
       expect('baseCurrency' in payload).toBeFalse();
@@ -2243,13 +2101,8 @@ describe('TransactionService', () => {
 
       await service.updateTransaction('txn-1', formEditDto());
 
-      // runTransaction rejects while offline; an edit that cannot move a
-      // counter has no business needing the network. Staying off it is also
-      // what makes the save one document read instead of two — the second
-      // read only exists to re-read the row inside the transaction.
       expect(mockFirestore.runTransactionSpy.calls.length).toBe(0);
       expect(mockFirestore.updateDocumentSpy.calls.length).toBe(1);
-      // One write in all: nothing beside it for a private row.
       expect(mockFirestore.commitBatchSpy.calls.length).toBe(0);
     });
 
@@ -2317,18 +2170,12 @@ describe('TransactionService', () => {
     it('leaves the shared transactions signal untouched', (done) => {
       service.getTransactions().subscribe(result => {
         expect(result.length).toBeGreaterThan(0);
-        // Publishing belongs to getByDateRange alone; a bare query must not
-        // move what the dashboard displays.
         expect(service.transactions()).toEqual([]);
         done();
       });
     });
 
     it('cannot repaint the dashboard from an importer-shaped narrow query', (done) => {
-      // Duplicate detection and AI import both run getTransactions with their
-      // own filters; neither may replace the published window. The min-amount
-      // filter empties this result client-side, so a leaked write would blank
-      // the signal and fail the equality below.
       service.getByDateRange(new Date(2020, 0, 1), new Date(2030, 11, 31)).subscribe(() => {
         const published = service.transactions();
         expect(published.length).toBeGreaterThan(0);
@@ -2358,9 +2205,6 @@ describe('TransactionService', () => {
   describe('getTransactionsOnce', () => {
     const path = 'users/test-user-123/transactions';
 
-    // One options builder feeds getTransactions and this one-shot sibling,
-    // so a caller that persists or counts the result reads exactly the query
-    // the listener would have opened.
     it('queries the same path and options as the live listener', async () => {
       mockFirestore.setMockCollection(path, []);
       const filters: TransactionFilters = {
@@ -2388,8 +2232,6 @@ describe('TransactionService', () => {
 
       const result = await service.getTransactionsOnce({ minAmount: 100 });
 
-      // The amount filter is client-side (applyClientTransactionFilters);
-      // the low-amount row must be dropped, not just excluded server-side.
       expect(result).toEqual([rows[1]]);
     });
 
@@ -2438,7 +2280,6 @@ describe('TransactionService', () => {
         mockAuth.setMockUser(null);
         TestBed.tick();
 
-        // The next account must never render this account's totals.
         expect(service.transactions()).toEqual([]);
         expect(service.lastMutation()).toBeNull();
         done();
@@ -2452,11 +2293,6 @@ describe('TransactionService', () => {
         const published = service.transactions();
         expect(published.length).toBeGreaterThan(0);
 
-        // A signed-in value must not blank a freshly published window: a
-        // reset on sign-in could land after a fresh load's first snapshot,
-        // with nothing to re-emit. A change straight from one account to
-        // another no longer reaches a page at all, because the page reloads
-        // first (ADR 0163); this stands for any signed-in value arriving.
         mockAuth.setAuthenticated(true, 'another-user');
         TestBed.tick();
 
@@ -2474,10 +2310,8 @@ describe('TransactionService', () => {
       const expectedExpenseCount = transactions.filter(t => t.type === 'expense').length;
 
       service.getExpensesInRange(new Date(2026, 0, 1), new Date(2026, 5, 30)).subscribe(result => {
-        // Only expenses are returned...
         expect(result.length).toBe(expectedExpenseCount);
         expect(result.every(t => t.type === 'expense')).toBe(true);
-        // ...and unlike getByDateRange this query does not mutate the main signal.
         expect(service.transactions()).toEqual([]);
         done();
       });
@@ -2494,7 +2328,6 @@ describe('TransactionService', () => {
         expect(options?.where).toContain(
           jasmine.objectContaining({ field: 'categoryId', op: '==', value: 'food' })
         );
-        // Still non-mutating with the category filter applied.
         expect(service.transactions()).toEqual([]);
         done();
       });
@@ -2525,7 +2358,6 @@ describe('TransactionService', () => {
         date: Timestamp.fromDate(new Date(2026, 5, 1)),
         receiptUrl: 'https://storage.example.com/new.jpg'
       });
-      // Seeded oldest-first, out of the order the read must return.
       mockFirestore.setMockCollection(path, [older, newer]);
 
       const result = await service.getTransactionsWithReceiptsOnce();
@@ -2587,25 +2419,16 @@ describe('TransactionService', () => {
 
   describe('methods with no production caller', () => {
     it('no longer carries the monthly totals read or its category helper', () => {
-      // Nothing in the app called getMonthlyTotals, and groupByCategory had no
-      // caller but it.
       expect('getMonthlyTotals' in TransactionService.prototype).toBeFalse();
       expect('groupByCategory' in TransactionService.prototype).toBeFalse();
     });
 
     it('no longer carries the category getter', () => {
-      // getByCategory only wrapped getTransactions({ categoryId }), and
-      // nothing called it.
       expect('getByCategory' in TransactionService.prototype).toBeFalse();
     });
   });
 });
 
-// Sibling block on purpose: the block above stubs ensureRatesLoaded away and
-// hand-seeds the rate table, and both would hide exactly the defect these
-// specs pin down — the write path's guard resolving onto an unusable table
-// when the rates API answers HTTP 200 with an error body. Here the real
-// CurrencyService runs its whole initialization chain.
 describe('TransactionService when the rates API answers with an error body', () => {
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const TX = 'users/test-user-123/transactions';
@@ -2618,12 +2441,8 @@ describe('TransactionService when the rates API answers with an error body', () 
   let mockQuota: jasmine.SpyObj<ReceiptQuotaService>;
 
   beforeEach(() => {
-    // No cache on the device: the ladder must end on the compiled-in
-    // constants (JPY at 149.5), which the conversions below assert against.
     localStorage.removeItem(RATES_CACHE_KEY);
 
-    // The in-band failure shape open.er-api.com actually produces. A fresh
-    // Response per call, since json() is single-use.
     spyOn(window, 'fetch').and.callFake(async () =>
       new Response(
         JSON.stringify({ result: 'error', 'error-type': 'rate-limited' }),
@@ -2709,8 +2528,6 @@ describe('TransactionService when the rates API answers with an error body', () 
     const [rowPath, row] =
       (mockFirestore.txSetSpy.mostRecent()?.args ?? []) as [string, Record<string, unknown>];
     expect(rowPath).toBe(`${TX}/${id}`);
-    // roundMoney(1000 × 1/149.5): the converted figure, not the raw JPY —
-    // the raw figure is the ~150x goal overstatement this path used to write.
     expect(row['goalAmount']).toBeCloseTo(6.69, 2);
     expect(row['goalAmount']).not.toBe(1000);
 
@@ -2720,10 +2537,6 @@ describe('TransactionService when the rates API answers with an error body', () 
   });
 });
 
-// Its own top-level harness (the JPY describe's own precedent above): the
-// main suite's budget case lets the real BudgetService run against the
-// mock and asserts on the budget document that produces, so a spy there
-// would silently stop proving what that case exists to prove.
 describe('TransactionService addSplitTransaction', () => {
   const TX = 'users/test-user-123/transactions';
 
@@ -2832,8 +2645,6 @@ describe('TransactionService addSplitTransaction', () => {
   });
 
   it("converts each row's amount into the base currency at the purchase's own rate", async () => {
-    // The mock account's base currency is USD by default; switch it so the
-    // seeded USD rate below is not the trivial 1:1 case.
     const user = mockAuth.currentUser();
     mockAuth.setMockUser({ ...user!, preferences: { ...user!.preferences, baseCurrency: 'EUR' } });
     currencyService.exchangeRates.set(new Map([['USD', 1], ['EUR', 1.5]]));
@@ -2859,8 +2670,6 @@ describe('TransactionService addSplitTransaction', () => {
     await service.addSplitTransaction(dto(100, 'cat-food'), [
       { categoryId: 'cat-home', amount: 30 },
       { categoryId: 'cat-transport', amount: 10 },
-      // Duplicates the first row's own category: four category ids across
-      // the rows, but only three distinct ones.
       { categoryId: 'cat-food', amount: 5 }
     ]);
 
@@ -3057,9 +2866,6 @@ describe('TransactionService addSplitTransaction', () => {
       expect('goalId' in partRow).toBeFalse();
       expect('recurringId' in partRow).toBeFalse();
 
-      // Identity copies from the row being split, never re-derived: type,
-      // currency, rate, base currency, description, date, tags, location,
-      // period (the exclusions above cover note/receipts/goal/recurring).
       expect(partRow['type']).toBe('expense');
       expect(partRow['currency']).toBe('USD');
       expect(partRow['exchangeRate']).toBe(1.5);
@@ -3166,8 +2972,6 @@ describe('TransactionService addSplitTransaction', () => {
       await service.splitTransaction('tx-1', [
         { categoryId: 'cat-home', amount: 20 },
         { categoryId: 'cat-transport', amount: 10 },
-        // Duplicates the row's own category: four category ids across the
-        // update and its parts, but only three distinct ones.
         { categoryId: 'cat-food', amount: 5 }
       ]);
 
@@ -3207,16 +3011,6 @@ describe('TransactionService addSplitTransaction', () => {
   });
 });
 
-/**
- * Every write path of a transaction row and what it does for the row's
- * household copies (households/{hid}/ledger/{uid}_{txId}). A path that changes
- * a revealed field of a shared row hands the change to LedgerShareService's
- * follow, after the personal write is issued; a path committed by a
- * transaction also journals the change (intend) before the commit. A delete
- * takes the copy out of every membership in the row's own commit, and the
- * rest touch nothing a copy reveals. A write path added later belongs in
- * WRITE_PATHS below.
- */
 describe('TransactionService and the household copies', () => {
   const UID = 'test-user-123';
   const TX = `users/${UID}/transactions`;
@@ -3310,7 +3104,6 @@ describe('TransactionService and the household copies', () => {
         { provide: StorageService, useClass: MockStorageService },
         { provide: ReceiptQuotaService, useValue: mockQuota },
         { provide: BudgetService, useValue: mockBudget },
-        // A loaded 1:1 table: no path here is about a conversion.
         {
           provide: CurrencyService,
           useValue: {
@@ -3395,6 +3188,11 @@ describe('TransactionService and the household copies', () => {
       journaledFirst?: boolean;
     }
 
+    /**
+     * Every write that reaches a transaction row, with what it hands the row's
+     * household copies; a write path added to the service, or to another
+     * service that writes the rows, belongs here.
+     */
     const WRITE_PATHS: WritePath[] = [
       {
         path: 'addTransaction, a plain row',
@@ -3531,7 +3329,6 @@ describe('TransactionService and the household copies', () => {
         run: async () => {
           const rule = await mockFirestore.getDocument<RecurringTransaction>(`users/${UID}/recurring/rec1`);
           const posted = await TestBed.inject(RecurringService).processRecurringTransactions([rule!]);
-          // The path ran: an occurrence was posted, and it names no household.
           expect(posted.length).toBe(1);
           expect(posted[0].sharedWith).toBeUndefined();
         },
@@ -3546,14 +3343,11 @@ describe('TransactionService and the household copies', () => {
         await writePath.run();
 
         expect(followed).withContext('followed').toEqual(writePath.follows);
-        // The change journaled is the change followed, as a copy sees it.
         expect(intend.calls.allArgs().map(asCopySeesIt)).withContext('intend')
           .toEqual(writePath.journaledFirst ? followed.map(asCopySeesIt) : []);
         if (writePath.journaledFirst) {
-          // Journaled before the commit landed: each row was then as `before` has it.
           const before = intend.calls.allArgs().map(args => args[1] ?? null);
           expect(await Promise.all(storedAtIntent)).withContext('stored at intend').toEqual(before);
-          // Followed after the commit landed: each row was then as `after` has it.
           expect((await Promise.all(storedAtFollow)).map(revealed)).withContext('stored at follow')
             .toEqual(followed.map(([, , after]) => revealed(after)));
         }
@@ -3666,7 +3460,6 @@ describe('TransactionService and the household copies', () => {
 
   describe('deletes', () => {
     it('takes the copy out of every membership in the index, live or ended, in the row delete\'s own commit', async () => {
-      // A private row too: a stale cache may have missed its share.
       seedRow({ sharedWith: undefined });
 
       await service.deleteTransaction('txn-1');
@@ -3736,8 +3529,6 @@ describe('TransactionService and the household copies', () => {
       expect(await service.wipeTransactions()).toEqual({ deleted: 2, copiesPurged: 4 });
     });
 
-    // A run after a failed purge finds no rows; what it did is the copies'
-    // count, which "0 deleted" alone would not tell.
     it('counts the copies a wipe with no rows left takes out', async () => {
       mockFirestore.setMockCollection(TX, []);
       spyOn(ledger, 'purgeOwn').and.resolveTo(20);
@@ -3745,9 +3536,6 @@ describe('TransactionService and the household copies', () => {
       expect(await service.wipeTransactions()).toEqual({ deleted: 0, copiesPurged: 40 });
     });
 
-    // Still a rejection, so the erasure step fails and keeps the auth user;
-    // typed and counted, so the Data page can say the rows are gone while
-    // some households still show them.
     it('rejects a wipe whose purge failed with the count it deleted, after trying every membership', async () => {
       mockFirestore.setMockCollection(TX, [createTransaction({ id: 'a' }), createTransaction({ id: 'b' })]);
       const unavailable = new Error('unavailable');
@@ -3799,15 +3587,6 @@ describe('TransactionService and the household copies', () => {
     });
   });
 
-  /**
-   * The copy writes are the real service's, issued behind the personal write
-   * (the mock's call-order log records each call as it is made). The personal
-   * write is held unanswered, as offline: the copy is issued all the same,
-   * while the path still waits for its own write. Each path runs twice: with
-   * the sharing code's account loaded, as the app holds it once its start-up
-   * sweep is armed, where follow issues the copy before it returns; and cold,
-   * where follow journals the copy and issues it once the account is read.
-   */
   describe('issue, then follow, then await', () => {
     /** At each follow: how many calls the log held, and whether the step that issued the row write had ended. */
     let atFollow: { logged: number; stepEnded: boolean }[];
@@ -3893,11 +3672,9 @@ describe('TransactionService and the household copies', () => {
           expect(endedAtFollow).withContext('follow, in the step that issued the row write').toBeFalse();
           expect(copyWrite).withContext('the copy write, issued by follow or after it').toBeGreaterThanOrEqual(logged);
           if (loaded) expect(copyWrite).withContext('the copy write, issued before follow returned').toBeLessThan(afterFollow[0]);
-          // The copy is the row's, at the row's own id.
           const txId = log[rowWrite].path?.split('/').pop() ?? '';
           expect(log[copyWrite].ops?.map(op => op.path)).toEqual([copyPath('h1', txId)]);
           expect(answered).withContext('the path waits for its own write').toBeFalse();
-          // Nothing on the way needs the server: it all works offline.
           const methods = log.map(call => call.method);
           for (const online of ['runTransaction', 'getDocumentFromServer', 'getCollectionFromServer', 'aggregateFromServer']) {
             expect(methods).withContext(online).not.toContain(online);

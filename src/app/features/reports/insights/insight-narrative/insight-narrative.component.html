@@ -1,11 +1,9 @@
-<!-- Nothing renders at all without a provider, or with grounding turned off:
-     the rule-based cards are the feature and this only ever sits on top. -->
 @if (isAvailable()) {
   <mat-card class="narrative-card">
     <mat-card-header>
       <div class="card-heading">
         <mat-icon class="card-icon">auto_awesome</mat-icon>
-        <mat-card-title>{{ 'insights.narrativeTitle' | translate }}</mat-card-title>
+        <h2 mat-card-title>{{ 'insights.narrativeTitle' | translate }}</h2>
       </div>
       <button
         mat-icon-button
@@ -27,8 +25,6 @@
           <span>{{ key | translate }}</span>
         </div>
       } @else if (isUnchanged()) {
-        <!-- Nothing moved materially, so there is nothing new to say — and no
-             request was spent saying it. -->
         <p class="unchanged">{{ 'insights.narrativeUnchanged' | translate }}</p>
       } @else if (narrative()) {
         <div class="narrative-body" [innerHTML]="formatted()"></div>

@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { AnnouncerService } from '../../../core/services/announcer.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { isImeComposition } from '../../../core/utils/keyboard.utils';
@@ -127,8 +128,6 @@ export class CommandPaletteComponent {
   private selected = false;
 
   private labelled = computed<LabelledPaletteCommand[]>(() => {
-    // Read, not used: the catalog version is what tells this memo the labels
-    // it resolved are stale (see the class comment).
     this.translationService.translationsVersion();
     return this.commands.map(command => ({
       ...command,
@@ -150,15 +149,20 @@ export class CommandPaletteComponent {
    */
   showShortcuts = computed(() => this.query().trim() === '');
 
+  /**
+   * Whether 'n' and '?' act on this device, read off KeyboardShortcutService,
+   * which holds the switch from the moment it moves. While they are off the
+   * Shortcuts section lists only the chords, and says the two keys are off
+   * and where to turn them back on, so it never lists a key that does
+   * nothing.
+   */
+  readonly characterShortcuts = inject(KeyboardShortcutService).characterShortcuts;
+
   navResults = computed(() => this.filtered().filter(command => command.kind === 'nav'));
   actionResults = computed(() => this.filtered().filter(command => command.kind === 'action'));
 
   onQueryInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
-    // No debounce: a count is current state, so each one replaces any count
-    // still waiting to be spoken. While typing continues a count goes out at
-    // most once a turn — the CDK's delay and then the announcer's gap — each
-    // the latest at that moment, and the last count typed is the last placed.
     this.announcer.announce(
       this.translationService.t('palette.resultCount', { count: this.filtered().length }),
       'polite',

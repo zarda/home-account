@@ -19,10 +19,6 @@
   color: var(--text-primary);
   text-align: start;
 
-  // The note's own line structure is the content — a receipt written line by
-  // line is unreadable as one paragraph — and nothing clips it: this dialog
-  // exists because the list could only ever hint at the note
-  // (docs/ui-overflow.md).
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

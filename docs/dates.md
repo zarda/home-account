@@ -284,6 +284,22 @@ consecutive periods cannot overlap or leave a gap.
   to an input is its local day; and an input's `min` and `max` come from
   the local day, not the UTC one. At offset 0 a UTC midnight and a local
   one are the same instant, so the spec is in `test:dates`.
+- `insight-chips.service.spec.ts` — last month's fold, read from the six
+  months the chips read, against the totals the service's own live read
+  answers, with rows on UTC midnights either side of each bound ("folds last
+  month from the six months the chips read to the totals its own live read
+  answers, at each bound and for each kind of row").
+- `transaction-query.utils.spec.ts` — an `endDate` clause's end-of-day
+  bound, and the matcher that holds a row against the clauses the query
+  sends (`` `keeps and drops a row by ${field} as the clauses the query sends
+  for it do` ``, a case per field). Both hold cases the delete's count
+  brought
+  ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md))
+  that only the UTC unit run ran until they joined the list
+  ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)):
+  `endDate`'s bound taken with `setUTCHours` failed three cases in New York
+  and in Tokyo, and last month's fold started at UTC midnight failed the fold
+  case in both, while UTC stayed green. The list holds 26 specs.
 - The `test:dates` include list is the enumeration of unit specs whose
   assertions depend on the zone, and `test:smoke:dates` is the same statement
   for the emulator suite — `period-window`, `transaction.service`,
@@ -293,16 +309,25 @@ consecutive periods cannot overlap or leave a gap.
   `npm run smoke:dates` (ADR 0050). Anything asserting a calendar day or a
   window bound belongs in one of the two lists; a spec left out of both is
   only ever run at one offset. A lone `test:dates` run prints no browser
-  console line, `WARN:` or `ERROR:`, in either zone: a case that makes the
+  console line, `WARN:` or `ERROR:`, in either zone, and a run that prints
+  one fails: `test:dates` runs `ng test` through `scripts/quiet-run.mjs`,
+  which exits 1 when the command passed but its output held a line whose
+  own level is `WARN: ` or `ERROR: `, listing each such line once with
+  advice on holding it, and keeps a failing command's own exit code. Its
+  28-case self-test runs first, in the same npm script. A case that makes the
   code under test warn on purpose spies the console and expects its line.
   The household and export specs do it through `quietConsole`
   (`core/services/testing/console-quiet.ts`), which holds back only the lines
   that start with a prefix the spec names and passes every other line on, and
   they check after each case that every line held back was read
   (`expectEveryHeldLineRead`). A spec that joins the list expects the lines
-  its cases cause, or the run is no longer silent. Karma's own three font
-  `WARN [web-server]: 404` lines still print
-  ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)).
+  its cases cause, or the run fails. Karma's own three font
+  `WARN [web-server]: 404` lines still print, and pass: they put a bracket
+  between the level and its colon
+  ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md),
+  [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
+  `test:ci` and `smoke:dates` are not wrapped, so the silence is the date
+  list's alone.
 - `import-dto.utils.spec.ts` is left out **on purpose**, and this is the
   place that says so, so it is not re-filed. Every `resolveImportDate` case
   there freezes the clock with `jasmine.clock().mockDate` and then compares
@@ -365,7 +390,7 @@ behind a file name.
 |---|---|---|
 | `recent-transactions.component.ts` | 1 | cloning a value already typed as a `Date`, not parsing a string |
 | `insight-card.component.ts` | 2 | the legacy-ISO-instant fallback, reached only after `parseDayKey` returns null |
-| `import-review.utils.ts` | 2 | `CategorizedImportTransaction.date` is typed `Date` (`import-history.model.ts`), so `:164` and `:602` both clone; recorded here for the first time when `dates:check` landed |
+| `import-review.utils.ts` | 2 | `CategorizedImportTransaction.date` is typed `Date` (`import-history.model.ts`), so `blankImportRow`'s `new Date(after.date)` and `splitImportRow`'s `new Date(row.date)` both clone; recorded here for the first time when `dates:check` landed |
 
 Anything else is the #174 shape and should go through `parseDateInput`.
 

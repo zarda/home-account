@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the query calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -24,18 +20,6 @@ import { AggregateAnswer, SearchAnswerRecord, SearchRecord } from '../../models'
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for SearchAnswerHistoryService against the Firestore
- * emulator: the full lifecycle of `users/{uid}/searchAnswers` — recording a
- * snapshot, identity dedupe, refresh clearing vanished optionals with real
- * deleteField sentinels, recency touch, cap pruning against server ordering,
- * and deletion — with the live security rules validating every write, which
- * the unit-level mock cannot exercise.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('SearchAnswerHistoryService (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -73,30 +57,22 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
         SearchAnswerHistoryService,
         FirestoreService,
         { provide: Firestore, useValue: firestore },
-        // currentUser stays null: baseCurrencyOf(null) falls back to USD,
-        // which is also what the fixtures compute in.
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } }
       ]
     });
     service = TestBed.inject(SearchAnswerHistoryService);
   });
 
-  // Each test signs in a fresh anonymous user so its collection starts empty;
-  // signInAnonymously reuses a signed-in anonymous user, hence the sign-out.
   async function freshUser(): Promise<void> {
     await auth.signOut().catch(() => undefined);
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
   }
 
-  // The service state is signal-based off a live subscription; a one-shot
-  // reload keeps each assertion deterministic instead of racing onSnapshot.
   async function reload(): Promise<void> {
     await firstValueFrom(service.loadAnswers());
   }
 
-  // Timestamp.now() has millisecond resolution; consecutive writes need a
-  // beat between them for strict computedAt / lastUsedAt ordering.
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 
   const augustScope = () => ({
@@ -113,8 +89,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     ...overrides,
   });
 
-  // The collection holds both kinds now, so the aggregate-only assertions
-  // below have to say which one they mean.
   const asAnswer = (record: SearchRecord | undefined): SearchAnswerRecord => {
     if (!record || record.kind !== 'aggregate') {
       throw new Error(`expected an aggregate record, got ${record?.kind ?? 'nothing'}`);
@@ -125,8 +99,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
   it('runs the record / dedupe / refresh / touch / delete lifecycle', async () => {
     await freshUser();
 
-    // A recorded answer survives the round trip with day-key scope dates and
-    // the automatic createdAt/updatedAt stamps.
     await service.recordAnswer('how much on food in august', { operation: 'sum', limit: 3 }, sumAnswer());
     await reload();
 
@@ -141,7 +113,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(first.updatedAt).toBeDefined();
     const firstComputedAt = first.computedAt.toMillis();
 
-    // The same question over the same scope refreshes the one record.
     await settle();
     await service.recordAnswer('  How MUCH on Food in August ', { operation: 'sum', limit: 3 }, sumAnswer({ value: 500 }));
     await reload();
@@ -151,7 +122,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(asAnswer(service.answers()[0]).value).toBe(500);
     expect(service.answers()[0].computedAt.toMillis()).toBeGreaterThan(firstComputedAt);
 
-    // A count stores no currency field at all.
     await settle();
     await service.recordAnswer('how many coffees', { operation: 'count', limit: 3 }, sumAnswer({
       operation: 'count',
@@ -164,9 +134,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(countDoc).toBeDefined();
     expect('currency' in (countDoc?.data() ?? {})).toBeFalse();
 
-    // A max answer keeps the extreme row by id; refreshing it against a
-    // window with no matches clears that id with a real deleteField — the
-    // stored document must lose the field, not keep a stale row reference.
     await settle();
     await service.recordAnswer('biggest expense', { operation: 'max', limit: 3 }, sumAnswer({
       operation: 'max',
@@ -192,7 +159,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect((refreshed['computedAt'] as Timestamp).toMillis())
       .toBeGreaterThan(maxRecord!.computedAt.toMillis());
 
-    // Touch advances recency and nothing else.
     const beforeTouch = (refreshed['computedAt'] as Timestamp).toMillis();
     await settle();
     await service.touch(maxRecord!.id);
@@ -201,7 +167,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect((touched['lastUsedAt'] as Timestamp).toMillis()).toBeGreaterThan(beforeTouch);
     expect((touched['computedAt'] as Timestamp).toMillis()).toBe(beforeTouch);
 
-    // Deleting removes the document for real.
     await service.deleteAnswer(maxRecord!.id);
     raw = await getDocs(collection(firestore, `users/${uid}/searchAnswers`));
     expect(raw.docs.some(d => d.id === maxRecord!.id)).toBeFalse();
@@ -210,8 +175,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
   it('stores a goal-scoped answer through the real scope rules', async () => {
     await freshUser();
 
-    // answerScopeValid is a closed allowlist: before goalId was added to it,
-    // this write was rejected outright, and no unit spec could see that.
     await service.recordAnswer(
       'how much toward the japan trip',
       { operation: 'sum', limit: 3 },
@@ -219,7 +182,9 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     );
     await reload();
 
-    expect(service.answers().length).toBe(1);
+    expect(service.answers().length)
+      .withContext('answerScopeValid is a closed allowlist of scope keys: one it does not list is refused outright')
+      .toBe(1);
     expect(service.answers()[0].scope).toEqual({
       startDate: '2026-08-01',
       endDate: '2026-08-31',
@@ -241,16 +206,12 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     await ask('goal-beta');
     await reload();
 
-    // The dedupe key is question + operation + limit + scope, so the goal
-    // has to be part of the stored scope for these to stay distinct.
     expect(service.answers().length).toBe(2);
   });
 
   it('prunes the oldest record past the cap against server ordering', async () => {
     await freshUser();
 
-    // Seed a full history through the raw SDK: valid documents with strictly
-    // increasing lastUsedAt, oldest first, so seed-0 is the prune victim.
     const base = Date.now() - 1_000_000;
     await Promise.all(
       Array.from({ length: MAX_SEARCH_ANSWERS }, (_, i) =>
@@ -282,15 +243,9 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(raw.docs.some(d => d.data()['query'] === 'a brand new question')).toBeTrue();
   });
 
-  // The unit spec proves the prune skips pinned records against a seeded
-  // signal; this proves the pin survives a real write and that the eviction
-  // lands on the next unpinned record in the server's own ordering.
   it('prunes past a pinned record against server ordering', async () => {
     await freshUser();
 
-    // One over the cap, with the least recently used record pinned: the
-    // pinned one stops occupying a slot, so exactly one eviction is due and
-    // it must fall on seed-1 rather than on the pinned seed-0.
     const base = Date.now() - 1_000_000;
     await Promise.all(
       Array.from({ length: MAX_SEARCH_ANSWERS + 1 }, (_, i) =>
@@ -335,10 +290,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(service.answers()[0].pinned).toBeTrue();
   });
 
-  // #250 shipped because nothing drove the service's own write against the
-  // real rules: the rules suite hand-builds its filter documents, so the one
-  // recordFilter actually issues — dateless scope included — was rejected in
-  // production only. This is the real call site.
   it('records a dateless filter interpretation through the real rules', async () => {
     await freshUser();
 
@@ -351,8 +302,6 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
     expect(record.query).toBe('show all coffee purchases');
     expect(record.scope).toEqual({ categoryId: 'food_coffee' });
 
-    // Re-asking the same question refreshes recency on the same record —
-    // the touch update must also clear the live rules.
     const before = record.lastUsedAt.toMillis();
     await settle();
     await service.recordFilter('show all coffee purchases', { categoryId: 'food_coffee' });
@@ -360,6 +309,8 @@ describe('SearchAnswerHistoryService (emulator smoke test)', () => {
 
     expect(service.answers().length).toBe(1);
     expect(service.answers()[0].id).toBe(record.id);
-    expect(service.answers()[0].lastUsedAt.toMillis()).toBeGreaterThan(before);
+    expect(service.answers()[0].lastUsedAt.toMillis())
+      .withContext('re-asking touches the same record, and the touch passes the live rules too')
+      .toBeGreaterThan(before);
   });
 });

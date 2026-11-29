@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { Router } from '@angular/router';
-import { of, EMPTY } from 'rxjs';
+import { of, EMPTY, Subject, firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { provideAppDialogs } from '../../../../core/config/dialog.config';
 
 import { FAILURE_SENTENCE_KEYS, ImportHistoryComponent, OWN_SENTENCE_KEYS } from './import-history.component';
 import { ROW_FAILURE_KEYS, WHOLE_IMPORT_FAILURE_KEYS } from '../../../../core/utils/import-review.utils';
@@ -21,8 +22,10 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
   accessibleName,
+  catalogTranslationStub,
   catalogTranslator,
   channels,
+  closeEveryDialog,
   createLocaleFormatStub,
   createTranslationStub,
   expectPainted,
@@ -31,16 +34,19 @@ import {
   paintedBackground,
   provideNoMotion,
   settleAnimations,
+  textLines,
   tokenValue,
   withTheme,
 } from '../../../../core/services/testing';
 
-// The real CurrencyService is root-provided and fetches rates from its
-// constructor, and the real AuthService injects Firebase `Auth` and
-// `Firestore`. Both suites below need the pair: the second one renders the
-// real template, so a missing fake fails it at construction rather than in an
-// assertion. The formatter's code-and-figure shape is what every expectation
-// here reads.
+/**
+ * The real CurrencyService is root-provided and fetches rates from its
+ * constructor, and the real AuthService injects Firebase `Auth` and
+ * `Firestore`. Both suites below need the pair: the second one renders the
+ * real template, so a missing fake fails it at construction rather than in an
+ * assertion. The formatter's code-and-figure shape is what every expectation
+ * here reads.
+ */
 const currencyStub = { formatCurrency: (amount: number, code: string) => `${code} ${amount}` };
 const authStub = { currentUser: () => ({ preferences: { baseCurrency: 'TWD' } }) };
 
@@ -57,7 +63,7 @@ describe('ImportHistoryComponent', () => {
   let mockLocaleFormat: jasmine.SpyObj<LocaleFormatService>;
 
   const mockTimestamp = {
-    seconds: 1704067200, // 2024-01-01 00:00:00 UTC
+    seconds: 1704067200,
     nanoseconds: 0,
     toDate: () => new Date(1704067200 * 1000)
   } as Timestamp;
@@ -118,8 +124,6 @@ describe('ImportHistoryComponent', () => {
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
     mockRouter = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
-    // Markers no Intl formatter would produce, so the joined text can only
-    // come from the two calls.
     mockLocaleFormat = jasmine.createSpyObj('LocaleFormatService', ['formatDate', 'formatTime', 'formatFileSize']);
     mockLocaleFormat.formatDate.and.returnValue('DAY-FROM-FORMATTER');
     mockLocaleFormat.formatTime.and.returnValue('TIME-FROM-FORMATTER');
@@ -241,8 +245,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('names each kind after what was actually processed', () => {
-      // fileType is finer than source — receipts and statement screenshots
-      // share source: 'image' and must not share a label.
       expect(component.getFileTypeLabel('receipt_image')).toBe('import.kindReceipt');
       expect(component.getFileTypeLabel('screenshot')).toBe('import.kindStatement');
       expect(component.getFileTypeLabel('bank_pdf')).toBe('import.kindPdf');
@@ -281,6 +283,13 @@ describe('ImportHistoryComponent', () => {
       expect(component.formatDate(mockTimestamp)).toBe('DAY-FROM-FORMATTER TIME-FROM-FORMATTER');
       expect(mockLocaleFormat.formatDate).toHaveBeenCalledOnceWith(mockTimestamp.toDate(), 'short');
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
+    });
+
+    it("builds the buttons' date from the header's own day and time, so a button names the record by the date its header shows", () => {
+      spyOn(component, 'formatDay').and.returnValue('HEADER-DAY');
+      spyOn(component, 'formatTimeOfDay').and.returnValue('HEADER-TIME');
+
+      expect(component.formatDate(mockTimestamp)).toBe('HEADER-DAY HEADER-TIME');
     });
   });
 
@@ -380,7 +389,6 @@ describe('ImportHistoryComponent', () => {
       fixture.detectChanges();
       tick();
 
-      // Just ensure ngOnDestroy doesn't throw
       expect(() => component.ngOnDestroy()).not.toThrow();
     }));
   });
@@ -407,8 +415,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('says a sub-second pass was fast rather than rendering it as 0 s', () => {
-      // A native pass often finishes in a few hundred milliseconds; a floored
-      // "0 s" reads as instant, which is not what happened.
       expect(component.formatDuration(400)).toBe('import.durationUnderOneSecond');
       expect(mockTranslationService.t).not.toHaveBeenCalledWith('import.durationSeconds', jasmine.anything());
     });
@@ -429,13 +435,10 @@ describe('ImportHistoryComponent', () => {
     beforeEach(() => { fixture.detectChanges(); });
 
     it('renders a record written before the per-currency figures in the account\'s base', () => {
-      // One raw sum across whatever the batch carried, so the base currency
-      // is the least wrong symbol for it — and the right one for the
-      // one-currency imports nearly all of these are.
       const legacy = { ...mockHistory[0], totalIncome: 0, totalExpenses: 215 };
 
       expect(component.totalLines(legacy, 'income')).toEqual(['TWD 0']);
-      expect(component.totalLines(legacy, 'expenses')).toEqual(['TWD 215']);
+      expect(component.totalLines(legacy, 'expenses')).toEqual(['-TWD 215']);
     });
 
     it('renders one line per currency that has a figure, for a record that carries them', () => {
@@ -447,8 +450,8 @@ describe('ImportHistoryComponent', () => {
         ],
       };
 
-      expect(component.totalLines(mixed, 'expenses')).toEqual(['JPY 179', 'USD 4.53']);
-      expect(component.totalLines(mixed, 'income')).toEqual(['JPY 500']);
+      expect(component.totalLines(mixed, 'expenses')).toEqual(['-JPY 179', '-USD 4.53']);
+      expect(component.totalLines(mixed, 'income')).toEqual(['+JPY 500']);
     });
 
     it('still gives a record with nothing on one side a zero line there', () => {
@@ -461,10 +464,6 @@ describe('ImportHistoryComponent', () => {
     });
 
     it('renders a zero on both sides for a record with neither total', () => {
-      // `firestore.rules` requires six keys on an import record, none of
-      // them a total: this shape — no `totalsByCurrency` and neither legacy
-      // field — is what a record from before either scheme, a restore, or a
-      // write from outside the app looks like. No in-app writer produces it.
       const bare = {
         ...mockHistory[0],
         totalIncome: undefined,
@@ -477,13 +476,6 @@ describe('ImportHistoryComponent', () => {
   });
 });
 
-// A sibling suite, not a nested describe: the outer file overrides the
-// template with a bare div (see its beforeEach above) so its own
-// TestBed.createComponent runs before any nested beforeEach could
-// reconfigure the module — mat-menu items only ever exist in the DOM once
-// the trigger is clicked and the CDK overlay attaches them to document.body,
-// so this needs the real, un-stubbed template. Mirrors the technique
-// add-affordance.spec.ts uses for TransactionsComponent.
 describe('ImportHistoryComponent transaction shortcut', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -552,11 +544,15 @@ describe('ImportHistoryComponent transaction shortcut', () => {
     expect(outline).toEqual(['h1 import.history', 'h2 import.noHistory']);
   });
 
+  it("heads each record as an h2, one level under the page's own heading", () => {
+    render([itemWith(undefined), { ...itemWith(undefined), id: 'import2', fileName: 'receipt.jpg' }]);
+
+    expect(headingOutline(fixture.nativeElement)).toEqual(['h1 import.history', 'h2 transactions.csv', 'h2 receipt.jpg']);
+  });
+
   it('renders each record\'s day and time of day through the locale formatter', () => {
     render([itemWith(undefined)]);
 
-    // 1704067200 is 2024-01-01T00:00:00Z; the stub formats a date as its ISO
-    // day and a time as its UTC hour and minute.
     const subtitle = fixture.nativeElement.querySelector('mat-card-subtitle') as HTMLElement;
     expect(subtitle.textContent?.trim()).toBe('2024-01-01 00:00');
   });
@@ -564,8 +560,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   it('renders each record\'s file size through the locale formatter the upload area reads', () => {
     render([itemWith(undefined)]);
 
-    // The stub writes a size as its byte count and B, which no size the card
-    // worked out for itself would read: 2048 bytes is the formatter's text.
     const chips = Array.from(fixture.nativeElement.querySelectorAll('.chips mat-chip'))
       .map(chip => (chip as HTMLElement).textContent?.trim());
     expect(chips).toContain('2048 B');
@@ -574,7 +568,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   it('shows no shortcut for a record without transaction ids', () => {
     render([itemWith(undefined)]);
 
-    // Delete is always there; nothing else should join it.
     expect(actionButtons().length).toBe(1);
   });
 
@@ -611,9 +604,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   });
 
   it('reads an older record\'s row error by its reason, whatever else it kept on it', () => {
-    // Records written before an error named its row by id still hold a
-    // position and the row's description in Firestore, as the confirm loop
-    // wrote them then; the description is what marks the line as a row's.
     const stored = { row: 2, message: 'INVALID_TRANSACTION_AMOUNT', originalValue: 'Coffee' } as ImportError;
     render([{ ...baseRecord, status: 'partial', errorCount: 1, errors: [stored] }]);
 
@@ -736,8 +726,6 @@ describe('ImportHistoryComponent transaction shortcut', () => {
   }
 });
 
-// A third sibling suite, for the same reason as the one above: this needs
-// the real template laid out at a phone width, not present-but-unstyled.
 describe('ImportHistoryComponent overflow', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -800,7 +788,7 @@ describe('ImportHistoryComponent overflow', () => {
     fixture.detectChanges();
 
     const card = host.querySelector('.history-item') as HTMLElement;
-    const title = host.querySelector('.history-item mat-card-title') as HTMLElement;
+    const title = host.querySelector('.history-item .mat-mdc-card-title') as HTMLElement;
 
     expect(card.scrollWidth)
       .withContext(`card scrollWidth vs clientWidth at ${HOST_WIDTH_PX}px`)
@@ -828,9 +816,6 @@ describe('ImportHistoryComponent overflow', () => {
       .toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
   });
 
-  // The stub answers each label with its key, an unbroken run: the width a
-  // label can take is whatever its tile lets it, and the faces are pinned
-  // because Karma serves none, so the run measures the same on every machine.
   it('keeps every tile of a record with photo counters inside the card at 343px', () => {
     const face = "Verdana, 'DejaVu Sans', sans-serif";
     host.style.fontFamily = face;
@@ -850,7 +835,6 @@ describe('ImportHistoryComponent overflow', () => {
 
     const card = host.querySelector('.history-item') as HTMLElement;
     const tiles = Array.from(host.querySelectorAll('.history-item .stat')) as HTMLElement[];
-    // Transactions, income, expense, duplicates, and the two photo tiles.
     expect(tiles.length).withContext('tiles drawn').toBe(6);
 
     const cardRect = card.getBoundingClientRect();
@@ -873,8 +857,6 @@ describe('ImportHistoryComponent overflow', () => {
   });
 });
 
-// A fourth sibling suite, for the same reason as the two above: every colour
-// here is read where Chrome paints it, on the real template, in both themes.
 describe('ImportHistoryComponent, colours as painted', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -941,13 +923,10 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ImportHistoryComponent);
-    // The list sits on the page itself.
     el().style.backgroundColor = 'var(--surface-background)';
     fixture.detectChanges();
   });
 
-  // Material paints a chip's label from its own token on an inner span, so a
-  // colour set on the chip itself never reaches the text.
   it('paints each status chip from its status tokens, the label at AA on the chip, in both themes', () => {
     for (const theme of THEMES) {
       withTheme(theme, () => {
@@ -968,7 +947,6 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }
   });
 
-  // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
   it('paints each status icon in its status text token at 3:1 or better on the card, in both themes', () => {
     for (const theme of THEMES) {
       withTheme(theme, () => {
@@ -993,8 +971,30 @@ describe('ImportHistoryComponent, colours as painted', () => {
           .toEqual(channels(tokenValue('--surface-card', 'background-color')).rgb);
         expect(getComputedStyle(card).borderTopStyle).withContext(`${theme} the edge is drawn`).toBe('solid');
         expect(getComputedStyle(card).borderTopColor).withContext(`${theme} edge`).toBe(tokenValue('--border-primary'));
-        expectPainted(card.querySelector('mat-card-title'), '--text-primary', `${theme} name`);
+        expectPainted(card.querySelector('.mat-mdc-card-title'), '--text-primary', `${theme} name`);
         expectPainted(card.querySelector('mat-card-subtitle'), '--text-muted', `${theme} date`);
+      });
+    }
+  });
+
+  it("keeps each record's name in its own look on the h2 that carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
+    const titles = cards().map(card => card.querySelector('.mat-mdc-card-title') as HTMLElement);
+    expect(titles.length).withContext('a name on each of the three records').toBe(3);
+    for (const theme of THEMES) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        for (const title of titles) {
+          const style = getComputedStyle(title);
+          const at = `${theme} ${title.textContent?.trim()}`;
+          expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--mat-sys-title-large-size', 'font-size'));
+          expect(style.fontWeight).withContext(`${at}: weight`).toBe(tokenValue('--mat-sys-title-large-weight', 'font-weight'));
+          expect(style.lineHeight).withContext(`${at}: line height, Material's own beside an avatar`).toBe('normal');
+          expect(style.margin).withContext(`${at}: margin`).toBe('0px');
+          expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
+          expect(style.overflowWrap)
+            .withContext(`${at}: breaks anywhere, as a shared file's name is one unbroken run`)
+            .toBe('anywhere');
+        }
       });
     }
   });
@@ -1036,10 +1036,6 @@ describe('ImportHistoryComponent, colours as painted', () => {
   });
 });
 
-// A fifth sibling suite on the real template, with a stub that echoes a
-// key's params: every error line a record stores was written as English or
-// as a code, and what reaches the reader has to come from the catalog (ADR
-// 0036).
 describe('ImportHistoryComponent, error lines in the reader\'s language', () => {
   let fixture: ComponentFixture<ImportHistoryComponent>;
   let historyService: jasmine.SpyObj<ImportHistoryService>;
@@ -1111,11 +1107,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('says a failed receipt attempt\'s failure in the reader\'s language, not the English it stored', () => {
-    // The legacy reading of a drain with no provider to reach: one that ran
-    // before the keys were read, or a record written before such a drain was
-    // filed as no_provider. Its class is network, but the classifier gave it
-    // a sentence of its own, and the card reads that one rather than "check
-    // your connection".
     const lines = render([failedAttempt('network', 'Cloud AI is not reachable.')]);
 
     expect(lines).toEqual(['import.errorCloudUnavailable']);
@@ -1123,8 +1114,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a drain filed as no provider by that class and the no-provider sentence (pin)', () => {
-    // Built the way ReceiptAttemptService builds it, from the classifier and
-    // provenanceOf, for a drain that ran online with no key set.
     const { failure, diagnostics, message } = classifyReceiptFailure(
       new ReceiptProcessingError(
         { engine: 'cloud', provider: null, durationMs: 1, errorType: 'network', retryable: true },
@@ -1145,8 +1134,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(failureClass?.textContent?.trim()).toBe('import.failureNoProvider');
     expect(lines).toEqual(['import.errorNoProvider']);
 
-    // No diagnostics were filed, so the card has no engine chip and no
-    // duration chip: only the status, kind and size chips are there.
     const chips = Array.from(fixture.nativeElement.querySelectorAll('.chips mat-chip'))
       .map(chip => (chip as HTMLElement).textContent?.trim() ?? '');
     expect(chips.length).withContext('chips drawn').toBe(3);
@@ -1168,8 +1155,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('falls back to the stored line for a row error with no message, rather than throwing', () => {
-    // A restored backup's elements are written verbatim, and the rules do
-    // not look inside the list.
     const stored = { originalValue: 'Coffee' } as ImportError;
     const lines = render([record({ errors: [stored] })]);
 
@@ -1219,7 +1204,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a whole import refused with any other code as unknown, whatever its prose says', () => {
-    // The prose would place this one as a connection; the code is final.
     const stored = 'Function setDoc() failed: network';
     const lines = render([wholeImportFailure({ message: stored, code: 'invalid-argument' })]);
 
@@ -1236,8 +1220,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('reads a whole-import record written before the code was kept as unknown, not as its English', () => {
-    // The prose of a rules refusal never names its code, so the ladder
-    // cannot place it, and the reader gets the sentence that claims nothing.
     const stored = 'Missing or insufficient permissions.';
     const lines = render([wholeImportFailure({ message: stored })]);
 
@@ -1245,11 +1227,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(cardText()).not.toContain(stored);
   });
 
-  // Every key an error line reads is returned from a function, which
-  // scripts/check-i18n.mjs cannot see, and this suite's stub echoes any key,
-  // so a key missing from the catalog would pass everything else here and
-  // reach the reader as a raw key. The tables are the whole list: a branch
-  // that returns a key from anywhere else has to add it to one of them.
   it('finds every sentence an error line can read in the English catalog', () => {
     const keys = new Set([
       ...Object.values(FAILURE_SENTENCE_KEYS),
@@ -1257,7 +1234,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
       ...Object.values(ROW_FAILURE_KEYS),
       ...Object.values(WHOLE_IMPORT_FAILURE_KEYS),
     ]);
-    // An own sentence parseAIError gave no key would be a gap too.
     const missing = [...keys].filter(key => {
       const value = key === undefined ? undefined : leafValue(en, key);
       return typeof value !== 'string' || value.trim() === '';
@@ -1268,8 +1244,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 
   it('still reads a record whose every row was refused by each row\'s reason (pin)', () => {
-    // completeImport stamps this one failed too; what names its rows keeps it
-    // off the whole-import sentence.
     const lines = render([record({
       status: 'failed',
       errorCount: 3,
@@ -1296,9 +1270,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     expect(fixture.nativeElement.querySelector('.failure-class')).toBeNull();
   });
 
-  // failImport writes the status and the error and never the counts, so a
-  // whole import the rules refused after its rows landed holds a
-  // successCount of 0 that nothing counted. The tiles would assert it.
   describe('the figures of a record that was never counted', () => {
     const statsGrid = () => fixture.nativeElement.querySelector('.stats-grid') as HTMLElement | null;
 
@@ -1308,28 +1279,19 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         code: 'permission-denied',
       })]);
 
-      // The error line is the positive proof that the card rendered this
-      // record, so the grid's absence below is not an empty page.
       expect(lines).toEqual(['import.wholeFailedConnection']);
       expect(statsGrid()).withContext('the tiles').toBeNull();
       expect(fixture.nativeElement.querySelector('.stat')).withContext('a tile').toBeNull();
     });
 
     it('shows no figures for a record left pending, whose counts were never written', () => {
-      // A completion refused and the failImport after it refused or never
-      // answered, or a tab closed mid-write: the record keeps the 0 it was
-      // opened with and the pending status, though rows may have landed.
       render([record({ status: 'pending', fileName: 'pending.csv', successCount: 0, errorCount: 0 })]);
 
-      // The card's title is the positive proof that this record rendered, so
-      // the grid's absence below is not an empty page.
-      expect(fixture.nativeElement.querySelector('mat-card-title')?.textContent?.trim()).toBe('pending.csv');
+      expect(fixture.nativeElement.querySelector('.mat-mdc-card-title')?.textContent?.trim()).toBe('pending.csv');
       expect(statsGrid()).withContext('the tiles').toBeNull();
     });
 
     it('shows its figures for a completed record, even one that carries a bare error line (pin)', () => {
-      // The error line is what a whole-import failure also carries, so only
-      // the status keeps this record's tiles.
       render([record({ status: 'completed', successCount: 10, errorCount: 0, errors: [{ message: 'Import failed' }] })]);
 
       const tiles = Array.from((statsGrid() as HTMLElement).querySelectorAll('.stat'));
@@ -1351,7 +1313,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('shows its figures for a failed record whose errors name a row only by its description (pin)', () => {
-      // Every record the confirm loop wrote before rows were matched by id.
       render([record({ status: 'failed', successCount: 0, errorCount: 1, errors: [{ message: 'network error', originalValue: 'Tea' }] })]);
 
       expect(statsGrid()).withContext('the tiles').not.toBeNull();
@@ -1375,8 +1336,42 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
   });
 
-  // The counters a completed import writes beside its transactions: each on a
-  // tile named by what it counts, so a figure is never read as another's.
+  describe("the sign before each side's money", () => {
+    const sides = () => ['income', 'expense'].map(side =>
+      Array.from(fixture.nativeElement.querySelectorAll(`.stat.${side} .value`) as NodeListOf<HTMLElement>)
+        .map(value => value.textContent?.trim()));
+
+    it('writes a side with nothing on it as a bare zero, on a failed attempt where nothing landed', () => {
+      render([failedAttempt('no_provider', 'No AI provider is set.')]);
+
+      expect(sides()).toEqual([['TWD 0'], ['TWD 0']]);
+    });
+
+    it('writes no sign before a zero side beside a signed one, on a record of one currency', () => {
+      render([record({ status: 'completed', totalsByCurrency: [{ currency: 'JPY', income: 0, expenses: 179 }] })]);
+
+      expect(sides()).toEqual([['TWD 0'], ['-JPY 179']]);
+    });
+
+    it('signs each side that holds money, income with + and expenses with -, a line per currency', () => {
+      render([record({
+        status: 'completed',
+        totalsByCurrency: [
+          { currency: 'JPY', income: 500, expenses: 179 },
+          { currency: 'USD', income: 0, expenses: 4.53 },
+        ],
+      })]);
+
+      expect(sides()).toEqual([['+JPY 500'], ['-JPY 179', '-USD 4.53']]);
+    });
+
+    it("signs a record written before the per-currency figures by its own totals, in the account's base", () => {
+      render([record({ status: 'completed', totalIncome: 12, totalExpenses: 0 })]);
+
+      expect(sides()).toEqual([['+TWD 12'], ['TWD 0']]);
+    });
+  });
+
   describe('the counts a record carries', () => {
     /** A completed record whose counts were taken, with nothing else on it. */
     const counted = (overrides: Partial<ImportHistory> = {}): ImportHistory => record({
@@ -1411,15 +1406,11 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('draws no photo tile for a record that kept every photo (pin)', () => {
-      // The second record holds the zeros a hand-written or restored record
-      // can carry: a figure of nothing is no tile either.
       render([
         counted({ fileName: 'whole.csv' }),
         counted({ fileName: 'zeros.csv', receiptsSkipped: 0, receiptsFailed: 0 }),
       ]);
 
-      // The income tile is the positive proof that both grids rendered, so
-      // the absence below is not an empty page.
       expect(fixture.nativeElement.querySelectorAll('.stat.income').length).withContext('grids drawn').toBe(2);
       expect(fixture.nativeElement.querySelector('.stat.photos')).withContext('a photo tile').toBeNull();
       expect(tileLabelled('import.statPhotosSkipped')).withContext('the quota tile').toBeUndefined();
@@ -1453,27 +1444,24 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     });
 
     it('draws no type tile for a record none of whose rows was flagged (pin)', () => {
-      // The second record holds the zeros a hand-written or restored record
-      // can carry: a figure of nothing is no tile either.
       render([
         counted({ fileName: 'unflagged.csv' }),
         counted({ fileName: 'zeros.csv', typesFlagged: 0, typesFlipped: 0 }),
       ]);
 
-      // The income tile is the positive proof that both grids rendered, so
-      // the absence below is not an empty page.
       expect(fixture.nativeElement.querySelectorAll('.stat.income').length).withContext('grids drawn').toBe(2);
       expect(fixture.nativeElement.querySelector('.stat.types')).withContext('a type tile').toBeNull();
       expect(tileLabelled('import.statTypeFlagged')).withContext('the flagged tile').toBeUndefined();
       expect(tileLabelled('import.statTypeFlipped')).withContext('the changed tile').toBeUndefined();
     });
 
-    // The gate. A count a completed record can carry and no tile draws is a
-    // figure written and never read (ADR 0145). RecordCount is every optional
-    // number of ImportCompletion, the shape the importer builds and the
-    // service stores, so a count added there fails this file's compile until
-    // EVERY_COUNT lists the label of its tile, and fails the assertion below
-    // until the page draws it.
+    /**
+     * Every optional number of `ImportCompletion`, the shape the importer
+     * builds and the service stores. A count added there fails this file's
+     * compile until `EVERY_COUNT` lists its tile's label, and the case below
+     * until the page draws it, so no count a completed record carries is
+     * written and never read (ADR 0145).
+     */
     type RecordCount = {
       [K in keyof ImportCompletion as undefined extends ImportCompletion[K]
         ? NonNullable<ImportCompletion[K]> extends number ? K : never
@@ -1488,8 +1476,6 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
 
     it('draws a tile for every optional count a completed record can carry', () => {
       const counts = Object.keys(EVERY_COUNT) as (keyof RecordCount)[];
-      // A distinct figure per count, so a tile bound to another count's field
-      // reads wrong where it would otherwise read the same.
       const figures = Object.fromEntries(counts.map((count, index) => [count, index + 7])) as Record<keyof RecordCount, number>;
       render([counted(figures)]);
 
@@ -1500,6 +1486,361 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         expect(figureOf(tile)).withContext(`the figure of ${count}`).toBe(String(figures[count]));
       }
     });
+  });
+});
+
+describe("ImportHistoryComponent, a record's time of day in its header at a phone's width (real template)", () => {
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
+  let host: HTMLElement | undefined;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  const importedAt = new Date(2026, 10, 19, 11, 23);
+
+  /**
+   * The card's width on the narrowest phone and on a wide one: 320 and 430
+   * less the shell's 16px gutters and the page's own 16px under 640px. Karma's
+   * window is wider than 640, where the page pads 24px a side, so the host is
+   * the card and 48.
+   */
+  const CARD_ON_A_320_PHONE = 256;
+  const CARD_ON_A_430_PHONE = 398;
+  const PAGE_PADDING_IN_KARMA = 2 * 24;
+
+  const record: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => importedAt } as Timestamp,
+    source: 'image',
+    fileType: 'receipt_image',
+    fileName: 'IMG_2041.jpg',
+    fileSize: 2048,
+    transactionCount: 1,
+    successCount: 1,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+  };
+
+  /** The lines the words `words` of `element`'s text are laid out on, wherever its text nodes split. */
+  function linesOf(element: Element, words: string): number {
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+    const whole = nodes.map(node => node.data).join('');
+    const start = whole.indexOf(words);
+    expect(start).withContext(`"${whole}" holds "${words}"`).toBeGreaterThanOrEqual(0);
+    const at = (offset: number): [Text, number] => {
+      let passed = 0;
+      for (const node of nodes) {
+        if (offset <= passed + node.data.length) return [node, offset - passed];
+        passed += node.data.length;
+      }
+      return [nodes[nodes.length - 1], nodes[nodes.length - 1].data.length];
+    };
+    const range = document.createRange();
+    range.setStart(...at(start));
+    range.setEnd(...at(start + words.length));
+    const tops = new Set<number>();
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width > 0) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  }
+
+  beforeEach(async () => {
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  it('keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en', () => {
+    const fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    expect(time).withContext('en writes its period after the time').toMatch(/^11:23\sAM$/);
+    const subtitle = host.querySelector('mat-card-subtitle') as HTMLElement;
+    const card = host.querySelector('.history-item') as HTMLElement;
+    const wrapped: number[] = [];
+    const broken: number[] = [];
+    const overflowing: number[] = [];
+    for (let cardWidth = CARD_ON_A_320_PHONE; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
+      host.style.width = `${cardWidth + PAGE_PADDING_IN_KARMA}px`;
+      expect(card.getBoundingClientRect().width).withContext('the card takes the width set').toBeCloseTo(cardWidth, 0);
+      if (textLines(subtitle) > 1) wrapped.push(cardWidth);
+      if (linesOf(subtitle, time) > 1) broken.push(cardWidth);
+      if (subtitle.getBoundingClientRect().right > card.getBoundingClientRect().right + 1) overflowing.push(cardWidth);
+    }
+
+    expect(wrapped.length).withContext('the header wraps somewhere in the sweep, so the case reads a break').toBeGreaterThan(0);
+    expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
+    expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
+  });
+});
+
+describe("ImportHistoryComponent, the count tile's label over its figure in each catalog's words (real template)", () => {
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
+
+  const counted = (id: string, successCount: number): ImportHistory => ({
+    id,
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: `${id}.csv`,
+    fileSize: 2048,
+    transactionCount: successCount,
+    successCount,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+  });
+
+  const labelsOverFigures = {
+    en: [['Transaction', '1'], ['Transactions', '24']],
+    ja: [['取引件数', '1'], ['取引件数', '24']],
+    tc: [['交易筆數', '1'], ['交易筆數', '24']],
+  } as const;
+
+  beforeEach(async () => {
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([counted('one', 1), counted('many', 24)]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`labels each record's count with words that read alone above its figure, no counter left waiting for a number, in ${locale}`, () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      fixture.detectChanges();
+
+      const tiles = Array.from(fixture.nativeElement.querySelectorAll('.stats-grid > .stat:first-child')) as HTMLElement[];
+      const read = tiles.map(tile => [
+        tile.querySelector('.label')?.textContent?.trim() ?? '',
+        tile.querySelector('.value')?.textContent?.trim() ?? '',
+      ]);
+
+      expect(read.length).withContext('one count tile per record').toBe(2);
+      for (const [label] of read) {
+        expect(label).withContext(`"${label}" opens on a counter, which reads only after a number`).not.toMatch(/^[件筆]/);
+      }
+      expect(read).withContext('pinned').toEqual(labelsOverFigures[locale].map(pair => [...pair]));
+    });
+  }
+
+  const unstoredLabels = { en: 'Transactions', ja: '取引件数', tc: '交易筆數' } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`labels the count of a record that stored no count in words, never its catalog key, in ${locale}`, () => {
+      const unstored: Partial<ImportHistory> = counted('unstored', 3);
+      delete unstored.successCount;
+      historyService.getImportHistory.and.returnValue(of([unstored as ImportHistory]));
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      fixture.detectChanges();
+
+      const tile = fixture.nativeElement.querySelector('.stats-grid > .stat:first-child') as HTMLElement | null;
+      expect(tile).withContext('the record still shows its figures').not.toBeNull();
+      expect(tile?.querySelector('.label')?.textContent?.trim())
+        .withContext('a record the rules let through without successCount, as a restore or an outside write can leave it')
+        .toBe(unstoredLabels[locale]);
+    });
+  }
+});
+
+describe("ImportHistoryComponent, focus after a record's Delete, confirmed in the app's own confirm, takes its card and the Delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+  let records: Subject<ImportHistory[]>;
+  let deleteRecord: jasmine.Spy;
+
+  /** A completed import of the file `fileName`. */
+  function imported(id: string, fileName: string): ImportHistory {
+    return {
+      id,
+      userId: 'user1',
+      importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+      source: 'csv',
+      fileType: 'generic_csv',
+      fileName,
+      fileSize: 2048,
+      transactionCount: 2,
+      successCount: 2,
+      skippedCount: 0,
+      errorCount: 0,
+      totalIncome: 0,
+      totalExpenses: 10,
+      duplicatesSkipped: 0,
+      status: 'completed',
+    };
+  }
+
+  const march = imported('import1', 'march.csv');
+  const receipt = imported('import2', 'receipt-one.png');
+  const april = imported('import3', 'april.csv');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these records listed. */
+  function render(list: ImportHistory[]): void {
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The records' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: ImportHistory[]): void {
+    records.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The Delete of the card of the file `fileName`, by the words it shows. */
+  function deleteOf(fileName: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('.history-item'))
+      .find(each => each.querySelector('[mat-card-title]')?.textContent?.trim() === fileName);
+    expect(card).withContext(`the card of ${fileName}`).toBeDefined();
+    const button = Array.from(card!.querySelectorAll<HTMLElement>('mat-card-actions button'))
+      .find(each => each.textContent?.includes('common.delete'));
+    expect(button).withContext(`the Delete of ${fileName}`).toBeDefined();
+    return button!;
+  }
+
+  /**
+   * Presses the Delete of the card of the file `fileName` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the Delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its card is still listed.
+   */
+  async function confirmDeleteOf(fileName: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(fileName);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteRecord).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's Delete while its card is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    records = new Subject<ImportHistory[]>();
+    deleteRecord = jasmine.createSpy('deleteImportHistory').and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        {
+          provide: ImportHistoryService,
+          useValue: { getImportHistory: () => records.asObservable(), deleteImportHistory: deleteRecord },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideAppDialogs(),
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the Delete of the card now in its place', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    answer([march, april]);
+
+    expect(document.activeElement).withContext("the Delete of april.csv's card").toBe(deleteOf('april.csv'));
+  });
+
+  it('hands focus to the Delete of the card before it when the last card goes', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('april.csv', 'import3');
+    answer([march, receipt]);
+
+    expect(document.activeElement).withContext("the Delete of receipt-one.png's card").toBe(deleteOf('receipt-one.png'));
+  });
+
+  it("hands focus to the empty state's Start import when the only card goes", async () => {
+    render([receipt]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    answer([]);
+
+    const start = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(start?.textContent).withContext("the empty state's button").toContain('import.startImport');
+    expect(document.activeElement).withContext("the empty state's Start import").toBe(start);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([march, receipt, april]);
+
+    await confirmDeleteOf('receipt-one.png', 'import2');
+    const back = el().querySelector<HTMLElement>('[header-leading]')!;
+    back.focus();
+    answer([march, april]);
+
+    expect(document.activeElement).withContext('Back, where the reader put focus').toBe(back);
   });
 });
 

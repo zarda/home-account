@@ -1,6 +1,4 @@
 <div class="category-manager">
-  <!-- Type Toggle & Add Button. The toggle is a radiogroup, so it carries a
-       name of its own; no visible label sits beside it. -->
   <div class="manager-header">
     <mat-button-toggle-group
       [(ngModel)]="selectedType"
@@ -8,7 +6,7 @@
     >
       <mat-button-toggle value="expense">
         <mat-icon>trending_down</mat-icon>
-        {{ 'common.totalExpenses' | translate }}
+        {{ 'common.expense' | translate }}
       </mat-button-toggle>
       <mat-button-toggle value="income">
         <mat-icon>trending_up</mat-icon>
@@ -26,15 +24,14 @@
     <app-loading-spinner size="sm" [message]="'settings.loadingCategories' | translate" />
   }
 
-  <!-- Categories List with Drag & Drop -->
   <div
     cdkDropList
     [cdkDropListData]="filteredCategories"
     (cdkDropListDropped)="onDrop($event)"
     class="categories-list"
   >
-    @for (category of filteredCategories; track category.id) {
-      <div class="category-item" cdkDrag>
+    @for (category of filteredCategories; track category.id; let first = $first, last = $last) {
+      <div class="category-item" cdkDrag [attr.data-category]="category.id">
         <div class="drag-handle" cdkDragHandle>
           <mat-icon>drag_indicator</mat-icon>
         </div>
@@ -61,6 +58,14 @@
             <mat-icon>edit</mat-icon>
             <span>{{ 'common.edit' | translate }}</span>
           </button>
+          <button mat-menu-item [disabled]="first" (click)="move(category, -1)">
+            <mat-icon>arrow_upward</mat-icon>
+            <span>{{ 'common.moveUp' | translate }}</span>
+          </button>
+          <button mat-menu-item [disabled]="last" (click)="move(category, 1)">
+            <mat-icon>arrow_downward</mat-icon>
+            <span>{{ 'common.moveDown' | translate }}</span>
+          </button>
           @if (!category.isDefault) {
             <button mat-menu-item (click)="deleteCategory(category)" class="menu-item-destructive">
               <mat-icon>delete</mat-icon>
@@ -77,7 +82,7 @@
       icon="category"
       size="sm"
       [headingLevel]="2"
-      [title]="'settings.noCategoriesFound' | translate"
+      [title]="(selectedType === 'income' ? 'settings.noIncomeCategoriesFound' : 'settings.noExpenseCategoriesFound') | translate"
       [description]="'settings.noCategoriesDescription' | translate"
       [actionLabel]="'settings.addCategory' | translate"
       actionIcon="add"

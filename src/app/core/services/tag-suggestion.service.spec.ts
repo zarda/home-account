@@ -9,10 +9,6 @@ import { AuthService } from './auth.service';
 import { TagMemoryEntry, Transaction } from '../../models';
 import { createTransaction } from './testing';
 
-/**
- * The ladder tags climb: the user's own decisions first, the model only where
- * they are silent, and never a tag this account has not used.
- */
 describe('TagSuggestionService', () => {
   let service: TagSuggestionService;
   let tagMemory: jasmine.SpyObj<TagMemoryService>;
@@ -92,7 +88,6 @@ describe('TagSuggestionService', () => {
     });
 
     it('never mutates the memory\'s own arrays', async () => {
-      // lookup hands back the stored arrays by reference.
       const stored = { tags: ['coffee'], suppressed: [] };
       tagMemory.lookup.and.returnValue(stored);
 
@@ -103,8 +98,6 @@ describe('TagSuggestionService', () => {
     });
 
     it('answers a memory entry stored before the one spelling rule', async () => {
-      // A hand-edited or legacy tagMemory doc holds 'Coffee'; the vocabulary
-      // check is over normalized tags, so an unnormalized entry would vanish.
       tagMemory.lookup.and.returnValue({ tags: ['Coffee'], suppressed: [] });
 
       await expectAsync(
@@ -122,8 +115,6 @@ describe('TagSuggestionService', () => {
     });
 
     it('makes no request with RAG off, and still answers from memory', async () => {
-      // The memory is the user's own decision, read locally: the gate is
-      // about what leaves the device, not about what they already told us.
       ragLevel('off');
       tagMemory.lookup.and.callFake((d: string) =>
         d === 'STARBUCKS' ? { tags: ['coffee'], suppressed: [] } : null
@@ -174,8 +165,6 @@ describe('TagSuggestionService', () => {
     });
 
     it('drops a model answer outside the vocabulary itself', async () => {
-      // The adapter validates too, but this is the seam the app owns — and
-      // the only one exercised when the adapter is stubbed.
       cloudLLMProvider.suggestTags.and.resolveTo([['invented', 'coffee']]);
 
       const out = await service.suggest([{ description: 'NEW PLACE' }], tagged(['coffee']));
@@ -184,7 +173,6 @@ describe('TagSuggestionService', () => {
     });
 
     it('never re-offers a tag this merchant refused', async () => {
-      // A removed suggestion is a decision; offering it again argues with it.
       tagMemory.lookup.and.returnValue({ tags: [], suppressed: ['work'] });
       cloudLLMProvider.suggestTags.and.resolveTo([['coffee', 'work']]);
 

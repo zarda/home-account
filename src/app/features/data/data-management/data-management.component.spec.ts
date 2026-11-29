@@ -2,6 +2,7 @@ import { provideRouter } from '@angular/router';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import {
   catalogTranslator,
+  computedAs,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
@@ -56,9 +57,6 @@ import { Category, FONT_SCALES, Transaction } from '../../../models';
 import { BACKUP_SECTIONS, NOT_IN_BACKUP } from '../../../core/services/export.service';
 import en from '../../../../assets/i18n/en.json';
 
-// terminate() runs here outside any injector, in the component under test,
-// where the zone wrapper would print its advisory and a per-call warning into
-// the run's output.
 silenceFirebaseWarnings();
 
 describe('DataManagementComponent', () => {
@@ -113,8 +111,6 @@ describe('DataManagementComponent', () => {
     mockCategoryService.exportAll.and.returnValue(Promise.resolve([]));
     mockCategoryService.loadCategories.and.returnValue(of([]));
 
-    // Root-provided like InsightSnapshotService below: without stubs the real
-    // services are constructed and their Firestore injection fails.
     mockBudgetService = jasmine.createSpyObj('BudgetService', [
       'exportAll', 'createBudget', 'recalculateBudgetsForCategory'
     ]);
@@ -124,8 +120,6 @@ describe('DataManagementComponent', () => {
     mockRecurringService.exportAll.and.returnValue(Promise.resolve([]));
     mockGoalService = jasmine.createSpyObj('GoalService', ['exportAll', 'createGoal']);
     mockGoalService.exportAll.and.resolveTo([]);
-    // The five sections backup 1.5 added. Root-provided like the rest, so
-    // without stubs the real services are constructed against a bare Firestore.
     mockSearchHistory = jasmine.createSpyObj('SearchHistoryService', ['exportAll']);
     mockSearchHistory.exportAll.and.resolveTo([]);
     mockSearchAnswers = jasmine.createSpyObj('SearchAnswerHistoryService', ['exportAll']);
@@ -138,14 +132,10 @@ describe('DataManagementComponent', () => {
     mockImportHistory.exportAll.and.resolveTo([]);
     mockBackupRestore = jasmine.createSpyObj('BackupRestoreService', ['parse', 'describe', 'restore']);
 
-    // Root-provided, so without this the real service is constructed and its
-    // Firestore injection fails.
     mockInsightSnapshots = jasmine.createSpyObj('InsightSnapshotService', ['exportAll', 'deleteAll']);
     mockInsightSnapshots.exportAll.and.returnValue(Promise.resolve([]));
     mockInsightSnapshots.deleteAll.and.returnValue(Promise.resolve());
 
-    // currentUser is read through the component's baseCurrency computed, which
-    // the CSV import path reaches and the restore path does not.
     mockAuthService = jasmine.createSpyObj('AuthService', ['signOut', 'currentUser']);
     mockAuthService.currentUser.and.returnValue(null);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
@@ -238,9 +228,6 @@ describe('DataManagementComponent', () => {
     });
   });
 
-  // The transactions CSV names each row's category from CategoryService's
-  // signal, and the CSV import resolves names against it; only a live
-  // loadCategories() subscription fills it, so the page must hold one.
   describe('the category catalog', () => {
     it('is subscribed to when the page opens', () => {
       const catalog$ = new Subject<Category[]>();
@@ -260,9 +247,9 @@ describe('DataManagementComponent', () => {
 
       const page = TestBed.createComponent(DataManagementComponent);
       page.detectChanges();
-      // Positive proof first: without it the release below would pass for a
-      // page that never subscribed at all.
-      expect(catalog$.observed).toBeTrue();
+      expect(catalog$.observed)
+        .withContext('subscribed while open, or the release below would pass for a page that never subscribed')
+        .toBeTrue();
 
       page.destroy();
 
@@ -294,8 +281,6 @@ describe('DataManagementComponent', () => {
     }));
 
     it('reads every section the file carries, one-shot and server-only', fakeAsync(() => {
-      // Eleven from 1.5. A section the assembly forgets is a section the
-      // deletion cascade still removes and the file no longer holds.
       component.exportFullBackup();
       tick();
 
@@ -405,10 +390,6 @@ describe('DataManagementComponent', () => {
       expect(mockExportService.importFromCSV).not.toHaveBeenCalled();
     });
 
-    // A backup keeps its own shape now rather than being flattened into the
-    // CSV importer's row type, which is what used to drop every section but
-    // transactions. What each section restores to is covered in
-    // backup-restore.service.spec.ts; this covers the wiring.
     it('hands a backup file to the restore service and previews every section', async () => {
       const parsed = {
         transactions: [], categories: [], budgets: [], recurring: [],
@@ -455,12 +436,6 @@ describe('DataManagementComponent', () => {
     });
   });
 
-  // The service half was already right; the component discarded a counter it
-  // was handed. A backup of nothing but goals reported "0 records restored"
-  // while every goal landed, and the preview panel one line above the dialog
-  // showed the goal count all along.
-
-
   describe('the CSV bulk import', () => {
     /** Stage parsed rows and a confirmed dialog, then run the import. */
     async function importRows(rows: { type: string; categoryId: string }[]): Promise<void> {
@@ -479,9 +454,6 @@ describe('DataManagementComponent', () => {
     }
 
     it('recalculates once per affected category, not once per row', async () => {
-      // addTransaction recomputes every budget on the row's category by
-      // default, so a fifty-row file read and rewrote the same two budgets
-      // fifty times — the same defect the AI import path already fixed.
       await importRows(Array.from({ length: 50 }, (_, i) => ({
         type: 'expense',
         categoryId: i % 2 === 0 ? 'food_restaurants' : 'housing_rent',
@@ -558,8 +530,6 @@ describe('DataManagementComponent', () => {
 
     describe('what the dialogs say the file covers', () => {
       it('interpolates a count for every section the backup carries', async () => {
-        // Six of the eleven before 1.5, so the confirmation described a third of
-        // what it was about to write.
         await restoreWith({}, {
           transactions: 12, categories: 3, budgets: 2, recurring: 1, goals: 4,
           insightSnapshots: 6, savedSearches: 5, searchAnswers: 7,
@@ -575,9 +545,6 @@ describe('DataManagementComponent', () => {
         expect(params['imports']).toBe(10);
       });
 
-      // The English catalog is the source text; ja and tc are held to the same
-      // placeholders by translation-keys.spec.ts, and their prose is a
-      // translator's business rather than a spec's.
       it('names every section the file carries, in the message itself', () => {
         const message = en.settings.confirmRestoreMessage;
         const missing = BACKUP_SECTIONS.filter(section => !message.includes(`{{${section}}}`));
@@ -588,9 +555,6 @@ describe('DataManagementComponent', () => {
       it('stops calling the backup a full one, and names what it cannot carry', () => {
         const offer = en.settings.deleteAccountBackupMessage.toLowerCase();
 
-        // Each excluded kind, by the word the English message uses for it.
-        // Keyed against NOT_IN_BACKUP, so a fourth exclusion has to be given a
-        // word here before this passes.
         const named: Record<string, string> = {
           secrets: 'keys',
           securityEvents: 'sign-in history',
@@ -606,8 +570,6 @@ describe('DataManagementComponent', () => {
         expect(offer).not.toContain('full backup');
       });
 
-      // A restore writes every row private: the backup carries neither the
-      // shares nor anything a household holds, so sharing has to be redone.
       it('says the backup carries neither the shares nor what belongs to a household', () => {
         const offer = en.settings.deleteAccountBackupMessage.toLowerCase();
 
@@ -623,13 +585,6 @@ describe('DataManagementComponent', () => {
       it('warns about the kinds the cascade removes that the old wording left out', () => {
         const warning = en.settings.deleteAccountWarning.toLowerCase();
 
-        // The household step ends every membership, takes the transactions
-        // this account shared out of each household, and dissolves an owner's
-        // household for every other member too, which nothing of the
-        // account's own records says. The budgets and goals it made in a
-        // household it does not own belong to that household and stay. Its
-        // contributions go from every household it is still in; those in a
-        // household it has left or been removed from stay there.
         const missing = [
           'goals', 'stored answers', 'merchant', 'import history', 'feedback',
           'household memberships', 'the transactions you shared into them', 'every member',
@@ -668,8 +623,6 @@ describe('DataManagementComponent', () => {
         jasmine.objectContaining({ transactions: 12, goals: 4 }));
     });
 
-    // A bare count told the user something had gone wrong and nothing about
-    // where; the console line naming the sections was the only signal.
     it('names the sections a partial restore could not write', async () => {
       await restoreWith({
         transactions: 8,
@@ -735,8 +688,6 @@ describe('DataManagementComponent', () => {
       expect(mockDialog.open).toHaveBeenCalled();
     });
 
-    // The old message claimed everything was gone regardless of what the
-    // service managed to remove.
     it('reports the number of transactions actually deleted', fakeAsync(() => {
       mockTransactionService.wipeTransactions.and.resolveTo({ deleted: 488, copiesPurged: 0 });
       mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
@@ -750,9 +701,6 @@ describe('DataManagementComponent', () => {
       expect(notifications.success).toHaveBeenCalled();
     }));
 
-    // The rows are gone while a household may still show copies of them:
-    // "failed" would contradict the empty list, and a retry would then report
-    // 0 deleted with nothing said about the households.
     it('says the rows are deleted and that households still show them when the copies were not purged', fakeAsync(() => {
       mockTransactionService.wipeTransactions.and.rejectWith(
         new CopiesNotPurgedError(40, { cause: new Error('unavailable') }));
@@ -769,8 +717,6 @@ describe('DataManagementComponent', () => {
       expect(notifications.success).not.toHaveBeenCalled();
     }));
 
-    // A retry after a failed purge finds no rows: a count of 0 would have
-    // "them" name nothing.
     it('says households still show deleted transactions when a run with no rows left fails to purge', fakeAsync(() => {
       mockTransactionService.wipeTransactions.and.rejectWith(
         new CopiesNotPurgedError(0, { cause: new Error('unavailable') }));
@@ -841,8 +787,6 @@ describe('DataManagementComponent', () => {
     }));
 
     it('writes the one-shot read, not the window the signal holds', fakeAsync(() => {
-      // The signal holds one browsed row; the account holds three. The blob
-      // must carry what the collection read returned, never the signal.
       const full = [{ id: 't1' }, { id: 't2' }, { id: 't3' }] as Transaction[];
       mockTransactionService.transactions.set([full[0]]);
       mockTransactionService.exportAll.and.resolveTo(full);
@@ -856,8 +800,6 @@ describe('DataManagementComponent', () => {
     }));
 
     it('resolves false and notifies when the transactions read fails', fakeAsync(() => {
-      // Offline, the server-only read rejects rather than serving the cache;
-      // a backup that cannot see the whole account must not report success.
       mockTransactionService.exportAll.and.rejectWith(new Error('unavailable'));
 
       let result: boolean | undefined;
@@ -885,7 +827,7 @@ describe('DataManagementComponent', () => {
 
     it('runs the cascade only after the backup offer, warning, and typed confirmation', fakeAsync(() => {
       const redirect = redirectSpy();
-      stubDialogs(false, true, true); // skip backup, accept warning, typed DELETE
+      stubDialogs(false, true, true);
 
       component.deleteAccount();
       tick();
@@ -924,8 +866,6 @@ describe('DataManagementComponent', () => {
     }));
 
     it('stops when the chosen backup export fails to read the account', fakeAsync(() => {
-      // The boolean the export resolves is the only gate on the cascade: a
-      // failed read must hold it, not fall through to the confirmations.
       const redirect = redirectSpy();
       mockTransactionService.exportAll.and.rejectWith(new Error('unavailable'));
       stubDialogs(true);
@@ -977,14 +917,6 @@ describe('DataManagementComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the page's five
- * sections, the two mutually exclusive import previews (a full backup's
- * section counts vs a CSV's first five rows), the receipt-usage line's three
- * states, and every danger-zone control are unproven by them. The
- * `routerLink` buttons are the only way into the import wizard from here and
- * nothing has ever checked they resolve.
- */
 describe('DataManagementComponent, through its own template', () => {
   let fixture: ComponentFixture<DataManagementComponent>;
   let component: DataManagementComponent;
@@ -1094,8 +1026,6 @@ describe('DataManagementComponent, through its own template', () => {
       .every(b => b.disabled)).toBeTrue();
   });
 
-  // The Data page's h1 heads the five sections with no heading between, so
-  // each section's title is an h2.
   it("heads each of its five sections one level under the page's own heading", () => {
     fixture.detectChanges();
 
@@ -1148,10 +1078,6 @@ describe('DataManagementComponent, through its own template', () => {
     expect(el().querySelector('.dropzone-text')).toBeNull();
   });
 
-  // The upload area answers a press on keydown, and Space went on to scroll
-  // the page under it. Its hidden input sat inside its own click target, so
-  // the input's own click, which is the picker, bubbled back out through the
-  // area and asked again.
   describe('the backup upload area, pressed or clicked', () => {
     let area: HTMLElement;
     let picker: jasmine.Spy;
@@ -1159,7 +1085,6 @@ describe('DataManagementComponent, through its own template', () => {
     beforeEach(() => {
       fixture.detectChanges();
       area = el().querySelector('.import-dropzone') as HTMLElement;
-      // Let through, so the click the input dispatches is real and bubbles.
       picker = spyOn(el().querySelector('input[type="file"]') as HTMLInputElement, 'click').and.callThrough();
     });
 
@@ -1234,11 +1159,8 @@ describe('DataManagementComponent, through its own template', () => {
   it('counts the rows that will land on the catch-all category', () => {
     fixture.detectChanges();
     component.importedTransactions.set([
-      // Its own Category cell resolved — not part of the count.
       { date: new Date(), description: 'Lunch', amount: 12, type: 'expense', category: 'Restaurants', categoryId: 'food_restaurants' },
-      // A cell the catalog could not match.
       { date: new Date(), description: 'Widget', amount: 8, type: 'expense', category: 'Nonexistent' },
-      // No cell at all, in a file that carries the column.
       { date: new Date(), description: 'Gadget', amount: 5, type: 'expense', category: '' },
     ] as never);
     component.showImportPreview.set(true);
@@ -1292,15 +1214,10 @@ describe('DataManagementComponent, through its own template', () => {
     expect(deleteAccount.disabled).toBeTrue();
     const bar = el().querySelector('.danger-zone mat-progress-bar');
     expect(bar).not.toBeNull();
-    // Too generic a state to earn its own catalog entry.
     expect(bar?.getAttribute('aria-label')).toBe('common.loading');
   });
 
   it('reaches the receipt image manager from its own button', () => {
-    // The handler is `async` and opens the dialog behind a lazy `import()`,
-    // so what a template describe can honestly pin is that the control
-    // exists and its `(click)` is bound — the dialog's own arguments belong
-    // to the component, not to this markup.
     const open = spyOn(component, 'openReceiptImageManager').and.resolveTo();
     fixture.detectChanges();
 
@@ -1309,24 +1226,6 @@ describe('DataManagementComponent, through its own template', () => {
     expect(open).toHaveBeenCalled();
   });
 
-  /**
-   * A CSV preview's dates are a column: a box of one width on every row, so
-   * the descriptions beside them start at one edge. `localeDate`'s medium
-   * style is May 10, 2026 in en and 2026年10月17日 in ja (tc renders the same
-   * string), so the box holds the widest of those on one line.
-   *
-   * Karma serves none of the app's fonts, so the host is pinned to Verdana,
-   * whose metrics the Linux runner's DejaVu Sans matches to within a few
-   * pixels, and its digits to a hundredth of one. Neither draws a CJK glyph:
-   * those fall back to whatever face the machine has, 1 em each where there is
-   * one, and to DejaVu's missing-glyph box, 0.6 em, where there is none.
-   * Verdana's digits are wider than PT Sans's, so in this face a Japanese date
-   * runs a few pixels past a box that holds it in the app's own. What holds in
-   * both, Verdana on the Mac and DejaVu Sans on the runner, with or without a
-   * CJK face, is that it ends before the description begins, and that is what
-   * the Japanese case asserts; the English one, in Latin glyphs only, asserts
-   * the box holds it, at the default font scale and at Extra large.
-   */
   describe('a CSV preview date, in each language', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     /** What `localeDate`'s medium style renders, by language and ISO day. */
@@ -1372,7 +1271,12 @@ describe('DataManagementComponent, through its own template', () => {
       }));
     }
 
-    /** Where the laid-out text ends, which a box that does not wrap can overrun. */
+    /**
+     * Where the laid-out text ends, which a box that does not wrap can overrun.
+     * Verdana's digits are wider than the app's PT Sans and a CJK glyph falls
+     * back to whatever face the machine has, so the Japanese case holds only
+     * that its date ends before the description.
+     */
     function textEnd(element: Element): number {
       const range = document.createRange();
       range.selectNodeContents(element);
@@ -1414,23 +1318,18 @@ describe('DataManagementComponent, through its own template', () => {
       expectEnglishDatesHeld('at the default font scale');
     });
 
-    // Pin: the box is in em, so it grows with the text at Extra large, where
-    // May 10, 2026 is about 126 px in this face and a 105 px box would not hold it.
     it('keeps an English date inside its box at the Extra large font scale (pin)', () => {
       document.documentElement.style.setProperty('--app-font-scale', '1.3');
       expectEnglishDatesHeld('at Extra large');
     });
 
-    /**
-     * A 320 px phone leaves the preview 256 px, and each row 224 px with 200
-     * of content: the stylesheet's arithmetic. At Extra large the date box is
-     * 136.5 px and the double's -USD 12345.67 about 142 px in this face, and
-     * at the default scale 105 and 109, so at no scale do the date, the
-     * description's floor and the amount share a line; the row wraps, the
-     * description keeps its floor on whichever line it lands, and the amount
-     * still ends the row.
-     */
     describe('the row at a 320 px phone', () => {
+      /**
+       * The description's floor in the stylesheet. A 320 px phone leaves the
+       * preview 256 px and each row 224 px with 200 of content, too little at
+       * any font scale for the date, this floor and -USD 12345.67 on one line,
+       * so the case holds a row that wraps.
+       */
       const DESCRIPTION_FLOOR_PX = 56;
 
       it('keeps every part inside the row at every font scale, the description at its floor or wider', () => {
@@ -1464,19 +1363,6 @@ describe('DataManagementComponent, through its own template', () => {
     });
   });
 
-  /**
-   * The Smart Import card's two actions share a flex row, 261 px wide at a
-   * 375 px phone: the browser run measured it there, and it is what the
-   * 303 px section leaves inside its 20 px padding and 1 px border. Both
-   * English labels took two lines in it, each button shrinking to make room
-   * for the other. The row wraps instead, so a label that fits the row on
-   * one line gets one, on a line of its own if need be.
-   *
-   * The stub renders a key as one long word, so the labels are the English
-   * catalog's, and the face is pinned as docs/testing.md *Karma serves no
-   * fonts* says: on the host, and on the three tokens Material's fields and
-   * buttons take their faces from.
-   */
   describe('the Smart Import actions at phone width', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     const ROW_WIDTH_PX = 261;
@@ -1520,7 +1406,6 @@ describe('DataManagementComponent, through its own template', () => {
       actionLines(ROW_WIDTH_PX + 2 * SECTION_INSET_PX, 'at 375 px');
     });
 
-    // Pin: a row wide enough for both keeps them side by side.
     it('keeps both actions side by side where the row holds them, in English (pin)', () => {
       const lines = actionLines(600, 'in a 600 px section');
       expect(new Set(lines).size).withContext('lines the two actions stand on').toBe(1);
@@ -1529,19 +1414,6 @@ describe('DataManagementComponent, through its own template', () => {
 
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
-
-    /** What `<property>: <value>` computes to under the theme on <html> now. */
-    function computedAs(value: string, property = 'color'): string {
-      const probe = document.createElement('span');
-      probe.style.setProperty(property, value);
-      document.body.appendChild(probe);
-      try {
-        settleAnimations(document);
-        return getComputedStyle(probe).getPropertyValue(property);
-      } finally {
-        probe.remove();
-      }
-    }
 
     /** Runs `fn` with `value` laid inline on `node` as `property`, then takes it off again. */
     function withInline(node: HTMLElement, property: string, value: string, fn: () => void): void {
@@ -1554,7 +1426,6 @@ describe('DataManagementComponent, through its own template', () => {
       }
     }
 
-    // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11); text owes 4.5.
     it('paints the danger zone as an error tint on the card, its items on the card, and its copy at AA, in both themes', () => {
       fixture.detectChanges();
       const zone = el().querySelector('.danger-zone') as HTMLElement;
@@ -1587,16 +1458,16 @@ describe('DataManagementComponent, through its own template', () => {
       }
     });
 
-    /**
-     * The painted helpers do not see a gradient, so each end of it is laid
-     * under the section in turn as a flat fill, and the copy is measured on
-     * both.
-     */
     it('tints Smart Import from accent to AI over the page, with its AI glyphs in --color-ai and its copy at AA at both ends, in both themes', () => {
       fixture.detectChanges();
       const section = el().querySelector('.smart-import-section') as HTMLElement;
       const features = Array.from(section.querySelectorAll('.feature-item')) as HTMLElement[];
       expect(features.length).withContext('the four features').toBe(4);
+      /**
+       * The tint's two ends. The painted helpers do not see a gradient, so each
+       * end is laid under the section in turn as a flat fill and the copy is
+       * measured on both.
+       */
       const ends = {
         start: 'color-mix(in srgb, var(--color-accent) 10%, var(--surface-background))',
         end: 'color-mix(in srgb, var(--color-ai) 10%, var(--surface-background))',
@@ -1689,8 +1560,6 @@ describe('DataManagementComponent, through its own template', () => {
           expectPainted(zone.querySelector('.dropzone-hint'), '--text-muted', `${theme} hint`);
 
           withInline(zone, 'background', fill, () => {
-            // The hovered glyph's colour is the CSSOM rule read above; laid
-            // inline, only its contrast on the hovered fill is left to measure.
             withInline(glyph, 'color', hoveredGlyph, () => {
               expect(ratio(paintedColor(glyph), paintedBackground(glyph)))
                 .withContext(`${theme} hovered glyph on the hovered fill`)
@@ -1798,19 +1667,6 @@ class ButtonLabelProbeComponent {
 })
 class PanelButtonProbeComponent {}
 
-/**
- * A Material button keeps a fixed 40 px height whatever its label does, so a
- * label that wraps in a narrow row paints above and below the pill: the
- * browser run found 履歴を見る on three lines in a 99 px button on this page
- * at 375 px. styles.scss lets every text-label button grow with its label
- * instead. Karma bundles styles.scss (angular.json's test `styles`), so the
- * rule is in force here as it is in the app.
- *
- * Karma serves none of the app's fonts, so the face is pinned as
- * docs/testing.md *Karma serves no fonts* says: on the host, and on the three
- * tokens Material's fields and buttons take their faces from (an expansion
- * panel's content reads the body one).
- */
 describe('a Material button whose label wraps', () => {
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   let fixture: ComponentFixture<ButtonLabelProbeComponent>;
@@ -1859,13 +1715,6 @@ describe('a Material button whose label wraps', () => {
       expect(drawn.bottom).withContext(`${name}: ink bottom against the button's bottom edge, px`).toBeLessThanOrEqual(box.bottom);
       expect(drawn.left).withContext(`${name}: ink start against the button's start edge, px`).toBeGreaterThanOrEqual(box.left);
       expect(drawn.right).withContext(`${name}: ink end against the button's end edge, px`).toBeLessThanOrEqual(box.right);
-      // The ink sits the line's half-leading inside the content box (2 px in
-      // Verdana, 2.5 in DejaVu Sans, about 1.5 in the app's PT Sans), and the
-      // rule's 4 px of block padding, with the outline where there is one,
-      // adds to it: 6 px in Verdana, 7 outlined. So 4 is a floor that fails
-      // once the padding falls below about 2 px, not a pin on the 4 px
-      // itself. Material's (0,2,0) rule for a text button with an icon keeps
-      // that one at no block padding, and it draws no edge.
       if (name !== 'text with an icon') {
         expect(drawn.top - box.top).withContext(`${name}: room above the ink, px`).toBeGreaterThanOrEqual(4);
         expect(box.bottom - drawn.bottom).withContext(`${name}: room below the ink, px`).toBeGreaterThanOrEqual(4);
@@ -1873,8 +1722,6 @@ describe('a Material button whose label wraps', () => {
     }
   });
 
-  // Pin: the room the rule keeps around a wrapped label must not make a label
-  // that fits taller, at the largest font scale either.
   for (const scale of ['1', '1.3'] as const) {
     it(`keeps a one-line label's button at exactly 40 px in every appearance at scale ${scale} (pin)`, () => {
       document.documentElement.style.setProperty('--app-font-scale', scale);
@@ -1890,15 +1737,6 @@ describe('a Material button whose label wraps', () => {
     });
   }
 
-  /**
-   * An expansion panel's content carries a line height of 1.5rem, which an
-   * inherited line-height takes into a button's label as 24 px times the font
-   * scale, whatever the label's own size: an outlined button's one line would
-   * come to 31.2 + 8 + 2 = 41.2 px at Extra large, and the duplicate warning's
-   * 34 px buttons to 37.6 px at 1.15. The rule gives the label a unitless 1.5
-   * of its own, so one line is 1.5 times the label's size wherever the button
-   * sits: 37.3 px for Material's 0.875rem at 1.3, and 33.4 px for 0.75rem.
-   */
   describe('in an expansion panel', () => {
     let panel: ComponentFixture<PanelButtonProbeComponent>;
 
@@ -1928,8 +1766,6 @@ describe('a Material button whose label wraps', () => {
     }
   });
 
-  // Pin: icon buttons and FABs size themselves around a glyph, and the rule
-  // is for labels only.
   it('leaves icon buttons and FABs as Material sizes them (pin)', () => {
     fixture.detectChanges();
 

@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Budget, Category } from '../../../models';
 import { getBudgetAlertSeverity } from '../../../core/utils/budget-alert.utils';
@@ -12,6 +11,11 @@ import { CategoryHelperService } from '../../../core/services/category-helper.se
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
 
+/**
+ * Shows each active budget's spend against its amount on the dashboard. A budget's name is held to
+ * the row less the glyph and the space after it, because the wrapping row would otherwise move a
+ * longer name below the glyph and leave the glyph and the percentage on a line with no name.
+ */
 @Component({
   selector: 'app-budget-progress',
   standalone: true,
@@ -19,7 +23,6 @@ import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
     RouterLink,
     MatCardModule,
     MatIconModule,
-    MatButtonModule,
     MatProgressBarModule,
     TranslatePipe,
     CategoryGlyphPipe
@@ -29,18 +32,20 @@ import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
   styleUrl: './budget-progress.component.scss',
 })
 export class BudgetProgressComponent {
-  // Modern Angular 21: signal-based inputs
+  /** Modern Angular 21: signal-based inputs */
   budgets = input<Budget[]>([]);
   categories = input<Map<string, Category>>(new Map());
 
   private currencyService = inject(CurrencyService);
   private categoryHelperService = inject(CategoryHelperService);
 
-  // The card reads the same persisted, budget-period-anchored `spent` figure
-  // that budget alerts are computed from (BudgetService.recalculateBudgetSpent,
-  // already in the budget's currency) — previously it recomputed spend from
-  // the dashboard's selected calendar period, so the alert snackbar could say
-  // "117% used" while this card showed 30% for the same budget.
+  /**
+   * The card reads the same persisted, budget-period-anchored `spent` figure
+   * that budget alerts are computed from (BudgetService.recalculateBudgetSpent,
+   * already in the budget's currency) — previously it recomputed spend from
+   * the dashboard's selected calendar period, so the alert snackbar could say
+   * "117% used" while this card showed 30% for the same budget.
+   */
   getBudgetSpent(budget: Budget): number {
     return budget.spent;
   }
@@ -61,8 +66,10 @@ export class BudgetProgressComponent {
     return this.currencyService.formatCurrency(amount, currency);
   }
 
-  // True utilization — uncapped so overspend reads honestly; the progress
-  // bar clamps separately via getBarValue.
+  /**
+   * True utilization — uncapped so overspend reads honestly; the progress
+   * bar clamps separately via getBarValue.
+   */
   getPercentage(budget: Budget): number {
     if (budget.amount === 0) return 0;
     const spent = this.getBudgetSpent(budget);
@@ -73,14 +80,18 @@ export class BudgetProgressComponent {
     return Math.min(this.getPercentage(budget), 100);
   }
 
-  // Bar and percentage text derive from one severity so the row can never
-  // send mixed signals for a single state.
+  /**
+   * Bar and percentage text derive from one severity so the row can never
+   * send mixed signals for a single state.
+   */
   private getSeverity(budget: Budget) {
     return getBudgetAlertSeverity(this.getPercentage(budget), budget.alertThreshold);
   }
 
-  // The bar's class, which its stylesheet colours; none under the budget's
-  // alert threshold.
+  /**
+   * The bar's class, which its stylesheet colours; none under the budget's
+   * alert threshold.
+   */
   getBarTone(budget: Budget): 'near' | 'over' | null {
     switch (this.getSeverity(budget)) {
       case 'exceeded':
@@ -103,8 +114,10 @@ export class BudgetProgressComponent {
     return `${this.formatAmount(remaining, budget.currency)} left`;
   }
 
-  // Critical shares the warning colour, as the bar does: the theme has no
-  // orange text token, and the alert text names the severity.
+  /**
+   * Critical shares the warning colour, as the bar does: the theme has no
+   * orange text token, and the alert text names the severity.
+   */
   getPercentageClass(budget: Budget): string {
     switch (this.getSeverity(budget)) {
       case 'exceeded':

@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { deletedHousehold, deletedMember } from './household-ledger-cleanup-events';
-// Safe to load: index's top level only sets global options, initializes the
-// Admin app and declares secrets, none of which reaches the network.
-import { onHouseholdDissolved, onHouseholdMemberDeleted } from './index';
+import {
+  onHouseholdDissolved,
+  onHouseholdMemberDeleted,
+  onTransactionDeleted,
+  onTransactionUpdated,
+} from './index';
 
 /**
  * The cleanup triggers as they deploy: the endpoint each export carries is
@@ -32,6 +35,36 @@ test('onHouseholdDissolved fires on the delete of a household document and is re
   assert.equal(trigger.retry, true);
 });
 
+/**
+ * The event the receipt update trigger fires on. Both receipt triggers on a
+ * transaction run where Firestore is, in asia-east1 under the global options,
+ * unlike the storage triggers, which must run in the bucket's region, and
+ * neither binds a secret.
+ */
+const DOCUMENT_UPDATED = 'google.cloud.firestore.document.v1.updated';
+
+test('onTransactionUpdated fires on the update of a transaction document, beside Firestore, and is retried', () => {
+  const endpoint = onTransactionUpdated.__endpoint;
+  const trigger = endpoint.eventTrigger;
+  assert.ok(trigger);
+  assert.equal(trigger.eventType, DOCUMENT_UPDATED);
+  assert.deepEqual(trigger.eventFilterPathPatterns, { document: 'users/{uid}/transactions/{txId}' });
+  assert.equal(trigger.retry, true);
+  assert.deepEqual(endpoint.region, ['asia-east1']);
+  assert.equal(endpoint.secretEnvironmentVariables, undefined);
+});
+
+test('onTransactionDeleted fires on the delete of a transaction document, beside Firestore, and is retried', () => {
+  const endpoint = onTransactionDeleted.__endpoint;
+  const trigger = endpoint.eventTrigger;
+  assert.ok(trigger);
+  assert.equal(trigger.eventType, DOCUMENT_DELETED);
+  assert.deepEqual(trigger.eventFilterPathPatterns, { document: 'users/{uid}/transactions/{txId}' });
+  assert.equal(trigger.retry, true);
+  assert.deepEqual(endpoint.region, ['asia-east1']);
+  assert.equal(endpoint.secretEnvironmentVariables, undefined);
+});
+
 /** The event each trigger's handler receives, as the SDK types it from the document path. */
 type MemberTriggerEvent = Parameters<typeof onHouseholdMemberDeleted.run>[0];
 type HouseholdTriggerEvent = Parameters<typeof onHouseholdDissolved.run>[0];
@@ -42,9 +75,6 @@ type Accepts<M extends (event: never) => unknown, E> = [E] extends [Parameters<M
   : false;
 
 test("each trigger's event fits its own mapper and not the other's", () => {
-  // tsc is the check: the member trigger handing its event to deletedHousehold
-  // would read a member document as a household's and skip every delete as
-  // 'no-generation', so that call has to fail to compile rather than run.
   const memberToMember: Accepts<typeof deletedMember, MemberTriggerEvent> = true;
   const householdToHousehold: Accepts<typeof deletedHousehold, HouseholdTriggerEvent> = true;
   const memberToHousehold: Accepts<typeof deletedHousehold, MemberTriggerEvent> = false;

@@ -443,7 +443,7 @@ and
 [0196](0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)
 record them.
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 Emulators only, as Alex, on run 1's data loaded back into them, served from
 this branch's checkout at
@@ -611,40 +611,79 @@ stylesheet read, which in Chrome 156 drops every plain rule.
   move, a photo can be drawn over the still CSV until the drop. The CSV itself
   never moves. A sort that measured the rows between items would close it;
   CDK keeps its sort private.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  the photos are listed together above every other file, so the offsets CDK
+  slides them by stay exact, and no photo or slot meets the CSV's row.*
 - **The lifted row's badge is unread.** CDK shows the lifted row as a
   `popover` in the top layer, and the browser's own rule for a popover gives
   it `overflow: auto`, which may clip the photo's number, drawn 6px outside
   the row. This was seen in reading CDK, not measured; a run that reads the
   badge on a lifted row would settle it.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  it was never clipped, since CDK's own reset sets the preview's overflow back
+  to visible; the row now sets it itself, and the browser run read the badge
+  whole.*
 - **No drag was read on a device.** The run's drags were page events and the
   pane's own pointer events. A drag on an iPhone simulator would read CDK's
   touch path.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  a finger's drag reordered photos in Mobile Safari on the iPhone simulator,
+  and `dragByTouch` drives CDK's touch path in Karma.*
 - **iOS 15's one line leaves the name 37px at 375px** (*On iOS 15 the handle
   stays 40px*). An `@supports not (container-type: inline-size)` rule that
   gave that WebView the 26px handle would widen it to 51px, with a target
   under the floor.
+  *Its premise is corrected by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  the iOS targets deploy to 15.6, but the shipped bundle needs 16.4 and the
+  build targets Safari 17, so no iOS 15 WebView is known to run the app. #559
+  decides the floor.*
 - **A zone that holds files still changes its fill under the pointer.**
   `.dropzone:hover` repaints it to `--surface-hover` though a click on it
   opens nothing; only its cursor changed. Scoping the hover fill to the empty
   zone, with the multi-image hint's own hovered mix beside it, would close
   it.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  only the empty zone repaints under the pointer, and the hint's hovered mix
+  is gone.*
 - **The lift was read from its rule.** Under the pane's own drag the run read
   the order the drop left; the lift and the cursors it read from the rule and
   the computed style. A run that watched a row pass under a held photo would
   see the exclusion; the dropzone spec reads it through the CSSOM.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  the browser run held the pointer on a row while another photo was dragged by
+  page events, and read no lift mid-hold.*
 
 ### The chips
 
 - **Axe still leaves the chips unscored.** The painted case is their only
   contrast reading. A sweep that hid the focus indicator span for the
   contrast rule alone would score them, on a chip without its span.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  one case per scheme hides the focus indicator spans for itself alone and has
+  axe score both labels.*
 - **A focused chip is not pinned.** Its state layer, the label's colour at
   0.12 over the fill, brings the picked label from 7.22:1 to about 6.0:1 in
   light and 5.4:1 in dark, still AA, worked by hand. A case that read the
   focused chip with the layer laid over its fill would close it.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  each chip, picked and not, is read focused with its 0.12 state layer laid
+  over the fill, in the four palettes.*
 - **The chips keep Material's own focus look.**
   [0196](0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)
   draws the focus indicator inside every kind of button and leaves chips out.
+  *Closed by
+  [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
+  a chip shows Material's focus indicator, 2px in its own text colour, read at
+  3:1 or better in the four palettes; Material draws it just outside the
+  chip.*
 
 ### The rest of 0187's upload area
 
@@ -653,3 +692,6 @@ stylesheet read, which in Chrome 156 drops every plain rule.
   no gate reads a hidden file input inside the element whose click asks it.
   Its gap on the focus helpers is
   [0194](0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)'s.
+  *Closed by
+  [0200](0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md):
+  all three, as 0187's bullets now say.*

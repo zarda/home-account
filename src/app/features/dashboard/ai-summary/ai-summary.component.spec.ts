@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { Component, SecurityContext, signal } from '@angular/core';
+import { DomSanitizer, ɵDomSanitizerImpl } from '@angular/platform-browser';
 import { AiSummaryComponent } from './ai-summary.component';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -11,9 +11,9 @@ import { RagContextService } from '../../../core/services/rag-context.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
 import {
-  channels, createCategory, createTimestamp, createTransaction, createUser, createTranslationStub,
-  headingOutline, hoverValue, paintedBackground, paintedColor, ratio, tokenValue, withTheme,
-  provideNoMotion,
+  channels, consoleLines, createCategory, createTimestamp, createTransaction, createUser,
+  createTranslationStub, expectEveryHeldLineRead, expectToken, headingOutline, hoverValue, paintedBackground,
+  paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion,
 } from '../../../core/services/testing';
 
 describe('AiSummaryComponent', () => {
@@ -89,8 +89,6 @@ describe('AiSummaryComponent', () => {
       .compileComponents();
   });
 
-  // beforeEach clears; without this the last test's keys survive into whatever
-  // spec file Karma runs next.
   afterEach(() => sessionStorage.clear());
 
   it('should create', () => {
@@ -113,7 +111,7 @@ describe('AiSummaryComponent', () => {
       const html = build().componentInstance.formatMarkdown(
         '## Heading\n**bold** and *italic*\n- one\n- two\nplain',
       ) as string;
-      expect(html).toContain('<h2 class="markdown-h2">Heading</h2>');
+      expect(html).toContain('<h3 class="markdown-h2">Heading</h3>');
       expect(html).toContain('<strong>bold</strong>');
       expect(html).toContain('<em>italic</em>');
       expect(html).toContain('<ul class="markdown-list">');
@@ -135,9 +133,6 @@ describe('AiSummaryComponent', () => {
       expect(c.formatPeriod('Jan 2024')).toBe('Jan 2024');
     });
 
-    // #429 P1: this used to convert every past transaction at whatever rate
-    // was loaded when the summary generated, so the period total it fed the
-    // provider could disagree with every other figure over the same period.
     it('calculatePeriodTotal reads the base-currency snapshot rather than a live conversion', () => {
       const fixture = build();
       fixture.componentRef.setInput('baseCurrency', 'USD');
@@ -149,8 +144,6 @@ describe('AiSummaryComponent', () => {
         createTransaction({ type: 'expense', amount: 40, amountInBaseCurrency: 90, categoryId: 'a' }),
         createTransaction({ type: 'expense', amount: 10, amountInBaseCurrency: 10, categoryId: 'a' }),
       ]);
-      // The mock's `convert` is a 1:1 passthrough of `amount`; these totals
-      // can only come from amountInBase reading the stamped snapshot.
       expect(total.income).toBe(200);
       expect(total.expense).toBe(100);
       expect(total.balance).toBe(100);
@@ -168,14 +161,9 @@ describe('AiSummaryComponent', () => {
   });
 
   describe('cacheKey', () => {
-    // #429 P2: the key used to fold in only `txIds.slice(0, 100)` — about five
-    // ids — so a period whose first five transactions matched but whose later
-    // ones differed was served a stale cached summary.
     it('keys two sets differently when they share only their first five ids', () => {
       const fixture = build();
       const it = internals(fixture.componentInstance);
-      // Long enough that five of them alone exceed the old 100-char slice,
-      // so the sixth (differing) transaction was never even reached.
       const shared = Array.from(
         { length: 5 }, (_, i) => createTransaction({ id: `shared-transaction-id-${i}` }));
 
@@ -185,7 +173,9 @@ describe('AiSummaryComponent', () => {
       fixture.componentRef.setInput('transactions', [...shared, createTransaction({ id: 'tail-b' })]);
       const keyB = it.cacheKey();
 
-      expect(keyA).not.toBe(keyB);
+      expect(keyA)
+        .withContext('five shared ids longer than 100 characters together, so a key cut at 100 characters never reaches the sixth')
+        .not.toBe(keyB);
     });
 
     it('changes the key when a transaction is edited, even though its id set is unchanged', () => {
@@ -237,15 +227,11 @@ describe('AiSummaryComponent', () => {
       expect(component.summary()).toBe('Summary text');
       expect(component.advice()).toBe('Advice text');
       expect(component.isLoading()).toBeFalse();
-      // Second run should hit the session cache instead of regenerating.
       cloudLLM.generateSpendingSummary.calls.reset();
       await generate(component);
       expect(cloudLLM.generateSpendingSummary).not.toHaveBeenCalled();
     });
 
-    // A contract pin: no provider reads byCategory on the advice path today,
-    // so this holds the shape a later reader would find — expenses only,
-    // largest first, an exact tie ranked by category id.
     it('hands the advice its category totals ranked, ties by category id', async () => {
       const component = build().componentInstance;
       const internal = internals(component);
@@ -310,8 +296,6 @@ describe('AiSummaryComponent', () => {
       await generate(component);
       expect(cloudLLM.generateSpendingSummary).toHaveBeenCalledTimes(1);
 
-      // A contribution moves the goal fingerprint, so the cached summary
-      // must not survive it.
       fixture.componentRef.setInput('goals', [
         { id: 'g1', contributedAmount: 500, targetAmount: 2000 } as Goal
       ]);
@@ -342,8 +326,6 @@ describe('AiSummaryComponent', () => {
     });
 
     it('does not generate while categories are still loading', async () => {
-      // Prompt category names resolve through the categories signal; running
-      // before it loads would label everything "Other" and cache that for 1h.
       categories.set([]);
       await generate(build().componentInstance);
       expect(cloudLLM.generateSpendingSummary).not.toHaveBeenCalled();
@@ -380,8 +362,6 @@ describe('AiSummaryComponent', () => {
     });
   });
 
-  // #259: two provider round trips separate a request from its result, and the
-  // period selector can move inside that gap.
   describe('superseding an in-flight generation', () => {
     const txns = [createTransaction(), createTransaction(), createTransaction()];
 
@@ -417,7 +397,6 @@ describe('AiSummaryComponent', () => {
       const keyA = it.cacheKey();
       const runA = it.loadInsights(txns, 'lastMonth', keyA);
 
-      // The selector moves, and the new period's rows land.
       cloudLLM.generateSpendingSummary.and.resolveTo('August summary');
       fixture.componentRef.setInput('period', 'thisMonth');
       await it.loadInsights(txns, 'thisMonth', it.cacheKey());
@@ -445,7 +424,6 @@ describe('AiSummaryComponent', () => {
 
       releaseA('July summary');
       await runA;
-      // A finished to completion, but B is still waiting on its providers.
       expect(component.isLoading()).toBeTrue();
 
       releaseB('August summary');
@@ -473,8 +451,6 @@ describe('AiSummaryComponent', () => {
       await it.loadInsights(txns, 'thisMonth', keyB);
       expect(component.summary()).toBe('Cached August');
 
-      // The cache hit bumped the generation, so A's late answer is stale even
-      // though it never raced another live request.
       releaseA('July summary');
       await runA;
       expect(component.summary()).toBe('Cached August');
@@ -505,8 +481,10 @@ describe('AiSummaryComponent', () => {
   });
 });
 
-// The card as the dashboard renders it: what carries `card-actions` is the
-// card's own menu.
+/**
+ * The card as the dashboard renders it: what carries `card-actions` is the
+ * card's own menu.
+ */
 @Component({
   standalone: true,
   imports: [AiSummaryComponent],
@@ -518,13 +496,6 @@ describe('AiSummaryComponent', () => {
 })
 class AiSummaryWithActionHostComponent {}
 
-/**
- * Every case above compiles the card with `{ imports: [], template: '' }`, so
- * the four-arm body chain — loading, not-enough-data, error, content — has
- * never chosen an arm on screen, and the whole card's `isAvailable()` gate
- * has never hidden anything. `formatMarkdown` reaches a user only through
- * `[innerHTML]`, which nothing until here has rendered.
- */
 describe('AiSummaryComponent, through its own template', () => {
   let fixture: ComponentFixture<AiSummaryComponent>;
   let component: AiSummaryComponent;
@@ -596,13 +567,12 @@ describe('AiSummaryComponent, through its own template', () => {
     expect(refresh.getAttribute('title')).toBe('ai.refresh');
   });
 
-  // The dashboard's h1 heads the page, so the card's title is an h2, as every
-  // other card's is, and the empty state under it an h3. Headings inside the
-  // summary's own text arrive with the provider's answer, and are not held here.
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(el());
     render(rows(2));
-    expect(outline()).toEqual(['h2 ai.insights', 'h3 ai.noInsights']);
+    expect(outline())
+      .withContext("the dashboard's h1 heads the page, so the card's title is an h2, as every other card's is, and its empty state an h3")
+      .toEqual(['h2 ai.insights', 'h3 ai.noInsights']);
 
     render();
     component.isLoading.set(false);
@@ -611,6 +581,83 @@ describe('AiSummaryComponent, through its own template', () => {
     component.advice.set('Try a weekly cap.');
     fixture.detectChanges();
     expect(outline()).toEqual(['h2 ai.insights']);
+  });
+
+  it("sets its title in the look of every other card's title", () => {
+    render();
+    const title = el().querySelector('.title') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        const style = getComputedStyle(title);
+        expect({
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight: style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          textTransform: style.textTransform,
+          margin: style.margin,
+          color: style.color,
+        })
+          .withContext(`${theme}: Recent Transactions' title, --text-lg at 600 on a line one and a half times`
+            + ' its size in the primary text, set as written, since capitals mark nothing in ja or tc')
+          .toEqual({
+            fontSize: size,
+            fontWeight: '600',
+            lineHeight: `${parseFloat(size) * 1.5}px`,
+            letterSpacing: 'normal',
+            textTransform: 'none',
+            margin: '0px',
+            color: tokenValue('--text-primary'),
+          });
+      });
+    }
+  });
+
+  it('holds the summary\'s own headings under the card\'s title', () => {
+    render();
+    component.isLoading.set(false);
+    component.hasError.set(false);
+    component.summary.set([
+      '## Spending Pattern',
+      'Groceries are **up** 18%.',
+      '### Dining out',
+      'Up a fifth on last month.',
+      '## Actionable Insights',
+      '- Cap dining out',
+    ].join('\n'));
+    component.advice.set('');
+    fixture.detectChanges();
+
+    expect(headingOutline(el())).toEqual([
+      'h2 ai.insights', 'h3 Spending Pattern', 'h4 Dining out', 'h3 Actionable Insights',
+    ]);
+  });
+
+  it('holds the raw headings of text the sanitiser takes under the card\'s title', () => {
+    const warn = quietConsole('warn', ['[AI Summary] Potential XSS', 'WARNING: sanitizing HTML']);
+    const real = TestBed.inject(ɵDomSanitizerImpl);
+    const sanitize = TestBed.inject(DomSanitizer).sanitize as jasmine.Spy;
+    sanitize.and.callFake((context: SecurityContext, value: string) => real.sanitize(context, value));
+    const summary = '<h1>Report</h1>\n<script>track()</script>\n<h2>Next month</h2>\nGroceries are up.';
+    render();
+    component.isLoading.set(false);
+    component.hasError.set(false);
+    component.summary.set(summary);
+    component.advice.set('');
+    fixture.detectChanges();
+
+    expect(sanitize).toHaveBeenCalledWith(SecurityContext.HTML, summary);
+    expect(String(component.formatMarkdown(summary)))
+      .withContext("Angular's sanitiser, behind the component's own sanitize call, drops the script before the card's [innerHTML] binding sees the text")
+      .not.toContain('<script');
+    expect(el().querySelector('.structured-content script')).withContext('the script, on the card').toBeNull();
+    expect(headingOutline(el())).toEqual(['h2 ai.insights', 'h3 Report', 'h4 Next month']);
+    expect(consoleLines(warn, '[AI Summary] Potential XSS').length)
+      .withContext('the text took the sanitiser, not the markdown renderer')
+      .toBeGreaterThan(0);
+    consoleLines(warn, 'WARNING: sanitizing HTML');
+    expectEveryHeldLineRead(warn);
   });
 
   it('says there is nothing to summarise below three rows, and locks refresh', () => {
@@ -652,7 +699,6 @@ describe('AiSummaryComponent, through its own template', () => {
     component.advice.set('Try a weekly cap.');
     fixture.detectChanges();
 
-    // `formatMarkdown` reaches the user only through [innerHTML].
     const body = el().querySelector('.structured-content') as HTMLElement;
     expect(body.querySelector('strong')?.textContent).toBe('up');
     expect(text('.advice-header span')).toBe('ai.financialAdvice');
@@ -818,7 +864,7 @@ describe('AiSummaryComponent, through its own template', () => {
       }
     });
 
-    it('paints the title and the AI icon in the brand text over every stop of the gradient, in both themes', () => {
+    it('paints the title in the primary text and the AI icon in the brand text over every stop of the gradient, in both themes', () => {
       showContent();
       for (const theme of THEMES) {
         withTheme(theme, () => {
@@ -828,7 +874,7 @@ describe('AiSummaryComponent, through its own template', () => {
             expectOnItsBackground(title, 4.5, `${theme} title on ${stop}`);
             expectOnItsBackground(icon, 3, `${theme} AI icon on ${stop}`);
           });
-          expect(getComputedStyle(title).color).withContext(`${theme} title`).toBe(tokenValue('--color-primary-text'));
+          expect(getComputedStyle(title).color).withContext(`${theme} title`).toBe(tokenValue('--text-primary'));
           expect(getComputedStyle(icon).color).withContext(`${theme} AI icon`).toBe(tokenValue('--color-primary-text'));
         });
       }
@@ -848,12 +894,6 @@ describe('AiSummaryComponent, through its own template', () => {
       }
     });
 
-    /**
-     * The summary reaches the card through [innerHTML], so its elements carry
-     * no encapsulation attribute and a plain component rule never matches
-     * them. The fixture has the shape the summary prompt asks for: sections
-     * under `## ` headings, prose with emphasis, and a bullet list.
-     */
     it('styles the summary\'s headings, lists and emphasis in the text tokens, at AA or better over every stop, in both themes', () => {
       render();
       component.isLoading.set(false);
@@ -870,15 +910,13 @@ describe('AiSummaryComponent, through its own template', () => {
       fixture.detectChanges();
 
       const box = find('.structured-content');
-      const headings = Array.from(box.querySelectorAll<HTMLElement>('h2'));
+      const headings = Array.from(box.querySelectorAll<HTMLElement>('h3'));
       const paragraph = find('.structured-content p');
       const emphasis = find('.structured-content strong');
       const list = find('.structured-content ul');
       const items = Array.from(list.querySelectorAll<HTMLElement>('li'));
       expect(headings.length).withContext('headings').toBe(2);
       expect(items.length).withContext('list items').toBe(3);
-      // A heading sits in no paragraph, so the parser leaves none empty
-      // beside it.
       expect(box.querySelectorAll('p').length).withContext('paragraphs').toBe(1);
 
       for (const theme of THEMES) {
@@ -889,15 +927,13 @@ describe('AiSummaryComponent, through its own template', () => {
 
           for (const heading of headings) {
             const style = getComputedStyle(heading);
-            expect(style.color).withContext(`${theme} heading colour`).toBe(primary);
+            expect(style.color)
+              .withContext(`${theme} heading colour, on markup bound through [innerHTML], which carries no encapsulation attribute for a plain component rule to match`)
+              .toBe(primary);
             expect(parseFloat(style.fontSize)).withContext(`${theme} heading size over body ${bodySize}px`)
               .toBeGreaterThan(bodySize);
             expect(Number(style.fontWeight)).withContext(`${theme} heading weight`).toBeGreaterThanOrEqual(600);
           }
-          // The first section opens flush under the card header; later ones
-          // are set off from the section above. Where the heading lands is
-          // what counts, not only its own margin: a margin on any box in
-          // front of it would collapse onto it and move it down.
           expect(getComputedStyle(headings[0]).marginBlockStart).withContext(`${theme} first heading`).toBe('0px');
           const content = find('mat-card-content');
           const contentStyle = getComputedStyle(content);
@@ -936,6 +972,48 @@ describe('AiSummaryComponent, through its own template', () => {
       }
     });
 
+    it('sets each held heading in the look of the level it was written at, in both themes', () => {
+      render();
+      component.isLoading.set(false);
+      component.hasError.set(false);
+      component.summary.set(['Overview first.', '# Report', '## Spending', '### Dining out', 'Closing line.'].join('\n'));
+      component.advice.set('');
+      fixture.detectChanges();
+
+      const box = find('.structured-content');
+      const held = Array.from(box.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'));
+      expect(held.map(heading => `${heading.tagName.toLowerCase()}.${heading.className}`))
+        .toEqual(['h3.markdown-h1', 'h4.markdown-h2', 'h5.markdown-h3']);
+      const twins = held.map((heading, i) => {
+        const twin = document.createElement(`h${i + 1}`);
+        twin.className = heading.className;
+        twin.textContent = heading.textContent;
+        box.append(twin);
+        return twin;
+      });
+      const look = [
+        'font-size', 'font-weight', 'line-height', 'margin-block-start', 'margin-block-end',
+        'padding-block-end', 'border-block-end-width', 'border-block-end-style', 'border-block-end-color',
+        'color', 'letter-spacing', 'text-transform',
+      ];
+
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          held.forEach((heading, i) => {
+            const mine = getComputedStyle(heading);
+            const written = getComputedStyle(twins[i]);
+            for (const property of look) {
+              expect(mine.getPropertyValue(property))
+                .withContext(`${theme} ${heading.className} held as ${heading.tagName.toLowerCase()}, against`
+                  + ` an unheld ${twins[i].tagName.toLowerCase()} of the same class past the box's first child:`
+                  + ` ${property}`)
+                .toBe(written.getPropertyValue(property));
+            }
+          });
+        });
+      }
+    });
+
     it('paints the refresh icon in the muted text at rest and the primary text hovered, over every stop, in both themes', () => {
       showContent();
       const button = find('.refresh-btn');
@@ -943,14 +1021,13 @@ describe('AiSummaryComponent, through its own template', () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
           try {
+            expectToken(icon, '--text-muted', `${theme} refresh at rest`);
             const rest = getComputedStyle(icon).color;
-            expect(rest).withContext(`${theme} refresh at rest`).toBe(tokenValue('--text-muted'));
             overEveryStop(theme, stop => expectOnItsBackground(icon, 3, `${theme} refresh at rest on ${stop}`));
 
             button.style.color = hoverValue(button, '.refresh-btn', 'color');
-            const hovered = getComputedStyle(icon).color;
-            expect(hovered).withContext(`${theme} refresh hovered`).toBe(tokenValue('--text-primary'));
-            expect(hovered).withContext(`${theme} refresh hover differs from rest`).not.toBe(rest);
+            expectToken(icon, '--text-primary', `${theme} refresh hovered`);
+            expect(getComputedStyle(icon).color).withContext(`${theme} refresh hover differs from rest`).not.toBe(rest);
             overEveryStop(theme, stop => expectOnItsBackground(icon, 3, `${theme} refresh hovered on ${stop}`));
           } finally {
             button.style.removeProperty('color');

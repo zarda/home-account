@@ -71,6 +71,9 @@ public class AppleIntelligencePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Structure OCR receipt text into transaction data with the on-device model.
+    ///
+    /// The instructions name no language: listing three only ever gave the model
+    /// a reason to read a fourth as one of them (#145).
     @objc func parseReceiptText(_ call: CAPPluginCall) {
         guard let text = call.getString("text"), !text.isEmpty else {
             call.reject("Missing text parameter")
@@ -85,8 +88,6 @@ public class AppleIntelligencePlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
 
-            // No language is named here. Listing three only ever gave the model
-            // a reason to read a fourth as one of them. (#145)
             var instructions = """
             You extract structured transaction data from receipt text produced by OCR. \
             The text may contain recognition errors. \
@@ -97,9 +98,6 @@ public class AppleIntelligencePlugin: CAPPlugin, CAPBridgedPlugin {
             The location is only what the receipt prints; never infer it from the merchant name.
             """
             if !categories.isEmpty {
-                // One entry per line — display names may contain commas — and
-                // each line is `id: name`. The id is the one language-neutral
-                // token, so that is what the model is told to answer with.
                 instructions += " Pick the category only from this list and answer with its id, the part before the colon:\n\(categories.joined(separator: "\n"))"
             }
 

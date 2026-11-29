@@ -196,6 +196,12 @@ export class ReceiptAttemptService {
   private pwa = inject(PwaService);
   private providerKeys = inject(ProviderKeyService);
 
+  /**
+   * Open one attempt's handle, whose `failed` takes the `AI_QUEUED_OFFLINE`
+   * sentinel as `queued()` would. The receipt doors raise it outside any `try`
+   * that could call `queued()`, so this one chokepoint sends `queued_offline`
+   * for a kept capture and writes it no failure record.
+   */
   begin(door: ReceiptDoor, kind: 'receipt_image' | 'screenshot', files: File[]): ReceiptAttempt {
     let settled = false;
     const once = (settle: () => void): void => {
@@ -225,14 +231,6 @@ export class ReceiptAttemptService {
       queued: () => once(() => {
         send('queued_offline', null, null);
       }),
-      // The receipt doors raise AI_QUEUED_OFFLINE from outside any try block
-      // that could call queued() — the statement door never raises it, since
-      // the drain would read a statement page as a receipt — so the sentinel
-      // arrives here, at the one chokepoint every door's failed() runs
-      // through, and all four are covered by translating it once. A queued
-      // image is a queue outcome, not a failure kind: it takes the same path
-      // queued() takes, not a failure class of its own, and no failure record
-      // is written for a capture that was kept.
       failed: errorOrReason => once(() => {
         if (errorOrReason instanceof Error && errorOrReason.message === AI_QUEUED_OFFLINE) {
           send('queued_offline', null, null);

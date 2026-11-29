@@ -12,6 +12,12 @@ export type StatTone = 'neutral' | 'income' | 'expense' | 'positive' | 'negative
  * detail line) replacing the three divergent per-page implementations.
  * Values arrive pre-formatted — currency/locale formatting stays with the
  * callers, this component owns layout and semantic color only.
+ *
+ * The value is a currency amount and is never clipped: on a card too narrow
+ * for both, the delta column wraps onto a row of its own below the value, at
+ * the card's right edge. Beside an icon tile the body is capped 52px short of
+ * the card, the tile's 40 and the 12 between them, or its minimum would push
+ * the tile onto a row of its own.
  */
 @Component({
   selector: 'app-stat-card',

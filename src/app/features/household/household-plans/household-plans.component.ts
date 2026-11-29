@@ -231,7 +231,8 @@ const thresholdOf = (value: unknown): number | undefined =>
  * target, in its own currency, with each contribution under the member who
  * made it. A figure that took in another currency says it was converted at
  * today's rate, and one whose rows were not all read says it may be
- * incomplete.
+ * incomplete. A contribution's amount and date take a line under its member
+ * when the three cannot share one, so a long name never squeezes the amount.
  *
  * Its own cards rather than the Budgets page's: a household budget counts
  * several categories over a window of its own and folds its spending as it
@@ -289,7 +290,11 @@ export class HouseholdPlansComponent {
    */
   private readonly dialogsOpen = new Map<OpenDialog, Household | null>();
 
-  /** Where focus goes once the plans show what the last action did. */
+  /**
+   * Where focus goes once the plans show what the last action did. A card
+   * comes or goes when the listener says so, which may be after the write
+   * resolved, so focus waits for that.
+   */
   private readonly landing = signal<Landing | null>(null);
 
   /** A live member makes, edits and contributes; a viewer whose membership ended only reads. */
@@ -332,8 +337,6 @@ export class HouseholdPlansComponent {
         period: budget.period,
         spent: format(spent),
         amount: format(budget.amount),
-        // The unrounded share, so a budget just under its threshold is not
-        // rounded up into a warning.
         severity: getBudgetAlertSeverity(fraction * 100, thresholdOf(budget.alertThreshold)),
         ...progress(fraction),
         window: window && {
@@ -369,9 +372,6 @@ export class HouseholdPlansComponent {
         targetDate: goal.targetDate ? this.dateFormat.formatDate(goal.targetDate) : null,
         contributions: contributions.map(entry => ({
           id: entry.id,
-          // Only a live member's contributions reach here. Should the list
-          // lag behind them, the chip reads as a member without a name
-          // rather than showing an account id.
           member: members.get(entry.memberUid) ?? { uid: entry.memberUid, displayName: '' },
           amount: format(entry.amount),
           date: this.dateFormat.formatDate(entry.date),
@@ -409,8 +409,6 @@ export class HouseholdPlansComponent {
     effect(() => {
       if (!this.plans.loading()) this.answered.set(true);
     });
-    // A card comes or goes when the listener says so, which may be after
-    // the write resolved: focus waits for it.
     effect(() => {
       const landing = this.landing();
       if (!landing || !landing.shown()) return;
@@ -426,8 +424,6 @@ export class HouseholdPlansComponent {
     if (this.refused()) return;
     const from = event.currentTarget as Element | null;
     const opened = this.householdService.household();
-    // One id for every save of this dialog: a save sent again after the
-    // connection dropped is then recognised if it landed, not made twice.
     const id = this.plans.newId();
     let created = '';
     const saved = await this.openDialog<HouseholdBudgetDialogComponent, HouseholdBudgetDialogData>(
@@ -450,7 +446,6 @@ export class HouseholdPlansComponent {
     if (this.refused()) return;
     const from = event.currentTarget as Element | null;
     const opened = this.householdService.household();
-    // One id for every save of this dialog, as a new budget's.
     const id = this.plans.newId();
     let created = '';
     const saved = await this.openDialog<HouseholdGoalDialogComponent, HouseholdGoalDialogData>(
@@ -556,8 +551,6 @@ export class HouseholdPlansComponent {
     const goal = this.plans.goals().find(figures => figures.goal.id === view.id)?.goal;
     if (!goal) return;
     const opened = this.householdService.household();
-    // One id for every save of this dialog, as a new budget's; another
-    // dialog, even for the same amount, is another contribution.
     const id = this.plans.newId();
     const saved = await this.openDialog<HouseholdContributionDialogComponent, HouseholdContributionDialogData>(
       HouseholdContributionDialogComponent,
@@ -589,7 +582,6 @@ export class HouseholdPlansComponent {
     await this.run(async () => {
       await this.writeFor(opened, () => this.plans.deleteContribution(view.id, entry.id));
       this.notification.success(this.t('household.plans.contributionDeleted'));
-      // Its button goes with it: focus goes to the goal it was recorded on.
       this.landOn(`#${view.headingId}`, () =>
         !this.goals().some(goal => goal.id === view.id && goal.contributions.some(each => each.id === entry.id)));
     });

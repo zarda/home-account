@@ -31,6 +31,11 @@ describe('OfflineQueueService', () => {
   let service: OfflineQueueService;
   let pwa: jasmine.SpyObj<PwaService>;
   let userId: WritableSignal<string | null>;
+  /**
+   * Armed before the service is injected: anything the constructor or the
+   * database's open logged would land before `isReady()` answers, so a spy
+   * attached after the inject would miss it.
+   */
   let consoleLogSpy: jasmine.Spy;
 
   beforeEach(async () => {
@@ -46,16 +51,10 @@ describe('OfflineQueueService', () => {
         { provide: AuthService, useValue: { userId } },
       ],
     });
-    // Before the inject below: initializeDB() logs from the constructor, and
-    // isReady() only resolves once it already has — a spy attached after
-    // either line would miss it.
     consoleLogSpy = spyOn(console, 'log');
     service = TestBed.inject(OfflineQueueService);
     await waitFor(() => service.isReady());
 
-    // Reset shared IndexedDB state between tests (the DB name is a constant).
-    // clearAll() is scoped to the signed-in account now, so every account the
-    // suite uses has to be cleared, not just the default one.
     for (const uid of TEST_ACCOUNTS) {
       userId.set(uid);
       await service.clearAll();
@@ -99,16 +98,11 @@ describe('OfflineQueueService', () => {
       expect(pending.length).toBe(1);
     });
 
-    // The double carries `isOnline` and nothing else, so a queue that still
-    // reached for a background-sync registration would throw on the missing
-    // member and reject here.
     it('queues without registering anything with the service worker', async () => {
       await expectAsync(service.queueImage(imageFile())).toBeResolved();
       expect(service.pendingCount()).toBe(1);
     });
 
-    // The seed is what a queued scan's ledger rows are named from, so it has
-    // to be fresh for every image; the queue id beside it keeps its shape.
     it('draws a random row seed for each image it queues', async () => {
       const first = await service.queueImage(imageFile('a.jpg'));
       const second = await service.queueImage(imageFile('b.jpg'));
@@ -142,7 +136,6 @@ describe('OfflineQueueService', () => {
       const queued = await service.peekQueuedImage(id);
       expect(queued?.fileName).toBe('receipt.jpg');
 
-      // A File has no own keys, so toEqual would call any two of them equal.
       const file = queuedImageFile(queued!);
       expect(file.name).toBe('receipt.jpg');
       expect(file.type).toBe('image/jpeg');
@@ -196,12 +189,6 @@ describe('OfflineQueueService', () => {
       expect(consoleLogSpy).not.toHaveBeenCalledWith(jasmine.stringContaining('[OfflineQueue] Cleared all items'));
     });
 
-    // Four `[OfflineQueue]` narration lines used to sit on these paths —
-    // image queued, sync completed, cleared completed, cleared failed — and
-    // every one of them duplicated a logSync record that is durable and
-    // readable in the app. ADR 0123's rule took them out and no-console
-    // keeps them out; the spy is armed for the whole suite in beforeEach, so
-    // one case walks all four.
     it('narrates nothing while queueing, syncing and clearing', async () => {
       await service.syncQueue();
       const id = await service.queueImage(imageFile('narration.jpg'));
@@ -236,16 +223,11 @@ describe('OfflineQueueService', () => {
       const result = await service.syncQueue();
 
       window.removeEventListener('process-queued-image', imageListener);
-      // success counts items handed off for async processing; the real outcome
-      // is set later by OfflineQueueProcessorService.
       expect(result.success).toBe(2);
       expect(imageEvents.length).toBe(2);
       expect(service.isSyncing()).toBeFalse();
     });
 
-    // What drains the queue is a reconnect and the manual Sync Now. No worker
-    // posts a sync message to the page and none answers a sync event, so a
-    // `sync-offline-queue` event on the window is not a trigger.
     it('drains when the connection comes back', async () => {
       const id = await service.queueImage(imageFile());
       const drained: string[] = [];
@@ -271,7 +253,6 @@ describe('OfflineQueueService', () => {
 
     it('fails images that exceeded the retry limit', async () => {
       const id = await service.queueImage(imageFile());
-      // Push retry count past the limit.
       for (let i = 0; i < 3; i++) await service.updateImageStatus(id, 'failed', 'e');
       const result = await service.syncQueue();
       expect(result.failed).toBeGreaterThanOrEqual(1);
@@ -290,14 +271,11 @@ describe('OfflineQueueService', () => {
       await service.queueImage(imageFile());
       const log = await service.getSyncLog();
       expect(log.length).toBeGreaterThan(0);
-      await service.clearOldLogs(0); // everything is "old"
+      await service.clearOldLogs(0);
       expect((await service.getSyncLog()).length).toBe(0);
     });
 
     it('trims entries logged in the same millisecond as the cutoff', async () => {
-      // On a fast run the queue write and the cutoff computation can land in
-      // the same millisecond; freezing the clock reproduces that timing
-      // deterministically instead of once in a blue moon mid-suite.
       spyOn(Date, 'now').and.returnValue(1_800_000_000_000);
       await service.queueImage(imageFile());
       await service.clearOldLogs(0);
@@ -316,9 +294,6 @@ describe('OfflineQueueService', () => {
 
     beforeEach(() => {
       (service as unknown as { db: null }).db = null;
-      // The dropped-status-update warning fires from this state, including
-      // from the existing call below — spy it here so every case in this
-      // describe stays quiet in the runner's output.
       consoleWarnSpy = spyOn(console, 'warn');
     });
 
@@ -360,9 +335,6 @@ describe('OfflineQueueService', () => {
     });
 
     it('refuses to clear rather than calling a queue it never touched empty', async () => {
-      // Account deletion records this step from its resolution alone, so a
-      // silent return leaves the user's captured receipts on the device with
-      // the deletion reported as complete.
       await service.queueImage(imageFile());
       (service as unknown as { closeForUpgrade(): void }).closeForUpgrade();
 
@@ -371,9 +343,6 @@ describe('OfflineQueueService', () => {
   });
 
   describe('account isolation', () => {
-    // The regression. The queue is one device-global IndexedDB with no owner
-    // recorded, so a receipt captured offline by one account was drained into
-    // whichever account happened to be signed in when the connection came back.
     it('hides one account\'s queued images from another', async () => {
       await service.queueImage(imageFile());
       expect((await service.getPendingImages()).length).toBe(1);
@@ -400,9 +369,6 @@ describe('OfflineQueueService', () => {
 
       userId.set('user-b');
 
-      // The drain's one read hands back the record whoever is signed in, so
-      // the processor can tell "not mine" apart from "gone" on the owner it
-      // carries, and checks it before the photo is built or handed on.
       expect((await service.peekQueuedImage(id))?.userId).toBe('user-a');
     });
 
@@ -440,7 +406,7 @@ describe('OfflineQueueService', () => {
 
       const bPending = await service.getPendingImages();
       expect(events.length).toBe(1);
-      expect(bPending.length).toBe(0); // now 'processing', so no longer pending
+      expect(bPending.length).toBe(0);
       expect(events[0]).toMatch(/^img_/);
     });
 
@@ -469,29 +435,16 @@ describe('OfflineQueueService', () => {
     });
   });
 
-  /**
-   * `syncQueue` marks an item `processing` and then only dispatches a DOM
-   * event; the processor's work is `void`-ed, so nothing can await it. If the
-   * tab closes mid-receipt the row is stranded — and `processing` is invisible
-   * to every getter, counter, retry and clear, so the receipt is lost while its
-   * bytes stay in IndexedDB.
-   *
-   * The database name is a constant, so closing this service and opening a
-   * second one is exactly the app relaunching over the same data.
-   */
   describe('reclaiming work interrupted mid-sync', () => {
     it('hides an item that is in flight, which is why losing one is silent', async () => {
       const id = await service.queueImage(imageFile('a.jpg'));
       await service.updateImageStatus(id, 'processing');
 
-      // Documents the hole rather than asserting it is acceptable: none of
-      // these ever sees the row again on its own.
       expect(await service.getPendingImages()).toEqual([]);
       expect(service.pendingCount()).toBe(0);
       expect((await service.getStats()).pendingImages).toBe(0);
       await service.clearCompleted();
       await service.clearFailed();
-      // Still there, taking up space, reachable only by id.
       expect((await service.peekQueuedImage(id))?.status).toBe('processing');
     });
 
@@ -511,8 +464,6 @@ describe('OfflineQueueService', () => {
 
       service = await relaunch();
 
-      // The sweep runs before _isReady flips, so a syncQueue() fired off the
-      // readiness signal cannot race past a row that is still `processing`.
       expect(service.pendingCount()).toBe(1);
     });
 
@@ -531,8 +482,6 @@ describe('OfflineQueueService', () => {
       const id = await service.queueImage(imageFile('b.jpg'));
       await service.updateImageStatus(id, 'processing');
 
-      // Nobody is signed in when the database opens, which is why the sweep is
-      // the one operation here that is deliberately not scoped by owner.
       userId.set(null);
       service = await relaunch();
 
@@ -541,19 +490,15 @@ describe('OfflineQueueService', () => {
     });
   });
 
-  /**
-   * The Offline Queue card reads `pendingCount`, and its Sync Now and Clear
-   * Queue are disabled at zero. The database usually opens before the
-   * session is restored, so the count taken at open belongs to nobody: after
-   * a reload the card read 0 over a failed scan it could neither retry nor
-   * clear. The count is taken again whenever the account changes.
-   */
   describe('the count, as the account becomes known', () => {
-    /** Signs in as `account`; the recount is an IndexedDB read, so it lands a few tasks later. */
+    /**
+     * Signs in as `account`; the recount is an IndexedDB read, so it lands a few
+     * tasks later. A wait that runs out is let go, so the expectation after it
+     * says what the count read.
+     */
     async function signIn(account: string | null, expected: number): Promise<void> {
       userId.set(account);
       TestBed.tick();
-      // The expectation below says what the count read if it never got there.
       await waitFor(() => service.pendingCount() === expected, 1000).catch(() => undefined);
       expect(service.pendingCount()).withContext(`signed in as ${account}`).toBe(expected);
     }
@@ -581,9 +526,6 @@ describe('OfflineQueueService', () => {
       await signIn(null, 0);
     });
 
-    // The recount is `void`-ed from an effect, so a read that rejects has no
-    // caller to hand the rejection to. It is logged under the queue's prefix
-    // instead of reaching the global handler.
     it('logs a read that rejects on an account change instead of leaving it unhandled', async () => {
       const consoleErrorSpy = spyOn(console, 'error');
       const readFailure = new Error('read failed');
@@ -594,7 +536,6 @@ describe('OfflineQueueService', () => {
       userId.set('user-b');
       TestBed.tick();
       await waitFor(() => consoleErrorSpy.calls.count() > 0, 1000).catch(() => undefined);
-      // Give a rejection that nothing caught the turns it needs to surface.
       await new Promise(r => setTimeout(r, 50));
       holder.db = open;
 
@@ -621,25 +562,15 @@ describe('OfflineQueueService', () => {
     });
   });
 
-  /**
-   * The queued-transaction path never had a caller in the shipped app, so the
-   * store it wrote to is empty on every device that has one, and deleting an
-   * object store is only legal inside a `versionchange` transaction — which is
-   * why the schema version moved rather than the store being left to rot.
-   *
-   * What this asserts is the shape the app opens, not the v2 → v3 migration
-   * itself. Seeding a real v2 database here needs `deleteDB`, and that blocks
-   * on any connection this suite still holds open, which made the whole file
-   * flaky. The migration branch is a `contains()` guard around one call, and
-   * the store's absence afterwards is what any of it is for.
-   */
   describe('schema', () => {
     it('carries no queued-transaction store', async () => {
       const open = await openDB(DB_NAME);
       const stores = Array.from(open.objectStoreNames);
       open.close();
 
-      expect(stores).not.toContain('pending-transactions');
+      expect(stores)
+        .withContext('the shape the app opens, not the v2 to v3 migration: seeding a v2 database needs deleteDB, which blocks on any connection this suite holds open')
+        .not.toContain('pending-transactions');
       expect(stores).toContain('pending-images');
       expect(stores).toContain('sync-log');
     });
@@ -647,7 +578,6 @@ describe('OfflineQueueService', () => {
 });
 
 describe('queueRowTxId', () => {
-  // A pin of the helper's contract; the processor spec drains both shapes.
   it('names a seeded entry\'s rows by digest and an unseeded entry\'s the previous build\'s way', async () => {
     const seeded = { id: 'img_1760000000000_k3x9q2a', rowSeed: '0123456789abcdef0123456789abcdef' };
 

@@ -52,11 +52,15 @@ The clip stands 6px out at either end, room for the focus outline (2px out,
 3px wide under high contrast) of an action that starts or ends a line, and
 24px out above and below, past the 20px at most that the actions' 40px tap
 overhang reaches. `overflow-x: clip` would cut at the box itself: Chrome
-applies `overflow-clip-margin` only where both axes clip, and the iOS 15
-WebView knows no `clip` value, so every dot would show there. No simulator
-or device has shown the line on iOS 15 yet. At 320px the second line read
-*· Net Balance* before
+applies `overflow-clip-margin` only where both axes clip, and a WebView that
+knows no `clip` value, as iOS 15's does, would show every dot. At 320px the
+second line read *· Net Balance* before
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+Whether an iOS 15 WebView runs the app at all is open: the native targets
+deploy to 15.6, but the bundle the iOS build ships holds class static blocks,
+which WebKit parses from iOS 16.4, and with no browser list the build
+targets Safari 17 and up. No iOS 15 run is made until #559 settles the floor
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#nothing-runs-on-ios-15-until-the-floor-is-decided)).
 
 ## What each state renders
 
@@ -73,9 +77,15 @@ zero-count answer is exact and costs no page reads.
 
 ## Retry
 
-`unavailable` is not the last word. **Retry** (`common.retry`) recounts in
-place, under the filters already set
+`unavailable` is not the last word. **Retry** recounts in place, under the
+filters already set
 ([ADR 0165](ADR/0165-the-period-pickers-are-bounded-unavailable-totals-offer-retry-and-three-smaller-papercuts-close.md)).
+It shows `common.retry` and is named `transactions.retryTotals`, *Retry
+loading totals* (合計の取得を再試行, 重試取得總計), which holds the shown word
+and says what it loads again: the list's first-load Retry on the same page
+shows the same word and is named `transactions.retryList`, *Retry loading
+transactions*
+([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
 On desktop it is a `mat-button` beside the note. On the phone it is a
 button in the subtitle line, drawn as a link like *Calculate totals*.
 
@@ -91,13 +101,16 @@ runs:
 
 `TransactionsComponent.onRetryTotals()` acts only on true, and only while
 the page is still there. It announces the settled line (see the contract
-below), so a recount that fails again says *Totals unavailable* again. Then,
-after the next render, it moves focus to the totals line,
-`.period-totals-slot` on desktop or `.period-totals-line` on the phone, both
-`tabindex="-1"`. The pressed Retry leaves with the state it sat in, so
-without this focus would drop to the document. Focus moves only when it has
-dropped there, so a viewer who went elsewhere while the recount was out
-stays where they went.
+below), so a recount that fails again says *Totals unavailable* again. Then
+it hands focus to the totals line, `.period-totals-slot` on desktop or
+`.period-totals-line` on the phone, both `tabindex="-1"`, through the app's
+one `focusWhenRendered` with `onlyIfDropped`, which looks once the line has
+rendered. The pressed Retry leaves with the state it sat in, so without this
+focus would drop to the document. Focus moves only when it has dropped
+there, so a viewer who went elsewhere while the recount was out stays where
+they went, and an Enter or Space held through the hand-off presses nothing
+on the line until the key comes up
+([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
 
 Calculate does not move focus. Its button also leaves with its state, and
 focus falls to the document when it does.
@@ -138,9 +151,11 @@ overhang without growing the line, the transaction list's idiom
 ## A row whose delete waits
 
 A transaction deleted from the list is not deleted at once: the row leaves
-the screen, a notice offers **Undo** for ten seconds, and only when that
-window ends does the delete run
-([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+the screen, a notice offers **Undo** for the window the account chose (ten
+seconds unless Settings says 30 seconds, 2 minutes or until the page is
+left), and only when that window ends does the delete run
+([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md),
+[ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 The server still holds the row through the window, so a sweep would still
 count it. `PeriodTotalsService.exclude`, a set of row ids, is what the fold
 leaves out. The transactions page writes it from its own map of hidden rows
@@ -150,16 +165,34 @@ on every change to that map, so:
   refold, at zero reads;
 - **Undo**, or a delete that fails, puts it back the same way;
 - **the delete made real** is a mutation like any other, a recount and a
-  resweep; the id stays in the set until the loaded window no longer holds
-  the row, since a refresh can fail without a word, and its leaving the set
-  refolds again;
+  resweep. The page stamps the row with the number of the newest count read
+  started (`countReadsStarted()`), and lets the id go only once a count read
+  started after that has landed and the loaded window no longer holds the
+  row, since a refresh can fail without a word; its leaving the set refolds
+  again;
 - **leaving the page** clears the set with the page, which provides the
   service.
 
 The set outlives every reset and refresh, and an id no swept row carries
-changes nothing. The header's count takes off the hidden rows the server
-count still holds by the same map (ADR 0197). A refold for the set is not a
-reset, so it announces nothing; the notice says what happened to the row.
+changes nothing. The header's count takes off the hidden rows that the
+filters of the count it shows hold, while their delete waits or when that
+count was read before the delete settled (`countBasis`, ADR 0203). A filter
+holds a row by the same clauses `buildTransactionWhere` sends
+(`matchesTransactionWhere`); a clause op the matcher does not read holds no
+row, so a waiting row under one stays in the count and the header reads one
+high, as every other tab counts it. A refold for the set is not a reset, so
+it announces nothing; the notice says what happened to the row.
+
+The same set is handed to the insight chips above the list
+(`[exclude]="periodTotals.exclude()"`), so a waiting row leaves every chip
+at once and comes back on Undo, with no read
+([insights.md](insights.md#the-insight-chips-on-the-transactions-page)).
+
+A delete whose page was closed or killed inside the window is kept on the
+device and finished at that account's next signed-in start there. When the
+row is already gone, its queued commit having landed, that start recalculates
+the budget of a kept expense's category, the step the commit's own chain did
+not live to run (ADR 0203).
 
 ## What refolds and what re-reads
 
@@ -198,12 +231,16 @@ spoken through `transactions.negativeAmount`.
 | cap, guards, rates gate, single client-filter pass, refold-vs-reread | `period-totals.service.spec.ts` |
 | Retry declines unless unavailable, recounts under the same filters, keeps the consent, loses to a newer reset | `period-totals.service.spec.ts` (`describe('retry')`) |
 | figure fork, signed zero, window independence, announcement contract | `transactions.component.spec.ts` |
-| Retry in both placements: rendered, announced once, focus to the totals line or left where the viewer put it, silent when superseded; a recount that fails again says so; a page gone before it lands neither announces nor throws | `transactions.component.spec.ts` (the `Retry on unavailable totals` describes, desktop and phone, and the two cases after them) |
+| Retry in both placements: rendered, announced once, focus to the totals line or left where the viewer put it, silent when superseded; a recount that fails again says so; a page gone before it lands neither announces nor throws; a held Enter's repeats pressing nothing on the line | `transactions.component.spec.ts` (the `Retry on unavailable totals` describes, desktop and phone, and the cases after them, "cancels a held Enter's repeats on the totals line it focused" among them) |
 | the phone's Retry and Calculate links reach 40px without growing the line | `transactions.component.spec.ts` ("gives the phone's … a 40 px tap target without growing the line") |
 | the phone's line starts no line with a dot, at 320px in en, ja and tc, and keeps the whole focus outline and tap overhang of an action at either end | `transactions.component.spec.ts` (`describe("the phone's totals line, wrapped")`); each case brings its line inside the window before it hit-tests, and one dot case and the outline cases run again with 3000px of page above the fixture |
 | the fold leaves an excluded row out at zero reads, takes it back once the set clears, and passes over an id no swept row carries | `period-totals.service.spec.ts` (`describe('exclude')`) |
-| a confirmed delete leaves the list, the count and the totals at once and comes back on Undo or a failed delete; a hidden row is let go only once its delete is done and the window lacks it | `transactions.component.spec.ts` (`describe('a deleted row')`) |
-| the page's `exclude` set empties once the window no longer holds the deleted row | `delete-undo.smoke.spec.ts` (emulators) |
+| a confirmed delete leaves the list, the count and the totals at once and comes back on Undo or a failed delete; a hidden row is let go only once a count read started after its delete has landed and the window lacks it; a waiting row is counted out of a new filter that holds it beyond the first page | `transactions.component.spec.ts` (`describe('a deleted row')`, among them "does not count a settled row back in before a count read after its delete lands" and "counts a waiting row out of a new filter that holds it beyond the first page") |
+| a filter holds a row exactly as the where clauses it builds, and no row under a clause op it does not read | `transaction-query.utils.spec.ts` |
+| the page hands the insight chips the ids it hides | `transactions.component.spec.ts` ("hands the insight chips the rows it hides") |
+| the Retry pair: the totals' Retry named by what it loads again, holding its shown word, apart from the list's | `transactions.component.spec.ts` ("names Retry by the totals it loads again, holding the word it shows, apart from the list's Retry, in ${locale}") |
+| the page's `exclude` set empties once the delete's refresh lands and the window no longer holds the deleted row; the header equals the filtered server count less the waiting row after a filter change inside the window, and holds steady from confirm through the delete's refresh with the row trimmed by a scroll | `delete-undo.smoke.spec.ts` (emulators) |
+| a kept expense whose row is already gone has its category's budget recalculated at the next start | `pending-delete-resume.spec.ts` ("sweeps the kept slots, drops the cached quota and recalculates the category budget when the row is already gone"), and `delete-undo.smoke.spec.ts` ("sweeps the receipts and recalculates the budget of a kept delete whose commit landed") |
 | real cursors, real rules, corrupt-snapshot repair, scroll-and-trim independence, dashboard-equal fold, a recount after a failed count | `period-totals.service.smoke.spec.ts` (emulators) |
 | dashboard rounds at the shared fold boundary | `dashboard.component.spec.ts` |
 | range caption follows the chosen language | `locale-format.service.spec.ts` (runs under both CI timezones) |

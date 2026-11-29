@@ -14,13 +14,9 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
     
     /// Check if Vision OCR is available on this device
     @objc func isAvailable(_ call: CAPPluginCall) {
-        // True when the iOS build is running on macOS (Apple Silicon "Designed
-        // for iPad" or Mac Catalyst) — the web layer uses this to prefer the
-        // newer cloud models over the basic OCR parsing pipeline.
         let processInfo = ProcessInfo.processInfo
         let isMacEnvironment = processInfo.isMacCatalystApp || processInfo.isiOSAppOnMac
 
-        // Vision framework is available on iOS 13+
         if #available(iOS 13.0, *) {
             call.resolve([
                 "available": true,
@@ -42,9 +38,6 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
     /// than on a list of languages shipped in the app.
     @available(iOS 13.0, *)
     private static func supportedRecognitionLanguages() -> [String] {
-        // The class method that answers this on iOS 13 and 14 has been
-        // deprecated since iOS 15; older devices report nothing and the caller
-        // reads that as "unknown".
         guard #available(iOS 15.0, *) else { return [] }
 
         let request = VNRecognizeTextRequest()
@@ -53,14 +46,13 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Shared so the languages isAvailable reports are the ones recognizeText
-    /// will actually use.
+    /// will actually use. It asks for the newest revision this OS offers, since
+    /// each has read more scripts than the last and automatic language detection
+    /// does nothing before revision 3.
     @available(iOS 13.0, *)
     private static func configure(_ request: VNRecognizeTextRequest) {
         request.recognitionLevel = .accurate
 
-        // Newest revision this OS offers: each one has read more scripts than
-        // the last, and automatic language detection is a no-op before
-        // revision 3.
         if let latestRevision = VNRecognizeTextRequest.supportedRevisions.max() {
             request.revision = latestRevision
         }
@@ -69,11 +61,6 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
             request.automaticallyDetectsLanguage = true
         }
 
-        // Correction rewrites recognized characters to fit the language model it
-        // runs against, so a receipt in a script that model does not cover comes
-        // back as confident nonsense in a script it does. What matters on a
-        // receipt is amounts, dates and merchant names, and a lexicon improves
-        // none of them. (#142)
         request.usesLanguageCorrection = false
     }
     
@@ -84,7 +71,6 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         
-        // Any data URL prefix goes; the reasoning lives with the strip.
         let base64String = DataURL.stripBase64Prefix(imageBase64)
         
         guard let imageData = Data(base64Encoded: base64String),
@@ -94,11 +80,8 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         
-        // Languages the caller wants tried first, if it has any reason to
-        // prefer one. Empty is the normal case.
         let languages = call.getArray("languages", String.self) ?? []
 
-        // Perform text recognition
         if #available(iOS 13.0, *) {
             performTextRecognition(cgImage: cgImage, languages: languages, call: call)
         } else {
@@ -119,7 +102,6 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             
-            // Extract text and bounding boxes
             var textBlocks: [[String: Any]] = []
             var fullText = ""
             var totalConfidence: Float = 0
@@ -131,7 +113,6 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
                 let text = topCandidate.string
                 let confidence = topCandidate.confidence
                 
-                // Get bounding box (normalized coordinates)
                 let boundingBox = observation.boundingBox
                 
                 textBlocks.append([
@@ -162,18 +143,11 @@ public class VisionOCRPlugin: CAPPlugin, CAPBridgedPlugin {
         
         Self.configure(request)
 
-        // recognitionLanguages orders the languages Vision works through; it
-        // never widens them, so anything missing from a non-empty list is a
-        // language Vision stops reading. A caller hint is therefore appended to
-        // everything the device supports rather than substituted for it — the
-        // fixed list of three we used to send here is why receipts in any other
-        // script came back empty or transliterated. (#142)
         if #available(iOS 15.0, *), !languages.isEmpty {
             let supported = (try? request.supportedRecognitionLanguages()) ?? []
             request.recognitionLanguages = languages + supported.filter { !languages.contains($0) }
         }
 
-        // Create and execute the request handler
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         
         DispatchQueue.global(qos: .userInitiated).async {

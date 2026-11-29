@@ -25,8 +25,14 @@ import {
   accessibleName,
   catalogTranslator,
   channels,
+  expectPainted,
+  expectTapsWithin,
+  inPalette,
+  keepThePageWhereFound,
+  PALETTES,
   paintedBackground,
   paintedColor,
+  pressKey,
   ratio,
   styleRules,
   textLines,
@@ -178,8 +184,6 @@ describe('CameraCaptureComponent', () => {
       const component = build().componentInstance;
       expect(component.isOnline()).toBeTrue();
 
-      // PwaService's reachability probe demotes this behind the component's
-      // back; nothing here should shadow it with navigator.onLine.
       pwaService.isOnline.and.returnValue(false);
       expect(component.isOnline()).toBeFalse();
       expect(component.willUseCloudAI()).toBeFalse();
@@ -242,8 +246,6 @@ describe('CameraCaptureComponent', () => {
     });
 
     it('onImageCaptured leaves processingStatus untouched', async () => {
-      // isProcessing only ever goes true inside processImage, so nothing
-      // set here can render.
       const component = build().componentInstance;
       spyOn(component as unknown as { compressImage: (f: File) => Promise<File> }, 'compressImage').and.resolveTo(file());
       await component.onImageCaptured({ target: { files: [file()], value: '' } } as unknown as Event);
@@ -261,8 +263,8 @@ describe('CameraCaptureComponent', () => {
     it('moveImageUp / moveImageDown reorder with boundaries', () => {
       const component = build().componentInstance;
       withImages(component, 3);
-      component.moveImageUp(0); // no-op
-      component.moveImageDown(2); // no-op
+      component.moveImageUp(0);
+      component.moveImageDown(2);
       component.moveImageUp(1);
       expect(component.capturedImages()[0].id).toBe('i1');
       component.moveImageDown(0);
@@ -340,10 +342,8 @@ describe('CameraCaptureComponent', () => {
         state: { importResult: ImportResult };
       }).state;
       const [row] = navState.importResult.transactions;
-      // The dialog's own converter used to drop both of these on the floor.
       expect(row.currencyFellBack).toBeTrue();
       expect(row.receiptCountry).toBe('JP');
-      // The files ride along, or there is nothing to attach when the wizard confirms.
       expect(navState.importResult.sourceFiles?.length).toBe(2);
       expect(navState.importResult.fileType).toBe('receipt_image');
     });
@@ -400,8 +400,6 @@ describe('CameraCaptureComponent', () => {
     });
 
     describe('the attempt record', () => {
-      // Five terminal branches, one handle. The dialog used to keep its own
-      // de-dup flag and report an outcome with no why; the handle owns both.
       it('opens one handle per run over the files it will process', async () => {
         const component = build().componentInstance;
         withImages(component, 2);
@@ -474,9 +472,6 @@ describe('CameraCaptureComponent', () => {
       });
     });
 
-    // The line under the preview comes from the same classifier the wizard
-    // reads, so a failure the wizard names in the user's language is named
-    // the same way here. The catalog is stubbed to echo its key.
     describe('the error line', () => {
       async function failWith(failure: Error): Promise<string | null> {
         spyOn(console, 'warn');
@@ -488,8 +483,6 @@ describe('CameraCaptureComponent', () => {
         return component.error();
       }
 
-      // Three of the five were already translated here, so they are pins;
-      // the two queue-write codes were shown as raw sentinel text.
       const sentinels: [string, string, boolean][] = [
         [AI_NO_PROVIDER, 'import.errorNoProvider', true],
         [AI_CLOUD_UNAVAILABLE, 'import.errorCloudUnavailable', true],
@@ -539,8 +532,6 @@ describe('CameraCaptureComponent', () => {
   });
 
   it('registers no window connectivity listeners', () => {
-    // These used to be added with .bind(this) and removed with a fresh
-    // .bind(this), so every dialog left a live pair on window.
     const addEventListener = spyOn(window, 'addEventListener').and.callThrough();
     const fixture = build();
     fixture.destroy();
@@ -551,19 +542,15 @@ describe('CameraCaptureComponent', () => {
   });
 });
 
-// A sibling suite, not a nested describe: the outer file overrides the
-// template with a bare div (see its beforeEach above), so proving the
-// overlay's [message] binding needs its own TestBed with the real template.
-// Mirrors the technique import-history.component.spec.ts uses for its own
-// transaction-shortcut suite.
 describe('CameraCaptureComponent processing overlay', () => {
   let fixture: ComponentFixture<CameraCaptureComponent>;
   let component: CameraCaptureComponent;
 
-  // A real (1x1, transparent) data URI rather than the other suite's fake
-  // "blob:fake" string: this suite renders the real <img>, and a browser
-  // that actually tries to load an invalid blob URL logs a resource error
-  // the other suite, with its blanked template, never provokes.
+  /**
+   * A real one-pixel image, not the other suite's fake `blob:fake` URL: this
+   * suite renders the real img, and a browser that loads an invalid blob URL
+   * logs a resource error.
+   */
   const onePixelGif = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 
   beforeEach(async () => {
@@ -573,9 +560,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     const strategyService = jasmine.createSpyObj('AIStrategyService', [
       'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'receiptProvider',
     ]);
-    // Neither provider available: the mode indicator falls to its "configure
-    // AI" branch. The scan-badge cases switch one on before the first render,
-    // since each computed reads its spy once and keeps the answer.
     strategyService.canUseNative.and.returnValue(false);
     strategyService.canUseCloud.and.returnValue(false);
     strategyService.receiptProvider.and.returnValue('openai');
@@ -636,9 +620,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(thumbnail.alt).toBe('receiptImages.imageNumber');
   });
 
-  // Up, down and remove are stamped beside every captured photo, so a name
-  // that is only the action reads the same on each. Each names its photo by
-  // the number its badge and its thumbnail's alt show.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each photo's arrows and remove by the photo's number in ${locale}`, () => {
       const translations = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
@@ -670,8 +651,6 @@ describe('CameraCaptureComponent processing overlay', () => {
   });
 
   it('names the process button with its idle key while busy, and carries neither while idle', () => {
-    // Retake, then process — the only two buttons mat-dialog-actions renders
-    // once an image is captured.
     const processButton = () =>
       (Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[])[1];
 
@@ -686,8 +665,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(processButton().hasAttribute('aria-label')).toBeFalse();
   });
 
-  // The hint sits on the empty capture area, so these start with no image,
-  // and on an iPhone, since nothing else shows it.
   function installHintOnIPhone(standalone: boolean): HTMLElement | null {
     const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;
     pwaService.isIOS.and.returnValue(true);
@@ -698,31 +675,13 @@ describe('CameraCaptureComponent processing overlay', () => {
   }
 
   it('asks an iPhone browser tab to add the app to the Home Screen', () => {
-    // A pin, and the partner that keeps the next case from passing on a
-    // selector that matches nothing.
     expect(installHintOnIPhone(false)?.textContent).toContain('import.iosInstallHint');
   });
 
   it('asks nothing of an app that is already installed', () => {
-    // A pin: the template already hides the hint once PwaService says the
-    // app is installed. The defect was PwaService never saying so inside the
-    // native app, which its own spec now covers.
     expect(installHintOnIPhone(true)).toBeNull();
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content), so a block padding a component gives one
-   * becomes height. 16 px above and below Take photo's label would make it
-   * 56 px beside Select from library's 40. It pads only its inline sides, so
-   * the rule's 4 px applies: its 24 px icon plus 8 is 32 px at the default
-   * scale, and 31.2 plus 8 is 39.2 at Extra large, each inside Material's 40.
-   * Select from library is the reference beside it, not a pin: its line, the
-   * rule's 8 px and its outline come to 31 px at the default scale and 37.3
-   * at Extra large, so it reads 40 px with the rule and without it.
-   *
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   for (const scale of ['1', '1.3'] as const) {
     it(`keeps Take photo at Material's 40 px beside Select from library at scale ${scale}`, () => {
       const face = "Verdana, 'DejaVu Sans', sans-serif";
@@ -749,10 +708,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   }
 
-  // The badge says where the receipt is read: on the device, or by the cloud
-  // provider it names, whichever that is. Its label is 14px text, so it
-  // reads at 4.5:1, on one opaque fill of the badge's own, since
-  // painted-contrast cannot composite a gradient.
   for (const mode of ['native', 'cloud'] as const) {
     it(`holds the ${mode} scan badge's label at AA on a fill of its own, in both themes`, () => {
       const strategyService = TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>;
@@ -781,9 +736,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   }
 
-  // The handle sits on the photo, and a receipt is white paper: the veil
-  // under the glyph has to hold the glyph at AA over white by itself, at
-  // rest, since nothing hovers on a phone.
   it("holds the drag handle's glyph at AA over a white receipt, on a veil with no rest fade, in both themes", () => {
     fixture.detectChanges();
     const item = fixture.nativeElement.querySelector('.image-item') as HTMLElement;
@@ -804,21 +756,6 @@ describe('CameraCaptureComponent processing overlay', () => {
     }
   });
 
-  /**
-   * Both doors open this dialog at width: 500px (quick-add.service.ts and
-   * transaction-form.component.ts) and Material pads its content 24px a side,
-   * so the body has a 452px box to fill. A min-width of 500px on the
-   * container, set from 768px up, made it 48px wider than that box: a
-   * horizontal scrollbar under the photo controls and the scan badge running
-   * past the dialog's right edge at 1024px.
-   *
-   * Karma's window is 756px, so the 768px query never applies here and the
-   * rendered case below cannot reproduce the defect: it holds the content to
-   * the box at the width Karma has, and would fail on a min-width set at every
-   * width. The 768px half is the stylesheet case, which reads the rules from
-   * the CSSOM, since a rule that never applies can still be looked at. The
-   * dialog itself at 1024px is measured in the browser, not here.
-   */
   describe('in a 500px dialog', () => {
     const contentBox = 452;
 
@@ -835,8 +772,6 @@ describe('CameraCaptureComponent processing overlay', () => {
       styleRules().filter(({ rule }) => rule.selectorText.includes('.camera-capture-container'));
 
     it("finds the container's rule in the stylesheet, so the next case reads something", () => {
-      // A pin, and the partner of the next case: a selector that matched
-      // nothing would let that one pass on an empty list.
       fixture.detectChanges();
       const heights = containerRules().map(({ rule }) => rule.style.minHeight).filter((h) => h !== '');
       expect(heights).toContain('200px');
@@ -861,8 +796,6 @@ describe('CameraCaptureComponent processing overlay', () => {
       host.style.display = 'block';
       host.style.width = `${contentBox}px`;
       pinFonts(host);
-      // mat-dialog-content is an inline custom element until the dialog
-      // container's stylesheet, which Karma never loads, makes it a block.
       fixture.detectChanges();
       (host.querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
 
@@ -891,7 +824,7 @@ describe('CameraCaptureComponent processing overlay', () => {
           .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > hostRight + 1)
           .map((el) => el.className || el.tagName.toLowerCase());
         expect(container.getBoundingClientRect().width)
-          .withContext(`${state.name}: the container's width, px`)
+          .withContext(`${state.name}: the container's width, px, in a mat-dialog-content set to block by hand, since Karma never loads the dialog container's stylesheet that makes it one`)
           .toBeLessThanOrEqual(contentBox);
         expect(container.scrollWidth)
           .withContext(`${state.name}: the container's scroll width, px`)
@@ -901,6 +834,223 @@ describe('CameraCaptureComponent processing overlay', () => {
           .withContext(`${state.name}: the body scrolls sideways`)
           .toBeLessThanOrEqual(host.clientWidth + 1);
       }
+    });
+  });
+
+  describe("each photo's up, down and remove, which Material wraps in a 48px touch span each, at the widths the dialog gives a photo (real template)", () => {
+    keepThePageWhereFound();
+
+    const widths = [
+      { name: "a 500px dialog's 452px content box, three photos to a row under a 768px window", contentBox: 452, photo: 142.67 },
+      { name: "a 375px phone's 308px content box, two to a row", contentBox: 308, photo: 148 },
+      { name: 'a 292px content box, where each photo is 140px, the narrowest the grid makes one', contentBox: 292, photo: 140 },
+      { name: "a 320px phone's 256px content box, one to a row", contentBox: 256, photo: 256 },
+    ] as const;
+
+    for (const { name, contentBox, photo } of widths) {
+      it(`keeps each 40px or more inside its photo, its touch span clear of the next one's, an enabled one taking a tap across its own 40px, in ${name}`, () => {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${contentBox}px`;
+        host.style.margin = '24px';
+        component.capturedImages.set(['i0', 'i1'].map(id => ({
+          id, file: new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }), previewUrl: onePixelGif,
+        })));
+        fixture.detectChanges();
+        (host.querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const items = Array.from(host.querySelectorAll<HTMLElement>('.image-item'));
+        expect(items.length).withContext('two photos').toBe(2);
+        for (const item of items) {
+          expect(box(item).width).withContext('the photo the grid makes, px').toBeCloseTo(photo, 0);
+          const buttons = Array.from(item.querySelectorAll<HTMLButtonElement>('.image-actions button'));
+          expect(buttons.length).withContext('up, down and remove').toBe(3);
+          for (const button of buttons) {
+            const label = button.getAttribute('aria-label');
+            expect(box(button).width).withContext(`${label}: width vs the 40px floor`).toBeGreaterThanOrEqual(40);
+            expect(box(button).height).withContext(`${label}: height vs the 40px floor`).toBeGreaterThanOrEqual(40);
+            expect(box(button).left).withContext(`${label}: inside its photo's left edge`).toBeGreaterThanOrEqual(box(item).left - 0.5);
+            expect(box(button).right).withContext(`${label}: inside its photo's right edge`).toBeLessThanOrEqual(box(item).right + 0.5);
+          }
+          const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+          for (const [before, after] of [[buttons[0], buttons[1]], [buttons[1], buttons[2]]]) {
+            expect(span(before).right)
+              .withContext(`${before.getAttribute('aria-label')}: its touch span ends where ${after.getAttribute('aria-label')}'s begins, or before`)
+              .toBeLessThanOrEqual(span(after).left + 0.5);
+          }
+          for (const button of buttons.filter(each => !each.disabled)) {
+            expectTapsWithin(button, 40);
+          }
+        }
+      });
+    }
+  });
+
+  describe("the capture area's two hints and the on-device reader's limit, text once painted in Material's outline, a colour made for edges (real template)", () => {
+    it("paints each in --text-muted at 4.5:1 or better on the dialog's surface, in every palette", () => {
+      const strategyService = TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>;
+      strategyService.canUseNative.and.returnValue(true);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.background = 'var(--mat-sys-surface)';
+      component.capturedImages.set([]);
+      fixture.detectChanges();
+
+      const hints = [
+        ['the framing hint', host.querySelector<HTMLElement>('.capture-hint:not(.multi-snap-hint)')],
+        ['the long receipt hint', host.querySelector<HTMLElement>('.capture-hint.multi-snap-hint')],
+        ["the on-device reader's limit", host.querySelector<HTMLElement>('.mode-limitation-hint')],
+      ] as const;
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          for (const [label, node] of hints) {
+            expectPainted(node, '--text-muted', `${name}: ${label}`);
+          }
+        });
+      }
+    });
+  });
+
+  describe('focus after a photo moves or goes, the pressed button disabled by the move or taken out of the page with its photo (real template)', () => {
+    const t = catalogTranslator('en', { strict: true });
+    const host = () => fixture.nativeElement as HTMLElement;
+    const order = () => component.capturedImages().map(image => image.id);
+    const controlsOf = (photo: number) =>
+      Array.from(host().querySelectorAll('.image-item')[photo]?.querySelectorAll<HTMLButtonElement>('.image-actions button') ?? []);
+    const focusedName = () =>
+      document.activeElement instanceof HTMLButtonElement ? accessibleName(document.activeElement) : null;
+
+    beforeEach(() => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator('en'));
+    });
+
+    function photos(ids: readonly string[]): void {
+      component.capturedImages.set(ids.map(id => ({
+        id, file: new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }), previewUrl: onePixelGif,
+      })));
+      fixture.detectChanges();
+    }
+
+    /**
+     * Enter on a focused button, or with `key` absent a pointer click, which
+     * focuses a button before it presses too; then the render the press asks
+     * for and its render hooks, where a focus request lands.
+     */
+    function pressFocused(button: HTMLButtonElement | undefined, key?: 'Enter'): void {
+      expect(button).withContext('the button pressed').toBeTruthy();
+      if (!button) return;
+      button.focus();
+      expect(document.activeElement).withContext('the button, focused before the press').toBe(button);
+      if (key) pressKey(button, key);
+      else button.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it("hands focus to the moved photo's Move down when Enter moves the second of two up to the first place", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0], 'Enter');
+
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+      const [up, down] = controlsOf(0);
+      expect(up?.disabled).withContext("the moved photo's Move up").toBeTrue();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+    });
+
+    it("hands focus to the moved photo's Move up when Enter moves the first of two down to the last place", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(0)[1], 'Enter');
+
+      expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a']);
+      const [up, down] = controlsOf(1);
+      expect(down?.disabled).withContext("the moved photo's Move down").toBeTrue();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+    });
+
+    it('keeps focus on Move up while the photo can still go up, @for taking its photo out of the page and putting it back', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(2)[0], 'Enter');
+
+      expect(order()).withContext('the photos, c moved up').toEqual(['a', 'c', 'b']);
+      const [up] = controlsOf(1);
+      expect(up?.disabled).withContext("the moved photo's Move up").toBeFalse();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+    });
+
+    it('keeps focus on Move down while the photo can still go down', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(0)[1], 'Enter');
+
+      expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a', 'c']);
+      const [, down] = controlsOf(1);
+      expect(down?.disabled).withContext("the moved photo's Move down").toBeFalse();
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 2 }));
+    });
+
+    it('follows a photo a click moves to the first place', () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0]);
+
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(controlsOf(0)[1] ?? null);
+    });
+
+    it('moves a photo one place for an Enter held down on its arrow', () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(1)[0], 'Enter');
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+
+      for (const n of [1, 2, 3]) {
+        const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true });
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
+        expect(order()).withContext(`the photos, after repeat ${n}`).toEqual(['b', 'a']);
+      }
+      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+    });
+
+    it("hands focus to the remove of the photo that takes the removed one's place when Enter removes the first of two", () => {
+      photos(['a', 'b']);
+
+      pressFocused(controlsOf(0)[2], 'Enter');
+
+      expect(order()).withContext('the photos, a removed').toEqual(['b']);
+      expect(document.activeElement).withContext("focus, on b's remove, in a's place").toBe(controlsOf(0)[2] ?? null);
+      expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 1 }));
+    });
+
+    it('hands focus to the remove of the photo before when a click removes the last photo', () => {
+      photos(['a', 'b', 'c']);
+
+      pressFocused(controlsOf(2)[2]);
+
+      expect(order()).withContext('the photos, c removed').toEqual(['a', 'b']);
+      expect(document.activeElement).withContext("focus, on b's remove, the photo before").toBe(controlsOf(1)[2] ?? null);
+      expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 2 }));
+    });
+
+    it('hands focus to Take Photo, back with the empty capture area, when Enter removes the only photo', () => {
+      photos(['a']);
+
+      pressFocused(controlsOf(0)[2], 'Enter');
+
+      expect(order()).withContext('the photos left').toEqual([]);
+      const takePhoto = host().querySelector<HTMLButtonElement>('.capture-button');
+      expect(takePhoto).withContext('Take Photo, back with the capture area').not.toBeNull();
+      expect(document.activeElement).withContext('focus, on Take Photo').toBe(takePhoto);
+      expect(focusedName()).toBe(t('import.takePhoto'));
     });
   });
 });

@@ -39,10 +39,6 @@
   font-size: var(--text-sm);
   text-align: start;
 
-  // The note's own line structure is the content: a receipt read line by line
-  // is unreadable as one paragraph. Nothing truncates it either — a
-  // translation the reader cannot finish is worse than the note they could
-  // not read (docs/ui-overflow.md).
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

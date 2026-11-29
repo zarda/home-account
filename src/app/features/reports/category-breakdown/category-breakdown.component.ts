@@ -84,36 +84,46 @@ export class CategoryBreakdownComponent {
   private _categories = signal<Category[]>([]);
   private _currency = signal('USD');
 
-  // Expose currency for template
+  /**
+   * The base currency the reports page passes in: the totals and averages
+   * here are shown in it, and a listed transaction in its own.
+   */
   get currencyCode(): string {
     return this._currency();
   }
 
-  // Use signal for selectedType so computed signals react to changes
+  /** Use signal for selectedType so computed signals react to changes */
   selectedType = signal<'expense' | 'income'>('expense');
 
-  // Base-currency value of a transaction for this tab's totals. Reads the
-  // write-time snapshot (docs/money-snapshots.md) rather than converting at
-  // today's rate, so this tab and the exported report of the same period
-  // total the same way.
+  /**
+   * Base-currency value of a transaction for this tab's totals. Reads the
+   * write-time snapshot (docs/money-snapshots.md) rather than converting at
+   * today's rate, so this tab and the exported report of the same period
+   * total the same way.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this._currency());
   }
 
-  // Filter transactions by type
+  /**
+   * The rows on the side the toggle selects, expense or income: every total,
+   * panel and donut slice here counts only these.
+   */
   filteredTransactions = computed(() => {
     return this._transactions().filter(t => t.type === this.selectedType());
   });
 
-  // Total for selected type (using dynamic conversion)
+  /** Total for selected type (using dynamic conversion) */
   total = computed(() => {
     return this.filteredTransactions().reduce((sum, t) => sum + this.toBaseCurrency(t), 0);
   });
 
-  // Category breakdown, through the shared fold: each total rounded to cents,
-  // largest first, a tie by category id. Rows arrive date-descending, so a
-  // local fold listed a tie by whichever row was newest (#488). The input
-  // holds the selected side only, so every row comes back on that side.
+  /**
+   * Category breakdown, through the shared fold: each total rounded to cents,
+   * largest first, a tie by category id. Rows arrive date-descending, so a
+   * local fold listed a tie by whichever row was newest (#488). The input
+   * holds the selected side only, so every row comes back on that side.
+   */
   categoryBreakdown = computed<CategoryBreakdown[]>(() => {
     const categories = this._categories();
     const total = this.total();
@@ -134,7 +144,7 @@ export class CategoryBreakdownComponent {
       });
   });
 
-  // Get transactions for a specific category
+  /** Get transactions for a specific category */
   getTransactionsForCategory(categoryId: string): Transaction[] {
     return this.filteredTransactions()
       .filter(t => t.categoryId === categoryId)
@@ -144,8 +154,10 @@ export class CategoryBreakdownComponent {
 
   hasData = computed(() => this.filteredTransactions().length > 0);
 
-  // Feed the reused donut: map breakdown rows into the CategoryTotal shape it
-  // expects, and pass the raw categories through so it can resolve names/colors.
+  /**
+   * Feed the reused donut: map breakdown rows into the CategoryTotal shape it
+   * expects, and pass the raw categories through so it can resolve names/colors.
+   */
   chartTotals = computed(() =>
     this.categoryBreakdown().map(c => ({
       categoryId: c.categoryId,

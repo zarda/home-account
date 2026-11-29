@@ -102,10 +102,7 @@ describe('CloudLLMProviderService', () => {
     gemini = makeProviderSpy('GeminiService');
     openai = makeProviderSpy('OpenAIService') as unknown as jasmine.SpyObj<OpenAIService>;
     claude = makeProviderSpy('ClaudeService') as unknown as jasmine.SpyObj<ClaudeService>;
-    // Only Gemini has a clear() distinct from reinitialize(): it is the one
-    // provider whose reinitialize falls back to the environment key.
     (gemini as unknown as { clear: jasmine.Spy }).clear = jasmine.createSpy('geminiClear');
-    // OpenAI/Claude additionally expose setModel.
     (openai as unknown as { setModel: jasmine.Spy }).setModel = jasmine.createSpy('openaiSetModel');
     (claude as unknown as { setModel: jasmine.Spy }).setModel = jasmine.createSpy('claudeSetModel');
 
@@ -129,9 +126,6 @@ describe('CloudLLMProviderService', () => {
     expect(service).toBeTruthy();
   });
 
-  // ----------------------------------------------------------------
-  // Reactive status computeds
-  // ----------------------------------------------------------------
   describe('provider status', () => {
     it('reflects the availability signals of each provider', () => {
       gemini.isAvailableSignal.and.returnValue(true);
@@ -159,8 +153,6 @@ describe('CloudLLMProviderService', () => {
     });
 
     it('hasVisionProvider is false when the only configured provider cannot see', () => {
-      // Gemini can be configured for text with no vision model, which is not
-      // the same state as no provider being configured at all.
       gemini.isAvailableSignal.and.returnValue(true);
       (gemini as unknown as { capabilities: ProviderCapabilities }).capabilities = {
         vision: false,
@@ -170,9 +162,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // initializeProviders
-  // ----------------------------------------------------------------
   describe('initializeProviders', () => {
     it('initializes each provider that has an API key', async () => {
       providerKeys.resolve.and.resolveTo({ gemini: 'g-key', openai: 'o-key', claude: 'c-key' });
@@ -184,9 +173,6 @@ describe('CloudLLMProviderService', () => {
       expect((claude as unknown as jasmine.SpyObj<GeminiService>).reinitialize).toHaveBeenCalledWith('c-key');
     });
 
-    // These two used to assert that a provider without a key was skipped,
-    // which is the defect: signing in as an account with no key of its own
-    // left the previous account's clients standing and its keys in use.
     it('clears providers the account has no key for', async () => {
       providerKeys.resolve.and.resolveTo({ gemini: 'g-key' });
 
@@ -204,8 +190,6 @@ describe('CloudLLMProviderService', () => {
 
       await service.initializeProviders();
 
-      // clear(), not reinitialize(undefined) — the latter re-arms Gemini from
-      // the environment key the build ships.
       expect((gemini as unknown as { clear: jasmine.Spy }).clear).toHaveBeenCalled();
       expect(gemini.reinitialize).not.toHaveBeenCalled();
       expect((openai as unknown as jasmine.SpyObj<GeminiService>).reinitialize)
@@ -214,7 +198,6 @@ describe('CloudLLMProviderService', () => {
         .toHaveBeenCalledWith(undefined);
     });
 
-    // The keys never travel through the user document any more.
     it('reads keys from the secrets store, not from preferences', async () => {
       providerKeys.resolve.and.resolveTo({ gemini: 'g-key' });
 
@@ -224,11 +207,6 @@ describe('CloudLLMProviderService', () => {
       expect(auth.currentUser).not.toHaveBeenCalled();
     });
 
-    // Three `[CloudLLMProvider]` lines used to announce each provider as it
-    // came up — and the two `if (openai)` / `if (claude)` blocks existed only
-    // to hold them, since the reinitialize call beneath ran either way. ADR
-    // 0123's rule took the lines out and no-console keeps them out; the
-    // spies above are what says a provider was initialized.
     it('brings every provider up without narrating it', async () => {
       const logSpy = spyOn(console, 'log');
       providerKeys.resolve.and.resolveTo({ gemini: 'g-key', openai: 'o-key', claude: 'c-key' });
@@ -238,10 +216,6 @@ describe('CloudLLMProviderService', () => {
       expect(logSpy).not.toHaveBeenCalled();
     });
 
-    // The strategy's readiness wait reads the keys once more when the bring-up
-    // it waited on could not read them. The key service never rejects a read
-    // that failed: it answers {} and sets its flag, so the flag read as this
-    // bring-up's read lands is that read's own outcome.
     it('reports a key read that failed', async () => {
       providerKeys.resolve.and.callFake(async () => {
         keyReadFailed.set(true);
@@ -276,13 +250,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // A bring-up superseded by a reset or a newer bring-up
-  // ----------------------------------------------------------------
-  // A sign-out's reset, or a newer bring-up, can arrive while a bring-up is
-  // still waiting on the key read or on a provider. What it read belongs to the
-  // account it started for, so it makes no further arm call. Only keyed calls
-  // are held: the reset awaits OpenAI's and Claude's keyless reinitialize().
   describe('a bring-up superseded by a reset or a newer bring-up', () => {
     const geminiClear = () => (gemini as unknown as { clear: jasmine.Spy }).clear;
     const openaiArm = () => (openai as unknown as jasmine.SpyObj<GeminiService>).reinitialize;
@@ -317,14 +284,11 @@ describe('CloudLLMProviderService', () => {
       await expectAsync(bringUp).toBeResolved();
 
       expect(armedKeys()).withContext('keys armed after the reset').toEqual([]);
-      // Nor cleared: by now a provider may hold the next account's own arm,
-      // and a keyless call would take it down (armedKeys() leaves those out).
       expect(geminiClear()).not.toHaveBeenCalled();
       expect(gemini.reinitialize).not.toHaveBeenCalled();
       expect(openaiArm()).not.toHaveBeenCalled();
       expect(claudeArm()).not.toHaveBeenCalled();
 
-      // The positive proof: a bring-up nothing supersedes arms every key read.
       providerKeys.resolve.and.resolveTo(A_KEYS);
       await service.initializeProviders();
       expect(armedKeys()).toEqual(['gA', 'oA', 'cA']);
@@ -347,8 +311,6 @@ describe('CloudLLMProviderService', () => {
       }
       await expectAsync(bringUp).toBeResolved();
 
-      // No call at all, keyed or keyless: a keyless one would clear the
-      // next account's arm.
       expect(openaiArm()).not.toHaveBeenCalled();
       expect(claudeArm()).not.toHaveBeenCalled();
       expect(gemini.reinitialize).not.toHaveBeenCalled();
@@ -371,8 +333,6 @@ describe('CloudLLMProviderService', () => {
       }
       await expectAsync(bringUp).toBeResolved();
 
-      // No call at all, keyed or keyless: a keyless one would clear the
-      // next account's arm, Gemini's included, which this bring-up armed.
       expect(claudeArm()).not.toHaveBeenCalled();
       expect(openaiArm()).not.toHaveBeenCalled();
       expect(gemini.reinitialize).not.toHaveBeenCalled();
@@ -435,7 +395,6 @@ describe('CloudLLMProviderService', () => {
         read.release({});
       }
 
-      // The first returns where it finds the generation moved.
       expect(await first).toEqual({ keyReadFailed: true });
       expect(await second).toEqual({ keyReadFailed: true });
       expect(geminiClear()).toHaveBeenCalledTimes(1);
@@ -457,14 +416,13 @@ describe('CloudLLMProviderService', () => {
       expect(providerKeys.getKey).toHaveBeenCalledOnceWith('gemini');
       expect(gemini.reinitialize).not.toHaveBeenCalled();
 
-      // The positive proof: the same switch, with nothing after it, arms.
       providerKeys.getKey.and.resolveTo('gA');
       await service.reinitializeGemini('t', 'v');
-      expect(gemini.reinitialize).toHaveBeenCalledOnceWith('gA', 't', 'v');
+      expect(gemini.reinitialize)
+        .withContext('the same switch, with no reset after it, arms')
+        .toHaveBeenCalledOnceWith('gA', 't', 'v');
     });
 
-    // A model switch and a typed key are not bring-ups: neither may stop the
-    // one in flight, or OpenAI and Claude would never come up.
     it('a Gemini model switch during a bring-up does not stop it', async () => {
       const read = hold<ProviderSecrets>();
       providerKeys.resolve.and.returnValue(read.promise);
@@ -499,9 +457,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // updateProviderApiKey
-  // ----------------------------------------------------------------
   describe('updateProviderApiKey', () => {
     it('reinitializes gemini', async () => {
       await service.updateProviderApiKey('gemini', 'k');
@@ -518,8 +473,6 @@ describe('CloudLLMProviderService', () => {
       expect((claude as unknown as jasmine.SpyObj<GeminiService>).reinitialize).toHaveBeenCalledWith('k');
     });
 
-    // clear(), not reinitialize(undefined) — the latter re-arms Gemini from the
-    // environment key the build ships, so a cleared key would leave it up.
     it('clears gemini for an undefined key rather than re-arming it', async () => {
       await service.updateProviderApiKey('gemini', undefined);
       expect((gemini as unknown as { clear: jasmine.Spy }).clear).toHaveBeenCalledTimes(1);
@@ -527,9 +480,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // model setters and gemini reinitialization
-  // ----------------------------------------------------------------
   describe('model configuration', () => {
     it('setOpenAIModel delegates to the OpenAI service', () => {
       service.setOpenAIModel('gpt-x');
@@ -555,9 +505,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // getPreferredProvider / provider preferences
-  // ----------------------------------------------------------------
   describe('getPreferredProvider', () => {
     it('returns defaults when no user preferences exist', () => {
       auth.currentUser.and.returnValue(null);
@@ -579,8 +526,6 @@ describe('CloudLLMProviderService', () => {
     });
 
     it('merges defaults for stored preference objects that predate a feature', () => {
-      // A user object saved before the search feature existed has no
-      // `search` key; the default must fill it in.
       const legacyPrefs = {
         receiptScanning: 'openai', categorization: 'openai', insights: 'openai',
       } as LLMProviderPreferences;
@@ -593,9 +538,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // resolveVisionProvider
-  // ----------------------------------------------------------------
   describe('resolveVisionProvider', () => {
     it('skips a preferred text-only provider for a vision-capable fallback', () => {
       const prefs: LLMProviderPreferences = {
@@ -615,9 +557,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Search delegation
-  // ----------------------------------------------------------------
   describe('interpretSearchQuery', () => {
     const context = { today: '2026-07-24', baseCurrency: 'USD', categories: [], goals: [], budgets: [] };
 
@@ -657,9 +596,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // testProviderApiKey
-  // ----------------------------------------------------------------
   describe('testProviderApiKey', () => {
     it('checks gemini availability', async () => {
       gemini.isAvailable.and.returnValue(true);
@@ -681,9 +617,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Provider selection / fallback behaviour, exercised via public methods
-  // ----------------------------------------------------------------
   describe('provider selection and fallback', () => {
     /** Set which providers report as available. */
     function setAvailability(g: boolean, o: boolean, c: boolean): void {
@@ -716,7 +649,6 @@ describe('CloudLLMProviderService', () => {
     });
 
     it('falls back through gemini -> openai -> claude when preferred is down', async () => {
-      // Prefer claude, but only openai is up: fallback order picks openai.
       setAvailability(false, true, false);
       setPreference('receiptScanning', 'claude');
       (openai as unknown as jasmine.SpyObj<GeminiService>).parseReceipt.and.resolveTo(sampleReceipt);
@@ -742,9 +674,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Receipt-scanning delegations (each provider branch)
-  // ----------------------------------------------------------------
   describe('receipt scanning delegations', () => {
     beforeEach(() => {
       gemini.isAvailableSignal.and.returnValue(true);
@@ -759,8 +688,6 @@ describe('CloudLLMProviderService', () => {
     });
 
     it('hands the caller\'s cancellation to the provider', async () => {
-      // Without this the import timeout has nothing to abort, and a request
-      // the user has stopped waiting for keeps uploading on their data plan.
       const { signal } = new AbortController();
 
       await service.parseReceipt('img', { signal });
@@ -817,9 +744,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Categorization delegations
-  // ----------------------------------------------------------------
   describe('categorization delegations', () => {
     const categories: Category[] = [];
 
@@ -893,9 +817,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Insights delegations
-  // ----------------------------------------------------------------
   describe('insights delegations', () => {
     const txns: Transaction[] = [];
     const budgets: Budget[] = [];
@@ -964,9 +885,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Translation delegation
-  // ----------------------------------------------------------------
   describe('translateText', () => {
     const translated = { text: 'Rice ball 150', sourceLanguage: 'Japanese' };
 
@@ -1005,8 +923,6 @@ describe('CloudLLMProviderService', () => {
 
   describe('translateReceiptImage', () => {
     it('throws the vision-gate sentence when nothing can see', async () => {
-      // Available but text-only: proves the vision gate itself, not the
-      // separate "no provider configured" path resolve() already covers.
       gemini.isAvailableSignal.and.returnValue(true);
       (gemini as unknown as { capabilities: ProviderCapabilities }).capabilities = {
         vision: false,
@@ -1018,9 +934,6 @@ describe('CloudLLMProviderService', () => {
     });
   });
 
-  // ----------------------------------------------------------------
-  // Status and info
-  // ----------------------------------------------------------------
   describe('status and info', () => {
     it('isProcessing is true when any provider is processing', () => {
       expect(service.isProcessing()).toBeFalse();
@@ -1048,12 +961,6 @@ describe('CloudLLMProviderService', () => {
   });
 });
 
-/**
- * The same supersession over the real provider services, so the façade's
- * checks are proved together with each provider's own. Only the SDK modules
- * are fakes, handed in through each provider's loadSdk seam; none of them has
- * a transport, so a client built here can send nothing.
- */
 describe('CloudLLMProviderService over the real providers', () => {
   let facade: CloudLLMProviderService;
   let gemini: GeminiService;
@@ -1061,9 +968,6 @@ describe('CloudLLMProviderService over the real providers', () => {
   let claude: ClaudeService;
   let providerKeys: jasmine.SpyObj<ProviderKeyService>;
 
-  // A real GeminiService arms from the build's environment key when it has no
-  // other, and the local (gitignored) environment may carry a real one. Blank
-  // it for the whole describe, as gemini.service.spec.ts does.
   const env = environment as { geminiApiKey?: string };
   let savedGeminiApiKey: string | undefined;
   let hadGeminiApiKey = false;
@@ -1082,9 +986,12 @@ describe('CloudLLMProviderService over the real providers', () => {
 
   /** Every key a fake client was built with, in order. */
   let built: string[];
+  /**
+   * Each provider's loadSdk seam, answered through the gate with a fake SDK
+   * module. None of the fakes has a transport, so a client built here can send
+   * nothing.
+   */
   let loads: { gemini: jasmine.Spy; openai: jasmine.Spy; claude: jasmine.Spy };
-  // One gate over every provider's import. A case that needs later imports to
-  // land straight away swaps in an open one.
   let gate: Promise<void>;
   let openGate: () => void;
 
@@ -1147,7 +1054,6 @@ describe('CloudLLMProviderService over the real providers', () => {
       }
       getGenerativeModel(): typeof model { return model; }
     }
-    // OpenAI and Anthropic are both built from an options object.
     class FakeClient {
       readonly apiKey: string;
       constructor(opts: { apiKey: string }) {
@@ -1157,7 +1063,6 @@ describe('CloudLLMProviderService over the real providers', () => {
     }
 
     gate = new Promise<void>(resolve => { openGate = resolve; });
-    // Reads `gate` at call time, so a swapped-in gate serves later imports.
     const through = (module: unknown) => () => gate.then(() => module);
     const seam = (s: object) => s as unknown as { loadSdk(): Promise<unknown> };
     loads = {
@@ -1191,8 +1096,6 @@ describe('CloudLLMProviderService over the real providers', () => {
     expect(facade.availableProviders()).toEqual([]);
     expect(built).withContext('clients built').toEqual([]);
 
-    // The positive proof: the same imports, asked for by a bring-up nothing
-    // supersedes, arm all three.
     await facade.initializeProviders();
     expect(facade.availableProviders()).toEqual(['gemini', 'openai', 'claude']);
     expect(built).toEqual(['gA', 'oA', 'cA']);
@@ -1206,7 +1109,6 @@ describe('CloudLLMProviderService over the real providers', () => {
       await settle();
       expect(loads.gemini).withContext("the bring-up parked in Gemini's import").toHaveBeenCalledTimes(1);
       await facade.resetProviders();
-      // The next account's imports go through a gate of their own, already open.
       gate = Promise.resolve();
       await facade.initializeProviders();
       expect(openai.isAvailable()).withContext("the next account's OpenAI").toBeTrue();
@@ -1223,8 +1125,6 @@ describe('CloudLLMProviderService over the real providers', () => {
     expect(built).withContext('clients built').toEqual(['oB']);
   });
 
-  // With no Gemini key the bring-up parks in OpenAI's import instead, and
-  // OpenAI's own check keeps OpenAI down. Claude is the façade's to stop.
   it("leaves Claude down when a reset lands while OpenAI imports", async () => {
     providerKeys.resolve.and.resolveTo({ openai: 'oA', claude: 'cA' });
 
@@ -1247,10 +1147,6 @@ describe('CloudLLMProviderService over the real providers', () => {
     expect(built).withContext('clients built').toEqual([]);
   });
 
-  // Without a key of its own, Gemini must stay down, not come up on the key the
-  // build ships: initializeProviders, a model switch and a cleared key all
-  // answer "no key" the same way. The literal is set inside each case and
-  // deleted after it; the describe's own blanking stays in force around it.
   describe('with a build that ships its own Gemini key', () => {
     const ENV_KEY = 'env-key-from-build';
 
@@ -1272,7 +1168,6 @@ describe('CloudLLMProviderService over the real providers', () => {
       openGate();
 
       await facade.updateProviderApiKey('gemini', 'gA');
-      // The positive proof: a typed key arms, so the clear below has a client to take down.
       expect(gemini.isAvailable()).withContext('armed on the typed key').toBeTrue();
       expect(built).toEqual(['gA']);
       built.length = 0;
@@ -1283,8 +1178,6 @@ describe('CloudLLMProviderService over the real providers', () => {
       expect(built).withContext('clients built').toEqual([]);
     });
 
-    // A pin: no caller passes '' today. The guard is truthiness because an
-    // empty key falls back to the build's key just as a missing one does.
     it('an empty key leaves Gemini down', async () => {
       env.geminiApiKey = ENV_KEY;
       openGate();
@@ -1306,7 +1199,6 @@ describe('CloudLLMProviderService over the real providers', () => {
 
       providerKeys.getKey.and.resolveTo('gA');
       await facade.reinitializeGemini('t', 'v');
-      // The positive proof: with a stored key the same switch arms.
       expect(gemini.isAvailable()).withContext('armed on the stored key').toBeTrue();
       expect(gemini.capabilities.vision).withContext('vision on the stored key').toBeTrue();
       expect(built).toEqual(['gA']);
@@ -1319,7 +1211,6 @@ describe('CloudLLMProviderService over the real providers', () => {
       expect(built).withContext('clients built').toEqual([]);
     });
 
-    // A pin: initializeProviders already clears rather than re-arming.
     it('a keyless bring-up leaves Gemini down', async () => {
       env.geminiApiKey = ENV_KEY;
       openGate();

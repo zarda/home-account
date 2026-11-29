@@ -45,8 +45,10 @@ export class GoalProgressCardComponent {
 
   readonly percentage = computed(() => Math.round(goalPercentage(this.goal())));
   readonly barValue = computed(() => Math.min(100, this.percentage()));
-  // Manual contributions plus linked transactions — every figure on the card
-  // reads the same total, or the number line and the bar would disagree.
+  /**
+   * Manual contributions plus linked transactions — every figure on the card
+   * reads the same total, or the number line and the bar would disagree.
+   */
   readonly progressAmount = computed(() => goalProgressAmount(this.goal()));
   readonly remaining = computed(() =>
     Math.max(0, this.goal().targetAmount - this.progressAmount())

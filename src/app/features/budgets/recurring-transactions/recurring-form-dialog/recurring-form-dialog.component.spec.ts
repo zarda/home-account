@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
 import { signal, NO_ERRORS_SCHEMA } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
 
@@ -145,6 +145,18 @@ describe('RecurringFormDialogComponent', () => {
       expect(mockCategoryService.loadCategories).toHaveBeenCalled();
     });
 
+    it('closes its categories read once it is destroyed', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(RecurringFormDialogComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the dialog is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the dialog is destroyed').toBeFalse();
+    });
+
     it('should default to expense type', () => {
       expect(component.type).toBe('expense');
     });
@@ -268,9 +280,6 @@ describe('RecurringFormDialogComponent', () => {
     });
   });
 
-  // `?? 1` read an unset day as the 1st, so an unrelated edit to a rule that
-  // never named a day rewrote its schedule. The null option carries that
-  // "unset" state all the way to the stored frequency map.
   describe('day of month defaults', () => {
     async function createEditComponent(
       recurring: RecurringTransaction
@@ -353,9 +362,6 @@ describe('RecurringFormDialogComponent', () => {
     });
   });
 
-  // A stored date need not honour its declared type, and the readers refuse
-  // such a rule and name this form as the place it gets put right — so this
-  // is the one surface that has to open it rather than throw on it.
   describe('a rule whose stored dates cannot be read', () => {
     /** What a Timestamp field holds after a restore or a hand edit. */
     const notATimestamp = { seconds: 1, nanoseconds: 0 } as unknown as Timestamp;
@@ -404,9 +410,6 @@ describe('RecurringFormDialogComponent', () => {
     }
 
     it('opens a rule whose start date cannot be read, on today', async () => {
-      // Frozen, because the component reads the clock and so does the
-      // assertion: a run that straddles local midnight between the two would
-      // fail on the date rolling over rather than on the behaviour.
       const today = new Date(2026, 8, 19);
       jasmine.clock().install();
       try {
@@ -416,8 +419,6 @@ describe('RecurringFormDialogComponent', () => {
         );
 
         expect(editComponent.startDate?.toDateString()).toBe(today.toDateString());
-        // The rest of the rule still arrives, so the user is editing their own
-        // rule rather than a blank form.
         expect(editComponent.name).toBe('Test');
         expect(editComponent.amount).toBe(100);
       } finally {
@@ -436,16 +437,7 @@ describe('RecurringFormDialogComponent', () => {
     });
   });
 
-  // The services refuse a day, weekday or month outside its range on every
-  // path, and a refused resume names this form as the place the rule is put
-  // right. A day of -60 or a weekday of 9 is what an older build, a restore or
-  // a hand edit can leave behind, and a select holding a value none of its
-  // options carries shows nothing while the old value rides along to the save.
-  // So the form opens such a field on its fallback, and the save no longer
-  // sends the stored value back.
   describe('a rule stored outside its ranges', () => {
-    // 1 January 2024 fell on a Monday, which is neither the stored weekday
-    // below nor the weekday that stored value wraps to.
     const START = new Date(2024, 0, 1);
 
     function ruleWith(frequency: RecurringTransaction['frequency']): RecurringTransaction {
@@ -548,10 +540,6 @@ describe('RecurringFormDialogComponent', () => {
       expect(editComponent.dayOfWeek).toBe(START.getDay());
     });
 
-    // A stored null is a weekday that is there and out of range: the services
-    // and the rules refuse it the way they refuse 9, so it is not the absent
-    // key the last pin below keeps. Only a raw write made before the rules
-    // deploy can have stored it.
     it("opens a weekly rule stored with a null weekday on the start date's weekday, and saves it", async () => {
       const editComponent = await createEditComponent(
         ruleWith({ type: 'weekly', interval: 1, dayOfWeek: null as unknown as number })
@@ -565,8 +553,6 @@ describe('RecurringFormDialogComponent', () => {
       expect(savedFrequency()).toEqual({ type: 'weekly', interval: 1, dayOfWeek: START.getDay() });
     });
 
-    // Pins: a value inside its range opens as itself, the ends of the range
-    // included, and a weekday of 0 (Sunday) is a value and not an absence.
     it('opens a monthly rule on day 15 as day 15 (pin)', async () => {
       const editComponent = await createEditComponent(
         ruleWith({ type: 'monthly', interval: 1, dayOfMonth: 15 })
@@ -603,8 +589,6 @@ describe('RecurringFormDialogComponent', () => {
       ).toBe(6);
     });
 
-    // A weekly rule that never named a weekday is a valid rule, so opening it
-    // is not a repair and an unrelated edit must not write a weekday into it.
     it('leaves a weekly rule that names no weekday without one (pin)', async () => {
       const editComponent = await createEditComponent(ruleWith({ type: 'weekly', interval: 1 }));
 
@@ -645,10 +629,6 @@ describe('RecurringFormDialogComponent', () => {
       expect(component.isValid).toBeFalse();
     });
 
-    // The interval floor exists in three places now — this form, the service
-    // and firestore.rules — because an interval below one is a rule that can
-    // never advance and hangs whichever occurrence walk reaches it. This is
-    // the layer the user meets, and it had no spec.
     it('should be invalid when the interval is zero', () => {
       component.name = 'Test';
       component.amount = 100;
@@ -911,10 +891,6 @@ describe('RecurringFormDialogComponent', () => {
         .toEqual([null, 0, 1, 2, 3, 7, 14, MAX_REMINDER_LEAD_DAYS]);
     });
 
-    // One key per grammatical shape, not a count through a plural rule: only
-    // en.json pluralizes, so a single counted key reads "1 days before" in the
-    // other locales while i18n:check still resolves it. The mock returns an
-    // unmapped key unchanged, so a label is the key the branch picked.
     it('picks a distinct label key and params per lead shape', () => {
       mockTranslationService.t.calls.reset();
 
@@ -959,7 +935,6 @@ describe('RecurringFormDialogComponent', () => {
       expect(result['remindDaysBefore']).toBe(7);
     });
 
-    // Zero is a lead time the user picked, not an empty field.
     it('emits a zero lead time', () => {
       component.name = 'Test';
       component.amount = 100;
@@ -998,12 +973,6 @@ describe('RecurringFormDialogComponent', () => {
   });
 });
 
-/**
- * Every case above overrides the template to `<div></div>`, so none of them
- * would notice a missing `[value]` binding or a wrong option order. This is
- * the one place the real template renders and the day-of-month dropdown is
- * actually opened, the same way a user would meet the option.
- */
 describe('RecurringFormDialogComponent, the day-of-month select through its own template', () => {
   let fixture: ComponentFixture<RecurringFormDialogComponent>;
   let component: RecurringFormDialogComponent;
@@ -1046,9 +1015,6 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
         { provide: CategoryService, useValue: { loadCategories: () => of(probes) } },
         { provide: CurrencyService, useValue: { currencies: signal([]) } },
         {
-          // Echoes the key, so the null option's text is its own catalog key —
-          // the same way the preview table's own real-template describe reads
-          // labels without depending on English wording.
           provide: TranslationService,
           useValue: { t: (key: string) => key }
         },
@@ -1069,14 +1035,11 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
       .find(field => field.querySelector('mat-label')?.textContent?.trim() === 'settings.onDay');
     expect(dayField).withContext('day of month field').toBeTruthy();
 
-    // MatSelect opens on a click of its inner trigger, the same way the
-    // filter panel's currency select is driven.
     const trigger = dayField!.querySelector<HTMLElement>('.mat-mdc-select-trigger');
     trigger!.click();
     fixture.detectChanges();
     flush();
 
-    // Options render into the overlay container, outside the fixture.
     const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
     expect(options[0].textContent?.trim()).toBe('settings.onDaySameAsStart');
 
@@ -1087,8 +1050,6 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
     expect(component.dayOfMonth).toBeNull();
   }));
 
-  // A radio group is entered by its name, so a reader hears that the two
-  // choices are the rule's transaction type before the first of them.
   it('names its Expense / Income group', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector('.type-section mat-button-toggle-group') as HTMLElement;
 
@@ -1097,14 +1058,10 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
   });
 
   describe('its category select', () => {
-    // The panel renders into the CDK overlay, outside the fixture.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    // A category's glyph is drawn in the panel on an option at rest, active
-    // and selected, and is corrected for each. Each probe is chosen in turn,
-    // so each is seen selected.
     it("draws each category's glyph at AA or better on its option at rest, active and selected, in both themes", () => {
       const select = fixture.debugElement
         .queryAll(By.directive(MatSelect))
@@ -1131,15 +1088,6 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
   });
 });
 
-/**
- * Material treats an option whose value is null or undefined as a reset
- * option unless the select sets `canSelectNullableOptions`: a model holding
- * null then shows nothing, whatever the option is labelled. Two of this
- * dialog's selects carry a null that is a real choice, "same day as the start
- * date" and "Off", so each has to show its own label with the field's label
- * floated over it. The reminder's null comes from `reminderOptions`, data the
- * `material:check` gate cannot see, so this is the cover for it.
- */
 describe('RecurringFormDialogComponent, a select whose empty option is a choice', () => {
   let fixture: ComponentFixture<RecurringFormDialogComponent>;
   let component: RecurringFormDialogComponent;
@@ -1159,6 +1107,7 @@ describe('RecurringFormDialogComponent, a select whose empty option is a choice'
       ...overrides
     }) as RecurringTransaction;
 
+  /** Renders the dialog over `recurring`, then waits out the microtask in which ngModel hands each select its value. */
   async function render(recurring: RecurringTransaction): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [RecurringFormDialogComponent],
@@ -1185,7 +1134,6 @@ describe('RecurringFormDialogComponent, a select whose empty option is a choice'
     fixture = TestBed.createComponent(RecurringFormDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    // ngModel hands the value to the select a microtask after the first pass.
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -1246,15 +1194,6 @@ describe('RecurringFormDialogComponent, a select whose empty option is a choice'
   });
 });
 
-/**
- * The start date's control hands back null when its text is emptied or cannot
- * be read as a day, so a cleared field is a null on the model, not a Date. The
- * monthly preview read that date's day, which broke the whole dialog's render
- * the moment the field was emptied, and a save would have sent no start at
- * all. The user meets this by typing into the input, so this drives the real
- * template through it, over the app's own adapter: its strict parse is what
- * turns a half-typed date into a null.
- */
 describe('RecurringFormDialogComponent, a start date the user clears', () => {
   let fixture: ComponentFixture<RecurringFormDialogComponent>;
   let component: RecurringFormDialogComponent;
@@ -1273,9 +1212,6 @@ describe('RecurringFormDialogComponent, a start date the user clears', () => {
         { provide: MAT_DIALOG_DATA, useValue: {} },
         { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
         { provide: CurrencyService, useValue: { currencies: signal([]) } },
-        // The helper's catalog echoes the key and its params, so the preview
-        // reads as the sentence it chose and the day it named, and an empty
-        // preview is the absence of any sentence.
         provideAppDatepickerForTests({ dateFormat: signal('MM/DD/YYYY') }),
         provideNoMotion()
       ],
@@ -1285,11 +1221,9 @@ describe('RecurringFormDialogComponent, a start date the user clears', () => {
     fixture = TestBed.createComponent(RecurringFormDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    // ngModel hands the start date to the input a microtask after the first pass.
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // A rule that is valid in every field but the one under test.
     component.name = 'Rent';
     component.amount = 100;
     component.categoryId = 'cat1';
@@ -1391,13 +1325,6 @@ describe('RecurringFormDialogComponent, a start date the user clears', () => {
   });
 });
 
-/**
- * Both dates are template-driven inputs, so the error each shows is read off
- * its own NgModel. Typed text that names no day is a parse error on that
- * control, said in the field it was typed into. Emptying a field is not an
- * error: the start date's cleared state is handled by the dialog (it will not
- * save), and the end date is optional.
- */
 describe('RecurringFormDialogComponent, a date it cannot read', () => {
   let fixture: ComponentFixture<RecurringFormDialogComponent>;
 
@@ -1426,7 +1353,6 @@ describe('RecurringFormDialogComponent, a date it cannot read', () => {
 
     fixture = TestBed.createComponent(RecurringFormDialogComponent);
     fixture.detectChanges();
-    // ngModel hands the start date to the input a microtask after the first pass.
     await fixture.whenStable();
     fixture.detectChanges();
   });
@@ -1482,7 +1408,6 @@ describe('RecurringFormDialogComponent, a date it cannot read', () => {
 
   it('will not save a new rule while the end date field holds a date it cannot read', () => {
     const component = fixture.componentInstance;
-    // A rule that is valid in every field but the one under test.
     component.name = 'Rent';
     component.amount = 100;
     component.categoryId = 'cat1';
@@ -1526,15 +1451,6 @@ describe('RecurringFormDialogComponent, a date it cannot read', () => {
   });
 });
 
-/**
- * The end date is optional, but a field that holds text naming no day is not
- * an empty one: it shows "Enter a valid date.", and the model beneath it is a
- * null that reads as "no end date". An edit that saved from there would send
- * that null and delete the end date the rule was stored with, in the same
- * moment the field says the text is wrong. So the form will not save while
- * the end field is in that state. Driven through the input over the app's own
- * adapter, the way the user meets it.
- */
 describe('RecurringFormDialogComponent, an edited rule whose end date is typed over', () => {
   let fixture: ComponentFixture<RecurringFormDialogComponent>;
   let component: RecurringFormDialogComponent;
@@ -1573,7 +1489,6 @@ describe('RecurringFormDialogComponent, an edited rule whose end date is typed o
     fixture = TestBed.createComponent(RecurringFormDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    // ngModel hands the dates to the inputs a microtask after the first pass.
     await fixture.whenStable();
     fixture.detectChanges();
   });
@@ -1617,7 +1532,6 @@ describe('RecurringFormDialogComponent, an edited rule whose end date is typed o
   it('is not valid, and does not save, while the end field holds text that is no date', () => {
     typeEnd('not a date');
 
-    // The field says so; the form must agree with it.
     expect(errors()).toEqual(['datepicker.dateInvalid']);
     expect(component.endDate).toBeNull();
     expect(component.isValid).toBeFalse();
@@ -1671,12 +1585,6 @@ describe('RecurringFormDialogComponent, an edited rule whose end date is typed o
   });
 });
 
-/**
- * Start date and End date each end in a calendar button, and the two show
- * together once the rule has an end date. Each is named for the field it
- * fills: the calendar words every toggle reads, then the field's own label,
- * so a screen reader hears two names and a voice user can say either label.
- */
 describe('RecurringFormDialogComponent, its two calendar buttons', () => {
   const pinned = {
     en: ['Open calendar: Start Date', 'Open calendar: End Date (Optional)'],
@@ -1700,7 +1608,6 @@ describe('RecurringFormDialogComponent, its two calendar buttons', () => {
       }).compileComponents();
       const fixture = TestBed.createComponent(RecurringFormDialogComponent);
       fixture.detectChanges();
-      // What the user does to show the End date field beside Start date.
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.end-date-toggle button')!.click();
       fixture.detectChanges();
       expect(fixture.componentInstance.hasEndDate).withContext('the rule has an end date').toBeTrue();

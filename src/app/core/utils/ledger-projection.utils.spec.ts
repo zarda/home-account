@@ -47,9 +47,7 @@ const STORED: readonly Category[] = [
   custom({ id: 'cust_cycle_b', parentId: 'cust_cycle_a' }),
   custom({ id: 'cust_self', parentId: 'cust_self' }),
   custom({ id: 'cust_orphan', parentId: 'deleted_parent' }),
-  // Renamed and recoloured; the stored parent is not the catalog's.
   { ...builtIn('food_groceries'), userId: 'u1', name: 'Supermarket', color: '#00FF00', parentId: 'shopping' },
-  // Soft-deleted.
   { ...builtIn('transport'), userId: 'u1', isActive: false },
 ];
 

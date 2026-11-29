@@ -18,17 +18,10 @@ class UnknownElementComponent {}
 class UnknownPropertyComponent {}
 
 describe('the test harness', () => {
-  // Set by src/test-main.ts, which every Karma run loads after jasmine-core.
   it('fails a spec that sets no expectation', () => {
     expect(jasmine.getEnv().configuration().failSpecWithNoExpectations).toBe(true);
   });
 
-  // The rest is the Karma builder's test-bed init, which src/test-main.ts
-  // copies: an upgrade that changes the builder leaves the copy as it was, so
-  // these hold it to what the specs rely on. TestBed applies the two unknown
-  // options when a spec configures its module, as the specs here do, and puts
-  // the previous mode back when it resets that module after every spec, which
-  // also takes each fixture with it.
   it('fails a template that uses an element nothing imports', () => {
     TestBed.configureTestingModule({ imports: [UnknownElementComponent] });
 
@@ -49,8 +42,6 @@ describe('the test harness', () => {
   it('runs change detection in zone.js', () => {
     const zone = TestBed.inject(NgZone);
 
-    // The zoneless default's zone is a NoopNgZone, which only implements
-    // NgZone, and its run() enters no Angular zone.
     expect(zone).toBeInstanceOf(NgZone);
     expect(zone.run(() => NgZone.isInAngularZone())).toBeTrue();
   });

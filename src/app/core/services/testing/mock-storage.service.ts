@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-// Simple spy implementation that works without jasmine in production builds
+/** Simple spy implementation that works without jasmine in production builds */
 interface SpyCall {
   args: unknown[];
 }
@@ -26,7 +26,10 @@ class SimpleSpy {
  */
 @Injectable()
 export class MockStorageService {
-  // Configurable behaviour
+  /**
+   * The URL an upload at slot 0 answers with; slot N's answer appends `_N`, and clearMocks leaves it
+   * as a spec set it.
+   */
   uploadResult = 'https://storage.example.com/users/test-user-123/receipts/mock.jpg';
   uploadError: Error | null = null;
   /** When set, uploads at this slot (and beyond) reject — for batch rollback tests. */
@@ -61,7 +64,6 @@ export class MockStorageService {
     if (this.failFromSlot !== null && slot >= this.failFromSlot) {
       throw new Error(`upload rejected at slot ${slot}`);
     }
-    // Slot-distinct URLs so callers can assert array ordering.
     return slot === 0 ? this.uploadResult : `${this.uploadResult}_${slot}`;
   }
 

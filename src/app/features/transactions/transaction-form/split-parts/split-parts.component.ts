@@ -34,6 +34,9 @@ import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-
  * The remainder is `splitRemainder`'s, not this component's: the same
  * rounding the service will apply when it writes, so the footer can never
  * promise a figure the write would refuse.
+ *
+ * Each row's remove button stands 8px down, level with the 56px field boxes
+ * beside it rather than with their labels.
  */
 @Component({
   selector: 'app-split-parts',
@@ -53,8 +56,10 @@ import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-
 })
 export class SplitPartsComponent {
   private currencyService = inject(CurrencyService);
-  // The rows re-render after an add, and the new row's select exists only
-  // then (focusWhenRendered).
+  /**
+   * The rows re-render after an add, and the new row's select exists only
+   * then (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),

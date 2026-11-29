@@ -15,7 +15,6 @@
   margin-bottom: 24px;
 }
 
-// History List
 .history-list {
   display: flex;
   flex-direction: column;
@@ -26,10 +25,6 @@
   border: 1px solid var(--border-primary);
   background: var(--surface-card);
 
-  // The status mat-icon doubles as the card avatar: keep Material's 40px
-  // avatar box and flex-center the glyph in it. (The previous bare
-  // `mat-card-avatar` type selector matched nothing — the attribute lives
-  // on the mat-icon element.)
   mat-icon[mat-card-avatar] {
     display: flex;
     align-items: center;
@@ -38,8 +33,6 @@
     height: 40px;
     font-size: var(--text-2xl);
 
-    // The text step of each status, not its fill: a glyph owes 3:1, and the
-    // green and amber fills measure under it on the light card.
     &.completed {
       color: var(--color-success-text);
     }
@@ -53,7 +46,7 @@
     }
   }
 
-  mat-card-title {
+  .mat-mdc-card-title {
     color: var(--text-primary);
   }
 
@@ -61,14 +54,16 @@
     color: var(--text-muted);
   }
 
-  // fileName is a share-sheet attachment id: one unbroken run with no space to wrap at (G3).
-  mat-card-title,
+  .mat-mdc-card-title,
   mat-card-subtitle {
     overflow-wrap: anywhere;
   }
+
+  .imported-time {
+    white-space: nowrap;
+  }
 }
 
-// Stats Grid
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
@@ -84,9 +79,6 @@
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
 
-  // A two-line caption stays under its own centre, and a caption that is one
-  // unbroken run (a key shown for want of its text) breaks at the tile's edge
-  // rather than carrying past it (G3).
   text-align: center;
 
   .label {
@@ -115,13 +107,10 @@
   }
 }
 
-// Chips
 .chips {
   margin: 12px 0;
 }
 
-// Explicit box, not a text-* utility: mat-icon ships a line-height that
-// pushes the glyph low when sized through font utilities.
 .kind-chip mat-icon {
   font-size: 18px;
   width: 18px;
@@ -136,9 +125,6 @@
   margin: 4px 0 0;
 }
 
-// Through Material's own tokens: the chip paints its fill from the first and
-// its label, an inner span, from the second, so a colour set on the chip
-// itself never reaches the text.
 mat-chip {
   &.completed {
     --mat-chip-elevated-container-color: var(--color-success-light);
@@ -156,16 +142,12 @@ mat-chip {
   }
 }
 
-// Errors Section
 .errors {
   border-radius: var(--radius-sm);
   padding: 12px;
   margin-top: 12px;
-  // Mixed into the card it covers rather than into transparent, so the text
-  // on it is measured against one opaque colour.
   background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));
   border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
-  // a thrown message can carry a URL or a bare code with no space to break on (G3)
   overflow-wrap: anywhere;
 
   .error-title {

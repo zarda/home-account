@@ -1,8 +1,7 @@
 <div class="security-settings">
-  <span class="section-label" id="app-lock-label">{{ 'appLock.settingsTitle' | translate }}</span>
+  <h2 class="section-label" id="app-lock-label">{{ 'appLock.settingsTitle' | translate }}</h2>
   <p class="section-description">{{ 'appLock.settingsDescription' | translate }}</p>
 
-  <!-- The section names the group; the switch is named by the words it shows. -->
   <div class="setting-row" role="group" aria-labelledby="app-lock-label">
     <mat-slide-toggle
       [checked]="enabled()"
@@ -61,6 +60,7 @@
           [attr.maxlength]="pinLength"
           [(ngModel)]="newPin"
         />
+        <mat-hint>{{ 'appLock.pinHint' | translate: { length: pinLength } }}</mat-hint>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -73,7 +73,9 @@
           autocomplete="off"
           [attr.maxlength]="pinLength"
           [(ngModel)]="confirmPin"
+          [errorStateMatcher]="pinsDiffer"
         />
+        <mat-error>{{ 'appLock.pinMismatch' | translate }}</mat-error>
       </mat-form-field>
 
       <div class="pin-actions">

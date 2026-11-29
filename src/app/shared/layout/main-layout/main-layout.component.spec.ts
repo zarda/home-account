@@ -1,15 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
-import { BehaviorSubject } from 'rxjs';
-import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { BehaviorSubject, of } from 'rxjs';
+import { BreakpointObserver, BreakpointState, Breakpoints } from '@angular/cdk/layout';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { MainLayoutComponent } from './main-layout.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { createTranslationStub } from '../../../core/services/testing';
+import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
+import { AnnouncerService } from '../../../core/services/announcer.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
+import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 
 const MOBILE = APP_BREAKPOINTS.mobile;
 const TABLET = APP_BREAKPOINTS.tablet;
@@ -41,6 +46,7 @@ describe('MainLayoutComponent', () => {
       'handleAddHotkey',
       'handlePaletteHotkey',
       'handleHelpHotkey',
+      'handleUndoHotkey',
     ]);
 
     await TestBed.configureTestingModule({
@@ -51,7 +57,6 @@ describe('MainLayoutComponent', () => {
         { provide: KeyboardShortcutService, useValue: keyboardShortcuts },
       ],
     })
-      // Isolate from the real header/sidebar/bottom-nav child components.
       .overrideComponent(MainLayoutComponent, { set: { imports: [], template: '<div></div>' } })
       .compileComponents();
 
@@ -69,10 +74,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('status-bar band (#426 part 1)', () => {
-    // The header hides on scroll and takes its own painted band with it
-    // (transform: translateY(-100%)); this host paints a second, fixed band
-    // that never moves, so the shell keeps covering the notch/clock while
-    // the header is off-screen.
     it('paints a fixed band sized to --safe-top, one z-index under the header', () => {
       const hostEl = fixture.nativeElement as HTMLElement;
       hostEl.style.setProperty('--safe-top', '44px');
@@ -105,7 +106,6 @@ describe('MainLayoutComponent', () => {
   it('docks the sidebar on desktop without opening a modal drawer', () => {
     expect(component.isDesktop()).toBeTrue();
     expect(component.isOverlayMode()).toBeFalse();
-    // The single highest-impact layout fix: no auto-opened overlay on load.
     expect(component.sidebarOpen()).toBeFalse();
     expect(component.showDockedSidebar()).toBeTrue();
     expect(component.sidebarVisible()).toBeTrue();
@@ -180,11 +180,9 @@ describe('MainLayoutComponent', () => {
   });
 
   it('onEscape closes the overlay drawer but leaves the docked sidebar alone', () => {
-    // Desktop: escape is a no-op for the docked sidebar.
     component.onEscape();
     expect(component.showDockedSidebar()).toBeTrue();
 
-    // Mobile with open drawer: escape closes it.
     breakpoint$.next(state([MOBILE]));
     fixture.detectChanges();
     component.toggleSidebar();
@@ -197,8 +195,6 @@ describe('MainLayoutComponent', () => {
       expect(onboarding.show).not.toHaveBeenCalled();
     });
 
-    // An effect rather than a one-shot: the authed shell is already mounted
-    // when a degraded profile recovers and the account becomes eligible.
     it('shows the welcome as soon as the service says to', () => {
       shouldShowOnboarding.set(true);
       fixture.detectChanges();
@@ -208,11 +204,9 @@ describe('MainLayoutComponent', () => {
   });
 
   it('onNavItemClicked closes the drawer only in overlay mode', () => {
-    // Desktop: docked sidebar unaffected.
     component.onNavItemClicked();
     expect(component.showDockedSidebar()).toBeTrue();
 
-    // Mobile: closes the drawer.
     breakpoint$.next(state([MOBILE]));
     fixture.detectChanges();
     component.toggleSidebar();
@@ -221,9 +215,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('add-transaction hotkey (#80)', () => {
-    // The host map binds `(document:keydown.n)`, not @HostListener — this
-    // dispatches a real event on document to prove the binding is wired,
-    // not just that the delegating method works in isolation.
     it('reaches the keyboard shortcut service on a bare "n" keydown', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
       fixture.detectChanges();
@@ -231,10 +222,6 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handleAddHotkey).toHaveBeenCalledTimes(1);
     });
 
-    // Angular's KeyEventsPlugin folds every active modifier into the
-    // matched key string for a `keydown.n` binding (e.g. "shift.n"), so a
-    // modified keydown never matches a bare `.n` binding. Pinned here with
-    // real dispatched events rather than assumed from the framework source.
     it('does not fire on shift+n (a capital "N" being typed anywhere)', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', shiftKey: true }));
       fixture.detectChanges();
@@ -258,9 +245,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('command palette hotkey (#80)', () => {
-    // Two host lines, one per platform convention, both dispatched for real:
-    // a binding that never matched would leave the palette unreachable on
-    // whichever platform it belonged to.
     it('reaches the service on ctrl+k', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
       fixture.detectChanges();
@@ -291,9 +275,6 @@ describe('MainLayoutComponent', () => {
   });
 
   describe('shortcuts hotkey (#446)', () => {
-    // On a US layout '?' is Shift+/, and Angular folds the Shift into the
-    // matched key ("shift.?"), so a bare `keydown.?` line alone would never
-    // fire there. Dispatched for real, like the folding pins above.
     it('reaches the service on "?" typed with Shift', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true }));
       fixture.detectChanges();
@@ -301,7 +282,6 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handleHelpHotkey).toHaveBeenCalledTimes(1);
     });
 
-    // Layouts that type '?' on an unshifted key.
     it('reaches the service on "?" typed without Shift', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
       fixture.detectChanges();
@@ -325,24 +305,42 @@ describe('MainLayoutComponent', () => {
       expect(keyboardShortcuts.handlePaletteHotkey).not.toHaveBeenCalled();
     });
   });
+
+  describe('undo hotkey (#557)', () => {
+    const chords: [string, KeyboardEventInit][] = [
+      ['ctrl+z', { key: 'z', ctrlKey: true }],
+      ['meta+z', { key: 'z', metaKey: true }],
+    ];
+    for (const [chord, init] of chords) {
+      it(`reaches the service on ${chord}, and only that handler`, () => {
+        const event = new KeyboardEvent('keydown', init);
+        document.dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(keyboardShortcuts.handleUndoHotkey).toHaveBeenCalledOnceWith(event);
+        expect(keyboardShortcuts.handleAddHotkey).not.toHaveBeenCalled();
+        expect(keyboardShortcuts.handlePaletteHotkey).not.toHaveBeenCalled();
+        expect(keyboardShortcuts.handleHelpHotkey).not.toHaveBeenCalled();
+      });
+    }
+
+    it('is not reached by Shift or Alt held with the chord, nor by a bare "z" being typed', () => {
+      for (const init of [
+        { key: 'Z', ctrlKey: true, shiftKey: true },
+        { key: 'Z', metaKey: true, shiftKey: true },
+        { key: 'z', ctrlKey: true, altKey: true },
+        { key: 'z' },
+      ]) {
+        document.dispatchEvent(new KeyboardEvent('keydown', init));
+      }
+      fixture.detectChanges();
+
+      expect(keyboardShortcuts.handleUndoHotkey).not.toHaveBeenCalled();
+    });
+  });
 });
 
-/**
- * Every case above overrides the template with the harsher
- * `{ imports: [], template: '<div></div>' }` form, and the two DOM reads it
- * does make reach only the host's `::before` band. So the shell's actual job
- * — which of the docked sidebar, the modal drawer and the bottom nav exists
- * at each breakpoint — has never been rendered. `sidebarOpen()` and
- * `showDockedSidebar()` being right is not the same statement as the drawer
- * being in the document, and the drawer's `role`/`aria-modal`/focus-trap are
- * template-only.
- *
- * Partial render: the component's own `imports` are narrowed so
- * `app-header`, `app-sidebar`, `app-bottom-nav` and `router-outlet` are left
- * unresolved. None of them is asserted about here — the assertions are all
- * about this component's own wrappers, classes and ARIA.
- */
-describe('MainLayoutComponent, through its own template', () => {
+describe('MainLayoutComponent, through its own template, its header, sidebar, bottom nav and outlet left unresolved', () => {
   let fixture: ComponentFixture<MainLayoutComponent>;
   let component: MainLayoutComponent;
   let breakpoint$: BehaviorSubject<BreakpointState>;
@@ -368,18 +366,18 @@ describe('MainLayoutComponent, through its own template', () => {
         {
           provide: KeyboardShortcutService,
           useValue: jasmine.createSpyObj('KeyboardShortcutService', [
-            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey',
+            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey', 'handleUndoHotkey',
           ]),
         },
         { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
       .overrideComponent(MainLayoutComponent, {
         set: {
           imports: [A11yModule, TranslatePipe],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's, so the four child elements need excusing here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -390,6 +388,16 @@ describe('MainLayoutComponent, through its own template', () => {
   });
 
   afterEach(() => localStorage.removeItem('homeaccount.sidebar-collapsed'));
+
+  /** Lets the shell render and a notice on Material's real snack bar settle. */
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** The container of the notice Material's snack bar shows. */
+  const noticeContainer = (): HTMLElement =>
+    document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
 
   it('docks the sidebar on desktop and opens no modal drawer', () => {
     fixture.detectChanges();
@@ -421,8 +429,9 @@ describe('MainLayoutComponent, through its own template', () => {
     expect(drawer.getAttribute('role')).toBe('dialog');
     expect(drawer.getAttribute('aria-modal')).toBe('true');
     expect(drawer.getAttribute('aria-label')).toBe('common.navigation');
-    // The drawer is modal, so focus must not be able to walk out behind it.
-    expect(drawer.hasAttribute('cdktrapfocus')).toBeTrue();
+    expect(drawer.hasAttribute('cdktrapfocus'))
+      .withContext('the drawer traps focus: it is modal, so focus may not walk out behind it')
+      .toBeTrue();
   });
 
   it('closes the drawer from its backdrop, by click and by key', () => {
@@ -458,7 +467,6 @@ describe('MainLayoutComponent, through its own template', () => {
     expect(el().querySelector('.bottom-nav-container')?.classList).toContain('visible');
   });
 
-  // A notice lifts itself over the bottom nav by this mark (styles.scss).
   it('marks the body while the bottom nav is shown, and takes the mark away with the shell', () => {
     const marked = () => document.body.classList.contains('bottom-nav-shown');
     fixture.detectChanges();
@@ -475,6 +483,80 @@ describe('MainLayoutComponent, through its own template', () => {
     expect(marked()).withContext('once the shell is gone').toBeFalse();
   });
 
+  it('opens a notice above its own bottom nav on a phone, and only there', async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    try {
+      fixture.detectChanges();
+      at([MOBILE]);
+      notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
+      await settled();
+      const container = noticeContainer();
+      const bar = el().querySelector<HTMLElement>('.bottom-nav-container')!;
+
+      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
+        .withContext("on a phone with a home indicator's 34px inset, the shell's own bar's top edge below the notice's bottom edge")
+        .toBeCloseTo(8, 0);
+
+      at([DESKTOP]);
+      expect(document.documentElement.clientHeight - container.getBoundingClientRect().bottom)
+        .withContext("on desktop, the window's bottom edge below the notice's: Material's own margin, and no lift")
+        .toBeCloseTo(8, 0);
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
+  });
+
+  it('gives its page room at the end on a phone while a notice with an action is up, so the last row scrolls clear of it', async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    const page = (): HTMLElement => el().querySelector<HTMLElement>('.main-container')!;
+    try {
+      fixture.detectChanges();
+      at([MOBILE]);
+      const filler = document.createElement('div');
+      filler.style.height = `${document.documentElement.clientHeight}px`;
+      const last = document.createElement('button');
+      last.type = 'button';
+      last.textContent = 'Rent';
+      last.style.cssText = 'display: block; width: 100%; height: 40px; margin: 0;';
+      el().querySelector('.content-wrapper')!.append(filler, last);
+      const messages = [
+        ['one line', 'Deleted Coffee'],
+        ['three lines or more', `Deleted ${'Weekly groceries and household supplies from the market '.repeat(5)}`],
+      ] as const;
+      for (const [lines, message] of messages) {
+        last.blur();
+        page().scrollTop = page().scrollHeight;
+        notice = TestBed.inject(NotificationService).withAction(message, 'Undo');
+        await settled();
+        const container = noticeContainer();
+        if (lines !== 'one line') {
+          expect(container.getBoundingClientRect().height).withContext(`the notice's height, on ${lines}`).toBeGreaterThanOrEqual(88);
+        }
+        expect(container.getBoundingClientRect().top)
+          .withContext(`on ${lines}, the notice's top edge, above the bottom edge of the last row at the page's end`)
+          .toBeLessThan(last.getBoundingClientRect().bottom);
+
+        last.focus();
+
+        expect(document.activeElement).withContext('the last row, focused').toBe(last);
+        expect(container.getBoundingClientRect().top - last.getBoundingClientRect().bottom)
+          .withContext(`on ${lines}, the notice's top edge, below the focused last row's bottom edge`)
+          .toBeCloseTo(8, 0);
+        notice.dismiss();
+        await settled();
+      }
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
+    expect(getComputedStyle(page()).paddingBottom).withContext("the page's end, once the notice has gone").toBe('0px');
+  });
+
   it('takes the docked sidebar out of the layout when it is collapsed', () => {
     fixture.detectChanges();
     component.toggleSidebar();
@@ -482,8 +564,9 @@ describe('MainLayoutComponent, through its own template', () => {
 
     expect(el().querySelector('.sidebar-docked')).toBeNull();
     expect(el().querySelector('.main-container')?.classList).not.toContain('with-docked-sidebar');
-    // Collapsing is not opening a drawer: desktop never gets a modal.
-    expect(el().querySelector('.sidebar-drawer')).toBeNull();
+    expect(el().querySelector('.sidebar-drawer'))
+      .withContext('the modal drawer, absent: collapsing on desktop opens none')
+      .toBeNull();
   });
 
   it('removes an open drawer from the document when growing into desktop', () => {
@@ -497,5 +580,127 @@ describe('MainLayoutComponent, through its own template', () => {
 
     expect(el().querySelector('.sidebar-drawer')).toBeNull();
     expect(el().querySelector('.sidebar-docked')).not.toBeNull();
+  });
+});
+
+describe('MainLayoutComponent, its real bottom nav under a notice on a phone', () => {
+  let fixture: ComponentFixture<MainLayoutComponent>;
+  let breakpoint$: BehaviorSubject<BreakpointState>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /**
+   * The answer to each media query the shell and Material's snack bar ask for. The window is a portrait
+   * phone's, so Material's Breakpoints.HandsetPortrait matches and Material marks the notice's pane as a
+   * handset's, the mark the bar's pass-through keys on. A window under 600px held sideways shows the bar
+   * too, but does not match HandsetPortrait, so its pane carries no such mark; it is not read here.
+   */
+  const observe = (query: string | readonly string[]) =>
+    [query].flat().includes(Breakpoints.HandsetPortrait)
+      ? of<BreakpointState>({ matches: true, breakpoints: { [Breakpoints.HandsetPortrait]: true } })
+      : breakpoint$.asObservable();
+
+  beforeEach(async () => {
+    localStorage.removeItem('homeaccount.sidebar-collapsed');
+    breakpoint$ = new BehaviorSubject<BreakpointState>(state([DESKTOP]));
+
+    await TestBed.configureTestingModule({
+      imports: [MainLayoutComponent],
+      providers: [
+        provideRouter([]),
+        { provide: BreakpointObserver, useValue: { observe } },
+        {
+          provide: OnboardingService,
+          useValue: { shouldShow: signal(false), show: jasmine.createSpy('show') },
+        },
+        {
+          provide: KeyboardShortcutService,
+          useValue: jasmine.createSpyObj('KeyboardShortcutService', [
+            'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey', 'handleUndoHotkey',
+          ]),
+        },
+        {
+          provide: QuickAddService,
+          useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction', 'openScanReceipt', 'openImportPhotos']),
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(MainLayoutComponent, {
+        set: { imports: [A11yModule, TranslatePipe, BottomNavComponent], schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(MainLayoutComponent);
+  });
+
+  afterEach(() => localStorage.removeItem('homeaccount.sidebar-collapsed'));
+
+  /** Lets the shell render and a notice on Material's real snack bar settle. */
+  async function settled(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** What a tap at the centre of `target` lands on, and whether that is `target` or inside it. */
+  function tapAtCentre(target: Element): { landsOn: Element | null; reaches: boolean } {
+    const box = target.getBoundingClientRect();
+    const landsOn = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return { landsOn, reaches: !!landsOn && target.contains(landsOn) };
+  }
+
+  /** An element as a failure names it: its tag and its classes. */
+  const nameOf = (node: Element | null) =>
+    node ? `${node.tagName.toLowerCase()}${[...node.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+  it("lets a tap on each of the bar's tabs and on Add reach it while a notice with an action stands above the bar on a portrait phone, where Material marks the notice's pane as a handset's, the notice's own Undo still taking one", async () => {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    try {
+      fixture.detectChanges();
+      breakpoint$.next(state([MOBILE]));
+      fixture.detectChanges();
+      notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
+      let undone = 0;
+      notice.onAction(() => (undone += 1));
+      await settled();
+
+      const bar = el().querySelector<HTMLElement>('.bottom-nav-container');
+      const container = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container');
+      const parts = Array.from(el().querySelectorAll<HTMLElement>('.bottom-nav .nav-item, .bottom-nav .action-button'));
+      expect(bar).withContext("the shell's bottom nav").not.toBeNull();
+      expect(container).withContext('the notice').not.toBeNull();
+      expect(parts.length).withContext("the bar's four tabs and its Add").toBe(5);
+      if (!bar || !container) return;
+
+      expect(container.closest('.cdk-overlay-pane')?.classList.contains('mat-mdc-snack-bar-handset'))
+        .withContext("the notice's pane, which Material marks as a handset's on a portrait phone")
+        .toBeTrue();
+      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
+        .withContext("the bar's top edge below the notice's bottom edge, the lift a home indicator's 34px inset gives, as before")
+        .toBeCloseTo(8, 0);
+      for (const part of parts) {
+        const { landsOn, reaches } = tapAtCentre(part);
+        expect(reaches)
+          .withContext(`a tap at the centre of ${part.getAttribute('aria-label')}, past the notice's pane, which holds the lift's margin over the bar; it lands on ${nameOf(landsOn)}`)
+          .toBeTrue();
+      }
+
+      const undo = container.querySelector<HTMLElement>('button');
+      expect(undo).withContext("the notice's Undo").not.toBeNull();
+      if (!undo) return;
+      const { landsOn, reaches } = tapAtCentre(undo);
+      expect(reaches).withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`).toBeTrue();
+      (landsOn as HTMLElement | null)?.click();
+      await settled();
+      expect(undone).withContext('Undo, pressed where the tap landed').toBe(1);
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
   });
 });

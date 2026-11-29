@@ -62,7 +62,6 @@ import { BulkShareKind, RowSharingService, ShareOutcome } from '../../../core/se
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
-import { focusDropped } from '../../../core/utils/focus.utils';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
@@ -72,15 +71,46 @@ import { LocationLabelPipe } from '../../../shared/pipes/location-label.pipe';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { FitTextDirective } from '../../../shared/directives/fit-text.directive';
 
-// How far outside the scroll container an edge may be and still trigger a
-// prefetch (matches the IntersectionObserver rootMargin).
+/**
+ * How far outside the scroll container an edge may be and still trigger a
+ * prefetch (matches the IntersectionObserver rootMargin).
+ */
 const PREFETCH_MARGIN_PX = 600;
-// Auto-fill cap per trigger: bounds how much history one search that matches
-// almost nothing can scan.
+/**
+ * Auto-fill cap per trigger: bounds how much history one search that matches
+ * almost nothing can scan.
+ */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
+/** Where a row stands in the list: its index, and the ids of the rows right after and right before it. */
+interface RowPlace {
+  index: number;
+  after?: string;
+  before?: string;
+}
+
+/** Row `id`'s place in `rows`, or null when it is not listed. */
+function placeOf(id: string, rows: readonly Transaction[]): RowPlace | null {
+  const index = rows.findIndex(row => row.id === id);
+  return index < 0 ? null : { index, after: rows[index + 1]?.id, before: rows[index - 1]?.id };
+}
+
+/**
+ * The transactions page's list: a sliding window of rows, shown as a table at desktop widths and as
+ * the shared transaction rows below them.
+ *
+ * Its host turns the browser's own scroll anchoring off (`overflow-anchor: none`): `runAnchored`
+ * corrects `scrollTop` itself when rows are prepended or trimmed, and the browser's correction on top
+ * of it would shift the rows twice.
+ *
+ * In the select bar's head the count's basis is its content's width rather than zero, so Done drops
+ * to a line of its own before either is squeezed.
+ *
+ * The phone row's menu trigger is sized in this component's stylesheet, not in the row's: projected
+ * content carries this component's encapsulation attribute, so the row's own rules cannot reach it.
+ */
 @Component({
   selector: 'app-transaction-list',
   standalone: true,
@@ -105,16 +135,12 @@ const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
   templateUrl: './transaction-list.component.html',
   styleUrl: './transaction-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // On the document, so Escape leaves the select mode from wherever focus is
-  // in the list (the toggle, the bar, a row or its checkbox), and only once
-  // an overlay has passed on it: a tooltip open on a row's button takes its
-  // Escape at the body and stops it there.
   host: {
     '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class TransactionListComponent {
-  // Modern Angular 21: signal-based inputs/outputs
+  /** Modern Angular 21: signal-based inputs/outputs */
   transactions = input<Transaction[]>([]);
   categories = input<Map<string, Category>>(new Map());
   dateSortDirection = input<WindowSortDirection>('desc');
@@ -140,8 +166,10 @@ export class TransactionListComponent {
   private announcer = inject(AnnouncerService);
   private analytics = inject(AnalyticsService);
 
-  // Where focus goes once a confirmed delete's row has left the list and
-  // taken the control that held focus with it (focusWhenRendered).
+  /**
+   * Where focus goes once a confirmed delete's row has left the list and
+   * taken the control that held focus with it (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: this.injector,
@@ -149,10 +177,22 @@ export class TransactionListComponent {
   };
 
   /**
-   * The row of a confirmed delete until it leaves the list: its id, and its
-   * place in the list, kept up to date while rows load or go above it.
+   * The row of a confirmed delete, from the confirm until focus has been
+   * handed on past it to a row or the empty state: its id, its place in the
+   * list and the rows on either side of it, kept up to date while rows load
+   * or go around it.
    */
-  private readonly deletedRow = signal<{ readonly id: string; index: number } | null>(null);
+  private readonly deletedRow = signal<({ readonly id: string } & RowPlace) | null>(null);
+
+  /**
+   * The window's resetSeq as the list's own Retry, shown in place of every
+   * row, was pressed, until the load it started has landed or failed; null
+   * otherwise. That Retry leaves as the load starts and takes focus with it.
+   * A load that lands with no row, no empty state and no failure is still
+   * filling past a search, tag or amount, and it stays set through that
+   * fill, until a row, the empty state or a failed page shows.
+   */
+  private readonly retriedAt = signal<number | null>(null);
 
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });
@@ -161,10 +201,6 @@ export class TransactionListComponent {
   readonly householdNames = computed(
     () => new Map(this.shareTargets().map(target => [target.householdId, target.name]))
   );
-
-  // === Select mode ===
-  // Many rows chosen at once, then shared into or taken out of households
-  // together. Offered only to an account that belongs to a household.
 
   readonly maxBulkShare = MAX_BULK_SHARE;
 
@@ -221,19 +257,23 @@ export class TransactionListComponent {
   /** Share with… and Stop sharing wait for a row, and for a run to finish. */
   readonly bulkHeld = computed(() => this.selectedCount() === 0 || this.bulkRunning());
 
-  // `read`, because the toggle is a MatButton host, whose reference is the
-  // component rather than the element.
+  /**
+   * `read`, because the toggle is a MatButton host, whose reference is the
+   * component rather than the element.
+   */
   private selectToggle = viewChild('selectToggle', { read: ElementRef<HTMLElement> });
 
   readonly displayedColumns = computed(() => this.inSelectMode() ? ['select', ...TABLE_COLUMNS] : TABLE_COLUMNS);
 
-  // Templates cannot call module functions, so the model helper is exposed
-  // through the component.
+  /**
+   * Templates cannot call module functions, so the model helper is exposed
+   * through the component.
+   */
   receiptCount(transaction: Transaction): number {
     return receiptImageCount(transaction);
   }
 
-  // At most three tag chips in the description cell; the rest fold into "+N".
+  /** At most three tag chips in the description cell; the rest fold into "+N". */
   visibleTags(transaction: Transaction): string[] {
     return transaction.tags?.slice(0, 3) ?? [];
   }
@@ -253,15 +293,19 @@ export class TransactionListComponent {
     return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`;
   }
 
-  // Only one of the two views is instantiated; previously both were rendered
-  // and the inactive one merely hidden with CSS, doubling the DOM.
+  /**
+   * Only one of the two views is instantiated; previously both were rendered
+   * and the inactive one merely hidden with CSS, doubling the DOM.
+   */
   isDesktopTable = toSignal(
     this.breakpointObserver.observe('(min-width: 768px)').pipe(map(result => result.matches)),
     { initialValue: false }
   );
 
-  // The whole filtered result set is loaded; client-side column sorts are only
-  // honest in this state.
+  /**
+   * The whole filtered result set is loaded; client-side column sorts are only
+   * honest in this state.
+   */
   fullyLoaded = computed(
     () => this.windowSource.reachedStart() && this.windowSource.reachedEnd()
   );
@@ -283,9 +327,11 @@ export class TransactionListComponent {
   private fetching = false;
   private fetchCheckScheduled = false;
 
-  // Sort state: 'date' delegates to the server-ordered window (pass-through);
-  // amount/description sort the loaded rows client-side and are enabled only
-  // when the window holds the complete result set.
+  /**
+   * Sort state: 'date' delegates to the server-ordered window (pass-through);
+   * amount/description sort the loaded rows client-side and are enabled only
+   * when the window holds the complete result set.
+   */
   private sortActive = signal<string>('date');
   private clientSortDirection = signal<'asc' | 'desc'>('desc');
 
@@ -312,18 +358,12 @@ export class TransactionListComponent {
   constructor() {
     afterNextRender(() => this.setupEdgeObserver());
 
-    // A row whose shares changed is read again, so its chip follows: the
-    // window reads rows once, and an edit's shares land after the edit's
-    // own refresh may already have read the row.
     const sharedAt = this.rowSharing.revision();
     effect(() => {
       if (this.rowSharing.revision() === sharedAt) return;
       untracked(() => void this.windowSource.refresh());
     });
 
-    // Window data changed (page fetched, filters reset, mutation applied):
-    // re-check the edges once the DOM reflects it, since a sentinel that
-    // stayed continuously visible never re-fires the IntersectionObserver.
     effect(() => {
       this.windowSource.window();
       this.windowSource.reachedStart();
@@ -331,40 +371,48 @@ export class TransactionListComponent {
       untracked(() => this.scheduleFetchCheck());
     });
 
-    // Scroll a freshly mutated row into view and flash it.
     effect(() => {
       const target = this.windowSource.scrollTarget();
       if (!target) return;
       untracked(() => this.scrollToTarget(target.id));
     });
 
-    // A confirmed delete's row leaves the moment the confirm closes, since
-    // the page hides it while its delete waits out the Undo window, and takes
-    // the control that held focus with it. Until it has gone the row's place
-    // is followed; then focus goes to the row now in that place
-    // (focusAfterDelete). A list left with no row and no empty state is still
-    // loading past a filter only the loaded rows are matched against: the
-    // hand-off waits for either.
+    effect(() => {
+      if (this.windowSource.loadError() === 'initial') untracked(() => this.focusRetryInPlaceOfRows());
+    });
+
+    effect(() => {
+      const pressedAt = this.retriedAt();
+      if (pressedAt === null) return;
+      const failed = this.windowSource.loadError();
+      if (this.windowSource.resetSeq() === pressedAt && failed === null) return;
+      if (failed === null && this.sortedTransactions().length === 0 && !this.showEmptyState()) return;
+      untracked(() => {
+        this.retriedAt.set(null);
+        this.focusAfterRetry();
+      });
+    });
+
     effect(() => {
       const deleted = this.deletedRow();
       if (!deleted) return;
       const rows = this.sortedTransactions();
-      const index = rows.findIndex(row => row.id === deleted.id);
-      if (index >= 0) {
-        deleted.index = index;
+      const place = placeOf(deleted.id, rows);
+      if (place) {
+        Object.assign(deleted, place);
         return;
       }
-      if (rows.length === 0 && !this.showEmptyState()) return;
+      const failed = this.windowSource.loadError();
+      if (rows.length === 0 && !this.showEmptyState() && failed === null) return;
+      const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
-        this.deletedRow.set(null);
-        this.focusAfterDelete(deleted.index, rows);
+        if (!atRetry) this.deletedRow.set(null);
+        this.focusAfterDelete(deleted, rows);
       });
     });
   }
 
   onSortChange(sort: Sort): void {
-    // MatSort cycles asc → desc → none; "none" falls back to the default
-    // server order.
     if (!sort.direction || sort.active === 'date') {
       this.sortActive.set('date');
       this.dateSortChange.emit((sort.direction || 'desc') as WindowSortDirection);
@@ -374,18 +422,49 @@ export class TransactionListComponent {
     this.clientSortDirection.set(sort.direction as 'asc' | 'desc');
   }
 
+  /**
+   * Retry, above the rows, below them or in place of them. The list's own,
+   * in place of every row, is followed until its load lands or fails
+   * (retriedAt), unless a delete is being followed, whose hand-off already
+   * waits through that load.
+   */
   onRetry(): void {
+    if (this.windowSource.loadError() === 'initial' && this.deletedRow() === null) {
+      this.retriedAt.set(this.windowSource.resetSeq());
+    }
     void this.windowSource.retry();
   }
 
-  // The empty-state CTA (shown both for a genuinely empty list and for
-  // filters that match nothing) opens the same quick-add seam as the bottom
-  // nav and the page's own add button.
+  /**
+   * Once the load the list's own Retry started has landed, focus, dropped as
+   * that Retry left, goes to the first row's menu button, or its checkbox
+   * while rows are being chosen; with no row, to the empty state's button;
+   * and to the Retry again if the load failed again. A load still filling
+   * past a search, tag or amount is waited for (retriedAt) until its first
+   * row or its empty state shows; a page that fails during that fill hands
+   * focus to that page's Retry. Focus the reader has put anywhere else stays
+   * there.
+   */
+  private focusAfterRetry(): void {
+    const first = this.sortedTransactions()[0]?.id;
+    const checkbox = first === undefined ? [] : [`[data-tx-id="${CSS.escape(first)}"] .row-select input`];
+    focusWhenRendered(
+      this.focus,
+      [...this.menuButtonsOf(first), ...checkbox, 'app-empty-state button', '.initial-error button', '.edge-row button'],
+      { onlyIfDropped: true }
+    );
+  }
+
+  /**
+   * The empty-state CTA (shown both for a genuinely empty list and for
+   * filters that match nothing) opens the same quick-add seam as the bottom
+   * nav and the page's own add button.
+   */
   onAddFromEmptyState(): void {
     this.quickAdd.openAddTransaction();
   }
 
-  // Helper methods - these are called from template, so they're fine as methods
+  /** Helper methods - these are called from template, so they're fine as methods */
   getCategoryName(categoryId: string): string {
     return this.categoryHelperService.getCategoryName(categoryId, this.categories());
   }
@@ -402,9 +481,11 @@ export class TransactionListComponent {
     return this.currencyService.formatCurrency(amount, currency);
   }
 
-  // Secondary line for foreign-currency rows: what the row counts as in the
-  // user's base currency (write-time snapshot; live conversion for legacy
-  // rows). Null for rows already in the base currency.
+  /**
+   * Secondary line for foreign-currency rows: what the row counts as in the
+   * user's base currency (write-time snapshot; live conversion for legacy
+   * rows). Null for rows already in the base currency.
+   */
   convertedAmount(transaction: Transaction): string | null {
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
     if (transaction.currency === baseCurrency) return null;
@@ -537,8 +618,6 @@ export class TransactionListComponent {
     for (const action of landedKinds(landed)) this.analytics.trackHouseholdAction({ action });
   }
 
-  // === Select mode ===
-
   /**
    * Enters the mode or, from Done, leaves it. The toggle is one element in
    * both states, so focus stays on it either way.
@@ -668,7 +747,6 @@ export class TransactionListComponent {
   private chooseHouseholds(kind: BulkShareKind, suggested: string[]): void {
     const targets = this.shareTargets();
     const ids = [...this.selection()];
-    // The dialog is modal: nothing leaves or enters the mode while it is open.
     const session = this.selectSession;
     this.dialog
       .open<ShareDialogComponent, ShareDialogData, string[]>(ShareDialogComponent, {
@@ -709,7 +787,6 @@ export class TransactionListComponent {
     try {
       const outcome = await this.rowSharing.applyToRows(kind, ids, households, targets, fraction =>
         this.bulkProgress.set(Math.round(Math.min(1, Math.max(0, fraction)) * 100)));
-      // One action for the run, however many rows: see landedKinds.
       if (outcome.landed.length > 0) this.analytics.trackHouseholdAction({ action: kind });
       if (!outcome.failed && session === this.selectSession) {
         const applied = new Set(ids);
@@ -720,9 +797,7 @@ export class TransactionListComponent {
       this.bulkRunning.set(false);
     }
     if (this.destroyRef.destroyed || !this.inSelectMode()) return;
-    afterNextRender(() => {
-      if (focusDropped()) this.selectToggle()?.nativeElement.focus();
-    }, { injector: this.injector });
+    focusWhenRendered(this.focus, '.select-toggle', { onlyIfDropped: true });
   }
 
   /**
@@ -778,13 +853,7 @@ export class TransactionListComponent {
    * shows can change while it is open, and a row gone by then is passed over.
    */
   confirmDelete(transaction: Transaction, from: 'menu' | 'drawer' = 'menu'): void {
-    const index = this.sortedTransactions().findIndex(row => row.id === transaction.id);
-    // A split part deletes just that row — the group is never queried, so
-    // the confirm can only say so because the field rides the row itself.
-    // A row with a description is quoted by it; an untitled one is asked
-    // about as "this untitled transaction", or a split part as "this untitled
-    // part", never as the catalog's words for one in quotes, which would read
-    // as its name.
+    const opened = placeOf(transaction.id, this.sortedTransactions());
     const part = !!transaction.splitGroupId;
     const message = isUntitled(transaction.description)
       ? this.translationService.t(
@@ -808,11 +877,8 @@ export class TransactionListComponent {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (!confirmed) return;
-      // Rows can load above the row, or be trimmed from above it, while the
-      // confirm is open: its place is read again now, and the place it had
-      // as the confirm opened stands only for a row gone by then.
-      const now = this.sortedTransactions().findIndex(row => row.id === transaction.id);
-      this.deletedRow.set({ id: transaction.id, index: now >= 0 ? now : index });
+      const place = placeOf(transaction.id, this.sortedTransactions()) ?? opened ?? { index: -1 };
+      this.deletedRow.set({ id: transaction.id, ...place });
       this.delete.emit(transaction);
     });
   }
@@ -854,22 +920,24 @@ export class TransactionListComponent {
     if (followed && followed.id !== id) return;
     this.deletedRow.set(null);
     this.windowSource.requestScrollTo(id);
-    // Material marks a notice that has started to leave with mat-exit.
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
-    // While rows are being chosen, the phone's row shows its checkbox in
-    // place of its menu button.
     const checkbox = `[data-tx-id="${CSS.escape(id)}"] .row-select input`;
     focusWhenRendered(this.focus, [...this.menuButtonsOf(id), checkbox], { onlyIfDropped: true, from: leaving ?? null });
   }
 
   /**
    * Hands focus on once a deleted row has left the list: to the menu button
-   * of the row now in its place, else of the row before it, else to the
-   * empty state's button. The confirm gives focus back to the row's menu
-   * button, from the drawer too (confirmDelete), and that button leaves with
-   * the row, which drops focus to the document. Only then does it move: focus
-   * the reader has put anywhere else stays there.
+   * of the row that followed it as it was last listed, else of the row
+   * before it, wherever rows that loaded or went in the change it left in
+   * have moved them; with neither listed any more, of the row now at its
+   * index, else of the row before that index; else to the empty state's
+   * button. Its neighbours come ahead of its index, which a page loaded
+   * above it in that same change would point at a row above it. The
+   * confirm gives focus back to the row's menu button, from the drawer too
+   * (confirmDelete), and that button leaves with the row, which drops focus
+   * to the document. Only then does it move: focus the reader has put
+   * anywhere else stays there.
    *
    * The menu button rather than the drawer's own Delete, which is shut by
    * then, so a swipe lands where a menu does. Both views' buttons are named,
@@ -877,15 +945,46 @@ export class TransactionListComponent {
    * the confirm and the refresh. There is no list heading to fall back on,
    * and the select toggle shows only for an account in a household, so
    * neither is a landing.
+   *
+   * The row leaves the moment the confirm closes, since the page hides it
+   * while its delete waits out the Undo window; until then its place is
+   * followed (deletedRow). A list it leaves with no row, no empty state and
+   * no failed load is still loading past a search, tag or amount only the
+   * loaded rows are matched against, and the hand-off waits for its first
+   * row or its empty state. Once a load has failed it waits no longer: the
+   * last landing is the Retry of that load, the one edge row that holds a
+   * button. Focus rests there, and the row is still followed: that Retry
+   * leaves as soon as a load starts, the reader's press of it or the
+   * refresh the delete itself starts as its Undo window ends, and the
+   * hand-off then waits for that load and lands as it would have, or on the
+   * Retry of a load that failed again. The list's own Retry shows in place
+   * of every row, so it is the landing even with rows left; the Retry above
+   * or below the rows, of a page that failed, is one only once no row is
+   * left. A spinner's edge row holds no button, so it is never a landing.
    */
-  private focusAfterDelete(index: number, rows: readonly Transaction[]): void {
-    const after = rows[index];
-    const before = rows[Math.min(index, rows.length) - 1];
+  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[]): void {
+    const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
-      [...this.menuButtonsOf(after?.id), ...this.menuButtonsOf(before?.id), 'app-empty-state button'],
+      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row button'],
       { onlyIfDropped: true }
     );
+  }
+
+  /**
+   * A load that fails while focus is in the list shows the list's Retry in
+   * place of every row, and the control that held focus leaves with them:
+   * the menu button of the row a delete handed focus to, once the refresh
+   * that delete starts at the end of its Undo window has failed, or any
+   * other row's control. Focus then goes to that Retry once it renders.
+   * Where focus stands is read before the rows go, as the failure is first
+   * seen: focus nowhere in the list, as on a first load that fails, is left
+   * where it is, and so is focus on a control the failure leaves standing.
+   */
+  private focusRetryInPlaceOfRows(): void {
+    const host = this.host.nativeElement;
+    if (!host.contains(host.ownerDocument.activeElement)) return;
+    focusWhenRendered(this.focus, '.initial-error button', { onlyIfDropped: true });
   }
 
   /** The menu button of the row with this id, in the desktop table and in the phone list. */
@@ -895,13 +994,14 @@ export class TransactionListComponent {
     return [`${scope} .action-btn`, `${scope} .row-menu-btn`];
   }
 
-  // === Sliding-window scroll integration ===
-
+  /**
+   * Adopts the paging root and watches both sentinels within the prefetch margin. The observer only
+   * wakes the fetch loop, which measures the edges itself, so a stale intersection can neither stall
+   * the loop nor make it fetch too much.
+   */
   private setupEdgeObserver(): void {
     this.scrollParent = this.findScrollParent(this.host.nativeElement);
 
-    // The observer only wakes the loop; the loop itself re-measures geometry,
-    // so stale intersection state can never wedge or over-fetch it.
     const observer = new IntersectionObserver(() => void this.maybeFetch(), {
       root: this.scrollParent,
       rootMargin: `${PREFETCH_MARGIN_PX}px 0px`
@@ -923,7 +1023,6 @@ export class TransactionListComponent {
       if (overflowY === 'auto' || overflowY === 'scroll') return parent;
       parent = parent.parentElement;
     }
-    // null = the viewport scrolls (also what IntersectionObserver expects).
     return null;
   }
 
@@ -931,6 +1030,11 @@ export class TransactionListComponent {
     return this.scrollParent ?? ((document.scrollingElement as HTMLElement) ?? document.documentElement);
   }
 
+  /**
+   * Runs the fetch loop once after the next render, however many changes ask for it before then. The
+   * constructor asks whenever the window's rows or edges change, since a sentinel that stayed in view
+   * through the change never fires the IntersectionObserver again.
+   */
   private scheduleFetchCheck(): void {
     if (this.fetchCheckScheduled) return;
     this.fetchCheckScheduled = true;
@@ -943,17 +1047,19 @@ export class TransactionListComponent {
     );
   }
 
-  // Keep pulling pages while an edge is inside the prefetch margin. Covers
-  // fast flings (a batch lands, the edge is still near, fetch again) and
-  // batches emptied entirely by client-only filters (no height change, so the
-  // observer alone would never re-fire).
+  /**
+   * Keep pulling pages while an edge is inside the prefetch margin. Covers
+   * fast flings (a batch lands, the edge is still near, fetch again) and
+   * batches emptied entirely by client-only filters (no height change, so the
+   * observer alone would never re-fire).
+   */
   private async maybeFetch(): Promise<void> {
     if (this.fetching || this.windowSource.isInitialLoading()) return;
     this.fetching = true;
     try {
       for (let i = 0; i < MAX_AUTO_FETCHES; i++) {
         const source = this.windowSource;
-        if (source.loadError()) break; // wait for the retry button
+        if (source.loadError()) break;
 
         if (this.isNearEdge('bottom') && !source.reachedEnd()) {
           if ((await this.runAnchored(() => source.fetchNext())) === 0) break;
@@ -987,12 +1093,14 @@ export class TransactionListComponent {
     );
   }
 
-  // Scroll-anchor compensation: measure the first row visible at the container
-  // top before the window mutates, re-measure it after render but before
-  // paint, and shift scrollTop by the drift. Handles prepend (positive delta),
-  // head-trim (negative) and append/tail-trim (zero) uniformly, with no
-  // fixed-row-height assumption. Trims always happen far outside the viewport
-  // (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+  /**
+   * Scroll-anchor compensation: measure the first row visible at the container
+   * top before the window mutates, re-measure it after render but before
+   * paint, and shift scrollTop by the drift. Handles prepend (positive delta),
+   * head-trim (negative) and append/tail-trim (zero) uniformly, with no
+   * fixed-row-height assumption. Trims always happen far outside the viewport
+   * (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+   */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
       ? this.scrollParent.getBoundingClientRect().top
@@ -1011,16 +1119,11 @@ export class TransactionListComponent {
     }
 
     const added = await fetch();
-    // The page can land after the view is gone (navigation mid-fetch): the
-    // afterNextRender registration below would throw NG0911 on the destroyed
-    // injector, and there is no longer a scroll position to correct.
     if (this.destroyRef.destroyed) return added;
     if (added === 0 || !anchorId) return added;
     const stableAnchorId = anchorId;
 
     await new Promise<void>(resolve => {
-      // afterNextRender runs post-layout, pre-paint: the correction is never
-      // visible as a jump.
       afterNextRender(
         () => {
           const el = this.host.nativeElement.querySelector<HTMLElement>(
@@ -1039,9 +1142,6 @@ export class TransactionListComponent {
   }
 
   private scrollToTarget(id: string): void {
-    // Same hazard as the anchored correction: a target that arrives as the
-    // view tears down has nothing to scroll to, and registering on the dead
-    // injector throws NG0911.
     if (this.destroyRef.destroyed) return;
     afterNextRender(
       () => {

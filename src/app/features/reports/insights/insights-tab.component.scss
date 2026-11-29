@@ -36,7 +36,6 @@
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 
-  /* Let cards shrink below their intrinsic content width inside the grid. */
   > * {
     min-width: 0;
     max-width: 100%;
@@ -66,6 +65,7 @@
 
 .history-accordion {
   display: block;
+  container: history-accordion / inline-size;
 
   ::ng-deep .mat-expansion-panel {
     border: 1px solid var(--border-primary);
@@ -77,6 +77,35 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
+  }
+}
+
+@container history-accordion (max-width: 639.98px) {
+  .history-accordion {
+    ::ng-deep .mat-expansion-panel-header {
+      height: auto;
+      min-height: var(--mat-expansion-header-collapsed-state-height, 48px);
+      padding-block: 8px;
+    }
+
+    ::ng-deep .mat-expansion-panel-header.mat-expanded {
+      min-height: var(--mat-expansion-header-expanded-state-height, 64px);
+    }
+
+    ::ng-deep .mat-content {
+      flex-direction: column;
+    }
+
+    ::ng-deep .mat-expansion-panel-header-title,
+    ::ng-deep .mat-expansion-panel-header-description {
+      flex-basis: auto;
+    }
+  }
+}
+
+@container history-accordion (min-width: 640px) {
+  .history-accordion ::ng-deep .mat-expansion-panel-header-title {
+    min-width: max-content;
   }
 }
 

@@ -56,6 +56,10 @@ async function waitFor(pred: () => boolean, timeout = 2000): Promise<void> {
  * freezes — nothing ever fires it again, so the poll (and the clock install
  * it never gets to uninstall) hangs forever. This drains the microtask queue
  * instead, which the fake clock leaves alone.
+ *
+ * It runs no task, so a drain that hashes a seeded entry's row ids, which
+ * `crypto.subtle` answers on a task, never ends under it: a frozen-clock case
+ * drains an entry with no seed.
  */
 async function waitForFrozenClock(pred: () => boolean, hops = 200): Promise<void> {
   for (let i = 0; i < hops; i++) {
@@ -115,32 +119,30 @@ describe('OfflineQueueProcessorService', () => {
   let translation: jasmine.SpyObj<TranslationService>;
   let userId: WritableSignal<string | null>;
   let attempts: ReturnType<typeof attemptStub>;
+  /**
+   * The account's catalogue: one entry on each side of the ledger, so a
+   * suggestion can be checked against the side of the row it was read for. A
+   * case empties it to stand for a catalogue whose listener has not answered.
+   */
   let categories: WritableSignal<Category[]>;
 
   beforeEach(() => {
-    // Only the drain's one read and its status write: a call to any other
-    // member of the queue throws, and the drain's catch writes 'failed'.
     queue = jasmine.createSpyObj<OfflineQueueService>('OfflineQueueService', [
       'peekQueuedImage',
       'updateImageStatus',
     ]);
     queue.updateImageStatus.and.resolveTo(true);
-    // An entry the previous build queued, with no seed, unless a case seeds
-    // one: its rows keep the `${id}-${index}` ids that build wrote.
     queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id }));
 
     userId = signal<string | null>('user-a');
 
     ai = jasmine.createSpyObj<AIStrategyService>('AIStrategyService', ['processReceipt', 'cloudProvidersReady']);
-    // The account's providers, which the drain waits for before it opens its
-    // attempt: already up unless a case holds them.
     ai.cloudProvidersReady.and.resolveTo(true);
     transactions = jasmine.createSpyObj<TransactionService>('TransactionService', [
       'addTransaction',
       'hasTransaction',
     ]);
     transactions.addTransaction.and.resolveTo('new-id');
-    // Nothing has landed yet unless a spec says otherwise.
     transactions.hasTransaction.and.resolveTo(false);
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', [
       'success',
@@ -150,9 +152,6 @@ describe('OfflineQueueProcessorService', () => {
     translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => key);
     attempts = attemptStub();
-    // One entry on each side of the ledger, so a suggestion can be checked
-    // against the side of the row it was read for. Writable, so a case can
-    // empty it: the account's catalogue before its listener has answered.
     categories = signal([
       createCategory({ id: 'food', type: 'expense' }),
       createCategory({ id: 'employment_salary', type: 'income' }),
@@ -175,7 +174,6 @@ describe('OfflineQueueProcessorService', () => {
   });
 
   afterEach(() => {
-    // Detach the window listeners so they don't leak into other specs.
     processor.ngOnDestroy();
   });
 
@@ -211,10 +209,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // This entry carries no seed, so its rows keep the previous build's
-      // names: the queue row id plus the row's position in what the model
-      // read. Both halves are stable across a reclaim, so a replay of this
-      // receipt aims at the documents the first pass wrote, not fresh ones.
       expect(transactions.addTransaction).toHaveBeenCalledWith(
         jasmine.objectContaining({ description: 'Konbini' }),
         { id: await queueRowTxId({ id: 'img_1', rowSeed: undefined }, 0) },
@@ -234,9 +228,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage(id);
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // One helper owns the id: what is written and what a replay's
-      // hasTransaction looks up are the same string, so a second pass over
-      // the image finds the rows the first pass put there.
       const rowId = await queueRowTxId({ id, rowSeed: undefined }, 1);
       expect(transactions.addTransaction.calls.argsFor(1)[1]).toEqual({ id: rowId });
       expect(transactions.hasTransaction).toHaveBeenCalledWith(rowId);
@@ -246,7 +237,6 @@ describe('OfflineQueueProcessorService', () => {
       ai.processReceipt.and.resolveTo(
         processingResult([extracted(), extracted({ description: 'Kiosk', amount: 320 })]),
       );
-      // The first row was written before the crash; the second was not.
       const landed = await queueRowTxId({ id: 'img_1', rowSeed: undefined }, 0);
       transactions.hasTransaction.and.callFake((id: string) => Promise.resolve(id === landed));
 
@@ -259,9 +249,6 @@ describe('OfflineQueueProcessorService', () => {
         { id: await queueRowTxId({ id: 'img_1', rowSeed: undefined }, 1) },
       );
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_1', 'completed');
-      // Two rows came off this receipt; one of them simply did not need
-      // writing again. The count is what the receipt produced, not what this
-      // pass happened to write.
       expect(translation.t).toHaveBeenCalledWith('settings.transactionsImported', { count: 2 });
     });
 
@@ -269,7 +256,6 @@ describe('OfflineQueueProcessorService', () => {
       ai.processReceipt.and.resolveTo(
         processingResult([extracted(), extracted({ description: 'Kiosk', amount: 320 })]),
       );
-      // The crash landed between the last ledger write and the status flip.
       transactions.hasTransaction.and.resolveTo(true);
 
       dispatchImage('img_1');
@@ -320,10 +306,6 @@ describe('OfflineQueueProcessorService', () => {
     });
 
     it('files a cloud-read refund named for the expense side under the income catch-all while the account\'s categories have not loaded', async () => {
-      // The queue drains on the launch that starts the category listener, so a
-      // photo can be read before it has answered. An empty list shows no side
-      // for any id and used to let the name through; the shipped catalogue
-      // that stands in for it shows that this one is an expense category.
       categories.set([]);
       ai.processReceipt.and.resolveTo(
         processingResult([
@@ -342,10 +324,6 @@ describe('OfflineQueueProcessorService', () => {
     });
 
     it('keeps an expense row\'s id no catalogue holds', async () => {
-      // A pin: the review card keeps an id its catalogue cannot place, because
-      // nothing shows it is wrong. The shipped catalogue the drain reads while
-      // the account's has not loaded is a lookup for an id's side, not a list
-      // of the ids allowed through, so an id it does not hold is kept too.
       categories.set([]);
       ai.processReceipt.and.resolveTo(
         processingResult([extracted({ suggestedCategoryId: 'custom_hobbies' })]),
@@ -361,11 +339,6 @@ describe('OfflineQueueProcessorService', () => {
     });
 
     it('drains an on-device refund as income on the income catch-all, whatever its type grade', async () => {
-      // A pin: the drain writes the row as read, through the same grader and
-      // mapper as above, and holds nothing back for a type the reader doubted
-      // — this door has no review to ask the question on, and the grade is not
-      // a stored field. A refund slip the regex lane filed as income, nothing
-      // categorized: the lane names no category and says it tried none.
       ai.processReceipt.and.resolveTo(
         processingResult([
           extracted({
@@ -432,29 +405,16 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_6');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Completing here used to be the lesser evil: a retry re-ran the whole
-      // image and duplicated the row that had landed, so half a receipt was
-      // better than a doubled one. Now the retry skips what landed and writes
-      // only the remainder, so failing is simply correct — and the user is
-      // told nothing succeeded until it actually has.
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
       expect(notifications.success).not.toHaveBeenCalled();
     });
 
-    // Both engines this door can reach answer with exactly one row per image:
-    // native OCR structures a single transaction out of the page, and the
-    // single-image cloud read converts one parsed receipt. So the multi-row
-    // fixtures below guard the door against a reader that one day returns
-    // more, rather than describing anything it receives today.
     it('attaches the photo when the reader placed the row on no image at all', async () => {
       ai.processReceipt.and.resolveTo(processingResult([extracted()]));
 
       dispatchImage('img_21');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // One row carrying neither an index nor a receipt id: what a drained
-      // receipt actually arrives as. The drain is holding the one photo that
-      // row was read off, so the row claims it.
       const file = ai.processReceipt.calls.mostRecent().args[0];
       expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
       expect(transactions.addTransaction.calls.argsFor(0)[0].receiptFiles).toHaveSize(1);
@@ -474,13 +434,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_9');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // No reader behind this door numbers a receipt: the native read stamps
-      // nothing at all, and the cloud read that does number them answers a
-      // door the drain never opens. Numbered rows reach the shared planner
-      // through the wizard, and this pins the grouping rule they meet there —
-      // two rows off one receipt would each upload the same photograph, so
-      // only the first of a group carries it, while two receipts printed on
-      // one photo are a different case: the photo is evidence for both.
       const file = ai.processReceipt.calls.mostRecent().args[0];
       expect(transactions.addTransaction.calls.argsFor(0)[0].receiptFiles).toHaveSize(1);
       expect(transactions.addTransaction.calls.argsFor(0)[0].receiptFiles?.[0]).toBe(file);
@@ -508,9 +461,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_12');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // The transaction is the record and the photo is evidence attached to
-      // it: losing the amount, date and category to protect the picture is
-      // the wrong way round. The retry is bare, and the loss is reported.
       expect(transactions.addTransaction).toHaveBeenCalledTimes(2);
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles).toBeUndefined();
       expect(transactions.addTransaction.calls.argsFor(1)[1]).toEqual({
@@ -539,13 +489,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_16');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // None of these rows carries a placement, which is what a single-image
-      // read returns: there was only ever one photo to place them on. The
-      // planner gave the picture to the first row of the group this door
-      // named for them, and the ledger refused that row for its amount — a
-      // decision nothing knew until the write. The photo is evidence for the
-      // whole receipt, so it goes to the row behind the refused one rather
-      // than past it.
       const file = ai.processReceipt.calls.mostRecent().args[0];
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles).toHaveSize(1);
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles?.[0]).toBe(file);
@@ -554,7 +497,6 @@ describe('OfflineQueueProcessorService', () => {
       });
       expect(transactions.addTransaction.calls.argsFor(2)[0].receiptFiles).toBeUndefined();
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_16', 'completed');
-      // One loss, not two: the row was refused, the photo landed.
       expect(translation.t).toHaveBeenCalledWith(
         'settings.transactionsImportedPartial', { count: 2, skipped: 1 },
       );
@@ -596,11 +538,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_18');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Numbered rows again: the planner's rule, not a shape this door can
-      // be handed. The second row is a different receipt with a photo of its
-      // own, so nothing is left that could carry the first receipt's. That
-      // picture is lost exactly the way a refused upload loses one, and
-      // counts.
       const file = ai.processReceipt.calls.mostRecent().args[0];
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles).toHaveSize(1);
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles?.[0]).toBe(file);
@@ -621,9 +558,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_19');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Dropping the photo bought nothing: the row itself could not be
-      // written, and that failure is transient, so the image goes back
-      // through the retries whole rather than reporting a skipped receipt.
       expect(transactions.addTransaction).toHaveBeenCalledTimes(2);
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_19', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
@@ -645,8 +579,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_13');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // The ledger will refuse this row on every pass, so retrying the image
-      // for its sake only keeps the other two out of the ledger as well.
       expect(transactions.addTransaction).toHaveBeenCalledTimes(3);
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_13', 'completed');
       expect(translation.t).toHaveBeenCalledWith(
@@ -670,8 +602,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_14');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // A refusal is final and a transient failure is not, so the image goes
-      // back through the queue's retries for the row that can still land.
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_14', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
@@ -691,9 +621,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_15');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Nothing remembers a refusal: the row has no document, so the next
-      // pass over the same image attempts it again, is refused again, and
-      // counts it again. Only the row that landed is skipped by its id.
       const landed = await queueRowTxId({ id: 'img_15', rowSeed: undefined }, 0);
       transactions.hasTransaction.and.callFake((id: string) => Promise.resolve(id === landed));
       dispatchImage('img_15');
@@ -728,8 +655,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // The double answers nothing else, so any other read would throw and
-      // the drain's catch would write 'failed' where this reads 'completed'.
       expect(queue.peekQueuedImage).toHaveBeenCalledOnceWith('img_1');
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'completed']]);
     });
@@ -746,8 +671,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // A File has no own keys, so toEqual would call any two of them equal:
-      // the photo is held to the record field by field, then by identity.
       expect(ai.processReceipt).toHaveBeenCalledTimes(1);
       const file = ai.processReceipt.calls.mostRecent().args[0];
       expect(file.name).toBe('from-record.png');
@@ -757,9 +680,6 @@ describe('OfflineQueueProcessorService', () => {
       expect(transactions.addTransaction.calls.mostRecent().args[0].receiptFiles?.[0]).toBe(file);
     });
 
-    // A pin: it passes before this fix. The row ids and the status writes are
-    // keyed by the id the drain was dispatched, never by the id the record
-    // happens to carry, so a record whose own id differs cannot move them.
     it('keys the row ids and status writes by the dispatched id, not the record\'s', async () => {
       queue.peekQueuedImage.and.resolveTo(queuedImage({ id: 'img_record' }));
       ai.processReceipt.and.resolveTo(processingResult([extracted()]));
@@ -819,18 +739,11 @@ describe('OfflineQueueProcessorService', () => {
       queue.peekQueuedImage.and.resolveTo(queuedImage({ userId: 'user-b' }));
       dispatchImage('img_5');
       await waitFor(() => queue.updateImageStatus.calls.any());
-      // Written back pending and never failed: failing it would spend one of
-      // its owner's retries on an account switch.
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_5', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
       expect(ai.processReceipt).not.toHaveBeenCalled();
     });
 
-    // #487, #490. After a cold offline start the bring-up the reconnect
-    // starts is still in flight when the drain runs: the key read, and the
-    // provider SDK's import after it. A failure filed before it lands cannot
-    // say whether a key is set, so the drain waits for the account's
-    // providers before it opens its attempt.
     it('waits for the account\'s providers before it opens the attempt or hands the photo on', async () => {
       let settle!: (ready: boolean) => void;
       ai.cloudProvidersReady.and.returnValue(new Promise<boolean>((resolve) => { settle = resolve; }));
@@ -838,8 +751,6 @@ describe('OfflineQueueProcessorService', () => {
 
       dispatchImage('img_1');
       await waitFor(() => queue.peekQueuedImage.calls.any());
-      // Long enough for a drain that did not wait to have opened its attempt
-      // and written its outcome.
       await new Promise((r) => setTimeout(r, 25));
 
       expect(ai.cloudProvidersReady).toHaveBeenCalledTimes(1);
@@ -847,7 +758,6 @@ describe('OfflineQueueProcessorService', () => {
       expect(ai.processReceipt).not.toHaveBeenCalled();
       expect(queue.updateImageStatus).not.toHaveBeenCalled();
 
-      // The providers are up, and the drain goes on to the end.
       settle(true);
       await waitFor(() => queue.updateImageStatus.calls.any());
 
@@ -856,9 +766,6 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'completed']]);
     });
 
-    // Offline again, or signed out, before the providers came up. The entry
-    // waits for the next sync rather than failing for something that is not
-    // its fault.
     it('hands the entry back pending, its retry unspent, when the providers are not up', async () => {
       ai.cloudProvidersReady.and.resolveTo(false);
       ai.processReceipt.and.resolveTo(processingResult([extracted()]));
@@ -866,7 +773,6 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // No error with it, so the queue spends no retry.
       expect(ai.cloudProvidersReady).toHaveBeenCalledTimes(1);
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
@@ -874,9 +780,6 @@ describe('OfflineQueueProcessorService', () => {
     });
 
     it('carries location, tags, period and recurring through the one mapper', async () => {
-      // The queue used to hand-build its DTO with seven fields, so exactly the
-      // receipts most likely to be foreign — queued because the phone was
-      // offline — lost the address the model read (ADR 0059).
       ai.processReceipt.and.resolveTo(processingResult([extracted({
         location: { name: 'Shibuya 1-2-3' }, tags: ['travel'], period: 'monthly', isRecurring: false,
       })]));
@@ -898,17 +801,12 @@ describe('OfflineQueueProcessorService', () => {
       await waitFor(() => queue.updateImageStatus.calls.any());
 
       const dto = transactions.addTransaction.calls.mostRecent().args[0];
-      // `receiptFiles` is this door's own: the row came off the one photo it
-      // is draining. Everything else is the mapper's, and an optional the
-      // reader never filled is no key at all.
       expect(Object.keys(dto).sort()).toEqual(
         ['amount', 'categoryId', 'currency', 'date', 'description', 'receiptFiles', 'type'],
       );
     });
 
     it('writes a queued yen fraction whole', async () => {
-      // No review card ever sees a drained row, so the mapper is the only
-      // thing standing between what the reader said and the ledger.
       ai.processReceipt.and.resolveTo(processingResult([extracted({ amount: 179.4, currency: 'JPY' })]));
 
       dispatchImage('img_11');
@@ -936,19 +834,13 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // The rows still landed — only recording the outcome failed.
       expect(transactions.addTransaction).toHaveBeenCalled();
       expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
       expect(consoleWarnSpy).toHaveBeenCalledWith(jasmine.stringContaining('[OfflineQueueProcessor]'), 'img_1');
     });
   });
 
-  // A shared row's household copy carries the row's id, so the id must not
-  // say when the photo was queued, nor tie the rows of one photo together
-  // (#466). These hash, and crypto.subtle answers on a task, so they wait on
-  // the real-timer poll; the frozen-clock case below drains a legacy entry.
   describe('row ids', () => {
-    // Random in the queue; fixed here so the digests are known.
     const SEED = '0123456789abcdef0123456789abcdef';
     const QUEUED_AT = 1760000000000;
     const QUEUE_ID = `img_${QUEUED_AT}_k3x9q2a`;
@@ -977,7 +869,6 @@ describe('OfflineQueueProcessorService', () => {
 
       const expected = [await opaqueRowId('scan', SEED, 0), await opaqueRowId('scan', SEED, 1)];
       expect(written).toEqual(expected);
-      // A replay asks for exactly the ids the first pass wrote.
       expect(transactions.hasTransaction.calls.allArgs()).toEqual(expected.map((rowId) => [rowId]));
       expect(queue.peekQueuedImage).toHaveBeenCalledOnceWith(QUEUE_ID);
       expect(queue.updateImageStatus).toHaveBeenCalledWith(QUEUE_ID, 'completed');
@@ -991,14 +882,10 @@ describe('OfflineQueueProcessorService', () => {
         expect(rowId).not.toContain(String(QUEUED_AT));
         expect(rowId).not.toContain(QUEUE_ID);
       }
-      // Every row of one photo used to begin with the same `img_…-`. For
-      // this seed the two digests already differ at their first character.
       expect(sharedStem(written[0] ?? '', written[1] ?? '')).toBe('');
     });
 
     it('keeps the previous build\'s ids for an entry queued without a seed, and skips what landed', async () => {
-      // A pin: an entry the previous build queued and half drained resumes
-      // at the ids that build wrote, so its replay finds the row it posted.
       transactions.hasTransaction.and.callFake((rowId: string) => Promise.resolve(rowId === `${QUEUE_ID}-0`));
 
       const written = await drainTwoRows({});
@@ -1044,9 +931,6 @@ describe('OfflineQueueProcessorService', () => {
   });
 
   describe('account ownership', () => {
-    // The regression. addTransaction resolves the account at call time, so a
-    // sync that fires after a different user signs in wrote account A's
-    // receipt straight into account B's ledger.
     it('does not write a queued image belonging to another account', async () => {
       queue.peekQueuedImage.and.resolveTo(queuedImage({ userId: 'user-a' }));
       userId.set('user-b');
@@ -1054,15 +938,12 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_1');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Pending, not failed — it belongs to A and is still perfectly good.
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
       expect(ai.processReceipt).not.toHaveBeenCalled();
       expect(transactions.addTransaction).not.toHaveBeenCalled();
     });
 
-    // The wait is an await between the owner check and the photo going out,
-    // so the check is made again once it ends.
     it('hands the entry back pending when another account signs in during the wait', async () => {
       let settle!: (ready: boolean) => void;
       ai.cloudProvidersReady.and.returnValue(new Promise<boolean>((resolve) => { settle = resolve; }));
@@ -1073,12 +954,12 @@ describe('OfflineQueueProcessorService', () => {
       await new Promise((r) => setTimeout(r, 25));
 
       userId.set('user-b');
-      // Up, for the account now signed in.
       settle(true);
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      // Past the first owner check: this is the one after the wait.
-      expect(ai.cloudProvidersReady).toHaveBeenCalledTimes(1);
+      expect(ai.cloudProvidersReady)
+        .withContext('the wait was reached, so the first owner check passed and the pending write is the check after the wait')
+        .toHaveBeenCalledTimes(1);
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
       expect(ai.processReceipt).not.toHaveBeenCalled();
@@ -1099,16 +980,6 @@ describe('OfflineQueueProcessorService', () => {
   });
 });
 
-/**
- * Settings → AI saves a key when its field blurs, and pressing Sync Now is what
- * blurs it. The drain waits for the providers before it sends the photo; a save
- * outside that wait let it send the photo to a provider the key had not reached
- * yet, which files the receipt as failed and spends one of its retries.
- *
- * A describe of its own because it needs the real strategy, where the one above
- * hands in a double: its wait is the strategy's own chain here, over a façade
- * and a key write held by hand.
- */
 describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () => {
   let processor: OfflineQueueProcessorService;
   let queue: jasmine.SpyObj<OfflineQueueService>;
@@ -1147,7 +1018,6 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
       createCategory({ id: 'employment_salary', type: 'income' }),
     ]);
 
-    // A bring-up arms the provider with whatever key is stored when it runs.
     keyStored = false;
     armed = false;
     facade = jasmine.createSpyObj<CloudLLMProviderService>('CloudLLMProviderService', [
@@ -1162,7 +1032,6 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
     });
     facade.resetProviders.and.resolveTo();
 
-    // The Firestore write of the saved key, held until the case lets it land.
     providerKeys = jasmine.createSpyObj<ProviderKeyService>(
       'ProviderKeyService',
       ['setKey'],
@@ -1221,8 +1090,10 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
   });
 
   /**
-   * The real strategy and the drain over it. Built by each case, so a case
-   * can leave no task between the strategy's start-up and its own first step.
+   * The real strategy and the drain over it, where the suite above hands in a
+   * double: the drain's wait here is the strategy's own chain, over a façade
+   * and a key write held by hand. Built by each case, so a case can leave no
+   * task between the strategy's start-up and its own first step.
    */
   function start(): AIStrategyService {
     const strategy = TestBed.inject(AIStrategyService);
@@ -1236,7 +1107,6 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
 
   it('holds the photo until a key saved on a settled page is up', async () => {
     const strategy = start();
-    // The page has been open a while: the account's providers are up, keyless.
     await strategy.cloudProvidersReady();
     expect(armed).toBeFalse();
 
@@ -1258,9 +1128,6 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
   });
 
   it("holds the photo when the drain starts the account's first bring-up itself", async () => {
-    // Nothing between start-up and the press: the effect has not run, so the
-    // drain's wait is the one that starts the attempt, and it has to queue
-    // behind the save rather than come up ahead of the write.
     const strategy = start();
     const save = strategy.applyProviderKey('gemini', 'k');
     try {
@@ -1282,9 +1149,11 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
   it('holds the photo until the providers are up when the account signs back in during a save it left behind', async () => {
     const strategy = start();
     await strategy.cloudProvidersReady();
-    // The real façade's counters (ADR 0179): a bring-up arms only when no
-    // newer bring-up or reset started while its read was out. Each read is
-    // held, and finds the key once the write has landed.
+    /**
+     * The fake façade's copy of the real one's counter (ADR 0179): a bring-up
+     * arms only when no newer bring-up or reset started while its read was out.
+     * Each read is held in `reads`, and finds the key once the write has landed.
+     */
     let generation = 0;
     const reads: (() => void)[] = [];
     facade.resetProviders.and.callFake(async () => {
@@ -1329,17 +1198,12 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
     try {
       dispatchImage('img_1');
       await new Promise((r) => setTimeout(r, 25));
-      // The drain's wait joined the save.
       expect(queue.updateImageStatus).not.toHaveBeenCalled();
 
-      // The Firestore SDK keeps the departed account's write until that
-      // account is current again, so the write stays out until this case
-      // lands it, after the wait has answered.
       userId.set(null);
       TestBed.tick();
       await new Promise((r) => setTimeout(r, 25));
 
-      // No error with it, so the queue spends no retry.
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(strategy.processReceipt).not.toHaveBeenCalled();
     } finally {
@@ -1348,7 +1212,6 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
     await save;
     await new Promise((r) => setTimeout(r, 25));
 
-    // The write that landed later sent nothing and wrote nothing more.
     expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
     expect(strategy.processReceipt).not.toHaveBeenCalled();
     expect(armed).toBeFalse();

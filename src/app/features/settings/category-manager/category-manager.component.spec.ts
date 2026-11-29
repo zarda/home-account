@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { EMPTY, firstValueFrom, of, Subject } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
@@ -10,13 +10,16 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { Category } from '../../../models';
 import { NotificationService } from '../../../core/services/notification.service';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
   catalogTranslationStub,
+  closeEveryDialog,
   createTranslationStub,
   expectPainted,
   headingOutline,
   hoverValue,
+  pressMenuEntry,
   provideNoMotion,
   runAxe,
   settleAnimations,
@@ -190,8 +193,6 @@ describe('CategoryManagerComponent', () => {
       component.onDrop({ previousIndex: 0, currentIndex: 1 } as never);
       tick();
 
-      // The held onSnapshot stream carries every refresh; re-subscribing per
-      // mutation used to stack a fresh listener on each action.
       expect(mockCategoryService.loadCategories).toHaveBeenCalledTimes(1);
     }));
 
@@ -207,6 +208,15 @@ describe('CategoryManagerComponent', () => {
 
       freshFixture.destroy();
       expect(stream.observed).toBeFalse();
+    });
+
+    it('lowers the spinner when the read ends before its first list', () => {
+      mockCategoryService.loadCategories.and.returnValue(EMPTY);
+      const freshFixture = TestBed.createComponent(CategoryManagerComponent);
+      freshFixture.detectChanges();
+
+      expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
+      expect(freshFixture.componentInstance.categories()).withContext('the list').toEqual([]);
     });
   });
 
@@ -282,8 +292,6 @@ describe('CategoryManagerComponent', () => {
       expect(notifications.success).toHaveBeenCalledWith('Category created');
     }));
 
-    // A rejected write used to vanish: no catch, so the dialog just closed and
-    // the category never appeared.
     it('reports a failed create instead of closing silently', fakeAsync(() => {
       const result = { name: 'New Category', icon: 'star', color: '#FF0000' };
       mockDialog.open.and.returnValue({ afterClosed: () => of(result) } as never);
@@ -314,7 +322,6 @@ describe('CategoryManagerComponent', () => {
       const data = (mockDialog.open.calls.mostRecent().args[1] as {
         data: { category: Category };
       }).data;
-      // The user edits what they read on screen, not the raw i18n key.
       expect(data.category.name).toBe('Groceries');
     });
 
@@ -415,14 +422,6 @@ describe('CategoryManagerComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>` and drive the
- * component by calling its methods, so the manager's own chrome is unproven
- * by them: the type toggle that decides which categories the list shows, the
- * per-row overflow menu (where edit and delete actually live), the
- * default-category badge that also hides delete, and the empty state that
- * only appears once loading has finished.
- */
 describe('CategoryManagerComponent, through its own template', () => {
   let fixture: ComponentFixture<CategoryManagerComponent>;
   let categories: jasmine.SpyObj<CategoryService>;
@@ -501,15 +500,10 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(names()).toEqual(['Salary']);
   });
 
-  /**
-   * A single-select toggle group is a radiogroup, and a reader moving into one
-   * hears its name before its first choice. The Theme and Font size groups on
-   * the same page are named; without a name of its own, this one announced
-   * only "Total Expenses, 1 of 2" with nothing to say what is being chosen.
-   */
   describe('its Expenses / Income group', () => {
     const pinned = { en: 'Category type', ja: 'カテゴリの種類', tc: '類別類型' } as const;
-    const group = () => el().querySelector('.manager-header mat-button-toggle-group') as HTMLElement;
+    const choices = { en: ['Expense', 'Income'], ja: ['支出', '収入'], tc: ['支出', '收入'] } as const;
+    const group =() => el().querySelector('.manager-header mat-button-toggle-group') as HTMLElement;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`is a radiogroup named for the category type, in ${locale}`, () => {
@@ -519,11 +513,17 @@ describe('CategoryManagerComponent, through its own template', () => {
         expect(group().getAttribute('role')).toBe('radiogroup');
         expect(accessibleName(group())).withContext('the group\'s name').toBe(pinned[locale]);
       });
+
+      it(`offers the kinds of category as its two choices, Expense and Income in the catalog's words, in ${locale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp(mockCategoryList);
+
+        expect([accessibleName(toggle('expense')), accessibleName(toggle('income'))])
+          .withContext('the words the transaction form\'s and the recurring rule\'s Type groups read, not a total')
+          .toEqual([...choices[locale]]);
+      });
     }
 
-    // A general check of the header, not the guard for the group's name: axe
-    // reads no radiogroup's name, and passes with this one unnamed. The cases
-    // above hold this group's name, and icon-labels:check every group's.
     it('leaves the header with nothing for axe to report', async () => {
       Object.assign(translation, catalogTranslationStub('en'));
       setUp(mockCategoryList);
@@ -561,13 +561,38 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(dialog.open).toHaveBeenCalledTimes(2);
   });
 
-  // Settings' panels are titled by no heading, so the empty state sits
-  // directly under the page's h1.
   it("heads the empty state one level under the page's own heading", () => {
     setUp([]);
 
     const outline = headingOutline(el());
-    expect(outline).toEqual(['h2 settings.noCategoriesFound']);
+    expect(outline).toEqual(['h2 settings.noExpenseCategoriesFound']);
+  });
+
+  describe("the empty state's title, whose {{type}} was left unfilled", () => {
+    const titles = {
+      expense: { en: 'No expense categories found', ja: '支出カテゴリが見つかりません', tc: '找不到支出類別' },
+      income: { en: 'No income categories found', ja: '収入カテゴリが見つかりません', tc: '找不到收入類別' },
+    } as const;
+    const title = (): string => el().querySelector('app-empty-state h2')?.textContent?.trim() ?? '';
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the expense type it shows, in ${locale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp([]);
+
+        expect(title()).toBe(titles.expense[locale]);
+      });
+
+      it(`names the income type once the toggle chooses it, in ${locale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        setUp([]);
+
+        toggle('income').click();
+        fixture.detectChanges();
+
+        expect(title()).toBe(titles.income[locale]);
+      });
+    }
   });
 
   it('badges a default category and refuses to offer its delete', () => {
@@ -604,9 +629,6 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(dialog.open).toHaveBeenCalled();
   });
 
-  // One menu per row, and the row around it is not a named control, so a
-  // menu button named only "More actions" repeats down the list with
-  // nothing to say which category it edits or deletes.
   it('names each row\'s menu button after its category', () => {
     setUp(mockCategoryList);
 
@@ -623,10 +645,182 @@ describe('CategoryManagerComponent, through its own template', () => {
     expect(el().querySelector('.categories-list')).not.toBeNull();
   });
 
+  describe("moving a category by its row's menu, since the drag handle takes no focus and CDK's drag reads no key", () => {
+    const trigger = (index: number): HTMLButtonElement =>
+      rows()[index].querySelector('button[aria-haspopup="menu"]') as HTMLButtonElement;
+
+    it("offers Move up and Move down in the first row's menu, Move up off at the top", () => {
+      setUp(mockCategoryList);
+
+      const panel = openMenu(0);
+      expect(menuItem(panel, 'common.moveUp')?.disabled).withContext('Move up').toBeTrue();
+      expect(menuItem(panel, 'common.moveDown')?.disabled).withContext('Move down').toBeFalse();
+    });
+
+    it("offers Move up and Move down in the last row's menu, Move down off at the bottom", () => {
+      setUp(mockCategoryList);
+
+      const panel = openMenu(1);
+      expect(menuItem(panel, 'common.moveUp')?.disabled).withContext('Move up').toBeFalse();
+      expect(menuItem(panel, 'common.moveDown')?.disabled).withContext('Move down').toBeTrue();
+    });
+
+    it('saves the order a drop of the first row one place down would save, by Move down', () => {
+      setUp(mockCategoryList);
+
+      menuItem(openMenu(0), 'common.moveDown')?.click();
+
+      expect(categories.reorderCategories).toHaveBeenCalledOnceWith(['cat2', 'cat1']);
+    });
+
+    it('saves the order a drop of the second row one place up would save, by Move up', () => {
+      setUp(mockCategoryList);
+
+      menuItem(openMenu(1), 'common.moveUp')?.click();
+
+      expect(categories.reorderCategories).toHaveBeenCalledOnceWith(['cat2', 'cat1']);
+    });
+
+    describe("the place a move is announced at, which neither the menu button's name nor the save's later notice says", () => {
+      const moved = {
+        en: 'Transportation moved to position 1 of 2',
+        ja: '「Transportation」を1番目に移動しました（全2件）',
+        tc: '已將Transportation移至第1位（共2項）',
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`says where Move up put the category among those shown as it is pressed, the save still open, in ${locale}`, () => {
+          const catalog = catalogTranslationStub(locale);
+          Object.assign(translation, catalog);
+          categories.reorderCategories.and.returnValue(new Promise<void>(() => undefined));
+          setUp(mockCategoryList);
+
+          menuItem(openMenu(1), catalog.t('common.moveUp'))?.click();
+
+          expect(TestBed.inject(AnnouncerService).announce).toHaveBeenCalledOnceWith(moved[locale], 'polite', 'replace');
+        });
+      }
+    });
+
+    /**
+     * Presses a row's Move item with the save held open, then has the store
+     * answer the swapped order, as a snapshot can before the write settles.
+     * The list re-renders the swap by moving the second row's element ahead of
+     * the first, and an element moved takes the focus in it to the page.
+     * Returns what settles the save.
+     */
+    function moveThenAnswer(label: string, from: number): () => void {
+      const list = new Subject<Category[]>();
+      let settle!: () => void;
+      categories.loadCategories.and.returnValue(list.asObservable());
+      categories.reorderCategories.and.returnValue(new Promise<void>(resolve => (settle = resolve)));
+      fixture = TestBed.createComponent(CategoryManagerComponent);
+      fixture.detectChanges();
+      list.next(mockCategoryList);
+      fixture.detectChanges();
+
+      trigger(from).focus();
+      const panel = openMenu(from);
+      tick();
+      menuItem(panel, label)?.click();
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).withContext('the closed menu hands focus to its button').toBe(trigger(from));
+
+      const [food, transport, ...rest] = mockCategoryList;
+      list.next([{ ...food, order: 2 }, { ...transport, order: 1 }, ...rest]);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(names()).toEqual(['Transportation', 'Food & Drinks']);
+      return settle;
+    }
+
+    it("hands focus to the moved category's menu button after Move up, whose row the list moves and so drops its focus, when the store answers the new order before the save settles", fakeAsync(() => {
+      const settle = moveThenAnswer('common.moveUp', 1);
+
+      expect(trigger(0).getAttribute('aria-label')).toContain('Transportation');
+      expect(document.activeElement).withContext("the moved row's menu button").toBe(trigger(0));
+
+      settle();
+      tick();
+    }));
+
+    it("keeps focus on the moved category's menu button after Move down, whose row the list leaves in place, when the store answers the new order before the save settles", fakeAsync(() => {
+      const settle = moveThenAnswer('common.moveDown', 0);
+
+      expect(trigger(1).getAttribute('aria-label')).toContain('Food & Drinks');
+      expect(document.activeElement).withContext("the moved row's menu button").toBe(trigger(1));
+
+      settle();
+      tick();
+    }));
+  });
+
+  describe("a row's name beside its Default badge, the row 240px wide as at a 320px window", () => {
+    const longDefault: Category = {
+      ...mockCategoryList[0], id: 'fees', name: 'Government Fees & Permits', isDefault: true,
+    };
+    const box = (row: HTMLElement, selector: string): DOMRect =>
+      (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
+
+    function layOut(width: number): HTMLElement {
+      setUp([longDefault]);
+      (el().querySelector('.category-manager') as HTMLElement).style.width = `${width}px`;
+      const row = rows()[0];
+      expect(row.getBoundingClientRect().width).withContext('the row').toBeCloseTo(width, 0);
+      return row;
+    }
+
+    it('gives the name the whole width beside the handle, the tile and the menu, with the badge under it', () => {
+      const row = layOut(240);
+      const info = box(row, '.category-info');
+      const name = box(row, '.category-name');
+      const badge = box(row, '.default-badge');
+
+      expect(name.width).withContext('the name, against the column it stands in').toBeGreaterThanOrEqual(info.width - 1);
+      expect(badge.top).withContext('the badge, against the name').toBeGreaterThanOrEqual(name.bottom - 1);
+    });
+
+    it('keeps the badge on the name\'s line where the row has the room', () => {
+      const row = layOut(600);
+      const name = box(row, '.category-name');
+      const badge = box(row, '.default-badge');
+
+      expect(badge.top).withContext('the badge, against the name').toBeLessThan(name.bottom);
+      expect(badge.left).withContext('the badge after the name').toBeGreaterThan(name.right);
+    });
+
+    describe('the Default badge in the words of each catalog, as the text size grows', () => {
+      afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const scale of [1, 1.3]) {
+          it(`keeps the badge and its words inside the name's column at text size ${scale}, in ${locale}`, () => {
+            document.documentElement.style.setProperty('--app-font-scale', String(scale));
+            Object.assign(translation, catalogTranslationStub(locale));
+            const row = layOut(240);
+            const info = box(row, '.category-info');
+            const badge = row.querySelector('.default-badge') as HTMLElement;
+            const drawn = badge.getBoundingClientRect();
+
+            expect(parseFloat(getComputedStyle(badge).fontSize))
+              .withContext("the badge's words, at the text size")
+              .toBeCloseTo(12 * scale, 1);
+            expect(drawn.left).withContext(`the badge's start, against its ${info.width.toFixed(1)}px column`).toBeGreaterThanOrEqual(info.left - 0.5);
+            expect(drawn.right)
+              .withContext(`the badge, ${drawn.width.toFixed(1)}px wide, against its ${info.width.toFixed(1)}px column`)
+              .toBeLessThanOrEqual(info.right + 0.5);
+            expect(badge.scrollWidth).withContext("the badge's words, against the badge").toBeLessThanOrEqual(badge.clientWidth + 1);
+          });
+        }
+      }
+    });
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
-    // A glyph is a graphic, so the drag handle's floor is 3:1 (WCAG 1.4.11).
     it('paints a row\'s name, its Default badge and its drag handle in the text tokens, at rest and hovered, in both themes', () => {
       setUp([
         mockCategoryList[0],
@@ -657,10 +851,6 @@ describe('CategoryManagerComponent, through its own template', () => {
       }
     });
 
-    /**
-     * Material paints a menu item's label and icon from its own tokens, so
-     * both are read where they are painted, in the overlay.
-     */
     it('paints the delete item of a row menu red, label and icon, at AA or better on the menu, in both themes', () => {
       setUp(mockCategoryList);
       const panel = openMenu(0);
@@ -679,5 +869,120 @@ describe('CategoryManagerComponent, through its own template', () => {
         });
       }
     });
+  });
+});
+
+describe("CategoryManagerComponent, focus after a category's Delete, confirmed in the app's own confirm, takes its row and the menu button focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<CategoryManagerComponent>;
+  let stored: Subject<Category[]>;
+  let deleteCategory: jasmine.Spy;
+
+  const [food, transport] = mockCategoryList;
+  const rent: Category = { ...food, id: 'rent', name: 'Rent', order: 3 };
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The list with these categories stored. */
+  function render(list: Category[]): void {
+    fixture = TestBed.createComponent(CategoryManagerComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The categories' listener answers with `list`, as Firestore's does at once for a write made here. */
+  function answer(list: Category[]): void {
+    stored.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** As the store holds a category once its delete is written: kept, and inactive. */
+  const deleted = (category: Category): Category => ({ ...category, isActive: false });
+
+  /** The menu button of the category with this id. */
+  function menuButtonOf(id: string): HTMLElement {
+    const button = el().querySelector<HTMLElement>(`[data-category="${id}"] button[aria-haspopup="menu"]`);
+    expect(button).withContext(`the menu button of ${id}`).not.toBeNull();
+    return button!;
+  }
+
+  /**
+   * Chooses Delete from the category's row menu and presses the confirm's
+   * Delete. The confirm gives focus back to that row's menu button, past the
+   * closed menu, while the row is still listed.
+   */
+  async function confirmDeleteOf(id: string): Promise<void> {
+    const trigger = menuButtonOf(id);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteCategory).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the row's menu button while its row is listed")
+      .toBe(trigger);
+  }
+
+  beforeEach(async () => {
+    stored = new Subject<Category[]>();
+    deleteCategory = jasmine.createSpy('deleteCategory').and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: { loadCategories: () => stored.asObservable(), deleteCategory } },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the row now in its place', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('cat2');
+    answer([food, deleted(transport), rent]);
+
+    expect(document.activeElement).withContext("Rent's menu button").toBe(menuButtonOf('rent'));
+  });
+
+  it('hands focus to the menu button of the row before it when the last row goes', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('rent');
+    answer([food, transport, deleted(rent)]);
+
+    expect(document.activeElement).withContext("Transportation's menu button").toBe(menuButtonOf('cat2'));
+  });
+
+  it("hands focus to the empty state's Add category when the type's only row goes", async () => {
+    render([food]);
+
+    await confirmDeleteOf('cat1');
+    answer([deleted(food)]);
+
+    const add = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addCategory');
+    expect(document.activeElement).withContext("the empty state's Add category").toBe(add);
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([food, transport, rent]);
+
+    await confirmDeleteOf('cat2');
+    const add = el().querySelector<HTMLElement>('.manager-header > button')!;
+    add.focus();
+    answer([food, deleted(transport), rent]);
+
+    expect(document.activeElement).withContext('Add category, where the reader put focus').toBe(add);
   });
 });

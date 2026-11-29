@@ -38,8 +38,6 @@ export class ReceiptImageService {
       blob = await this.storageService.downloadReceipt(userId, transaction.id, slot);
     } catch {
       try {
-        // The URL stored at that slot; a legacy row's single image counts
-        // as slot 0.
         const url = transaction.receiptUrls?.[slot] ?? receiptImageUrls(transaction)[0];
         if (!url) throw new Error('No stored URL for the requested image');
         blob = await this.fetchImageBlob(url);
@@ -49,8 +47,6 @@ export class ReceiptImageService {
       }
     }
 
-    // The AI providers strip/parse a data:image/... prefix; a blob served
-    // without an image content type would produce an unusable data URL
     const imageBlob = blob.type.startsWith('image/')
       ? blob
       : new Blob([blob], { type: 'image/jpeg' });
@@ -64,8 +60,6 @@ export class ReceiptImageService {
   }
 
   private async fetchImageBlob(url: string): Promise<Blob> {
-    // no-store keeps this request out of the HTTP cache, so it cannot be
-    // answered with a cached CORS-header-less <img> response
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`Failed to download receipt image (${response.status})`);

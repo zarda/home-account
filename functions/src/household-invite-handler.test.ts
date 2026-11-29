@@ -127,7 +127,6 @@ class World {
       },
       membershipsOf: async uid => {
         called('membershipsOf');
-        // Listed no further than the bound, as the Admin deps list it.
         const entries = [...(this.index.get(uid)?.entries() ?? [])];
         return {
           entries: entries.slice(0, MEMBERSHIP_READ_BOUND).map(
@@ -159,7 +158,6 @@ class World {
         }
         return charge.send;
       },
-      // The seat judged again at the write, as the Admin transaction does.
       writeInvite: async (inviteId, invite) => {
         called('writeInvite');
         this.beforeWrite();
@@ -181,8 +179,6 @@ class World {
         called('recordMail');
         if (this.recordFailure !== undefined) throw this.recordFailure;
         const invite = this.invites.get(inviteId);
-        // An update, as in Firestore: a consumed invite is not recreated, and
-        // the rejection carries the gRPC NOT_FOUND status the Admin SDK uses.
         if (!invite) {
           throw Object.assign(new Error('5 NOT_FOUND: No document to update'), { code: 5 });
         }
@@ -273,8 +269,6 @@ function refusal(code: string, reason: string): (error: unknown) => boolean {
   };
 }
 
-// --- the invite -----------------------------------------------------------------
-
 void test('an invite is written for the looked-up account and mailed', async () => {
   const w = world();
   const result = await handleHouseholdInvite(w.deps(), request());
@@ -294,8 +288,6 @@ void test('an invite is written for the looked-up account and mailed', async () 
     expiresAt: new Date(NOW + 7 * DAY_MS),
     mail: 'sent',
   });
-  // The household's own stamp object, so a Firestore Timestamp is written back
-  // to the nanosecond the join rule compares against.
   assert.equal(w.invites.get(INVITE_ID)?.householdCreatedAt, CREATED);
   assert.equal(w.sent.length, 1);
   assert.equal(w.sent[0].to, 'sam@example.com');
@@ -348,7 +340,6 @@ void test('an invitee in nine other households is invited', async () => {
 void test('an index entry the server no longer backs is not counted', async () => {
   const w = world();
   joinOthers(w, SAM, MAX_HOUSEHOLDS_PER_ACCOUNT);
-  // Removed from one: the member doc is gone and the entry outlived it.
   w.members.get('other-0')?.delete(SAM);
   const result = await handleHouseholdInvite(w.deps(), request());
   assert.equal(result.mail, 'sent');
@@ -362,7 +353,6 @@ void test('an index entry marked ended is not counted', async () => {
     refusal('failed-precondition', 'too-many')
   );
 
-  // Its member doc and household are still there: the mark alone decides.
   w.index.get(SAM)?.set('other-0', { since: OLDER, ended: true });
   const result = await handleHouseholdInvite(w.deps(), request());
   assert.equal(result.mail, 'sent');
@@ -385,7 +375,6 @@ void test('an index longer than the read bound is refused as too-many', async ()
 
 void test("the member step asks this household's member document, not the index", async () => {
   const w = world();
-  // A member here with no index entry at all: the index does not decide it.
   w.members.get(HID)?.set(SAM, CREATED);
   await assert.rejects(
     handleHouseholdInvite(w.deps(), request()),
@@ -393,8 +382,6 @@ void test("the member step asks this household's member document, not the index"
   );
   assert.ok(w.calls.includes('memberSince'));
 });
-
-// --- the mail -------------------------------------------------------------------
 
 void test('a rejected mail leaves the invite written with mail failed', async () => {
   const w = world();
@@ -415,7 +402,6 @@ void test('a mail still pending when the deadline fires gives failed, and the ca
   const send = deferred<void>();
   const fired = deferred<void>();
   w.timer = () => fired.promise;
-  // The deadline fires only once the send has started.
   w.mailer = () => {
     fired.resolve();
     return send.promise;
@@ -428,7 +414,6 @@ void test('a mail still pending when the deadline fires gives failed, and the ca
   assert.equal(w.invites.get(INVITE_ID)?.mail, 'failed');
   assert.equal(w.cleared, 1);
 
-  // The abandoned send settling late changes nothing and raises nothing.
   send.reject(new Error('late failure'));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(w.invites.get(INVITE_ID)?.mail, 'failed');
@@ -463,11 +448,9 @@ void test('a mail status that fails to record for another reason is an error, an
   const result = await handleHouseholdInvite(w.deps(), request());
 
   assert.deepEqual(result, { inviteId: INVITE_ID, mail: 'sent' });
-  // The record keeps its provisional status; the answer says what happened.
   assert.equal(w.invites.get(INVITE_ID)?.mail, 'failed');
   assert.deepEqual(w.warnings, []);
   assert.equal(w.errors.length, 1);
-  // Handed over positionally, so the logger keeps its stack.
   assert.equal(w.errorCauses[0], failure);
 });
 
@@ -510,7 +493,6 @@ void test('the global mail budget reached holds the mail', async () => {
   assert.equal(result.mail, 'held');
   assert.ok(w.invites.has(INVITE_ID));
   assert.equal(w.sent.length, 0);
-  // A mail that never went out is not charged to its recipient.
   assert.equal(w.quotas.get(SAM), undefined);
 });
 
@@ -525,15 +507,11 @@ void test('with no verified inviter email the invite is written and not mailed',
 
   assert.deepEqual(result, { inviteId: INVITE_ID, mail: 'failed' });
   assert.equal(w.invites.get(INVITE_ID)?.mail, 'failed');
-  // The invitee is told the inviter's address is unverified rather than
-  // shown one the provider never vouched for.
   assert.equal(w.invites.get(INVITE_ID)?.inviterEmail, null);
   assert.ok(!w.calls.includes('sendMail'));
   assert.ok(!w.calls.includes('chargeMail'));
   assert.equal(w.warnings.length, 1);
 });
-
-// --- charging and order ------------------------------------------------------------
 
 void test('a lookup that misses charges only the inviter', async () => {
   const w = world();
@@ -588,7 +566,6 @@ void test('the ninth seat is refused, but a refresh of a pending invitee at eigh
 void test('a seat taken between the check and the write refuses full, and nothing is written or mailed', async () => {
   const w = world();
   for (let i = 1; i <= 6; i++) w.invites.set(`${HID}_pending-${i}`, pendingInvite(`pending-${i}`));
-  // Seven seats taken at step 9; another invite takes the eighth before this write.
   w.beforeWrite = () => w.invites.set(`${HID}_late`, pendingInvite('late'));
 
   await assert.rejects(
@@ -599,8 +576,6 @@ void test('a seat taken between the check and the write refuses full, and nothin
   assert.ok(!w.calls.includes('chargeMail'));
   assert.ok(!w.calls.includes('sendMail'));
 });
-
-// --- every refusal -------------------------------------------------------------------
 
 void test('a refusal of the request itself reads nothing', async () => {
   const cases: Array<[string, InviteRequest, string]> = [
@@ -700,8 +675,6 @@ void test('every refusal is an HttpsError carrying its reason, and writes nothin
     assert.ok(!w.calls.includes('sendMail'), label);
   }
 });
-
-// --- the real deadline -----------------------------------------------------------------
 
 function activeTimeouts(): number {
   return process.getActiveResourcesInfo().filter(kind => kind === 'Timeout').length;

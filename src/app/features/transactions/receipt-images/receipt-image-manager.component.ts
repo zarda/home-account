@@ -22,7 +22,7 @@ import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.compo
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
-import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 import { Transaction, receiptImageSlots } from '../../../models';
@@ -59,7 +59,7 @@ interface ReceiptGroup {
     DialogHeaderComponent,
     LoadingSpinnerComponent,
     LocaleDatePipe,
-    LocaleNumberPipe,
+    LocaleCurrencyPipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -192,6 +192,11 @@ export class ReceiptImageManagerComponent implements OnInit {
     }
   }
 
+  /**
+   * Turns one image into note text, which removes the image. The note that
+   * comes back is carried onto the local row, so a second image of the same
+   * transaction is appended to it, not to the note the dialog loaded with.
+   */
   async convertToNote(group: ReceiptGroup, image: ReceiptImage): Promise<void> {
     const id = group.transaction.id;
     this.setBusy(`${id}:${image.slot}`, true);
@@ -200,8 +205,6 @@ export class ReceiptImageManagerComponent implements OnInit {
         group.transaction,
         image.slot
       );
-      // Carry the appended note on the local row: converting a second image
-      // of the same transaction must build on this note, not the stale one.
       this.groups.update(list => list.map(g =>
         g.transaction.id === id
           ? { ...g, transaction: { ...g.transaction, note } }

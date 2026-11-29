@@ -90,14 +90,8 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (!this.swipeRevealEnabled() || !event.isPrimary) return;
 
-    // A new touch means the post-drag click, if there was one, has already
-    // happened — browsers dispatch the synthesized click before the next
-    // pointerdown. A stale flag here would swallow the tap this touch is
-    // about to become.
     this.suppressClick = false;
 
-    // Attention moved to this row: whichever other row is open retires, even
-    // when this touch never becomes a swipe — or lands on the ignored strip.
     this.registry.interact(this);
 
     const ignore = this.swipeRevealIgnore();
@@ -113,6 +107,11 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
     this.velocity = 0;
   };
 
+  /**
+   * A pointer capture that throws as a drag starts is let go: synthetic events, Karma's among them,
+   * have no active pointer to capture, and capture is a nicety on real devices, not a dependency,
+   * since the listeners sit on the surface either way.
+   */
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (this.state === 'idle') return;
     const dx = event.clientX - this.startX;
@@ -120,8 +119,6 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
 
     if (this.state === 'tracking') {
       if (Math.abs(dy) >= SwipeRevealDirective.AXIS_LOCK_PX && Math.abs(dy) > Math.abs(dx)) {
-        // The list scroll owns it. Nothing was written, so there is nothing
-        // to undo — the whole point of deciding before touching the DOM.
         this.state = 'idle';
         return;
       }
@@ -131,9 +128,6 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
         try {
           this.host.setPointerCapture(event.pointerId);
         } catch {
-          // Synthetic events (Karma) have no active pointer to capture.
-          // Capture is a nicety on real devices, not a dependency: the
-          // listeners sit on the surface either way.
         }
       } else {
         return;
@@ -168,35 +162,22 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
   };
 
   private readonly onPointerCancel = (): void => {
-    // The browser claimed the gesture (it became a scroll). A half-open row
-    // must never survive that.
     if (this.state === 'dragging') this.settle(false);
     this.state = 'idle';
   };
 
   private readonly onKeyDown = (): void => {
-    // Any click the browser synthesizes for a drag follows its pointerup in
-    // the same task, so once the drag has ended, a key going down means that
-    // click has come and gone. A flag still standing belongs to a drag that
-    // produced none — a touch that travelled is no tap, and no click follows
-    // it — and would swallow the click a key press on the row's own button
-    // is about to become, leaving the open drawer open and the press
-    // unanswered. Mid-drag the click is still to come: a held modifier's
-    // repeats must not let it through.
     if (this.state !== 'dragging') this.suppressClick = false;
   };
 
   private readonly onClickCapture = (event: MouseEvent): void => {
     if (this.suppressClick) {
-      // The click the browser synthesizes after a drag. Capture phase, so it
-      // dies before the row's own activate handler ever sees it.
       this.suppressClick = false;
       event.stopPropagation();
       event.preventDefault();
       return;
     }
     if (this.isOpen) {
-      // A tap on the open surface means "put it back", not "open the editor".
       event.stopPropagation();
       event.preventDefault();
       this.close();
@@ -204,15 +185,13 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
   };
 
   private readonly onDocumentPointerDown = (event: PointerEvent): void => {
-    const container = this.host.parentElement ?? this.host;
-    if (!container.contains(event.target as Node)) {
+    const scope = this.host.parentElement ?? this.host;
+    if (!scope.contains(event.target as Node)) {
       this.close();
     }
   };
 
   ngAfterViewInit(): void {
-    // Outside the zone: pointermove during a drag runs per frame and writes
-    // only inline styles; app-wide change detection has no business there.
     this.zone.runOutsideAngular(() => {
       this.host.addEventListener('pointerdown', this.onPointerDown);
       this.host.addEventListener('pointermove', this.onPointerMove);
@@ -248,8 +227,6 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
     if (open === this.isOpen) return;
     this.isOpen = open;
 
-    // The state class rides the host's parent — the element that owns both
-    // the surface and the drawer — where a stylesheet can reach either.
     this.host.parentElement?.classList.toggle('swipe-open', open);
 
     if (open) {

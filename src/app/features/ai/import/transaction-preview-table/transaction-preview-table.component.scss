@@ -1,4 +1,5 @@
 .table-container {
+  container: review-table / inline-size;
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -9,9 +10,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  // The bulk currency button and the count badge cannot share a phone-width
-  // line with "Select all", so the two groups stack rather than the badge
-  // being pushed off the right edge.
   flex-wrap: wrap;
   gap: 8px;
   padding: 14px 20px;
@@ -48,35 +46,21 @@
   color: var(--text-inverse);
 }
 
-/* Transaction Cards */
 .transactions-list {
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  // dvh, for the same reason dialogs moved to it in issue 214: a vh-sized
-  // scroller is taller than the visible viewport while the iOS toolbars show.
-  // This is a routed page rather than a dialog, so it sits inside the app's
-  // own scroll container and the consequence is milder — but the unit is
-  // wrong either way.
   max-height: 70vh;
   max-height: 70dvh;
   overflow-y: auto;
 
-  // The fold is there so that a long list does not push Continue out of
-  // reach. One card has nothing to scroll past: folded, it is only cut short
-  // and made to scroll inside its own list, which a phone-width card with a
-  // question chip on it is tall enough to do.
   &.lone {
     max-height: none;
     overflow-y: visible;
   }
 }
 
-// The list's own control, outside the scroller above so it does not walk off
-// the bottom of a long batch. It reads as the open slot at the end of the
-// list — the dashed border the strip's add triggers and the notes button
-// already use for exactly that — and takes its 40px in its own box.
 .list-footer {
   display: flex;
   padding: 0 10px 10px;
@@ -117,12 +101,6 @@
 }
 
 .transaction-card {
-  // The phone layout below is a viewport query and never reads a card
-  // clipped narrower than the window (ADR 0110), so what the chip inside
-  // needs is the card's own width — a named container the chip queries, so
-  // the 240px probe and a real phone see the same chip. The card's width
-  // comes from the list rather than from its content, so sizing itself on
-  // a container query is safe here.
   container: review-card / inline-size;
   display: flex;
   align-items: flex-start;
@@ -131,16 +109,13 @@
   background: var(--surface-background);
   border-radius: var(--radius-md);
   border: 1px solid transparent;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s, border-color 0.2s;
 }
 
 .transaction-card:hover {
   background: var(--surface-hover);
 }
 
-// Named surfaces rather than tints of whatever lies under the card: a
-// category's glyph on a checked or flagged card owes contrast to the colour
-// it sits on, and only a declared colour can be measured.
 .transaction-card.selected {
   background: var(--surface-review-selected);
   border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
@@ -151,8 +126,6 @@
   border-color: color-mix(in srgb, var(--color-warning) 25%, transparent);
 }
 
-// The fill is restated: this rule outranks .duplicate, so in dark it also
-// decides a checked duplicate's fill.
 :host-context(.dark-theme) .transaction-card.selected {
   background: var(--surface-review-selected);
   border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
@@ -205,14 +178,9 @@
   font-weight: 600;
   letter-spacing: 0.3px;
   text-transform: uppercase;
-  // The overrule button at the end sets the height and pads that side.
   padding-block: 0;
   padding-inline: 7px 2px;
   border-radius: var(--radius-xs);
-  // The warning's chip pair, which check-contrast scores, rather than a tint
-  // of the fill: 15% of --color-warning over a flagged card puts the copy at
-  // 4.41:1 in light. Opaque, it also reads the same on either card fill under
-  // it, and a checked duplicate wears the checked one in dark.
   background: var(--color-warning-light);
   color: var(--color-warning-text);
   margin-bottom: 4px;
@@ -223,12 +191,6 @@
     height: 1em;
   }
 
-  // The overrule rides the badge, on the top row, where a 40px box has the
-  // room the chips in .card-extras do not. A box of its own rather than
-  // .extra-remove's ::after overhang: the description trigger sits directly
-  // beneath the badge, and a hit area hanging below the glyph would land on
-  // it. Nested, not beside: its glyph rule ties the badge's own on
-  // specificity otherwise, and would win or lose on source order alone.
   .duplicate-clear {
     min-block-size: 40px;
     min-inline-size: 40px;
@@ -255,17 +217,6 @@
   }
 }
 
-
-// The two fields that read as plain text and edit in place. The trigger has
-// to look like the text it stands for, so it gives up every button style it
-// arrives with and takes the type around it; the dotted underline is the only
-// sign it is a control, which is why it is drawn at all times rather than
-// revealed on a pointer — this card is reached from the camera, and a touch
-// device has neither :hover nor :focus-visible to reveal it with. Muted off
-// the text's own colour rather than a border token, so it reads the same
-// against the description's grey and the amount's income green or expense
-// red, in either theme, and darkening it to currentColor on hover and focus
-// moves nothing below by a pixel.
 .inline-edit {
   font: inherit;
   color: inherit;
@@ -273,7 +224,6 @@
   border: 0;
   border-block-end: 1px dotted color-mix(in srgb, currentColor 35%, transparent);
   padding: 0;
-  // 40px tap target, the accessible minimum the chips below meet too.
   min-block-size: 40px;
   display: inline-flex;
   align-items: center;
@@ -294,20 +244,11 @@
   min-inline-size: 0;
 }
 
-// Wide enough for a grouped figure and no wider: the description beside it
-// gives up whatever room this takes.
 .amount-input {
   inline-size: 7em;
   text-align: end;
 }
 
-// Why the editor is still open. A line of its own under the 7em field, and
-// it wraps: .amount-section keeps the figure on one line, and a sentence
-// inheriting that nowrap would push the whole card sideways on a phone. The
-// cap is what stops it doing the same by being wide — the section is
-// content-sized, so an uncapped sentence takes the width it wants out of the
-// description beside it. Smaller and lighter than the amount it explains, so
-// the figure stays the thing being read.
 .amount-error {
   display: block;
   white-space: normal;
@@ -319,13 +260,6 @@
   margin-block-start: 2px;
 }
 
-// The description is what the reviewer checks each parsed row against before
-// committing the import, so it is the last thing that may be shortened. It
-// keeps the line of its own it had as a span — the badges above it must not
-// flow onto it — which is why it is not the inline-flex the amount trigger
-// is. Flex rather than block centres the text in the 40px the tap target
-// asks for, and fit-content stops the box (and the underline that marks it
-// as a control) from running the width of the column past a short name.
 .description-text {
   display: flex;
   inline-size: fit-content;
@@ -350,12 +284,6 @@
   color: var(--color-expense-text);
 }
 
-// What stands in either trigger before anything has been written into the
-// field. Muted and unweighted against the description's own 600 and the
-// amount's 700, so a row still to be filled in reads as a gap rather than as
-// a transaction called "Add a description" for "Add an amount". The income
-// and expense colours above are set on the section, which this span only
-// inherits from, so its own declaration wins at any source order.
 .description-text .placeholder,
 .amount-section .placeholder {
   font-weight: 400;
@@ -370,11 +298,6 @@
   flex-wrap: wrap;
 }
 
-// Why a re-offered row failed last time. The error tone (--color-error-text),
-// not the amber the amount and date flags wear (--color-warning-text, see
-// .verify-flag): those ask for a glance at a value that may well be right,
-// and this row was refused. On its own line rather than a tooltip: the row is
-// here specifically to be read, not glanced past.
 .import-failure-reason {
   display: flex;
   align-items: center;
@@ -398,14 +321,10 @@
   flex-wrap: wrap;
 }
 
-// Chips that read as data and edit in place: the date opens a picker, the
-// currency a menu. They are the two fields the source can get wrong without
-// saying so.
 .date-chip,
 .currency-chip {
   display: inline-flex;
   align-items: center;
-  // 40px tap target, the accessible minimum; the chip's weight stays light.
   min-height: 40px;
   font-size: var(--text-xs);
   font-family: inherit;
@@ -430,8 +349,6 @@
 .currency-chip {
   gap: 2px;
 
-  // The caret is the menu's sign, and only the currency opens one: the date
-  // opens a modal dialog and says so on its aria-haspopup.
   .chip-caret {
     font-size: 18px;
     width: 18px;
@@ -443,25 +360,15 @@
   }
 }
 
-// The code the row is on already, and the country it is already filed under,
-// so either menu says what it is changing from. One class for both: this
-// stylesheet already spends `.selected` on a checked card
-// (`.transaction-card.selected`), and a menu marker sharing that name would
-// read as the same state. Weighted on our own span: MatMenuItem projects the
-// label into its .mat-mdc-menu-item-text, which sets its own font-weight, so
-// a weight on the button never reaches the text.
 .current .option-label {
   font-weight: 600;
 }
 
-// The header's two bulk actions wear one look: the currency for a batch of
-// photos from one trip, and Keep for the dates a trip's receipts carry.
 .bulk-currency,
 .keep-dates {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  // 40px tap target, the accessible minimum.
   min-height: 40px;
   padding: 0 8px;
   font-size: var(--text-xs);
@@ -485,7 +392,6 @@
 }
 
 .type-toggle {
-  // 40px tap target (was 26px, below the accessible minimum).
   min-height: 40px;
   font-size: var(--text-xs);
   padding: 0 12px;
@@ -511,51 +417,26 @@
   border-color: var(--color-expense-text);
 }
 
-// The section keeps flex-shrink: 0 — it wraps rather than yields beside the
-// meta row — and the pair below is what that costs: min-inline-size: 0
-// lifts the content-based automatic minimum a flex item gets by default,
-// and max-inline-size: 100% does the clamping flex-shrink: 0 refuses to do
-// once the section is alone on its own wrapped line. The media query below
-// only reaches the app's own narrowest window, never a card clipped
-// tighter than that by something else on the page.
 .category-section {
   flex-shrink: 0;
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 
-/* What the source suggested beyond the core fields */
 .card-extras {
   display: flex;
   flex-wrap: wrap;
-  // 14px between rows, not 6: the remove button's 40px hit box overhangs a
-  // 26px chip by 7px each way, so a tighter gap would let the row below steal
-  // a tap aimed at the row above. 40 - 26 = 14 makes the hit boxes meet.
   column-gap: 6px;
   row-gap: 14px;
   margin-top: 8px;
   min-width: 0;
-  // Chips keep their own height. A flex item stretches to its line, and the
-  // add trigger below stands 40px where a chip is 26 — so without this every
-  // chip sharing its line measures 40 as well, and the row-gap above, derived
-  // from a 26px chip, stops describing the gap it is paying for. It shows at
-  // a width where the two stand side by side, which is not the 288px the rest
-  // of the strip is measured at; the guard is measured at 900.
   align-items: flex-start;
 }
 
-// Its own line inside the strip: the label is a sentence, not a chip, and it
-// is the one control here that decides whether a transaction gets written
-// against a rule.
 .recurring-link {
   width: 100%;
   min-width: 0;
 
-  // The host shrinks, but Material's own form field is inline-flex and so
-  // shrink-to-fit: it floors at the label's min-content, and the rule name
-  // interpolated into that label can be one unbroken word. Cap the field at
-  // the card and let the label wrap anywhere, rather than have the whole
-  // word carried past the card's edge where the padding hides it.
   ::ng-deep .mdc-form-field {
     min-width: 0;
     max-width: 100%;
@@ -595,43 +476,15 @@
   }
 }
 
-// Worn like currency-chip's own fell-back: the same warning border, because
-// either the source gave no usable date and this row got a guess, or it gave
-// a day that is not today and the reviewer has to say which it is. Unlike
-// fell-back, this chip only ever exists in this one state (it renders or it
-// doesn't), so the border needs no transparent placeholder in the base rule
-// to guard against a toggle-time layout shift.
 .extra-chip.date-check {
   border: 1px solid var(--color-warning);
 }
 
-// A place name runs long and a tag can be a single unbroken word, so both wrap
-// mid-word rather than pushing the remove button out of the card.
 .extra-text {
   overflow-wrap: anywhere;
   min-width: 0;
 }
 
-// The offer is the one extra with an action of its own. The accept button is
-// the chip's body, so it borrows the remove button's trick: a 40px-tall hit
-// area laid over the chip-sized glyph, never a fatter chip. Unlike the
-// remove button, this glyph's own height is not one fixed number — the
-// country-less offer ("Use {{currency}}?", what the session and locale rungs
-// produce) is one line at any width the wizard renders at, while the
-// with-country sentence wraps to two lines past roughly 288px — so a fixed
-// inset derived from either shape leaves the other short. The top/bottom
-// insets below floor the hit area at 40px regardless of which shape
-// rendered, each clamping to 0 the moment the button alone already clears
-// the floor. Measured in transaction-preview-table.overflow.spec.ts: an
-// 11px overhang each way on an 18px one-line box, 2px each way on a 36px
-// two-line box — both inside the budget the strip's 14px row-gap already
-// pays for. On the right it stops 2px in, where the remove button's own
-// 6px overhang begins.
-//
-// The insets are logical (inset-inline-start/inset-inline-end), so that
-// meeting holds under RTL as well: the row and its overhangs reverse
-// together rather than the row alone. The overflow probe measures both
-// directions, not LTR only.
 .extra-accept {
   display: inline-flex;
   align-items: center;
@@ -646,22 +499,6 @@
   cursor: pointer;
   position: relative;
 
-  // Its own text, not a fatter chip. Three-way choice, and the two obvious
-  // answers are both wrong here:
-  //   - `anywhere` (inherited from .extra-text) breaks greedily *between
-  //     characters*, so every line of a sentence ends mid-word — fine for a
-  //     place name or a tag, unreadable for a sentence.
-  //   - `normal` refuses to break inside a word at all, so a word longer
-  //     than the box paints straight through it and out of the card. The
-  //     box itself is not the problem — min-width: 0 on every level from
-  //     .card-extras down to here already lets it shrink — the ink is.
-  // `break-word` is the one that does both: word boundaries as long as they
-  // fit, a mid-word break only for a word that could not fit on a line of
-  // its own. G3 in docs/ui-overflow.md prefers `anywhere` because
-  // `break-word` leaves min-content intact and so leaves an element refusing
-  // to shrink; that objection does not reach this label, whose every
-  // ancestor already carries min-width: 0, and keeping min-content intact is
-  // what stops the chip collapsing to a column of syllables.
   .extra-text {
     overflow-wrap: break-word;
   }
@@ -669,13 +506,6 @@
   &::after {
     content: '';
     position: absolute;
-    // No fixed inset and no transform: transform is a paint-time shift that
-    // getComputedStyle's top/bottom never reflect, and the row-below guard
-    // above reconstructs this box from exactly those two properties (it has
-    // to — a pseudo-element has no rect of its own to measure). top/bottom
-    // insets are what keeps the reconstruction honest. (100% - 40px) is
-    // negative once the button is shorter than 40px, so each side clamps to
-    // 0 the moment the button alone already clears the floor.
     top: min(0px, calc((100% - 40px) / 2));
     bottom: min(0px, calc((100% - 40px) / 2));
     inset-inline-start: -9px;
@@ -688,13 +518,6 @@
   }
 }
 
-// The strip's own add trigger: a chip's shape with the border drawn open,
-// which is how an empty slot reads everywhere else in the app. It is the one
-// thing in the strip that is not a chip, and it stands taller on purpose —
-// a trigger with nothing beside it can carry its own 40px rather than
-// borrowing an overhang, and the chips keep their height because the strip
-// aligns them at the start rather than stretching them to the tallest thing
-// on the line.
 .extra-add {
   display: inline-flex;
   align-items: center;
@@ -719,28 +542,16 @@
   }
 }
 
-// Room for a tag and no more: the strip is a wrapping row, and a field that
-// took the card's width would put every chip on a line of its own while it
-// is open.
 .tag-input {
   inline-size: 9em;
   max-inline-size: 100%;
 }
 
-// A figure, not a sentence: narrower than .tag-input, same reason. Its hint
-// has to fit the 7em too, since a placeholder cannot wrap: import.splitAmount
-// stays short, and the field's name carries the full words
-// (docs/ui-overflow.md, a shorter word).
 .split-input {
   inline-size: 7em;
   max-inline-size: 100%;
 }
 
-// The removal and the country picker: two glyph-sized controls with the same
-// tap target, listed together rather than one wearing the other's class.
-// `.extra-remove` is how the removal is found — by the specs and by anyone
-// reading the chip — and a second element answering to it would be found
-// first.
 .extra-remove,
 .extra-country {
   width: 20px;
@@ -762,11 +573,6 @@
     height: 16px;
   }
 
-  // The hit area grows outside the box: the chip has to stay chip-sized, so
-  // 10px over and under a 20px box make the 40px of height. Sideways only 6px,
-  // the most there is room for: the removal's sits 4px in from the chip's
-  // end, and further would reach past `.card-extras`'s 6px column gap into
-  // the next chip, or back into the control before it.
   &::after {
     content: '';
     position: absolute;
@@ -774,23 +580,20 @@
   }
 }
 
-// So the removal's own box is wider than its glyph, 28px, and with the 6px a
-// side its hit area is 40px both ways. The chip grows 8px wider, not taller.
 .extra-remove {
   inline-size: 28px;
 }
 
-// Unlike the removal, this control can hold text — a country name — so it
-// takes the width that needs rather than the 20px box, keeping the box as
-// its floor for the glyph-only shape. The trailing margin is what keeps the
-// two hit areas apart: each overhangs its box by 6px, and the chip's own
-// 4px gap alone would leave them overlapping by 8. With the margin they meet
-// exactly, which is the same budget every other pair on the chip is held to.
 .extra-country {
   inline-size: auto;
-  min-inline-size: 20px;
+  min-inline-size: 28px;
   padding-inline: 2px;
   margin-inline-end: 8px;
+}
+
+.country-chip .place-name {
+  min-inline-size: 33px;
+  justify-content: center;
 }
 
 .extra-remove:hover,
@@ -798,16 +601,11 @@
   color: var(--text-primary);
 }
 
-// Room for a place name and no more, the tag field's reason: the strip is a
-// wrapping row, and a field that took the card's width would put every chip
-// on a line of its own while it is open. Wider than that field because a
-// place name is an address, not a word.
 .place-input {
   inline-size: 12em;
   max-inline-size: 100%;
 }
 
-/* Notes Section - compact inline style */
 .notes-section {
   display: flex;
   align-items: flex-start;
@@ -857,7 +655,6 @@
   padding-top: 0;
 }
 
-// The 40px the strip's add triggers and Add row take, in its own box.
 .add-notes-btn {
   display: inline-flex;
   align-items: center;
@@ -874,8 +671,6 @@
 }
 
 .add-notes-btn:hover {
-  // The label sits on the primary's own tint over the card, where the fill
-  // token reads 2.81:1 in dark; the border keeps the fill.
   color: var(--color-primary-text);
   border-color: var(--color-primary);
   background: color-mix(in srgb, var(--color-primary) 5%, transparent);
@@ -891,11 +686,29 @@
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
-/* Responsive */
-@media (max-width: 600px) {
+@mixin phone-card {
+  .transaction-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .card-main {
+    display: contents;
+  }
+
   .card-top-row {
+    grid-column: 2;
     flex-direction: column;
+    align-items: stretch;
     gap: 6px;
+  }
+
+  .card-bottom-row,
+  .import-failure-reason,
+  .card-extras,
+  .notes-section {
+    grid-column: 1 / -1;
   }
 
   .amount-section {
@@ -921,11 +734,14 @@
   }
 }
 
-// Marker on a field the model was not confident it read correctly. Amber
-// rather than red: the value may well be right, and the reviewer is being
-// asked to glance at it, not told it is wrong. The amber the warning family
-// is named for is a fill, under 2:1 on the light card and chip, so the flag
-// and the date it marks take its text step.
+@media (max-width: 600px) {
+  @include phone-card;
+}
+
+@container review-table (max-width: 448px) {
+  @include phone-card;
+}
+
 .verify-flag {
   font-size: 16px;
   width: 16px;
@@ -935,10 +751,6 @@
   flex-shrink: 0;
 }
 
-// The amount's flag is inline before the figure, with nothing between them
-// but the gap it is given here: flush, its ring runs into the minus or plus
-// that leads the amount and reads as part of the number. The chips' flags
-// get their room from their chip's own gap.
 .amount-section .verify-flag {
   margin-inline-end: 4px;
 }
@@ -948,16 +760,10 @@
   color: var(--color-warning-text);
 }
 
-// Answered: the reviewer kept or picked the day, and the button says so
-// rather than going back to looking untouched. In the success family's text
-// step: its fill is 2.2:1 on the light chip.
 .date-chip.reviewed {
   color: var(--color-success-text);
 }
 
-// The picker renders through the CDK overlay container, never inside its
-// host, so hiding the host changes nothing about opening it; the anchor
-// input exists only because a datepicker needs one to open from.
 .picker-anchor,
 mat-datepicker {
   display: none;

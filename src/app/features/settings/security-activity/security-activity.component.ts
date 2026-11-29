@@ -20,6 +20,9 @@ const PLATFORM_LABEL_KEYS: Record<string, string> = {
   web: 'settings.platformWeb',
 };
 
+/** How far back formatRelativeDate still names a sign-in's day by its weekday. */
+const WEEK_MS = 7 * 86_400_000;
+
 @Component({
   selector: 'app-security-activity',
   standalone: true,
@@ -71,9 +74,18 @@ export class SecurityActivityComponent implements OnInit, OnDestroy {
     return this.translation.t('settings.activityAt', { date, time });
   }
 
-  /** Exact timestamp, for the row tooltip. */
-  absoluteWhen(event: SecurityEvent): string {
-    return this.dateFormat.formatDate(event.occurredAt);
+  /**
+   * The calendar date, shown on the row beside the day it names, so no pointer
+   * is needed to read it. formatRelativeDate names a day for a sign-in made
+   * today or less than a week back; an older or a later one's day is already
+   * a date, so it gets none, and the row does not read its date twice.
+   */
+  absoluteWhen(event: SecurityEvent): string | null {
+    const when = event.occurredAt.toDate();
+    const now = new Date();
+    const age = now.getTime() - when.getTime();
+    const namesADay = when.toDateString() === now.toDateString() || (age > 0 && age < WEEK_MS);
+    return namesADay ? this.dateFormat.formatDate(event.occurredAt) : null;
   }
 
   platformLabelKey(platform: string): string {

@@ -4,7 +4,6 @@
   gap: 24px;
 }
 
-// Type Toggle Section
 .type-toggle {
   display: flex;
   flex-direction: column;
@@ -37,8 +36,6 @@
   }
 }
 
-// Donut: the tab icon is a pie chart, so give it a real one. Constrain the
-// width so it stays a compact centered donut rather than filling the tab.
 .breakdown-chart {
   display: block;
   max-width: 360px;
@@ -46,7 +43,6 @@
   width: 100%;
 }
 
-// Categories Accordion
 .categories-accordion {
   display: flex;
   flex-direction: column;
@@ -64,8 +60,12 @@
 
     .mat-expansion-panel-header {
       position: relative;
-      padding: 10px 12px;
+      padding: 4px 12px;
       min-height: 48px;
+
+      &:not(.mat-expanded) {
+        height: auto;
+      }
     }
 
     .mat-expansion-panel-body {
@@ -77,20 +77,19 @@
     }
 
     .mat-expansion-panel-header-title {
-      flex: 0 0 auto;
+      flex: 1 1 0;
+      min-width: 0;
       margin-right: 8px;
     }
 
     .mat-expansion-panel-header-description {
-      flex: 1;
-      min-width: 0;
+      flex: 0 0 auto;
       justify-content: flex-end;
       margin-right: 0;
     }
   }
 }
 
-// Thin share bar hugging the bottom edge of each collapsed row.
 .row-bar {
   position: absolute;
   left: 12px;
@@ -117,6 +116,9 @@
 }
 
 .category-name {
+  min-width: 0;
+  margin-block: 4px;
+  overflow-wrap: break-word;
   font-weight: 500;
   color: var(--text-primary);
   font-size: var(--text-sm);
@@ -152,11 +154,11 @@
   }
 }
 
-// Category Details
 .category-details {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  container: category-details / inline-size;
 }
 
 .percentage-bar {
@@ -198,7 +200,18 @@
   }
 }
 
-// Recent Transactions
+@container category-details (max-width: 479.98px) {
+  .amount-stat {
+    grid-column: 1 / -1;
+  }
+}
+
+@container category-details (max-width: 279.98px) {
+  .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .recent-transactions {
   margin-top: 8px;
 }
@@ -226,9 +239,6 @@
   border-radius: var(--radius-sm);
 }
 
-// min-width: 0 is the declaration this row was missing. Without it the column
-// floors at its own min-content size, refuses to shrink, and pushes the amount
-// out of the panel instead of wrapping the description.
 .transaction-info {
   display: flex;
   flex-direction: column;
@@ -248,8 +258,6 @@
   }
 }
 
-// nowrap is what appFitText needs from the cascade; the directive scales the
-// value rather than letting it break or spill.
 .transaction-amount {
   font-weight: 600;
   white-space: nowrap;
@@ -269,7 +277,7 @@
 
     ::ng-deep {
       .mat-expansion-panel-header {
-        padding: 14px 20px;
+        padding: 8px 20px;
         min-height: 56px;
       }
 

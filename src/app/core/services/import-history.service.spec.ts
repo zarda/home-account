@@ -354,8 +354,7 @@ describe('ImportHistoryService', () => {
     it('should compute totals and success rate from history', (done) => {
       service.getImportStats().subscribe(stats => {
         expect(stats.totalImports).toBe(3);
-        expect(stats.totalTransactionsImported).toBe(15); // 10 + 5 + 0
-        // 1 of 3 completed → 33.33%
+        expect(stats.totalTransactionsImported).toBe(15);
         expect(stats.successRate).toBeCloseTo((1 / 3) * 100, 5);
         done();
       });
@@ -376,9 +375,6 @@ describe('ImportHistoryService', () => {
   describe('restore', () => {
     const PATH = 'users/user123/imports';
 
-    // What a backup actually hands a restore: JSON.stringify leaves a stored
-    // Timestamp as { seconds, nanoseconds }, and the read that produced the
-    // file injected the document id as a field.
     const fromBackup = (overrides: Record<string, unknown> = {}): ImportHistory => ({
       ...baseRecord(),
       id: 'import1',
@@ -392,8 +388,6 @@ describe('ImportHistoryService', () => {
       mockFirestoreService.setDocument.calls.mostRecent().args[1] as Record<string, unknown>;
 
     it('writes the record at its own id without restamping', async () => {
-      // saveImportHistory takes an auto id and overwrites importedAt with
-      // now, so a second restore through it duplicates the whole history.
       await service.restore(fromBackup());
 
       expect(mockFirestoreService.setDocument.calls.mostRecent().args[0]).toBe(`${PATH}/import1`);

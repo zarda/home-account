@@ -180,7 +180,6 @@ export const CATEGORY_SURFACES: Readonly<
   },
   subtle: { light: ['#f9fafb'], dark: ['#242424'] },
   reviewCard: {
-    // Checked, unchecked, hovered, duplicate: each at rest, hovered, focused.
     light: [
       '#f3f5fb', '#e5e8f6', '#dee2f3',
       '#f5f5f5', '#e7e8f0', '#e0e2ee',

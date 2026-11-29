@@ -1,9 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-// Type only: the renderer itself still arrives through loadJsPdf's dynamic
-// import, so nothing here pulls jspdf into the initial bundle.
 import type { jsPDF } from 'jspdf';
-// Type only: DeletionStep names the cascade steps, and BACKUP_SECTIONS is
-// typed against it so a section and the step that erases it cannot drift.
 import type { DeletionStep } from './account-deletion.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
@@ -41,7 +37,7 @@ import { locationSlot, toCreateTransactionDTO } from '../utils/import-dto.utils'
 import { resolveExactCategoryName } from '../utils/categorization.utils';
 import { categoryNameOrUnknown } from '../utils/category-display.utils';
 
-// File System Access API type declarations
+/** File System Access API type declarations */
 interface SaveFilePickerOptions {
   suggestedName?: string;
   types?: {
@@ -206,10 +202,10 @@ export class ExportService {
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
 
-  // Convert ArrayBuffer to base64 string (handles large binary data)
+  /** Convert ArrayBuffer to base64 string (handles large binary data) */
   private arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
-    const chunkSize = 0x8000; // Process in 32KB chunks to avoid call stack issues
+    const chunkSize = 0x8000;
     let binary = '';
 
     for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -220,24 +216,20 @@ export class ExportService {
     return btoa(binary);
   }
 
-  // Font URLs for different languages
+  /** Font URLs for different languages */
   private readonly fontUrls: Record<string, string> = {
-    // Noto Sans JP (Japanese) - covers hiragana, katakana, kanji
     ja: 'https://fonts.gstatic.com/s/notosansjp/v55/-F6jfjtqLzI2JPCgQBnw7HFyzSD-AsregP8VFBEj75s.ttf',
-    // Noto Sans TC (Traditional Chinese)
     tc: 'https://fonts.gstatic.com/s/notosanstc/v38/-nFuOG829Oofr2wohFbTp9ifNAn722rq0MXz76Cy_Co.ttf',
   };
 
-  // Cache fonts by language
+  /** The base64 of each CJK font fetched so far, keyed `ja` or `tc`; a failed fetch is not kept, so the next PDF asks again. */
   private fontCache = new Map<string, string>();
 
-  // Load CJK font based on current language
+  /** Load CJK font based on current language */
   private async loadCJKFont(): Promise<string | null> {
-    // Detect current language from translation service
     const currentLang = this.translationService.currentLocale();
-    const fontKey = currentLang === 'ja' ? 'ja' : 'tc'; // Default to TC for non-Japanese
+    const fontKey = currentLang === 'ja' ? 'ja' : 'tc';
 
-    // Check cache first
     if (this.fontCache.has(fontKey)) {
       return this.fontCache.get(fontKey)!;
     }
@@ -254,7 +246,6 @@ export class ExportService {
 
       const arrayBuffer = await response.arrayBuffer();
 
-      // Convert to base64 using chunked approach for large files
       const base64 = this.arrayBufferToBase64(arrayBuffer);
 
       this.fontCache.set(fontKey, base64);
@@ -265,33 +256,27 @@ export class ExportService {
     }
   }
 
-  // Helper: Get translated category name. A category the catalog lacks reads
-  // as the reader's own word for one, so every export names it the way the
-  // screens do.
+  /**
+   * Helper: Get translated category name. A category the catalog lacks reads
+   * as the reader's own word for one, so every export names it the way the
+   * screens do.
+   */
   private getCategoryName(category: Category | undefined): string {
     return categoryNameOrUnknown(category?.name, key => this.translationService.t(key));
   }
 
-  // Export transactions to CSV
+  /** Detailed, the default, writes twelve columns and is the format importFromCSV reads back; `summary` writes five and is lossy by design. */
   exportToCSV(transactions: Transaction[], options?: ExportOptions): Blob {
     const categories = this.categoryService.categories();
 
-    // Filter transactions based on options
     const filtered = this.filterTransactions(transactions, options);
 
-    // Build CSV header. Summary is the at-a-glance format and is lossy by
-    // design — it drops description, note, tags, location, period and
-    // recurrence. Detailed is the format that round-trips.
     const headers = options?.format === 'summary'
       ? ['Date', 'Type', 'Category', 'Amount', 'Currency']
       : ['Date', 'Type', 'Category', 'Description', 'Amount', 'Currency', 'Amount (Base)', 'Note', 'Tags', 'Location', 'Period', 'Recurring'];
 
-    // Build CSV rows
     const rows = filtered.map(t => {
       const category = categories.find(c => c.id === t.categoryId);
-      // Local calendar day, matching what the app displays — toISOString
-      // would shift any evening (west of UTC) or morning (east) row onto
-      // the neighbouring day.
       const date = dayKey(t.date.toDate());
 
       if (options?.format === 'summary') {
@@ -304,9 +289,6 @@ export class ExportService {
         ];
       }
 
-      // Raw values only. Escaping is toCsvText's job, applied to every cell —
-      // it used to be applied here, to three cells of ten, and the category
-      // name and the joined tags were two of the seven that went out unescaped.
       return [
         date,
         t.type,
@@ -317,8 +299,6 @@ export class ExportService {
         t.amountInBaseCurrency.toString(),
         t.note ?? '',
         encodeTagsCell(t.tags ?? []),
-        // Name only: coordinates belong in the JSON backup, which carries
-        // the whole transaction.
         t.location?.name ?? '',
         t.period ?? '',
         t.isRecurring ? 'true' : ''
@@ -328,7 +308,7 @@ export class ExportService {
     return new Blob([toCsvText(headers, rows)], { type: 'text/csv;charset=utf-8;' });
   }
 
-  // Helper: Get PDF translation
+  /** The catalog string under `reports.pdf.` for `key`, in the reader's language. */
   private pdfT(key: string): string {
     return this.translationService.t(`reports.pdf.${key}`);
   }
@@ -376,9 +356,6 @@ export class ExportService {
     const rows = this.categorySummaryTotals(transactions, baseCurrency).map(row => [
       row.type,
       this.getCategoryName(categories.find(c => c.id === row.categoryId)),
-      // Bare decimals, not formatCurrency: a symbol or a thousands separator
-      // fails csv.utils' NUMERIC test, the cell picks up the formula guard,
-      // and SUM() over the column returns 0 in every spreadsheet.
       this.currencyService.formatAmount(row.total, baseCurrency),
       baseCurrency,
       row.count.toString()
@@ -422,6 +399,10 @@ export class ExportService {
    * A separate builder rather than a mode of exportToPDF, which slices its
    * category table to the ten largest rows. That is not wanted here: the
    * summary is the whole period.
+   *
+   * Every section is styled with the family embedCJKFont returns: one left on
+   * the default family prints tofu for a ja or tc reader, and no spec would
+   * notice, since offline the family is helvetica either way.
    */
   async exportCategorySummaryPDF(
     transactions: Transaction[],
@@ -430,9 +411,6 @@ export class ExportService {
   ): Promise<Blob> {
     const { jsPDF, autoTable } = await this.loadJsPdf();
     const doc = new jsPDF();
-    // Threaded into every table below. One table left on the default family
-    // renders as tofu for a ja or tc reader, and the offline spec only proves
-    // the fallback, never the threading.
     const fontName = await this.embedCJKFont(doc);
 
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -448,8 +426,6 @@ export class ExportService {
     const totals = this.categorySummaryTotals(transactions, baseCurrency);
     const expenseRows = totals.filter(row => row.type === 'expense');
     const incomeRows = totals.filter(row => row.type === 'income');
-    // Summed from the rounded rows rather than from the raw transactions, so
-    // the totals block agrees to the cent with the tables above it.
     const sum = (rows: CategoryTypeTotal[]) =>
       roundMoney(rows.reduce((running, row) => running + row.total, 0));
     const expenseTotal = sum(expenseRows);
@@ -458,8 +434,6 @@ export class ExportService {
     const body = (rows: CategoryTypeTotal[], total: number) => rows.map(row => [
       this.getCategoryName(categories.find(c => c.id === row.categoryId)),
       this.currencyService.formatCurrency(row.total, baseCurrency),
-      // A zero denominator is reachable: a period can hold rows that all
-      // convert to nothing.
       total === 0 ? '0.0%' : `${((row.total / total) * 100).toFixed(1)}%`
     ]);
 
@@ -474,8 +448,6 @@ export class ExportService {
       if (rows.length === 0) {
         return;
       }
-      // The summary is untruncated, so a heading can land at the foot of a
-      // page with no room for the table it introduces.
       if (nextY > pageHeight - 40) {
         doc.addPage();
         nextY = 20;
@@ -539,14 +511,17 @@ export class ExportService {
     }
   }
 
-  // Export report to PDF
+  /**
+   * The export dialog's report: its totals, the ten largest categories ranked
+   * from a copy so the caller's array keeps its order, and every transaction,
+   * on the CJK font when it arrives and on helvetica when it does not.
+   */
   async exportToPDF(report: ReportData): Promise<Blob> {
     const { jsPDF, autoTable } = await this.loadJsPdf();
     const doc = new jsPDF();
 
-    // Try to load and embed CJK font for Chinese/Japanese character support
     const fontBase64 = await this.loadCJKFont();
-    let fontName = 'helvetica'; // Default font
+    let fontName = 'helvetica';
 
     if (fontBase64) {
       try {
@@ -561,15 +536,12 @@ export class ExportService {
 
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    // Title
     doc.setFontSize(20);
     doc.text(this.pdfT('title'), pageWidth / 2, 20, { align: 'center' });
 
-    // Period
     doc.setFontSize(12);
     doc.text(report.period, pageWidth / 2, 30, { align: 'center' });
 
-    // Summary section
     doc.setFontSize(14);
     doc.text(this.pdfT('summary'), 14, 45);
 
@@ -581,14 +553,10 @@ export class ExportService {
     doc.text(`${this.pdfT('balance')}: ${this.currencyService.formatCurrency(report.summary.balance, baseCurrency)}`, 14, summaryY + 14);
     doc.text(`${this.pdfT('totalTransactions')}: ${report.summary.transactionCount}`, 14, summaryY + 21);
 
-    // Category breakdown table
     if (report.summary.byCategory.length > 0) {
       doc.setFontSize(14);
       doc.text(this.pdfT('spendingByCategory'), 14, summaryY + 35);
 
-      // The table promises the ten largest, so it ranks a copy by the shared
-      // fold's rule (largest first, ties by id) rather than trusting the
-      // caller's order, and leaves the caller's array as it was.
       const categoryData = [...report.summary.byCategory]
         .sort(compareCategoryTotals)
         .slice(0, 10)
@@ -612,7 +580,6 @@ export class ExportService {
       });
     }
 
-    // Transactions table
     if (report.transactions.length > 0) {
       const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 100;
 
@@ -644,7 +611,6 @@ export class ExportService {
       });
     }
 
-    // Footer
     const pageCount = doc.getNumberOfPages();
     const generatedDate = this.localeFormat.formatDate(new Date(), 'short');
     for (let i = 1; i <= pageCount; i++) {
@@ -663,16 +629,10 @@ export class ExportService {
     return doc.output('blob');
   }
 
-  // Export full data to JSON (for backup)
+  /** Export full data to JSON (for backup) */
   exportToJSON(data: ExportData): Blob {
     const exportObject = {
       ...data,
-      // Without the rows' share keys: each names a household of this
-      // account, meaningless in any other and a list of its memberships in a
-      // file meant to be kept. A restore writes every row private whatever
-      // the file holds and derives no field from the keys, so a file without
-      // them is a complete BACKUP_SCHEMA_VERSION file. JSON.stringify leaves
-      // out a key whose value is undefined.
       transactions: data.transactions.map(row => ({ ...row, sharedWith: undefined })),
       exportDate: new Date().toISOString(),
       version: BACKUP_SCHEMA_VERSION
@@ -682,7 +642,7 @@ export class ExportService {
     return new Blob([jsonString], { type: 'application/json' });
   }
 
-  // Import transactions from CSV
+  /** The rows of a CSV file, the app's own export or a bank's, as parseCSV reads them; rejects only when the file cannot be read or parsed. */
   async importFromCSV(file: File): Promise<ImportedTransaction[]> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -710,13 +670,10 @@ export class ExportService {
    * which silently relabelled every foreign row a bank CSV carried.
    */
   parseImportedData(raw: ImportedTransaction[], baseCurrency: string): CreateTransactionDTO[] {
-    // The guards live in the shared mapper, which the AI wizard's confirm
-    // step also writes through — a field carried by one import door but not
-    // the other was the standing defect this shape replaces.
     return raw.map(r => toCreateTransactionDTO(r, baseCurrency));
   }
 
-  // Helper: Filter transactions based on export options
+  /** Helper: Filter transactions based on export options */
   private filterTransactions(
     transactions: Transaction[],
     options?: ExportOptions
@@ -741,53 +698,31 @@ export class ExportService {
     );
   }
 
-  // Helper: Parse CSV text to raw transactions
+  /**
+   * Parse CSV text to raw transactions.
+   *
+   * Every cell is unguarded before any column is read, so a column added
+   * later cannot skip the guard's removal.
+   */
   private parseCSV(text: string): ImportedTransaction[] {
-    // Parsed as one document rather than split on newlines first: a newline
-    // inside a quoted note is content, and splitting first tore in half the
-    // very rows the escaper had correctly quoted. Unguarding the whole matrix
-    // here, before any column index is read, means a column added later cannot
-    // forget to do it.
     const rows = parseCsvRows(text).map(row => row.map(unguardCsvCell));
     if (rows.length < 2) return [];
 
     const headers = rows[0].map(h => h.toLowerCase().trim());
     const transactions: ImportedTransaction[] = [];
 
-    // Detect column indices
     const dateCol = this.findColumn(headers, ['date', 'transaction date', 'posted date']);
     const descCol = this.findColumn(headers, ['description', 'memo', 'payee', 'merchant']);
     const amountCol = this.findColumn(headers, ['amount', 'value', 'sum']);
     const debitCol = this.findColumn(headers, ['debit', 'withdrawal', 'expense']);
     const creditCol = this.findColumn(headers, ['credit', 'deposit', 'income']);
     const typeCol = this.findColumn(headers, ['type', 'transaction type']);
-    // exportToCSV writes a Currency column that this parser never read, so the
-    // app could not re-import its own export: a ฿1,200 dinner came back as
-    // $1,200. Optional, so it is left out of the row-length guard below and a
-    // bank CSV without one still imports.
     const currencyCol = this.findColumn(headers, ['currency']);
-    // Same contract as Currency: optional, out of the row-length guard, so a
-    // file exported before these columns existed still imports. findColumn
-    // matches by substring, so a bank's "Statement Period" column lands here
-    // too — which is why both values are validated rather than trusted.
     const periodCol = this.findColumn(headers, ['period']);
     const recurringCol = this.findColumn(headers, ['recurring']);
-    // The last three columns the export writes. Same optional contract again:
-    // out of the row-length guard, validated rather than trusted. Tags are
-    // read by decodeTagsCell, which recognizes the JSON array encodeTagsCell
-    // falls back to for a tag containing '; ' and otherwise reads the plain
-    // split, so a file written before that fallback existed still imports.
-    // A location cell becomes a name only; the file never carried
-    // coordinates, so none may be invented, and an empty cell must yield no
-    // key at all rather than `{ name: '' }`, which the rules would accept
-    // while meaning nothing.
     const noteCol = this.findColumn(headers, ['note']);
     const tagsCol = this.findColumn(headers, ['tags']);
     const locationCol = this.findColumn(headers, ['location']);
-    // exportToCSV writes the category's translated name, never its id, so
-    // this is the one column that cannot be validated the way the others
-    // above are: resolveExactCategoryName below is the check. Read once per
-    // file, not once per row — the catalog does not change mid-parse.
     const categoryCol = this.findColumn(headers, ['category']);
     const catalog = categoryCol >= 0 ? this.categoryService.categories() : [];
     const translate = (name: string) => this.translationService.t(name);
@@ -799,7 +734,6 @@ export class ExportService {
       let amount: number;
       let type: 'income' | 'expense' | undefined;
 
-      // Handle different amount formats
       if (amountCol >= 0) {
         amount = this.parseAmount(values[amountCol]);
       } else if (debitCol >= 0 && creditCol >= 0) {
@@ -807,10 +741,9 @@ export class ExportService {
         const credit = this.parseAmount(values[creditCol]);
         amount = credit > 0 ? credit : -debit;
       } else {
-        continue; // Skip if no amount column found
+        continue;
       }
 
-      // Determine type
       if (typeCol >= 0) {
         const typeValue = values[typeCol].toLowerCase();
         type = typeValue.includes('income') || typeValue.includes('credit')
@@ -820,9 +753,6 @@ export class ExportService {
         type = amount >= 0 ? 'income' : 'expense';
       }
 
-      // Validated against the ISO set rather than SUPPORTED_CURRENCIES, which
-      // is the picker list and not the set the app can handle — refusing a
-      // currency the rates endpoint carries would lose data, not protect it.
       const currency = currencyCol >= 0 && currencyCol < values.length
         ? readCurrencyCode(values[currencyCol])
         : '';
@@ -839,8 +769,6 @@ export class ExportService {
         ? values[noteCol].trim()
         : '';
 
-      // A hand-edited file can repeat a tag in a second casing; the card keys
-      // its chips by value and the filter only finds the normalized form.
       const tags = tagsCol >= 0 && tagsCol < values.length
         ? normalizeTags(decodeTagsCell(values[tagsCol]))
         : [];
@@ -849,13 +777,6 @@ export class ExportService {
         ? values[locationCol].trim()
         : '';
 
-      // Exact match only, over the row's own type, never the fuzzy ladder a
-      // model's free-text answer runs through: an importer reading its own
-      // app's export back is checking a name it already wrote, so a
-      // near-name or a name two catalog entries share is refused rather than
-      // guessed at. `category` records whether this file carried the column
-      // at all, independent of whether the cell resolved — the preview's
-      // catch-all count reads it for exactly that.
       const categoryCell = categoryCol >= 0 && categoryCol < values.length
         ? values[categoryCol].trim()
         : '';
@@ -881,16 +802,20 @@ export class ExportService {
     return transactions;
   }
 
-  // Helper: Read a budget period, ignoring anything outside the enum the
-  // picker offers — a bank's "Statement Period" cell reads "2024-01 to
-  // 2024-02", and Firestore's rules would reject it on write anyway.
+  /**
+   * Helper: Read a budget period, ignoring anything outside the enum the
+   * picker offers — a bank's "Statement Period" cell reads "2024-01 to
+   * 2024-02", and Firestore's rules would reject it on write anyway.
+   */
   private readBudgetPeriod(value: string | undefined): BudgetPeriod | undefined {
     const normalized = (value ?? '').trim().toLowerCase();
     return isBudgetPeriod(normalized) ? normalized : undefined;
   }
 
-  // Helper: Read a boolean flag column. Absence and anything unrecognised mean
-  // "not set" rather than false, matching how period and currency behave.
+  /**
+   * Helper: Read a boolean flag column. Absence and anything unrecognised mean
+   * "not set" rather than false, matching how period and currency behave.
+   */
   private readFlag(value: string | undefined): true | undefined {
     const normalized = (value ?? '').trim().toLowerCase();
     return normalized === 'true' || normalized === 'yes' || normalized === '1'
@@ -898,7 +823,7 @@ export class ExportService {
       : undefined;
   }
 
-  // Helper: Find column index by possible names
+  /** Helper: Find column index by possible names */
   private findColumn(headers: string[], possibleNames: string[]): number {
     for (const name of possibleNames) {
       const index = headers.findIndex(h => h.includes(name));
@@ -907,18 +832,16 @@ export class ExportService {
     return -1;
   }
 
-  // Helper: Parse amount string to number
+  /** Helper: Parse amount string to number */
   private parseAmount(value: string): number {
     if (!value) return 0;
 
-    // Remove currency symbols and whitespace
     const cleaned = value
       .replace(/[$€£¥฿₹]/g, '')
       .replace(/,/g, '')
       .replace(/\s/g, '')
       .trim();
 
-    // Handle parentheses as negative
     if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
       return -parseFloat(cleaned.slice(1, -1)) || 0;
     }
@@ -926,32 +849,25 @@ export class ExportService {
     return parseFloat(cleaned) || 0;
   }
 
-  // Helper: Parse date string to Date object
+  /** Helper: Parse date string to Date object */
   private parseDate(value: string): Date {
     if (!value) return new Date();
 
-    // A date-only column is the app's own export format, and it means a local
-    // calendar day — not the UTC midnight `new Date` would read it as. Checked
-    // first and separately because the patterns below are unanchored: the
-    // YYYY-MM-DD one also matches inside a full ISO instant, so folding this
-    // into the loop would truncate the time off one.
     const dayOnly = parseDayKey(value.trim());
     if (dayOnly) {
       return dayOnly;
     }
 
-    // Try various date formats
     const formats = [
-      /(\d{4})-(\d{2})-(\d{2})/, // YYYY-MM-DD
-      /(\d{2})\/(\d{2})\/(\d{4})/, // MM/DD/YYYY
-      /(\d{2})-(\d{2})-(\d{4})/, // MM-DD-YYYY
-      /(\d{2})\/(\d{2})\/(\d{2})/, // MM/DD/YY
+      /(\d{4})-(\d{2})-(\d{2})/,
+      /(\d{2})\/(\d{2})\/(\d{4})/,
+      /(\d{2})-(\d{2})-(\d{4})/,
+      /(\d{2})\/(\d{2})\/(\d{2})/,
     ];
 
     for (const format of formats) {
       const match = value.match(format);
       if (match) {
-        // Try to create a valid date
         const date = new Date(value);
         if (!isNaN(date.getTime())) {
           return date;
@@ -959,12 +875,11 @@ export class ExportService {
       }
     }
 
-    // Fallback to Date.parse
     const parsed = Date.parse(value);
     return isNaN(parsed) ? new Date() : new Date(parsed);
   }
 
-  // Check if File System Access API is available
+  /** Check if File System Access API is available */
   isFileSystemAccessSupported(): boolean {
     return typeof window !== 'undefined' && 'showSaveFilePicker' in window;
   }
@@ -978,7 +893,6 @@ export class ExportService {
     blob: Blob,
     filename: string
   ): Promise<boolean> {
-    // Try modern File System Access API first (Chrome, Edge)
     if (this.isFileSystemAccessSupported()) {
       try {
         const extension = filename.split('.').pop() || '';
@@ -994,15 +908,13 @@ export class ExportService {
         await writable.close();
         return true;
       } catch (error) {
-        // User cancelled or API error
         if ((error as Error).name === 'AbortError') {
-          return false; // User cancelled - don't fall back
+          return false;
         }
         console.warn('File System Access API failed, falling back to legacy download:', error);
       }
     }
 
-    // Fallback: Legacy download method (Safari, Firefox, older browsers)
     this.downloadBlob(blob, filename);
     return true;
   }
@@ -1026,7 +938,7 @@ export class ExportService {
     return types[extension] ? [types[extension]] : [];
   }
 
-  // Legacy download helper (fallback for unsupported browsers)
+  /** Legacy download helper (fallback for unsupported browsers) */
   downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

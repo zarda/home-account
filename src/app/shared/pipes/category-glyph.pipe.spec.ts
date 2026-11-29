@@ -92,8 +92,6 @@ describe('CategoryGlyphPipe', () => {
   });
 
   it('works the colour out again when only the theme changes', () => {
-    // The theme is not an argument, so a memo that left it out would keep
-    // the first theme's answer after a switch.
     const light = withScheme(theme, 'light', () => pipe.transform('#3F51B5', 'panel'));
     const dark = withScheme(theme, 'dark', () => pipe.transform('#3F51B5', 'panel'));
 
@@ -104,8 +102,6 @@ describe('CategoryGlyphPipe', () => {
 
   it('memoises on the colour, the surface and the theme together', () => {
     withScheme(theme, 'light', () => {
-      // Every contrast measurement goes through Math.pow, so a repeat that
-      // calls it was worked out again rather than remembered.
       const pow = spyOn(Math, 'pow').and.callThrough();
 
       const first = pipe.transform('#8BC34A', 'panel');
@@ -169,8 +165,6 @@ describe('CategoryGlyphPipe in a template', () => {
   it('repaints the glyph on a theme switch, with nothing else marking the view', () => {
     TestBed.configureTestingModule({ imports: [GlyphHostComponent] });
     const fixture = TestBed.createComponent(GlyphHostComponent);
-    // Attached to the application, so a tick refreshes the view only when
-    // something it read has changed: here, the theme the pipe reads.
     fixture.autoDetectChanges();
     const theme = TestBed.inject(ThemeService);
     const glyph = () => fixture.nativeElement.querySelector('.glyph') as HTMLElement;
@@ -210,22 +204,11 @@ describe('CategoryGlyphPipe in a template', () => {
 })
 class StrokedHostComponent {}
 
-/**
- * The tones in CATEGORY_SURFACES are literals, so each is held here to what
- * the stylesheet paints: Material's system colours under the scheme, the
- * named --surface-* tokens under the theme's class, Material's state layers
- * composited the way its rules paint them, and the stroked button's layers
- * read off a rendered button. A token, a mix or a Material update that moves
- * a tone fails here, before a glyph is corrected against a surface that is
- * no longer there.
- */
 describe('CATEGORY_SURFACES, held to the stylesheet', () => {
   /** A state layer: `colour` at `opacity`, the shape every Material state rule falls back to. */
   const layer = (colour: string, opacity: string) =>
     `color-mix(in srgb, var(${colour}) calc(var(${opacity}) * 100%), transparent)`;
 
-  // Each is the value Material's own rule paints, its component token and
-  // the system fallback alike.
   const DIALOG = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
   const PANEL = 'var(--mat-select-panel-background-color, var(--mat-sys-surface-container))';
   const OPTION_HOVER = `var(--mat-option-hover-state-layer-color, ${layer('--mat-sys-on-surface', '--mat-sys-hover-state-layer-opacity')})`;
@@ -300,8 +283,6 @@ describe('CATEGORY_SURFACES, held to the stylesheet', () => {
       const rest = paintedBackground(button);
       const ink = channels(getComputedStyle(ripple, '::before').backgroundColor).rgb;
 
-      // Karma cannot hover, so the :hover opacity is read from the rule and
-      // resolved on a probe; keyboard focus is a class, so it is applied.
       const probe = document.createElement('span');
       probe.style.opacity = hoverValue(ripple, '.mat-mdc-outlined-button', 'opacity', '::before');
       ripple.appendChild(probe);

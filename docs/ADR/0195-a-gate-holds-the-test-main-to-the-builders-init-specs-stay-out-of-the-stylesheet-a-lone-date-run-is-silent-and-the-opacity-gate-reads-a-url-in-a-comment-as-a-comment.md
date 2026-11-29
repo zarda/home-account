@@ -126,6 +126,10 @@ fade between the two was read as comment:
   polyfills, only while `angular.json`'s test polyfills hold
   `@angular/localize/init`; the day they do not, the missing import fails
   with kind `localize`.
+  *Amended by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  a third, the page guard's import, which the copy must hold, and the jasmine
+  configuration must stand before the test-bed init.*
 - **A builder it can no longer read is a shape failure, not a pass.** The
   namespace gone, no `loadContent`, an init joined by anything but
   `contents.join('\n')` or added to after the join, a `contents` added to
@@ -302,6 +306,11 @@ never reached for. `scanStylesheet` calls `maskComments` directly; the
 pre-pass is gone. The rule is this copy's alone: the nine other copies of
 `maskComments` in `scripts/` have none, and are left as they are.
 
+*Amended by
+[0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+the five copies that read stylesheets take the rule; the four that read only
+TypeScript and templates take none.*
+
 Three self-test cases were added beside the three url cases already there:
 
 - *a url( in a comment does not reach past the comment's end*:
@@ -350,6 +359,8 @@ Three self-test cases were added beside the three url cases already there:
   had a url rule, which is where the misreading lay; the others' url case is
   theoretical today, and each gate keeps its own copy so that it runs on its
   own.
+  *Reversed for the five copies that read stylesheets by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md).*
 
 ## Consequences
 
@@ -436,7 +447,7 @@ production build's selector lists, and the nineteen safelisted aliases are
 held by `theme-aliases.spec.ts` in Karma, from the same Tailwind config the
 development server used.
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 The same venue at 26.11.186: the emulators only, on the data run 1 left,
 served by `ng serve` from this branch's checkout with the bundle naming
@@ -564,13 +575,26 @@ alone.
   jasmine configuration alone, so a guard there would fail as drift. A guard
   with a reasoned allowance of its own in the gate, or a home outside the
   test main, would close it.
+  *Narrowed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  a page guard with its own allowance in `test-main:check` puts the scroll
+  back and fails a run that left an app class or the font scale changed; what
+  a spec leaves in the DOM is still not read.*
 - **The jasmine configuration's place is not pinned.** Only the first
   `jasmine.getEnv().configure(...)` is allowed, wherever it stands in the
   copy. A case that holds it before the init would pin it.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  a copy that configures jasmine after the test-bed init fails with kind
+  `order`.*
 - **One shape guard has no case.** A builder whose `contents` is no longer an
   array literal fails as `shape`, but no self-test case reads that guard, so
   a change that broke it would pass the self-test. A case beside the other
   ten shape cases would close it.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  it and five more shape guards each have a case that reads the guard's own
+  words.*
 
 ### The stylesheet
 
@@ -579,6 +603,9 @@ alone.
   no word that shipped a rule, so only the `*.spec.ts` exclusion is
   exercised, by `.ring`. A case per pattern, a word only a file of that kind
   holds read back absent from the sheet, would pin each.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  `stylesheet:check`'s self-test pins each exclusion with a fixture tree.*
 - **Only `.ring` and `.!hidden` are read.** The unit cases look for those
   two, the smoke for `.ring` alone. A comment in a non-spec file that names
   any other utility ships it, and so does a negation in code of a variable
@@ -590,6 +617,10 @@ alone.
   so it passes beside them. The selector diff that proves this change was
   taken once; a step that compared the built sheet's class selectors with a
   recorded list would hold every utility.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  `stylesheet:check` holds every class token of Tailwind's layer to a record,
+  the two `container` variables are renamed, and the word is block-listed.*
 
 ### The date run's console
 
@@ -602,6 +633,10 @@ alone.
   again and turns nothing red; the silence is read by counting the output,
   as the noise floor is. A step that failed on a `WARN: ` or `ERROR: ` line in
   the date run would hold it.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  `test:dates` runs through `scripts/quiet-run.mjs`, which fails it on a
+  `WARN: ` or `ERROR: ` line.*
 - **The silence is the date list's.** A full unit run made with the change
   still printed 35 WARN and 42 ERROR lines, halved, from specs off the list,
   which this work did not take up. The same expectation, case by case in
@@ -617,6 +652,12 @@ alone.
   `//` in a stylesheet one of them reads would open a line comment there.
   Nothing under `src/` holds a `url(` with `//` in it, quoted or not. Each
   copy would take the rule itself, since each gate runs on its own.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  the five that read stylesheets step over an unquoted `url(` as this copy
+  does. The other four, in `check-dates.mjs`, `check-icon-labels.mjs`,
+  `check-ledger-contract.mjs` and `check-material-imports.mjs`, read no
+  stylesheet and take no rule, which a case in each pins.*
 
 ### Where none of it is seen
 
@@ -625,3 +666,7 @@ alone.
   schemes and finds no `.ring` rule; it runs no axe pass there and takes no
   contrast ratio, since the page stands on the product's gradient backdrop.
   An audit of `/login` in the walkthrough would close it.
+  *Closed by
+  [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+  the sign-in spec and the redirect case each run the wcag2a and wcag2aa pass
+  in both schemes, and the redirect case the page heading run.*

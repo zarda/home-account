@@ -1,10 +1,3 @@
-/* Self-hosted fonts. PT Sans (latin + latin-ext) and the two Material Icons
-   styles ship from src/assets/fonts instead of chained render-blocking
-   Google-CDN imports, so text and icons render offline and on first paint.
-   Text uses font-display: swap; icon fonts use block so glyph names never
-   flash as raw ligature text while the font loads. */
-
-/* PT Sans — latin */
 @font-face {
   font-family: 'PT Sans';
   font-style: normal;
@@ -49,7 +42,6 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* PT Sans — latin-ext (upright only; italic latin-ext falls back to synth) */
 @font-face {
   font-family: 'PT Sans';
   font-style: normal;
@@ -72,7 +64,6 @@
     U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* Material Icons (filled + outlined) */
 @font-face {
   font-family: 'Material Icons';
   font-style: normal;

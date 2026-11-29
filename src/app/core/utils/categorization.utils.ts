@@ -146,10 +146,12 @@ interface CategorizationEntry {
  * - valid ID with a numeric confidence -> that value clamped to [0, 1]
  * - valid ID without a usable confidence -> 0.8
  *
- * Only the fourth is a figure the model reported about the category, and
- * only it is marked `categorySource: 'reported'`: the 0.8 default and the
- * 0.3 fallbacks are this function's, and 0.8 is a number a model could have
- * said, so the mark is the one thing that tells them apart afterwards.
+ * The last two place the model's own answer, and each is marked: the fourth
+ * `categorySource: 'reported'`, the only figure the model reported about the
+ * category, and the fifth `'model'`, whose 0.8 is this function's default.
+ * 0.8 is a number a model could have said, so the mark is the one thing that
+ * tells them apart afterwards. The 0.3 fallbacks are this function's and
+ * name no source.
  */
 export function applyCategorizations(
   transactions: RawTransaction[],
@@ -174,8 +176,6 @@ export function applyCategorizations(
     const resolvedCategory = isValidId ? categories.find(c => c.id === categoryId) : undefined;
     const fitsType = !t.type || !resolvedCategory || categoryFitsType(resolvedCategory, t.type);
     const placed = isValidId && fitsType;
-    // NaN is the fallback nothing reports: the same reading normalizeConfidence
-    // makes, asked first so the answer's own number can be told from the default.
     const reported = placed && Number.isFinite(normalizeConfidence(match.confidence, NaN));
     return {
       ...t,
@@ -183,7 +183,7 @@ export function applyCategorizations(
       confidence: placed
         ? normalizeConfidence(match.confidence, 0.8)
         : UNRESOLVED_CATEGORY_CONFIDENCE,
-      ...(reported ? { categorySource: 'reported' as const } : {}),
+      ...(placed ? { categorySource: reported ? 'reported' as const : 'model' as const } : {}),
     };
   });
 }
@@ -242,10 +242,6 @@ export function gradeCategorySuggestion(
     return {
       suggestedCategoryId: named,
       categoryConfidence: row.confidence,
-      // The kept grade is the row's own `confidence`, which on no lane
-      // measures the category: the device's is how clearly the text was
-      // read, a cloud reader's a coarse score of the whole answer. The
-      // source says whose it is, where the caller's row says which lane.
       ...(row.source ? { categorySource: row.source === 'native' ? 'device' as const : 'reader' as const } : {}),
     };
   }
@@ -376,8 +372,6 @@ export function matchCategoryName(
   }
   const normalizedName = trimmed.toLowerCase();
 
-  // An empty fallback turns resolveCategoryId into a plain lookup; the second
-  // pass is for models that title-case the ID they echo back.
   const byId =
     resolveCategoryId(trimmed, categories, '') ||
     categories.find(c => c.isActive && c.id.toLowerCase() === normalizedName)?.id;
@@ -385,11 +379,6 @@ export function matchCategoryName(
     return { id: byId, matched: true };
   }
 
-  // Deleted entries stay in the merged catalog as stored overrides with
-  // isActive false (mergeCategories in core/utils/category-merge.utils), and
-  // the prompt does not offer them — so a name that reaches here matching one
-  // came from the model's own knowledge, not from anything we asked. Resolving
-  // it would refile a receipt under a category the user removed.
   const activeCategories = categories.filter(c => c.isActive);
 
   const exactMatch = activeCategories.find(c => categoryNameCandidates(c, translate).includes(normalizedName));
@@ -401,10 +390,6 @@ export function matchCategoryName(
   if (partialMatch) return { id: partialMatch.id, matched: true };
 
   for (const [categoryId, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    // The table is a compiled-in guess at what a free-text answer meant, so
-    // its ids are checked against this account like any other: one may have
-    // been deleted, and a catalog need not carry every default this list
-    // names.
     if (keywords.some(k => normalizedName.includes(k)) && activeCategories.some(c => c.id === categoryId)) {
       return { id: categoryId, matched: true };
     }

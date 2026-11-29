@@ -1,7 +1,5 @@
 @if (week(); as figures) {
-  <!-- Focusable from script only: a recap reminder's link lands here. -->
   <mat-card class="card recap-card" role="region" tabindex="-1" [attr.aria-labelledby]="'weekly-recap-title'">
-    <!-- Header -->
     <div class="card-header">
       <div class="header-text">
         <h2 class="card-title" id="weekly-recap-title">{{ 'recap.title' | translate }}</h2>
@@ -11,13 +9,12 @@
         mat-icon-button
         class="recap-dismiss"
         (click)="dismiss()"
-        [attr.aria-label]="'common.close' | translate"
+        [attr.aria-label]="'recap.dismiss' | translate"
       >
         <mat-icon>close</mat-icon>
       </button>
     </div>
 
-    <!-- Content -->
     <div class="card-content">
       <div class="spend-row">
         <span class="spend-label">{{ 'recap.spent' | translate }}</span>
@@ -70,8 +67,6 @@
         <span class="rate-caption">{{ 'common.atTodaysRate' | translate }}</span>
       </div>
 
-      <!-- The narrative is optional everywhere: no provider, a failed request
-           or an account with grounding off all leave the card whole. -->
       @if (recap.narrativeStatus() === 'loading') {
         <p class="narrative recap-narrative narrative-quiet">
           {{ 'recap.narrativeLoading' | translate }}

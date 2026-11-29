@@ -228,9 +228,6 @@ describe('BackupRestoreService', () => {
         { provide: CategoryMemoryService, useValue: categoryMemory },
         { provide: TagMemoryService, useValue: tagMemory },
         { provide: ImportHistoryService, useValue: importHistory },
-        // What the end of a restore reads (the account's household index)
-        // and what the sharing code it may load injects. Signed out unless a
-        // spec signs in, so the index is read only where a spec asks.
         { provide: FirestoreService, useClass: MockFirestoreService },
         { provide: AuthService, useClass: MockAuthService },
         { provide: PwaService, useValue: { isOnline: () => true } },
@@ -245,8 +242,6 @@ describe('BackupRestoreService', () => {
       expect(() => service.parse(null)).toThrowError(INVALID_BACKUP_FORMAT);
     });
 
-    // BACKUP_SCHEMA_VERSION was written on export and never read on import, so
-    // a file from a newer build was half-restored without a word.
     it('refuses a version this build does not know', () => {
       expect(() => service.parse({ transactions: [], version: '9.9' }))
         .toThrowError(UNSUPPORTED_BACKUP_VERSION);
@@ -268,8 +263,6 @@ describe('BackupRestoreService', () => {
       expect(data.budgets).toEqual([]);
       expect(data.recurring).toEqual([]);
       expect(data.insightSnapshots).toEqual([]);
-      // The five 1.5 added. A 1.4 file carries none of them and must still
-      // restore rather than reaching a section-loop with an undefined.
       expect(data.savedSearches).toEqual([]);
       expect(data.searchAnswers).toEqual([]);
       expect(data.categoryMemory).toEqual([]);
@@ -297,9 +290,6 @@ describe('BackupRestoreService', () => {
   });
 
   describe('restore', () => {
-    // The regression. importJSON validated and mapped only data.transactions;
-    // categories and insight snapshots were never read, and budgets and
-    // recurring rules were in neither the export nor the import.
     it('writes back every section the exporter produces', async () => {
       const summary = await service.restore(backup({
         transactions: [transaction()],
@@ -316,9 +306,6 @@ describe('BackupRestoreService', () => {
           generatedAt: ts('2026-07-01'), createdAt: ts('2026-07-01') } as InsightSnapshot],
       }));
 
-      // The whole shape, not objectContaining: goals were absent from this
-      // assertion, which is how the component came to leave them out of the
-      // total it reports. A seventh section has to be added here to pass.
       expect(summary).toEqual({
         transactions: 1, categories: 1, budgets: 1, recurring: 1, goals: 1,
         insightSnapshots: 1,
@@ -327,14 +314,7 @@ describe('BackupRestoreService', () => {
       });
     });
 
-    // Restoring used to call addTransaction with no id — an unconditional
-    // addDoc — so a second restore doubled every balance, budget and chart
-    // while reporting success.
     it('passes the backup\'s order through, so the list comes back as it was', async () => {
-      // Without it addCategory recomputes maxOrder from the in-memory signal,
-      // which mid-restore is whatever the subscription has delivered so far —
-      // so a restore both reshuffles the list and can give two categories the
-      // same position.
       await service.restore(backup({
         categories: [category({ id: 'cat-1', order: 5 }), category({ id: 'cat-2', order: 2 })],
       }));
@@ -368,9 +348,6 @@ describe('BackupRestoreService', () => {
       expect(ids).toEqual(['txn-42', 'txn-42']);
     });
 
-    // addTransaction recomputes the base-currency conversion at today's rate.
-    // On a restore that silently rewrites a historical figure, and makes the
-    // second restore of the same file produce a different document.
     it('preserves the stored base-currency snapshot rather than reconverting', async () => {
       await service.restore(backup({ transactions: [transaction()] }));
 
@@ -382,11 +359,6 @@ describe('BackupRestoreService', () => {
       });
     });
 
-    // Both halves of the receipt contract. A backup holds no storage objects,
-    // so a receiptUrl can never be sourced from one — but the write that
-    // followed replaced the whole document, which erased the receipts the
-    // live row already had, and Storage objects are reachable only through
-    // the transaction that names them, so nothing could ever reclaim them.
     it('sources no receipt field from the file, and merges so the stored ones survive', async () => {
       await service.restore(backup({
         transactions: [transaction({
@@ -405,9 +377,6 @@ describe('BackupRestoreService', () => {
       expect((options as { merge?: boolean }).merge).toBeTrue();
     });
 
-    // Restore used to stamp createdAt at today, so every pre-existing row was
-    // restamped and the second restore of one file produced different
-    // documents than the first.
     it('writes the createdAt the file carries rather than stamping today', async () => {
       await service.restore(backup({
         transactions: [transaction({ createdAt: ts('2026-06-15') })],
@@ -417,8 +386,6 @@ describe('BackupRestoreService', () => {
       expect((options as { createdAt?: Timestamp }).createdAt).toEqual(ts('2026-06-15'));
     });
 
-    // Without it the subscription detector reads engine-posted history as
-    // untagged charges and re-offers rules the user already declared.
     it('restores the link to the rule that posted a row', async () => {
       await service.restore(backup({
         transactions: [transaction({ recurringId: 'r-9' })],
@@ -435,8 +402,6 @@ describe('BackupRestoreService', () => {
       expect('recurringId' in dto).toBeFalse();
     });
 
-    // The field alone says "part of a split"; the composer carries it back
-    // in the same shape as recurringId, so the group survives a restore.
     it('restores the group id of a row that was part of a split purchase', async () => {
       await service.restore(backup({
         transactions: [transaction({ splitGroupId: 'txn-1' })],
@@ -455,8 +420,6 @@ describe('BackupRestoreService', () => {
       expect(dto.period).toBe('monthly');
     });
 
-    // Restoring onto a clean account used to leave every transaction pointing
-    // at a category document that was never written.
     it('writes categories before the transactions that reference them', async () => {
       const order: string[] = [];
       categories.addCategory.and.callFake(async () => { order.push('category'); return 'id'; });
@@ -470,8 +433,6 @@ describe('BackupRestoreService', () => {
       expect(order).toEqual(['category', 'transaction']);
     });
 
-    // createBudget recomputes `spent` from the ledger, so it has to see the
-    // restored transactions.
     it('writes budgets after the transactions their spend is computed from', async () => {
       const order: string[] = [];
       transactions.addTransaction.and.callFake(async () => { order.push('transaction'); return 'id'; });
@@ -517,10 +478,6 @@ describe('BackupRestoreService', () => {
       ]);
     });
 
-    // A backup is restored verbatim, so a rule saved with an interval that
-    // cannot advance comes back exactly as it was stored. The rule now
-    // refuses it, and the refusal has to land in the same per-row report the
-    // rest of the restore uses rather than taking the whole file down with it.
     it('reports a rule whose frequency cannot advance as skipped', async () => {
       recurring.createRecurring.and.callFake(async (dto) => {
         if (dto.frequency.interval < 1) throw new Error(INVALID_FREQUENCY_ERROR);
@@ -541,9 +498,6 @@ describe('BackupRestoreService', () => {
     });
   });
 
-  // The create paths hard-coded isActive: true, so a restore switched
-  // everything back on. Catch-up runs unprompted on every dashboard load, so
-  // a resurrected rule starts posting money the user had stopped.
   describe('the active flag', () => {
     it('brings a paused rule back paused', async () => {
       await service.restore(backup({
@@ -561,8 +515,6 @@ describe('BackupRestoreService', () => {
         jasmine.anything(), { id: 'r-live', isActive: true });
     });
 
-    // Deleting a category is a soft delete, so the file records the deletion
-    // and the restore has to honour it rather than repopulating every picker.
     it('leaves a deleted category deleted', async () => {
       await service.restore(backup({
         categories: [category({ id: 'cat-gone', isActive: false })],
@@ -572,8 +524,6 @@ describe('BackupRestoreService', () => {
         jasmine.anything(), { id: 'cat-gone', isActive: false, order: 5 });
     });
 
-    // Latent: nothing in the app can deactivate a budget or a goal yet. Pinned
-    // so wiring up archiving later does not have to rediscover this.
     it('threads the flag for budgets and goals too', async () => {
       await service.restore(backup({
         version: '1.3',
@@ -590,7 +540,6 @@ describe('BackupRestoreService', () => {
         jasmine.objectContaining({ id: 'g-off', isActive: false }));
     });
 
-    // A backup written before the flag existed: those rows were all live.
     it('reads an absent flag as active', async () => {
       const rule = recurringRule({ id: 'r-old' });
       delete (rule as Partial<RecurringTransaction>).isActive;
@@ -602,8 +551,6 @@ describe('BackupRestoreService', () => {
     });
   });
 
-  // A field missing from the restore's own list is dropped in silence: the
-  // export carries the whole document, so only this side can lose it.
   describe('the reminder lead time', () => {
     it('brings a rule back with its lead time', async () => {
       await service.restore(backup({
@@ -614,8 +561,6 @@ describe('BackupRestoreService', () => {
       expect(dto.remindDaysBefore).toBe(3);
     });
 
-    // Zero means "on the day", and a truthiness spread reads it as no
-    // reminder at all.
     it('brings back a zero lead time', async () => {
       await service.restore(backup({
         recurring: [recurringRule({ id: 'r-same-day', remindDaysBefore: 0 })],
@@ -633,10 +578,6 @@ describe('BackupRestoreService', () => {
     });
   });
 
-  // #486: the salt keys the ids a rule's postings take. The export carries
-  // the whole document, so only the restore's own options can lose it. A
-  // stalled rule restored under a new one would post its stuck occurrence
-  // again, because the claim's lookup asks only the new salt's id.
   describe('the salt', () => {
     const SALT = 'fedcba9876543210fedcba9876543210';
 
@@ -649,10 +590,6 @@ describe('BackupRestoreService', () => {
         jasmine.anything(), { id: 'r-salted', isActive: true, salt: SALT });
     });
 
-    // PIN (passes before the change): a rule written before the salt existed
-    // is restored with exactly { id, isActive }. Jasmine reads an own key
-    // holding undefined as a mismatch, so the salt is spread in only when the
-    // file holds one.
     it('sends no salt key for a rule saved without one', async () => {
       await service.restore(backup({ recurring: [recurringRule({ id: 'r-unsalted' })] }));
 
@@ -663,9 +600,6 @@ describe('BackupRestoreService', () => {
     });
   });
 
-  // Restoring the same file twice is supposed to be a no-op, but the rules
-  // demand a strictly higher revision on every snapshot rewrite, so the second
-  // run reported every month as skipped in the one flow built to be idempotent.
   describe('insight snapshots', () => {
     const snapshot = (id: string) => ({
       id, monthKey: id, revision: 1,
@@ -725,8 +659,6 @@ describe('BackupRestoreService', () => {
     });
 
     it('restores the import history after the transactions it names', async () => {
-      // transactionIds is pruned against what the transactions loop actually
-      // wrote, so the order is load-bearing rather than tidy.
       const order: string[] = [];
       transactions.addTransaction.and.callFake(async () => {
         order.push('transaction');
@@ -768,8 +700,6 @@ describe('BackupRestoreService', () => {
     });
 
     it('leaves a transaction id the file never carried alone', async () => {
-      // An id the backup does not mention was never offered to the restore, so
-      // it is not a row the restore skipped — the account may well hold it.
       await service.restore(backup({
         version: '1.5',
         transactions: [transaction({ id: 'txn-1' })],
@@ -819,9 +749,6 @@ describe('BackupRestoreService', () => {
 
   describe('budget recalculation', () => {
     it('recalculates once per affected category, after the budgets are back', async () => {
-      // addTransaction recomputes every budget on the row's category by
-      // default, so a fifty-row restore read and rewrote the same two budgets
-      // fifty times.
       const rows = Array.from({ length: 50 }, (_, i) => transaction({
         id: `txn-${i}`,
         type: 'expense',
@@ -971,8 +898,6 @@ describe('BackupRestoreService', () => {
           goalSnapshot: { goalId: 'g-1', goalAmount: 34.78 },
         })
       );
-      // No goalId in the DTO itself: that is the live path, which would
-      // fail on a goal that restores later — and double-count after it.
       const dto = transactions.addTransaction.calls.mostRecent().args[0];
       expect('goalId' in dto).toBeFalse();
     });
@@ -997,9 +922,6 @@ describe('BackupRestoreService', () => {
           transaction({ id: 'txn-2', goalId: 'g-1', goalAmount: 20 }),
           transaction({ id: 'txn-3', goalId: 'g-other', goalAmount: 5 }),
         ],
-        // g-1 is also in the backup; g-other is a link to a goal the file
-        // does not contain; g-2 has no links but may have pre-existing ones
-        // in the account, so it is settled too.
         goals: [goal({ id: 'g-1' }), goal({ id: 'g-2' })],
       }));
 
@@ -1032,18 +954,6 @@ describe('BackupRestoreService', () => {
     });
   });
 
-  /**
-   * A restore writes every row private: the file's share keys are never
-   * sourced, so a file shares nothing into any household. A merge onto a
-   * live shared row keeps the row's own keys while it may change what the
-   * row's copies show, and a restored category may change a snapshot. So
-   * before anything is written, each live household in the account's index
-   * is marked for a full pass (ledger-journal.ts), which outlives a restore
-   * that stops part-way; and the restore ends with that full pass
-   * (LedgerShareService.reconcileAll('restore')), which clears the marks.
-   * The sharing code is reached only by a dynamic import, and only for an
-   * account with a live membership.
-   */
   describe('household shares', () => {
     const UID = 'test-user-123';
     const INDEX = `users/${UID}/households`;
@@ -1141,11 +1051,7 @@ describe('BackupRestoreService', () => {
 
       await service.restore(backup({ categories: [category()], transactions: [transaction()] }));
 
-      // Categories are restored first, and a category can change a snapshot
-      // as a merged row can change a revealed field. An ended membership is
-      // owed nothing.
       expect(markedAt).toEqual([['h1'], ['h1'], ['h1']]);
-      // The index is read once, before the first write.
       expect(mockFirestore.getCollectionSpy.calls.map(call => call.args[0])).toEqual([INDEX]);
     });
 
@@ -1160,7 +1066,6 @@ describe('BackupRestoreService', () => {
       });
       transactions.addTransaction.and.callFake(async () => {
         markAtEachWrite.push(markOf());
-        // What a full pass that began between the two row writes reads first.
         if (markAtEachWrite.length === 3) seenBetweenRows = fullPassSeq(UID);
         return 'id';
       });
@@ -1170,15 +1075,11 @@ describe('BackupRestoreService', () => {
         transactions: [transaction({ id: 'r1' }), transaction({ id: 'r2' })],
       }));
 
-      // Each write finds a later mark than the one before it, made as that one landed.
       const [category1, row1, row2] = markAtEachWrite as number[];
       expect(markAtEachWrite.length).toBe(3);
       expect(row1).toBeGreaterThan(category1);
       expect(row2).toBeGreaterThan(row1);
       expect(markOf()).toBeGreaterThan(row2);
-      // That pass never saw the second row land, so its clear leaves the
-      // mark; and the full pass stubbed here stands for a restore stopped
-      // before it ran.
       clearFullPass(UID, 'h1', seenBetweenRows);
       expect(marked()).toEqual(['h1']);
     });
@@ -1209,7 +1110,6 @@ describe('BackupRestoreService', () => {
 
     it('keeps the marks while offline, and the next sweep diffs those households in full', async () => {
       seedIndex();
-      // Diffed in full a day ago: only the mark sends the next sweep to a full pass.
       stampSweep(UID, 'h1', 'full', Date.now() - DAY_MS);
       const pwa = spyOn(TestBed.inject(PwaService), 'isOnline').and.returnValue(false);
       reconcileAll.and.callThrough();

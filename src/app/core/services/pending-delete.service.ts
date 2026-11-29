@@ -1,23 +1,30 @@
-import { Injectable, NgZone, inject } from '@angular/core';
-import { Transaction } from '../../models';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
+import { LOCK_MANAGER, forgetKeptDelete, keepDelete, pendingDeleteLockName } from './pending-delete-store';
 import { TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 
-/** How long a deleted transaction's Undo is offered, not counting the time the notice is held. */
-export const UNDO_WINDOW_MS = 10_000;
+/**
+ * How long a deleted transaction's Undo is offered to an account that chose
+ * no other length (effectiveUndoWindowMs), not counting the time the notice
+ * is held.
+ */
+export const UNDO_WINDOW_MS = DEFAULT_UNDO_WINDOW_SECONDS * 1000;
 
 /** The longest a sign-out waits for the deletes it makes real (flushBeforeSignOut). */
 export const SIGN_OUT_WAIT_MS = 5_000;
 
 /**
  * How a deferred delete ended: taken back by Undo, carried out, failed, or
- * dropped because the account it was asked for is no longer the one signed
- * in (nobody, or someone else), so there was no one to delete it for and no
- * one to tell.
+ * not sent because the account it was asked for is no longer the one signed
+ * in (nobody, or someone else). Nobody is told of that last one, and the
+ * device keeps it for that account's next signed-in start
+ * (pending-delete-store.ts).
  */
 export type PendingDeleteOutcome = 'undone' | 'deleted' | 'failed' | 'signed-out';
 
@@ -33,8 +40,13 @@ interface Pending {
   timer: ReturnType<typeof setTimeout> | null;
   /** When the running timer ends (epoch ms). */
   deadline: number;
-  /** What is left of the window while the timer stands still. */
-  remainingMs: number;
+  /**
+   * What is left of the window while the timer stands still; null for a
+   * window the account turned off, which no timer ends.
+   */
+  remainingMs: number | null;
+  /** Whether the pointer over the notice, or focus inside it, holds the window. */
+  noticeHeld: boolean;
 }
 
 /**
@@ -57,15 +69,27 @@ interface Pending {
  * after the next one has opened, cannot flush the next delete.
  *
  * The window is this service's own timer, not the notice's duration: it
- * stands still while the notice is hovered or focused and runs out what was
- * left once it is let go. A notice that leaves the screen for any other
- * reason than its Undo (another notice took its place) makes the delete
- * real, since its Undo can no longer be reached.
+ * stands still while the notice is hovered or focused, and while any dialog
+ * is open (MatDialog), since a dialog covers the notice, and runs out what
+ * was left once neither holds it. The notice has no duration of its own: it
+ * stays up under a dialog, and is neither shown nor announced again once
+ * the dialog has gone. Its length is the one the account chose
+ * (effectiveUndoWindowMs), read as each delete is asked for; a window the
+ * account turned off runs no timer, and its delete waits for a flush,
+ * another delete, or its notice leaving. A notice that leaves the screen
+ * for any other reason than its Undo (another notice took its place) makes
+ * the delete real, since its Undo can no longer be reached.
  *
  * The caller flushes on leaving the page and when the page is hidden; the
  * three sign-out doors flush too, and wait (flushBeforeSignOut). A flush
  * finds the account the delete was asked for still signed in or deletes
  * nothing, quietly.
+ *
+ * From confirm until it settles, the device keeps the delete under its
+ * account (pending-delete-store.ts) and this page holds the row's Web Lock
+ * (pendingDeleteLockName). Taken back, made or failed, the record goes; a
+ * delete that met nobody signed in, or still runs when the page goes, keeps
+ * it for that account's next signed-in start on this device.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingDeleteService {
@@ -75,6 +99,8 @@ export class PendingDeleteService {
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
+  private locks = inject(LOCK_MANAGER);
+  private dialog = inject(MatDialog);
 
   private pending: Pending | null = null;
   /** The outcome of every delete deferred and not yet settled, by row id. */
@@ -83,42 +109,93 @@ export class PendingDeleteService {
   private readonly running = new Set<Promise<void>>();
   /** Deletes that failed and are not yet told (reportFailures), oldest first. */
   private readonly failed: Pick<Pending, 'owner' | 'name'>[] = [];
+  /** What lets go of each row lock this page holds or has asked for (holdLock). */
+  private readonly heldLocks = new Set<() => void>();
+
+  /**
+   * A dialog opening stands the waiting delete's window still, and the last
+   * dialog closing runs it again: every MatDialog in the app reports both
+   * through the root one, opened as it starts to appear and closed once it
+   * has left the page. A delete asked for under a dialog starts held (run).
+   *
+   * Every row lock goes with the app that asked for it, whether or not its
+   * delete has settled; the record stays for the next start. The browser
+   * lets a closed page's locks go itself. The dialogs are listened to no
+   * longer either, so a dialog closing after the app has gone starts no
+   * window.
+   */
+  constructor() {
+    const dialogs = this.dialog.afterOpened.subscribe(() => {
+      if (this.pending) this.pause(this.pending);
+    });
+    dialogs.add(this.dialog.afterAllClosed.subscribe(() => {
+      if (this.pending) this.run(this.pending);
+    }));
+    inject(DestroyRef).onDestroy(() => {
+      dialogs.unsubscribe();
+      for (const release of [...this.heldLocks]) release();
+    });
+  }
 
   /**
    * Hides nothing itself: opens the Undo notice for the row and starts its
    * window, after making any delete already waiting real. Resolves with how
    * the delete ended. A row already on its way gets no second notice; its
    * outcome is handed back again.
+   *
+   * Before it returns it has asked for the row's lock and kept the delete on
+   * the device, with the row's receipt slots, type and category.
+   *
+   * The window is the length the account has chosen now; a change made while
+   * this delete waits leaves its window as it was. What a screen reader hears
+   * names that length, or that the Undo stays while the page is open and on
+   * screen: leaving it, or hiding it behind another tab or app or a locked
+   * screen, makes the delete real (the caller's flush).
    */
-  defer(transaction: Pick<Transaction, 'id' | 'description'>): Promise<PendingDeleteOutcome> {
+  defer(transaction: Transaction): Promise<PendingDeleteOutcome> {
     const known = this.unsettled.get(transaction.id);
     if (known) return known;
 
     void this.flush();
 
-    const name = quotedTransactionName(transaction.description, (key, params) => this.translation.t(key, params));
+    const owner = this.auth.userId();
+    const release = this.holdLock(owner, transaction.id);
+    if (owner) keepDelete(owner, transaction);
+
+    const windowMs = effectiveUndoWindowMs(this.auth.currentUser()?.preferences);
+    const t = (key: string, params?: Record<string, string | number>) => this.translation.t(key, params);
+    const name = quotedTransactionName(transaction.description, t);
     const undo = this.translation.t('common.undo');
     const notice = this.notifications.withAction(
       this.translation.t('transactions.deleted', { description: name }),
       undo,
-      // Heard in place of the message: a screen reader is told the Undo is
-      // there, as a sighted reader sees it beside the message.
-      { announcement: this.translation.t('transactions.deletedWithUndo', { description: name, action: undo }) }
+      {
+        announcement: windowMs
+          ? this.translation.t('transactions.deletedWithUndoFor', {
+            description: name,
+            action: undo,
+            length: undoWindowLabel(windowMs / 1000, t),
+          })
+          : this.translation.t('transactions.deletedWithUndoUntilLeft', { description: name, action: undo }),
+      }
     );
     let settle!: (outcome: PendingDeleteOutcome) => void;
     const outcome = new Promise<PendingDeleteOutcome>(resolve => (settle = resolve));
     const record: Pending = {
       id: transaction.id,
-      owner: this.auth.userId(),
+      owner,
       name,
       notice,
       settle: result => {
         this.unsettled.delete(transaction.id);
+        if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
+        release();
         settle(result);
       },
       timer: null,
       deadline: 0,
-      remainingMs: UNDO_WINDOW_MS,
+      remainingMs: windowMs || null,
+      noticeHeld: false,
     };
     this.pending = record;
     this.unsettled.set(transaction.id, outcome);
@@ -131,6 +208,7 @@ export class PendingDeleteService {
     });
     notice.onHold(held => {
       if (this.pending !== record) return;
+      record.noticeHeld = held;
       if (held) this.pause(record);
       else this.run(record);
     });
@@ -148,6 +226,27 @@ export class PendingDeleteService {
     if (!record || record.id !== id) return false;
     this.takeBack(record);
     return true;
+  }
+
+  /**
+   * Takes back the delete still waiting, whichever row it is: true when there
+   * was one (Ctrl/Cmd+Z, KeyboardShortcutService). Only the newest can be
+   * waiting, since deferring a second makes the first real: with two asked
+   * for in turn, this takes back the second, and the first is already on its
+   * way. False with none waiting, and once a flush has begun.
+   */
+  undoWaiting(): boolean {
+    const record = this.pending;
+    return record ? this.undo(record.id) : false;
+  }
+
+  /**
+   * Whether a delete this page deferred for the row has yet to settle, its
+   * window still running or its delete on its way. A kept delete's finish at
+   * a reconnect (pending-delete-resume.ts) leaves such a row to this page.
+   */
+  holds(id: string): boolean {
+    return this.unsettled.has(id);
   }
 
   /**
@@ -169,7 +268,8 @@ export class PendingDeleteService {
    *
    * The page stays in use meanwhile, so a delete confirmed during the wait is
    * made real and waited for too, within the same time: left waiting, it
-   * would meet nobody signed in once the sign-out lands, and never run.
+   * would meet nobody signed in once the sign-out lands, and wait on this
+   * device for that account's next signed-in start.
    */
   flushBeforeSignOut(): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -183,6 +283,31 @@ export class PendingDeleteService {
     return Promise.race([drain(), waitedEnough]).finally(() => clearTimeout(timer));
   }
 
+  /**
+   * Asks for the row's lock and holds it until the function handed back is
+   * called, which the delete's settle does. Nothing waits for the lock: a
+   * browser with no Web Locks, a request refused, or one another holder
+   * keeps waiting, leaves the delete to run as it would, and a lock granted
+   * after its delete settled is let go at once. Nothing here throws or
+   * leaves a rejection unhandled.
+   */
+  private holdLock(owner: string | null, id: string): () => void {
+    let letGo!: () => void;
+    const held = new Promise<void>(resolve => (letGo = resolve));
+    const release = () => {
+      this.heldLocks.delete(release);
+      letGo();
+    };
+    if (!owner || !this.locks) return release;
+    this.heldLocks.add(release);
+    try {
+      void this.locks.request(pendingDeleteLockName(owner, id), () => held).catch(release);
+    } catch {
+      release();
+    }
+    return release;
+  }
+
   private takeBack(record: Pending): void {
     this.pending = null;
     this.stop(record);
@@ -192,13 +317,22 @@ export class PendingDeleteService {
     this.reportFailures();
   }
 
+  /**
+   * Makes the delete real, or settles it 'signed-out' and sends nothing when
+   * its account is no longer signed in, by the page's own signal or by the
+   * SDK's session (AuthService.stillSignedInAs). Another tab's sign-out
+   * moves the session at once, while this page's signals stay on the account
+   * until the reload it asks for, and a write sent then would go out under
+   * the session that replaced it and be refused. The record stays for that
+   * account's next signed-in start.
+   */
   private finish(record: Pending): void {
     this.pending = null;
     this.stop(record);
     record.notice.dismiss();
 
     const signedIn = this.auth.userId();
-    if (signedIn === null || signedIn !== record.owner) {
+    if (signedIn === null || signedIn !== record.owner || !this.auth.stillSignedInAs(signedIn)) {
       record.settle('signed-out');
       return;
     }
@@ -214,7 +348,6 @@ export class PendingDeleteService {
     );
     this.running.add(running);
     void running.then(() => this.running.delete(running));
-    // Its notice is down: a failure held back for it can be told now.
     this.reportFailures();
   }
 
@@ -225,10 +358,12 @@ export class PendingDeleteService {
    * error notice opened over it would take it down, and a notice that leaves
    * for any reason but its Undo makes its delete real, so one row's failure
    * would delete the next row with no Undo, under a notice the reader would
-   * take to be about that row. Looked at a turn later, so a flush that a
-   * defer starts, just before it opens its own notice, is not taken for the
-   * last notice going. A failure is told only to the account it was asked
-   * for: with nobody, or someone else, signed in by then it is dropped.
+   * take to be about that row. With the account's window off, that notice
+   * can stay up as long as the page does, and the failure waits as long,
+   * untold. Looked at a turn later, so a flush that a defer starts, just
+   * before it opens its own notice, is not taken for the last notice going.
+   * A failure is told only to the account it was asked for: with nobody, or
+   * someone else, signed in by then it is dropped.
    */
   private reportFailures(): void {
     if (this.failed.length === 0) return;
@@ -242,16 +377,25 @@ export class PendingDeleteService {
     });
   }
 
-  /** Starts the timer on what is left of the window. */
+  /**
+   * Starts the timer on what is left of the window; a window the account
+   * turned off has none to start, and none starts while the notice is held
+   * or a dialog is open. The timer runs outside Angular, so a waiting delete
+   * does not keep the app from reporting itself stable for as long as the
+   * window lasts; the delete itself runs inside.
+   *
+   * What is left is the deadline the timer was started for less the time
+   * read as it stopped (pause), both by Date.now, so a hold takes nothing
+   * from the window and adds nothing to it.
+   */
   private run(record: Pending): void {
-    if (record.timer !== null) return;
-    record.deadline = Date.now() + record.remainingMs;
-    // Outside Angular, so a waiting delete does not keep the app from
-    // reporting itself stable for ten seconds; the delete itself runs inside.
+    const remainingMs = record.remainingMs;
+    if (record.timer !== null || remainingMs === null || record.noticeHeld || this.dialog.openDialogs.length) return;
+    record.deadline = Date.now() + remainingMs;
     record.timer = this.zone.runOutsideAngular(() =>
       setTimeout(() => this.zone.run(() => {
         if (this.pending === record) this.finish(record);
-      }), record.remainingMs)
+      }), remainingMs)
     );
   }
 

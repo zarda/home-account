@@ -39,23 +39,15 @@ export class AnalyticsSettingsComponent {
   readonly canDisable = computed(() => canDisableUsageAnalytics(this.authService.currentUser()));
 
   async onEnabledChange(enabled: boolean): Promise<void> {
-    // The template disables the control on the free tier, but the handler is
-    // public and a disabled control is a UI affordance rather than a
-    // guarantee — so the entitlement is re-checked here.
     if (!this.canDisable()) {
       return;
     }
 
     try {
-      // Only the touched key: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences({
         enableUsageAnalytics: enabled,
       });
     } catch {
-      // The signal is unchanged on failure, so the toggle springs back to the
-      // stored value rather than showing a setting that was never saved.
       this.notifications.error(this.translation.t('common.error'));
     }
   }

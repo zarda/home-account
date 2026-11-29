@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -26,29 +23,6 @@ import { createRecurring, createTimestamp, createTransaction } from './testing/t
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Round-trip test for a real insight-snapshot document against the emulator.
- *
- * This exists because the unit specs mock Firestore, and a mock cannot see the
- * constraints that actually break this feature. What the emulator establishes
- * here, rather than what was assumed:
- *
- * - `undefined` IS rejected, and the SDK throws synchronously from setDoc rather
- *   than returning a rejected promise;
- * - nested arrays ARE rejected, likewise synchronously;
- * - **NaN is ACCEPTED** — Firestore stores it as a valid double. Nothing at the
- *   storage layer guards against a 0/0 ratio, so the detectors have to null it
- *   themselves;
- * - a written Date returns as a Timestamp, so ISO strings stay strings only
- *   because they are stored as strings.
- *
- * Crucially the payload here is produced by the real detectors rather than
- * hand-written, so it is the actual output shape that gets asserted — including
- * whether firestore.rules accepts what the client genuinely produces.
- *
- * Runs only under the emulators:
- *   npm run smoke
- */
 describe('insight snapshots (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -196,9 +170,6 @@ describe('insight snapshots (emulator smoke test)', () => {
   });
 
   it('accepts a document built by the real detectors', async () => {
-    // The assertion this whole file exists for. A mocked test cannot catch an
-    // undefined field, a NaN ratio or a nested array escaping a detector, and
-    // any one of them fails the entire write.
     const payload = payloadFor('2026-06', history());
     expect(findSerializationIssues({
       ...payload, generatedAt: null, createdAt: null,
@@ -211,13 +182,6 @@ describe('insight snapshots (emulator smoke test)', () => {
   });
 
   it('accepts a document built with a covering rule, unchanged in shape', async () => {
-    // Suppressing a covered group moves numbers, not fields (ADR 0042). The
-    // rules validator pins the fingerprint to four keys and the facts to a
-    // schema version, so "no schema change" is a claim only the emulator can
-    // settle — the unit specs mock Firestore away.
-    //
-    // What this cannot see: the emulator does not enforce composite indexes, so
-    // this proves rules acceptance and nothing about query planning.
     const transactions = history();
     const rule = createRecurring({
       name: 'Netflix', categoryId: 'subscriptions_streaming_services',
@@ -266,16 +230,12 @@ describe('insight snapshots (emulator smoke test)', () => {
     const read = await getDoc(doc(firestore, snapshotPath('2026-04')));
     const facts = (read.data() as Record<string, unknown>)['facts'] as InsightFacts;
 
-    // A written Date returns as a Timestamp; the window is stored as strings
-    // precisely so this cannot happen.
     expect(typeof facts.window.start).toBe('string');
     expect(facts.window.start).toBe('2026-01-01');
     expect(Array.isArray(facts.window.months)).toBeTrue();
   });
 
   it('regenerating over unchanged data changes only the revision', async () => {
-    // #117's headline acceptance criterion, and only an emulator can assert it
-    // end to end.
     const transactions = history();
     const first = payloadFor('2026-03', transactions, 1);
     await setDoc(doc(firestore, snapshotPath('2026-03')), first);
@@ -293,8 +253,6 @@ describe('insight snapshots (emulator smoke test)', () => {
   });
 
   it('rejects a payload with an undefined optional field', async () => {
-    // Proves the conditional-spread discipline in the card builder is
-    // load-bearing rather than stylistic.
     const payload = payloadFor('2026-02', history());
     const cards = (payload['cards'] as InsightCard[]).map(
       card => ({ ...card, series: undefined }));
@@ -306,12 +264,6 @@ describe('insight snapshots (emulator smoke test)', () => {
   });
 
   it('ACCEPTS NaN, which is why the detectors have to null ratios themselves', async () => {
-    // Verified against the emulator rather than assumed: Firestore stores NaN as
-    // a valid double and does not reject it. So nothing at the storage layer
-    // protects a snapshot from a 0/0 ratio — finiteOrNull in the aggregation
-    // helpers is the only guard, and it has to be applied before the value gets
-    // this far. A stored NaN would then render as "NaN" and poison every
-    // comparison drawn from that month.
     const payload = payloadFor('2026-01', history());
     const facts = payload['facts'] as InsightFacts;
     const poisoned = {
@@ -324,7 +276,6 @@ describe('insight snapshots (emulator smoke test)', () => {
       'NaN inside the facts'
     );
 
-    // And the real payload never contains one.
     const issues = findSerializationIssues({
       ...payload, generatedAt: null, createdAt: null,
     });

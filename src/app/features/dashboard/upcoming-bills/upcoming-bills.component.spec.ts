@@ -26,15 +26,22 @@ import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  expectOneRule,
+  expectPainted,
   headingOutline,
   holdsShownWords,
   hoverValue,
+  iconBox,
+  iconSquare,
   paintedBackground,
   paintedColor,
   provideNoMotion,
   ratio,
+  rulesUnder,
+  styleRules,
   textLines,
   tokenValue,
+  underRule,
   withScheme,
   withTheme,
 } from '../../../core/services/testing';
@@ -52,7 +59,7 @@ function occurrence(overrides: Partial<RecurringOccurrence> = {}): RecurringOccu
   };
 }
 
-// The card as the dashboard renders it, with its own menu in the header slot.
+/** The card as the dashboard renders it, with its own menu in the header slot. */
 @Component({
   standalone: true,
   imports: [UpcomingBillsComponent, DashboardCardMenuComponent],
@@ -104,8 +111,6 @@ describe('UpcomingBillsComponent', () => {
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => key);
 
-    // A double rather than the real one, whose effect writes the preference
-    // onto <html> as a class every later spec would inherit.
     reducedMotion = signal(false);
 
     await TestBed.configureTestingModule({
@@ -120,7 +125,6 @@ describe('UpcomingBillsComponent', () => {
           provide: LocaleFormatService,
           useValue: { locale: 'en-US', formatDate: (value: Date) => `day ${value.getDate()}` },
         },
-        // The menu the rail describe projects; nothing there presses it.
         { provide: DashboardLayoutService, useValue: {} },
         provideNoMotion(),
       ],
@@ -130,8 +134,6 @@ describe('UpcomingBillsComponent', () => {
     component = fixture.componentInstance;
   });
 
-  // The dashboard's h1 heads the page, so the card's title is an h2, and each
-  // day, or the empty state, an h3 under it.
   it('titles the card one level under the page, and each day or its empty state one under the title', () => {
     const outline = () => headingOutline(fixture.nativeElement);
     render([]);
@@ -162,8 +164,6 @@ describe('UpcomingBillsComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.bill-row').length).toBe(3);
   });
 
-  // Two occurrences an hour apart across local midnight belong to different
-  // days; a UTC-keyed grouping would fold them together east of Greenwich.
   it('splits a local midnight boundary into two days', () => {
     render([
       occurrence({ recurringId: 'r1', date: new Date(2026, 8, 1, 23, 30) }),
@@ -173,9 +173,6 @@ describe('UpcomingBillsComponent', () => {
     expect(component.days().map(d => d.key)).toEqual(['2026-09-01', '2026-09-02']);
   });
 
-  // Future occurrences carry no base-currency snapshot, so the row shows the
-  // rule's own figure — converting it here would contradict the rule the user
-  // typed in.
   it('renders each row in the rule currency, expenses negative', () => {
     render([
       occurrence({ recurringId: 'r1', type: 'expense', amount: 1200, currency: 'USD' }),
@@ -207,8 +204,6 @@ describe('UpcomingBillsComponent', () => {
     expect(currency.formatCurrency).toHaveBeenCalledWith(742.5, 'USD');
   });
 
-  // #440 P4: a window whose income and bills cancel out moved nothing either
-  // way, so its net takes neither the income nor the expense tone.
   it('leaves a net of exactly zero in the neutral tone, unsigned', () => {
     render(
       [
@@ -224,8 +219,6 @@ describe('UpcomingBillsComponent', () => {
     expect(footer.textContent).not.toContain('-');
   });
 
-  // Less than half a yen formats as ¥0, so a signed or coloured one would be
-  // a figure the card cannot show.
   it('snaps a net below the base currency\'s smallest unit to an unsigned neutral zero', () => {
     render([occurrence({ currency: 'JPY', amount: 0.4 })], -0.4, 0, 'JPY');
 
@@ -236,8 +229,6 @@ describe('UpcomingBillsComponent', () => {
     expect(footer.textContent).not.toContain('-');
   });
 
-  // #429 P1: a scheduled occurrence has no write-time snapshot, so its net
-  // still converts live — the one figure on this card that must say so.
   it('marks the scheduled net as converted at today\'s rate', () => {
     render([occurrence()], -742.5);
 
@@ -255,11 +246,6 @@ describe('UpcomingBillsComponent', () => {
     expect(fixture.nativeElement.querySelector('.net-footer')).toBeNull();
   });
 
-  // The window has a floor now, so occurrences older than it never reach the
-  // card. Saying how many there are is the difference between a card that
-  // looks up to date and one that admits a stalled rule. The `t` stub returns
-  // the raw key, so the assertion is on the key, not the plural string —
-  // translation-keys.spec.ts owns that.
   it('names the occurrences older than the window', () => {
     render([occurrence()], 0, 3);
 
@@ -274,8 +260,6 @@ describe('UpcomingBillsComponent', () => {
     expect(fixture.nativeElement.querySelector('.older-note')).toBeNull();
   });
 
-  // Nothing inside the window and a stalled rule behind it is exactly the
-  // state the note is for, so it must survive the empty branch.
   it('the note stands with the empty state', () => {
     render([], 0, 2);
 
@@ -287,14 +271,10 @@ describe('UpcomingBillsComponent', () => {
     render([occurrence()]);
 
     const link = fixture.nativeElement.querySelector('.view-all-link');
-    // The rules live on the Budgets page's second tab, so the bare /budgets
-    // route would land on envelopes.
     expect(link.getAttribute('href')).toBe('/budgets?tab=recurring');
     expect(link.textContent).toContain('dashboard.viewAll');
   });
 
-  // #446: a bill reminder's link names a rule, not a day, so the card picks
-  // the row of that rule nearest today.
   describe('a link to one rule', () => {
     let attached: HTMLElement;
     let outcomes: RuleFocusOutcome[];
@@ -361,7 +341,6 @@ describe('UpcomingBillsComponent', () => {
       expect(highlighted()).toEqual([rowOn(-1, 'r1')]);
     });
 
-    // A reminder only ever names an occurrence today or later.
     it('takes the upcoming row when a past-due one is as near', () => {
       render([dueIn(-2, 'r1'), dueIn(2, 'r1')]);
 
@@ -470,9 +449,6 @@ describe('UpcomingBillsComponent', () => {
     });
   }
 
-  // At 1024 px the dashboard's rail is about 229 px wide, too narrow for the
-  // title, View all and the menu on one line. The title may wrap; the link
-  // and the menu stay one line, together.
   describe('header beside its menu, at the rail width', () => {
     const COPY: Record<string, string> = {
       'dashboard.upcomingBills': 'Upcoming Bills',
@@ -487,9 +463,6 @@ describe('UpcomingBillsComponent', () => {
       host = railFixture.nativeElement as HTMLElement;
       host.style.display = 'block';
       host.style.width = '229px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -518,10 +491,6 @@ describe('UpcomingBillsComponent', () => {
         .toBeLessThanOrEqual(host.querySelector('mat-card')!.getBoundingClientRect().right);
     });
 
-    // Its words are a 21px line, and the link was no taller: under the 40px
-    // floor every target in the app keeps. The menu's 48px touch span reaches
-    // 4px past its trigger, and the app's focus outline sits 2px out from the
-    // link and is 2px wide, 3px under high contrast, inside a card that clips.
     it('gives View All a 40px target, clear of the menu beside it, its focus outline inside the card', () => {
       const link = host.querySelector('.view-all-link') as HTMLElement;
       const box = link.getBoundingClientRect();
@@ -538,11 +507,6 @@ describe('UpcomingBillsComponent', () => {
       expect(box.right + outline).withContext('outline right inside the card').toBeLessThanOrEqual(card.right);
     });
 
-    // Three cards stack in the rail, and Budget Progress keeps its title whole
-    // and drops its actions to the row below. A title broken to keep the
-    // actions beside it reads as a different header, so at every width the
-    // actions share a row only with a title on one line. Swept, because where
-    // the break falls depends on the font, and Karma serves none of the app's.
     it('never breaks the title to keep the actions beside it, at any rail width', () => {
       const title = host.querySelector('.card-title') as HTMLElement;
       const link = host.querySelector('.view-all-link') as HTMLElement;
@@ -558,8 +522,6 @@ describe('UpcomingBillsComponent', () => {
     });
   });
 
-  // Not the category tile or its glyph: those paint the category's own colour,
-  // and 'category tiles' below measures them.
   describe('colours', () => {
     it('paints every line in its text token, at AA or better on the card, in both themes', () => {
       render([occurrence()], -1200, 2);
@@ -594,11 +556,8 @@ describe('UpcomingBillsComponent', () => {
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           try {
-            expect(ratio(paintedColor(link), paintedBackground(link)))
-              .withContext(`${theme} link at rest on the card`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(link, '--color-accent', `${theme} link at rest`);
             const rest = getComputedStyle(link).color;
-            expect(rest).withContext(`${theme} link at rest`).toBe(tokenValue('--color-accent'));
 
             link.style.color = hoverValue(link, '.view-all-link', 'color');
             expect(ratio(paintedColor(link), paintedBackground(link)))
@@ -613,8 +572,85 @@ describe('UpcomingBillsComponent', () => {
     });
   });
 
-  // Every colour a category can take: the seeded ones, the picker's palette
-  // and the fallback for a missing category.
+  it("draws View All in the dashboard's page-link look: --text-sm at 500, a 40px row, a --text-lg chevron", () => {
+    render([occurrence()]);
+    const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
+    const glyph = link.querySelector('mat-icon') as HTMLElement;
+    const style = getComputedStyle(link);
+    expect({
+      display: style.display,
+      alignItems: style.alignItems,
+      gap: style.columnGap,
+      minHeight: style.minHeight,
+      padding: style.padding,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      letterSpacing: style.letterSpacing,
+      textDecoration: style.textDecorationLine,
+    })
+      .withContext('its row and type')
+      .toEqual({
+        display: 'flex',
+        alignItems: 'center',
+        gap: '2px',
+        minHeight: '40px',
+        padding: '0px',
+        fontSize: tokenValue('--text-sm', 'font-size'),
+        fontWeight: '500',
+        letterSpacing: 'normal',
+        textDecoration: 'none',
+      });
+    expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
+    expect(iconBox(glyph))
+      .withContext('its glyph, one em of --text-lg, its box and line box the same')
+      .toEqual(iconSquare('--text-lg'));
+  });
+
+  it("sets its title in the dashboard's card-title look: --text-lg at 600, on a line one and a half times its size", () => {
+    render([occurrence()]);
+    const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
+    const style = getComputedStyle(title);
+    expect({
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+      letterSpacing: style.letterSpacing,
+      textTransform: style.textTransform,
+      margin: style.margin,
+    })
+      .withContext('the type the insights summary, the narrative and Budget Progress share with this card')
+      .toEqual({
+        fontSize: size,
+        fontWeight: '600',
+        lineHeight: `${parseFloat(size) * 1.5}px`,
+        letterSpacing: 'normal',
+        textTransform: 'none',
+        margin: '0px',
+      });
+  });
+
+  it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-lg', async () => {
+    render([occurrence()]);
+    const header = fixture.nativeElement.querySelector('.card-header') as HTMLElement;
+    const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
+    expect(getComputedStyle(header).padding).withContext('header').toBe('16px 16px 12px');
+    expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+
+    const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+    const rules = styleRules().map(({ rule }) => rule);
+    const base = rules.findIndex(rule => rule.selectorText === `.card-header[${scope}]` && rule.parentRule === null);
+    expect(base).withContext("the header's base rule").toBeGreaterThan(-1);
+    const phone = rulesUnder('max-width: 480px', selector => selector === `.card-header[${scope}]`);
+    expectOneRule(phone);
+    expect(rules.indexOf(phone[0]))
+      .withContext("the header's rule at 480px and under after its base rule, which it ties, so it wins there")
+      .toBeGreaterThan(base);
+    await underRule(phone[0], [header], "the header's rule at 480px and under", () => {
+      expect(getComputedStyle(header).padding).withContext('header at 480px and under').toBe('14px 14px 10px');
+    });
+  });
+
   describe('category tiles', () => {
     const COLOURS = [
       ...new Set(
@@ -640,7 +676,6 @@ describe('UpcomingBillsComponent', () => {
           rows.forEach((row, i) => {
             const glyph = row.querySelector('mat-icon') as HTMLElement;
             const tile = paintedBackground(glyph.parentElement as HTMLElement);
-            // The tile is redrawn for the scheme, so the dark pass is not the light one again.
             expect(scheme === 'dark' ? Math.max(...tile) < 128 : Math.min(...tile) > 128)
               .withContext(`${scheme} ${COLOURS[i]} tile drawn for the scheme`)
               .toBeTrue();

@@ -165,7 +165,6 @@ function selfTest() {
     cases.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   }
 
-  // Twelve inputs of 101..112 bytes: only the ten largest (112..103) may print.
   const twelve = Object.fromEntries(
     Array.from({ length: 12 }, (_, i) => [
       `node_modules/pkg/file-${String(i).padStart(2, '0')}.mjs`,
@@ -202,15 +201,12 @@ function selfTest() {
         inputs: { 'src/styles.scss': { bytesInOutput: 280 } },
       },
       'theme-ABCD1234.css': { bytes: 50, imports: [], inputs: {} },
-      // The static-import child, and its own child one hop further.
       'chunk-Static1.js': {
         bytes: 400,
         imports: [{ path: 'chunk-Static2.js', kind: 'import-statement' }],
         inputs: { 'src/app/shared.ts': { bytesInOutput: 390 } },
       },
       'chunk-Static2.js': { bytes: 30, imports: [], inputs: {} },
-      // A dynamic-import target carries an entryPoint too, and must stay out
-      // with everything only it reaches. Static1 is also reached from main.
       'chunk-Lazy1.js': {
         bytes: 700,
         entryPoint: 'src/app/lazy.ts',
@@ -221,9 +217,7 @@ function selfTest() {
         inputs: {},
       },
       'chunk-OnlyLazy.js': { bytes: 90, imports: [], inputs: {} },
-      // An output named like an entry that carries no entryPoint is no entry.
       'styles-ZZZZ9999.css': { bytes: 7, imports: [], inputs: {} },
-      // A lazy entry whose name merely starts with an entry name.
       'maintenance-ABCD1234.js': {
         bytes: 5000,
         entryPoint: 'src/app/maintenance.ts',

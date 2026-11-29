@@ -155,7 +155,6 @@ describe('transaction-aggregation.utils', () => {
       const result = groupByCategoryAndType(
         [expense(80, 'other'), income(80, 'other')], toBase);
 
-      // Netted, an equal month would read as no activity at all.
       expect(result).toEqual([
         { categoryId: 'other', type: 'expense', total: 80, count: 1 },
         { categoryId: 'other', type: 'income', total: 80, count: 1 },
@@ -174,8 +173,6 @@ describe('transaction-aggregation.utils', () => {
     });
 
     it('blocks expenses first, then income, each side largest-first', () => {
-      // The largest row overall is income: side wins over magnitude, or the
-      // two tables the summary export builds would interleave.
       const result = groupByCategoryAndType([
         expense(10, 'zoo'), income(5, 'busking'), expense(30, 'music'),
         income(900, 'salary'),
@@ -271,7 +268,6 @@ describe('transaction-aggregation.utils', () => {
     it('uses flat per-category arrays, never a nested array', () => {
       const result = bucketByMonthAndCategory(
         [expense(10, 'food', new Date(2026, 0, 5))], toBase, months);
-      // Firestore forbids nested arrays, and this shape is persisted verbatim.
       for (const series of result.totalsByCategory) {
         expect(series.values.every(v => typeof v === 'number')).toBeTrue();
       }
@@ -325,8 +321,6 @@ describe('transaction-aggregation.utils', () => {
   });
 
   describe('percentileNearestRank', () => {
-    // ceil(p * n) - 1, floored at 0. Asserted at small n because the drip
-    // detector's threshold is only defensible if this index is exact.
     it('resolves p25 to an exact index', () => {
       expect(percentileNearestRank([10], 0.25)).toBe(10);
       expect(percentileNearestRank([10, 20], 0.25)).toBe(10);

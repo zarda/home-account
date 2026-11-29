@@ -91,8 +91,6 @@ export async function handleHouseholdLedgerCleanup(
       return { outcome: 'member-back', deleted: tally.deleted };
     }
     if (isTransientError(error)) {
-      // Rethrown, so the event is delivered again and the sweep resumes from
-      // what is left.
       deps.log.warn('household cleanup interrupted; it runs again on the next delivery', {
         ...context,
         deleted: tally.deleted,
@@ -100,8 +98,6 @@ export async function handleHouseholdLedgerCleanup(
       });
       throw error;
     }
-    // Let go: a retry would meet the same refusal for the whole retry window.
-    // The error goes positionally so the logger keeps its stack.
     deps.log.error('household cleanup failed', error, { ...context, deleted: tally.deleted });
     return { outcome: 'failed', deleted: tally.deleted };
   }
@@ -130,7 +126,11 @@ async function run(
 /**
  * Lists a page, deletes it and lists again, until a page comes back short.
  * The guard is read after each listing and before its delete, as the app's
- * own purge reads it before each commit.
+ * own purge reads it before each commit, and before a path seen again is
+ * judged, since a member back in the generation may have shared a swept row
+ * again under the same path. Each page is listed after the last one's delete
+ * answered, so with nobody back, a path seen again means the deletes are not
+ * landing, and the sweep fails rather than list forever.
  */
 async function sweepWhere(
   deps: HouseholdLedgerCleanupDeps,
@@ -143,14 +143,9 @@ async function sweepWhere(
   for (;;) {
     const page = await deps.find(collection, where, CLEANUP_BATCH_SIZE);
     if (page.length === 0) return;
-    // Read before the check below: a member back in the generation may have
-    // shared a swept row again, whose copy takes the same path.
     if (guard && memberReturned(guard, await deps.memberSince(guard.householdId, guard.uid))) {
       throw new MemberBack();
     }
-    // Every page is listed after the last one's delete answered, so a path
-    // seen again, with nobody back to write it, means the deletes are not
-    // landing; listing on would never end.
     if (page.some(path => removed.has(path))) {
       throw new Error(`${collection} still lists documents this sweep deleted`);
     }

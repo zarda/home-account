@@ -1,5 +1,5 @@
 <div class="accessibility-settings">
-  <span class="section-label" id="accessibility-label">{{ 'settings.accessibility' | translate }}</span>
+  <h2 class="section-label" id="accessibility-label">{{ 'settings.accessibility' | translate }}</h2>
 
   <div class="setting-row font-scale-row">
     <span class="row-label" id="font-scale-label">{{ 'settings.fontScale' | translate }}</span>
@@ -38,4 +38,29 @@
     </mat-slide-toggle>
     <p class="setting-hint" id="reduced-motion-hint">{{ 'settings.reducedMotionHint' | translate }}</p>
   </div>
+
+  <div class="setting-row">
+    <mat-slide-toggle
+      [checked]="characterShortcuts()"
+      (change)="onCharacterShortcutsChange($event)"
+      aria-labelledby="character-shortcuts-label"
+      aria-describedby="character-shortcuts-hint"
+    >
+      <span id="character-shortcuts-label">{{ 'settings.characterShortcuts' | translate }}</span>
+    </mat-slide-toggle>
+    <p class="setting-hint" id="character-shortcuts-hint">{{ 'settings.characterShortcutsHint' | translate }}</p>
+  </div>
+
+  <mat-form-field appearance="outline" class="undo-window-field" subscriptSizing="dynamic">
+    <mat-label>{{ 'settings.undoWindow' | translate }}</mat-label>
+    <mat-select
+      [value]="undoWindowSeconds()"
+      (selectionChange)="onUndoWindowChange($event)"
+    >
+      @for (seconds of undoWindowOptions; track seconds) {
+        <mat-option [value]="seconds">{{ undoWindowOptionLabel(seconds) }}</mat-option>
+      }
+    </mat-select>
+    <mat-hint>{{ 'settings.undoWindowHint' | translate }}</mat-hint>
+  </mat-form-field>
 </div>

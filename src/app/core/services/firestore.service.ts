@@ -47,10 +47,12 @@ export interface QueryOptions {
   startAfter?: unknown;
 }
 
-// Options for cursor-based page fetches (getPage). Exactly one cursor mode is
-// honored, in this precedence order: endBeforeDoc (backward page), then
-// startAfterDoc (forward page), then startAtValues (re-anchor by field values),
-// else the page starts at the beginning of the query.
+/**
+ * Options for cursor-based page fetches (getPage). Exactly one cursor mode is
+ * honored, in this precedence order: endBeforeDoc (backward page), then
+ * startAfterDoc (forward page), then startAtValues (re-anchor by field values),
+ * else the page starts at the beginning of the query.
+ */
 export interface PageQueryOptions {
   where?: QueryOptions['where'];
   orderBy?: QueryOptions['orderBy'];
@@ -88,7 +90,6 @@ export interface CollectionWithMetadata<T> {
 
 export interface PageResult<T> {
   items: T[];
-  // Raw snapshots parallel to items, for use as cursors in subsequent pages.
   snapshots: QueryDocumentSnapshot<DocumentData>[];
 }
 
@@ -132,8 +133,10 @@ export interface AggregateTotals {
   sum?: number;
 }
 
-// A type alias rather than an interface: only an alias is assignable to the
-// SDK's index-signature AggregateSpec.
+/**
+ * A type alias rather than an interface: only an alias is assignable to the
+ * SDK's index-signature AggregateSpec.
+ */
 export type AggregateRequest = Partial<Record<'count' | 'sum', AggregateField<number>>>;
 
 /**
@@ -168,17 +171,17 @@ export class FirestoreService {
   private firestore = inject(Firestore);
   private injector = inject(EnvironmentInjector);
 
-  // Get a collection reference
+  /** The collection at `path`, cast to `T` with nothing checked. */
   getCollectionRef<T = DocumentData>(path: string): CollectionReference<T> {
     return collection(this.firestore, path) as CollectionReference<T>;
   }
 
-  // Get a document reference
+  /** The document at `path`, cast to `T` with nothing checked; transactions name their documents through it. */
   getDocRef<T = DocumentData>(path: string): DocumentReference<T> {
     return doc(this.firestore, path) as DocumentReference<T>;
   }
 
-  // Get a single document by path
+  /** Get a single document by path */
   async getDocument<T>(path: string): Promise<T | null> {
     const docRef = doc(this.firestore, path);
     const docSnap = await getDoc(docRef);
@@ -189,23 +192,25 @@ export class FirestoreService {
     return null;
   }
 
-  // Like getDocument, but answered by the server as the rules stand now, or
-  // not at all: it rejects when the rules refuse the read or the server
-  // cannot be reached. Neither getDoc nor getDocFromServer can promise that.
-  // Both join a listener already attached to the document and answer with
-  // what it last heard, which can be a local write the server will refuse
-  // or a state the server has since moved past; getDocFromServer only
-  // refuses an answer the listener marks as from the cache. A transaction's
-  // read always goes to the server, and this one is abandoned before it
-  // commits, so it writes nothing.
-  //
-  // It makes one attempt: the transaction runner would otherwise retry an
-  // unreachable server with backoff, and a read gains nothing from that. A
-  // request the browser fails at once rejects 'unavailable' at once. No
-  // client timeout bounds the attempt, though (the SDK's request timeout is
-  // dropped by the transport it ships with), so on a network that silently
-  // drops traffic it waits as long as the browser does. A caller that needs
-  // a bounded wait has to add its own deadline.
+  /**
+   * Like getDocument, but answered by the server as the rules stand now, or
+   * not at all: it rejects when the rules refuse the read or the server
+   * cannot be reached. Neither getDoc nor getDocFromServer can promise that.
+   * Both join a listener already attached to the document and answer with
+   * what it last heard, which can be a local write the server will refuse
+   * or a state the server has since moved past; getDocFromServer only
+   * refuses an answer the listener marks as from the cache. A transaction's
+   * read always goes to the server, and this one is abandoned before it
+   * commits, so it writes nothing.
+   *
+   * It makes one attempt: the transaction runner would otherwise retry an
+   * unreachable server with backoff, and a read gains nothing from that. A
+   * request the browser fails at once rejects 'unavailable' at once. No
+   * client timeout bounds the attempt, though (the SDK's request timeout is
+   * dropped by the transport it ships with), so on a network that silently
+   * drops traffic it waits as long as the browser does. A caller that needs
+   * a bounded wait has to add its own deadline.
+   */
   async getDocumentFromServer<T>(path: string): Promise<T | null> {
     const readOnly = new Error('read only');
     let found: T | null = null;
@@ -221,7 +226,7 @@ export class FirestoreService {
     return found;
   }
 
-  // Get all documents from a collection with optional query options
+  /** Get all documents from a collection with optional query options */
   async getCollection<T>(collectionPath: string, options?: QueryOptions): Promise<T[]> {
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
@@ -234,11 +239,13 @@ export class FirestoreService {
     })) as T[];
   }
 
-  // Like getCollection, but answered by the server or not at all: with the
-  // persistent cache enabled, getDocs falls back to whatever the cache holds
-  // when the server is unreachable, which silently shrinks reads that must
-  // see the whole collection. This variant rejects ('unavailable') instead —
-  // for reads whose caller has to fail loudly rather than accept a subset.
+  /**
+   * Like getCollection, but answered by the server or not at all: with the
+   * persistent cache enabled, getDocs falls back to whatever the cache holds
+   * when the server is unreachable, which silently shrinks reads that must
+   * see the whole collection. This variant rejects ('unavailable') instead —
+   * for reads whose caller has to fail loudly rather than accept a subset.
+   */
   async getCollectionFromServer<T>(collectionPath: string, options?: QueryOptions): Promise<T[]> {
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
@@ -251,10 +258,12 @@ export class FirestoreService {
     })) as T[];
   }
 
-  // One-shot page fetch for cursor-based windowed lists. Returns the raw
-  // document snapshots alongside the mapped items so callers can page from
-  // exact document cursors — these disambiguate equal orderBy values via the
-  // implicit document-ID tiebreaker, which value cursors cannot do.
+  /**
+   * One-shot page fetch for cursor-based windowed lists. Returns the raw
+   * document snapshots alongside the mapped items so callers can page from
+   * exact document cursors — these disambiguate equal orderBy values via the
+   * implicit document-ID tiebreaker, which value cursors cannot do.
+   */
   async getPage<T>(collectionPath: string, options: PageQueryOptions): Promise<PageResult<T>> {
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints: QueryConstraint[] = [];
@@ -267,8 +276,6 @@ export class FirestoreService {
     }
 
     if (options.endBeforeDoc) {
-      // Backward page: the `limit` docs immediately preceding the cursor,
-      // still returned in query order (no client-side reversal needed).
       constraints.push(endBefore(options.endBeforeDoc), limitToLast(options.limit));
     } else if (options.startAfterDoc) {
       constraints.push(startAfter(options.startAfterDoc), limit(options.limit));
@@ -285,8 +292,10 @@ export class FirestoreService {
     };
   }
 
-  // Count documents matching a query without downloading them
-  // (server-side aggregation, billed as one read per 1000 matches)
+  /**
+   * Count documents matching a query without downloading them
+   * (server-side aggregation, billed as one read per 1000 matches)
+   */
   async countDocuments(collectionPath: string, options?: QueryOptions): Promise<number> {
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
@@ -295,10 +304,12 @@ export class FirestoreService {
     return snapshot.data().count;
   }
 
-  // A count and a sum over a query in one server-side aggregation, billed as
-  // countDocuments is. It is answered by the server or rejects: no cache or
-  // listener ever answers it. The server sums numbers only and skips any
-  // other value the field holds.
+  /**
+   * A count and a sum over a query in one server-side aggregation, billed as
+   * countDocuments is. It is answered by the server or rejects: no cache or
+   * listener ever answers it. The server sums numbers only and skips any
+   * other value the field holds.
+   */
   async aggregateFromServer(
     collectionPath: string,
     options: QueryOptions | undefined,
@@ -311,13 +322,12 @@ export class FirestoreService {
     return aggregateTotalsOf(fields, snapshot.data());
   }
 
-  // Real-time subscription to a collection
+  /** Real-time subscription to a collection */
   subscribeToCollection<T>(
     collectionPath: string,
     options?: QueryOptions
   ): Observable<T[]> {
     return new Observable<T[]>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const collectionRef = collection(this.firestore, collectionPath);
         const constraints = this.buildQueryConstraints(options);
@@ -342,10 +352,9 @@ export class FirestoreService {
     });
   }
 
-  // Real-time subscription to a single document
+  /** Real-time subscription to a single document */
   subscribeToDocument<T>(path: string): Observable<T | null> {
     return new Observable<T | null>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const docRef = doc(this.firestore, path);
 
@@ -368,18 +377,19 @@ export class FirestoreService {
     });
   }
 
-  // Like subscribeToDocument, but each emission carries the snapshot's
-  // metadata, so a caller can tell a server-confirmed answer from a guess.
-  // A null from the cache means only "nothing cached": an uncached document
-  // reads null while offline. And fromCache false alone is not confirmation:
-  // it says the listener is in sync, while a latency-compensated local write
-  // (a pending delete included) emits with fromCache false and
-  // hasPendingWrites true. Metadata-only changes are delivered too, so the
-  // move from cache or pending to confirmed is heard even when the data is
-  // unchanged.
+  /**
+   * Like subscribeToDocument, but each emission carries the snapshot's
+   * metadata, so a caller can tell a server-confirmed answer from a guess.
+   * A null from the cache means only "nothing cached": an uncached document
+   * reads null while offline. And fromCache false alone is not confirmation:
+   * it says the listener is in sync, while a latency-compensated local write
+   * (a pending delete included) emits with fromCache false and
+   * hasPendingWrites true. Metadata-only changes are delivered too, so the
+   * move from cache or pending to confirmed is heard even when the data is
+   * unchanged.
+   */
   subscribeToDocumentWithMetadata<T>(path: string): Observable<DocumentWithMetadata<T>> {
     return new Observable<DocumentWithMetadata<T>>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const docRef = doc(this.firestore, path);
 
@@ -403,20 +413,21 @@ export class FirestoreService {
     });
   }
 
-  // Like subscribeToCollection, but each emission carries the snapshot's
-  // metadata, so a caller can tell an answer from this device's cache from
-  // one in sync with the server. fromCache false alone is not confirmation:
-  // a latency-compensated local write emits with fromCache false and
-  // hasPendingWrites true; confirmed is both false. An empty answer from the
-  // cache means only "nothing cached". Metadata-only changes are delivered
-  // too, so the move from the cache to the server is heard even when no
-  // document changed.
+  /**
+   * Like subscribeToCollection, but each emission carries the snapshot's
+   * metadata, so a caller can tell an answer from this device's cache from
+   * one in sync with the server. fromCache false alone is not confirmation:
+   * a latency-compensated local write emits with fromCache false and
+   * hasPendingWrites true; confirmed is both false. An empty answer from the
+   * cache means only "nothing cached". Metadata-only changes are delivered
+   * too, so the move from the cache to the server is heard even when no
+   * document changed.
+   */
   subscribeToCollectionWithMetadata<T>(
     collectionPath: string,
     options?: QueryOptions
   ): Observable<CollectionWithMetadata<T>> {
     return new Observable<CollectionWithMetadata<T>>((subscriber) => {
-      // Run within injection context to prevent AngularFire warnings
       return runInInjectionContext(this.injector, () => {
         const q = query(collection(this.firestore, collectionPath), ...this.buildQueryConstraints(options));
 
@@ -440,7 +451,7 @@ export class FirestoreService {
     });
   }
 
-  // Add a new document with auto-generated ID
+  /** Add a new document with auto-generated ID */
   async addDocument<T extends DocumentData>(
     collectionPath: string,
     data: T
@@ -454,7 +465,7 @@ export class FirestoreService {
     return docRef.id;
   }
 
-  // Set a document with a specific ID
+  /** Set a document with a specific ID */
   async setDocument<T extends DocumentData>(
     path: string,
     data: T,
@@ -467,7 +478,7 @@ export class FirestoreService {
     }, { merge });
   }
 
-  // Update an existing document
+  /** Merges `data` into the document at `path` and stamps `updatedAt` with the device clock; a document that does not exist refuses the write. */
   async updateDocument<T extends DocumentData>(
     path: string,
     data: Partial<T>
@@ -479,25 +490,27 @@ export class FirestoreService {
     } as DocumentData);
   }
 
-  // Delete a document
+  /** Deletes the document at `path`, leaving its subcollections; a document that is not there deletes without error. */
   async deleteDocument(path: string): Promise<void> {
     const docRef = doc(this.firestore, path);
     await deleteDoc(docRef);
   }
 
-  // Commits the ops as one batch: every write lands or none does, and a
-  // single refused write refuses the whole commit. The writes are issued in
-  // the order given before this returns, so a write issued after the call
-  // cannot overtake them in the local cache or the persistent mutation
-  // queue. The promise settles only when the server accepts or refuses the
-  // commit; offline it stays pending until the connection returns. The
-  // server refuses a commit of more than 500 writes. An op the SDK refuses
-  // before sending, such as one carrying an undefined value or naming no
-  // document, rejects the promise and is never thrown; nothing in the batch
-  // is sent.
-  //
-  // Nothing may be awaited before batch.commit(): the ordering above holds
-  // only while every write is issued before this first returns.
+  /**
+   * Commits the ops as one batch: every write lands or none does, and a
+   * single refused write refuses the whole commit. The writes are issued in
+   * the order given before this returns, so a write issued after the call
+   * cannot overtake them in the local cache or the persistent mutation
+   * queue. The promise settles only when the server accepts or refuses the
+   * commit; offline it stays pending until the connection returns. The
+   * server refuses a commit of more than 500 writes. An op the SDK refuses
+   * before sending, such as one carrying an undefined value or naming no
+   * document, rejects the promise and is never thrown; nothing in the batch
+   * is sent.
+   *
+   * Nothing may be awaited before batch.commit(): the ordering above holds
+   * only while every write is issued before this first returns.
+   */
   async commitBatch(ops: readonly BatchOp[]): Promise<void> {
     const batch = writeBatch(this.firestore);
     for (const op of ops) {
@@ -513,19 +526,21 @@ export class FirestoreService {
     return batch.commit();
   }
 
-  // Commits the ops as commitBatch does, all or none and each stamped the
-  // same way, but in a transaction that only writes, so nothing enters the
-  // persistent mutation queue: a commit the server never answered is not
-  // kept to land, or be refused unseen, once the page is gone. Offline, or
-  // when the connection drops mid-way, it rejects ('unavailable') once the
-  // runner's attempts are spent.
-  //
-  // The runner's attempts are its default: an attempt whose answer was lost
-  // is sent again, so a caller whose rules refuse a second delivery must
-  // recognise its first one on the server. It does not retry a refusal or a
-  // missing document ('permission-denied', 'not-found'). No client timeout
-  // bounds it: on a network that silently drops traffic it waits as long as
-  // the browser does, as getDocumentFromServer does.
+  /**
+   * Commits the ops as commitBatch does, all or none and each stamped the
+   * same way, but in a transaction that only writes, so nothing enters the
+   * persistent mutation queue: a commit the server never answered is not
+   * kept to land, or be refused unseen, once the page is gone. Offline, or
+   * when the connection drops mid-way, it rejects ('unavailable') once the
+   * runner's attempts are spent.
+   *
+   * The runner's attempts are its default: an attempt whose answer was lost
+   * is sent again, so a caller whose rules refuse a second delivery must
+   * recognise its first one on the server. It does not retry a refusal or a
+   * missing document ('permission-denied', 'not-found'). No client timeout
+   * bounds it: on a network that silently drops traffic it waits as long as
+   * the browser does, as getDocumentFromServer does.
+   */
   async commitOnline(ops: readonly BatchOp[]): Promise<void> {
     await this.runTransaction(async tx => {
       for (const op of ops) {
@@ -547,9 +562,11 @@ export class FirestoreService {
     return { ...op.data, updatedAt: stamp === 'server' ? serverTimestamp() : Timestamp.now() };
   }
 
-  // Run an atomic read-then-write transaction. All reads see fresh server
-  // data and the writes only commit if none of the read documents changed
-  // underneath; note this requires the network and rejects while offline.
+  /**
+   * Run an atomic read-then-write transaction. All reads see fresh server
+   * data and the writes only commit if none of the read documents changed
+   * underneath; note this requires the network and rejects while offline.
+   */
   async runTransaction<T>(
     updateFn: (transaction: FirestoreTransaction) => Promise<T>,
     options?: TransactionOptions
@@ -557,14 +574,16 @@ export class FirestoreService {
     return runTransaction(this.firestore, updateFn, options);
   }
 
-  // Resolves once the server has answered, accepting or refusing, every
-  // write this client issued before the call; writes issued later are not
-  // waited for. Offline it stays pending until the connection returns.
+  /**
+   * Resolves once the server has answered, accepting or refusing, every
+   * write this client issued before the call; writes issued later are not
+   * waited for. Offline it stays pending until the connection returns.
+   */
   async waitForPendingWrites(): Promise<void> {
     return waitForPendingWrites(this.firestore);
   }
 
-  // Helper to build query constraints from options
+  /** Helper to build query constraints from options */
   private buildQueryConstraints(options?: QueryOptions): QueryConstraint[] {
     const constraints: QueryConstraint[] = [];
 
@@ -591,23 +610,23 @@ export class FirestoreService {
     return constraints;
   }
 
-  // Generate a unique ID
+  /** A new auto-id under `collectionPath`, drawn on the device with no read or write, so a row's id is known before it is written. */
   generateId(collectionPath: string): string {
     const collectionRef = collection(this.firestore, collectionPath);
     return doc(collectionRef).id;
   }
 
-  // Batch write helper - returns timestamp for use in operations
+  /** Batch write helper - returns timestamp for use in operations */
   getTimestamp(): Timestamp {
     return Timestamp.now();
   }
 
-  // Convert Date to Firestore Timestamp
+  /** Convert Date to Firestore Timestamp */
   dateToTimestamp(date: Date): Timestamp {
     return Timestamp.fromDate(date);
   }
 
-  // Convert Firestore Timestamp to Date
+  /** Convert Firestore Timestamp to Date */
   timestampToDate(timestamp: Timestamp): Date {
     return timestamp.toDate();
   }

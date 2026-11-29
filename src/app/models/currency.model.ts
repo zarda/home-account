@@ -3,25 +3,27 @@ import { Timestamp } from '@angular/fire/firestore';
 export type SymbolPosition = 'before' | 'after';
 
 export interface Currency {
-  code: string;                  // ISO 4217 (e.g., 'USD')
-  name: string;                  // 'US Dollar'
-  symbol: string;                // '$'
+  code: string;
+  name: string;
+  symbol: string;
   symbolPosition: SymbolPosition;
   decimalPlaces: number;
-  exchangeRate: number;          // Rate to base currency (USD)
+  exchangeRate: number;
   lastUpdated: Timestamp;
 }
 
 export interface CurrencyInfo {
   code: string;
-  nameKey: string;  // Translation key, e.g., 'currencies.usd'
+  nameKey: string;
   symbol: string;
 }
 
-// The currencies offered in the pickers: curated and short enough to scroll,
-// and the only ones with a translated name. It is NOT the set the app can
-// handle — receipt extraction reaches every code the rates endpoint carries
-// (see isCurrencyCode / currencyInfoFor).
+/**
+ * The currencies offered in the pickers: curated and short enough to scroll,
+ * and the only ones with a translated name. It is NOT the set the app can
+ * handle — receipt extraction reaches every code the rates endpoint carries
+ * (see isCurrencyCode / currencyInfoFor).
+ */
 export const SUPPORTED_CURRENCIES: CurrencyInfo[] = [
   { code: 'USD', nameKey: 'currencies.usd', symbol: '$' },
   { code: 'EUR', nameKey: 'currencies.eur', symbol: '€' },
@@ -56,9 +58,11 @@ const DECIMAL_PLACE_OVERRIDES: Readonly<Record<string, number>> = {
 /** Digits for a code Intl cannot resolve; two covers the overwhelming majority. */
 const DEFAULT_DECIMAL_PLACES = 2;
 
-// Digits are a property of the currency, not of who is reading, so the lookup
-// is pinned to one locale — a caller's broken locale string cannot turn JPY
-// back into a two-decimal currency.
+/**
+ * Digits are a property of the currency, not of who is reading, so the lookup
+ * is pinned to one locale — a caller's broken locale string cannot turn JPY
+ * back into a two-decimal currency.
+ */
 const DECIMAL_PLACE_LOCALE = 'en';
 
 const CURRENCY_CODE_PATTERN = /^[A-Za-z]{3}$/;

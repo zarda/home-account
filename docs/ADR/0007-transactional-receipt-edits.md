@@ -86,6 +86,12 @@ ordering was kept and the transaction wrapped around the document write only.
   length. They are invisible, cost only storage, and any later append to the
   slot overwrites them; a real reconciler belongs to the server-side quota
   work (#137), which nothing here precludes.
+  *Narrowed by
+  [0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+  an object whose slot a write empties goes with a trigger on the
+  transaction's update, and every object of a deleted transaction with one on
+  its delete; an append's uploads that no commit names stay while their row
+  lives.*
 - Receipt edits now require the network to commit (`runTransaction` rejects
   offline). In practice they already did — every path deletes or uploads a
   storage object first, and Storage has no offline queue.

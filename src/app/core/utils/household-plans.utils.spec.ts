@@ -20,11 +20,6 @@ import {
   planWindow
 } from './household-plans.utils';
 
-/**
- * Every date here is built from local parts, so each window is the viewer's
- * own: this file runs in test:dates under America/New_York and Asia/Tokyo as
- * well as UTC, and a bound computed in any one zone's terms fails the others.
- */
 describe('household plan figures', () => {
   const GEN = new Timestamp(1_767_605_400, 123_456_000);
   const HOME = 'h1';
@@ -34,8 +29,6 @@ describe('household plan figures', () => {
   const before = (date: Date) => new Date(date.getTime() - 1);
   const after = (date: Date) => new Date(date.getTime() + 1);
 
-  // Unlike the compiled-in rates, so an amount that skipped conversion, or
-  // was converted at a constant, shows.
   const RATES: Readonly<Record<string, number>> = { USD: 1, EUR: 0.8, JPY: 150 };
   let convert: jasmine.Spy<ConvertAtTodaysRate>;
 
@@ -102,7 +95,6 @@ describe('household plan figures', () => {
     });
 
     it("runs a weekly budget from its anchor's weekday for seven local days", () => {
-      // Wednesday 2 September 2026; now is Monday the 28th.
       const weekly = budget({ period: 'weekly', startDate: stamp(at(2026, 8, 2)) });
 
       expect(householdBudgetWindow(weekly, at(2026, 8, 28, 7)))
@@ -209,7 +201,6 @@ describe('household plan figures', () => {
 
       const figure = budgetSpent(budget({ currency: 'USD' }), copies, NOW, convert);
 
-      // 10 + 8 / 0.8 + 1500 / 150
       expect([figure.spent, figure.atTodaysRate]).toEqual([30, true]);
       expect(convert.calls.allArgs()).toEqual([[8, 'EUR', 'USD'], [1500, 'JPY', 'USD']]);
     });
@@ -255,16 +246,12 @@ describe('household plan figures', () => {
         row('private', 500),
         row('elsewhere', 40, [shareKey('h2')])
       ];
-      // What the household holds: a copy of each row that names it, as
-      // LedgerShareService writes them.
       const copies = rows
         .filter(source => normalizeShares(source.sharedWith).includes(HOME))
         .map(source => projectRow(source, defaultCategories(), GEN));
 
       expect(copies.map(held => held.sourceId)).toEqual(['shared']);
       expect(budgetSpent(budget(), copies, NOW, convert).spent).toBe(12);
-      // Every one of the rows sits in the window and the category: folded
-      // from the rows, the private one would count.
       const everyRow = rows.map(source => projectRow(source, defaultCategories(), GEN));
       expect(budgetSpent(budget(), everyRow, NOW, convert).spent).toBe(552);
     });
@@ -299,7 +286,6 @@ describe('household plan figures', () => {
       const linked = [
         copy({ goalId: 'g1', amount: 50, currency: 'USD' }),
         copy({ goalId: 'g1', amount: 30, currency: 'EUR' }),
-        // A linked row counts whichever way it went, as a personal goal link does.
         copy({ goalId: 'g1', type: 'income', amount: 20, currency: 'EUR' }),
         copy({ goalId: 'g2', amount: 999, currency: 'EUR' }),
         copy({ amount: 999, currency: 'EUR' })
@@ -307,7 +293,6 @@ describe('household plan figures', () => {
 
       const progress = goalProgress(goal(), linked, [contribution(100), contribution(10, 'kai')], convert);
 
-      // 50 × 0.8 + 30 + 20, and 110 contributed
       expect(progress).toEqual({ saved: 200, linked: 90, contributed: 110, fraction: 1, atTodaysRate: true });
       expect(convert.calls.allArgs()).toEqual([[50, 'USD', 'EUR']]);
     });
@@ -334,10 +319,8 @@ describe('household plan figures', () => {
 
   describe('planWindow', () => {
     it('spans every active budget window: the earliest start and the latest end', () => {
-      // Tuesday 3 March 2026.
       const now = at(2026, 2, 3, 10);
       const monthly = budget();
-      // A Friday anchor: its week began on Friday 27 February.
       const weekly = budget({ id: 'b2', period: 'weekly', startDate: stamp(at(2026, 0, 2)) });
 
       expect(planWindow([monthly, weekly], now))
@@ -351,7 +334,6 @@ describe('household plan figures', () => {
     it('leaves out an inactive budget and one with no window', () => {
       const now = at(2026, 2, 15);
       const inactive = budget({ id: 'b2', isActive: false, period: 'yearly', startDate: stamp(at(2025, 3, 1)) });
-      // Ended in March 2025, before its current year began on 1 April.
       const ended = budget({ id: 'b3', period: 'yearly', startDate: stamp(at(2024, 3, 1)), endDate: stamp(at(2025, 2, 1)) });
 
       expect(planWindow([budget(), inactive, ended], now))

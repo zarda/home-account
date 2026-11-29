@@ -1,5 +1,4 @@
 <div class="category-breakdown">
-  <!-- Type Toggle -->
   <div class="type-toggle">
     <mat-button-toggle-group
       [value]="selectedType()"
@@ -34,10 +33,9 @@
       icon="pie_chart"
       [headingLevel]="2"
       [title]="selectedType() === 'expense' ? ('reports.noExpenses' | translate) : ('reports.noIncome' | translate)"
-      [description]="translationService.t('reports.noTransactionsForPeriod', { type: selectedType() })"
+      [description]="(selectedType() === 'expense' ? 'reports.noExpenseTransactionsForPeriod' : 'reports.noIncomeTransactionsForPeriod') | translate"
     />
   } @else {
-    <!-- Donut: the tab promised a pie chart but rendered none -->
     <app-spending-chart
       class="breakdown-chart"
       [categoryTotals]="chartTotals()"
@@ -45,7 +43,6 @@
       (categoryActivated)="onChartCategoryActivated($event)"
     />
 
-    <!-- Category Panels -->
     <mat-accordion class="categories-accordion">
       @for (category of categoryBreakdown(); track category.categoryId) {
         <mat-expansion-panel>
@@ -63,7 +60,6 @@
               </div>
             </mat-panel-description>
 
-            <!-- Share bar anchored to the row so proportions read while collapsed -->
             <div class="row-bar" aria-hidden="true">
               <!-- colors:allow-start(category-data) the share bar is filled with the category's own colour, as its slice is, and carries no text -->
               <div
@@ -76,7 +72,6 @@
           </mat-expansion-panel-header>
 
           <div class="category-details">
-            <!-- Progress bar -->
             <div class="percentage-bar">
               <!-- colors:allow-start(category-data) the share bar is filled with the category's own colour, as its slice is, and carries no text -->
               <div
@@ -87,13 +82,12 @@
               <!-- colors:allow-end -->
             </div>
 
-            <!-- Stats grid -->
             <div class="stats-grid">
-              <div class="stat-item">
+              <div class="stat-item amount-stat">
                 <span class="stat-label">{{ 'reports.totalAmount' | translate }}</span>
                 <span class="stat-value">{{ category.total | localeCurrency:currencyCode }}</span>
               </div>
-              <div class="stat-item">
+              <div class="stat-item amount-stat">
                 <span class="stat-label">{{ 'reports.avgPerTransaction' | translate }}</span>
                 <span class="stat-value">{{ category.averageAmount | localeCurrency:currencyCode }}</span>
               </div>
@@ -107,7 +101,6 @@
               </div>
             </div>
 
-            <!-- Recent transactions in this category -->
             <div class="recent-transactions">
               <h3 class="section-title">{{ 'reports.recentTransactions' | translate }}</h3>
               <div class="transactions-list">

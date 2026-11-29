@@ -27,6 +27,13 @@ lazy chunk, which this page once counted as a cost, never ran, and it is gone
 A returning visitor's lazy chunks come from the network or from the HTTP
 cache under Hosting's default headers.
 
+The faces ship with the app. PT Sans (latin and latin-ext) and the two
+Material Icons styles are `@font-face` rules in `src/theme/_fonts.scss` over
+`src/assets/fonts`, in place of chained, render-blocking Google CDN imports,
+so text and icons draw on first paint and need no third-party host. Text
+takes `font-display: swap`; the icon fonts take `block`, so an icon's ligature
+name never flashes as text while its font loads.
+
 ## The heavy dependencies, and where each one loads
 
 | Dependency | Size | Loaded by |
@@ -69,7 +76,9 @@ comments and strings included. `tailwind.config.js`'s `content` reads
 `!./src/**/*.testing.ts`, `!./src/app/core/services/testing/**` and
 `!./src/test-main.ts` (Tailwind 3.4.19 reads a negated glob), so a word in a
 spec, a testing helper or the test main ships nothing. A word in an app
-template or `.ts` still ships its utility, a comment included: no such file
+template or `.ts` still ships its utility, a JSDoc included, the one kind of
+comment code keeps
+([code-comments.md](code-comments.md)): no such file
 holds *ring* standing alone, and `theme-aliases.spec.ts`'s case *ships no
 rule for a utility that only a spec names* fails when the sheet Karma builds
 from the same config holds a `.ring` selector. It first finds
@@ -100,6 +109,39 @@ left, `.flex-wrap`, `.invert`, `.line-through`, `.ordinal`, `.ring`,
 `.underline` and `.uppercase`, were each a word only a spec held, and a
 rule-by-rule diff of the two sheets shows nothing else changed. None came.
 
+**`npm run stylesheet:check`** (`scripts/check-stylesheet.mjs`, the CI step
+*Check Tailwind's layer against its record*, right after `colors:check`)
+holds Tailwind's layer to a record, so the next such word fails the commit
+that writes it rather than shipping a rule nothing uses. It rebuilds the
+layer in node, postcss running
+tailwindcss with the repository's config over the three `@tailwind`
+directives, in about a second and with no build, and compares the class
+selectors of its rules with `RECORDED`, a sorted list in the script. A token
+the record does not hold fails, naming the word and the content files that
+spell it standing alone: a word that names a utility by accident is
+reworded, and a class a template starts to use is recorded in the same
+commit. A recorded token the layer no longer ships fails too, so the record
+follows the sheet. The record holds the incidental utilities as well
+(`.blur` from the templates' `(blur)` bindings, `.filter`, `.static`), and
+nothing is tolerated beside it. A live run prints `Tailwind's layer ships
+the 128 class selectors scripts/check-stylesheet.mjs records, built in …
+ms.`, and its `--self-test`, 27 cases, pins each of the four `content`
+exclusions with a fixture tree of its own
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#stylesheetcheck-holds-tailwinds-layer-to-a-record)).
+
+`tailwind.config.js` block-lists `container` and `!container`. Two locals
+named `container` and negated, in `notification-tap.service.ts` and
+`swipe-reveal.directive.ts`, shipped six important `.\!container` rules, the
+bare one and one per breakpoint, and the word left in other files shipped
+`.container`, which no template uses. The locals are `serviceWorker` and
+`scope` now, and the blocklist keeps both rules out whatever a file names
+its things. It took twelve rules out of the initial stylesheet, 520 bytes
+(`styles-*.css` from 32,786 to 32,266, at `b71aaa84`). At the gate's commit
+the record held 129 class selectors, where the branch's base had shipped
+139: the blocklist took two, and eight had left with the branch's template
+commits. It holds 128 since the comment strip took the template comment that
+alone spelled `sticky` (`f730cf43`).
+
 ## What a component declares
 
 A Material module in a component's `imports: [...]` that its template never
@@ -118,7 +160,7 @@ reaches it.
 Two gates cover the two halves.
 
 **`npm run material:check`** (`scripts/check-material-imports.mjs`, a CI step
-after *Check direction*) holds three rules. The first parses each
+after *Check direction*) holds four rules. The first parses each
 `@Component`'s `imports:` array and the template it declares, and fails when
 a listed Material module contributes no selector that template uses. The
 second is about one select's empty option (below). The third fails a
@@ -126,15 +168,30 @@ component whose template declares a `<mat-datepicker>` without
 `RelabelOpenCalendarDirective` in its `imports`, since a calendar open across
 a change of language would keep its close button's old words and nothing else
 would say so ([locale-formatting.md](locale-formatting.md#what-a-datepicker-shows-and-reads),
-[ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)). What the first proves is bounded on purpose:
+[ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+It holds a calendar created in code to the same rule, a `createComponent(`
+or `new ComponentPortal(` of `MatDatepicker` that does not name the
+directive in its `directives`, and fails any range picker, in a template or
+in code, whose labels the directive cannot relabel
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md#the-calendar-rule-reaches-a-range-picker-and-a-calendar-made-in-code)).
+The fourth fails a card part (`mat-card-title`, `mat-card-subtitle`,
+`mat-card-header` or `mat-card-content`) whose `class` holds a Tailwind
+utility that Material's card sheet overrides in the built app: the app links
+the global sheet before the sheets components add as they render, while
+Karma links it last, so on a tie the utility wins in every spec and loses in
+the app. It reads each part's selectors and properties from the installed
+`card.mjs`, and what a utility sets from the installed tailwindcss over
+`tailwind.config.js`
+([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md#materialcheck-fails-a-utility-materials-own-card-styles-override)).
+What the first proves is bounded on purpose:
 
 - A table maps **28 Material modules** to their full transitively-exported
   selector sets, spelled as the installed `@angular/material` spells them.
   `--self-test` asserts every string in it against the selectors the
   installed package actually declares, plus the three re-export edges it
-  leans on (List → Divider, Input → FormField, Select → Option); its 70
-  cases cover the second and third rules' fixtures too, so it prints
-  `check-material-imports self-test: 70 passed`. A Material upgrade that
+  leans on (List → Divider, Input → FormField, Select → Option); its 91
+  cases cover the other three rules' fixtures too, so it prints
+  `check-material-imports self-test: 91 passed`. A Material upgrade that
   renames a selector fails the self-test, where the fix is the table — not
   the app, where the fix would look like deleting a live import.
 - Matching is lenient in every direction but one: an attribute selector
@@ -142,9 +199,12 @@ would say so ([locale-formatting.md](locale-formatting.md#what-a-datepicker-show
   commented-out markup counts as a use. Every leniency can only miss a dead
   entry, never invent one, so a clean run is a floor rather than a proof.
 - What it skips is **counted and named in the output**: any module not in
-  the table. A live run prints `Checked 343 Mat*Module entries across 103
+  the table. A live run prints `Checked 342 Mat*Module entries across 103
   components (0 with no template).`, `Skipped 0 entries outside the
-  table.`, `No unparsed files.` and the findings. It had a second skip, for
+  table.`, `No unparsed files.` and the findings; for the other rules it
+  prints `Checked 10 components that declare a calendar.`, `Checked 0
+  calendars created in code.` and `Checked 85 card parts (3 with a class)
+  against Material's card sheet.` It had a second skip, for
   provider-only modules, which held one, `MatNativeDateModule`; no component
   imports it now, and the skip went with it. A file whose
   `@Component(` count exceeds the decorators the parser could read is listed
@@ -179,7 +239,7 @@ In any template under `src/app`, a `<mat-select>` whose body holds a
 fails, and a bound expression is trusted. The body runs to the select's own
 `</mat-select>`, matched exactly, so a `<mat-select-trigger>` ahead of the
 options does not end it, and HTML comments are masked first. A live run
-prints `Checked 41 mat-select elements across 96 templates (8 offer a null or
+prints `Checked 42 mat-select elements across 96 templates (8 offer a null or
 undefined option).` It cannot see an option whose null comes from data (the
 reminder select's, which the dialog's real-template spec covers), an option
 bound to an expression that is undefined without naming it, such as
@@ -233,9 +293,12 @@ Two rules follow from it:
   assigned in a promise callback will not repaint the view. Fields written
   only from event handlers or `ngOnChanges` are fine — both already mark the
   view dirty.
-- **`markForCheck()` is for third-party imperative APIs only**, and gets a
-  comment naming the API. The two current uses are Material's datepicker,
-  which caches `dateClass` results outside anything Angular tracks.
+- **`markForCheck()` is for state nothing Angular tracks**, a third-party
+  imperative API's above all, and the reason goes in the JSDoc of the member
+  that calls it, since code carries no other comment
+  ([code-comments.md](code-comments.md)). Material's datepicker is the
+  first case: it caches `dateClass` results outside anything Angular
+  tracks.
 
 Note what this did *not* buy. Profiling one dashboard period toggle before
 and after showed 117 versus 122 template updates — noise. The app was
@@ -280,11 +343,208 @@ accepted and has not been measured.
 
 | | Warning | Error |
 |---|---|---|
-| Initial bundle | 2.428 MB | 2.7 MB |
+| Initial bundle | 2.442 MB | 2.7 MB |
 
-Against 2,427,920 bytes (JavaScript 2,396,227, stylesheet 31,693, in 64
-initial files), measured by `npm run build:analyze` from a production build
-of `26.11.186` on 2026-11-20.
+Against 2,441,750 bytes (JavaScript 2,409,347, stylesheet 32,403, in 63
+initial files), summed from the initial files of a production build of
+`26.11.187` (`CI=1 npm run build`) with the phone header's hold on keyboard
+focus in, on 2026-11-28; 2,441,568 before it (JavaScript 2,409,165),
+measured by `npm run build:analyze` with the alert slider's focus indicator
+in, the same day.
+
+The warning went up, to 2.442 MB, when the work of #557, #554 and the
+comment rule (#558), whose parts the table below lists with their records,
+put the initial bundle at 2,441,415 bytes, 13,415 over the 2.428 MB it stood
+at. The fix that keys the sign-in card's alert by a field (`5d554a5b`) took
+59 more after the warning moved, all in `main`, the alert slider's focus
+indicator (`1bd8c7e4`) 94 after that, all in the stylesheet (32,309 to
+32,403), and the phone header's focus listener and its guard (`ead03a14`,
+`ef8f7e73`), which the second browser run asked for, 182 after that, all
+JavaScript (2,409,165 to 2,409,347): the other two fixes it asked for, in
+Settings and the category manager, are lazy. Up to the slider's, of the
+13,653 bytes of the growth over a clean build of `6933ef86`, 12,943 are
+JavaScript, in code the first page already holds: the pending delete's
+store, lock and window, Ctrl/Cmd+Z and the palette's row for it, the
+count's matcher, the notice's focus listener, the reminder service's
+re-book and its watch on a quiet week, the typed taxonomy, the restores the
+page guard asks of two services, the reads that end quietly, and what the
+sign-in page, the welcome and the camera say and where they hand focus. The
+other 710 are the stylesheet's:
+the focus indicator's rules, the slider's among them, and the notice's,
+less the `container`
+blocklist, the utilities no template asks for any more and what the comment
+strip took (the parts are below). The resume that finishes a kept delete,
+the transactions page and its list, the review card and the import wizard
+are lazy and are not in the figure. The warning moved to the whole kilobyte
+above the figure and no more, which left 585 bytes of headroom (2,442,000
+less 2,441,415), 526 since that fix (2,442,000 less 2,441,474), 432
+since the slider's (2,442,000 less 2,441,568), and 250 since the header's
+(2,442,000 less 2,441,750). Before
+it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
+31,693, in 64 initial files) on 2026-11-20.
+
+The work ran the initial bundle past the 2.428 MB warning as it was built: a
+build over the warning completes ([Known gaps](#known-gaps)), and the
+warning moved once for the whole of it, in both configurations, by the rule
+at the end of this section. Each part measured the figure from a production
+build as it landed, against the 2,428,000-byte warning, and the warning
+stood at 2.428 MB through all of it:
+
+| Part | Measured at | Over the warning | What moved, as the part measured it |
+|---|---|---|---|
+| One focus indicator on every Material control ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)) | `5d0d11b6` | 1.18 kB | the indicator's rules in the global stylesheet, 1,311 bytes (`styles-*.css` from 31,693 to 33,004) at `269977a1`, from 2,427,860 bytes before it, measured again at `26.11.187` on the commit as it stands; the part's later commits were not split input by input |
+| Headings and looks ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)) | `8e1b48c2` | 796 bytes | `MatButtonModule` left Budget Progress |
+| The count that knows what it counted ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) | `f4610331` | 1,259 bytes | +463, the matcher |
+| The kept delete (ADR 0203) | `4b3cce0b` | 3,673 bytes | +2,414: the store and the lock, then the arming and `holds`, then the session check; the resume is a lazy chunk, 1,838 bytes |
+| The reader's window, the dialog hold and Ctrl/Cmd+Z (ADR 0203) | `7040ed01` | 5,855 bytes | +2,182, which ADR 0203 splits by input |
+| Focus after a delete and clear of the notice (ADR 0201) | `9ad3a864` | 7,629 bytes | +1,774: the notice's listeners, its mark on the body, its height property and `keepClear`; the transaction list is lazy |
+| Reads that end quietly ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)) | `0c5242d4` | 8,200 bytes | +571 since before `452dec7a`: the client half, in the services it changes |
+| The restores the page guard asks for ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)) | `ce7f138c`, `d40f4c27` | 8,360 and 8,708 bytes | +160 for `ThemeService`'s, +348 for `AccessibilityService`'s |
+| The `container` blocklist (ADR 0205) | `b27da64d` | 8,188 bytes | −520, twelve rules out of the stylesheet ([above](#tailwinds-utilities-in-the-stylesheet)) |
+| #554 ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)) | `a169455c`, `8b90cd34`, `64d3b1d6`, `2a2baad3` | 8,481, 8,894, 8,892 and 11,451 bytes | +293 for the review sentences and the doubt, +413 for the reminder re-book's `stillPending`, −2 for the typed taxonomy, +2,559 for the rest (below) |
+| The fixes the first browser run asked for | `2e696db5` | 11.48 kB | — |
+| The whole-app audit's fixes ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)) | `7015ba0c`, `5d1cc9cb` | 12.24 and 13.48 kB | — |
+| The comment strip ([ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)) | `f730cf43` | 13.41 kB | the global sheet from 32,355 bytes to 32,309: its `@charset` and `.sticky`, which only a template comment asked for, gone, and two adjacent `html` rules joined |
+| The records, the references and the version | `546b1d7c` | 13,415 bytes | nothing: the docs ship no bytes, and `26.11.187` is as long as `26.11.186` |
+
+#554's last 2,559 bytes, input by input over the initial outputs (summed
+`bytesInOutput`, esbuild's attribution before its final chunk pass, which
+sums higher than the total): `relabel-open-calendar.directive.ts` +175, and
+Material's `datepicker.mjs` +430, `select.mjs` +240 and `core.mjs` +88,
+since `MatDatepickerInput` is now referenced from an initial chunk, for the
+date field that drops a stale parse error (`ee3caaab`), beside the chunk
+regrouping that followed (the pseudo-checkbox +421, the option chunk −408,
+the CDK's selection model −249, `list.mjs` −146); `app.config.ts` +271
+and `notification-route.utils.ts` +150, for the tap heard before the app is
+idle (`59ee88f1`); `reminder.service.ts` +909, for the quiet week's watch
+(`75e05e32`); and for the single-key switch (`2a2baad3`) the palette's
+template +1,209, `keyboard-shortcut.service.ts` +572, `user.model.ts` +60
+and `analytics-events.ts` +27. `drag-drop.mjs` +907 against
+`ai-import.service.ts` −603 and `color-contrast.utils.ts` −172 is the
+minifier renaming once two chunks merged; no source of theirs changed.
+
+The growth input by input, measured against the stats of a clean build of
+`6933ef86`, the merge of #556, whose source is `26.11.186`'s (summed over the
+initial outputs and matched by input path); that build reads 2,427,915
+bytes, five under the figure recorded for `26.11.186`. Every initial input
+the wave changed past a comment moved, but for `import-history.model.ts`,
+whose one such change, `'model'` added to its `CategorySource` type,
+compiles to nothing. In `main`: the command palette took
+1,523 bytes (9,219 to 10,742), its row for Ctrl/Cmd+Z and the single-key
+switch; `reminder.service.ts` 1,501 (11,721 to 13,222), the re-book of a
+reminder pending this morning in the new language, the watch on this
+device's own writes after a quiet answer and its reads that end quietly;
+`pending-delete.service.ts` 1,230 (3,357 to 4,587), the arming, `holds`,
+the session check, the reader's window, the dialog hold and the undo by key;
+`keyboard-shortcut.service.ts` 1,212 (1,352 to 2,564), Ctrl/Cmd+Z and the
+single-key switch; `app.config.ts` 924 (2,804 to 3,728), the tap heard
+before the app is idle and the resume armed at a signed-in start;
+`camera-capture.component.ts` 833 (24,027 to 24,860), its 40px arrows and
+remove, focus that follows a photo that moves, and its hints in the muted
+token; `onboarding-dialog.component.ts` 568 (6,809 to 7,377), focus handed
+on to Done or Next; `login.component.ts` 211 (9,739 to 9,950), a failed
+sign-in said at once in an alert keyed by a field, the pop-up blocker named
+and the title set like every page's; `main-layout.component.ts` 150 (7,107
+to 7,257), the Ctrl/Cmd+Z
+binding; `search-answer-history.service.ts` 70 and
+`search-history.service.ts` 64, reads that end quietly;
+`transaction-form.component.ts` 12 (69,306 to 69,318), three subscriptions
+that end with the form and a queued receipt's 40px remove; and
+`header.component.ts` 10 (9,947 to 9,957), the sidebar toggle's state and a
+hint that follows the single-key switch. `main` took 975 on disk (488,113
+to 489,088), less than its inputs did, since Material's `core.mjs` and the
+form field's internal chunk left it (below).
+
+In the initial chunk that holds Firestore, `notification.service.ts` took
+2,017 (1,592 to 3,609), the notice's focus listener, its mark on the body,
+its height property and `keepClear`; `accessibility.service.ts` 412 (1,961
+to 2,373) and `theme.service.ts` 187 (1,577 to 1,764), what each puts back
+on `<html>` when its injector goes; `user.model.ts` 396 (2,058 to 2,454),
+`undoWindowSeconds` and the single-key setting; and `auth.service.ts` 11
+(9,154 to 9,165). That chunk took 2,536 on disk (552,328 to 554,864).
+`pending-delete-store.ts`, the store and the lock that keep a confirmed
+delete on the device, brought 1,565 into an initial chunk of its own, 1,346
+bytes on disk, since lazy chunks import it too. `analytics-events.ts`
+took 2,286 (417 to 2,703) and `analytics-events.json`, 2,252 bytes, left the
+build: the taxonomy is typed in TypeScript, `undo_window` and
+`character_shortcuts` among its values, 34 more in all; the analytics chunk
+took 37 on disk. `transaction-query.utils.ts` took 560 (1,442 to 2,002), the
+matcher that counts a waiting row out, in the chunk that holds
+`transaction.service.ts`, which took 467 on disk.
+`import-review.utils.ts` took 344 (6,348 to 6,692), an edit that takes its
+doubt with it, and its own chunk 292; `relabel-open-calendar.directive.ts`
+176 (418 to 594), in the datepicker's chunk, a date field that drops a stale
+parse error; `firebase-error.utils.ts` 160 (165 to 325), `listenerStopped`,
+and its own chunk 143; `notification-route.utils.ts` 150 (458 to 608), the
+tap heard before the app is idle, and its own chunk 133;
+`recurring.service.ts` 63, `goal.service.ts` 65 and `category.service.ts`
+50, reads that end quietly, each in a chunk of its own, which took 118, 116
+and 102; `categorization.utils.ts` 10, in the chunk it shares with the
+catalogs' category names, an answer with no number sourced as the model's;
+and `gemini.service.ts` 1 (13,700 to 13,701), in the chunk that holds the
+receipt prompts, whose one edit past a comment took out an `else` that held
+only a comment. Those 30 inputs took 16,761 bytes, 14,509 with the JSON that
+left.
+
+The rest moved with no edit past a comment. The builder regrouped the
+initial chunks: the import service's chunk (36,079 bytes, nine modules)
+went into the one that holds the CDK's drag and drop (57,072 to
+93,064); Material's option and pseudo-checkbox chunks and the CDK's
+selection model (3,356) went into one (4,594 to 21,305), with the form
+field's internal chunk out of `main`, while Material's select kept a chunk
+of its own (38,416 to 26,800); Material's `core.mjs` left `main` for the
+datepicker's chunk, which also took the chunk of `color-contrast.utils.ts`
+and `category-glyph.pipe.ts` (2,496) and grew from 92,473 to 99,386; and
+the confirm dialog left Material's dialog chunk (32,848 to 30,109) for an
+initial chunk of its own, 2,976 bytes, with the dialog hold (ADR 0203). So
+the 64 initial files are 63. The 38 inputs under `src` that only the
+comment strip touched moved by 977 less between them,
+`ai-import.service.ts` −616 and `confirm-dialog.component.ts` +336 the
+most; 16 that nothing touched by 27 less, the catalogs' category names,
+which the categorizer imports, by 3 or 4 bytes each among them; and 73
+under `node_modules`, none edited, by 1,526 more (3,013 more and 1,487
+less): the CDK's `drag-drop.mjs` +896, Material's `datepicker.mjs` +699,
+Angular's `_debug_node-chunk.mjs` +442 and the pseudo-checkbox +421 the
+most, against the option chunk −411, `list.mjs` −278 and the CDK's selection
+model −249. Summed over the initial outputs the inputs come to 2,916,991
+bytes (2,901,327 at the base), 15,664 more, against 13,559 on disk before
+the slider's indicator; the 2,105 between the two measures is not
+attributed.
+
+The stylesheet's 710 bytes, read rule by rule against the clean build: the
+focus indicator's rules took 1,311 (ADR 0201), the tokens and the
+high-contrast width on thirteen Material controls where they stood on the
+buttons alone, `:focus-visible`'s outline taken off the same controls under
+`forced-colors: none`, the calendar cell's round indicator, the on switch's
+band, a chip label that no longer cuts off the indicator of a chip with a
+remove, and a list item's margin under `forced-colors: active`, a query new
+to the sheet, 30 of the bytes. The notice's took 207: the bottom nav takes
+a tap while a notice stands above it, 89 (`bf4ae10c`, ADR 0203), and the
+main container pads its foot by the notice's height while an Undo notice
+stands, so nothing focused stays under it, 118 (`3b569e0b`, ADR 0201). The
+`container` blocklist took out 520, twelve rules and the five queries that
+held only them (ADR 0205); eight utilities no template asks for any more,
+336: `.!rounded-xl`, `.!p-3`, `.!px-4`, `.!pb-0` and `.!pt-3`, which Budget
+Progress no longer wears (`b4006eec`), `.!text-sm` (`8f7f5708`), `.pb-4`
+(`80a80cb0`) and `.font-bold` (`6b3cc2d6`) (ADR 0202); and the comment strip
+46, its `@charset` 17, `.sticky` 24 and five where two `html` rules joined
+(ADR 0198). The alert slider's indicator took 94 after the version: its
+selector in the tokens' rule, 16, and under high contrast, 31, and its
+thumb in the on switch's band rule, 47 (`1bd8c7e4`, ADR 0201).
+
+The `anyComponentStyle` budget did not move, and no build of the wave raised
+its warning. The review card's sheet, compiled by Sass and compressed, went
+from 10,922 bytes at `6933ef86` to 11,788 with the phone card
+(`06b518b9` to `37a40f01`), 212 under the 12,000-byte warning: each phone
+rule compiles twice, once under the viewport query and once under the
+table's container query
+([ui-overflow.md](ui-overflow.md#where-each-rule-is-enforced)), so a later
+one costs its bytes twice. The import wizard's went from 11,101 to 11,133
+with its phone gutter (`3e872610`) and to 11,191 with the step header's
+focus rules (`1e641950`). Since then only the comment strip (`f730cf43`) has
+touched either sheet, and it changed neither: measured again at
+`26.11.187`, the review card's reads 11,788 and the wizard's 11,191, 809
+under the warning. The next largest, the AI settings page's, reads 9,533.
 
 The warning went up, to 2.428 MB, when the work of #542, #543, #544, #545,
 #546 and #555
@@ -737,7 +997,8 @@ hand, twice in the first and once in the second, and each gained something
 besides, the type counts the import's record carries in the first and the type
 the receipt mapper passes on in the second, which it had filed as an expense.
 The report took 592 bytes between three inputs: `analytics-events.json` 289
-(1,991 to 2,280), the `receipt_confirm` entry and its four parameters;
+(1,991 to 2,280; the taxonomy is a typed object in `analytics-events.ts` since
+#554), the `receipt_confirm` entry and its four parameters;
 `receipt-attempt.service.ts` 227, `buildReceiptConfirmPayload`, the payload the
 camera, the wizard and the form all build; and `analytics.service.ts` 76,
 `trackReceiptConfirm`. `receipt-consolidation.ts` took 155, the type grade a
@@ -1081,7 +1342,9 @@ reaches without a route change: the `categoryGlyph` pipe the eagerly loaded
 transaction form uses, `AuthService`'s field-level preference writes and
 the re-read every writer merges through, the routes reminders carry and
 the arming of the tap service (from an idle task on the web, at once in
-the iOS app; the service itself is a dynamic import), the weekly recap's fold that the reminder sweep's nudge gate runs
+the iOS app; the service itself is a dynamic import; since #554 a listener
+in the first load also hears a tap that comes before the idle task, and its
+message reader is initial, [ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md#a-tap-heard-before-the-app-is-idle-lands)), the weekly recap's fold that the reminder sweep's nudge gate runs
 (`ReminderService` is built at startup), the `?` shortcut and the palette's
 inline Shortcuts section, the header's palette button and its one-time
 hint, and the install prompt `PwaService` now holds.
@@ -1138,10 +1401,15 @@ CI. The real run needs a production build, so it is local only
   catches growth past a threshold, not a steady creep beneath it, and
   `build:analyze` runs only when someone runs it.
 - The warning stops nothing. A build over it completes, as the builds of
-  the work of #542 to #546 and #555 did until the warning moved
-  ([the budget](#the-budget)); only the 2.7 MB error fails one.
-- Only `.ring` is read back from the stylesheet. A word in an app template
-  or `.ts` that names any other Tailwind utility, a comment included, ships
-  it, and nothing fails; three of the four `content` exclusions
-  (`*.testing.ts`, `core/services/testing/**`, `test-main.ts`) remove nothing
-  today and no case pins them (ADR 0195).
+  the work of #542 to #546 and #555, and of #557, #554 and #558, did until
+  the warning moved ([the budget](#the-budget)); only the 2.7 MB error fails
+  one.
+- `stylesheet:check` holds Tailwind's layer, not the stylesheet the build
+  ships: `styles.scss`'s own rules and Material's are not read. The
+  incidental utilities its record holds (`.blur`, `.filter`, `.static` and
+  the rest) still ship bytes no template asks for, and its file lister is
+  the fast-glob tailwindcss installs, not a declared dependency, so a
+  Tailwind release without it breaks the gate's listing (ADR 0205). Three
+  of the four `content` exclusions (`*.testing.ts`,
+  `core/services/testing/**`, `test-main.ts`) still remove nothing today;
+  the gate's fixture cases now pin each.

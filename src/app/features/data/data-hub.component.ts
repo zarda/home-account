@@ -26,6 +26,9 @@ export interface CountState {
  *
  * The export, import, restore and danger-zone actions sit below the index
  * rather than behind another hop: they act on the same data the rows name.
+ *
+ * A row keeps room for its count from the first paint, since the count is
+ * the last thing to land, so the rows do not jostle as the counts arrive.
  */
 @Component({
   selector: 'app-data-hub',

@@ -13,3 +13,29 @@ export function errorCode(error: unknown): string | undefined {
  * withdrawn, so it can mean "no longer shared" rather than "broken".
  */
 export const isRefused = (error: unknown): boolean => errorCode(error) === 'permission-denied';
+
+/**
+ * The error path of a live read a page keeps open (#546, #557). Without one,
+ * RxJS rethrew the failure from a timer in the Angular zone, where
+ * AngularFire runs every listener callback, so it reached the global
+ * handler: a console error per read and the Error snackbar. Nothing is
+ * touched, so whatever the read last published stays shown. An abort is
+ * Firestore shutting down and a refusal is what an open listener hears when
+ * the account signs out under it; both pass without a word, and anything
+ * else is worth one warning, `[<owner>] The <read> read stopped; the page
+ * keeps what it last showed:`, with the error.
+ *
+ * A service whose stream many pages hold calls it in a catchError that
+ * answers EMPTY, so the read ends for every page as a completion and no
+ * page needs an error path of its own; a later call to that read opens a
+ * new listener. That catchError comes straight after the listener, before
+ * the service's own projection: a fault in the projection is a defect, and
+ * it still reaches the subscriber and the global handler. A page that holds
+ * a read alone passes it as the error callback.
+ */
+export function listenerStopped(owner: string, read: string): (error: unknown) => void {
+  return error => {
+    if (isRefused(error) || errorCode(error) === 'aborted') return;
+    console.warn(`[${owner}] The ${read} read stopped; the page keeps what it last showed:`, error);
+  };
+}

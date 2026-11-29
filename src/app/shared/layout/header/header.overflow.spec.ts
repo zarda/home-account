@@ -17,15 +17,6 @@ import {
 } from '../../../core/services/testing';
 import { User } from '../../../models';
 
-/**
- * `header.component.spec.ts` blanks the template (`overrideComponent` ->
- * `template: ''`), so it cannot host this proof: the real avatar `<img>`
- * has to be in the DOM for its error event to mean anything. Providers
- * mirror that spec's AuthService/BreakpointObserver/MatDialog shape, plus a
- * real TranslationService stub and `provideRouter([])` — the real template
- * puts a `routerLink` inside the user menu, which needs an `ActivatedRoute`
- * that spec's hand-rolled Router mock never had to supply.
- */
 describe('overflow guard: the header avatar', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let host: HTMLElement;
@@ -88,17 +79,6 @@ describe('overflow guard: the header avatar', () => {
   });
 });
 
-/**
- * The header at the narrowest desktop width, 1024 px, where the '?' hint
- * first shows, in each catalog's own words. The palette button joins the
- * toolbar's row, and the hint hangs off the button's start side inside the
- * toolbar's band, outside the row's flow: it may not push the row, run under
- * the wordmark or the button, or spill out of the band onto the page.
- *
- * Real catalog strings, not keys: a raw key is one unbreakable word, and the
- * ja and tc sentences are the long ones. Verdana is pinned on the host and on
- * Material's font tokens because Karma serves none of the app's fonts.
- */
 describe('overflow guard: the header with the ? hint at 1024 px', () => {
   const DESKTOP_WIDTH = 1024;
   const HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';

@@ -1,6 +1,10 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { AuthService } from './auth.service';
+import { PendingDeleteService } from './pending-delete.service';
 import { QuickAddService } from './quick-add.service';
+import { characterShortcutsEnabled } from '../../models';
 import {
   CommandPaletteComponent,
   CommandPaletteData,
@@ -10,6 +14,36 @@ import { isImeComposition, ownsTypedKey } from '../utils/keyboard.utils';
 /** The header's one-time hint, and the palette button beside it (shared/layout/header). */
 const SHORTCUTS_HINT_SELECTOR = '.shortcuts-hint';
 const PALETTE_BUTTON_SELECTOR = '.palette-button';
+
+/** Input types that take no typing, so the browser keeps nothing in them to undo. */
+const UNTYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+]);
+
+/** Native text entry other than an input. */
+const TEXT_ENTRY_SELECTOR = 'textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * An open overlay that covers the page: one with a backdrop (a menu, a
+ * select's panel, a date picker), from the moment it opens until its
+ * backdrop has gone, or a modal one (the phone's navigation drawer).
+ */
+const COVERING_OVERLAY_SELECTOR = '.cdk-overlay-backdrop, [aria-modal="true"]';
+
+/**
+ * Whether a keydown target is native text entry, where the browser's own
+ * undo takes back the typing: a text input, a textarea, a select, or a node
+ * in an editable region. A checkbox, a button, or the notice's own Undo
+ * keeps no typing, which ownsTypedKey (every input, every overlay pane)
+ * would not tell apart.
+ */
+function keepsTypingToUndo(target: EventTarget | null): boolean {
+  const element = target as Element | null;
+  if (!element?.closest) return false;
+  const input = element.closest('input');
+  if (input) return !UNTYPED_INPUT_TYPES.has(input.type);
+  return !!element.closest(TEXT_ENTRY_SELECTOR);
+}
 
 /**
  * Global keyboard shortcuts for the authed shell (#80). Only that shell
@@ -27,11 +61,20 @@ const PALETTE_BUTTON_SELECTOR = '.palette-button';
  *     means the user is typing 'n' or steering with it, not invoking it.
  *  Only once all three pass does the key do anything. '?' is a printable
  *  character too, so it takes the same three.
+ *
+ * Before any of them, the account's switch (`characterShortcuts`): with
+ * the single-key shortcuts turned off in Settings › Accessibility, 'n' and
+ * '?' do nothing and leave the key to the page, unclaimed (WCAG 2.1.4).
+ * The chords, Ctrl/Cmd+K and Ctrl/Cmd+Z, are not single keys and never
+ * read it.
  */
 @Injectable({ providedIn: 'root' })
 export class KeyboardShortcutService {
   private dialog = inject(MatDialog);
   private quickAdd = inject(QuickAddService);
+  private injector = inject(Injector);
+  private document = inject(DOCUMENT);
+  private auth = inject(AuthService);
 
   /** The palette this service opened, while it is open. */
   private paletteRef: MatDialogRef<CommandPaletteComponent> | null = null;
@@ -45,7 +88,45 @@ export class KeyboardShortcutService {
    */
   readonly paletteOpened = this.opened.asReadonly();
 
+  /**
+   * The account's answer for the single-key shortcuts, with the account it
+   * is for. Equal while both stay as they were, so another preference of the
+   * same account landing replaces nothing the switch chose on this device,
+   * and a different account replaces it even where both hold the same answer.
+   */
+  private readonly accountAllows = computed(
+    () => {
+      const user = this.auth.currentUser();
+      return { userId: user?.id ?? null, enabled: characterShortcutsEnabled(user?.preferences) };
+    },
+    { equal: (a, b) => a.userId === b.userId && a.enabled === b.enabled }
+  );
+
+  private readonly chosen = linkedSignal({ source: this.accountAllows, computation: allows => allows.enabled });
+
+  /**
+   * Whether the single-key shortcuts, 'n' and '?', act on this device: what
+   * the account holds (characterShortcutsEnabled, on until it turns them
+   * off), or what the Accessibility switch chose since
+   * (`setCharacterShortcuts`) until the account's answer moves or another
+   * account comes in. Read as each key is pressed, by the header, whose '?'
+   * hint stands down while they are off, and by the palette, whose Shortcuts
+   * section lists them only while they are on.
+   */
+  readonly characterShortcuts = this.chosen.asReadonly();
+
+  /**
+   * The Accessibility switch, applied on this device at once, before the
+   * account has saved it, as AccessibilityService.setHighContrast applies
+   * High contrast: the switch, the keys, the palette and the header then
+   * agree while the save is on its way, offline for as long as that lasts.
+   */
+  setCharacterShortcuts(enabled: boolean): void {
+    this.chosen.set(enabled);
+  }
+
   handleAddHotkey(event: KeyboardEvent): void {
+    if (!this.characterShortcuts()) return;
     if (isImeComposition(event)) return;
     if (this.dialog.openDialogs.length > 0) return;
     if (ownsTypedKey(event.target)) return;
@@ -105,11 +186,13 @@ export class KeyboardShortcutService {
    * guards, in its order, and for its reasons: a question mark typed into a
    * field or steering a typeahead is text, and over an open dialog (this
    * palette included) the key belongs to that dialog, so there is never a
-   * second palette. Unlike Ctrl/Cmd+K, the key is claimed only on the path
-   * that acts on it, as 'n' is: a '?' this service stands down for reaches
-   * whatever it was typed into, untouched.
+   * second palette. Before them, the account's switch, as 'n' reads it.
+   * Unlike Ctrl/Cmd+K, the key is claimed only on the path that acts on it,
+   * as 'n' is: a '?' this service stands down for reaches whatever it was
+   * typed into, untouched.
    */
   handleHelpHotkey(event: KeyboardEvent): void {
+    if (!this.characterShortcuts()) return;
     if (isImeComposition(event)) return;
     if (this.dialog.openDialogs.length > 0) return;
     if (ownsTypedKey(event.target)) return;
@@ -118,10 +201,42 @@ export class KeyboardShortcutService {
     this.openPaletteDialog({ section: 'shortcuts' });
   }
 
+  /**
+   * Ctrl/Cmd+Z takes back the delete still waiting for its Undo
+   * (PendingDeleteService.undoWaiting), from wherever focus is: the list, the
+   * row that took the deleted row's place, the notice itself. It stands
+   * down, and leaves the key to whatever has it, for:
+   *
+   *  - an IME composition committing the key;
+   *  - Shift, which makes the chord redo;
+   *  - a repeat, from a key held down;
+   *  - an open dialog, whose key it is, or an open overlay that covers the
+   *    page (COVERING_OVERLAY_SELECTOR);
+   *  - native text entry (keepsTypingToUndo), where the browser's own undo
+   *    takes back the typing.
+   *
+   * Like 'n' and unlike Ctrl/Cmd+K, the chord is claimed only when a delete
+   * came back: with none waiting, the browser's own Ctrl/Cmd+Z is untouched.
+   * The delete service is looked up only as the key is pressed, so building
+   * the shortcuts builds no delete service.
+   */
+  handleUndoHotkey(event: KeyboardEvent): void {
+    if (isImeComposition(event)) return;
+    if (event.shiftKey || event.repeat) return;
+    if (this.dialog.openDialogs.length > 0) return;
+    if (this.document.querySelector(COVERING_OVERLAY_SELECTOR)) return;
+    if (keepsTypingToUndo(event.target)) return;
+    if (!this.injector.get(PendingDeleteService).undoWaiting()) return;
+
+    event.preventDefault();
+  }
+
+  /**
+   * Opens the palette and holds its ref until that same palette closes: the
+   * ref is cleared only when it is still the closing one, so a close that
+   * lands after a newer palette opened does not forget the newer one.
+   */
   private openPaletteDialog(data?: CommandPaletteData): void {
-    // Same width as the app's other typed-into dialog (Smart Search). `data`
-    // and `restoreFocus` are set only when there is some, so the plain
-    // palette's config is exactly what it always was.
     const restoreFocus = this.restoreFocusPastTheHint();
     const ref = this.dialog.open(CommandPaletteComponent, {
       width: '520px',
@@ -132,8 +247,6 @@ export class KeyboardShortcutService {
     this.paletteRef = ref;
     this.opened.set(true);
     ref.afterClosed().subscribe(() => {
-      // Guarded rather than cleared outright: a close that lands after a
-      // newer palette opened must not forget the newer one.
       if (this.paletteRef === ref) {
         this.paletteRef = null;
       }

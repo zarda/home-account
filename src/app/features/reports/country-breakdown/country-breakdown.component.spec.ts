@@ -14,10 +14,6 @@ import {
 } from '../../../core/services/testing';
 
 function txn(overrides: Partial<Transaction> = {}): Transaction {
-  // The snapshot tracks an overridden `amount` by default — a fixture that
-  // set only `amount` used to leave a stale `amountInBaseCurrency: 100`
-  // behind it, invisible while every mock read `amount` directly through
-  // `convert`, and wrong the moment a mock reads the snapshot field instead.
   const amount = overrides.amount ?? 100;
   return {
     id: 't1',
@@ -75,9 +71,6 @@ describe('CountryBreakdownComponent', () => {
   });
 
   it('shares each row against the placed spend, not the whole period', () => {
-    // The unplaced rows are reported as coverage instead. Dividing by the
-    // period total would make every share shrink as unplaced history grows,
-    // which says nothing about the trip.
     component.transactions = [inCountry(30, 'KR'), inCountry(10, 'JP'), inCountry(60)];
 
     const shares = component.rows().map(r => Math.round(r.share));
@@ -126,16 +119,11 @@ describe('CountryBreakdownComponent', () => {
     expect(component.expenses()).toBe(0);
   });
 
-  // #429 P1: this card used to convert every past transaction at whatever
-  // rate was loaded, so a country's total here could disagree with the same
-  // period's report totals.
   it('reads the base-currency snapshot rather than a live conversion', () => {
     component.transactions = [
       txn({ amount: 100, amountInBaseCurrency: 999, currency: 'EUR', location: { country: 'JP' } }),
     ];
 
-    // The mock's `convert` is a 1:1 passthrough, so a total of 999 can only
-    // have come from amountInBase reading the stamped snapshot.
     expect(component.rows()[0].total).toBe(999);
   });
 });
@@ -188,7 +176,6 @@ describe('CountryBreakdownComponent, through its own template', () => {
   });
 
   it('names the country in the active locale', () => {
-    // The reason the code is stored and the name resolved at render.
     locale.set('ja');
     component.transactions = [inCountry(30, 'KR')];
     fixture.detectChanges();
@@ -197,8 +184,6 @@ describe('CountryBreakdownComponent, through its own template', () => {
   });
 
   it('shows the empty state naming why nothing is recorded yet', () => {
-    // Not a bare "no data": the card is empty on every existing account, and
-    // saying so is the honest consequence of there being no backfill.
     component.transactions = [inCountry(10), inCountry(5)];
     fixture.detectChanges();
 
@@ -207,8 +192,6 @@ describe('CountryBreakdownComponent, through its own template', () => {
     expect(fixture.nativeElement.querySelector('.row-label')).toBeNull();
   });
 
-  // The card is one of the Reports page's own sections, so its title is an h2
-  // under the page's h1 and the empty state inside it an h3 under the title.
   it("titles the card one level under the page's own heading, and its empty state one under the title", () => {
     component.transactions = [inCountry(10), inCountry(5)];
     fixture.detectChanges();

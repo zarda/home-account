@@ -31,7 +31,8 @@ export interface ParsedModelArray {
  * gemini.service.ts, which counts brackets to find where a payload ends. The
  * question here is the other one — where it last was *valid* — so the walk
  * remembers every point at which a top-level element closed rather than
- * stopping at the first balanced bracket.
+ * stopping at the first balanced bracket. A comma at the top level counts as
+ * a close too: it is the only mark a scalar element leaves that it ended.
  */
 function lastCompleteElementEnd(payload: string): number {
   let depth = 0;
@@ -60,11 +61,8 @@ function lastCompleteElementEnd(payload: string): number {
       depth++;
     } else if (ch === '}' || ch === ']') {
       depth--;
-      // Back to the outer array means the element that just closed is whole.
       if (depth === 1) cut = i + 1;
     } else if (ch === ',' && depth === 1) {
-      // A separator proves the element before it ended, which is the only
-      // evidence a scalar element ever leaves.
       cut = i;
     }
   }
@@ -78,7 +76,9 @@ function lastCompleteElementEnd(payload: string): number {
  * Throws `AI_ANSWER_INCOMPLETE` when nothing usable can be read — the answer
  * broke before its first complete row, or was never a list at all. Both reach
  * the user as one classified, translated failure rather than as whatever the
- * JSON parser happened to say.
+ * JSON parser happened to say. A payload that does not parse falls through to
+ * the salvage, the case it exists for; a salvage that does not parse either
+ * keeps nothing, and the throw is the answer.
  */
 export function parseModelJsonArray(payload: string): ParsedModelArray {
   try {
@@ -87,7 +87,6 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
       return { rows: parsed, salvaged: false };
     }
   } catch {
-    // Fall through to salvage: a SyntaxError here is the case this exists for.
   }
 
   const cut = lastCompleteElementEnd(payload);
@@ -98,7 +97,6 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
         return { rows: salvagedRows, salvaged: true };
       }
     } catch {
-      // Nothing to keep; the throw below is the answer.
     }
   }
 

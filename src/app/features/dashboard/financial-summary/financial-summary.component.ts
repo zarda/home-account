@@ -13,7 +13,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
   styleUrl: './financial-summary.component.scss',
 })
 export class FinancialSummaryComponent {
-  // Modern Angular 21: signal-based inputs
+  /** Modern Angular 21: signal-based inputs */
   income = input<number>(0);
   expenses = input<number>(0);
   balance = input<number>(0);

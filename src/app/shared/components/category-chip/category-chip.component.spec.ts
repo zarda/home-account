@@ -63,13 +63,11 @@ describe('CategoryChipComponent', () => {
   describe('getBackgroundColor', () => {
     it('paints the tint opaque, over the card surface, in light mode', () => {
       mockThemeService.effectiveTheme.and.returnValue('light');
-      // #FF9800 at alpha 0x20 on #ffffff.
       expect(component.getBackgroundColor('#FF9800')).toBe('#fff2df');
     });
 
     it('paints a stronger tint over the dark card surface in dark mode', () => {
       mockThemeService.effectiveTheme.and.returnValue('dark');
-      // #FF9800 at alpha 0x40 on #1e1e1e.
       expect(component.getBackgroundColor('#FF9800')).toBe('#563d16');
     });
 
@@ -133,12 +131,6 @@ describe('CategoryChipComponent', () => {
     });
   });
 
-  /**
-   * What is measured is what the browser painted: the glyph's (and the pill
-   * label's) painted colour against the painted background of the box it
-   * sits in, with the ratio worked out by the harness's own WCAG formula
-   * rather than by the utility under test.
-   */
   describe('contrast on the painted tint', () => {
     const CATALOGUE = [...DEFAULT_EXPENSE_GROUPS, ...DEFAULT_INCOME_GROUPS].map(group => group.color);
     const HOSTILE = ['#FFFF00', '#FFFFFF', '#000000', '#777777'];
@@ -203,10 +195,6 @@ describe('CategoryChipComponent', () => {
     });
   });
 
-  /**
-   * The tint is composited over one surface in TypeScript, so the value it
-   * assumes has to be the one the stylesheet paints the card with.
-   */
   describe('CHIP_SURFACE', () => {
     it('matches the stylesheet\'s --surface-card in both themes', () => {
       const probe = document.createElement('div');
@@ -224,8 +212,6 @@ describe('CategoryChipComponent', () => {
   });
 
   describe('pill appearance', () => {
-    // A glyph fills its box only when its line box is its font size, so the
-    // pill that centres the box centres the glyph beside its label.
     it("sizes the pill's icon at --text-base, its box and line box the same", () => {
       component.category = category;
       fixture.detectChanges();
@@ -245,7 +231,6 @@ describe('CategoryChipComponent', () => {
       const tile: HTMLElement = fixture.nativeElement.querySelector('.tile');
       expect(tile).not.toBeNull();
       expect(tile.querySelector('mat-icon')?.textContent).toContain('restaurant');
-      // Tiles never render a text label.
       expect(tile.textContent).not.toContain('Food');
     });
 

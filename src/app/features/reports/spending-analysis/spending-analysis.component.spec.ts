@@ -16,6 +16,8 @@ import {
   expectPainted,
   headingOutline,
   provideNoMotion,
+  settleAnimations,
+  tokenValue,
   withScheme,
   withTheme,
 } from '../../../core/services/testing';
@@ -115,7 +117,7 @@ describe('SpendingAnalysisComponent', () => {
       ];
       return currencies.find(c => c.code === code);
     },
-    convert: (amount: number) => amount, // 1:1 conversion for tests
+    convert: (amount: number) => amount,
     amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) =>
       t.amountInBaseCurrency ?? t.amount,
     formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`
@@ -133,8 +135,6 @@ describe('SpendingAnalysisComponent', () => {
   };
 
   beforeEach(async () => {
-    // Echoes its arguments, so an assertion reads which figure and which
-    // digit pattern reached the formatter rather than what Intl makes of them.
     localeFormat = jasmine.createSpyObj('LocaleFormatService', ['formatNumber']);
     localeFormat.formatNumber.and.callFake((value, digits) => `N(${value}|${digits ?? ''})`);
 
@@ -214,7 +214,7 @@ describe('SpendingAnalysisComponent', () => {
     });
 
     it('should compute savingsRate correctly', () => {
-      expect(component.savingsRate()).toBe(98); // 4900/5000 * 100
+      expect(component.savingsRate()).toBe(98);
     });
   });
 
@@ -234,7 +234,7 @@ describe('SpendingAnalysisComponent', () => {
 
     it('should calculate percentage correctly', () => {
       const top = component.topCategories();
-      expect(top[0].percentage).toBe(100); // Only one expense category
+      expect(top[0].percentage).toBe(100);
     });
 
     it('should include category name and color', () => {
@@ -243,9 +243,6 @@ describe('SpendingAnalysisComponent', () => {
       expect(top[0].color).toBe('#FF5722');
     });
 
-    // #438 P4: the list keeps five, so a tie at rank five decides which
-    // category is shown at all. The shared fold ranks it by id, not by
-    // whichever row arrived first.
     it('breaks a tie at rank five by category id', () => {
       const expenseIn = (categoryId: string, amount: number): Transaction => ({
         ...makeTransaction('expense', amount, new Date(2024, 5, 10)),
@@ -305,9 +302,9 @@ describe('SpendingAnalysisComponent', () => {
           drawn.add(income.borderColor);
         });
       }
-      // One edge for both schemes would mean the palette never moved, and the
-      // loop above proved nothing about following a flip.
-      expect(drawn.size).withContext('income edges drawn across the schemes').toBe(AUDIT_SCHEMES.length);
+      expect(drawn.size)
+        .withContext('income edges drawn across the schemes; one edge for all of them would mean the palette never moved')
+        .toBe(AUDIT_SCHEMES.length);
     });
   });
 
@@ -483,8 +480,6 @@ describe('SpendingAnalysisComponent', () => {
       component.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
       fixture.detectChanges();
 
-      // Chart.js defaults a declared scale to display: true, so a dataset-less
-      // y1 still lays out and draws its own 0%–1% ticks down the right edge.
       expect(component.granularity()).toBe('day');
       expect(scalesOf()['y1']).toBeUndefined();
     });
@@ -612,16 +607,6 @@ describe('SpendingAnalysisComponent', () => {
     });
   });
 
-  /**
-   * Every suite above replaces the template, so this component — the only
-   * one that fills its areas and declares a second axis — has never had its
-   * chart drawn by a test. With the registerables listed by hand rather than
-   * taken wholesale from Chart.js, a missing piece would surface here and
-   * nowhere else: an unregistered controller or scale throws on render, and
-   * a missing Filler silently stops the shading.
-   *
-   * Only the canvas is rendered. The surrounding card is other suites' work.
-   */
   describe('rendering a real chart', () => {
     let renderFixture: ComponentFixture<SpendingAnalysisComponent>;
 
@@ -647,8 +632,6 @@ describe('SpendingAnalysisComponent', () => {
 
       renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
       const instance = renderFixture.componentInstance;
-      // A span over three months puts the chart on monthly granularity, and
-      // income in each month is what turns the savings-rate series on.
       instance.transactions = [
         makeTransaction('income', 4000, new Date(2024, 0, 5)),
         makeTransaction('expense', 1000, new Date(2024, 0, 10)),
@@ -677,9 +660,6 @@ describe('SpendingAnalysisComponent', () => {
 
       expect(chart.data.datasets[0].fill).toBeTrue();
       expect(chart.data.datasets[1].fill).toBeTrue();
-      // Reading the dataset back only proves the component asked for a fill.
-      // The plugin attaches this to the drawn meta, so it is what proves the
-      // ask was honoured rather than dropped by an unregistered Filler.
       for (const index of [0, 1]) {
         const meta = chart.getDatasetMeta(index) as unknown as { $filler?: unknown };
         expect(meta.$filler).withContext(`dataset ${index}`).toBeDefined();
@@ -687,10 +667,6 @@ describe('SpendingAnalysisComponent', () => {
     });
   });
 
-  // #497: a category the catalog lacks reads in the reader's language. The
-  // stub marks what it translates, so a name translated twice, once in the
-  // ranking and again by a pipe in the template, shows as ‹‹…›› where an
-  // echo of the key could not tell the two apart.
   describe('a category the catalog lacks (real template)', () => {
     it('names its row in the reader\'s language, translated once like a named one', async () => {
       TestBed.resetTestingModule();
@@ -717,13 +693,14 @@ describe('SpendingAnalysisComponent', () => {
       const names = Array.from(
         (renderFixture.nativeElement as HTMLElement).querySelectorAll('.category-details .category-name')
       ).map(el => (el.textContent ?? '').trim());
-      expect(names).toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+      expect(names)
+        .withContext('names from a stub that marks what it translates, so a name translated twice would read ‹‹…››')
+        .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
   });
 
-  // The tab sits directly under the Reports page's h1, with no heading between.
   describe('its headings (real template)', () => {
-    it("heads the empty state one level under the page's own heading", async () => {
+    async function renderTab(transactions: Transaction[]): Promise<HTMLElement> {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [SpendingAnalysisComponent],
@@ -737,13 +714,21 @@ describe('SpendingAnalysisComponent', () => {
 
       const renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
       const instance = renderFixture.componentInstance;
-      instance.transactions = [];
+      instance.transactions = transactions;
       instance.categories = mockCategories;
       instance.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
       renderFixture.detectChanges();
+      return renderFixture.nativeElement as HTMLElement;
+    }
 
-      const outline = headingOutline(renderFixture.nativeElement);
+    it("heads the empty state one level under the page's own heading", async () => {
+      const outline = headingOutline(await renderTab([]));
       expect(outline).toEqual(['h2 reports.noDataAvailable']);
+    });
+
+    it("titles both cards as h2, one level under the page's own heading", async () => {
+      const outline = headingOutline(await renderTab(mockTransactions));
+      expect(outline).toEqual(['h2 reports.incomeVsExpensesTrend', 'h2 reports.topSpendingCategories']);
     });
   });
 
@@ -767,7 +752,6 @@ describe('SpendingAnalysisComponent', () => {
 
       renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
       const instance = renderFixture.componentInstance;
-      // A flat savings rate over three months, so the badge reads steady.
       instance.transactions = [
         makeTransaction('income', 1000, new Date(2024, 0, 5)),
         makeTransaction('expense', 850, new Date(2024, 0, 20)),
@@ -796,6 +780,27 @@ describe('SpendingAnalysisComponent', () => {
           expectPainted(part('.category-details .category-name'), '--text-primary', `${theme} name`);
           expectPainted(part('.category-details .category-amount'), '--text-muted', `${theme} amount`);
           expectPainted(part('.percentage-text'), '--text-muted', `${theme} share`);
+        });
+      }
+    });
+
+    it("keeps both cards' titles in the tab's own size and weight on the h2 that carries them, in both themes", () => {
+      const titles = Array.from((renderFixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
+      expect(titles.length).withContext('the chart and the categories titles').toBe(2);
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          settleAnimations(document);
+          for (const title of titles) {
+            const style = getComputedStyle(title);
+            const at = `${theme} ${title.textContent?.trim()}`;
+            expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--text-lg', 'font-size'));
+            expect(style.fontWeight).withContext(`${at}: weight`).toBe('600');
+            expect(style.lineHeight)
+              .withContext(`${at}: line height, Material's own for a card title`)
+              .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+            expect(style.margin).withContext(`${at}: margin`).toBe('0px');
+            expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
+          }
         });
       }
     });

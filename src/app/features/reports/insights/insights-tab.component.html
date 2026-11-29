@@ -12,9 +12,6 @@
       (action)="refresh()"
     />
   } @else if (isOfflineWithoutData()) {
-    <!-- Distinguished from "no data" on purpose: a cold cache offline returns an
-         empty snapshot, and telling the user they have no transactions would be
-         a lie. -->
     <app-empty-state
       [headingLevel]="2"
       icon="cloud_off"
@@ -22,9 +19,6 @@
       [description]="'insights.offlineBody' | translate"
     />
   } @else {
-    <!-- The window is usually wider than the selected period, so stating it is
-         what stops a six-month trend beside a "this month" selection from
-         reading as a bug. -->
     @if (windowLabel()) {
       <div class="window-banner">
         <mat-icon>date_range</mat-icon>
@@ -45,9 +39,6 @@
       </div>
     }
 
-    <!-- Only on the live view: describing a frozen month would need the prose to
-         be stored, and model output is not deterministic enough to belong in a
-         record that must regenerate identically. -->
     @if (!isViewingArchive() && facts(); as liveFacts) {
       <app-insight-narrative
         [facts]="liveFacts"
@@ -58,8 +49,6 @@
     @if (hasCards()) {
       <div class="insight-grid">
         @for (card of cards(); track card.id) {
-          <!-- An archived month keeps no transaction ids, so inline drill-downs
-               are suppressed rather than opening an empty list. -->
           <app-insight-card
             [card]="card"
             [currency]="displayCurrency()"
@@ -77,8 +66,6 @@
         [description]="'insights.archiveEmptyBody' | translate"
       />
     } @else if (missingRequirements().length > 0) {
-      <!-- Every detector has a data gate, so a young account produces nothing.
-           Name the gaps rather than looking broken. -->
       <div class="getting-started">
         <app-empty-state
           [headingLevel]="2"
@@ -119,9 +106,6 @@
       />
     }
 
-    <!-- Secondary to the live answer, so collapsed by default. Not a fifth tab
-         (the header is already tight at four) and not a route (the mobile bottom
-         nav is full at five slots). -->
     @if (storedSnapshots().length > 0) {
       <mat-accordion class="history-accordion">
         <mat-expansion-panel>

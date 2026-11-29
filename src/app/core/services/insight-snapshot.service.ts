@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { EMPTY, Observable, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
 import { FirestoreService } from './firestore.service';
@@ -17,6 +17,7 @@ import {
 } from '../../models';
 import { toStorableCards, buildInsightCards } from '../utils/insight-card.utils';
 import { computeInsightFacts, transactionFingerprint } from '../utils/insight-facts.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import {
   CurrentSnapshotInputs,
   compareSnapshotFingerprint,
@@ -37,20 +38,6 @@ import {
 } from '../utils/transaction-aggregation.utils';
 import { INSIGHT_WINDOW_MONTHS } from './insights.service';
 
-/**
- * Monthly spending-insight snapshots at users/{uid}/insightSnapshots/{yyyy-MM}.
- *
- * Root-provided despite the page-scoped precedent of InsightsService: generation
- * is triggered from the dashboard, the export path reads it from settings, and
- * account deletion will call it. Its only listener covers a handful of tiny
- * documents — a hundred-odd for a decade of use — and is the timeline source
- * anyway.
- *
- * The numbers come from the same pure functions the live tab uses, which is what
- * makes a regeneration over unchanged data produce an identical document rather
- * than a similar one.
- */
-
 /** How far back a fresh install will backfill. */
 export const SNAPSHOT_BACKFILL_MONTHS = 12;
 
@@ -63,6 +50,14 @@ export const SNAPSHOT_BACKFILL_MONTHS = 12;
  */
 export type SnapshotRestoreOutcome = 'written' | 'alreadyCurrent';
 
+/**
+ * Monthly spending-insight snapshots at users/{uid}/insightSnapshots/{yyyy-MM},
+ * built by the same pure functions the live tab uses, so a regeneration over
+ * unchanged data writes an identical document. Root-provided, unlike the
+ * page-scoped InsightsService: the dashboard, the Insights tab, the data page,
+ * backup restore and account deletion all reach it, and its one listener holds
+ * a few small documents.
+ */
 @Injectable({ providedIn: 'root' })
 export class InsightSnapshotService {
   private firestoreService = inject(FirestoreService);
@@ -80,8 +75,6 @@ export class InsightSnapshotService {
   private generateInFlight: Promise<InsightSnapshot[]> | null = null;
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.snapshotState.set([]);
@@ -121,6 +114,10 @@ export class InsightSnapshotService {
    *
    * A null user clears the signal, so a previous account's history can never
    * flash on a shared device.
+   *
+   * A listener that stops ends the stream as a completion (listenerStopped),
+   * with the list as it last stood and isLoading lowered; the next call opens
+   * a new listener.
    */
   watch(): Observable<InsightSnapshot[]> {
     const userId = this.authService.userId();
@@ -136,8 +133,11 @@ export class InsightSnapshotService {
         orderBy: [{ field: 'monthKey', direction: 'desc' }],
       })
       .pipe(
-        // A document written by a newer build is dropped rather than
-        // half-rendered; readSnapshot owns that decision.
+        catchError(error => {
+          listenerStopped('InsightSnapshot', 'snapshots')(error);
+          this.loading.set(false);
+          return EMPTY;
+        }),
         map(rows => sortSnapshotsDescending(
           rows.map(row => readSnapshot(row)).filter(
             (row): row is InsightSnapshot => row !== null))),
@@ -173,14 +173,14 @@ export class InsightSnapshotService {
    * month another device already wrote. A lag reads as "missing," and
    * reissuing that month at revision 1 is refused outright — a stored month
    * only ever advances its revision, never restarts it.
+   *
+   * A failed run is logged and answers an empty list: history accumulating is
+   * never a precondition for using the app.
    */
   generateClosedMonths(now: Date = new Date()): Promise<InsightSnapshot[]> {
     if (this.generateInFlight) {
       return this.generateInFlight;
     }
-    // A session still loading or running on the in-memory fallback profile
-    // cannot read its own snapshots yet; the retry effect swaps the real
-    // profile in and the next open generates.
     const userId = this.authService.userId();
     if (!userId || this.authService.isLoading() ||
         this.authService.profileDegraded() || !this.pwa.isOnline()) {
@@ -193,13 +193,9 @@ export class InsightSnapshotService {
         const stored = await this.firestoreService.getCollectionFromServer<InsightSnapshot>(
           this.path(userId), { orderBy: [{ field: 'monthKey', direction: 'desc' }] });
         const existingMonths = new Set(stored.map(row => row.monthKey));
-        // Read once for the whole run rather than per month: a backfill writes
-        // up to SNAPSHOT_BACKFILL_MONTHS documents and each already issues two
-        // range queries of its own.
         const rules = await this.recurringService.listAll();
         return await this.writeMissingMonths(now, rules, existingMonths);
       } catch (error) {
-        // History accumulating is never a precondition for using the app.
         console.error('[InsightSnapshot] Generation failed:', error);
         return [];
       } finally {
@@ -261,19 +257,13 @@ export class InsightSnapshotService {
     }
 
     const { start: monthStart, end: monthEnd } = monthWindow(parsed);
-    // Enumerated, not taken from the live listener's first emission: this
-    // read feeds a stored figure, and a cache-served emission is whatever
-    // window this device happened to browse. See docs/one-shot-reads.md.
     const monthTransactions = await this.transactionService.getTransactionsInRangeFromServer(
       monthStart, monthEnd);
 
-    // An empty month is not worth a document; it would only clutter the
-    // timeline with months the user was not using the app.
     if (monthTransactions.length === 0) {
       return null;
     }
 
-    // A point-in-time record looks back from its own month, not from today.
     const windowStart = startOfMonth(addMonths(monthEnd, -INSIGHT_WINDOW_MONTHS));
     const windowTransactions = await this.transactionService.getTransactionsInRangeFromServer(
       windowStart, monthEnd);
@@ -290,10 +280,6 @@ export class InsightSnapshotService {
       months: monthKeysBetween(windowStart, monthEnd),
       baseCurrency,
       timeZone,
-      // The rules in force when the month was frozen, so the stored figures
-      // match what the live tab showed at close. A rule saved later moves
-      // coverage without moving the fingerprint, which is why regenerating an
-      // old month can legitimately produce different numbers (ADR 0042).
       recurringRules: rules,
     });
 
@@ -314,12 +300,7 @@ export class InsightSnapshotService {
       totals: sumByType(monthTransactions, toBase),
       byCategory: groupExpensesByCategoryWithCounts(expenses, toBase),
       facts,
-      // Frozen as computed, so a past month renders without re-running a
-      // detector. Inline drill-down ids are dropped: snapshots hold aggregates
-      // and detector output, never references to individual transactions.
       cards: toStorableCards(buildInsightCards(facts, drillDownIds, dripTruncated)),
-      // setDocument stamps updatedAt only, so createdAt is written explicitly —
-      // and preserved across a regeneration.
       createdAt: createdAt ?? stamp,
       generatedAt: stamp,
       revision,
@@ -360,7 +341,6 @@ export class InsightSnapshotService {
         baseCurrency: this.baseCurrency(),
       };
     } catch {
-      // Unreadable data claims nothing rather than guessing at a change.
       return null;
     }
   }
@@ -381,6 +361,10 @@ export class InsightSnapshotService {
    * also the right answer on its own terms: a month the user has since
    * regenerated holds newer detector output than the backup does.
    *
+   * That read is a one-shot one, not the live signal: mid-restore the
+   * collection listener may never have opened, and its empty list would read
+   * as no stored month for every month.
+   *
    * The write stays non-merge deliberately. `snapshotValid` revalidates the
    * whole document, so a partial write cannot pass the rules at all.
    */
@@ -392,12 +376,7 @@ export class InsightSnapshotService {
 
     const { id, ...rest } = snapshot;
     const path = `${this.path(userId)}/${id}`;
-    // A one-shot read, not the live signal: mid-restore the collection
-    // listener may never have been mounted, and an empty signal would read as
-    // "no stored month" for every month.
     const stored = await this.firestoreService.getDocument<InsightSnapshot>(path);
-    // A backup predating the field, or carrying a junk one, reads as the first
-    // revision rather than as a write the rules would refuse outright.
     const wanted = Number.isInteger(rest.revision) && rest.revision > 0 ? rest.revision : 1;
 
     if (stored && (stored.revision ?? 0) >= wanted) {
@@ -408,8 +387,6 @@ export class InsightSnapshotService {
       ...rest,
       userId,
       revision: wanted,
-      // Unchanged from whichever document was already there, the same rule
-      // regenerate follows: a rewrite records a new revision, not a new birth.
       createdAt: stored?.createdAt ?? rest.createdAt,
     });
     return 'written';

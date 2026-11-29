@@ -185,10 +185,6 @@ export class TranslationService {
       this.translationsVersion.update(v => v + 1);
       this.currentLocale.set(locale);
       document.documentElement.lang = locale === 'tc' ? 'zh-Hant' : locale;
-      // Beside the lang write on purpose: a catalog that failed to load never
-      // gets here, so the document can never declare one locale's language
-      // with another's direction. The service — not the attribute — is what
-      // already-constructed Material and CDK components follow.
       this.directionality.setDirection(this.currentLanguage().dir);
     } catch (error) {
       console.error(`Failed to load translations for ${locale}:`, error);

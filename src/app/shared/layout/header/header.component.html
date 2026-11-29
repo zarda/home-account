@@ -4,6 +4,7 @@
     (click)="toggleSidebar.emit()"
     [matTooltip]="'common.toggleSidebar' | translate"
     [attr.aria-label]="'common.toggleSidebar' | translate"
+    [attr.aria-expanded]="isSidebarOpen"
     class="menu-button"
   >
     <mat-icon>{{ isSidebarOpen ? 'menu_open' : 'menu' }}</mat-icon>
@@ -13,9 +14,6 @@
 
   <span class="spacer"></span>
 
-  <!-- Command palette: the only way in on a touch screen. The one-time '?'
-       hint comes first, so focus meets it in the order it is drawn, and its
-       dismiss hands focus on to the button rather than dropping it. -->
   <span class="palette-anchor">
     @if (showShortcutsHint()) {
       <div class="shortcuts-hint">
@@ -45,7 +43,6 @@
     </button>
   </span>
 
-  <!-- Smart search -->
   <button
     mat-icon-button
     (click)="openSearchDialog()"
@@ -55,7 +52,6 @@
     <mat-icon>travel_explore</mat-icon>
   </button>
 
-  <!-- User Menu -->
   @if (currentUser(); as user) {
     <button
       mat-icon-button

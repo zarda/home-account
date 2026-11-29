@@ -1,9 +1,11 @@
 import { ComponentType, OverlayContainer } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import type { AxeResults } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
-import { runAxe, summarizeViolations } from '../../../core/services/testing';
+import { runAxe, summarizeViolations, withScheme } from '../../../core/services/testing';
+import { ThemeService } from '../../../core/services/theme.service';
 import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 
 /**
@@ -36,7 +38,9 @@ export interface OpenPlanDialog<T> {
  * Opens `component` as the plans section opens it, bounded by `bounds`, at
  * font `scale`, in the runner's face. The face and the scale are set before
  * the dialog opens, so Material sizes each outline's notch for the text the
- * spec measures, as it does for an account's own scale.
+ * spec measures, as it does for an account's own scale. The container is
+ * found by the ref's own id, so a spec that opens one dialog after another
+ * reads the one it opened, never one still on its way out.
  */
 export async function openPlanDialog<T>(
   component: ComponentType<T>,
@@ -63,11 +67,8 @@ export async function openPlanDialog<T>(
     TestBed.tick();
     await firstValueFrom(ref.afterOpened());
     TestBed.tick();
-    // Material re-measures a label that resized on the next task.
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
-    // By the ref's own id: a spec that opens one dialog after another reads
-    // the one it opened, never one still on its way out.
     const container = document.getElementById(ref.id);
     if (!container?.classList.contains('mat-mdc-dialog-container')) throw new Error('The dialog did not open');
     return { ref, container, close };
@@ -164,14 +165,14 @@ export interface AmountRowReading {
 /**
  * Reads the amount's row: the outline each field on it draws, and where the
  * field after the row starts. A field the row stretches draws its outline at
- * the row's height rather than its own.
+ * the row's height rather than its own. The field after the row is its first
+ * later sibling field, not its next sibling: an edited plan puts its note
+ * between.
  */
 export function readAmountRow(container: HTMLElement): AmountRowReading {
   const row = container.querySelector<HTMLElement>('.plan-dialog-row')!;
   const outline = (field: string): number =>
     row.querySelector<HTMLElement>(`${field} .mdc-notched-outline`)!.getBoundingClientRect().height;
-  // A later sibling rather than the next one: an edited plan puts its note
-  // between the row and the field after it.
   const next = row.parentElement!.querySelector<HTMLElement>('.plan-dialog-row ~ mat-form-field')!;
   return {
     amountOutline: outline('.plan-dialog-grow'),
@@ -301,10 +302,10 @@ export interface PlanDialogAudit {
  * time, so a line cut by the box's edge at one stop is whole at the next.
  *
  * It refuses a dialog with no content area, and one whose last stop does not
- * show the content's end, rather than read either clean unscrolled. It also
- * refuses a stop at which axe skipped a rule on an error: a rule that throws
- * is filed under `incomplete` with its error, never under `violations`, so
- * that stop would read clean with none of the rule's lines scored.
+ * show the content's end, rather than read either clean unscrolled. A stop at
+ * which axe skipped a rule on an error is refused by `runAxe` itself
+ * (`runRefusingSkips`); the sweep throws its message again with the stop and
+ * the content's scroll it was met at.
  */
 async function sweepScrolledThrough(container: HTMLElement): Promise<{ violations: string[]; stops: number }> {
   const content = container.querySelector<HTMLElement>('.mat-mdc-dialog-content');
@@ -314,21 +315,18 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
   let stops = 0;
   try {
     for (let top = 0; ; top += step) {
-      // `instant`: a stylesheet's `scroll-behavior: smooth` would otherwise
-      // leave the content still travelling when axe reads it.
       content.scrollTo({ top, behavior: 'instant' });
       stops++;
-      const results = await runAxe(container);
-      const skipped = results.incomplete.flatMap(rule => (rule.error ? [`${rule.id} (${rule.error.message})`] : []));
-      if (skipped.length) {
-        throw new Error(`auditPlanDialog: axe skipped ${skipped.join(', ')} on an error at stop ${stops} (${top}px)`);
+      let results: AxeResults;
+      try {
+        results = await runAxe(container);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`auditPlanDialog: ${message} at stop ${stops} (${top}px)`, { cause: error });
       }
       for (const line of summarizeViolations(results)) found.add(line);
       if (top + content.clientHeight >= content.scrollHeight) break;
     }
-    // The stops above count what was asked for; this reads where the content
-    // went. A content area that does not scroll stays at its top, its end
-    // clipped at every stop and never scored.
     const shownTo = content.scrollTop + content.clientHeight;
     if (shownTo < content.scrollHeight - 1) {
       throw new Error(
@@ -361,7 +359,6 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
 async function fromThePageTop<T>(fn: () => Promise<T>): Promise<T> {
   const page = document.scrollingElement ?? document.documentElement;
   const { scrollTop: top, scrollLeft: left } = page;
-  // `instant`, as the content's own scroll is.
   page.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   try {
     return await fn();
@@ -375,6 +372,16 @@ async function fromThePageTop<T>(fn: () => Promise<T>): Promise<T> {
  * on the dialog's own surface in `theme`, and reports what axe finds in it,
  * scrolled through. `prepare` sets the dialog's state before the audit. The
  * page is at its top while the dialog is open, and back where it was after.
+ *
+ * The scheme is forced through the real ThemeService, `withScheme`, as the
+ * theme choice in Settings forces it: `<html>` carries `theme` alone while the
+ * dialog is open, a dialog that reads `effectiveTheme()` (the budget dialog's
+ * category glyphs) paints the same scheme, and both theme classes are as the
+ * audit found them once it settles. Stamping the class alone let a dialog
+ * that reads the service build it mid-audit: its effect stamped the machine's
+ * scheme over the one the audit named, and the service, which puts back the
+ * classes it found once its injector goes, found the audit's class and put it
+ * back after the spec. The service is built here, before anything is forced.
  */
 export function auditPlanDialog<T>(
   component: ComponentType<T>,
@@ -382,26 +389,26 @@ export function auditPlanDialog<T>(
   theme: (typeof PLAN_AUDIT_THEMES)[number],
   prepare?: (dialog: T) => void
 ): Promise<PlanDialogAudit> {
-  return fromThePageTop(async () => {
-    const root = document.documentElement;
-    root.classList.add(theme);
-    const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
-    try {
-      prepare?.(ref.componentInstance);
-      TestBed.tick();
-      await firstValueFrom(ref.afterOpened());
-      TestBed.tick();
-      const container = document.querySelector<HTMLElement>('.mat-mdc-dialog-container');
-      if (!container) throw new Error('The dialog did not open');
-      const title = container.querySelector<HTMLElement>('.mat-mdc-dialog-title');
-      return {
-        ...(await sweepScrolledThrough(container)),
-        labelledByTitle: !!title?.id && container.getAttribute('aria-labelledby') === title.id
-      };
-    } finally {
-      ref.close();
-      TestBed.tick();
-      root.classList.remove(theme);
-    }
-  });
+  const themeService = TestBed.inject(ThemeService);
+  return fromThePageTop(() =>
+    withScheme(themeService, theme === 'dark-theme' ? 'dark' : 'light', async () => {
+      const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
+      try {
+        prepare?.(ref.componentInstance);
+        TestBed.tick();
+        await firstValueFrom(ref.afterOpened());
+        TestBed.tick();
+        const container = document.querySelector<HTMLElement>('.mat-mdc-dialog-container');
+        if (!container) throw new Error('The dialog did not open');
+        const title = container.querySelector<HTMLElement>('.mat-mdc-dialog-title');
+        return {
+          ...(await sweepScrolledThrough(container)),
+          labelledByTitle: !!title?.id && container.getAttribute('aria-labelledby') === title.id
+        };
+      } finally {
+        ref.close();
+        TestBed.tick();
+      }
+    })
+  );
 }

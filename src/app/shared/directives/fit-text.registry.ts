@@ -66,12 +66,16 @@ export class FitTextRegistry {
     }
   }
 
-  /** Queue a target for the next flush. Cheap and idempotent per frame. */
+  /**
+   * Queue a target for the next flush. Cheap and idempotent per frame.
+   *
+   * The frame is asked for outside the zone, so a resize storm runs no
+   * app-wide change detection: a pass writes only each host's style
+   * attribute, never component state.
+   */
   markDirty(target: FitTextTarget): void {
     this.dirty.add(target);
     if (this.frame) return;
-    // Outside the zone: a resize storm must not run app-wide change
-    // detection. Nothing here touches component state, only inline styles.
     this.zone.runOutsideAngular(() => {
       this.frame = requestAnimationFrame(() => {
         this.frame = 0;
@@ -99,6 +103,13 @@ export class FitTextRegistry {
     batch.forEach((target, i) => target.apply(ratios[i]));
   }
 
+  /**
+   * The one ResizeObserver, made on first use, which marks a parent's targets
+   * only when the parent's width moves: height never decides whether a value
+   * fits. Acting on height would start a loop through the other axis: a
+   * shrunk value makes the host, and so the parent, shorter, which would wake
+   * the observer and shrink the value again.
+   */
   private observer(): ResizeObserver {
     if (!this.resize) {
       this.zone.runOutsideAngular(() => {
@@ -106,12 +117,6 @@ export class FitTextRegistry {
           for (const entry of entries) {
             const width = entry.contentRect.width;
             const last = this.lastWidth.get(entry.target);
-            // Width only. Watching the parent instead of the host closes the
-            // obvious feedback loop, but not the one through the other axis:
-            // shrinking a value makes the host shorter, which makes the
-            // parent shorter, which wakes this observer, which shrinks again.
-            // Height never decides whether a value fits, so a height-only
-            // change is not a reason to re-measure.
             if (last !== undefined && Math.abs(last - width) < 0.5) continue;
             this.lastWidth.set(entry.target, width);
             for (const target of this.byParent.get(entry.target) ?? []) {

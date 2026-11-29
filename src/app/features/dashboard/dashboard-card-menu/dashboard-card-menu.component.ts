@@ -9,7 +9,6 @@ import {
   inject,
   input,
   output,
-  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,6 +18,7 @@ import { AnnouncerService } from '../../../core/services/announcer.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { DashboardCardId } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { DashboardLayoutService } from '../dashboard-layout.service';
 import { CARD_TITLE_KEYS } from '../dashboard-layout.utils';
 
@@ -47,6 +47,11 @@ export class DashboardCardMenuComponent {
   private translation = inject(TranslationService);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   readonly card = input.required<DashboardCardId>();
   /** The cards drawn with a menu in this card's column, in the order drawn. */
@@ -57,8 +62,6 @@ export class DashboardCardMenuComponent {
    * decides where focus lands.
    */
   readonly cardHidden = output<void>();
-
-  private trigger = viewChild.required('trigger', { read: ElementRef<HTMLButtonElement> });
 
   /** The save the last move joined, and the place it announced, until it settles. */
   private pendingMove: { save: Promise<void>; position: number; total: number } | null = null;
@@ -71,11 +74,6 @@ export class DashboardCardMenuComponent {
   hide(): void {
     const id = this.card();
     const card = this.translation.t(this.titleKey());
-    // Announced before the save settles, so a failed save, which puts the card
-    // back, is announced too (accessibility.md, "Announcements"). The save
-    // fails as a whole, though this hide's own write may have landed before
-    // a later one failed: the card is said to be back only when it is. The
-    // menu has gone with its card by then; the announcer outlives both.
     this.layoutService.hide(id).catch(() => {
       if (this.layoutService.layout().hidden.includes(id)) return;
       this.announcer.announce(this.translation.t('dashboard.cardHideReverted', { card }));
@@ -84,6 +82,11 @@ export class DashboardCardMenuComponent {
     this.cardHidden.emit();
   }
 
+  /**
+   * Moves the card one step over `visible` and says where it now stands.
+   * The grid reorders its cards by moving their hosts, and a moved element
+   * loses focus, so the trigger the closing menu focused takes it again.
+   */
   move(delta: -1 | 1): void {
     const visible = this.visible();
     const index = visible.indexOf(this.card());
@@ -96,14 +99,11 @@ export class DashboardCardMenuComponent {
     const pending = { save, position, total };
     this.pendingMove = pending;
     save.catch(() => {
-      // Every press in one save shares its promise, so the correction is
-      // said once, for the press that made it last.
       if (this.pendingMove !== pending) return;
       this.pendingMove = null;
       this.announceMoveReverted(pending);
     });
 
-    // A position is current state, and the next press makes it stale.
     const card = this.translation.t(this.titleKey());
     this.announcer.announce(
       this.translation.t('settings.dashboardCardMoved', { card, position, total }),
@@ -111,11 +111,7 @@ export class DashboardCardMenuComponent {
       'replace'
     );
 
-    // The grid reorders its cards by moving their hosts, and a moved element
-    // loses focus, so the trigger the closing menu focused takes it again.
-    // Registering on a destroyed injector throws NG0911, hence the guard.
-    if (this.destroyRef.destroyed) return;
-    afterNextRender(() => this.trigger().nativeElement.focus(), { injector: this.injector });
+    focusWhenRendered(this.focus, '.card-menu-trigger');
   }
 
   /**

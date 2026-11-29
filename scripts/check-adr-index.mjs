@@ -269,6 +269,11 @@ function run() {
   console.log('Every closure a record states is named on both of its rows.');
 }
 
+/**
+ * Its must-not-hit cases give each must-hit shape again with both rows naming
+ * the other: a gate that fired on a correct index would be turned off within a
+ * week.
+ */
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
@@ -294,14 +299,11 @@ function selfTest() {
   const list = record('0147', 'Closes gaps of [0032](0032-a-sweep.md) and [0045](0045-a-grade.md).');
   const adrLinkList = record('0174', 'Closes gaps of [ADR 0032](0032-a-sweep.md) and [ADR 0045](0045-a-grade.md).');
   const emphasisedBody = record('0072', '', '- **The re-run door.** *Closed by* [0076](0076-a-door.md).');
-  // A title that closes something runs on through the status line, whose
-  // date is four digits and more.
   const titledWithDate = {
     number: '0174',
     text: '# 174. The import door closes the zone gap\n\n**Status:** Accepted · **Date:** 2026-10-11\n\nCloses a gap of [0002](0002-a.md).\n\n## Context\n',
   };
 
-  // --- must hit -----------------------------------------------------------
   check(
     'a header closure missing on the closer\'s row',
     report([closes0032], { '0050': 'Accepted', '0032': 'Accepted; zone gap closed by 0050' }),
@@ -376,9 +378,6 @@ function selfTest() {
     ['0050 → 0032: missing on 0032\'s row']
   );
 
-  // --- must not hit -------------------------------------------------------
-  // Each must-hit shape with both rows naming the other: a gate that fired
-  // on a correct index would be turned off within a week.
   check(
     'a header closure named on both rows',
     report([closes0032], { '0050': 'Accepted; closes a gap of 0032', '0032': 'Accepted; zone gap closed by 0050' }),
@@ -465,7 +464,6 @@ function selfTest() {
     []
   );
 
-  // --- ALLOWED ------------------------------------------------------------
   const missingCloser = { '0050': 'Accepted', '0032': 'Accepted; zone gap closed by 0050' };
   const bothNamed = { '0050': 'Accepted; closes a gap of 0032', '0032': 'Accepted; zone gap closed by 0050' };
   const allowedRun = (rows, allowed) => {
@@ -490,7 +488,6 @@ function selfTest() {
   });
   check('every allowed entry carries a reason', Object.values(ALLOWED).every(reasonValid), true);
 
-  // --- reading ------------------------------------------------------------
   check('a number link loses its target', normalise('of [0051](0051-a.md)\n  and more'), 'of [0051] and more');
   check('a link with other text loses its target too', normalise('[ADR 0104](0104-a.md)'), '[ADR 0104]');
   check('the header ends at the first second-level heading', readRecord('# 1. A\n\nTop.\n\n## Context\n\nBelow.').header, '# 1. A Top. ');

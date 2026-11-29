@@ -1,7 +1,35 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
+
+/**
+ * The body's class while a notice with an action is up: by it, styles.scss
+ * gives the shell's scrolling page on a phone room at its end, the notice's
+ * own height (ACTION_NOTICE_HEIGHT) and its gap, so the last row can be
+ * scrolled clear of the notice however many lines it runs to.
+ */
+const ACTION_NOTICE_SHOWN = 'action-notice-shown';
+
+/**
+ * The custom property on the body that holds the laid-out height of the
+ * notice with an action that carries the mark, which the room styles.scss
+ * gives the phone page reads: the notice wraps a long name, and its text
+ * scales with the account's text size and the browser's.
+ */
+const ACTION_NOTICE_HEIGHT = '--action-notice-height';
+
+/**
+ * How far above a notice with an action a control that takes focus is kept:
+ * one under it, or ending less than this above it, is scrolled until it ends
+ * this far above it. It is the gap the notice keeps itself (Material's margin
+ * round it, and its lift above the bottom nav), and it holds the focus
+ * indicator drawn round a control, 2px wide and 2px out from it, 3px wide
+ * with high contrast on.
+ */
+const NOTICE_CLEARANCE_PX = 8;
 
 export type NotificationTone = 'success' | 'error' | 'info';
 
@@ -77,6 +105,25 @@ export class NotificationService {
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
+  private document = inject(DOCUMENT);
+  private overlay = inject(OverlayContainer);
+
+  /** The notice with an action opened last, whose mark the body carries until it goes. */
+  private marking: object | null = null;
+
+  /** What takes each notice with an action still up off the page: its focus listener and its mark. */
+  private readonly ends = new Set<() => void>();
+
+  /**
+   * Every notice with an action still up stops listening, and the body's
+   * mark goes, with the app: Material reports a notice gone only once it has
+   * played its way out, which an app taken down may never let it do.
+   */
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      for (const end of [...this.ends]) end();
+    });
+  }
 
   /** Confirmation of a completed action (polite announce, 3s by default). */
   success(message: string, options?: NotificationOptions): void {
@@ -101,6 +148,25 @@ export class NotificationService {
    * the action) and as the message otherwise; the snack bar's own live
    * region is turned off for it, so a screen reader does not hear it a
    * second time as it is shown.
+   *
+   * While it is up, nothing that takes focus stays under it (keepClear),
+   * whether a hand-off or the reader's Tab put focus there. The document's
+   * focusin is listened to, outside Angular, from the moment it has opened
+   * until it has gone, however it goes, and focus it opened over is looked at
+   * once as it opens. The body carries ACTION_NOTICE_SHOWN from the call
+   * until it has gone; a notice with an action opened in its place takes the
+   * mark over, and one with none lets it go as this one leaves. With the
+   * mark goes the notice's laid-out height (ACTION_NOTICE_HEIGHT), read
+   * again each time it changes.
+   *
+   * Focus a mouse press or a tap gives waits for the click that ends it:
+   * scrolled at once, the control would move out from under the press, and
+   * the click would land on whatever took its place. Once the click has run
+   * it is scrolled clear if it still holds focus, so a click that moved focus
+   * on, as a menu opening does, leaves the page where it is. The press is
+   * known by its mousedown, a tap's included, and only for the task the
+   * focus comes in, so a press that never ends in a click holds back nothing
+   * after it.
    */
   withAction(message: string, action: string, options?: ActionNoticeOptions): ActionNotice {
     const ref = this.snackBar.open(message, action, {
@@ -114,7 +180,6 @@ export class NotificationService {
     let hovered = false;
     let focused = false;
     let held = false;
-    // Set as the notice is taken down, before it has finished leaving.
     let down = false;
     const update = (): void => {
       const now = hovered || focused;
@@ -131,14 +196,73 @@ export class NotificationService {
         update();
       }],
     ];
-    // Outside Angular: a pointer crossing the notice changes nothing a view
-    // renders, and the caller's window runs on its own timer.
     this.zone.runOutsideAngular(() => {
       for (const [type, listener] of listeners) element.addEventListener(type, listener);
     });
+
+    const doc = this.document;
+    const mark = {};
+    this.marking = mark;
+    doc.body.classList.add(ACTION_NOTICE_SHOWN);
+    const room = (): void => {
+      if (this.marking !== mark || element.offsetHeight === 0) return;
+      doc.body.style.setProperty(ACTION_NOTICE_HEIGHT, `${element.offsetHeight}px`);
+    };
+    const sizing = this.zone.runOutsideAngular(() => new ResizeObserver(room));
+    sizing.observe(element);
+    let pressing = false;
+    let pressed: EventTarget | null = null;
+    const onPress = (): void => {
+      pressing = true;
+      setTimeout(() => {
+        pressing = false;
+      });
+    };
+    const onFocus = (event: Event): void => {
+      if (pressing) {
+        pressed = event.target;
+        return;
+      }
+      pressed = null;
+      this.keepClear(element, event.target);
+    };
+    const onClick = (): void => {
+      const target = pressed;
+      pressed = null;
+      if (!target) return;
+      setTimeout(() => {
+        if (this.ends.has(end) && doc.activeElement === target) this.keepClear(element, target);
+      });
+    };
+    const watching: [string, (event: Event) => void][] = [
+      ['mousedown', onPress],
+      ['focusin', onFocus],
+      ['click', onClick],
+    ];
+    const end = (): void => {
+      this.ends.delete(end);
+      for (const [type, listener] of watching) doc.removeEventListener(type, listener, true);
+      sizing.disconnect();
+      pressed = null;
+      if (this.marking !== mark) return;
+      this.marking = null;
+      doc.body.classList.remove(ACTION_NOTICE_SHOWN);
+      doc.body.style.removeProperty(ACTION_NOTICE_HEIGHT);
+    };
+    this.ends.add(end);
+    ref.afterOpened().subscribe(() => {
+      if (!this.ends.has(end)) return;
+      this.zone.runOutsideAngular(() => {
+        for (const [type, listener] of watching) doc.addEventListener(type, listener, true);
+        room();
+        this.keepClear(element, doc.activeElement);
+      });
+    });
+
     ref.afterDismissed().subscribe(() => {
       down = true;
       for (const [type, listener] of listeners) element.removeEventListener(type, listener);
+      end();
     });
 
     return {
@@ -157,6 +281,63 @@ export class NotificationService {
         ref.dismiss();
       },
     };
+  }
+
+  /**
+   * Scrolls `target` clear of `notice` when focus has landed on it there, or
+   * on it ending less than NOTICE_CLEARANCE_PX above the notice, where its
+   * focus indicator would be drawn under it: its nearest ancestor with more
+   * to show is scrolled down until it ends NOTICE_CLEARANCE_PX above the
+   * notice, at once and never smoothly, since focus is already on it and a
+   * glide would leave it covered meanwhile, as well as move a page whose
+   * reader asked for less motion. The listener that calls it runs outside
+   * Angular, and so does the scroll; but the scroll is the page's own, so on
+   * a phone the shell's header reads it as it reads any scroll down the page,
+   * and may slide out of view, which runs change detection there.
+   *
+   * Focus inside the CDK's overlays is left where it stands: the notice's own
+   * action, a dialog, a menu or the palette, all standing over the page. So
+   * is focus on the document itself. A scroller with less room left than it
+   * needs goes as far as it can, which can leave the control under the
+   * notice; the shell's scrolling page on a phone has room at its end while
+   * the body is marked, the notice's own height and its gap, so its last row
+   * can clear it however many lines the notice runs to. Read as focus lands:
+   * by then Chrome has scrolled the control into view, one partly in view to
+   * its scroller's nearest edge, which is under the notice, and one wholly
+   * out of view to the middle.
+   */
+  private keepClear(notice: HTMLElement, target: EventTarget | null): void {
+    const doc = this.document;
+    if (!(target instanceof Element) || target === doc.body || target === doc.documentElement) return;
+    if (this.overlay.getContainerElement().contains(target)) return;
+    const box = target.getBoundingClientRect();
+    const covered = notice.getBoundingClientRect();
+    if (
+      box.bottom + NOTICE_CLEARANCE_PX <= covered.top ||
+      box.top >= covered.bottom ||
+      box.right <= covered.left ||
+      box.left >= covered.right
+    ) {
+      return;
+    }
+    const scroller = this.scrollerOf(target) ?? doc.scrollingElement ?? doc.documentElement;
+    scroller.scrollBy({ top: Math.ceil(box.bottom - covered.top) + NOTICE_CLEARANCE_PX, behavior: 'instant' });
+  }
+
+  /**
+   * The nearest ancestor of `element` with more to show down its vertical
+   * axis: overflow-y auto or scroll, and content taller than its box. A box
+   * that scrolls only sideways computes overflow-y auto too, since one axis
+   * that scrolls turns the other from its default to auto, and it has nothing
+   * to scroll down: the desktop list's rows stand in one. Null when only the
+   * document scrolls.
+   */
+  private scrollerOf(element: Element): HTMLElement | null {
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      const overflowY = getComputedStyle(parent).overflowY;
+      if ((overflowY === 'auto' || overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) return parent;
+    }
+    return null;
   }
 
   private show(message: string, tone: NotificationTone, options?: NotificationOptions): void {

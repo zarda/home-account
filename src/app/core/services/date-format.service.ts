@@ -129,7 +129,6 @@ export class DateFormatService {
       return this.translationService.t(`days.${weekdays[d.getDay()]}`);
     }
 
-    // Use locale for older dates
     const locale = this.translationService.getIntlLocale();
     return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   }

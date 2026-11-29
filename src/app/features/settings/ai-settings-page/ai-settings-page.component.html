@@ -1,5 +1,4 @@
 <div class="ai-settings-page">
-  <!-- Header -->
   <div class="page-header">
     <button mat-icon-button (click)="goBack()" class="back-button" [attr.aria-label]="'common.back' | translate">
       <mat-icon>arrow_back</mat-icon>
@@ -10,9 +9,7 @@
     </div>
   </div>
 
-  <!-- Main Content -->
   <div class="main-content">
-    <!-- Status Card -->
     <mat-card class="status-card" [class.ready]="canUseCloud() || canUseNative()" [class.not-ready]="!canUseCloud() && !canUseNative()" appearance="outlined">
       <mat-card-content>
         <div class="status-content">
@@ -43,7 +40,6 @@
       </mat-card-content>
     </mat-card>
 
-    <!-- Cloud AI Providers Section -->
     <section class="settings-section">
       <div class="section-header">
         <mat-icon class="section-icon">cloud</mat-icon>
@@ -54,13 +50,12 @@
       </div>
 
       <div class="provider-cards">
-        <!-- Gemini Provider Card -->
         <mat-card class="provider-card" [class.configured]="isProviderAvailable('gemini')" appearance="outlined">
           <mat-card-header>
             <div mat-card-avatar class="provider-avatar gemini">
               <mat-icon>auto_awesome</mat-icon>
             </div>
-            <mat-card-title>Google Gemini</mat-card-title>
+            <h3 mat-card-title>Google Gemini</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('gemini')) {
                 <span class="status-configured">
@@ -138,8 +133,6 @@
                     (click)="testGeminiApiKey()"
                     type="button">
               @if (isTestingGemini()) {
-                <!-- The spinner takes the place of the words while testing;
-                     the aria-label above names the button in both states. -->
                 <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
@@ -148,13 +141,12 @@
           </mat-card-actions>
         </mat-card>
 
-        <!-- OpenAI Provider Card -->
         <mat-card class="provider-card" [class.configured]="isProviderAvailable('openai')" appearance="outlined">
           <mat-card-header>
             <div mat-card-avatar class="provider-avatar openai">
               <mat-icon>smart_toy</mat-icon>
             </div>
-            <mat-card-title>OpenAI (ChatGPT)</mat-card-title>
+            <h3 mat-card-title>OpenAI (ChatGPT)</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('openai')) {
                 <span class="status-configured">
@@ -218,8 +210,6 @@
                     (click)="testOpenaiApiKey()"
                     type="button">
               @if (isTestingOpenai()) {
-                <!-- The spinner takes the place of the words while testing;
-                     the aria-label above names the button in both states. -->
                 <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
@@ -228,13 +218,12 @@
           </mat-card-actions>
         </mat-card>
 
-        <!-- Claude Provider Card -->
         <mat-card class="provider-card" [class.configured]="isProviderAvailable('claude')" appearance="outlined">
           <mat-card-header>
             <div mat-card-avatar class="provider-avatar claude">
               <mat-icon>psychology</mat-icon>
             </div>
-            <mat-card-title>Anthropic Claude</mat-card-title>
+            <h3 mat-card-title>Anthropic Claude</h3>
             <mat-card-subtitle>
               @if (isProviderAvailable('claude')) {
                 <span class="status-configured">
@@ -298,8 +287,6 @@
                     (click)="testClaudeApiKey()"
                     type="button">
               @if (isTestingClaude()) {
-                <!-- The spinner takes the place of the words while testing;
-                     the aria-label above names the button in both states. -->
                 <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
@@ -317,13 +304,12 @@
       }
     </section>
 
-    <!-- Provider Preferences - Only show when multiple providers configured -->
     @if (configuredProviderCount() > 1) {
       <section class="settings-section">
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="preferences-icon">tune</mat-icon>
-            <mat-card-title>{{ 'settings.providerPreferences' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'settings.providerPreferences' | translate }}</h2>
             <mat-card-subtitle>{{ 'settings.providerPreferencesHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -404,12 +390,11 @@
       </section>
     }
 
-    <!-- AI Insights Section -->
     <section class="settings-section">
       <mat-card appearance="outlined">
         <mat-card-header>
           <mat-icon mat-card-avatar class="insights-icon">insights</mat-icon>
-          <mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</mat-card-title>
+          <h2 mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</h2>
           <mat-card-subtitle>{{ 'aiPage.insightsSettingsHint' | translate }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
@@ -430,14 +415,12 @@
       </mat-card>
     </section>
 
-    <!-- Sync & Storage Section -->
     <section class="settings-section">
       <div class="info-cards-grid">
-        <!-- Offline Queue Card -->
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="queue-icon">cloud_sync</mat-icon>
-            <mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</h2>
           </mat-card-header>
 
           <mat-card-content>
@@ -477,11 +460,10 @@
           </mat-card-actions>
         </mat-card>
 
-        <!-- Remembered category corrections -->
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">bookmark</mat-icon>
-            <mat-card-title>{{ 'aiPage.categoryMemoryTitle' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.categoryMemoryTitle' | translate }}</h2>
             <mat-card-subtitle>{{ 'aiPage.categoryMemoryHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -493,9 +475,6 @@
           </mat-card-content>
 
           <mat-card-actions>
-            <!-- This clear and the tags card's show the same words side by
-                 side, so each is named for what it forgets, its words whole
-                 inside the name. -->
             <button
               mat-stroked-button
               [disabled]="rememberedCategoryCount() === 0 || clearingCategoryMemory()"
@@ -508,11 +487,10 @@
           </mat-card-actions>
         </mat-card>
 
-        <!-- Remembered tag decisions -->
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">label</mat-icon>
-            <mat-card-title>{{ 'aiPage.tagMemoryTitle' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.tagMemoryTitle' | translate }}</h2>
             <mat-card-subtitle>{{ 'aiPage.tagMemoryHint' | translate }}</mat-card-subtitle>
           </mat-card-header>
 
@@ -536,11 +514,10 @@
           </mat-card-actions>
         </mat-card>
 
-        <!-- Storage Info Card -->
         <mat-card appearance="outlined">
           <mat-card-header>
             <mat-icon mat-card-avatar class="storage-icon">storage</mat-icon>
-            <mat-card-title>{{ 'aiPage.storageInfo' | translate }}</mat-card-title>
+            <h2 mat-card-title>{{ 'aiPage.storageInfo' | translate }}</h2>
           </mat-card-header>
 
           <mat-card-content>

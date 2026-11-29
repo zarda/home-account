@@ -108,10 +108,6 @@ describe('compositeOver', () => {
   });
 
   it('blends to whole channels, the way a browser paints a translucent fill', () => {
-    // Green comes to 152 × 32/255 + 255 × 223/255 = 242.07 and blue to 223,
-    // so whole channels make #fff2df. A contrast check measures the same
-    // value, since axe-core rounds each channel after it composites a
-    // translucent background over what is beneath it.
     expect(compositeOver([255, 152, 0], 0x20 / 0xff, [255, 255, 255])).toEqual([255, 242, 223]);
   });
 });
@@ -128,8 +124,6 @@ describe('ensureContrast', () => {
 
     expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
     expect(ratio).toBeLessThan(WCAG_AA_TEXT + 0.2);
-    // Darkening scales every channel together, so the hue survives: still
-    // red over green over blue, blue still empty.
     expect(rgb[0]).toBeLessThan(255);
     expect(rgb[0]).toBeGreaterThan(rgb[1]);
     expect(rgb[2]).toBe(0);
@@ -144,7 +138,6 @@ describe('ensureContrast', () => {
     expect(rgb[0]).toBeGreaterThanOrEqual(63);
     expect(rgb[1]).toBeGreaterThanOrEqual(81);
     expect(rgb[2]).toBeGreaterThanOrEqual(181);
-    // Still the bluest channel: the hue is kept, only the lightness moved.
     expect(rgb[2]).toBeGreaterThan(rgb[0]);
   });
 
@@ -193,7 +186,6 @@ describe('readableOn', () => {
     const seeded = [...DEFAULT_EXPENSE_GROUPS, ...DEFAULT_INCOME_GROUPS].map(group => group.color);
     const fills = [...new Set([...seeded, ...CATEGORY_PALETTE, CATEGORY_FALLBACK_COLOR].map(c => c.toLowerCase()))];
 
-    // Sixteen seeded colours, the fallback grey among them, and the picker's fifteen.
     expect(fills.length).toBe(31);
     expect(seeded.map(c => c.toLowerCase())).toContain(CATEGORY_FALLBACK_COLOR.toLowerCase());
     expect(CATEGORY_PALETTE.length).toBe(15);
@@ -204,10 +196,6 @@ describe('readableOn', () => {
   });
 
   it('flips from white to black where the two meet at sqrt(21)', () => {
-    // On a fill of luminance L, black scores (L + 0.05) / 0.05 and white
-    // 1.05 / (L + 0.05). The two multiply to 21, so the better of them is
-    // never under sqrt(21) ≈ 4.583, and they cross at L ≈ 0.179: between
-    // #757575 and #767676 on the grey axis.
     expect(readableOn('#757575')).toBe(WHITE);
     expect(readableOn('#767676')).toBe(BLACK);
     for (const fill of ['#757575', '#767676']) {
@@ -232,8 +220,6 @@ describe('readableOn', () => {
   });
 
   it('is the fallback ensureContrast reaches when no shade of the colour can', () => {
-    // A pin: ensureContrast's unreachable-target answer was already black or
-    // white by contrast; this holds it to readableOn after the factoring.
     expect(ensureContrast('#ffff00', '#ffffff', WCAG_AA_TEXT, 'lighten')).toBe(readableOn('#ffffff'));
     expect(ensureContrast('#0000ff', '#000000', WCAG_AA_TEXT, 'darken')).toBe(readableOn('#000000'));
     expect(ensureContrast('#ff9800', '#767676', 22, 'lighten')).toBe(readableOn('#767676'));
@@ -251,8 +237,6 @@ describe('hardestTone', () => {
   });
 
   it('weighs luminance, not channel sums', () => {
-    // Magenta has twice green's channel sum and well under half its
-    // luminance, so it is the darker of the two.
     expect(hardestTone(['#00ff00', '#ff00ff'], 'light')).toBe('#ff00ff');
     expect(hardestTone(['#00ff00', '#ff00ff'], 'dark')).toBe('#00ff00');
   });
@@ -308,8 +292,6 @@ describe('categoryGlyphColor', () => {
   });
 
   it('clears AA by a hair at the closest calls, and still clears it', () => {
-    // The closest on any surface: rose on the dark Budget Progress rows, and
-    // purple on the dark icon picker, the least margin over the whole table.
     for (const [color, surface, glyph, tone] of [
       ['#f43f5e', 'subtle', '#f54b68', '#242424'],
       ['#a855f7', 'iconGrid', '#b874f8', '#2b2d36'],

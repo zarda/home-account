@@ -13,10 +13,12 @@ import {
   Translator,
   accessibleName,
   catalogTranslator,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   summarizeViolations,
+  tokenValue,
 } from '../../../core/services/testing';
 
 describe('ReminderSettingsComponent', () => {
@@ -68,8 +70,6 @@ describe('ReminderSettingsComponent', () => {
       'ReminderService',
       ['requestPermission', 'sweep', 'cancelScheduled'],
       {
-        // Derived through the real resolver, so the stub cannot drift from
-        // what the service would report for the same account.
         enabled: computed(() => remindersEnabled(currentUser()?.preferences)),
       }
     );
@@ -96,6 +96,23 @@ describe('ReminderSettingsComponent', () => {
     fixture.detectChanges();
   });
 
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#reminder-notifications-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 settings.reminderNotifications']);
+    expect(label.tagName).withContext('the label the group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('[role="group"]')!)).withContext("the group's name").toBe('settings.reminderNotifications');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
+  });
+
   it('should default to off when the preference is absent', () => {
     expect(component.enabled()).toBeFalse();
     expect(switchEl().getAttribute('aria-checked')).toBe('false');
@@ -110,8 +127,6 @@ describe('ReminderSettingsComponent', () => {
 
   describe('turning reminders on', () => {
     it('should ask the operating system before storing anything', async () => {
-      // The prompt only appears inside a user gesture, and sweeps never ask,
-      // so a permission request that does not happen here never happens.
       await flip(true);
 
       expect(reminders.requestPermission).toHaveBeenCalledTimes(1);
@@ -150,9 +165,6 @@ describe('ReminderSettingsComponent', () => {
 
       await flip(true);
 
-      // The bound expression never changed value, so change detection has no
-      // reason to rewrite the DOM — leaving a switch that reads as on for a
-      // setting that was never stored unless the component turns it back.
       expect(toggle().checked).toBeFalse();
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
@@ -186,12 +198,10 @@ describe('ReminderSettingsComponent', () => {
     it('should sweep after the opt-out is stored, never before it', async () => {
       await flip(false);
 
-      // The recap nudge rides the same sweep, so an account keeping the recap
-      // has just had it retired by the cancel above; sweeping now re-books it
-      // with the click rather than five minutes later. A sweep before the
-      // write would read the preference this click is replacing.
       expect(reminders.sweep).toHaveBeenCalledTimes(1);
-      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledBefore(reminders.sweep);
+      expect(mockAuthService.updateUserPreferences)
+        .withContext('the write first: a sweep before it would read the preference this click replaces')
+        .toHaveBeenCalledBefore(reminders.sweep);
     });
 
     it('should not sweep when the opt-out fails to store', async () => {
@@ -205,10 +215,6 @@ describe('ReminderSettingsComponent', () => {
     it('should retire what the operating system is still holding', async () => {
       await flip(false);
 
-      // Before the write, because only a stored opt-out is swept for: a write
-      // that fails takes its sweep with it, and a cancel waiting behind it
-      // would leave a month of scheduled reminders firing with the user's
-      // "stop" unacted on.
       expect(reminders.cancelScheduled).toHaveBeenCalledTimes(1);
       expect(reminders.cancelScheduled).toHaveBeenCalledBefore(
         mockAuthService.updateUserPreferences
@@ -252,15 +258,6 @@ describe('ReminderSettingsComponent', () => {
     expect(reminders.requestPermission).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Material hands a toggle's aria-labelledby to its role="switch" button in
-   * place of its own label, which holds the words shown beside the switch.
-   * Pointed at the section's label, the switch was named by the section and
-   * not by what it shows, so a voice user saying those words reached nothing
-   * (WCAG 2.5.3). The section names the group the switch stands in instead.
-   * Read with the real words, in a component of its own: the ids are the
-   * template's own, so the echo-worded one goes first.
-   */
   describe("the switch's name (real template)", () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the switch by the words it shows, in a group named by the section, in ${l}`, async () => {

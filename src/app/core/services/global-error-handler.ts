@@ -27,20 +27,22 @@ function isUnimplementedPluginCall(error: unknown): boolean {
  */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
-  // The handler is constructed before the app finishes bootstrapping, so its
-  // dependencies are resolved lazily: instantiating MatSnackBar eagerly here
-  // would pull Material into every bootstrap error path.
+  /**
+   * The handler is constructed before the app finishes bootstrapping, so its
+   * dependencies are resolved lazily: instantiating MatSnackBar eagerly here
+   * would pull Material into every bootstrap error path.
+   */
   private injector = inject(Injector);
   private lastNotifiedAt = 0;
 
+  /**
+   * When bootstrap has not got far enough for the snackbar, the notification's throw is swallowed:
+   * the console entry written first is the best that can be done.
+   */
   handleError(error: unknown): void {
-    // Zone wraps async errors; unwrap so the log carries the real cause.
     const unwrapped = (error as { rejection?: unknown })?.rejection ?? error;
     console.error('[GlobalErrorHandler]', unwrapped);
 
-    // A plugin method the native side never declared is a developer defect,
-    // not a user-actionable failure; a bare "Error" snackbar would only
-    // alarm the user with nothing to do about it, so this stays log-only.
     if (isUnimplementedPluginCall(unwrapped)) return;
 
     const now = Date.now();
@@ -52,8 +54,6 @@ export class GlobalErrorHandler implements ErrorHandler {
       notifications.error(translation.t('common.error'));
       this.lastNotifiedAt = now;
     } catch {
-      // Bootstrap not far enough for the snackbar — the console entry above
-      // is the best that can be done.
     }
   }
 }

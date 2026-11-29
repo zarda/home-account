@@ -13,21 +13,16 @@ import {
 describe('CurrencyService', () => {
   let service: CurrencyService;
   let mockFirestore: MockFirestoreService;
+  /**
+   * Attached before the service is injected: initializeRates() runs from its
+   * constructor, and a spy attached later would miss it.
+   */
   let consoleErrorSpy: jasmine.Spy;
 
   beforeEach(() => {
-    // A rates cache leaked from another spec file would win over the
-    // constants under the initialization ladder and clobber the seeded
-    // table below a microtask after the seed. Start clean.
     localStorage.removeItem('home-account.exchangeRates');
 
-    // The constructor starts a rates refresh; on CI runners the fetch can
-    // succeed and overwrite the seeded rate table below with live values
-    // (and write cached rates through the Firestore mock) mid-test.
-    // Reject it so specs stay deterministic.
     spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
-    // Before the inject below: initializeRates() runs from the constructor,
-    // so a spy attached any later would miss it.
     consoleErrorSpy = spyOn(console, 'error');
 
     TestBed.configureTestingModule({
@@ -40,7 +35,6 @@ describe('CurrencyService', () => {
     mockFirestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
     service = TestBed.inject(CurrencyService);
 
-    // Set default exchange rates for testing
     service.exchangeRates.set(new Map([
       ['USD', 1],
       ['EUR', 0.92],
@@ -78,7 +72,6 @@ describe('CurrencyService', () => {
     });
 
     it('should calculate rate between two non-USD currencies', () => {
-      // EUR to GBP: (GBP rate) / (EUR rate) = 0.79 / 0.92
       const rate = service.getExchangeRate('EUR', 'GBP');
       expect(rate).toBeCloseTo(0.79 / 0.92, 4);
     });
@@ -142,7 +135,6 @@ describe('CurrencyService', () => {
     });
 
     it('reconverts live when the snapshot was stamped against another base', () => {
-      // Written while base was USD, then the user switched base to JPY.
       const result = service.amountInBase(
         { amount: 100, currency: 'USD', amountInBaseCurrency: 100, exchangeRate: 1, baseCurrency: 'USD' },
         'JPY'
@@ -151,7 +143,6 @@ describe('CurrencyService', () => {
     });
 
     it('reconverts a corrupt cross-currency snapshot with a 1:1 rate', () => {
-      // Written against unloaded rates: USD row snapshotted 1:1 into a JPY base.
       const result = service.amountInBase(
         { amount: 100, currency: 'USD', amountInBaseCurrency: 100, exchangeRate: 1 },
         'JPY'
@@ -160,7 +151,6 @@ describe('CurrencyService', () => {
     });
 
     it('reconverts a corrupt unstamped snapshot equal to the raw amount', () => {
-      // No exchangeRate field either — detect via snapshot === amount.
       const result = service.amountInBase(
         { amount: 3800, currency: 'JPY', amountInBaseCurrency: 3800 },
         'USD'
@@ -380,31 +370,20 @@ describe('CurrencyService', () => {
   });
 });
 
-// Sibling block on purpose: these specs build the service themselves, under
-// their own fetch stub and their own device-cache state, because the thing
-// under test is the initialization ladder the shared beforeEach gets out of
-// the way of (rejected fetch, hand-seeded table).
 describe('CurrencyService rate initialization', () => {
-  // Not exported by the service; re-declared literal, the same way the
-  // cloud-llm-provider smoke suite keeps itself off the network.
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const HOUR_MS = 60 * 60 * 1000;
 
-  // Probe values differ from every compiled-in constant (JPY is 149.5 there)
-  // and include a code the constants do not carry (MXN), so assertions can
-  // tell the cached, fetched and constant tables apart.
+  /**
+   * Differs from every compiled-in constant (JPY is 149.5 there), as
+   * FETCHED_RATES does, and both carry MXN, which the constants lack, so an
+   * assertion can tell the cached, fetched and constant tables apart.
+   */
   const CACHED_RATES = { USD: 1, JPY: 157, MXN: 17.2 };
   const FETCHED_RATES = { USD: 1, JPY: 151.25, MXN: 16.9 };
 
-  // The provider reports failures in band: HTTP 200 carrying an error body.
   const ERROR_BODY = { result: 'error', 'error-type': 'rate-limited' };
 
-  // Not exported by the service; re-declared literal for the same reason as
-  // RATES_CACHE_KEY above. PwaService has no teardown of its own (by design —
-  // see pwa.service.spec.ts), so every instance built by an earlier test in
-  // this file keeps answering `online` for the rest of the run, probing this
-  // different URL; call-count assertions below filter to this one so that
-  // noise cannot masquerade as (or hide) a currency retry.
   const CURRENCY_API_URL = 'https://open.er-api.com/v6/latest/USD';
 
   function currencyApiCallCount(spy: jasmine.Spy): number {
@@ -416,8 +395,6 @@ describe('CurrencyService rate initialization', () => {
     if (body === 'reject') {
       spy.and.rejectWith(new Error('network down in specs'));
     } else {
-      // A fresh Response per call: json() is single-use, and one spec drives
-      // two fetches (constructor init, then an explicit refreshRates).
       spy.and.callFake(async () =>
         new Response(JSON.stringify(body), {
           status: 200,
@@ -443,8 +420,6 @@ describe('CurrencyService rate initialization', () => {
       ]
     });
     const service = TestBed.inject(CurrencyService);
-    // The constructor kicked the initialization chain off; settle it so every
-    // assertion sees the table the ladder actually chose.
     await service.ensureRatesLoaded();
     return service;
   }
@@ -477,7 +452,6 @@ describe('CurrencyService rate initialization', () => {
   });
 
   it('treats a success body without rates as a failure', async () => {
-    // The shape a provider-side field rename would produce.
     stubFetch({ result: 'success', conversion_rates: FETCHED_RATES });
     const service = await buildService();
 
@@ -499,7 +473,6 @@ describe('CurrencyService rate initialization', () => {
 
     expect(service.getExchangeRate('USD', 'JPY')).toBeCloseTo(157, 4);
     expect(service.exchangeRates().has('MXN')).toBeTrue();
-    // The stamp is the cache's own write time, not the fallback's wall clock.
     expect(service.lastUpdated()?.getTime()).toBe(stamp);
   });
 
@@ -571,8 +544,6 @@ describe('CurrencyService rate initialization', () => {
   });
 
   it('falls back when a live body whose rates are all junk', async () => {
-    // USD survives sanitization on its own; one entry cannot express a
-    // cross-rate, so the whole table is refused the same way an empty one is.
     stubFetch({ result: 'success', rates: { USD: 1, JPY: 'bad', EUR: -1 } });
     const service = await buildService();
 
@@ -582,8 +553,6 @@ describe('CurrencyService rate initialization', () => {
   });
 
   it('refuses a cached table with a single entry', async () => {
-    // Indistinguishable from the constructor's USD-only placeholder — even
-    // fresh, it must lose to the constants.
     seedCache({ USD: 1 }, 0);
     stubFetch('reject');
     const service = await buildService();
@@ -601,25 +570,15 @@ describe('CurrencyService rate initialization', () => {
   });
 
   it('the cache reader drops zero and negative rates', async () => {
-    // A fresh cache short-circuits the fetch, so this table restores as-is
-    // unless the reader itself filters it.
     seedCache({ USD: 1, JPY: 0, MXN: -17.2, EUR: 0.92 }, HOUR_MS);
     const service = await buildService();
 
-    // JPY is a currency the built-in table knows, so the dropped cached
-    // value keeps its compiled-in rate instead of vanishing into a 1:1
-    // conversion; MXN is not one of the constants, so it drops out entirely.
     expect(service.getExchangeRate('USD', 'JPY')).toBeCloseTo(149.5, 4);
     expect(service.exchangeRates().has('MXN')).toBeFalse();
     expect(service.getExchangeRate('USD', 'EUR')).toBeCloseTo(0.92, 4);
     expect(service.rateSource()).toBe('cached');
   });
 
-  // Which rung the table came from, as the Settings marker reads it. Each
-  // rung is written on exactly one path through initialization, so one spec
-  // per path is the whole contract — and the rate values above can no longer
-  // tell the fresh and expired cache rungs apart, since both restore the same
-  // table.
   it('names the live rung when the fetch succeeds', async () => {
     stubFetch({ result: 'success', rates: FETCHED_RATES });
     const service = await buildService();
@@ -635,7 +594,6 @@ describe('CurrencyService rate initialization', () => {
 
     expect(service.rateSource()).toBe('cached');
     expect(fetchSpy).not.toHaveBeenCalled();
-    // The cache's own write time, not the wall clock this rung was chosen at.
     expect(service.lastUpdated()?.getTime()).toBe(stamp);
   });
 
@@ -655,23 +613,23 @@ describe('CurrencyService rate initialization', () => {
     expect(service.lastUpdated()).toBeNull();
   });
 
-  // A boot that lands on `expired` or `fallback` missed the live table; the
-  // ladder itself never retries, so the only way back to `live` within the
-  // session is a reconnect. `PwaService.isOnline()` is stubbed directly
-  // (the offline-queue idiom confirms through it rather than trusting the OS
-  // event alone) so these specs stay independent of navigator.onLine and of
-  // PwaService's own reachability probe.
   describe('online retry after a missed live table', () => {
-    /** Lets a fire-and-forget `online` handler's fetch/json chain settle. */
+    /**
+     * Lets a fire-and-forget `online` handler's fetch/json chain settle. Two
+     * macrotask turns, since fetch's promise and Response#json's can each cross
+     * a task boundary in some engines, and one setTimeout(0) does not always
+     * land after both.
+     */
     async function flush(): Promise<void> {
-      // Two macrotask round trips: the fire-and-forget retry chain crosses
-      // fetch's own promise, then Response#json's, each a task boundary in
-      // some engines, not just a microtask — one setTimeout(0) is not always
-      // enough to land after both.
       await new Promise<void>(resolve => setTimeout(resolve, 0));
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
 
+    /**
+     * Answers PwaService.isOnline() directly, the check the retry confirms an
+     * `online` event through, so these cases depend on neither
+     * navigator.onLine nor PwaService's own reachability probe.
+     */
     function stubOnline(reachable: boolean): jasmine.Spy {
       return spyOn(TestBed.inject(PwaService), 'isOnline').and.returnValue(reachable);
     }
@@ -718,8 +676,6 @@ describe('CurrencyService rate initialization', () => {
       window.dispatchEvent(new Event('online'));
       await flush();
 
-      // isOnline() is the first thing the retry handler reads; it staying
-      // unread proves no handler ran at all, not merely that it declined.
       expect(isOnlineSpy).not.toHaveBeenCalled();
       expect(currencyApiCallCount(fetchSpy)).toBe(0);
     });
@@ -730,11 +686,6 @@ describe('CurrencyService rate initialization', () => {
       expect(service.rateSource()).toBe('fallback');
 
       stubOnline(true);
-      // The instance's own attempts, not the page-wide fetch count: `online`
-      // is a window event, so a URL-filtered fetch count would credit this
-      // instance with the attempts of any other instance still listening. A
-      // spy on this instance keeps the count about this one alone, whatever
-      // else the page holds.
       const refreshSpy = spyOn(service, 'refreshRates').and.callThrough();
       for (let attempt = 0; attempt < 4; attempt++) {
         window.dispatchEvent(new Event('online'));
@@ -768,18 +719,8 @@ describe('CurrencyService rate initialization', () => {
       expect(service.rateSource()).toBe('fallback');
 
       const isOnlineSpy = stubOnline(true);
-      // The instance's own attempts, not the page-wide fetch count: `online`
-      // is a window event, so a URL-filtered fetch count would credit this
-      // instance with the attempts of any other instance still listening. A
-      // spy on this instance keeps the count about this one alone, whatever
-      // else the page holds.
       const refreshSpy = spyOn(service, 'refreshRates').and.callThrough();
 
-      // Tears down the environment injector, running every DestroyRef.onDestroy
-      // hook — the teardown Angular runs between tests. No navigation destroys
-      // a root service; an injector torn down is the only way this instance
-      // ends, whether its boot fetch has settled, as here, or is still
-      // pending, as in the case below.
       TestBed.resetTestingModule();
 
       window.dispatchEvent(new Event('online'));
@@ -791,10 +732,6 @@ describe('CurrencyService rate initialization', () => {
     });
 
     it('a service destroyed before its boot fetch settles never arms', async () => {
-      // The boot fetch can outlive the injector: DestroyRef.onDestroy fires
-      // with nothing yet armed to remove, and only afterward does
-      // initializeRates's `finally` land on `fallback` and try to arm a
-      // listener on an already-torn-down instance.
       let rejectBootFetch!: (reason: unknown) => void;
       const fetchSpy = spyOn(window, 'fetch').and.callFake(
         () => new Promise<Response>((_resolve, reject) => { rejectBootFetch = reject; })
@@ -810,7 +747,6 @@ describe('CurrencyService rate initialization', () => {
       const isOnlineSpy = spyOn(TestBed.inject(PwaService), 'isOnline').and.returnValue(true);
       const refreshSpy = spyOn(service, 'refreshRates').and.callThrough();
 
-      // Destroyed while the boot fetch is still pending.
       TestBed.resetTestingModule();
 
       rejectBootFetch(new Error('network down in specs'));
@@ -861,8 +797,6 @@ describe('CurrencyService rate initialization', () => {
       window.dispatchEvent(new Event('online'));
       window.dispatchEvent(new Event('online'));
 
-      // Both dispatches ran synchronously above; the second must have found
-      // the first attempt already in flight rather than starting its own.
       expect(currencyApiCallCount(fetchSpy)).toBe(1);
 
       pending.resolve({ result: 'success', rates: FETCHED_RATES });
@@ -889,7 +823,6 @@ describe('CurrencyService rate initialization', () => {
       window.dispatchEvent(new Event('online'));
       await flush();
 
-      // The attempt spends here proves the offline dispatch above spent none.
       expect(service.rateSource()).toBe('live');
       expect(currencyApiCallCount(fetchSpy)).toBe(1);
     });

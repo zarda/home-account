@@ -2,11 +2,10 @@
 
 <mat-dialog-content>
   <div class="export-dialog-content">
-    <!-- Export Info -->
     <div class="export-info">
       <div class="info-item">
         <mat-icon>receipt_long</mat-icon>
-        <span>{{ transactionCount }} {{ 'reports.transactionsCount' | translate }}</span>
+        <span>{{ 'reports.exportTransactionCount' | translate: { count: transactionCount } }}</span>
       </div>
       <div class="info-item">
         <mat-icon>date_range</mat-icon>
@@ -14,7 +13,6 @@
       </div>
     </div>
 
-    <!-- Format Selection -->
     <div class="format-selection">
       <span class="section-label" id="format-label">{{ 'reports.exportFormat' | translate }}</span>
       <mat-radio-group [(ngModel)]="selectedFormat" class="format-radio-group" aria-labelledby="format-label">
@@ -34,7 +32,6 @@
       </mat-radio-group>
     </div>
 
-    <!-- Options -->
     @if (selectedFormat === 'csv') {
       <div class="export-options">
         <span class="section-label">{{ 'reports.options' | translate }}</span>
@@ -55,7 +52,6 @@
     [disabled]="isExporting()"
   >
     @if (isExporting()) {
-      <!-- The visible label beside it already announces the state. -->
       <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
       {{ 'reports.exporting' | translate }}
     } @else {

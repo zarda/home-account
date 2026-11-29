@@ -19,6 +19,8 @@ enum ShareIntakeStore {
     }
 
     /// Every readable waiting file, WITHOUT deleting anything delivered.
+    /// A sidecar that cannot be parsed, or whose payload is gone, can never be
+    /// delivered, so it is swept rather than skipped and walked again on every call.
     static func collectPendingShares(in folder: URL) -> [[String: String]] {
         var files: [[String: String]] = []
 
@@ -30,10 +32,6 @@ enum ShareIntakeStore {
                 let payloadName = sidecar["payload"],
                 let payload = try? Data(contentsOf: folder.appendingPathComponent(payloadName))
             else {
-                // Wreckage: a sidecar that cannot be parsed, or whose payload
-                // is gone, can never be delivered. Deleting it is sweeping,
-                // not destroying a share — an unparseable sidecar used to be
-                // skipped here and re-walked forever.
                 removeEntry(id: id, in: folder)
                 continue
             }
@@ -45,11 +43,6 @@ enum ShareIntakeStore {
                 "receivedAt": sidecar["receivedAt"] ?? "",
                 "base64": payload.base64EncodedString()
             ])
-            // Deliberately not deleted: the web layer decides what it kept
-            // and names it to completeEntries. If that call never lands, the
-            // same files are offered again next activation — a duplicate
-            // offer, which the review step absorbs, rather than a share
-            // destroyed before anyone saw it.
         }
 
         sweepOrphanedPayloads(in: folder)
@@ -57,8 +50,6 @@ enum ShareIntakeStore {
     }
 
     static func completeEntries(ids: [String], in folder: URL) {
-        // Ids are UUID basenames minted by the extension; anything carrying
-        // a path separator is not one of ours.
         for id in ids where !id.contains("/") && !id.contains("..") {
             removeEntry(id: id, in: folder)
         }

@@ -59,9 +59,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// SELF is the repo-root-relative form used in human-facing messages; the
-// self-test's spawned child needs SCRIPT_PATH instead — an absolute path
-// that still resolves after the child's cwd is redirected into a tmpdir.
+/**
+ * SELF is the repo-root-relative form used in human-facing messages; the
+ * self-test's spawned child needs SCRIPT_PATH instead — an absolute path
+ * that still resolves after the child's cwd is redirected into a tmpdir.
+ */
 const SELF = 'scripts/check-prod-env.mjs';
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const ENV_FILE = 'src/environments/environment.prod-local.ts';
@@ -147,6 +149,9 @@ function write() {
  * functions) against fixture files under a tmpdir, isolated from the real
  * repo, so --write's file I/O and the CLI's argv dispatch, exit codes, and
  * printed failure text are proven — not just the pure functions above.
+ * Each child's stdio is piped, since execFileSync otherwise copies a child's
+ * stderr into this process's own, and the red-path call would print its
+ * failure into the self-test's output, in CI too.
  */
 function selfTestSpawnVectors(check) {
   const root = mkdtempSync(join(tmpdir(), 'check-prod-env-'));
@@ -158,10 +163,6 @@ function selfTestSpawnVectors(check) {
     const marker = 'fixture-secret-9f3c';
     writeFileSync(envFile, `export const environment = { token: '${marker}' };\n`);
 
-    // stdio is piped explicitly (never the execFileSync default) so the
-    // deliberately-failing red-path call below cannot bleed its child's
-    // stderr live into this process's own — this self-test's own output
-    // must stay pristine, including when it runs inside CI.
     const spawnOptions = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
 
     execFileSync(process.execPath, [SCRIPT_PATH, '--write'], spawnOptions);

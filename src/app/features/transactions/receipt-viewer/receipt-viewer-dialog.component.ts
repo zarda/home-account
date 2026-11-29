@@ -51,8 +51,6 @@ export function openReceiptViewer(
   data: ReceiptViewerDialogData
 ): MatDialogRef<ReceiptViewerDialogComponent> {
   return dialog.open(ReceiptViewerDialogComponent, {
-    // Wider than the app-wide default, because the content is a photograph of
-    // a receipt and the point is to read what is printed on it.
     width: 'min(720px, calc(100vw - 32px))',
     data,
   });
@@ -125,9 +123,6 @@ export class ReceiptViewerDialogComponent {
   readonly total = this.slots.length;
 
   readonly index = signal(
-    // A slot is not a position — a removed image leaves a gap — and a caller
-    // can be holding a slot that has since been cleared, so an unknown slot
-    // opens on the first image rather than on nothing.
     Math.max(0, this.slots.findIndex(image => image.slot === this.data.slot))
   );
   readonly current = computed(() => this.slots[this.index()]);
@@ -165,9 +160,6 @@ export class ReceiptViewerDialogComponent {
   previous(): void {
     const target = this.index() - 1;
     this.show(target);
-    // Reaching the first image disables this same button (a browser drops
-    // focus from an element that becomes disabled) — the other arrow is
-    // always there to take it, since both render whenever the row does.
     if (target === 0) {
       focusWhenRendered(this.focus, '.next-button', this.abandoned);
     }
@@ -183,8 +175,6 @@ export class ReceiptViewerDialogComponent {
 
   /** Read this image back in the app's language. */
   async translateReceipt(): Promise<void> {
-    // The held buttons stay focusable and clickable (disabledInteractive), so
-    // a press with no provider still lands here and has to stop here.
     if (this.isLoading() || !this.available()) {
       return;
     }
@@ -207,10 +197,6 @@ export class ReceiptViewerDialogComponent {
       this.errorKey.set(this.receiptTranslation.failureKey(error));
       focusWhenRendered(this.focus, '.retry-button', this.abandoned);
     } finally {
-      // Guarded like the two branches above: a move between images already
-      // cleared this flag, and a request started for the new image may be
-      // running by now — clearing it again would take that one's spinner
-      // down with it.
       if (token === this.requestToken) {
         this.isLoading.set(false);
       }
@@ -233,8 +219,6 @@ export class ReceiptViewerDialogComponent {
   /** Show another image, and take its own reading with it. */
   private show(index: number): void {
     this.index.set(index);
-    // Bumping the token orphans a request still in flight for the image just
-    // left, so its answer lands as a no-op rather than under another photo.
     this.requestToken++;
     this.translation.set(null);
     this.errorKey.set(null);

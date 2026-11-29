@@ -1,7 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, so a
-// Firestore instance built from root `firebase/firestore` is incompatible
-// with the calls FirestoreService makes via @angular/fire.
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -23,22 +19,6 @@ import { TranslationService } from './translation.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the per-entry feedback delete against the
- * Firestore emulator and the real `firestore.rules`.
- *
- * This one exists because of what #306 actually was: the rules had permitted
- * an owner delete since the feature shipped, and the app never offered it. So
- * the claim the fix rests on — that the door can be opened with no rules
- * change and no deploy — is a claim about the *deployed* rules, and a mocked
- * FirestoreService cannot make it. What is checked here is that an owner's
- * delete is allowed, that a stranger's is not, and that update stays shut, so
- * opening the door did not widen anything else.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('FeedbackService delete (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -50,8 +30,6 @@ describe('FeedbackService delete (emulator smoke test)', () => {
   let uid: string;
   let service: FeedbackService;
 
-  // A second signed-in account, to prove the rule is about ownership rather
-  // than merely about being authenticated.
   let strangerApp: FirebaseApp;
   let strangerFirestore: Firestore;
 
@@ -65,8 +43,6 @@ describe('FeedbackService delete (emulator smoke test)', () => {
     firestore = getFirestore(app);
     connectFirestoreEmulator(firestore, FIRESTORE_HOST, FIRESTORE_PORT);
 
-    // A fresh anonymous user per run keeps the collection isolated; no
-    // cross-run cleanup needed.
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
@@ -112,8 +88,6 @@ describe('FeedbackService delete (emulator smoke test)', () => {
 
     await service.delete(remove);
 
-    // Read the collection, not a cached view: the point is that the document
-    // is gone from the server, which is what the About list is reading.
     const remaining = await storedIds();
     expect(remaining).not.toContain(remove);
     expect(remaining).toContain(keep);
@@ -129,8 +103,6 @@ describe('FeedbackService delete (emulator smoke test)', () => {
     expect(await storedIds()).toContain(id);
   });
 
-  // Opening the delete must not have loosened anything next to it: the
-  // stored record still has to match the mail the operator was already sent.
   it('still refuses an update from the owner', async () => {
     const id = await service.add('bug', 'the original wording');
 

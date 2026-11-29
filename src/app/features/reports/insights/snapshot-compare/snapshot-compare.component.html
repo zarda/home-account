@@ -87,7 +87,6 @@
       }
 
       @if (unchanged().length > 0) {
-        <!-- Said out loud rather than left as an absence the user has to spot. -->
         <p class="unchanged-line">
           {{ 'insights.compareUnchanged' | translate }}
           @for (entry of unchanged(); track entry.categoryId; let last = $last) {

@@ -42,7 +42,6 @@ describe('app-lock.utils', () => {
       expect(readPinRecord('user-1')).toBeNull();
     });
 
-    // This runs during bootstrap; a throw here would white-screen the app.
     it('treats unparseable storage as no credential', () => {
       localStorage.setItem(appLockStorageKey('user-1'), 'not json');
 

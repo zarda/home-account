@@ -1,8 +1,7 @@
 <div class="weekly-recap-settings">
-  <span class="section-label" id="weekly-recap-label">{{ 'settings.weeklyRecap' | translate }}</span>
+  <h2 class="section-label" id="weekly-recap-label">{{ 'settings.weeklyRecap' | translate }}</h2>
   <p class="section-description">{{ 'settings.weeklyRecapDescription' | translate }}</p>
 
-  <!-- The section names the group; the switch is named by the words it shows. -->
   <div class="setting-row" role="group" aria-labelledby="weekly-recap-label">
     <mat-slide-toggle
       [checked]="enabled()"

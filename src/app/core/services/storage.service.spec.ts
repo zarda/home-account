@@ -5,12 +5,6 @@ import { IMPORT_FILE_MAX_BYTES } from './share-intake.service';
 import { RECEIPT_IMAGE_UNREADABLE } from '../utils/receipt-image.utils';
 import storageRules from '../../../../storage.rules';
 
-/**
- * Unit tests for StorageService. The thin Firebase Storage pass-throughs
- * (ref/uploadBytes/getDownloadURL/deleteObject) are covered end-to-end by the
- * emulator smoke test (storage.service.smoke.spec.ts); here we only unit test
- * the deterministic logic (the size guard) that runs before any network call.
- */
 describe('StorageService', () => {
   let service: StorageService;
 
@@ -18,7 +12,6 @@ describe('StorageService', () => {
     TestBed.configureTestingModule({
       providers: [
         StorageService,
-        // Stub the Storage instance — the size-guard path never touches it.
         { provide: Storage, useValue: {} }
       ]
     });
@@ -33,10 +26,6 @@ describe('StorageService', () => {
     expect(MAX_RECEIPT_BYTES).toBe(2 * 1024 * 1024);
   });
 
-  // The stored-photo ceiling lives twice: here, and in storage.rules, which is
-  // what actually refuses an oversized upload. Nothing else ties the two
-  // together, so the rules file is read as text and every size clause in it is
-  // held to the constant.
   describe('the storage.rules size ceiling', () => {
     /** Multiplies a `2 * 1024 * 1024` expression out; anything but digits and `*` is refused, never evaluated. */
     function product(expression: string): number {
@@ -55,9 +44,6 @@ describe('StorageService', () => {
     );
 
     it('finds the size clauses it is meant to check', () => {
-      // Every mention of the size has to be a clause the pattern reads: one
-      // rewritten as `<` or with its operands reversed would otherwise drop
-      // out of the check below while the rules raise its ceiling.
       const mentions = storageRules.match(/request\.resource\.size\b/g) ?? [];
       expect(ceilings.length).toBeGreaterThan(0);
       expect(ceilings.length)
@@ -78,10 +64,6 @@ describe('StorageService', () => {
     });
   });
 
-  // An oversized image is no longer refused — it is compressed to fit, which
-  // is what storage.service.smoke.spec.ts proves against real Storage. What is
-  // still refused here is an oversized file nothing can decode, and it is
-  // refused by name: "attach failed" told a user nothing they could act on.
   it('names an oversized file it cannot decode, rather than failing vaguely', async () => {
     const undecodable = new File(
       ['x'.repeat(MAX_RECEIPT_BYTES + 1)],

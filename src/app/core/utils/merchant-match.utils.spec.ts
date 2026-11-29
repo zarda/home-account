@@ -15,8 +15,6 @@ describe('merchantKeysMatch', () => {
     });
 
     it('does not reach the containment rung for a two-character key', () => {
-      // 'ab' is inside 'abcdefgh', but two characters is too little evidence
-      // that they are the same payee.
       expect(merchantKeysMatch('ab', 'abcdefgh')).toBeFalse();
     });
 
@@ -32,10 +30,6 @@ describe('merchantKeysMatch', () => {
 
   describe('the empty guard, which is the whole behaviour change of the merge', () => {
     it('refuses two empty keys', () => {
-      // The detection copy called this a match. It never showed because
-      // computeRecurringGroups filters empty keys before clustering -- which
-      // is exactly the kind of caller-side rescue that stops working the
-      // moment a second caller appears.
       expect(merchantKeysMatch('', '')).toBeFalse();
     });
 
@@ -47,7 +41,6 @@ describe('merchantKeysMatch', () => {
 
   describe('the threshold', () => {
     it('matches at exactly the threshold, not just above it', () => {
-      // A pair scoring precisely the cut-off: the comparison is >=.
       const pair = ['abcd', 'abce'] as const;
       const score = bigramSimilarity(pair[0], pair[1]);
       expect(merchantKeysMatch(pair[0], pair[1], score)).toBeTrue();
@@ -79,24 +72,16 @@ describe('merchantKeysMatch', () => {
 
   describe('known costs, pinned so a change to them is deliberate', () => {
     it('matches a short key against an unrelated merchant that contains it', () => {
-      // The containment rung's price. Category blocking takes most of the
-      // sting out of it in the detection path, and dropping the rung would
-      // lose "starbucks" against "starbucks shibuya", which is what it is for.
       expect(merchantKeysMatch('cvs', 'cvs nails')).toBeTrue();
     });
 
     it('still cannot bridge two spellings that share no characters', () => {
-      // The gap #296 exists for. Neither containment nor character bigrams
-      // can see that these are one merchant.
       expect(merchantKeysMatch('amzn mktp de', 'amazon de')).toBeFalse();
       expect(merchantKeysMatch('7 eleven', 'セブン イレブン')).toBeFalse();
     });
   });
 
   describe('agrees with both implementations it replaces', () => {
-    // Temporary, and deliberately duplicative: it inlines the two bodies this
-    // module merged and asserts the merged one answers as they did. Delete it
-    // once the merge is old news -- it pins a refactor, not a behaviour.
     const detectionCopy = (a: string, b: string, threshold: number): boolean => {
       if (a === b) return true;
       const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];

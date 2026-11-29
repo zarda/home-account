@@ -1,7 +1,9 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// Named alias rather than a bare literal so later categories can be added
-// without reshaping documents that are already stored.
+/**
+ * Named alias rather than a bare literal so later categories can be added
+ * without reshaping documents that are already stored.
+ */
 export type FeedbackCategory = 'bug' | 'idea' | 'other';
 
 /**
@@ -20,6 +22,6 @@ export interface FeedbackEntry {
   appVersion: string;
   platform: string;
   locale: string;
-  createdAt?: Timestamp;  // stamped by FirestoreService.addDocument
-  updatedAt?: Timestamp;  // stamped by FirestoreService.addDocument
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { MatButtonModule } from '@angular/material/button';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -17,6 +18,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { APP_LOCK_TIMEOUT_MINUTES, effectiveAppLockTimeoutMinutes } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 @Component({
   selector: 'app-security-settings',
@@ -42,6 +44,11 @@ export class SecuritySettingsComponent {
   private biometric = inject(BiometricAuthService);
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   readonly pinLength = PIN_LENGTH;
   readonly timeoutOptions = APP_LOCK_TIMEOUT_MINUTES;
@@ -72,20 +79,50 @@ export class SecuritySettingsComponent {
     this.biometric.biometry() === 'faceId' ? 'appLock.faceId' : 'appLock.touchId'
   );
 
+  /**
+   * Puts Confirm PIN in error, with its message, when it differs from the new
+   * PIN: once it holds as many digits, or once it is left holding fewer. A
+   * PIN still being typed is not yet called wrong.
+   */
+  readonly pinsDiffer: ErrorStateMatcher = {
+    isErrorState: control =>
+      this.confirmPin !== '' &&
+      this.confirmPin !== this.newPin &&
+      (this.confirmPin.length >= this.newPin.length || !!control?.touched),
+  };
+
   get canSavePin(): boolean {
     return isValidPin(this.newPin) && this.newPin === this.confirmPin;
   }
 
+  /**
+   * Set a PIN or Change PIN: the form takes the button's place, so focus goes
+   * to New PIN, its first field.
+   */
   startPinSetup(): void {
-    this.newPin = '';
-    this.confirmPin = '';
-    this.isSettingPin.set(true);
+    this.openPinForm();
+    focusWhenRendered(this.focus, 'input[name="newPin"]');
   }
 
+  /**
+   * Cancel, or a saved PIN: the form goes, and focus goes back to the button
+   * that opens it again.
+   */
   cancelPinSetup(): void {
     this.newPin = '';
     this.confirmPin = '';
     this.isSettingPin.set(false);
+    focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
+  }
+
+  /**
+   * Turning the lock on with no PIN opens the form too, and leaves focus on
+   * the switch: a changed setting moves no focus.
+   */
+  private openPinForm(): void {
+    this.newPin = '';
+    this.confirmPin = '';
+    this.isSettingPin.set(true);
   }
 
   async savePin(): Promise<void> {
@@ -99,10 +136,11 @@ export class SecuritySettingsComponent {
     }
   }
 
+  /** Remove PIN goes with the PIN it removes, so focus goes to Set a PIN beside it. */
   async removePin(): Promise<void> {
     this.appLock.clearCredential();
+    focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
-      // A lock with no credential protects nothing; turn the setting off with it.
       this.enabled.set(false);
       await this.persist({ enableAppLock: false });
     }
@@ -113,7 +151,7 @@ export class SecuritySettingsComponent {
     this.enabled.set(enabled);
     await this.persist({ enableAppLock: enabled });
     if (enabled && !this.hasCredential()) {
-      this.startPinSetup();
+      this.openPinForm();
     }
   }
 
@@ -129,9 +167,6 @@ export class SecuritySettingsComponent {
 
   private async persist(patch: Record<string, unknown>): Promise<void> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(patch);
     } catch {
       this.notifications.error(this.translation.t('common.error'));

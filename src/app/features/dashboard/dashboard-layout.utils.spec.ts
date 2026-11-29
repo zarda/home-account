@@ -144,6 +144,10 @@ describe('CARD_TITLE_KEYS and CARD_ICONS', () => {
     expect(Object.keys(CARD_TITLE_KEYS).sort()).toEqual([...DASHBOARD_CARD_IDS].sort());
     expect(Object.keys(CARD_ICONS).sort()).toEqual([...DASHBOARD_CARD_IDS].sort());
   });
+
+  it('draws Upcoming Bills with the icon name event', () => {
+    expect(CARD_ICONS.upcoming).toBe('event');
+  });
 });
 
 describe('moveVisible', () => {
@@ -156,8 +160,6 @@ describe('moveVisible', () => {
     );
   });
 
-  // Budgets sits in the order but renders nothing while no budget is active,
-  // so a step taken over it would change nothing the menu's user can see.
   describe('with budgets in the order but not rendered', () => {
     const layout: DashboardLayout = {
       order: ['recent', 'upcoming', 'chart', 'budgets', 'insights'],
@@ -233,8 +235,6 @@ describe('layoutWrite', () => {
     });
   });
 
-  // A layout held while saving can lag a hide another device has since
-  // stored; an untouched field is judged from raw, so that hide stands.
   it('judges an untouched field from raw, not from a next that lags it', () => {
     const raw: StoredDashboardLayout = { hidden: ['chart'] };
     expect(layoutWrite(raw, layout(MOVED), touched('order'))).toEqual({
@@ -336,10 +336,6 @@ describe('layoutWrite', () => {
       });
     });
 
-    // The decision is this session's: the function sees the raw value this
-    // session last read, never the server. A custom order another device has
-    // stored since then is deleted by this write and lost (a Known gap,
-    // recorded in ADR 0166 and docs/dashboard.md).
     it('is deleted from this session\'s view, whatever the server now holds', () => {
       const raw: StoredDashboardLayout = { order: DEFAULT };
       const write = layoutWrite(raw, layout(DEFAULT, ['chart']), touched('hidden'));

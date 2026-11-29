@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { CHART_TOKEN_FALLBACKS, ChartPalette, ChartThemeService, hexToRgba } from './chart-theme.service';
 import { ThemeService } from './theme.service';
 import { AccessibilityService } from './accessibility.service';
-import { AUDIT_SCHEMES, channels, ratio, settleAnimations, tokenValue, withScheme } from './testing';
+import { AUDIT_SCHEMES, channels, computedAs, ratio, tokenValue, withScheme } from './testing';
 
 describe('ChartThemeService', () => {
   let service: ChartThemeService;
@@ -20,15 +20,6 @@ describe('ChartThemeService', () => {
     });
     service = TestBed.inject(ChartThemeService);
     themeService = TestBed.inject(ThemeService);
-  });
-
-  afterEach(() => {
-    // ThemeService keeps the real DOCUMENT here — readTokens() needs live
-    // computed styles — so setTheme() below stamps dark-theme/light-theme
-    // straight onto document.documentElement, which outlives this file's
-    // own TestBed teardown and would otherwise leak into whichever spec
-    // runs next.
-    document.documentElement.classList.remove('dark-theme', 'light-theme');
   });
 
   it('should be created', () => {
@@ -52,7 +43,6 @@ describe('ChartThemeService', () => {
       themeService.setTheme('dark');
       const after = service.palette();
 
-      // New snapshot object per flip — ng2-charts sees an options change.
       expect(after).not.toBe(before);
     });
 
@@ -113,12 +103,7 @@ describe('hexToRgba', () => {
   });
 });
 
-/**
- * The palette on the real ThemeService and AccessibilityService. Both stamp
- * their classes on <html> from an effect, and the palette is a computed over
- * their signals, so a class swapped by hand moves neither and proves nothing.
- */
-describe('ChartThemeService, on the real theme and accessibility services', () => {
+describe('ChartThemeService, on the real theme and accessibility services, since a class set on <html> by hand moves none of their signals', () => {
   type PaletteColour = Exclude<keyof ChartPalette, 'fontFamily'>;
 
   /** The token each palette colour is read from. */
@@ -138,19 +123,6 @@ describe('ChartThemeService, on the real theme and accessibility services', () =
   let service: ChartThemeService;
   let themeService: ThemeService;
   let accessibility: AccessibilityService;
-
-  /** What `<property>: <value>` computes to under the classes on <html> now. */
-  function computed(value: string, property = 'color'): string {
-    const probe = document.createElement('span');
-    probe.style.setProperty(property, value);
-    document.body.appendChild(probe);
-    try {
-      settleAnimations(document);
-      return getComputedStyle(probe).getPropertyValue(property);
-    } finally {
-      probe.remove();
-    }
-  }
 
   /** The surface Material paints a mat-card on, which every report chart sits in. */
   const card = () => channels(tokenValue('--mat-sys-surface-container-low')).rgb;
@@ -181,7 +153,7 @@ describe('ChartThemeService, on the real theme and accessibility services', () =
       withScheme(themeService, scheme, () => {
         const palette = service.palette();
         for (const [colour, token] of Object.entries(TOKENS) as [PaletteColour, string][]) {
-          expect(computed(palette[colour]))
+          expect(computedAs(palette[colour]))
             .withContext(`${scheme} ${colour} is ${token}`)
             .toBe(tokenValue(token));
         }
@@ -203,10 +175,10 @@ describe('ChartThemeService, on the real theme and accessibility services', () =
         const raised = service.palette();
         expect(raised).withContext(`${scheme} high contrast is a new snapshot`).not.toBe(before);
         expect(raised.grid).withContext(`${scheme} high-contrast grid moved`).not.toBe(before.grid);
-        expect(computed(raised.grid))
+        expect(computedAs(raised.grid))
           .withContext(`${scheme} high-contrast grid`)
           .toBe(tokenValue('--border-primary'));
-        expect(computed(raised.textMuted))
+        expect(computedAs(raised.textMuted))
           .withContext(`${scheme} high-contrast ticks`)
           .toBe(tokenValue('--text-muted'));
 
@@ -223,7 +195,7 @@ describe('ChartThemeService, on the real theme and accessibility services', () =
           setHighContrast(highContrast);
           const palette = service.palette();
           for (const edge of EDGES) {
-            expect(ratio(channels(computed(palette[edge])).rgb, card()))
+            expect(ratio(channels(computedAs(palette[edge])).rgb, card()))
               .withContext(`${scheme}${highContrast ? ' high-contrast' : ''} ${edge} on the card`)
               .toBeGreaterThanOrEqual(3);
           }
@@ -240,7 +212,7 @@ describe('ChartThemeService, on the real theme and accessibility services', () =
 
     withScheme(themeService, 'light', () => {
       for (const [token, fallback] of Object.entries(CHART_TOKEN_FALLBACKS)) {
-        expect(computed(fallback)).withContext(token).toBe(tokenValue(token));
+        expect(computedAs(fallback)).withContext(token).toBe(tokenValue(token));
       }
     });
   });

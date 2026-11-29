@@ -1,8 +1,6 @@
 import { emulatorCustomToken } from './emulator-custom-token';
 
 describe('emulatorCustomToken', () => {
-  // A JWT segment is base64url without padding. Reversed here by hand, so the
-  // check does not lean on the encoder it is checking.
   const decode = (segment: string): Record<string, unknown> => {
     const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as Record<
@@ -12,9 +10,6 @@ describe('emulatorCustomToken', () => {
   };
 
   it('names the uid in an unsigned JWT the auth emulator accepts', () => {
-    // Runs of '>' and '?' encode to '+' and '/' in plain base64 whatever their
-    // offset, and the header's own length leaves padding behind, so a token
-    // built with btoa alone fails the last check.
     const uid = 'rival->>>>>-?????';
 
     const token = emulatorCustomToken(uid);

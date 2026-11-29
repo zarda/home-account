@@ -75,33 +75,42 @@ export class SpendingAnalysisComponent {
   private _dateRange = signal<{ start: Date; end: Date }>({ start: new Date(), end: new Date() });
   private _currency = signal('USD');
 
-  // Expose currency for template
+  /**
+   * The base currency the reports page passes in, which the summary cards and
+   * the category list total and format their amounts in.
+   */
   get currencyCode(): string {
     return this._currency();
   }
 
   chartType = 'line' as const;
 
-  // Get currency symbol dynamically
+  /**
+   * The base currency's symbol for the chart's currency axis and its currency
+   * tooltips, or its code where the currency has none.
+   */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
     return info?.symbol || this._currency();
   }
 
-  // Base-currency value: write-time snapshot first (deterministic), live
-  // conversion only as a legacy fallback.
+  /**
+   * Base-currency value: write-time snapshot first (deterministic), live
+   * conversion only as a legacy fallback.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this._currency());
   }
 
-  // Chart options as computed signal to prevent re-renders
+  /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'line'>['options'] => {
     const symbol = this.getCurrencySymbol();
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
-    // Percent axis for the savings-rate line, kept separate so it never
-    // fights with the currency scale for its range (no beginAtZero: negative
-    // rates need to plot below the line).
+    /**
+     * The savings-rate line's own percent scale, apart from the currency
+     * scale so that neither one's figures set the other's range.
+     */
     const percentAxis = {
       position: 'right' as const,
       grid: { ...axis.grid, drawOnChartArea: false },
@@ -130,8 +139,6 @@ export class SpendingAnalysisComponent {
           callbacks: {
             label: (context) => {
               const value = context.parsed.y ?? 0;
-              // The savings-rate series shares this callback with the two
-              // currency series, so it needs its own percent formatting.
               if (context.dataset.yAxisID === 'y1') {
                 return `${context.dataset.label}: ${value.toFixed(1)}%`;
               }
@@ -152,22 +159,22 @@ export class SpendingAnalysisComponent {
             },
           },
         },
-        // Declared only when the line is there to use it: Chart.js defaults a
-        // scale to display: true rather than 'auto', so an unreferenced y1 is
-        // still laid out and drawn — a bare 0%–1% axis down the right edge.
         ...(this.showSavingsSeries() ? { y1: percentAxis } : {}),
       },
     };
   });
 
-  // Computed: Monthly data aggregation
+  /**
+   * One entry per calendar month of the selected range, a month with no rows
+   * included at zero: the chart plots it over a range of more than 45 days, and
+   * the savings rates are always taken from it.
+   */
   monthlyData = computed<MonthlyData[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
 
     const monthlyMap = new Map<string, { income: number; expense: number }>();
 
-    // Initialize all months in range
     const start = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
     const end = new Date(range.end.getFullYear(), range.end.getMonth(), 1);
 
@@ -178,7 +185,6 @@ export class SpendingAnalysisComponent {
       current.setMonth(current.getMonth() + 1);
     }
 
-    // Aggregate transactions by month (convert to current base currency dynamically)
     for (const t of transactions) {
       const date = t.date.toDate();
       const key = monthKey(date);
@@ -194,17 +200,15 @@ export class SpendingAnalysisComponent {
       }
     }
 
-    // Convert to array and sort
     const locale = this.translationService.getIntlLocale();
     return Array.from(monthlyMap.entries())
       .map(([key, data]) => {
         const [year, month] = key.split('-');
-        // Use locale-aware month name
         const monthDate = new Date(parseInt(year), parseInt(month) - 1);
         const monthLabel = monthDate.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
         return {
           month: monthLabel,
-          monthKey: key, // Keep sortable key
+          monthKey: key,
           income: data.income,
           expense: data.expense,
           balance: data.income - data.expense,
@@ -213,18 +217,22 @@ export class SpendingAnalysisComponent {
       .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
   });
 
-  // Span of the selected range in whole days — drives chart granularity.
+  /** Span of the selected range in whole days — drives chart granularity. */
   private daySpan = computed(() => {
     const r = this._dateRange();
     return Math.max(0, Math.round((r.end.getTime() - r.start.getTime()) / 86_400_000));
   });
 
-  // "This Month" (and shorter) charts daily so it reads as a cumulative line
-  // instead of two lone monthly dots; 3M/Year keep the monthly series.
+  /**
+   * "This Month" (and shorter) charts daily so it reads as a cumulative line
+   * instead of two lone monthly dots; 3M/Year keep the monthly series.
+   */
   granularity = computed<'day' | 'month'>(() => (this.daySpan() <= 45 ? 'day' : 'month'));
 
-  // Daily cumulative buckets across the range. Running totals mean a sparse
-  // month still draws a rising line rather than a scatter of isolated points.
+  /**
+   * Daily cumulative buckets across the range. Running totals mean a sparse
+   * month still draws a rising line rather than a scatter of isolated points.
+   */
   private dailyData = computed<MonthlyData[]>(() => {
     const transactions = this._transactions();
     const range = this._dateRange();
@@ -272,16 +280,18 @@ export class SpendingAnalysisComponent {
       });
   });
 
-  // The series actually plotted, resolved from the range's granularity.
+  /** The series actually plotted, resolved from the range's granularity. */
   trendData = computed<MonthlyData[]>(() =>
     this.granularity() === 'day' ? this.dailyData() : this.monthlyData()
   );
 
-  // Per-month savings rate as a percentage. Guarded on `income > 0` rather
-  // than `!== 0` so pathological negative income also yields null instead of
-  // a nonsensical rate; negative rates from expenses exceeding income are
-  // kept as real values. Month granularity only — the daily series is
-  // cumulative, so a per-day rate would be measuring something else.
+  /**
+   * Per-month savings rate as a percentage. Guarded on `income > 0` rather
+   * than `!== 0` so pathological negative income also yields null instead of
+   * a nonsensical rate; negative rates from expenses exceeding income are
+   * kept as real values. Month granularity only — the daily series is
+   * cumulative, so a per-day rate would be measuring something else.
+   */
   monthlySavingsRates = computed<(number | null)[]>(() =>
     this.monthlyData().map(({ income, expense }) =>
       income > 0 ? ((income - expense) / income) * 100 : null
@@ -302,11 +312,10 @@ export class SpendingAnalysisComponent {
       this.monthlySavingsRates().some(rate => rate !== null)
   );
 
-  // Chart data as computed signal to prevent re-renders
+  /** Chart data as computed signal to prevent re-renders */
   chartData = computed((): ChartData<'line'> => {
     const data = this.trendData();
     const palette = this.chartTheme.palette();
-    // Drop point markers on the dense daily line; keep them on sparse months.
     const pointRadius = this.granularity() === 'day' ? 0 : 3;
 
     const datasets: ChartData<'line'>['datasets'] = [
@@ -330,8 +339,6 @@ export class SpendingAnalysisComponent {
       },
     ];
 
-    // No line at all beats a legend entry for a series that is entirely
-    // gaps (e.g. every month in range has zero income).
     if (this.showSavingsSeries()) {
       datasets.push({
         label: this.translationService.t('reports.savingsRate'),
@@ -371,9 +378,11 @@ export class SpendingAnalysisComponent {
     return variance === 0 ? 0 : covariance / variance;
   }
 
-  // Improving/declining/steady badge for the savings-rate line. Month
-  // granularity only, and needs at least two real (non-null) months —
-  // a single point has no slope to speak of.
+  /**
+   * Improving/declining/steady badge for the savings-rate line. Month
+   * granularity only, and needs at least two real (non-null) months —
+   * a single point has no slope to speak of.
+   */
   savingsTrend = computed<'improving' | 'declining' | 'steady' | null>(() => {
     if (this.granularity() !== 'month') {
       return null;
@@ -393,7 +402,7 @@ export class SpendingAnalysisComponent {
     return 'steady';
   });
 
-  // Computed: Summary statistics (using dynamic conversion)
+  /** Computed: Summary statistics (using dynamic conversion) */
   totalIncome = computed(() => {
     return this._transactions()
       .filter(t => t.type === 'income')
@@ -414,9 +423,11 @@ export class SpendingAnalysisComponent {
     return (this.netSavings() / income) * 100;
   });
 
-  // Top spending categories (using dynamic conversion). The shared fold ranks
-  // them and breaks an exact tie by category id, so a tie at rank five shows
-  // the same category on every render.
+  /**
+   * Top spending categories (using dynamic conversion). The shared fold ranks
+   * them and breaks an exact tie by category id, so a tie at rank five shows
+   * the same category on every render.
+   */
   topCategories = computed(() => {
     const categories = this._categories();
     const totalExpense = this.totalExpenses();

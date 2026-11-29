@@ -73,13 +73,6 @@ describe('GoalContributeDialogComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>` and set `direction`
- * and `amount` on the instance directly, so nothing proves that the toggle
- * group and the number field are actually bound to them, that the confirm
- * button is gated on `isValid`, or that the header's close-X reaches
- * `onCancel`. Those are the only ways a user reaches any of it.
- */
 describe('GoalContributeDialogComponent, through its own template', () => {
   let fixture: ComponentFixture<GoalContributeDialogComponent>;
   let dialogRef: jasmine.SpyObj<MatDialogRef<GoalContributeDialogComponent>>;
@@ -158,19 +151,13 @@ describe('GoalContributeDialogComponent, through its own template', () => {
 
   it('starts on add, and says so to a screen reader', async () => {
     fixture.detectChanges();
-    // `[(ngModel)]` writes its initial value through a microtask, so the
-    // toggle group is still unselected on the first change-detection pass.
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // A single-select toggle group is a radio group, so the state a screen
-    // reader reads is aria-checked, not aria-pressed.
     expect(toggle('add').getAttribute('aria-checked')).toBe('true');
     expect(toggle('withdraw').getAttribute('aria-checked')).toBe('false');
   });
 
-  // A radio group is entered by its name, so a reader hears what the two
-  // choices decide before the first of them.
   it('names its Add / Take back group', () => {
     fixture.detectChanges();
 

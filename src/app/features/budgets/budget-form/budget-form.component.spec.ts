@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { By } from '@angular/platform-browser';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
+import { MatTooltip } from '@angular/material/tooltip';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -14,16 +15,19 @@ import { SupportedLocale, TranslationService } from '../../../core/services/tran
 import { NotificationService } from '../../../core/services/notification.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { Budget, Category, DEFAULT_FONT_SCALE, FONT_SCALES, User } from '../../../models';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
   type Translator,
+  accessibleDescription,
   accessibleName,
   catalogTranslator,
   chooseOption,
   contentWidthPx,
   eachOptionState,
+  expectPainted,
+  expectToken,
   iconBox,
   iconSquare,
   paintedBackground,
@@ -231,6 +235,32 @@ describe('BudgetFormComponent', () => {
 
     it('should create', () => {
       expect(component).toBeTruthy();
+    });
+
+    it('closes the categories read it opened once it is destroyed', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.categories.set([]);
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(BudgetFormComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+    });
+
+    it('opens and closes its own categories read when the list is already cached', () => {
+      const live = new Subject<Category[]>();
+      mockCategoryService.categories.set(mockCategories);
+      mockCategoryService.loadCategories.and.returnValue(live);
+      const own = TestBed.createComponent(BudgetFormComponent);
+      own.detectChanges();
+      expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+      own.destroy();
+
+      expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
     });
 
     it('should initialize form with empty values', () => {
@@ -480,7 +510,7 @@ describe('BudgetFormComponent', () => {
     });
 
     it('should include startDate in createBudget when provided', async () => {
-      const customStartDate = new Date(2024, 0, 15); // Jan 15, 2024
+      const customStartDate = new Date(2024, 0, 15);
       component.form.patchValue({
         name: 'Test Budget',
         categoryId: 'cat1',
@@ -582,7 +612,6 @@ describe('BudgetFormComponent', () => {
 
     it('should display dialog title for add mode', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Create Budget') || compiled.textContent?.includes('budget.createBudget')).toBe(true);
     });
 
@@ -597,7 +626,6 @@ describe('BudgetFormComponent', () => {
 
     it('should display cancel and create buttons', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Cancel') || compiled.textContent?.includes('common.cancel')).toBe(true);
       expect(compiled.textContent?.includes('Create Budget') || compiled.textContent?.includes('budget.createBudget')).toBe(true);
     });
@@ -642,6 +670,24 @@ describe('BudgetFormComponent', () => {
         expect(component.form.value.startDate).toBeNull();
         expect(errors()).toEqual([]);
       });
+
+      it('says when the period begins under the field and describes its input by those words, with nothing left to hover for', () => {
+        const host = fixture.nativeElement as HTMLElement;
+        const input = host.querySelector<HTMLInputElement>('input[formControlName="startDate"]');
+        const field = input?.closest('mat-form-field') ?? null;
+        expect(field).withContext("the start date's field").not.toBeNull();
+        if (!input || !field) return;
+
+        expect(field.querySelector('mat-hint')?.textContent?.trim())
+          .withContext('the words shown under the field')
+          .toBe('budget.startDateTooltip');
+        expect(accessibleDescription(input))
+          .withContext('what a screen reader hears after the name, on focus alone')
+          .toBe('budget.startDateTooltip');
+        expect(fixture.debugElement.queryAll(By.directive(MatTooltip)).length)
+          .withContext('a tooltip, which neither a Tab into the input nor a touch shows')
+          .toBe(0);
+      });
     });
 
     describe('the category options', () => {
@@ -653,25 +699,18 @@ describe('BudgetFormComponent', () => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
       });
 
-      // The viewValue is what typeahead matches; an icon nested in a wrapper
-      // put its ligature in front of every name.
       it('names each option by its category alone', () => {
         expect(categorySelect().injector.get(MatSelect).options.map(option => option.viewValue))
           .toEqual(['Food & Drinks', 'Transportation']);
       });
 
       it('sizes each option icon at --text-lg, a square of it', () => {
-        // A pin: `mat-option > mat-icon` keeps the size the icon's old important large-text utility gave it.
         (categorySelect().nativeElement.querySelector('.mat-mdc-select-trigger') as HTMLElement).click();
         fixture.detectChanges();
 
         const icons = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option mat-icon'));
         expect(icons.length).toBe(2);
-        const probe = document.createElement('span');
-        probe.style.fontSize = 'var(--text-lg)';
-        document.body.appendChild(probe);
-        const expected = getComputedStyle(probe).fontSize;
-        probe.remove();
+        const expected = tokenValue('--text-lg', 'font-size');
         for (const icon of icons) {
           const style = getComputedStyle(icon);
           expect(style.fontSize).toBe(expected);
@@ -696,7 +735,6 @@ describe('BudgetFormComponent', () => {
 
     beforeEach(() => renderOnDialogSurface());
 
-    // The category select's panel renders into the CDK overlay.
     afterEach(() => {
       document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
@@ -707,7 +745,6 @@ describe('BudgetFormComponent', () => {
       expect(ends.map(end => end.textContent?.trim())).toEqual(['50%', '100%']);
       const lines = [
         ['label', label, '--text-muted'],
-        // The value sits beside the label's words, outside the span that names the slider.
         ['value', label.parentElement!.querySelector('strong') as HTMLElement, '--text-secondary'],
         ['scale start', ends[0], '--text-muted'],
         ['scale end', ends[1], '--text-muted'],
@@ -715,20 +752,13 @@ describe('BudgetFormComponent', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const [name, node, token] of lines) {
-            expect(getComputedStyle(node).color).withContext(`${theme} ${name}`).toBe(tokenValue(token));
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} on the dialog`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(node, token, `${theme} ${name}`);
           }
         });
       }
     });
 
-    // A category's glyph is drawn on the dialog in the closed select, and in
-    // the panel on an option at rest, active and selected; it is corrected
-    // for each. Each probe is chosen in turn, so each is seen selected.
     it('draws each category glyph at AA or better in the closed select and on its panel at rest, active and selected, in both themes', () => {
       const probes: Category[] = Object.entries(GLYPH_PROBE_COLOURS).map(([scheme, color], i) => ({
         ...mockCategories[0],
@@ -764,23 +794,42 @@ describe('BudgetFormComponent', () => {
       }
     });
 
-    it('colours the actions rule with --border-primary, in both themes', () => {
-      const actions = getComputedStyle(el().querySelector('mat-dialog-actions') as HTMLElement);
+    it("paints the currency and period values, and the value the slider's focused thumb shows, at AA on the dialog, in both themes", () => {
+      fixture.detectChanges();
+      const values = Array.from(el().querySelectorAll<HTMLElement>('.mat-mdc-select-value-text'));
+      expect(values.map(value => value.textContent?.trim()))
+        .withContext('the values an add form opens on, the category still empty')
+        .toEqual(['USD', 'Monthly']);
+      const thumb = el().querySelector<HTMLInputElement>('mat-slider input[type="range"]');
+      expect(thumb).withContext('the slider thumb').not.toBeNull();
+      const page = document.scrollingElement ?? document.documentElement;
+      const found = page.scrollTop;
+      thumb?.focus({ preventScroll: true });
+      fixture.detectChanges();
+      expect(page.scrollTop).withContext("focusing the thumb leaves Karma's page where it found it").toBe(found);
+      const shown = el().querySelector<HTMLElement>('.mdc-slider__value-indicator-text');
+      expect(shown?.textContent?.trim()).withContext('the value its bubble shows once the thumb has focus').toBe('80');
+
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          expect(actions.borderTopColor).withContext(`${theme} actions rule`).toBe(tokenValue('--border-primary'));
+          for (const value of values) {
+            expectPainted(value, '--mat-sys-on-surface', `${theme} ${value.textContent?.trim()}, a select value axe leaves undecided`);
+          }
+          expectPainted(shown, '--mat-sys-on-primary', `${theme} the slider's shown value, on its --mat-sys-primary bubble`);
+        });
+      }
+    });
+
+    it('colours the actions rule with --border-primary, in both themes', () => {
+      const actions = el().querySelector('mat-dialog-actions');
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          expectToken(actions, '--border-primary', `${theme} actions rule`, 'border-top-color');
         });
       }
     });
   });
 
-  /**
-   * The alert threshold slider is reached as its `<input type="range">`,
-   * which is named by the label's words alone. The value beside them is
-   * Material's own `aria-valuetext` on the same input, so the name does not
-   * repeat it. Each locale renders its catalog's words, on the surface the
-   * dialog gives the form.
-   */
   describe('names (real template)', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
     const el = () => fixture.nativeElement as HTMLElement;
@@ -806,19 +855,6 @@ describe('BudgetFormComponent', () => {
     }
   });
 
-  /**
-   * styles.scss grows a Material button to fit its content and its padding
-   * (min-height: fit-content). Material displays a mat-spinner as a block, so
-   * a spinner in the label stacks above the text: 20 px over a 21 px line,
-   * plus 8, made Save 49 px at the default scale, 52.15 at Large and 55.3 at
-   * Extra large, beside Cancel's 40, for as long as the save ran. Laid on the
-   * label's line, it leaves Save at Material's 40.
-   *
-   * Karma's page loads styles.scss after the components' stylesheets, so a
-   * utility class on the spinner wins there; in the app Material's rule lands
-   * after it and wins. Each case puts Material's rule last, as the app does.
-   * The face is pinned as docs/testing.md *Karma serves no fonts* says.
-   */
   describe('the Save button while it saves (real template)', () => {
     let appOrder: HTMLStyleElement;
 
@@ -850,34 +886,13 @@ describe('BudgetFormComponent', () => {
         if (!save) return;
         expect(textLines(save.querySelector('.mdc-button__label') as HTMLElement)).withContext('label lines').toBe(1);
         expect(cancel.getBoundingClientRect().height).withContext('Cancel, px').toBe(40);
-        expect(save.getBoundingClientRect().height).withContext('Save, px').toBe(40);
+        expect(save.getBoundingClientRect().height)
+          .withContext("Save, px, with Material's spinner rule loaded last, as the app loads it")
+          .toBe(40);
       });
     }
   });
 
-  /**
-   * Budget Period and Start Date share a row while each half can hold the
-   * start date's resting label beside its calendar button, and wrap, each
-   * taking the whole row, once it cannot (budget-form.component.scss). The
-   * row reads its own room, not the window, so the cases size the host as
-   * the dialog is sized and read the live layout. On a 375 px phone the
-   * dialog is its 95vw maxWidth, 356 px, and halved, the start date's label
-   * was cut, with an ellipsis, and ran under the calendar button, which
-   * paints over it (the browser run, in en, ja and tc). Wherever 95vw is
-   * wider, from a window of about 505 px, the dialog is its own 480 px, a
-   * 432 px row at the default text size, where the two keep their row.
-   *
-   * The account's text size is set on the root before the form renders, as
-   * AccessibilityService sets it, and Karma loads styles.scss, whose html
-   * rule reads it: at Large and Extra large the 480 px dialog's row is 424.8
-   * and 417.6 px. Halved, the browser run found the label 31.6 px under the
-   * button at Extra large in en, 7.6 in ja and 29.2 in tc, and ja's hint,
-   * 166 px, in a 138 px room. The face is pinned as docs/testing.md *Karma
-   * serves no fonts* says. en is wider in Verdana than in the app's PT Sans,
-   * so the default-size 480 px case reads en's layout alone; ja's and tc's
-   * glyphs are an em in any face, so for them the case reads the label and
-   * the hint as well.
-   */
   describe('the period and the start date (real template)', () => {
     /** The dialog in a 375 px window: its 95vw maxWidth. */
     const PHONE_DIALOG_PX = 356;
@@ -973,7 +988,7 @@ describe('BudgetFormComponent', () => {
       const start = fieldOf('startDate')?.getBoundingClientRect();
       expect(row && period && start).withContext(`${context}: the row and its two fields`).toBeTruthy();
       if (!row || !period || !start) return;
-      const across = row.getBoundingClientRect().width; // not clientWidth, which rounds 417.6
+      const across = row.getBoundingClientRect().width;
       expect(start.top)
         .withContext(`${context}: the start date's top, px, against the period's bottom`)
         .toBeGreaterThanOrEqual(period.bottom - 0.5);
@@ -1013,6 +1028,55 @@ describe('BudgetFormComponent', () => {
         expectPlaceholderWhole(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
       });
     }
+
+    /**
+     * The words that say when a budget's period begins, shown under the start
+     * date and describing its input: each of their lines inside the field,
+     * however many the half or the row gives them, so none runs into the
+     * alert threshold below it.
+     */
+    function expectHintInsideItsField(locale: SupportedLocale, context: string): void {
+      const field = fieldOf('startDate');
+      const input = field?.querySelector<HTMLInputElement>('input') ?? null;
+      const hint = field?.querySelector<HTMLElement>('mat-hint') ?? null;
+      const threshold = el().querySelector<HTMLElement>('.threshold-section');
+      expect(hint).withContext(`${context}: the hint under the start date`).not.toBeNull();
+      if (!field || !input || !hint || !threshold) return;
+      const words = catalogTranslator(locale, { strict: true })('budget.startDateTooltip');
+      expect(hint.textContent?.trim()).withContext(`${context}: the hint's words`).toBe(words);
+      expect(accessibleDescription(input)).withContext(`${context}: what the input is described by`).toBe(words);
+      expect(hint.scrollWidth).withContext(`${context}: the hint's words, px, against its box`).toBeLessThanOrEqual(hint.clientWidth);
+      const lines = hint.getBoundingClientRect();
+      expect(lines.bottom)
+        .withContext(`${context}: the hint's last line, px, against its field's bottom`)
+        .toBeLessThanOrEqual(field.getBoundingClientRect().bottom + 0.5);
+      expect(lines.bottom)
+        .withContext(`${context}: the hint's last line, px, against the alert threshold's top`)
+        .toBeLessThanOrEqual(threshold.getBoundingClientRect().top + 0.5);
+    }
+
+    const HINT_LAYOUTS: readonly { widthPx: number; scale?: number; where: string }[] = [
+      { widthPx: PHONE_DIALOG_PX, where: `a phone's ${PHONE_DIALOG_PX} px dialog` },
+      { widthPx: PHONE_DIALOG_PX, scale: EXTRA_LARGE, where: `a phone's ${PHONE_DIALOG_PX} px dialog at text size ${EXTRA_LARGE}` },
+      { widthPx: DESKTOP_DIALOG_PX, where: `a desktop's ${DESKTOP_DIALOG_PX} px dialog, beside the period` },
+    ];
+
+    for (const locale of LOCALES) {
+      for (const { widthPx, scale, where } of HINT_LAYOUTS) {
+        it(`shows when the period begins under the start date, inside its field and above the alert threshold, in ${where}, in ${locale}`, async () => {
+          await renderAt(widthPx, locale, scale);
+          expectHintInsideItsField(locale, `${locale} in ${where}`);
+        });
+      }
+    }
+
+    it("words en's hint as a phrase that names the budget period with its article, being on screen and read with the input", async () => {
+      await renderAt(DESKTOP_DIALOG_PX, 'en');
+      const hint = fieldOf('startDate')?.querySelector<HTMLElement>('mat-hint') ?? null;
+      expect(hint?.textContent?.trim())
+        .withContext("en's words under the start date, which its input is described by")
+        .toBe('Defines when the budget period begins');
+    });
 
     it(`stacks the two in a ${WIDE_HOST_PX} px host at text size ${EXTRA_LARGE}, the basis growing with the text, in en`, async () => {
       await renderAt(WIDE_HOST_PX, 'en', EXTRA_LARGE);

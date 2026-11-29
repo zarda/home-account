@@ -127,10 +127,6 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.secrets.description',
     icon: 'key',
     route: '/ai',
-    // users/{uid}/secrets/providers is one document holding the encrypted
-    // keys, not a collection of records. Counting it would report 1, and
-    // reading it to count the configured providers would decrypt secrets for
-    // a number nobody needs.
     subcollection: null
   },
   {
@@ -196,8 +192,6 @@ export class StoredDataService {
   readonly counts = computed(() => this._counts());
 
   constructor() {
-    // Signing out drops the numbers with the session: the next account to
-    // sign in on a shared device must never see the previous one's totals.
     effect(() => {
       if (this.authService.userId() === null) {
         this._counts.set({});

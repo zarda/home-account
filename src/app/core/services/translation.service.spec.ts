@@ -6,10 +6,9 @@ import { AppDirectionality } from './app-directionality';
 describe('mapLocaleTag', () => {
   it('maps any Chinese tag to the Traditional Chinese catalog', () => {
     expect(mapLocaleTag('zh-TW')).toBe('tc');
-    // Lower-cased and Simplified: the only Chinese catalog we ship is tc, and
-    // the match must not depend on the casing the tag arrives in — a browser
-    // says `zh-TW`, a Google profile says `zh-CN`.
-    expect(mapLocaleTag('zh-cn')).toBe('tc');
+    expect(mapLocaleTag('zh-cn'))
+      .withContext('lower-cased and Simplified: tc is the only Chinese catalog, whatever the casing of the tag')
+      .toBe('tc');
   });
 
   it('maps Japanese tags with and without a region', () => {
@@ -22,9 +21,6 @@ describe('mapLocaleTag', () => {
   });
 
   it('returns null for a language we do not ship', () => {
-    // Null rather than 'en': the caller has to be able to tell "asked for
-    // English" from "asked for something we have no catalog for", because the
-    // second is what lets the Google account's language have a turn.
     expect(mapLocaleTag('fr')).toBeNull();
   });
 
@@ -59,8 +55,6 @@ describe('TranslationService', () => {
 
     service = TestBed.inject(TranslationService);
     httpMock = TestBed.inject(HttpTestingController);
-    // The real service would write `dir` on the page Karma is running in;
-    // spying on it keeps every locale switch below off the real document.
     setDirection = spyOn(TestBed.inject(AppDirectionality), 'setDirection');
   });
 
@@ -118,8 +112,6 @@ describe('TranslationService', () => {
       httpMock.expectOne('/assets/i18n/en.json').flush(mockTranslations);
       await promise;
 
-      // The UI falls back to English, but nothing detected it — which is the
-      // distinction the Google-account fallback hangs on.
       expect(service.currentLocale()).toBe('en');
       expect(service.detectedBrowserLocale).toBeNull();
     });
@@ -140,7 +132,6 @@ describe('TranslationService', () => {
     });
 
     it('should fallback to default on error', async () => {
-      // Capture console.error to verify it's called
       spyOn(console, 'error');
 
       const promise = service.setLocale('tc');
@@ -148,10 +139,8 @@ describe('TranslationService', () => {
       const req = httpMock.expectOne('/assets/i18n/tc.json');
       req.error(new ProgressEvent('error'));
 
-      // Wait a tick for the error handling
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      // Should fallback to en
       const fallbackReq = httpMock.expectOne('/assets/i18n/en.json');
       fallbackReq.flush(mockTranslations);
 
@@ -169,9 +158,6 @@ describe('TranslationService', () => {
       await promise;
 
       expect(document.documentElement.lang).toBe('zh-Hant');
-      // The direction travels with the language, through the service every
-      // Material/CDK component resolves — every locale we ship today is
-      // left-to-right, and this is the call an RTL one would ride.
       expect(setDirection).toHaveBeenCalledWith('ltr');
     });
 
@@ -321,12 +307,10 @@ describe('TranslationService', () => {
 
   describe('syncFromDatabase', () => {
     it('should sync valid locale', async () => {
-      // Initial load
       let promise = service.setLocale('en');
       httpMock.expectOne('/assets/i18n/en.json').flush(mockTranslations);
       await promise;
 
-      // Sync from database
       promise = service.syncFromDatabase('ja');
       httpMock.expectOne('/assets/i18n/ja.json').flush(mockTranslations);
       await promise;
@@ -340,7 +324,6 @@ describe('TranslationService', () => {
       await promise;
 
       await service.syncFromDatabase('en');
-      // No additional request should be made - verify still on en
       expect(service.currentLocale()).toBe('en');
     });
   });

@@ -28,7 +28,6 @@ describe('DialogHeaderComponent', () => {
       imports: [DialogHeaderComponent],
       providers: [
         { provide: TranslationService, useValue: translation },
-        // The header renders mat-dialog-title, which needs a dialog ref.
         { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
       ],
     }).compileComponents();
@@ -136,7 +135,6 @@ async function openHeadered(titleKey: string, icon: string, width = '480px'): Pr
   TestBed.tick();
   await firstValueFrom(ref.afterOpened());
   TestBed.tick();
-  // By the ref's own id, so a case reads the dialog it opened.
   const container = document.getElementById(ref.id);
   if (!container) throw new Error('The dialog did not open');
   container.style.fontFamily = RUNNER_FACE;
@@ -178,7 +176,6 @@ describe('DialogHeaderComponent in a real dialog, its row', () => {
   });
   const centre = (rect: DOMRect): number => (rect.top + rect.bottom) / 2;
 
-  // Pin: proved by deleting the row's ::before, its 40px strut.
   it('sets a short title midway between its start and the close button, on a 40px line (pin)', async () => {
     const { row, text, close } = parts(await openHeadered('transactions.note', 'notes'));
     const words = text.getBoundingClientRect();
@@ -191,7 +188,6 @@ describe('DialogHeaderComponent in a real dialog, its row', () => {
     expect(centre(words)).withContext('the title and the close button share one centre line').toBeCloseTo(centre(close), 1);
   });
 
-  // Pin: proved by deleting the title's flex-shrink: 1.
   it('wraps a title too long for one line and keeps the close button in the row (pin)', async () => {
     const { row, text, close } = parts(await openHeadered('transactions.select.stopTitle', 'group_remove', '343px'));
     const words = text.getBoundingClientRect();

@@ -12,25 +12,33 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of, throwError } from 'rxjs';
 import { BUDGET_TABS, BudgetsComponent } from './budgets.component';
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { CurrencyService } from '../../core/services/currency.service';
+import { AuthService } from '../../core/services/auth.service';
+import { provideAppDialogs } from '../../core/config/dialog.config';
 import { BudgetFormComponent } from './budget-form/budget-form.component';
+import { BudgetOverviewComponent } from './budget-overview/budget-overview.component';
 import { Budget } from '../../models';
 import {
   channels,
+  closeEveryDialog,
+  computedAs,
   createBudget,
   createCategory,
   createTranslationStub,
   headingOutline,
   paintedBackground,
   paintedColor,
+  pressMenuEntry,
   provideNoMotion,
   ratio,
   settleAnimations,
+  tokenValue,
   withTheme,
 } from '../../core/services/testing';
 
@@ -51,15 +59,16 @@ describe('BudgetsComponent', () => {
   };
   let dialog: jasmine.SpyObj<MatDialog>;
 
-  // Read lazily, so a test can set the params after TestBed is configured but
-  // before the component reads them at construction.
+  /**
+   * The query params the route stub's `snapshot` getter hands the page as it is
+   * built, read then and not before, so a case can set them after the TestBed
+   * is configured.
+   */
   let queryParams: Record<string, string>;
   const activatedRouteStub = {
     get snapshot() {
       return { queryParamMap: convertToParamMap(queryParams) };
     },
-    // What a link followed while the page is open arrives on. None is
-    // followed in this block, which reads the tab the page opens on.
     get queryParamMap() {
       return of(convertToParamMap({}));
     }
@@ -199,23 +208,10 @@ describe('BudgetsComponent', () => {
 
       expect(build().componentInstance.selectedTabIndex).toBe(0);
     });
-
-    // That BUDGET_TABS still describes the strip it names is asserted in
-    // app.smoke.spec.ts, which is the only place the real template renders —
-    // this spec stubs it out.
   });
 });
 
-/**
- * Every case above compiles the page with `{ imports: [], template: '' }`, so
- * the three-tab strip, the count badge, the three-way budget gate and the
- * add-budget control have never rendered. The badge in particular is a
- * template-only `@if` that nothing else evaluates.
- *
- * Partial render: the three feature children are left unresolved. Each has
- * its own spec, and none is asserted about here beyond existing.
- */
-describe('BudgetsComponent, through its own template', () => {
+describe('BudgetsComponent, through its own template, its three feature children left unrendered', () => {
   let fixture: ComponentFixture<BudgetsComponent>;
   let component: BudgetsComponent;
   let budgets: ReturnType<typeof signal<Budget[]>>;
@@ -283,18 +279,12 @@ describe('BudgetsComponent, through its own template', () => {
             EmptyStateComponent,
             TranslatePipe,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's. The budget overview, the recurring list and
-          // the goals page each have their own spec and stay unrendered here.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
       .compileComponents();
   });
 
-  // A budget alert's link is /budgets?tab=budgets. The page read the
-  // parameter once, as it was built, so the link did nothing when the page
-  // was already open on another tab (ADR 0167's Known gaps).
   describe('a ?tab= link followed while the page is open', () => {
     const activeTab = () => tabHeaders().findIndex(header => header.classList.contains('mdc-tab--active'));
     let navigate: jasmine.Spy;
@@ -329,9 +319,6 @@ describe('BudgetsComponent, through its own template', () => {
     });
 
     it('switches even when the link arrives before the strip has reported the reader\'s own choice', () => {
-      // The strip reports a chosen tab a turn after it moves. Inside that
-      // turn the page still holds the tab the last link named, and a binding
-      // alone would write nothing. No await between the click and the link.
       render();
       tabHeaders()[2].click();
       fixture.detectChanges();
@@ -345,8 +332,6 @@ describe('BudgetsComponent, through its own template', () => {
     });
 
     it('switches again for the same link, since each one is taken off the URL once it is read', async () => {
-      // The router ignores a navigation to the URL it is on, so a parameter
-      // left there would make the second tap of one alert do nothing.
       render();
       await follow('recurring');
       expect(activeTab()).toBe(1);
@@ -362,7 +347,6 @@ describe('BudgetsComponent, through its own template', () => {
     });
 
     it('leaves the reader on their tab when the parameters change without naming one', async () => {
-      // Pin. Mutation: read every emission as the first tab.
       render();
       await choose(2);
 
@@ -405,37 +389,18 @@ describe('BudgetsComponent, through its own template', () => {
     expect(el().querySelector('.tab-badge')).toBeNull();
   });
 
-  // The count is text, so it owes 4.5:1 to the tint it is painted on. The
-  // tint is opaque, mixed into the page the strip sits on, so that ratio is a
-  // property of two declared colours, not of whatever shows through. The pill
-  // itself is not a boundary the badge is recognised by: the digits carry it,
-  // so WCAG 1.4.11's 3:1 asks nothing of the tint against the strip, and the
-  // badge draws no edge that would owe it. It still has to read as a pill,
-  // which a tint within a few hundredths of the page does not.
   it('paints the budgets tab badge in --color-primary-text on an opaque primary tint of the page, a visible pill at 4.5:1 or better with no edge, in both themes', () => {
     render();
     const badge = el().querySelector<HTMLElement>('.tab-badge')!;
-
-    /** What `prop: value` computes to under the theme on <html> now. */
-    const computed = (value: string, prop: 'color' | 'backgroundColor') => {
-      const probe = document.createElement('span');
-      probe.style[prop] = value;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe)[prop];
-      } finally {
-        probe.remove();
-      }
-    };
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
         settleAnimations(document);
         const painted = getComputedStyle(badge);
-        expect(painted.color).withContext(`${theme} count`).toBe(computed('var(--color-primary-text)', 'color'));
+        expect(painted.color).withContext(`${theme} count`).toBe(tokenValue('--color-primary-text'));
         expect(painted.backgroundColor)
           .withContext(`${theme} tint`)
-          .toBe(computed('color-mix(in srgb, var(--color-primary) 16%, var(--surface-background))', 'backgroundColor'));
+          .toBe(computedAs('color-mix(in srgb, var(--color-primary) 16%, var(--surface-background))', 'background-color'));
         expect(channels(painted.backgroundColor).alpha).withContext(`${theme} tint is opaque`).toBe(1);
         expect(ratio(paintedBackground(badge), paintedBackground(badge.parentElement!)))
           .withContext(`${theme} pill against the strip behind it`)
@@ -473,7 +438,6 @@ describe('BudgetsComponent, through its own template', () => {
     expect(dialogSpy.open).toHaveBeenCalled();
   });
 
-  // No heading sits between the page's h1 and the tab's empty state.
   it("heads the empty state one level under the page's own heading", () => {
     render();
     component.isLoading.set(false);
@@ -517,5 +481,157 @@ describe('BudgetsComponent, through its own template', () => {
     const group = el().querySelector('mat-tab-group') as HTMLElement;
     expect(group.style.getPropertyValue('--mat-tab-header-animation-duration').trim())
       .toBe(component.tabAnimationDuration());
+  });
+});
+
+describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app's own confirm, takes its card and the menu button focus went back to off the page (real template)", () => {
+  let fixture: ComponentFixture<BudgetsComponent>;
+  let budgets: ReturnType<typeof signal<Budget[]>>;
+  let deleteBudget: jasmine.Spy;
+
+  const books = createBudget({ id: 'books', name: 'Books' });
+  const coffee = createBudget({ id: 'coffee', name: 'Coffee' });
+  const travel = createBudget({ id: 'travel', name: 'Travel' });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these budgets listed, its overview and cards drawn. */
+  function render(list: Budget[]): void {
+    budgets.set(list);
+    fixture = TestBed.createComponent(BudgetsComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The menu button of the card that names `name`. */
+  function menuButtonOf(name: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('app-budget-progress-card'))
+      .find(each => each.querySelector('.budget-name')?.textContent?.trim() === name);
+    expect(card).withContext(`the card of ${name}`).toBeDefined();
+    return card!.querySelector<HTMLElement>('.menu-btn')!;
+  }
+
+  /**
+   * Chooses Delete from the menu of the card that names `name` and presses
+   * the confirm's Delete. The confirm gives focus back to that card's menu
+   * button, past the closed menu, while the card is still listed.
+   */
+  async function confirmDeleteOf(name: string, id: string): Promise<void> {
+    const trigger = menuButtonOf(name);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteBudget).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's menu button while its card is listed")
+      .toBe(trigger);
+  }
+
+  /** The budgets' listener answers with those left, as Firestore's does at once for a delete made here. */
+  function answer(left: Budget[]): void {
+    budgets.set(left);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  beforeEach(async () => {
+    budgets = signal<Budget[]>([]);
+    deleteBudget = jasmine.createSpy('deleteBudget').and.resolveTo(undefined);
+
+    await TestBed.configureTestingModule({
+      imports: [BudgetsComponent],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({}) },
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+        {
+          provide: BudgetService,
+          useValue: { budgets, getBudgets: jasmine.createSpy('getBudgets').and.returnValue(of([])), deleteBudget },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            categories: signal([createCategory({ id: 'food' })]),
+            loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
+          },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CurrencyService, useValue: { formatCurrency: (amount: number, code: string) => `${code} ${amount}` } },
+        { provide: AuthService, useValue: { currentUser: () => ({ preferences: { baseCurrency: 'USD' } }) } },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(BudgetsComponent, {
+        set: {
+          imports: [
+            PageHeaderComponent,
+            CommonModule,
+            MatButtonModule,
+            MatIconModule,
+            MatTabsModule,
+            TabStripScrollDirective,
+            BudgetOverviewComponent,
+            LoadingSpinnerComponent,
+            EmptyStateComponent,
+            TranslatePipe,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the card now in its place', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    answer([books, travel]);
+
+    expect(document.activeElement).withContext("the menu button of Travel's card").toBe(menuButtonOf('Travel'));
+  });
+
+  it('hands focus to the menu button of the card before it when the last card goes', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Travel', 'travel');
+    answer([books, coffee]);
+
+    expect(document.activeElement).withContext("the menu button of Coffee's card").toBe(menuButtonOf('Coffee'));
+  });
+
+  it("hands focus to the empty state's Create Budget when the only card goes", async () => {
+    render([coffee]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    answer([]);
+
+    const create = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(create?.textContent).withContext("the empty state's button").toContain('budget.createBudget');
+    expect(document.activeElement).withContext("the empty state's Create Budget").toBe(create);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    const add = el().querySelector<HTMLElement>('.tab-header button')!;
+    add.focus();
+    answer([books, travel]);
+
+    expect(document.activeElement).withContext('Add Budget, where the reader put focus').toBe(add);
   });
 });

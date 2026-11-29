@@ -124,30 +124,24 @@ export class InsightsTabComponent implements OnInit {
     () => this.storedSnapshots()[0]?.facts ?? null);
 
   constructor() {
-    // Reload when the page's period selector moves. untracked keeps the read of
-    // the service out of the dependency set, so this fires on the input only.
     effect(() => {
       const period = this.period();
       untracked(() => this.insights.load(period));
     });
   }
 
+  /**
+   * The rules read keeps InsightsService's coverage input fresh: a conversion
+   * (or a rule added anywhere else) recomputes the facts, so what the rules
+   * cover leaves the figures and the list together. It stays open while its
+   * listener lives and ends with the tab. The closed months' snapshots are not
+   * awaited, and their failure is let go: the live tab does not depend on
+   * stored history.
+   */
   ngOnInit(): void {
-    // The constructor effect above performs the initial load once inputs are
-    // bound; loading here as well opened a second six-month listener on every
-    // first render.
     this.snapshots.watch().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    // Keeps InsightsService's coverage input fresh: a conversion (or a rule
-    // added anywhere else) recomputes the facts, so the covered group leaves
-    // the figures and the list together. Never completes, so its lifetime is
-    // the tab's.
     this.recurringService.getRecurring().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-    // Also triggered from the dashboard; the service shares one in-flight run,
-    // so this only matters for someone deep-linking straight to Reports, who
-    // would otherwise be a session behind on history.
-    this.snapshots.generateClosedMonths().catch(() => {
-      // Non-fatal: the live tab does not depend on stored history.
-    });
+    this.snapshots.generateClosedMonths().catch(() => undefined);
   }
 
   /**
@@ -155,7 +149,8 @@ export class InsightsTabComponent implements OnInit {
    *
    * Staleness is resolved only for the month actually opened. Fingerprinting
    * every stored month up front would mean a query per month for information
-   * nobody has asked for.
+   * nobody has asked for. A result that arrives once another month, or the
+   * live view, is open is dropped.
    */
   onMonthSelected(monthKey: string | null): void {
     this.viewedMonth.set(monthKey);
@@ -165,7 +160,6 @@ export class InsightsTabComponent implements OnInit {
     }
     this.snapshots.staleness(monthKey)
       .then(result => {
-        // Ignore a result that arrived after the user moved on.
         if (this.viewedMonth() === monthKey) {
           this.staleness.set(result);
         }
@@ -198,7 +192,6 @@ export class InsightsTabComponent implements OnInit {
       try {
         await this.snapshots.regenerate(monthKey);
         this.staleness.set(await this.snapshots.staleness(monthKey));
-        // Already translated, per the notification service's contract.
         this.notifications.success(this.translation.t('insights.snapshotRegenerated'));
       } catch {
         this.notifications.error(this.translation.t('insights.regenerateFailed'));

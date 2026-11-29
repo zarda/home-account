@@ -8,7 +8,8 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { InsightFacts, User } from '../../../../models';
 import { createUser } from '../../../../core/services/testing/test-data';
 import {
-  channels, createTranslationStub, paintedBackground, paintedColor, ratio, tokenValue, withTheme,
+  channels, consoleLines, createTranslationStub, expectEveryHeldLineRead, headingOutline,
+  paintedBackground, paintedColor, quietConsole, ratio, settleAnimations, tokenValue, withTheme,
 } from '../../../../core/services/testing';
 
 function factsFor(overrides: Partial<InsightFacts> = {}): InsightFacts {
@@ -117,7 +118,6 @@ describe('InsightNarrativeComponent', () => {
 
   describe('gating', () => {
     it('renders nothing with no provider configured', async () => {
-      // The rule-based cards are the feature; this only ever sits on top.
       hasProvider.set(false);
       build(facts());
       await settled();
@@ -127,8 +127,6 @@ describe('InsightNarrativeComponent', () => {
     });
 
     it('renders nothing when grounding is switched off', async () => {
-      // ragInsightsLevel is the user's existing control over how much of their
-      // data reaches a provider; detector output is grounding data.
       currentUser.set(createUser({
         preferences: { ...createUser().preferences, ragInsightsLevel: 'off' },
       }));
@@ -284,14 +282,6 @@ describe('InsightNarrativeComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the card's four
- * mutually exclusive body states — loading, error, unchanged, narrative — are
- * proven only as signals. Which one renders is a template decision, and
- * `formatted()` (the markdown-to-HTML step, and the sanitizer fallback behind
- * it) only ever reaches a user through `[innerHTML]`, which nothing until
- * here has rendered.
- */
 describe('InsightNarrativeComponent, through its own template', () => {
   let fixture: ComponentFixture<InsightNarrativeComponent>;
   let component: InsightNarrativeComponent;
@@ -364,7 +354,7 @@ describe('InsightNarrativeComponent, through its own template', () => {
   it('shows the spinner and locks the refresh button while a request is open', () => {
     render(factsFor());
 
-    expect(text('mat-card-title')).toBe('insights.narrativeTitle');
+    expect(text('.mat-mdc-card-title')).toBe('insights.narrativeTitle');
     expect(el().querySelector('app-loading-spinner')).not.toBeNull();
     expect(el().querySelector('app-loading-spinner')?.textContent).toContain('insights.narrativeLoading');
     expect((el().querySelector('.refresh') as HTMLButtonElement).disabled).toBeTrue();
@@ -378,12 +368,135 @@ describe('InsightNarrativeComponent, through its own template', () => {
 
     const body = el().querySelector('.narrative-body') as HTMLElement;
     expect(body).not.toBeNull();
-    // `formatted()` runs the text through markdownToHtml, so the emphasis
-    // arrives as real markup rather than as asterisks.
     expect(body.querySelector('strong')?.textContent).toBe('groceries');
     expect(text('.narrative-note')).toBe('insights.narrativeNote');
     expect(el().querySelector('app-loading-spinner')).toBeNull();
     expect((el().querySelector('.refresh') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('titles the card as an h2 and holds the narrative\'s own headings from h3 down, so a # opens no second h1 on Reports', async () => {
+    render(factsFor());
+    resolveNarrative('# Groceries\nYour **groceries** rose 18%.\n## Dining out\nUp a fifth.');
+    await drain();
+
+    expect(headingOutline(el()))
+      .toEqual(['h2 insights.narrativeTitle', 'h3 Groceries', 'h4 Dining out']);
+  });
+
+  it("sets its title in the look of every other card's title", async () => {
+    render(factsFor());
+    resolveNarrative('Your **groceries** rose 18%.');
+    await drain();
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const glyph = el().querySelector('.card-icon') as HTMLElement;
+    const size = tokenValue('--text-lg', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        const style = getComputedStyle(title);
+        expect({
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight: style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          textTransform: style.textTransform,
+          margin: style.margin,
+          color: style.color,
+        })
+          .withContext(`${theme}: Recent Transactions' title, --text-lg at 600 on a line one and a half times`
+            + " its size in the primary text, set as written, over Material's title-large tokens")
+          .toEqual({
+            fontSize: size,
+            fontWeight: '600',
+            lineHeight: `${parseFloat(size) * 1.5}px`,
+            letterSpacing: 'normal',
+            textTransform: 'none',
+            margin: '0px',
+            color: tokenValue('--text-primary'),
+          });
+        expect(getComputedStyle(glyph).color)
+          .withContext(`${theme}: the glyph beside it, still in the brand colour, with the card's gradient and border the mark of the model's text`)
+          .toBe(tokenValue('--color-primary'));
+      });
+    }
+  });
+
+  it("keeps its title's look whatever tag carries it, in both themes", async () => {
+    render(factsFor());
+    resolveNarrative('Your **groceries** rose 18%.');
+    await drain();
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const look = (node: Element) => {
+      const style = getComputedStyle(node);
+      return {
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        textTransform: style.textTransform,
+        margin: style.margin,
+        color: style.color,
+      };
+    };
+    const twinLook = () => {
+      const twin = document.createElement('span');
+      for (const attr of Array.from(title.attributes)) twin.setAttribute(attr.name, attr.value);
+      twin.textContent = title.textContent;
+      title.replaceWith(twin);
+      try {
+        return look(twin);
+      } finally {
+        twin.replaceWith(title);
+      }
+    };
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        expect(twinLook())
+          .withContext(`${theme}: the same title drawn as a span in the h2's place, its rule naming Material's class, not the tag`)
+          .toEqual(look(title));
+      });
+    }
+    expect(title.isConnected).withContext('the h2 back in its place').toBeTrue();
+  });
+
+  it('holds the raw headings of text the sanitiser takes from h3 down', async () => {
+    const warn = quietConsole('warn', ['[Insights] Potential XSS', 'WARNING: sanitizing HTML']);
+    render(factsFor());
+    resolveNarrative('<h1>Plan</h1><script>track()</script>\n<h2>Next month</h2>');
+    await drain();
+
+    expect(consoleLines(warn, '[Insights] Potential XSS').length)
+      .withContext('the text took the sanitiser, not the markdown renderer')
+      .toBeGreaterThan(0);
+    const body = el().querySelector('.narrative-body') as HTMLElement;
+    expect(body.querySelector('script')).withContext('the script').toBeNull();
+    expect(headingOutline(body)).toEqual(['h3 Plan', 'h4 Next month']);
+    consoleLines(warn, 'WARNING: sanitizing HTML');
+    expectEveryHeldLineRead(warn);
+  });
+
+  it('sets a held heading in the look of the level it was written at', async () => {
+    render(factsFor());
+    resolveNarrative('Opening line.\n# Groceries\nClosing line.');
+    await drain();
+
+    const body = el().querySelector('.narrative-body') as HTMLElement;
+    const held = body.querySelector('h1, h2, h3, h4, h5, h6') as HTMLElement;
+    expect(`${held.tagName.toLowerCase()}.${held.className}`).toBe('h3.markdown-h1');
+    const twin = document.createElement('h1');
+    twin.className = held.className;
+    twin.textContent = held.textContent;
+    body.append(twin);
+    const look = [
+      'font-size', 'font-weight', 'line-height', 'margin-block-start', 'margin-block-end', 'color',
+      'letter-spacing', 'text-transform',
+    ];
+    for (const property of look) {
+      expect(getComputedStyle(held).getPropertyValue(property))
+        .withContext(`held as h3: ${property}, as the h1 it was written as; a .narrative-body ::ng-deep h1 rule with no h3 beside it would split them`)
+        .toBe(getComputedStyle(twin).getPropertyValue(property));
+    }
   });
 
   it('shows the failure key in its own state rather than an empty card', async () => {
@@ -497,7 +610,7 @@ describe('InsightNarrativeComponent, through its own template', () => {
         withTheme(theme, () => {
           const card = find('.narrative-card');
           const lines = [
-            ['title', 'mat-card-title', 4.5],
+            ['title', '.mat-mdc-card-title', 4.5],
             ['icon', '.card-icon', 3],
             ['refresh', '.refresh mat-icon', 3],
             ['body', '.narrative-body p', 4.5],

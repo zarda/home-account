@@ -16,6 +16,12 @@ import en from '../../../assets/i18n/en.json';
 import ja from '../../../assets/i18n/ja.json';
 import tc from '../../../assets/i18n/tc.json';
 
+/**
+ * The shipped catalogs, read by the real TranslationService and handed to the
+ * labels by the app's own datepicker providers, so each label asserted here is
+ * the word a reader sees. Only the account is a stub, for the date format the
+ * adapter reads through AuthService.
+ */
 const CATALOGS: Record<SupportedLocale, object> = { en, ja, tc };
 
 /** What a reader of each language is shown, label by label, and the two ranges for a page of years. */
@@ -119,12 +125,6 @@ class IntlHostComponent {
   readonly startAt = AUG_19;
 }
 
-/**
- * The real catalogs, read by the real TranslationService, through the app's
- * own datepicker providers: the labels asserted here are the words a reader
- * sees. Only the signed-in account is a stub, since the adapter reads its
- * stored date format through AuthService.
- */
 describe('AppDatepickerIntl', () => {
   let http: HttpTestingController;
   let lang: string;
@@ -150,8 +150,6 @@ describe('AppDatepickerIntl', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    // A locale switch writes `dir` through AppDirectionality; the spy keeps
-    // it off the page Karma runs in. The `lang` it writes is put back below.
     spyOn(TestBed.inject(AppDirectionality), 'setDirection');
     await speak('en');
   });
@@ -205,10 +203,6 @@ describe('AppDatepickerIntl', () => {
     expect(labels.prevMonthLabel).withContext('the labels the pickers are told about').toBe(LABELS.ja.prevMonthLabel);
   });
 
-  // The calendar is a CDK overlay outside the fixture. The picker builds the
-  // adapter inside the Angular zone, so fixture.detectChanges() flushes the
-  // adapter's effect there; TestBed.tick() from the spec body would enter
-  // the zone mid-tick and report NG0101.
   describe('a rendered picker', () => {
     let fixture: ComponentFixture<IntlHostComponent>;
 
@@ -228,8 +222,6 @@ describe('AppDatepickerIntl', () => {
       host().querySelector('mat-datepicker-toggle button')?.getAttribute('aria-label');
     const previousName = (): string | null | undefined =>
       document.querySelector('.mat-calendar-previous-button')?.getAttribute('aria-label');
-    // The period button's own text, not the ripple and focus spans Material
-    // puts beside it.
     const period = (): string | undefined =>
       document.querySelector('.mat-calendar-period-button span[aria-hidden="true"]')?.textContent?.trim();
     const weekdays = (): string[] =>
@@ -255,9 +247,6 @@ describe('AppDatepickerIntl', () => {
       expect(weekdays()).withContext('the weekdays, in Japanese').toEqual(['日', '月', '火', '水', '木', '金', '土']);
     });
 
-    // Pin: no picker component provides its own labels, so a picker on a
-    // page reads the root's. Bites when the host's imports bring a module
-    // that provides MatDatepickerIntl.
     it("reads the root's labels (pin)", () => {
       const toggle = fixture.debugElement.query(By.directive(MatDatepickerToggle));
 

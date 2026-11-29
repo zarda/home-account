@@ -1,24 +1,10 @@
-// Shortcuts smoke test (#446): '?' pressed on a desktop-width shell opens the
-// command palette on its Shortcuts section, in the real overlay, through the
-// real host binding, service and dialog; the open panel passes the axe sweep
-// in both schemes; and Escape closes it.
-//
-// Unit specs prove each link alone: the layout spec dispatches '?' against a
-// spy, the service spec opens a fake MatDialog, and the palette spec renders
-// outside any dialog. Only the shell shows them joined, with Material's
-// dialog chrome around the section the pass scores.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The spec deletes the Firebase app while its injector is alive (teardown
-//   is disabled) — no spec may run after it, hence random: false.
+/**
+ * '?' and Ctrl+K on a desktop-width shell, through the real host binding, service and dialog: the unit
+ * specs prove each link alone, against a spy, a fake MatDialog or a palette outside any dialog, so only
+ * here is the Shortcuts section scored inside Material's dialog chrome. The last case deletes the
+ * Firebase app while its injector is alive, teardown being off, so the cases run in declaration order
+ * and none may follow it.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -37,8 +23,11 @@ import { CurrencyService } from '../../core/services/currency.service';
 import { ThemeService } from '../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  FakeMediaMatcher,
   MockAuthService,
   createMockUser,
+  expectEachContrastScored,
+  keepTheThemeWhereFound,
   runAxe,
   summarizeViolations,
   withScheme,
@@ -47,55 +36,13 @@ import {
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
-/**
- * A viewport width standing in for the device (add-entrypoints.smoke.spec.ts
- * has the original). Width features are answered from that width, which is
- * the app's breakpoint scale, and any query with no width feature in it
- * (reduced motion, forced colours) is handed to the real matcher rather than
- * silently answered "no match".
- */
-class FakeMediaMatcher {
-  constructor(private readonly width$: BehaviorSubject<number>) {}
-
-  private evaluate(query: string, width: number): boolean {
-    const mins = [...query.matchAll(/\(min-width:\s*([\d.]+)px\)/g)];
-    const maxes = [...query.matchAll(/\(max-width:\s*([\d.]+)px\)/g)];
-    if (mins.length === 0 && maxes.length === 0) {
-      return window.matchMedia(query).matches;
-    }
-    return (
-      mins.every(m => width >= parseFloat(m[1])) && maxes.every(m => width <= parseFloat(m[1]))
-    );
-  }
-
-  matchMedia(query: string): MediaQueryList {
-    const listeners = new Set<(e: MediaQueryListEvent) => void>();
-    const evaluate = (width: number) => this.evaluate(query, width);
-    const width$ = this.width$;
-
-    width$.subscribe(width => {
-      const event = { media: query, matches: evaluate(width) } as MediaQueryListEvent;
-      listeners.forEach(fn => fn(event));
-    });
-
-    return {
-      media: query,
-      get matches() {
-        return evaluate(width$.value);
-      },
-      addListener: (fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeListener: (fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn),
-      addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn)
-    } as unknown as MediaQueryList;
-  }
-}
-
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('Shortcuts (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
 
@@ -103,6 +50,10 @@ describe('Shortcuts (emulator smoke test)', () => {
   let auth: Auth;
   let firestore: Firestore;
   let storage: ReturnType<typeof getStorage>;
+  /**
+   * The emulator's anonymous uid, which the mock user takes so the shell's `users/{uid}/…` reads pass
+   * the isOwner rules.
+   */
   let uid: string;
   let mockAuth: MockAuthService;
 
@@ -122,6 +73,7 @@ describe('Shortcuts (emulator smoke test)', () => {
   const palette = () => overlay()?.querySelector<HTMLElement>('app-command-palette') ?? null;
   const panel = () => overlay()?.querySelector<HTMLElement>('.mat-mdc-dialog-surface') ?? null;
   const shortcuts = () => palette()?.querySelector<HTMLElement>('.palette-shortcuts') ?? null;
+  const contentArea = () => palette()?.querySelector<HTMLElement>('.palette-content') ?? null;
 
   beforeAll(async () => {
     app = initializeApp(
@@ -157,8 +109,6 @@ describe('Shortcuts (emulator smoke test)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // The OS-level matcher is faked, never BreakpointObserver itself, so
-        // the shell's own breakpoint logic decides it is on a desktop.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(1440)) },
         provideNoMotion(),
         provideHttpClient(),
@@ -174,10 +124,78 @@ describe('Shortcuts (emulator smoke test)', () => {
   });
 
   it(
+    "leaves n and ? to the page while the account has the single-key shortcuts off, stands the '?' hint down, and still opens the palette on Ctrl+K",
+    async () => {
+      const HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
+      const hintBefore = localStorage.getItem(HINT_KEY);
+      localStorage.removeItem(HINT_KEY);
+      const user = createMockUser(uid);
+      const withKeys = (characterShortcuts: boolean) => ({ ...user, preferences: { ...user.preferences, characterShortcuts } });
+      const hint = () => document.querySelector('app-main-layout .shortcuts-hint');
+      mockAuth.setMockUser(withKeys(false));
+      const harness = await RouterTestingHarness.create();
+      try {
+        await harness.navigateByUrl('/about');
+        await waitFor(
+          'the about page inside the shell',
+          () => !!document.querySelector('app-main-layout app-about')
+            && (document.body.textContent ?? '').includes('about.title'),
+          () => harness.detectChanges()
+        );
+
+        const press = (init: KeyboardEventInit): KeyboardEvent => {
+          const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+          document.body.dispatchEvent(event);
+          harness.detectChanges();
+          return event;
+        };
+        const question = press({ key: '?', shiftKey: true });
+        const n = press({ key: 'n' });
+        expect(question.defaultPrevented).withContext("'?', left to the page").toBeFalse();
+        expect(n.defaultPrevented).withContext("'n', left to the page").toBeFalse();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.detectChanges();
+        expect(overlay()?.querySelector('mat-dialog-container') ?? null)
+          .withContext('no dialog opened by either key, half a second on')
+          .toBeNull();
+        expect(hint()).withContext("the '?' hint, stood down at 1440 px").toBeNull();
+
+        mockAuth.setMockUser(withKeys(true));
+        await waitFor("the '?' hint, back with the keys", () => !!hint(), () => harness.detectChanges());
+        mockAuth.setMockUser(withKeys(false));
+        await waitFor("the '?' hint, gone with them again", () => !hint(), () => harness.detectChanges());
+
+        const chord = press({ key: 'k', ctrlKey: true });
+        expect(chord.defaultPrevented).withContext('Ctrl+K, claimed').toBeTrue();
+        await waitFor('the palette Ctrl+K opened, with its Shortcuts section', () => !!shortcuts(), () => harness.detectChanges());
+        expect(Array.from(shortcuts()!.querySelectorAll('dt kbd'), key => key.textContent?.trim()))
+          .withContext('the chords alone')
+          .toEqual(['Ctrl', 'K', '⌘', 'K', 'Ctrl', 'Z', '⌘', 'Z']);
+        expect(shortcuts()!.querySelector('.shortcut-note')?.textContent?.trim())
+          .withContext('the word that n and ? are off')
+          .toBe('shortcuts.characterKeysOff');
+
+        const target = (document.activeElement as HTMLElement | null) ?? document.body;
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true })
+        );
+        await waitFor('the palette closed', () => !palette(), () => harness.detectChanges());
+
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } finally {
+        harness.fixture.destroy();
+        if (hintBefore === null) localStorage.removeItem(HINT_KEY);
+        else localStorage.setItem(HINT_KEY, hintBefore);
+      }
+      await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
     "opens the palette on its Shortcuts section from '?', passes the axe sweep, and closes on Escape",
     async () => {
-      // The mock user's id must match the emulator uid so users/{uid}/… reads
-      // pass the isOwner Firestore rules.
       mockAuth.setMockUser(createMockUser(uid));
       const harness = await RouterTestingHarness.create();
 
@@ -190,8 +208,6 @@ describe('Shortcuts (emulator smoke test)', () => {
       );
       expect(palette()).withContext('no palette before the key').toBeNull();
 
-      // US layout: '?' is Shift+/. Dispatched on the body, as a key pressed
-      // with nothing focused reaches the document.
       const question = new KeyboardEvent('keydown', {
         key: '?',
         shiftKey: true,
@@ -210,32 +226,88 @@ describe('Shortcuts (emulator smoke test)', () => {
       expect(titles[0]).withContext('the palette opens on the section').toBe('palette.sectionShortcuts');
       expect(shortcuts()!.querySelectorAll('dl kbd').length).withContext('its keys').toBeGreaterThan(0);
 
-      // In view, inside the panel and the window: a section past the fold is
-      // one the pass below would skip and the user would not see.
-      const section = shortcuts()!.getBoundingClientRect();
-      const surface = panel()!.getBoundingClientRect();
-      expect(section.top).toBeGreaterThanOrEqual(surface.top);
-      expect(section.bottom).toBeLessThanOrEqual(Math.min(surface.bottom, window.innerHeight));
+      const content = contentArea()!;
+      const surface = panel()!;
+      const clip = content.getBoundingClientRect();
+      const fold = Math.min(clip.bottom, surface.getBoundingClientRect().bottom, window.innerHeight);
+      const sectionEnd = () => shortcuts()!.getBoundingClientRect().bottom;
+      const openedAt = content.scrollTop;
+      expect(openedAt).withContext('the content area, at its top as the palette opens').toBe(0);
+      expect(surface.scrollHeight)
+        .withContext('the panel, never scrolled as a whole: the content area is the one scroller, so the header stays in view and a row under the fold is reached by scrolling the content')
+        .toBeLessThanOrEqual(surface.clientHeight + 1);
+      expect(shortcuts()!.getBoundingClientRect().top)
+        .withContext("the Shortcuts section's top, inside the content area as the palette opens: the section leads, so a reader meets it unscrolled")
+        .toBeGreaterThanOrEqual(clip.top);
+      expect(shortcuts()!.getBoundingClientRect().top)
+        .withContext("the Shortcuts section's top, above the content area's fold as the palette opens, so it is in view unscrolled")
+        .toBeLessThan(fold);
+      expect(shortcuts()!.querySelector('.palette-section-title')!.getBoundingClientRect().bottom)
+        .withContext("the section's title, whole inside the content area, the panel and the window as the palette opens")
+        .toBeLessThanOrEqual(fold);
 
       const themes = TestBed.inject(ThemeService);
-      for (const scheme of AUDIT_SCHEMES) {
-        await withScheme(themes, scheme, async () => {
-          harness.detectChanges();
-          expect(summarizeViolations(await runAxe(panel()!)))
-            .withContext(`axe-core (wcag2a, wcag2aa) violations in the palette panel in the ${scheme} scheme`)
-            .toEqual([]);
-        });
-      }
+      try {
+        let stop = openedAt;
+        if (content.scrollHeight > content.clientHeight) {
+          expect(getComputedStyle(content).overflowY)
+            .withContext('the content area holds more than it shows, so it is one a reader can scroll: a row past its bottom is reached that way or not at all')
+            .toMatch(/^(auto|scroll)$/);
+          stop = openedAt + Math.max(0, Math.ceil(sectionEnd() - fold));
+          expect(content.scrollHeight - content.clientHeight)
+            .withContext("how far the content area can scroll, against the scroll that brings the section's end into view")
+            .toBeGreaterThanOrEqual(stop);
+          content.scrollTo({ top: stop, behavior: 'instant' });
+          expect(content.scrollTop).withContext("the content area, scrolled to the section's end").toBe(stop);
+        }
+        expect(sectionEnd())
+          .withContext("the Shortcuts section's end, whole inside the content area, the panel and the window once the content is scrolled to it")
+          .toBeLessThanOrEqual(fold);
+        expect(shortcuts()!.getBoundingClientRect().top)
+          .withContext("the section's top, still inside the content area there, so the whole section is in view for the pass below: axe leaves what its scroller hides unscored, and a reader would not see it")
+          .toBeGreaterThanOrEqual(clip.top);
 
-      // The CDK dialog reads keyCode for Escape.
+        for (const scheme of AUDIT_SCHEMES) {
+          await withScheme(themes, scheme, async () => {
+            harness.detectChanges();
+            expect(content.scrollTop).withContext(`the content area, still at the section's end in the ${scheme} scheme`).toBe(stop);
+            expect(summarizeViolations(await runAxe(panel()!)))
+              .withContext(`axe-core (wcag2a, wcag2aa) violations in the palette panel in the ${scheme} scheme, scrolled to show the whole Shortcuts section`)
+              .toEqual([]);
+            await expectEachContrastScored(Array.from(
+              shortcuts()!.querySelectorAll('.shortcut-row'),
+              (row, i) => [row.querySelector('.shortcut-label')!, `the Shortcuts section's row ${i + 1} label in the ${scheme} scheme, at the section's end`] as const
+            ));
+          });
+        }
+
+        content.scrollTo({ top: openedAt, behavior: 'instant' });
+        const search = palette()!.querySelector<HTMLInputElement>('.palette-search input')!;
+        expect(document.activeElement)
+          .withContext('focus in the search box, where the palette puts it as it opens, with the content area back at its top')
+          .toBe(search);
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        expect(document.activeElement)
+          .withContext('ArrowDown from the search box, on the first command: the Shortcuts section holds nothing focusable, so a keyboard reader passes it')
+          .toBe(palette()!.querySelector('.palette-item'));
+        expect(sectionEnd())
+          .withContext("the Shortcuts section's end, inside the content area, the panel and the window once focus moves past the section: the content area is scrolled by the focus move alone, as it is for a reader with no pointer")
+          .toBeLessThanOrEqual(fold);
+        expect(fold - (content.scrollTop - openedAt))
+          .withContext("the line the content area's fold drew across the section at open, still inside the content area after that focus move, so all that lay under it comes into view together rather than scrolled past")
+          .toBeGreaterThanOrEqual(clip.top);
+        search.focus();
+      } finally {
+        content.scrollTo({ top: openedAt, behavior: 'instant' });
+      }
+      expect(content.scrollTop).withContext('the content area, back where the palette opened it').toBe(openedAt);
+
       const target = (document.activeElement as HTMLElement | null) ?? document.body;
       target.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true })
       );
       await waitFor('the palette closed', () => !palette(), () => harness.detectChanges());
 
-      // Drain the exchange-rate initialization chain before teardown (see
-      // app.smoke.spec.ts), then shut down while this spec's injector is alive.
       await TestBed.inject(CurrencyService).ensureRatesLoaded();
       await new Promise(resolve => setTimeout(resolve, 500));
       harness.fixture.destroy();

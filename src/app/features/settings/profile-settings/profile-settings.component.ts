@@ -79,21 +79,30 @@ export class ProfileSettingsComponent {
 
   currencies = SUPPORTED_CURRENCIES;
 
-  // Current profile
+  /**
+   * The name field's text, seeded from the account and put back to the stored
+   * name when an edit is blank, unchanged or fails to save.
+   */
   displayName = signal(this.authService.currentUser()?.displayName || '');
 
-  // Current preferences
+  /**
+   * The base-currency select's value, read from the account when the page is
+   * built; saving a new one also rewrites each stored transaction's
+   * base-currency amount.
+   */
   baseCurrency = baseCurrencyOf(this.authService.currentUser());
   theme: ThemePreference = this.authService.currentUser()?.preferences?.theme || 'system';
   dateFormat = this.dateFormatService.preference();
   language: SupportedLocale = (this.authService.currentUser()?.preferences?.language as SupportedLocale) || this.translationService.currentLocale();
 
-  // Pattern-only labels keep the select value from colliding with the arrow;
-  // the worked example moves to helper text below the field. The fixed
-  // patterns and their examples are the table the service writes with.
-  // Automatic is named by its key and translated in the template: a name
-  // translated here is never translated again, so it would stay in the
-  // language the page opened in after a language picked on it (ADR 0182).
+  /**
+   * Pattern-only labels keep the select value from colliding with the arrow;
+   * the worked example moves to helper text below the field. The fixed
+   * patterns and their examples are the table the service writes with.
+   * Automatic is named by its key and translated in the template: a name
+   * translated here is never translated again, so it would stay in the
+   * language the page opened in after a language picked on it (ADR 0182).
+   */
   dateFormats: DateFormatOption[] = [
     { value: DATE_FORMAT_AUTO, labelKey: 'settings.dateFormatAuto', example: '' },
     ...Object.entries(FIXED_FORMATS).map(([value, format]) => ({
@@ -140,9 +149,6 @@ export class ProfileSettingsComponent {
 
     this.analytics.trackSettingsChange({ setting: 'currency' });
 
-    // Stored per-transaction snapshots (amountInBaseCurrency/exchangeRate)
-    // are frozen against the old base; rewrite them so lists, totals, and
-    // budgets convert against the newly chosen currency.
     try {
       await this.transactionService.resnapshotBaseCurrency(this.baseCurrency);
       this.notifications.success(
@@ -160,26 +166,25 @@ export class ProfileSettingsComponent {
   }
 
   async onThemeChange(): Promise<void> {
-    // Apply theme immediately
     this.themeService.setTheme(this.theme);
     await this.savePreference({ theme: this.theme });
     this.analytics.trackSettingsChange({ setting: 'theme' });
   }
 
+  /**
+   * Shows the page in the language picked, saves it, and reports the change
+   * from here, never from `TranslationService.setLocale`: that also runs at
+   * boot, on its own error fallback and when preferences sync from the
+   * database, none of which is someone changing a setting.
+   */
   async onLanguageChange(): Promise<void> {
     await this.translationService.setLocale(this.language);
     await this.savePreference({ language: this.language });
-    // Tagged from the handler, never from TranslationService.setLocale: that
-    // also runs at boot, on its own error fallback, and when preferences sync
-    // from the database, none of which is someone changing a setting.
     this.analytics.trackSettingsChange({ setting: 'language' });
   }
 
   private async savePreference(pref: Record<string, unknown>): Promise<boolean> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(pref);
       return true;
     } catch {

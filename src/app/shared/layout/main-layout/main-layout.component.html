@@ -1,17 +1,14 @@
-<!-- Header -->
 <app-header
   [isSidebarOpen]="sidebarVisible()"
   (toggleSidebar)="toggleSidebar()"
 />
 
-<!-- Docked sidebar (desktop): part of the layout, no backdrop, content offset -->
 @if (showDockedSidebar()) {
   <div class="sidebar-docked">
     <app-sidebar [isExpanded]="true" (navItemClicked)="onNavItemClicked()" />
   </div>
 }
 
-<!-- Overlay drawer (tablet/mobile only): modal, with backdrop + focus trap -->
 @if (isOverlayMode() && sidebarOpen()) {
   <div
     class="sidebar-backdrop"
@@ -34,7 +31,6 @@
   </div>
 }
 
-<!-- Main Content -->
 <div
   class="main-container"
   [class.with-bottom-nav]="isMobile()"
@@ -45,7 +41,6 @@
   </div>
 </div>
 
-<!-- Bottom Navigation (mobile only) -->
 <div class="bottom-nav-container" [class.visible]="isMobile()">
   <app-bottom-nav />
 </div>

@@ -1,29 +1,3 @@
-// Import-history shortcut smoke test: proves the three-way branch (nothing /
-// direct button / positional menu) against records that actually round-
-// tripped through Firestore, not the hand-built fixture the unit spec
-// constructs. Three things only this file can show: that a raw setDoc
-// missing `transactionIds` — the shape of every record written before this
-// field existed — passes the real import-history rules and renders no
-// shortcut at all; that the ids the Router receives are the ones a real
-// subscribeToCollection mapping actually attached, not just an array literal
-// a mock handed back; and that a record missing `totalIncome`/
-// `totalExpenses` and `totalsByCurrency` alike also passes the rules and
-// renders a zero through the real `CurrencyService`, never the `NaN` an
-// unguarded `Intl.NumberFormat` call would produce. A failed receipt attempt,
-// stored the way the attempt service writes one, also reads its error line
-// from the catalog rather than the English the record holds, and so does a
-// whole import the rules refused, stored the way the confirm writes one
-// through `failImport`. A record that kept photos off, stored with its two
-// counters, draws each on a tile of its own, and so does one stored with the
-// two counts of its flagged types. The unit spec
-// overrides nothing here — ImportHistoryComponent's own template and its own
-// MatMenuModule import are what render.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npx firebase emulators:exec --only auth,storage,firestore --project demo-home-account "npx ng test --watch=false --browsers=ChromeHeadless --include='**/import-history.component.smoke.spec.ts'"
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -45,7 +19,7 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { NotificationService } from '../../../../core/services/notification.service';
 import { ImportHistory } from '../../../../models';
 import { silenceFirebaseWarnings } from '../../../../core/services/testing/silence-firebase-warnings';
-import { provideNoMotion } from '../../../../core/services/testing';
+import { headingOutline, provideNoMotion } from '../../../../core/services/testing';
 
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
@@ -81,17 +55,8 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // Seeded with the raw SDK under the real import-history rules (they
-    // validate userId/importedAt/source/fileType/fileName/status on create,
-    // and accept transactionIds only as a list when present) — no
-    // ImportHistoryService call, no AI provider, no confirmImport run behind
-    // it. Seven distinct fileNames so each test can find its own card
-    // without depending on query order.
     const legacy: Omit<ImportHistory, 'id'> = {
       userId: uid,
-      // A morning hour below ten, in the browser's own zone, so the row's
-      // time reads the same whatever the zone and a padded hour is told apart
-      // from an unpadded one.
       importedAt: Timestamp.fromDate(new Date(2026, 4, 3, 9, 5)),
       source: 'csv',
       fileType: 'generic_csv',
@@ -105,8 +70,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       totalExpenses: 200,
       duplicatesSkipped: 0,
       status: 'completed'
-      // transactionIds intentionally absent: the shape of every record
-      // written before the field existed.
     };
     const single: Omit<ImportHistory, 'id'> = {
       userId: uid,
@@ -155,13 +118,7 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       errorCount: 0,
       duplicatesSkipped: 0,
       status: 'completed'
-      // totalIncome/totalExpenses/totalsByCurrency intentionally absent:
-      // `importCreateValid` requires only userId/importedAt/source/fileType/
-      // fileName/status, so this shape — older than either total scheme, a
-      // restore, or a write from outside the app — passes create as-is.
     };
-    // What ReceiptAttemptService.recordFailure writes for a cloud attempt
-    // that could not reach the AI: the attempt's English beside its class.
     const failedAttempt: Omit<ImportHistory, 'id'> = {
       userId: uid,
       importedAt: Timestamp.now(),
@@ -181,10 +138,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       door: 'wizard',
       errorType: 'network'
     };
-    // What the confirm writes through failImport when the import itself was
-    // refused: the record createPendingImport opened, now failed, holding the
-    // rejection's prose beside the code it carried. No class, no door, and
-    // nothing naming a row.
     const wholeImportFailed: Omit<ImportHistory, 'id'> = {
       userId: uid,
       importedAt: Timestamp.now(),
@@ -203,12 +156,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       errors: [{ message: 'Missing or insufficient permissions.', code: 'permission-denied' }]
     };
 
-    // What the confirm writes when photos stayed off a saved row: a count of
-    // the rows the image quota refused and a count of the uploads that failed,
-    // each written only when above zero. The rules take either as a whole
-    // number and nothing else. The same record carries the counts of the rows
-    // whose type a reader flagged and of those the reviewer then flipped,
-    // under the same rule.
     const photosOff: Omit<ImportHistory, 'id'> = {
       userId: uid,
       importedAt: Timestamp.now(),
@@ -247,10 +194,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
 
   beforeEach(async () => {
     router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
-    // Nothing here stubs CurrencyService or LocaleFormatService, so the card
-    // renders every record's totals and time through the real ones — and both
-    // read the active locale from this service, so a spy answering only `t`
-    // throws the moment the template renders a total.
     translation = jasmine.createSpyObj('TranslationService', ['t', 'getIntlLocale']);
     translation.t.and.callFake((key: string) => key);
     translation.getIntlLocale.and.returnValue('en-US');
@@ -272,8 +215,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     fixture = TestBed.createComponent(ImportHistoryComponent);
   });
 
-  // The page renders off a live onSnapshot subscription; poll until the
-  // condition holds instead of racing it.
   async function waitFor(condition: () => boolean, what: string): Promise<void> {
     for (let i = 0; i < 150; i++) {
       fixture.detectChanges();
@@ -303,8 +244,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       'all seven seeded records');
 
     const card = cardFor('smoke-legacy-statement.csv');
-    // Delete is always there; a legacy record with no transactionIds joins
-    // it with nothing else.
     expect(card.querySelectorAll('mat-card-actions button').length).toBe(1);
   }, 20000);
 
@@ -357,9 +296,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       () => fixture.componentInstance.importHistory().length === 7,
       'all seven seeded records');
 
-    // The seeding `setDoc` already resolving is the proof the rules took
-    // the write; this is the other half — what the real CurrencyService
-    // does with what they let through.
     const card = cardFor('smoke-bare-totals.csv');
     const incomeValue = card.querySelector('.stat.income .value');
     const expenseValue = card.querySelector('.stat.expense .value');
@@ -369,10 +305,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(card.textContent).not.toContain('NaN');
   }, 20000);
 
-  // The row's time came from `toLocaleTimeString` with a two-digit hour,
-  // which pads 9:05 to 09:05; it now comes from the locale formatter. The
-  // expectation is computed with Intl in this environment rather than written
-  // out, so it holds on whatever ICU the browser ships.
   it("a stored record's row shows its time in the active language's convention", async () => {
     translation.getIntlLocale.and.returnValue('ja-JP');
     await waitFor(
@@ -385,22 +317,15 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
     const jaTime = new Intl.DateTimeFormat('ja-JP', timeOptions).format(importedAt);
     const enTime = new Intl.DateTimeFormat('en-US', timeOptions).format(importedAt);
-    // A 24-hour clock against a 12-hour one with its marker: the two never
-    // agree, so the assertion below cannot pass by the locale being ignored.
-    expect(jaTime).not.toBe(enTime);
+    expect(jaTime)
+      .withContext('ja-JP\'s 24-hour time against en-US\'s 12-hour one with its marker, which never agree, so the row\'s time below cannot match with the locale ignored')
+      .not.toBe(enTime);
 
-    // The subtitle is the short day, a space, then the time; a Japanese day
-    // and time hold no space of their own.
     const subtitle = cardFor('smoke-legacy-statement.csv').querySelector('mat-card-subtitle');
     const shown = subtitle?.textContent?.trim() ?? '';
     expect(shown.slice(shown.lastIndexOf(' ') + 1)).toBe(jaTime);
   }, 20000);
 
-  // The stored line is English; the card reads it back to the classifier's
-  // own key, through the catalog (ADR 0036), and not to its class's sentence,
-  // which would tell an online reader to check the connection. The spy
-  // answers with the key, so the key on screen is the sentence a Japanese
-  // reader gets in Japanese.
   it("a stored failed attempt's error line comes from the catalog, not the English it stored", async () => {
     await waitFor(
       () => fixture.componentInstance.importHistory().length === 7,
@@ -413,10 +338,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(card.textContent).not.toContain('Cloud AI is not reachable.');
   }, 20000);
 
-  // The record holds the rules' English and the code the refusal carried;
-  // the card reads the code, so the reader is told the connection dropped
-  // and to check the list before importing again, in their own language.
-  // Nothing on it is a receipt attempt's, so it shows no failure class.
   it("a stored whole-import failure's error line comes from the catalog, not the English it stored", async () => {
     await waitFor(
       () => fixture.componentInstance.importHistory().length === 7,
@@ -430,11 +351,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(card.querySelector('.failure-class')).toBeNull();
   }, 20000);
 
-  // failImport never writes the counts, so the record holds the 0 it was
-  // opened with, and its own error line says the rows may already be in the
-  // list. The card shows no tiles rather than a 0 nothing counted. The line
-  // is the positive proof the card rendered this record, and the failed
-  // receipt attempt beside it keeps its tiles, where nothing landed.
   it('a stored whole-import failure shows no figures it never counted', async () => {
     await waitFor(
       () => fixture.componentInstance.importHistory().length === 7,
@@ -447,9 +363,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(cardFor('smoke-failed-receipt.jpg').querySelector('.stats-grid')).not.toBeNull();
   }, 20000);
 
-  // The two counters round-trip through the rules and the live subscription,
-  // and the card draws each on the tile its label names. A record that kept
-  // every photo draws neither, so the tiles are not a fixture of the page.
   it("a stored record's photo counters render on their own tiles", async () => {
     await waitFor(
       () => fixture.componentInstance.importHistory().length === 7,
@@ -463,10 +376,6 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       .toBeNull();
   }, 20000);
 
-  // The two type counts round-trip through the rules and the live
-  // subscription the same way, each on the tile its label names. A record no
-  // reader flagged draws neither. Written after its fix, so a pin: it fails if
-  // the changed tile reads typesFlagged.
   it("a stored record's type counts render on their own tiles", async () => {
     await waitFor(
       () => fixture.componentInstance.importHistory().length === 7,
@@ -478,5 +387,23 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
     expect(cardFor('smoke-single-receipt.jpg').querySelector('.stat.types'))
       .withContext('a record no reader flagged')
       .toBeNull();
+  }, 20000);
+
+  it("reads each stored record's file name as an h2 under the page's h1", async () => {
+    await waitFor(
+      () => fixture.componentInstance.importHistory().length === 7,
+      'all seven seeded records');
+
+    const outline = headingOutline(fixture.nativeElement);
+    expect(outline[0]).withContext("the page's own heading").toBe('h1 import.history');
+    expect(outline.slice(1).sort()).toEqual([
+      'h2 smoke-bare-totals.csv',
+      'h2 smoke-batch-receipts.jpg',
+      'h2 smoke-failed-receipt.jpg',
+      'h2 smoke-legacy-statement.csv',
+      'h2 smoke-photo-counters.jpg',
+      'h2 smoke-single-receipt.jpg',
+      'h2 smoke-whole-import-failed.csv',
+    ]);
   }, 20000);
 });

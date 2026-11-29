@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
@@ -21,6 +32,7 @@ import { compressImage as compressImageUtil } from '../../../shared/utils/image-
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 interface CapturedImage {
   id: string;
@@ -29,6 +41,19 @@ interface CapturedImage {
   compressedFile?: File;
 }
 
+/**
+ * Takes or picks receipt photos and reads them, on the device or through the
+ * cloud provider, or queues them while offline.
+ *
+ * The camera and the library are two file inputs, because `multiple` and
+ * `capture` do not combine reliably on mobile browsers: the camera stays
+ * single-shot, and several photos are picked through the library's input,
+ * which carries no capture attribute.
+ *
+ * A photo's drag handle sits on a 60% black veil that never fades at rest:
+ * over a white receipt only the veil holds the white glyph at 5.74:1, and a
+ * phone has no hover to bring a faded one back.
+ */
 @Component({
   selector: 'app-camera-capture',
   standalone: true,
@@ -58,14 +83,23 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   private duplicateService = inject(DuplicateDetectionService);
   private router = inject(Router);
   private receiptAttempts = inject(ReceiptAttemptService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
-  // Support for multiple captured images
+  /** Support for multiple captured images */
   capturedImages = signal<CapturedImage[]>([]);
   isProcessing = signal(false);
   processingStatus = signal<CaptureStatus | null>(null);
   error = signal<string | null>(null);
 
-  // Platform state
+  /**
+   * PwaService's answer, read as the dialog opens: on an iPhone or iPad that
+   * has not installed the app, the capture area suggests adding it to the Home
+   * Screen for the camera.
+   */
   isIOS = signal(false);
   isStandalone = signal(false);
 
@@ -82,7 +116,10 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    */
   isOnline = this.pwaService.isOnline;
 
-  // Computed signals
+  /**
+   * True once a photo is held: the dialog then shows the photos, Retake and
+   * the process button in place of the capture area and Cancel.
+   */
   hasImages = computed(() => this.capturedImages().length > 0);
   imageCount = computed(() => this.capturedImages().length);
   canAddMore = computed(() => this.capturedImages().length < this.MAX_IMAGES);
@@ -104,7 +141,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     }
   });
 
-  // Show if a cloud provider is available and will be used
+  /** Show if a cloud provider is available and will be used */
   willUseCloudAI = computed(() => {
     if (!this.isOnline()) return false;
     return this.strategyService.canUseCloud();
@@ -126,10 +163,10 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     return labels[this.strategyService.receiptProvider() ?? ''] ?? '';
   });
 
-  // Show if native OCR is available (iOS)
+  /** Show if native OCR is available (iOS) */
   willUseNativeAI = computed(() => this.strategyService.canUseNative());
 
-  // Legacy single image support for backward compatibility
+  /** Legacy single image support for backward compatibility */
   capturedImage = computed(() => {
     const images = this.capturedImages();
     return images.length > 0 ? images[0].file : null;
@@ -140,19 +177,17 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     return images.length > 0 ? images[0].previewUrl : null;
   });
 
-  // Image compression settings for iOS
+  /** Image compression settings for iOS */
   readonly MAX_IMAGES = 10;
-  private readonly MAX_IMAGE_SIZE = 1920; // Max dimension
-  private readonly JPEG_QUALITY = 0.85;   // Compression quality
+  private readonly MAX_IMAGE_SIZE = 1920;
+  private readonly JPEG_QUALITY = 0.85;
 
   ngOnInit(): void {
-    // Detect iOS and standalone mode
     this.isIOS.set(this.pwaService.isIOS());
     this.isStandalone.set(this.pwaService.isStandalone());
   }
 
   ngOnDestroy(): void {
-    // Clean up preview URLs
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });
@@ -160,7 +195,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
 
   async onImageCaptured(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    // The library input allows multi-select; the camera input yields one shot
     const files = Array.from(input.files ?? []);
 
     if (files.length > 0) {
@@ -179,14 +213,12 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Reset input so the same file can be selected again
     input.value = '';
   }
 
   private async addCapturedImage(file: File): Promise<void> {
     const id = `img_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     try {
-      // Compress image for better performance, especially on iOS
       const compressedFile = await this.compressImage(file);
       this.capturedImages.update(images => [...images, {
         id,
@@ -196,7 +228,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }]);
     } catch (err) {
       console.error('Image compression error:', err);
-      // Fall back to original file
       this.capturedImages.update(images => [...images, {
         id,
         file,
@@ -216,7 +247,19 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * The remove pressed goes with its photo, and a focused button taken out of
+   * the page drops focus to the page itself; the last photo's remove takes
+   * every photo's controls with it. So focus goes on to the remove of the
+   * photo that takes this one's place, else of the photo before it, and to
+   * Take Photo, back with the empty capture area, once no photo is left: the
+   * upload area's remove hands focus on the same way, and a click hands it on
+   * as Enter does.
+   */
   removeImage(imageId: string): void {
+    const listed = this.capturedImages();
+    const at = listed.findIndex(img => img.id === imageId);
+    const neighbour = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1]);
     this.capturedImages.update(images => {
       const imageToRemove = images.find(img => img.id === imageId);
       if (imageToRemove) {
@@ -224,6 +267,13 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }
       return images.filter(img => img.id !== imageId);
     });
+    if (at < 0) return;
+
+    const landing = neighbour ? this.capturedImages().indexOf(neighbour) : -1;
+    focusWhenRendered(this.focus, [
+      ...(landing >= 0 ? [`[data-photo="${landing}"] .remove-btn`] : []),
+      '.capture-button',
+    ]);
   }
 
   moveImageUp(index: number): void {
@@ -233,6 +283,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index - 1], newImages[index]] = [newImages[index], newImages[index - 1]];
       return newImages;
     });
+    this.followMovedPhoto(index - 1, 'up');
   }
 
   moveImageDown(index: number): void {
@@ -243,6 +294,24 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index], newImages[index + 1]] = [newImages[index + 1], newImages[index]];
       return newImages;
     });
+    this.followMovedPhoto(index + 1, 'down');
+  }
+
+  /**
+   * The pressed arrow is disabled once its photo reaches that end, and a
+   * disabled button drops focus; a photo that @for takes out of the page and
+   * puts back drops it too. So focus goes back to the moved photo, now at
+   * `at`: to the arrow pressed while the photo can still go that way, to its
+   * other arrow once it cannot, as the upload area's arrows hand it on.
+   */
+  private followMovedPhoto(at: number, pressed: 'up' | 'down'): void {
+    const other = pressed === 'up' ? 'down' : 'up';
+    const photo = `[data-photo="${at}"]`;
+    focusWhenRendered(this.focus, [
+      `${photo} [data-move="${pressed}"]:enabled`,
+      `${photo} [data-move="${other}"]:enabled`,
+      `${photo} .remove-btn`,
+    ]);
   }
 
   onImageDrop(event: CdkDragDrop<CapturedImage[]>): void {
@@ -254,7 +323,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   }
 
   retake(): void {
-    // Clear all images
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });
@@ -270,27 +338,20 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const files = images.map(img => img.compressedFile || img.file);
-    // One handle for the run: five terminal branches, two of them inside
-    // helpers, and the handle settles exactly once whichever gets there.
     const attempt = this.receiptAttempts.begin('camera', 'receipt_image', files);
 
     try {
-      // Queue for later if offline
       if (!this.pwaService.isOnline()) {
         await this.queueForLaterProcessing(files, attempt);
         return;
       }
 
-      // Check if AI is available
       if (!this.strategyService.canUseCloud() && !this.strategyService.canUseNative()) {
         this.error.set(this.translationService.t('import.errorNoProvider'));
         attempt.failed('no_provider');
         return;
       }
 
-      // One receiptId-aware pipeline for any photo count: several photos may
-      // form one receipt, and a single photo may hold several receipts —
-      // the dedicated single-image path had no receipt grouping.
       const multiImage = files.length > 1;
       this.processingStatus.set(
         multiImage ? { name: 'processingImages', count: files.length } : { name: 'analyzing' }
@@ -300,7 +361,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
         const strategyResult = await this.strategyService.processMultipleImages(files);
 
         if (strategyResult.transactions.length === 0) {
-          // Fall back to import service
           const result = await this.importService.importFromMultipleImages(files);
           this.handleImportResult(result, files.length, attempt);
           return;
@@ -310,7 +370,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
         this.handleImportResult(importResult, files.length, attempt);
       } catch (strategyErr) {
         console.warn('[Camera] Strategy processing failed, falling back:', strategyErr);
-        // Fall back to original import service
         const result = await this.importService.importFromMultipleImages(files);
         this.handleImportResult(result, files.length, attempt);
       }
@@ -354,8 +413,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       const message = this.translationService.t('import.queuedForLater', { count: files.length });
       this.notifications.success(message);
 
-      // Not a failure and not yet a success: the images are safely stored and
-      // the real outcome lands later, from the queue processor.
       attempt.queued();
       this.dialogRef.close({ success: true, queued: true, count: files.length });
     } catch {
@@ -373,6 +430,9 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    * The rows come from the same converter the wizard uses, so currencyFellBack,
    * location, receiptCountry and the currency offer survive into the review
    * card; this dialog's own copy used to drop every one of them.
+   *
+   * The strategy path never goes through the wizard's import doors, so the
+   * rows get the duplicate check those doors run before review.
    */
   private async convertStrategyResult(
     strategyResult: import('../../../core/services/ai-strategy.service').ProcessingResult,
@@ -380,8 +440,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   ): Promise<import('../../../models').ImportResult> {
     const transactions = this.importService.convertStrategyResultToCategories(strategyResult);
 
-    // The strategy path bypasses the wizard's import doors, so run the same
-    // duplicate check they apply before review.
     const duplicates = await this.duplicateService.checkDuplicates(transactions);
     const marked = this.duplicateService.markDuplicates(transactions, duplicates);
 
@@ -394,9 +452,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       confidence: strategyResult.confidence,
       warnings: [],
       duplicates,
-      // The wizard's confirm step attaches photos from these.
       sourceFiles: files,
-      // How the engine ran, for the confirm-time record.
       ...(strategyResult.diagnostics ? { diagnostics: strategyResult.diagnostics } : {}),
     };
   }
@@ -412,9 +468,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     if (result.transactions.length === 0) {
       this.error.set(this.translationService.t('import.noTransactionsInImages', { count: imageCount }));
       this.isProcessing.set(false);
-      // Nothing extracted is a failed import from the user's point of view,
-      // whatever the pipeline thinks: they photographed a receipt and got no
-      // transaction out of it.
       attempt.failed('nothing_extracted');
       return;
     }
@@ -432,7 +485,6 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    // Clean up all preview URLs
     this.capturedImages().forEach(img => {
       URL.revokeObjectURL(img.previewUrl);
     });

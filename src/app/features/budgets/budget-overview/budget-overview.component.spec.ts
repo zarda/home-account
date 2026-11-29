@@ -70,8 +70,6 @@ describe('BudgetOverviewComponent', () => {
     await TestBed.configureTestingModule({
       imports: [BudgetOverviewComponent],
       providers: [
-        // The rendered budget-progress-card children delegate money
-        // formatting to CurrencyService, whose real instance needs Firestore.
         {
           provide: CurrencyService,
           useValue: {
@@ -79,8 +77,6 @@ describe('BudgetOverviewComponent', () => {
               new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount)
           }
         },
-        // The summary strip falls back to the account's base currency when no
-        // budget is on screen to supply one.
         {
           provide: AuthService,
           useValue: { currentUser: () => ({ preferences: { baseCurrency: 'THB' } }) }

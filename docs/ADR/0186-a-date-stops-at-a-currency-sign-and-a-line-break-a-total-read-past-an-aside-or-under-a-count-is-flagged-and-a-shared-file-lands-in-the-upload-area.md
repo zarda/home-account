@@ -1656,6 +1656,11 @@ them and the follow-ups below, and lists what none of them takes up.
   queries, so at phone width the name keeps its narrow column there and only
   the size and type wrap. No device run checked it. A photo row dragged at
   phone width shows the one-line row for the moment it is dragged.
+  *Corrected by
+  [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md):
+  no iOS 15 WebView is known to run the app (the targets say 15.6, the bundle
+  needs 16.4, the build targets Safari 17); the row waits on #559's floor,
+  beside #538's line for it.*
 - **The name column's line count depends on the font.** A case that counts
   lines reads them in the spec's pinned font; the browser's PT Sans gave one
   line where Verdana gives two.

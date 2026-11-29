@@ -14,8 +14,6 @@ describe('tabIndexFromParam', () => {
     expect(tabIndexFromParam('', TABS)).toBe(0);
   });
 
-  // -1 would leave a MatTabGroup showing no tab at all, so a stale bookmark
-  // has to land on the first section rather than on an empty page.
   it('opens the first section when the value names no section', () => {
     expect(tabIndexFromParam('nope', TABS)).toBe(0);
   });

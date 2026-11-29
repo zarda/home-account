@@ -39,8 +39,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('prefers mergedFromImages over imageIndex, sorted into photo order', () => {
-    // Consolidation hardcodes imageIndex 0 on merged rows; mergedFromImages
-    // is the only honest source list for them.
     const merged = row({ imageIndex: 0, mergedFromImages: [2, 0, 1] });
 
     expect(planReceiptAttachments([merged], 3)).toEqual([[0, 1, 2]]);
@@ -61,7 +59,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('lets two receipts printed on one photo share it', () => {
-    // The photo genuinely shows both receipts, so both transactions keep it.
     const receiptA = row({ imageIndex: 0, receiptId: 1 });
     const receiptB = row({ imageIndex: 0, receiptId: 2 });
 
@@ -69,8 +66,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('groups ungrouped rows by their index signature', () => {
-    // Rows with no receiptId but identical source images are one receipt as
-    // far as photos are concerned: attach once, not per row.
     const first = row({ imageIndex: 2 });
     const second = row({ imageIndex: 2 });
     const other = row({ imageIndex: 0 });
@@ -97,9 +92,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('lets a split part attach its own copy of the receipt it was taken off of', () => {
-    // The one case the "attach once per receipt" rule above does not cover
-    // (ADR 0106): a row the reviewer split off is a transaction of its own,
-    // whose evidence happens to be the same photo.
     const original = row({ imageIndex: 0, receiptId: 1 });
     const part = row({ imageIndex: 0, receiptId: 1 }, original.id);
 
@@ -107,8 +99,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('keeps the standing once-per-receipt rule for a second row with no split mark', () => {
-    // Pinned beside the case above so the two read as a pair: same receipt,
-    // same image, and the only difference is the mark.
     const first = row({ imageIndex: 0, receiptId: 1 });
     const second = row({ imageIndex: 0, receiptId: 1 });
 
@@ -124,8 +114,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('gives two parts of one original their own photo each', () => {
-    // Keyed on each part's own id, not on the shared splitFrom value — or
-    // the second part would read as the first's repeat and attach nothing.
     const partA = row({ imageIndex: 0, receiptId: 1 }, 'orig');
     const partB = row({ imageIndex: 0, receiptId: 1 }, 'orig');
 
@@ -133,8 +121,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('attaches nothing for a split row whose index is out of range', () => {
-    // The empty-indices guard runs before the split grouping does, the same
-    // order the plain out-of-range case above exercises.
     const stale = row({ imageIndex: 7 }, 'orig');
 
     expect(planReceiptAttachments([stale], 2)).toEqual([[]]);
@@ -160,10 +146,6 @@ describe('planReceiptAttachments', () => {
   });
 
   it('leaves a model-consolidated long receipt sharing its second photo', () => {
-    // The shape consolidateReceiptItems really produces for one long receipt
-    // spanning two photos: wasMerged and the union, but no absorbed receipt.
-    // A second receipt printed on either photo must still attach it, which
-    // is why the mark is the absorbed ids and never wasMerged.
     const long = row({ imageIndex: 0, receiptId: 1, wasMerged: true, mergedFromImages: [0, 1] });
     const other = row({ imageIndex: 1, receiptId: 2 });
 

@@ -1,6 +1,4 @@
 .palette-content {
-  // The list is the only thing that scrolls; a tall viewport still stops
-  // short of the screen edge so the dialog reads as a panel, not a page.
   max-block-size: 60vh;
 }
 
@@ -54,11 +52,6 @@
 }
 
 .palette-item-label {
-  // G3: nothing truncates (docs/ui-overflow.md). A long destination label
-  // wraps onto a second line inside the row rather than losing its tail to
-  // an ellipsis. `min-inline-size: 0` lets the flex item shrink at all, and
-  // `anywhere` is what lets it shrink below its longest word — a translated
-  // label can be one unbroken run in ja/tc.
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -82,7 +75,6 @@
 }
 
 .shortcut-keys {
-  // A fixed column, so the labels line up whichever keys a row has.
   flex: 0 0 8.5rem;
   display: flex;
   flex-wrap: wrap;
@@ -92,8 +84,6 @@
   color: var(--text-secondary);
 }
 
-// The column wraps between chords only: a chord split across lines reads as
-// two shortcuts.
 .shortcut-chord {
   display: inline-flex;
   align-items: baseline;
@@ -101,8 +91,15 @@
   white-space: nowrap;
 }
 
+.shortcut-note {
+  margin: 4px 0 0;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .shortcut-label {
-  // G3 as for the command rows: a long label wraps rather than truncating.
   min-inline-size: 0;
   margin: 0;
   overflow-wrap: anywhere;

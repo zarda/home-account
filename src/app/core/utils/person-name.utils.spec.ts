@@ -165,7 +165,6 @@ describe('person-name.utils', () => {
 
               expect(text).withContext(form).not.toBe('');
               expect(text).withContext(form).toBe(text.trim());
-              // The sentence around the name brings its own full stop or question mark.
               expect(text).withContext(form).not.toMatch(/[.!?。！？、，,:;：；]$/);
             }
           });

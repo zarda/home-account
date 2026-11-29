@@ -8,13 +8,16 @@ import {
   RAG_TIER_CONFIGS,
   RagInsightsLevel,
   StoredDashboardLayout,
+  UNDO_WINDOW_SECONDS,
   User,
   UserPreferences,
   baseCurrencyOf,
   canDisableUsageAnalytics,
+  characterShortcutsEnabled,
   effectiveDashboardLayout,
   effectiveFontScale,
   effectiveRagLevel,
+  effectiveUndoWindowMs,
   highContrastEnabled,
   reducedMotionRequested,
   remindersEnabled,
@@ -87,6 +90,41 @@ describe('effectiveFontScale', () => {
   it('should tolerate junk written by another build', () => {
     const corrupt = prefs({ fontScale: 'large' as unknown as number });
     expect(effectiveFontScale(corrupt)).toBe(DEFAULT_FONT_SCALE);
+  });
+});
+
+describe('the time to undo a delete', () => {
+  const prefs = (overrides: Partial<UserPreferences>): UserPreferences => ({
+    ...DEFAULT_USER_PREFERENCES,
+    ...overrides,
+  });
+
+  it('effectiveUndoWindowMs reads an offered length, 0 as off, and falls back to ten seconds', () => {
+    expect(UNDO_WINDOW_SECONDS).withContext('the lengths the setting offers, in seconds, off last').toEqual([10, 30, 120, 0]);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 10 }))).toBe(10_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 30 }))).toBe(30_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 120 }))).toBe(120_000);
+    expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: 0 }))).withContext('turned off').toBe(0);
+
+    expect(effectiveUndoWindowMs(undefined)).withContext('no preferences').toBe(10_000);
+    expect(effectiveUndoWindowMs(null)).withContext('no account').toBe(10_000);
+    expect(effectiveUndoWindowMs(prefs({}))).withContext('never chosen').toBe(10_000);
+    expect(DEFAULT_USER_PREFERENCES.undoWindowSeconds).withContext('left out of a new account').toBeUndefined();
+
+    const written: [string, unknown][] = [
+      ['a length the setting does not offer', 45],
+      ['a negative', -10],
+      ['NaN', NaN],
+      ['Infinity', Infinity],
+      ['a string', '30'],
+      ['null', null],
+      ['a boolean', true],
+    ];
+    for (const [what, value] of written) {
+      expect(effectiveUndoWindowMs(prefs({ undoWindowSeconds: value as number })))
+        .withContext(`${what}, as another build might write`)
+        .toBe(10_000);
+    }
   });
 });
 
@@ -209,6 +247,26 @@ describe('reducedMotionRequested', () => {
   });
 });
 
+describe('characterShortcutsEnabled', () => {
+  const prefs = (overrides: Partial<UserPreferences>): UserPreferences => ({
+    ...DEFAULT_USER_PREFERENCES,
+    ...overrides,
+  });
+
+  it('is on for missing preferences, and for an account that never chose', () => {
+    expect(characterShortcutsEnabled(undefined)).toBeTrue();
+    expect(characterShortcutsEnabled(null)).toBeTrue();
+    expect(characterShortcutsEnabled(prefs({}))).toBeTrue();
+    expect(characterShortcutsEnabled(prefs({ characterShortcuts: true }))).toBeTrue();
+  });
+
+  it('is off only for a stored false, and leaves the keys on for junk', () => {
+    expect(characterShortcutsEnabled(prefs({ characterShortcuts: false }))).toBeFalse();
+    const corrupt = prefs({ characterShortcuts: 'no' as unknown as boolean });
+    expect(characterShortcutsEnabled(corrupt)).withContext('a value that is not a boolean').toBeTrue();
+  });
+});
+
 describe('remindersEnabled', () => {
   const prefs = (overrides: Partial<UserPreferences>): UserPreferences => ({
     ...DEFAULT_USER_PREFERENCES,
@@ -274,21 +332,16 @@ describe('usageAnalyticsEnabled', () => {
     ({ id: 'u1', preferences: { ...DEFAULT_USER_PREFERENCES }, ...overrides }) as User;
 
   it('should be off with no account', () => {
-    // A signed-out session and the window before the user document arrives both
-    // land here. Neither can be attributed to a tier, so both stay silent.
     expect(usageAnalyticsEnabled(undefined)).toBeFalse();
     expect(usageAnalyticsEnabled(null)).toBeFalse();
   });
 
   it('should be on for a free-tier account', () => {
-    // No subscription record means free tier, which includes collection.
     expect(usageAnalyticsEnabled(user())).toBeTrue();
     expect(usageAnalyticsEnabled(user({ subscription: { tier: 'free' } }))).toBeTrue();
   });
 
   it('should ignore a stored opt-out on the free tier', () => {
-    // A false left behind by a lapsed premium account must not disable
-    // collection the free tier includes.
     const optedOut = user({
       preferences: { ...DEFAULT_USER_PREFERENCES, enableUsageAnalytics: false },
     });
@@ -312,7 +365,6 @@ describe('usageAnalyticsEnabled', () => {
   });
 
   it('should default premium to off when the preference is absent', () => {
-    // Premium is where the choice lives, so an unanswered choice is off.
     expect(usageAnalyticsEnabled(user({ subscription: { tier: 'premium' } }))).toBeFalse();
   });
 
@@ -347,9 +399,6 @@ describe('baseCurrencyOf', () => {
   });
 
   it('falls back to USD for a preference saved empty', () => {
-    // The reason this is one function now: the seventeen files that used to
-    // spell it out disagreed, and the `??` half kept '' — yielding a
-    // transaction with no currency at all.
     expect(baseCurrencyOf(user(''))).toBe('USD');
   });
 
@@ -416,9 +465,8 @@ describe('RAG tier configs', () => {
 
 describe('default LLM provider preferences', () => {
   it('should name a provider for every routed feature', () => {
-    // A stored preferences object saved before a feature existed has no key
-    // for it, and both read sites spread these defaults over what was stored —
-    // so a feature missing here routes to undefined rather than to a provider.
-    expect(DEFAULT_LLM_PROVIDER_PREFERENCES.translation).toBe('gemini');
+    expect(DEFAULT_LLM_PROVIDER_PREFERENCES.translation)
+      .withContext('preferences stored before a feature existed lack its key, and both read sites spread these defaults over them')
+      .toBe('gemini');
   });
 });

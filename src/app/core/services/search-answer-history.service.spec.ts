@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
-import { firstValueFrom, of } from 'rxjs';
+import { Observable, Subscriber, firstValueFrom, of } from 'rxjs';
 import {
   MAX_SEARCH_ANSWERS,
   SearchAnswerHistoryService,
 } from './search-answer-history.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTransaction, createUser } from './testing/test-data';
 import {
@@ -17,8 +18,6 @@ import {
   SearchRecord,
 } from '../../models';
 
-// deleteField() runs here outside any injector, in the service under test,
-// where the zone wrapper would print its advisory into the run's output.
 silenceFirebaseWarnings();
 
 describe('SearchAnswerHistoryService', () => {
@@ -125,6 +124,126 @@ describe('SearchAnswerHistoryService', () => {
     });
   });
 
+  describe('a listener that stops', () => {
+    const STOPPED_LINE = '[SearchAnswerHistory] The saved answers read stopped; the page keeps what it last showed:';
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    let warnings: jasmine.Spy;
+    let errors: jasmine.Spy;
+    let zoneErrors: unknown[];
+    let unsubscribeZone: () => void;
+
+    beforeEach(() => {
+      warnings = quietConsole('warn', ['[SearchAnswerHistory]']);
+      errors = quietConsole('error', ['[SearchAnswerHistory]']);
+      zoneErrors = [];
+      const subscription = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
+      unsubscribeZone = () => subscription.unsubscribe();
+    });
+
+    afterEach(() => {
+      unsubscribeZone();
+      expectEveryHeldLineRead(warnings);
+      expectEveryHeldLineRead(errors);
+    });
+
+    /**
+     * A listener as AngularFire hands one to the service: it emits `rows` as
+     * it opens, and `fail` delivers an error inside the Angular zone, where
+     * ɵzoneWrap runs every callback, recording that it ran there.
+     */
+    function listener(rows: SearchAnswerRecord[]) {
+      const inAngularZone: boolean[] = [];
+      let opened: Subscriber<SearchAnswerRecord[]> | undefined;
+      const stream = new Observable<SearchAnswerRecord[]>(subscriber => {
+        opened = subscriber;
+        subscriber.next(rows);
+      });
+      const fail = (error: unknown): void => {
+        const subscriber = opened;
+        if (!subscriber) throw new Error('the listener was never opened');
+        TestBed.inject(NgZone).run(() => {
+          inAngularZone.push(NgZone.isInAngularZone());
+          subscriber.error(error);
+        });
+      };
+      return { stream, fail, inAngularZone };
+    }
+
+    for (const code of ['unavailable', 'aborted', 'permission-denied']) {
+      it(`a listener that fails completes quietly: ${code}`, async () => {
+        const live = listener([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const heard = {
+          next: jasmine.createSpy('next'),
+          error: jasmine.createSpy('error'),
+          complete: jasmine.createSpy('complete'),
+        };
+        service.loadAnswers().subscribe(heard);
+        const shown = service.answers();
+        expect(shown.map(a => a.id)).withContext('the answers shown').toEqual(['a-1', 'a-2']);
+
+        const error = failure(code);
+        live.fail(error);
+        await settle();
+
+        expect(live.inAngularZone).withContext('the failure ran in the Angular zone').toEqual([true]);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
+        expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+        expect(service.answers()).withContext('the answers the page showed').toBe(shown);
+        expect(consoleLines(warnings, '[SearchAnswerHistory]'))
+          .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
+          .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
+        expect(consoleLines(errors, '[SearchAnswerHistory]')).withContext('console.error').toEqual([]);
+      });
+    }
+
+    it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
+      const live = listener([null as unknown as SearchAnswerRecord]);
+      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      const heard = {
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      };
+
+      service.loadAnswers().subscribe(heard);
+      await settle();
+
+      expect(heard.error).withContext('the kind read off a missing record').toHaveBeenCalledOnceWith(jasmine.any(TypeError));
+      expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+      expect(consoleLines(warnings, '[SearchAnswerHistory]')).withContext('a stopped-read warning').toEqual([]);
+    });
+
+    it('opens a fresh listener when called again after one stopped', async () => {
+      const ear = () => ({
+        next: jasmine.createSpy('next'),
+        error: jasmine.createSpy('error'),
+        complete: jasmine.createSpy('complete'),
+      });
+      const first = listener([stored('a-1', 2_000)]);
+      const second = listener([stored('a-2', 3_000), stored('a-1', 2_000)]);
+      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const before = ear();
+      service.loadAnswers().subscribe(before);
+      first.fail(failure('aborted'));
+      await settle();
+      expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
+
+      const again = ear();
+      service.loadAnswers().subscribe(again);
+
+      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
+      expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
+      expect(service.answers().map(a => a.id))
+        .withContext('the new listener published its list')
+        .toEqual(['a-2', 'a-1']);
+    });
+  });
+
   describe('recordAnswer', () => {
     it('writes the full snapshot for a money answer', async () => {
       await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer());
@@ -202,9 +321,6 @@ describe('SearchAnswerHistoryService', () => {
     });
 
     it('never counts the just-written record against the cap', async () => {
-      // With a live subscription the local write's snapshot lands in the
-      // signal before addDocument resolves; counting it again would prune one
-      // record too many.
       const full = Array.from({ length: MAX_SEARCH_ANSWERS }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i));
       await seed([stored('new-answer-id', 2_000_000, { query: 'a brand new question' }), ...full]);
@@ -224,11 +340,7 @@ describe('SearchAnswerHistoryService', () => {
       );
     });
 
-    // The whole point of pinning: idle questions must not evict the one that
-    // was worth keeping, even when it is the least recently used of the lot.
     it('prunes past a pinned record rather than through it', async () => {
-      // One over the cap once the pinned record stops occupying a slot, so
-      // there is exactly one eviction to place.
       const full = Array.from({ length: MAX_SEARCH_ANSWERS + 1 }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i, { pinned: i === MAX_SEARCH_ANSWERS }));
       await seed(full);
@@ -251,8 +363,6 @@ describe('SearchAnswerHistoryService', () => {
       expect(mockFirestoreService.deleteDocument).not.toHaveBeenCalled();
     });
 
-    // Pinned records do not occupy slots, so a history that is at the cap on
-    // paper but pinned throughout has nothing to prune.
     it('counts only unpinned records against the cap', async () => {
       const full = Array.from({ length: MAX_SEARCH_ANSWERS }, (_, i) =>
         stored(`a-${i}`, 1_000_000 - i, { pinned: true }));
@@ -289,8 +399,6 @@ describe('SearchAnswerHistoryService', () => {
       }
     });
 
-    // There are no figures to rewrite, which is the whole difference from
-    // recordAnswer: re-asking only moves the record back up the list.
     it('only refreshes recency when the same filter is asked again', async () => {
       await seed([
         {
@@ -338,9 +446,6 @@ describe('SearchAnswerHistoryService', () => {
   });
 
   describe('records written before the kind existed', () => {
-    // Aggregates are all this collection ever held, so a record with no kind
-    // has to read as one — otherwise every pre-version-2 row renders as a
-    // filter with no figures.
     it('reads as an aggregate', async () => {
       const legacy = stored('old-1', 1_000) as unknown as Record<string, unknown>;
       delete legacy['kind'];
@@ -383,7 +488,6 @@ describe('SearchAnswerHistoryService', () => {
       ]);
     });
 
-    // A refresh replaces figures; it is not a decision about the record.
     it('is not disturbed by a refresh', async () => {
       await service.refreshAnswer('a-1', sumAnswer());
 
@@ -418,7 +522,6 @@ describe('SearchAnswerHistoryService', () => {
       }));
 
       const update = mockFirestoreService.updateDocument.calls.mostRecent().args[1] as Record<string, unknown>;
-      // Keys present but not their live types: the deleteField() sentinel.
       expect('currency' in update).toBeTrue();
       expect(typeof update['currency']).not.toBe('string');
       expect('extremeTransactionId' in update).toBeTrue();
@@ -450,8 +553,6 @@ describe('SearchAnswerHistoryService', () => {
 
   describe('sign-out', () => {
     it('clears the cached answers so they cannot flash for the next account', async () => {
-      // Fresh injector with a signal-backed auth stub: the reset effect
-      // tracks userId() reactively, which a jasmine spy cannot express.
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
       const firestore = jasmine.createSpyObj('FirestoreService', ['subscribeToCollection']);
@@ -500,10 +601,6 @@ describe('SearchAnswerHistoryService', () => {
   });
 
   describe('restore', () => {
-    // What a backup actually hands a restore: JSON.stringify leaves a stored
-    // Timestamp as { seconds, nanoseconds }, and the read that produced the
-    // file injected the document id as a field. The scope's bounds are already
-    // day-key strings in the stored document and must stay that way.
     const fromBackup = (overrides: Record<string, unknown> = {}): SearchRecord => ({
       id: 'a-1',
       userId: 'the-account-the-file-came-from',
@@ -536,17 +633,12 @@ describe('SearchAnswerHistoryService', () => {
     });
 
     it('keeps the scope bounds as day keys', async () => {
-      // answerScopeValid requires yyyy-MM-dd strings; reviving them into
-      // timestamps would smuggle a timezone into a calendar window and be
-      // refused by the rules.
       await service.restore(fromBackup());
 
       expect(written()['scope']).toEqual({ startDate: '2026-08-01', endDate: '2026-08-31' });
     });
 
     it('strips the id the read injected', async () => {
-      // answerCreateValid hasOnly() a field list without `id`, so a write
-      // carrying it is denied outright.
       await service.restore(fromBackup());
 
       expect('id' in written()).toBeFalse();

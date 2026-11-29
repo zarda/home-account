@@ -2,12 +2,6 @@ import type { ConsentSettings, GtagConfigParams } from '@angular/fire/analytics'
 import { environment } from '../../../environments/environment';
 
 /**
- * Configuration for the GA4 web data stream. The taxonomy of events lives
- * separately; this file is only about whether analytics runs at all and under
- * what gtag settings.
- */
-
-/**
  * A GA4 measurement id is `G-` followed by the property's short code.
  *
  * Analytics is gated on the *shape* of the value rather than on its presence,

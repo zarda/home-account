@@ -34,8 +34,6 @@ describe('LocationLabelPipe', () => {
   });
 
   it('renames the country when the language changes', () => {
-    // The whole reason the pipe is impure: the locale is not an input, so a
-    // pure pipe would keep the boot language's answer after a switch.
     expect(pipe.transform({ country: 'KR' })).toBe('South Korea');
     locale.set('ja');
     expect(pipe.transform({ country: 'KR' })).toBe('韓国');

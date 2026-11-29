@@ -1,8 +1,10 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// The union is derived from the tuple so the two cannot drift: anything that
-// has to enumerate the periods at runtime — the CSV importer, the form's
-// picker — reads BUDGET_PERIODS rather than pinning the list a second time.
+/**
+ * The union is derived from the tuple so the two cannot drift: anything that
+ * has to enumerate the periods at runtime — the CSV importer, the form's
+ * picker — reads BUDGET_PERIODS rather than pinning the list a second time.
+ */
 export const BUDGET_PERIODS = ['weekly', 'monthly', 'yearly'] as const;
 
 export type BudgetPeriod = typeof BUDGET_PERIODS[number];
@@ -16,29 +18,31 @@ export interface Budget {
   userId: string;
   categoryId: string;
   name: string;
-  amount: number;                // Budget limit
+  amount: number;
   currency: string;
   period: BudgetPeriod;
-  startDate: Timestamp;          // For custom periods
+  startDate: Timestamp;
   endDate?: Timestamp;
-  spent: number;                 // Calculated field (denormalized)
-  spentPeriod?: string;          // dayKey of the period start `spent` was
-                                 // computed for; absent on docs written
-                                 // before the field existed (reads as stale)
+  spent: number;
+  /**
+   * The dayKey of the period start `spent` was computed for. Absent on docs written before the field
+   * existed, which read as stale.
+   */
+  spentPeriod?: string;
   isActive: boolean;
-  alertThreshold: number;        // Percentage (e.g., 80 = alert at 80%)
+  alertThreshold: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
 export interface BudgetSummary {
   budgetId: string;
-  period: string;                // '2024-01' for monthly
+  period: string;
   totalBudget: number;
   totalSpent: number;
   remaining: number;
   percentUsed: number;
-  transactions: number;          // Count
+  transactions: number;
 }
 
 export type BudgetAlertSeverity = 'warning' | 'critical' | 'exceeded';
@@ -49,10 +53,11 @@ export interface BudgetAlert {
   percentUsed: number;
   remaining: number;
   severity: BudgetAlertSeverity;
-  spentPeriod?: string;          // Carried from the budget so a consumer that
-                                 // must not repeat itself has a period to scope
-                                 // that decision to. Absent on docs written
-                                 // before the field existed.
+  /**
+   * The budget's `spentPeriod`, carried so a consumer that must not repeat itself has a period to scope
+   * that decision to. Absent where the budget was written before the field existed.
+   */
+  spentPeriod?: string;
 }
 
 export interface CreateBudgetDTO {

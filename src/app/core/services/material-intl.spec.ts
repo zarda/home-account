@@ -63,13 +63,6 @@ const INTLS: IntlCase[] = [
   },
 ];
 
-/**
- * The real catalogs, read by the real TranslationService, through the app's
- * own providers for Material's words. `appConfig.providers` is never used
- * here: its initializers start Firebase (app.config.spec.ts). Only the
- * signed-in account is a stub, since the datepicker's adapter reads the
- * stored date format through AuthService.
- */
 describe('the Material intl classes the app provides', () => {
   let http: HttpTestingController;
   let lang: string;
@@ -93,8 +86,6 @@ describe('the Material intl classes the app provides', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    // A locale switch writes `dir` through AppDirectionality; the spy keeps it
-    // off the page Karma runs in. The `lang` it writes is put back below.
     spyOn(TestBed.inject(AppDirectionality), 'setDirection');
   });
 
@@ -103,10 +94,6 @@ describe('the Material intl classes the app provides', () => {
     document.documentElement.lang = lang;
   });
 
-  // The datepicker's words were the app's before #500, so its case is a pin: a
-  // Material upgrade that adds an own string field leaves it in English for a
-  // reader of another language, and this is the case that says so. The
-  // stepper's case proves #500's fix.
   for (const intl of INTLS) {
     it(`reads every own string field of ${intl.name} in the reader's language, bar the ones nothing reads${intl.pin ? ' (pin)' : ''}`, async () => {
       await speak('ja');
@@ -147,7 +134,6 @@ describe('the Material intl classes the app provides', () => {
     it('relabels when the reader turns to another language, then tells every header, in that order', async () => {
       await speak('en');
       const labels = TestBed.inject(AppStepperIntl);
-      // The effect's first run, before the switch this case watches.
       TestBed.tick();
       const relabel = spyOn(labels, 'relabel').and.callThrough();
       const told = spyOn(labels.changes, 'next').and.callThrough();
@@ -155,7 +141,7 @@ describe('the Material intl classes the app provides', () => {
       await speak('ja');
       TestBed.tick();
 
-      expect(relabel).withContext('relabel').toHaveBeenCalledTimes(1);
+      expect(relabel).withContext('relabel, for the switch alone: the effect\'s first run was ticked before the spy').toHaveBeenCalledTimes(1);
       expect(told).withContext('changes.next').toHaveBeenCalledTimes(1);
       expect(relabel).toHaveBeenCalledBefore(told);
       expect(labels.editableLabel).withContext('the labels the headers are told about').toBe(STEPPER_LABELS.ja.editableLabel);

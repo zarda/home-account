@@ -151,14 +151,6 @@ describe('SnapshotCompareComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the compare
- * panel's own shape is unproven by them: it renders nothing at all below two
- * snapshots, the two `mat-select` pickers are the only way a user changes
- * either side, and the refusal message and the comparison body are mutually
- * exclusive branches. The up/down classes on the headline and each row are
- * pure template logic that nothing else evaluates.
- */
 describe('SnapshotCompareComponent, through its own template', () => {
   let fixture: ComponentFixture<SnapshotCompareComponent>;
   let component: SnapshotCompareComponent;
@@ -268,7 +260,6 @@ describe('SnapshotCompareComponent, through its own template', () => {
   it('marks a fall as down rather than up', () => {
     render([snapshotFor('2026-06', 800), snapshotFor('2026-05', 1000)]);
 
-    // The headline is the change, not the month's own total.
     const spending = headline(0).querySelector('.headline-value') as HTMLElement;
     expect(spending.textContent).toContain('USD -200.00');
     expect(spending.classList).toContain('down');
@@ -319,5 +310,60 @@ describe('SnapshotCompareComponent, through its own template', () => {
     expect(component.refusal()).not.toBeNull();
     expect(text('.compare-refusal')).toBe(component.refusal());
     expect(el().querySelector('.headline-row')).toBeNull();
+  });
+
+  describe('its two pickers at a row width', () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+    /**
+     * Renders two months at a row `width` and reads where each part stands.
+     * The pickers' row is 237px wide at a 375px window and 182 at 320, inside
+     * the tab's, the card's and the panel's paddings; 600 stands for a tablet.
+     * The face is pinned as docs/testing.md *Karma serves no fonts* says.
+     */
+    function layOut(width: number): { row: DOMRect; from: DOMRect; arrow: DOMRect; to: DOMRect; turn: string } {
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = `${width}px`;
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      render([snapshotFor('2026-10', 1200), snapshotFor('2026-09', 1000)]);
+      const pickers = Array.from(host.querySelectorAll('.picker')) as HTMLElement[];
+      const arrow = host.querySelector('.compare-arrow') as HTMLElement;
+      return {
+        row: (host.querySelector('.compare-pickers') as HTMLElement).getBoundingClientRect(),
+        from: pickers[0].getBoundingClientRect(),
+        arrow: arrow.getBoundingClientRect(),
+        to: pickers[1].getBoundingClientRect(),
+        turn: getComputedStyle(arrow).transform,
+      };
+    }
+
+    for (const width of [237, 182]) {
+      it(`stacks From over To at ${width}px, each the row's width, with the arrow between them pointing down`, () => {
+        const { row, from, arrow, to, turn } = layOut(width);
+
+        expect(Math.round(from.width)).withContext('From fills the row').toBe(Math.round(row.width));
+        expect(Math.round(to.width)).withContext('To fills the row').toBe(Math.round(row.width));
+        expect(to.top).withContext('To stands below From').toBeGreaterThanOrEqual(from.bottom);
+        expect(arrow.top).withContext('the arrow starts below From').toBeGreaterThanOrEqual(from.bottom);
+        expect(arrow.bottom).withContext('and ends above To').toBeLessThanOrEqual(to.top);
+        expect(Math.round(arrow.left + arrow.width / 2))
+          .withContext("the arrow stands on the row's centre line")
+          .toBe(Math.round(row.left + row.width / 2));
+        expect(turn).withContext('the arrow turned a quarter, so it points at To').toBe('matrix(0, 1, -1, 0, 0, 0)');
+      });
+    }
+
+    it('keeps From, the arrow and To on one line at 600px, the arrow pointing from one to the other', () => {
+      const { from, arrow, to, turn } = layOut(600);
+
+      expect(Math.round(to.top)).withContext('To beside From').toBe(Math.round(from.top));
+      expect(arrow.left).withContext('the arrow after From').toBeGreaterThanOrEqual(from.right);
+      expect(arrow.right).withContext('and before To').toBeLessThanOrEqual(to.left);
+      expect(turn).withContext('the arrow unturned').toBe('none');
+    });
   });
 });

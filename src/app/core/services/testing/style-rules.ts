@@ -65,7 +65,6 @@ export function rulesUnder(
   selector: RegExp | ((selectorText: string) => boolean),
   doc: Document = document
 ): CSSStyleRule[] {
-  // `search` ignores a pattern's `lastIndex`, so a global one reads every rule alike.
   const matches = typeof selector === 'function' ? selector : (text: string) => text.search(selector) !== -1;
   return styleRules(doc)
     .filter(({ media: condition, rule }) => condition !== null && condition.includes(media) && matches(rule.selectorText))

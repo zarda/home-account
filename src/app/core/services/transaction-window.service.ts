@@ -13,11 +13,13 @@ import {
 export type WindowSortDirection = 'asc' | 'desc';
 export type WindowLoadError = 'initial' | 'prev' | 'next';
 
-// The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
-// MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
-// scroll direction, and only then is a batch discarded from the opposite end.
-// A single direction flip therefore never refetches rows that were just
-// dropped, and drops always happen well outside the viewport.
+/**
+ * The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
+ * MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
+ * scroll direction, and only then is a batch discarded from the opposite end.
+ * A single direction flip therefore never refetches rows that were just
+ * dropped, and drops always happen well outside the viewport.
+ */
 export const MAX_WINDOW = 100;
 export const BATCH_SIZE = 25;
 export const INITIAL_BATCH = 50;
@@ -25,6 +27,23 @@ const TRIM_THRESHOLD = MAX_WINDOW + BATCH_SIZE;
 const MAX_FETCH_ATTEMPTS = 3;
 
 type PageCursor = QueryDocumentSnapshot<DocumentData>;
+
+/**
+ * What a published server count describes: the filters its read counted under and which count read
+ * it was, so a reader can tell a count read before some moment from one read after it
+ * (`countReadsStarted`).
+ */
+export interface CountBasis {
+  /** The read's place in the order count reads were started, from 1. */
+  readonly seq: number;
+  /** The filters the read counted under, the very object `reset` was handed. */
+  readonly filters: TransactionFilters;
+}
+
+/** One server count read with its basis; `total` is null when the read failed. */
+interface CountRead extends CountBasis {
+  readonly total: number | null;
+}
 
 /**
  * Fixed-size sliding window over the user's transactions, ordered by date.
@@ -42,28 +61,36 @@ export class TransactionWindowService {
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
 
-  // Parallel arrays: items[i] corresponds to snaps[i], so after any trim the
-  // boundary cursors are always the snapshots of the boundary items.
+  /**
+   * Parallel arrays: items[i] corresponds to snaps[i], so after any trim the
+   * boundary cursors are always the snapshots of the boundary items.
+   */
   private items: Transaction[] = [];
   private snaps: PageCursor[] = [];
 
-  // Supersedes in-flight work: every async op captures the generation at start
-  // and discards its result if a reset/refresh/jump bumped it meanwhile.
+  /**
+   * Supersedes in-flight work: every async op captures the generation at start
+   * and discards its result if a reset/refresh/jump bumped it meanwhile.
+   */
   private generation = 0;
-  // Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
-  // a superseded fetch's cleanup cannot release it out from under the new op.
+  /**
+   * Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
+   * a superseded fetch's cleanup cannot release it out from under the new op.
+   */
   private currentOp: symbol | null = null;
 
-  // Backoff base for fetch retries; tests shrink this to keep specs fast.
+  /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
 
   private filters = signal<TransactionFilters>({});
   private sortDirection = signal<WindowSortDirection>('desc');
 
-  // Raw fetched rows in server query order.
+  /** Raw fetched rows in server query order. */
   readonly window = signal<Transaction[]>([]);
-  // categoryId -> display name as rendered, so search can match what the user
-  // sees. Tracks late category loads and locale switches.
+  /**
+   * categoryId -> display name as rendered, so search can match what the user
+   * sees. Tracks late category loads and locale switches.
+   */
   private categoryNames = computed(() => {
     const names = new Map<string, string>();
     for (const category of this.categoryService.categories()) {
@@ -71,33 +98,54 @@ export class TransactionWindowService {
     }
     return names;
   });
-  // What the list renders: the window minus client-only filters. Cursors always
-  // operate on the raw rows, so paging never skips server documents.
+  /**
+   * What the list renders: the window minus client-only filters. Cursors always
+   * operate on the raw rows, so paging never skips server documents.
+   */
   readonly visibleWindow = computed(() =>
     applyClientTransactionFilters(this.window(), this.filters(), {
       categoryNames: this.categoryNames()
     })
   );
 
-  // Starts true: the page renders before the filter bar emits its initial
-  // filter set (which triggers the first reset), and the spinner covers that gap.
+  /**
+   * Starts true: the page renders before the filter bar emits its initial
+   * filter set (which triggers the first reset), and the spinner covers that gap.
+   */
   readonly isInitialLoading = signal<boolean>(true);
-  // Which edge a scroll prefetch is currently loading (drives the edge spinners).
+  /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
   readonly fetchingEdge = signal<'next' | 'prev' | null>(null);
   readonly isFetching = computed(() => this.fetchingEdge() !== null);
   readonly reachedStart = signal<boolean>(true);
   readonly reachedEnd = signal<boolean>(false);
-  // Completed reset() count; consumers use it to react once per filter/sort
-  // change instead of once per scrolled page.
+  /**
+   * Completed reset() count; consumers use it to react once per filter/sort
+   * change instead of once per scrolled page.
+   */
   readonly resetSeq = signal<number>(0);
-  // Server-side count of the filtered set (client-only filters excluded). It
-  // lands with the page it was read beside (readTotalCount), never alone.
   readonly totalCount = signal<number | null>(null);
+  /**
+   * The basis of `totalCount`, set in the same step from the same read, and null until the first
+   * count lands. A count read that failed still names its basis. A scroll page reads no count and
+   * never moves it.
+   */
+  readonly countBasis = signal<CountBasis | null>(null);
+  private countReads = 0;
   readonly loadError = signal<WindowLoadError | null>(null);
-  // Row the list should scroll to and highlight once it is rendered (set
-  // after a mutation lands in the window). The list clears it when consumed.
+  /**
+   * Row the list should scroll to and highlight once it is rendered (set
+   * after a mutation lands in the window). The list clears it when consumed.
+   */
   readonly scrollTarget = signal<{ id: string; seq: number } | null>(null);
   private scrollSeq = 0;
+
+  /**
+   * How many count reads have been started: the `seq` the newest of them carries. A basis whose
+   * `seq` is above a number taken from here came from a read started after it was taken.
+   */
+  countReadsStarted(): number {
+    return this.countReads;
+  }
 
   requestScrollTo(id: string): void {
     this.scrollTarget.set({ id, seq: ++this.scrollSeq });
@@ -115,10 +163,12 @@ export class TransactionWindowService {
     return `users/${userId}/transactions`;
   }
 
-  // Load the first page for a new filter/sort context. Existing rows stay
-  // visible until the replacement page arrives (matching the previous live
-  // query's behavior on filter changes); scroll fetches are blocked meanwhile
-  // by the operation lock, so stale cursors are never used with new filters.
+  /**
+   * Load the first page for a new filter/sort context. Existing rows stay
+   * visible until the replacement page arrives (matching the previous live
+   * query's behavior on filter changes); scroll fetches are blocked meanwhile
+   * by the operation lock, so stale cursors are never used with new filters.
+   */
   async reset(
     filters: TransactionFilters = {},
     sort: WindowSortDirection = 'desc'
@@ -134,36 +184,37 @@ export class TransactionWindowService {
 
     try {
       const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
-      const total = await count;
+      const read = await count;
       if (gen !== this.generation) return;
       this.items = page.items;
       this.snaps = page.snapshots as PageCursor[];
       this.reachedStart.set(true);
       this.reachedEnd.set(page.items.length < INITIAL_BATCH);
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
       this.resetSeq.update(seq => seq + 1);
     } catch (error) {
-      // Logged, not just surfaced as "Couldn't load transactions": that
-      // banner cannot tell a missing composite index from a rules rejection
-      // from a dead network, and the first of those is invisible to the
-      // emulator suite (it does not enforce composite indexes).
       console.error('[TransactionWindow] Initial page failed:', error);
-      if (gen === this.generation) this.loadError.set('initial');
+      const read = await count;
+      if (gen !== this.generation) return;
+      this.publishCount(read);
+      this.loadError.set('initial');
     } finally {
       if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);
     }
   }
 
-  // Append a batch below the window. Returns rows added (0 when guarded,
-  // already at the end, or the fetch failed).
+  /**
+   * Append a batch below the window. Returns rows added (0 when guarded,
+   * already at the end, or the fetch failed).
+   */
   async fetchNext(): Promise<number> {
     if (this.currentOp || this.reachedEnd() || this.snaps.length === 0) return 0;
     return this.fetchEdge('next');
   }
 
-  // Prepend a batch above the window (scrolling back up).
+  /** Prepend a batch above the window (scrolling back up). */
   async fetchPrev(): Promise<number> {
     if (this.currentOp || this.reachedStart() || this.snaps.length === 0) return 0;
     return this.fetchEdge('prev');
@@ -215,7 +266,7 @@ export class TransactionWindowService {
     }
   }
 
-  // Fallback entry point for the "couldn't load" UI: re-run whatever failed.
+  /** Fallback entry point for the "couldn't load" UI: re-run whatever failed. */
   async retry(): Promise<void> {
     const failed = this.loadError();
     if (!failed) return;
@@ -230,7 +281,7 @@ export class TransactionWindowService {
     }
   }
 
-  // Re-fetch the current view after a mutation, without blanking the list.
+  /** Re-fetch the current view after a mutation, without blanking the list. */
   async refresh(): Promise<void> {
     if (!this.authService.userId()) return;
 
@@ -240,25 +291,23 @@ export class TransactionWindowService {
     const count = this.readTotalCount();
 
     try {
-      let total: number | null;
+      let read: CountRead;
       if (this.reachedStart() || this.items.length === 0) {
         const requested = Math.max(this.items.length, INITIAL_BATCH);
         const page = await this.fetchPage({ limit: requested }, gen);
-        total = await count;
+        read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < requested);
       } else {
-        // Re-anchor on the first row's date with a value cursor: the boundary
-        // document itself may be the one that was just deleted.
         const requested = this.items.length + BATCH_SIZE;
         const page = await this.fetchPage(
           { startAtValues: [this.items[0].date], limit: requested },
           gen
         );
-        total = await count;
+        read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
@@ -269,7 +318,7 @@ export class TransactionWindowService {
           this.reachedEnd.set(false);
         }
       }
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
@@ -278,8 +327,14 @@ export class TransactionWindowService {
     }
   }
 
-  // Re-seed the window around a date that lies outside the current range
-  // (e.g. an item added with a far-away date), so the list can show it.
+  /**
+   * Re-seed the window around a date that lies outside the current range
+   * (e.g. an item added with a far-away date), so the list can show it.
+   *
+   * The rows above the target are read from the document cursor of its page's
+   * first row, not from a date value, so the two pages meet exactly even where
+   * rows share a date.
+   */
   async jumpTo(date: Timestamp): Promise<void> {
     if (!this.authService.userId()) return;
 
@@ -289,7 +344,6 @@ export class TransactionWindowService {
     const count = this.readTotalCount();
 
     try {
-      // Page containing the target date and rows after it in query order.
       const below = await this.fetchPage(
         { startAtValues: [date], limit: INITIAL_BATCH },
         gen
@@ -297,27 +351,23 @@ export class TransactionWindowService {
       if (gen !== this.generation) return;
 
       if (below.items.length === 0) {
-        // Target not reachable under the active server filters; fall back to
-        // a plain top-of-list load.
         const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
-        const total = await count;
+        const read = await count;
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < INITIAL_BATCH);
-        this.totalCount.set(total);
+        this.publishCount(read);
         this.publish();
         return;
       }
 
-      // Context rows before the target, using the real doc cursor from the
-      // page above so date ties resolve correctly.
       const above = await this.fetchPage(
         { endBeforeDoc: below.snapshots[0] as PageCursor, limit: BATCH_SIZE },
         gen
       );
-      const total = await count;
+      const read = await count;
       if (gen !== this.generation) return;
 
       this.items = [...above.items, ...below.items];
@@ -327,7 +377,7 @@ export class TransactionWindowService {
       ];
       this.reachedStart.set(above.items.length < BATCH_SIZE);
       this.reachedEnd.set(below.items.length < INITIAL_BATCH);
-      this.totalCount.set(total);
+      this.publishCount(read);
       this.publish();
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
@@ -336,10 +386,12 @@ export class TransactionWindowService {
     }
   }
 
-  // Whether a date falls inside the currently loaded range — the caller uses
-  // this to choose refresh() (in range) vs jumpTo() (outside). A boundary the
-  // window has actually reached counts as in range, since a refresh from that
-  // edge will include the row.
+  /**
+   * Whether a date falls inside the currently loaded range — the caller uses
+   * this to choose refresh() (in range) vs jumpTo() (outside). A boundary the
+   * window has actually reached counts as in range, since a refresh from that
+   * edge will include the row.
+   */
   isInLoadedRange(date: Timestamp): boolean {
     if (this.items.length === 0) return this.reachedStart() && this.reachedEnd();
 
@@ -355,10 +407,18 @@ export class TransactionWindowService {
     return true;
   }
 
+  /**
+   * Hands `items` to the signal by reference, which is safe because the arrays
+   * are only ever replaced (by slice or spread), never changed in place.
+   */
   private publish(): void {
-    // Arrays are only ever replaced (slice/spread), never mutated in place, so
-    // handing the reference to the signal is safe.
     this.window.set(this.items);
+  }
+
+  /** Sets the server count and its basis together, from one read. */
+  private publishCount(read: CountRead): void {
+    this.totalCount.set(read.total);
+    this.countBasis.set({ seq: read.seq, filters: read.filters });
   }
 
   private baseOptions(): Pick<PageQueryOptions, 'where' | 'orderBy'> {
@@ -384,9 +444,6 @@ export class TransactionWindowService {
         );
       } catch (error) {
         lastError = error;
-        // A missing composite index is a deploy defect, not a transient
-        // fault: every retry returns the same failed-precondition, and the
-        // backoff only delays the banner that names the real problem.
         if ((error as { code?: string }).code === 'failed-precondition') break;
         if (attempt < MAX_FETCH_ATTEMPTS - 1) {
           await this.delay(this.retryBaseDelayMs * 2 ** attempt);
@@ -396,19 +453,15 @@ export class TransactionWindowService {
     throw lastError ?? new Error('superseded');
   }
 
-  // Read beside a page, in parallel, and set only in the step that publishes
-  // that page, under the same generation. The transactions page takes a
-  // deleted row off this count while the window still holds it, so the two
-  // must describe the same moment: a count that landed ahead of its page
-  // would already lack a row the window still shows, and if that page then
-  // failed, lack it until the next refresh. A failed count reads as null (no
-  // exact total) rather than failing the page.
-  private readTotalCount(): Promise<number | null> {
+  private readTotalCount(): Promise<CountRead> {
+    const seq = ++this.countReads;
+    const filters = this.filters();
     return this.firestoreService
       .countDocuments(this.userTransactionsPath, {
-        where: buildTransactionWhere(this.filters())
+        where: buildTransactionWhere(filters)
       })
-      .catch(() => null);
+      .catch(() => null)
+      .then(total => ({ seq, filters, total }));
   }
 
   private takeLock(): symbol {

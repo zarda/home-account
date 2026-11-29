@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  container: snapshot-compare / inline-size;
 }
 
 .compare-pickers {
@@ -19,6 +20,24 @@
 .compare-arrow {
   flex-shrink: 0;
   color: var(--text-muted);
+}
+
+@container snapshot-compare (max-width: 399.98px) {
+  .compare-pickers {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .picker {
+    flex: none;
+    min-width: 0;
+  }
+
+  .compare-arrow {
+    align-self: center;
+    transform: rotate(90deg);
+  }
 }
 
 .compare-refusal {
@@ -83,8 +102,6 @@
   white-space: nowrap;
 }
 
-/* Rising spending is not automatically bad, so these are directional tints
-   rather than success/failure colours. */
 .up {
   color: var(--color-expense-text);
 }

@@ -46,9 +46,6 @@
 
   @if (parts().length) {
     @if (missingCategory()) {
-      <!-- Takes precedence over the amount message: a blank select is the
-           more specific thing to fix first, and naming both would just be
-           noise while the amount itself may already be fine. -->
       <p class="split-remainder invalid" data-split-footer role="alert">
         {{ 'transactions.splitPartCategoryRequired' | translate }}
       </p>
@@ -57,8 +54,6 @@
         {{ 'transactions.splitRemainder' | translate: { amount } }}
       </p>
     } @else {
-      <!-- The one state that has to reach a screen reader unprompted: the
-           submit is held and nothing else says why. -->
       <p class="split-remainder invalid" data-split-footer role="alert">
         {{ 'transactions.splitRemainderInvalid' | translate }}
       </p>

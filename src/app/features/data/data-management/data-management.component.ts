@@ -81,13 +81,15 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
   receiptQuota = inject(ReceiptQuotaService);
-  // The transactions CSV names each row's category from the catalog signal,
-  // and the CSV import matches names against it; only a live subscription
-  // fills it. The stream never completes, so it is released on destroy.
+  /**
+   * The transactions CSV names each row's category from the catalog signal,
+   * and the CSV import matches names against it; only a live subscription
+   * fills it. The read stays open while its listener lives, so it is released
+   * on destroy.
+   */
   private categoriesSub?: Subscription;
 
   constructor() {
-    // Best-effort usage load for the receipt images section
     this.receiptQuota.refreshCount().catch(() => undefined);
   }
 
@@ -141,29 +143,17 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   pendingBackup = signal<ExportData | null>(null);
   backupContents = signal<BackupContents | null>(null);
 
-  // Export Functions
-
   /** Resolves false when the save was cancelled or failed — the account
    *  deletion flow stops on that signal rather than deleting unexported data. */
   async exportFullBackup(): Promise<boolean> {
     this.isExporting.set(true);
     try {
-      // Every section is read one-shot from the database, server-only, never
-      // from a live signal or the cache — a signal only holds whatever a
-      // subscription happened to deliver, and a cache hit is not a backup.
-      // Transactions still go first: offline, that read rejects and the
-      // whole export fails before anything is written, so the deletion gate
-      // below holds.
       const transactions = await this.transactionService.exportAll();
       const categories = await this.categoryService.exportAll();
       const insightSnapshots = await this.insightSnapshots.exportAll();
       const budgets = await this.budgetService.exportAll();
       const recurring = await this.recurringService.exportAll();
       const goals = await this.goalService.exportAll();
-      // The five backup 1.5 added. Read after the six above rather than
-      // beside them for the same reason transactions go first: the whole
-      // export fails on the first server read that rejects, and the deletion
-      // gate below reads that failure.
       const savedSearches = await this.searchHistory.exportAll();
       const searchAnswers = await this.searchAnswers.exportAll();
       const categoryMemory = await this.categoryMemory.exportAll();
@@ -186,7 +176,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
         version: BACKUP_SCHEMA_VERSION
       });
 
-      // The local day, so the filename names the day the user is having.
       const date = dayKey(new Date());
       const success = await this.exportService.downloadBlobWithPicker(
         blob,
@@ -210,8 +199,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   async exportTransactionsCSV(): Promise<void> {
     this.isExporting.set(true);
     try {
-      // Fetch ALL transactions from the server (not just what's loaded in the
-      // signal, and never a cached subset the file would silently truncate to)
       const transactions = await this.transactionService.exportAll();
       const blob = this.exportService.exportToCSV(transactions);
 
@@ -233,7 +220,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Import Functions
+  /**
+   * Reads a chosen `.csv` into the import preview or a `.json` backup into the
+   * restore preview, then empties the picker so the same file can be chosen
+   * again; any other file is refused.
+   */
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -255,7 +246,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
       this.importJSON(file);
     }
 
-    // Reset input
     input.value = '';
   }
 
@@ -279,10 +269,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
     reader.onload = (e) => {
       try {
-        // A backup keeps its own shape all the way through the restore. It
-        // used to be flattened into the CSV importer's row type here, which is
-        // why categories, snapshots, budgets and recurring rules were dropped
-        // and why document ids could not survive.
         const backup = this.backupRestore.parse(JSON.parse(e.target?.result as string));
 
         this.pendingBackup.set(backup);
@@ -307,6 +293,12 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     reader.readAsText(file);
   }
 
+  /**
+   * Restores a parsed backup, or writes the previewed CSV rows once the user
+   * confirms. A row whose write fails is skipped and counted, so one unusable
+   * row, a zero amount from a stray column say, never leaves the rest of the
+   * file half-imported.
+   */
   async confirmImport(): Promise<void> {
     const backup = this.pendingBackup();
     if (backup) {
@@ -333,14 +325,8 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
         const parsed = this.exportService.parseImportedData(transactions, this.baseCurrency());
 
-        // One unusable row (a zero amount from a stray CSV column, say) must
-        // not abandon the rest of the file half-imported.
         let imported = 0;
         let skipped = 0;
-        // addTransaction recomputes a category's budgets on every write by
-        // default, so a fifty-row file read and rewrote the same budgets fifty
-        // times. The recalculation this suppresses runs once per category
-        // after the loop.
         const affectedExpenseCategories = new Set<string>();
         for (let i = 0; i < parsed.length; i++) {
           try {
@@ -356,10 +342,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
           this.importProgress.set(Math.round(((i + 1) / parsed.length) * 100));
         }
 
-        // One recalculation per distinct category the loop actually posted to,
-        // the same shape the AI import uses. A failure here must not fail an
-        // import that already wrote its rows: a spent counter that lagged is
-        // recovered by the next recalculation.
         for (const categoryId of affectedExpenseCategories) {
           try {
             await this.budgetService.recalculateBudgetsForCategory(categoryId);
@@ -389,9 +371,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
         title: this.t('settings.confirmRestore'),
-        // One count per section the file carries. Six of the eleven were
-        // named here before 1.5, so the confirmation described a third of
-        // what it was about to write.
         message: this.t('settings.confirmRestoreMessage', {
           transactions: contents?.transactions ?? 0,
           categories: contents?.categories ?? 0,
@@ -417,17 +396,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
       this.importProgress.set(0);
       try {
         const summary = await this.backupRestore.restore(backup);
-        // Every numeric field, rather than a hand-listed five: goals were
-        // dropped from the total that way, and the next section added to a
-        // backup would have gone the same way. `skipped` stays out because it
-        // is an array, not because it is named here.
         const restored = Object.values(summary).reduce<number>(
           (total, value) => total + (typeof value === 'number' ? value : 0), 0);
 
         if (summary.skipped.length > 0) {
           console.error('Backup restore skipped rows', summary.skipped);
-          // Name the sections. A bare count told the user something went wrong
-          // and nothing about where, which is the whole complaint.
           const sections = [...new Set(summary.skipped.map(row => row.section))].join(', ');
           this.notifications.info(this.t('settings.backupRestoredPartial', {
             count: restored, skipped: summary.skipped.length, sections,
@@ -454,7 +427,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     this.importProgress.set(0);
   }
 
-  // Danger Zone
+  /**
+   * Deletes every transaction the account holds, and their copies in its
+   * households, after two confirmations, the second holding the user to a
+   * typed DELETE.
+   */
   deleteAllTransactions(): void {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
@@ -467,8 +444,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(async (confirmed) => {
       if (confirmed) {
-        // Second confirmation. The message has always asked for typed DELETE;
-        // requireText makes the dialog actually hold the user to it.
         const secondConfirm = this.dialog.open(ConfirmDialogComponent, {
           data: {
             title: this.t('settings.finalConfirmation'),
@@ -483,9 +458,6 @@ export class DataManagementComponent implements OnInit, OnDestroy {
           if (finalConfirm) {
             try {
               const { deleted, copiesPurged } = await this.transactionService.wipeTransactions();
-              // A run that found no rows yet took copies out is finishing
-              // what a failed purge left: "0 deleted" would not say the
-              // households are clear.
               const message = deleted === 0 && copiesPurged > 0
                 ? this.t('settings.householdCopiesRemoved')
                 : this.t('settings.allTransactionsDeleted', { count: deleted });
@@ -595,15 +567,14 @@ export class DataManagementComponent implements OnInit, OnDestroy {
    * Best-effort: the persistent cache still holds the deleted user's rows
    * until cleared, and clearing requires terminating the SDK first. Errors
    * are swallowed because the hard reload below drops the in-memory state
-   * either way.
+   * either way, and stale cache rows are unreachable without the deleted
+   * account's credentials.
    */
   private async clearLocalFirestoreCache(): Promise<void> {
     try {
       await terminate(this.firestore);
       await clearIndexedDbPersistence(this.firestore);
     } catch {
-      // The reload still detaches everything; stale cache rows are
-      // unreachable without the deleted account's credentials.
     }
   }
 

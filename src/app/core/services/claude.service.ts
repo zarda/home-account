@@ -12,14 +12,19 @@ export class ClaudeService extends CloudLLMProviderBase {
   private client: Anthropic | null = null;
   private currentApiKey: string | null = null;
 
-  // Selectable Claude model (all catalog entries are vision-capable)
+  /** Selectable Claude model (all catalog entries are vision-capable) */
   private model = DEFAULT_CLAUDE_MODEL;
 
   constructor() {
     super();
-    // Claude is not initialized by default - requires user API key
   }
 
+  /**
+   * Builds the client on the user's own key, kept in their own account, the
+   * trust model the OpenAI provider shares. `dangerouslyAllowBrowser` is that
+   * choice made explicit: without it the SDK throws at construction in a
+   * browser, and Claude never becomes available.
+   */
   private async initialize(apiKey: string, arm: number): Promise<void> {
     if (!apiKey || apiKey.trim() === '') {
       console.warn('Claude API key not provided');
@@ -29,28 +34,20 @@ export class ClaudeService extends CloudLLMProviderBase {
       return;
     }
 
-    // Skip if already initialized with the same key
     if (apiKey === this.currentApiKey && this.client) {
       return;
     }
 
     try {
-      // The SDK is loaded on demand to keep it out of the initial bundle
       const { default: Anthropic } = await this.loadSdk();
-      // A later reinitialize, or a sign-out's clear, owns the client now.
       if (!this.isLatestArm(arm)) return;
       this.client = new Anthropic({
         apiKey: apiKey,
-        // Same bring-your-own-key trust model as the OpenAI provider: the
-        // user's own key, stored in their own account. Without this flag the
-        // SDK throws at construction in browsers, so Claude could never
-        // become available and its settings card stayed 'Not configured'.
         dangerouslyAllowBrowser: true,
       });
       this.currentApiKey = apiKey;
       this.available.set(true);
     } catch (error) {
-      // Nor may a superseded failure null a newer client or report itself.
       if (!this.isLatestArm(arm)) return;
       console.error('Failed to initialize Claude:', error);
       this.client = null;
@@ -59,7 +56,7 @@ export class ClaudeService extends CloudLLMProviderBase {
     }
   }
 
-  // Seam for the on-demand SDK import so the load step can be substituted.
+  /** Seam for the on-demand SDK import so the load step can be substituted. */
   protected loadSdk(): Promise<typeof import('@anthropic-ai/sdk')> {
     return import('@anthropic-ai/sdk');
   }
@@ -86,7 +83,7 @@ export class ClaudeService extends CloudLLMProviderBase {
     }
   }
 
-  // Check if Claude is available
+  /** Check if Claude is available */
   isAvailable(): boolean {
     return this.client !== null;
   }
@@ -114,10 +111,6 @@ export class ClaudeService extends CloudLLMProviderBase {
       source: {
         type: 'base64',
         media_type: this.getMediaType(imageBase64),
-        // Any mediatype, not just data:image/ — a shared photo can arrive
-        // labelled application/octet-stream, and an unstripped prefix turns
-        // the payload into invalid base64. getMediaType declares jpeg for
-        // the unknown prefixes, which is what the bytes are.
         data: imageBase64.replace(/^data:[^;,]+;base64,/, ''),
       },
     }));
@@ -173,13 +166,18 @@ export class ClaudeService extends CloudLLMProviderBase {
     };
   }
 
-  // Helper: Extract text from Claude response
+  /**
+   * The answer's text content wherever it sits in the result: a model that
+   * reasons first puts its thinking, or a redacted stand-in for it, ahead of
+   * the text (#468). Empty when no text arrived, as when the budget ran out
+   * mid-thought; whether the answer was cut short is `stop_reason`'s to say.
+   */
   private extractTextFromResponse(response: Anthropic.Messages.Message): string {
     const textBlock = response.content.find((block) => block.type === 'text');
     return textBlock && textBlock.type === 'text' ? textBlock.text : '';
   }
 
-  // Helper: Get media type from base64 image
+  /** Helper: Get media type from base64 image */
   private getMediaType(
     imageBase64: string
   ): 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' {

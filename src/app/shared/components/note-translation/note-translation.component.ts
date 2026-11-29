@@ -38,6 +38,11 @@ let hintSeq = 0;
  *
  * Nothing is written anywhere. The translation lives in this component and in
  * the service's session cache, and both are gone when the page reloads.
+ *
+ * The translated text keeps the note's own line breaks, since a receipt read
+ * line by line is unreadable as one paragraph, and is never cut short: a
+ * translation the reader cannot finish is worse than the note they could not
+ * read.
  */
 @Component({
   selector: 'app-note-translation',
@@ -107,12 +112,14 @@ export class NoteTranslationComponent {
    */
   private requestToken = 0;
 
+  /**
+   * Resets the lens when the note is edited, so no translation of text that
+   * is no longer there is left standing. The effect's first run comes on the
+   * first change-detection pass, not on an edit, so it only records the note:
+   * resetting then would discard a `showingTranslation` the host bound before
+   * it ran.
+   */
   constructor() {
-    // An edited note is a different note: keeping the panel would leave the
-    // reader looking at a translation of text that is no longer there. But
-    // the effect's first run happens on the first change-detection pass, not
-    // on an edit — resetting then would discard a `showingTranslation` the
-    // host bound before it ever ran.
     effect(() => {
       const note = this.note();
       if (this.lastSeenNote === NOTE_UNSEEN) {
@@ -134,9 +141,6 @@ export class NoteTranslationComponent {
    * flipping between the note and its translation worth offering at all.
    */
   async translateNote(): Promise<void> {
-    // The held Translate and Retry stay focusable and clickable
-    // (disabledInteractive), so a press with no provider still lands here and
-    // has to stop here.
     if (this.isLoading() || !this.available()) {
       return;
     }
@@ -152,9 +156,6 @@ export class NoteTranslationComponent {
     this.isLoading.set(true);
     try {
       const translated = await this.noteTranslation.translate(asked);
-      // The note can be edited while the model is answering — in the form it
-      // routinely is — including back to text a still-running request also
-      // asked about. The token, not the text, says which request this is.
       if (token !== this.requestToken) {
         return;
       }
@@ -168,9 +169,6 @@ export class NoteTranslationComponent {
       this.errorKey.set(this.noteTranslation.failureKey(error));
       focusWhenRendered(this.focus, '.retry-button', this.abandoned);
     } finally {
-      // Guarded like the two branches above: the edit already cleared this
-      // flag, and a request started for the new note may well be running by
-      // now — clearing it again would take that one's spinner down with it.
       if (token === this.requestToken) {
         this.isLoading.set(false);
       }
@@ -184,8 +182,6 @@ export class NoteTranslationComponent {
   }
 
   private reset(): void {
-    // Bumping the token orphans any request still in flight for the note
-    // this reset just left behind, so its answer or error lands as a no-op.
     this.requestToken++;
     this.translation.set(null);
     this.errorKey.set(null);

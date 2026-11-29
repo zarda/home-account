@@ -16,9 +16,6 @@ describe('merchant key', () => {
     });
 
     it('keeps CJK merchant names distinct', () => {
-      // The previous normalizer stripped everything outside [a-z0-9], so every
-      // Japanese and Chinese description normalized to '' and compared equal to
-      // every other. Two unrelated merchants must not share a key.
       expect(normalizeMerchantKey('セブンイレブン')).toBe('セブンイレブン');
       expect(normalizeMerchantKey('全家便利商店')).toBe('全家便利商店');
       expect(normalizeMerchantKey('セブンイレブン')).not.toBe(normalizeMerchantKey('全家便利商店'));
@@ -42,8 +39,6 @@ describe('merchant key', () => {
 
   describe('merchantKeyForStorage', () => {
     it('returns null when the description normalizes to nothing', () => {
-      // An empty segment in a Firestore path addresses the collection rather
-      // than a document in it, so this has to be caught before the write.
       expect(merchantKeyForStorage('***')).toBeNull();
       expect(merchantKeyForStorage('')).toBeNull();
     });

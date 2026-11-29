@@ -1,31 +1,12 @@
-// Receipt-viewer smoke test: proves the real doors onto a transaction's
-// stored receipt photo open the real dialog — the desktop list icon and the
-// phone's trailing menu — with the real router, the real Material overlays,
-// the real provider graph, and the Firebase emulators behind the page's
-// Firestore and Storage reads.
-//
-// Unit specs mount the dialog directly against stubs for MatDialogRef and
-// MAT_DIALOG_DATA, so none of them can see whether a door actually opens it,
-// whether the image it shows is the one really stored, or whether the lens
-// beside it leaves the transaction untouched. That is what this covers.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - i18n JSON is not served by the Karma asset config, so `| translate`
-//   renders raw keys — assertions match keys, never copy.
-// - The no-provider case deletes the Gemini key so the lens is only ever
-//   asked whether it could translate; nothing there reaches a model. The
-//   panel case instead provides ReceiptTranslationService itself as a
-//   double — stubbing only the cloud façade would leave available() false
-//   regardless (no key means no vision provider), which is the disabled
-//   state the other case already proves.
-// - The final spec deletes the Firebase app while its injector is alive
-//   (teardown is disabled) — no spec may run after it, hence random: false.
+/**
+ * The doors onto a transaction's stored receipt, the desktop list icon and the phone's trailing
+ * menu, on the real route with the real overlays and providers and the emulators behind the page's
+ * reads: the unit specs mount the dialog on stubs, so only here does a door open it on the image
+ * really stored, and the lens beside it leave the transaction untouched. The last case deletes the
+ * Firebase app while its injector lives, after the exchange-rate load, which would otherwise outlive
+ * the app and stall the browser, has settled and the page's listeners are closed; so no case may
+ * follow it, and the cases run in declaration order.
+ */
 import { Injector, Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -53,53 +34,9 @@ import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { StorageService } from '../../core/services/storage.service';
 import { ReceiptTranslationService } from '../../core/services/receipt-translation.service';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { FakeMediaMatcher, MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
-
-/**
- * A viewport width standing in for the device, so a spec can rotate a phone.
- * Width features are answered from that width — which covers the app's
- * breakpoint scale and the list's own `(min-width: 768px)` alike — and any
- * query with no width feature in it (reduced motion, forced colours) is handed
- * to the real matcher rather than silently answered "no match".
- */
-class FakeMediaMatcher {
-  constructor(private readonly width$: BehaviorSubject<number>) {}
-
-  private evaluate(query: string, width: number): boolean {
-    const mins = [...query.matchAll(/\(min-width:\s*([\d.]+)px\)/g)];
-    const maxes = [...query.matchAll(/\(max-width:\s*([\d.]+)px\)/g)];
-    if (mins.length === 0 && maxes.length === 0) {
-      return window.matchMedia(query).matches;
-    }
-    return (
-      mins.every(m => width >= parseFloat(m[1])) && maxes.every(m => width <= parseFloat(m[1]))
-    );
-  }
-
-  matchMedia(query: string): MediaQueryList {
-    const listeners = new Set<(e: MediaQueryListEvent) => void>();
-    const evaluate = (width: number) => this.evaluate(query, width);
-    const width$ = this.width$;
-
-    width$.subscribe(width => {
-      const event = { media: query, matches: evaluate(width) } as MediaQueryListEvent;
-      listeners.forEach(fn => fn(event));
-    });
-
-    return {
-      media: query,
-      get matches() {
-        return evaluate(width$.value);
-      },
-      addListener: (fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeListener: (fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn),
-      addEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.add(fn),
-      removeEventListener: (_: string, fn: (e: MediaQueryListEvent) => void) => listeners.delete(fn)
-    } as unknown as MediaQueryList;
-  }
-}
 
 /**
  * A minimal but genuinely decodable PNG (1x1, from a base64 literal) rather
@@ -120,6 +57,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('Receipt viewer doors and lens (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 60000;
   const DESCRIPTION = 'Lawson Ginza';
@@ -158,10 +97,11 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     }
   }
 
-  /** The transactions page, loaded and showing the seeded row. */
+  /**
+   * The transactions page, loaded and showing the seeded row, for a mock user whose id is the
+   * emulator uid, so users/{uid}/… reads pass the isOwner rules.
+   */
   async function openTransactions(): Promise<RouterTestingHarness> {
-    // The mock user's id must match the emulator uid so users/{uid}/… reads
-    // pass the isOwner Firestore rules.
     mockAuth.setMockUser(createMockUser(uid));
     const harness = await RouterTestingHarness.create();
 
@@ -174,20 +114,18 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     return harness;
   }
 
-  /** Base providers every case needs; a case with its own lens state adds to them. */
+  /**
+   * Base providers every case needs; a case with its own lens state adds to them. The testing
+   * module is reset first rather than left to the reset scheduled for the next case: in a whole-suite
+   * run this file can follow one that left its module instantiated, and configuring over that throws.
+   */
   function configureTestBed(extraProviders: Provider[] = []): void {
     mockAuth = new MockAuthService();
     width$ = new BehaviorSubject<number>(1440);
-    // Reset unconditionally rather than relying on the implicit reset the
-    // framework schedules for the next spec: this module's beforeAll runs
-    // ahead of any of that, and the whole-suite ordering proof runs this file
-    // after one that leaves the previous module instantiated.
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        // Fake the OS-level matcher, never BreakpointObserver itself: the
-        // observer's own logic is part of what these specs are checking.
         { provide: MediaMatcher, useValue: new FakeMediaMatcher(width$) },
         provideNoMotion(),
         provideHttpClient(),
@@ -223,8 +161,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // One category + one receipted transaction so /transactions exercises its
-    // real Firestore read path (shapes mirror TransactionService.addTransaction).
     const now = Timestamp.now();
     const categoryDoc = doc(collection(firestore, `users/${uid}/categories`));
     await setDoc(categoryDoc, {
@@ -238,18 +174,15 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
       isDefault: false
     });
 
-    // Pre-allocate the transaction's id so the receipt can be uploaded to its
-    // real storage path before the document itself is written.
     const transactionRef = doc(collection(firestore, `users/${uid}/transactions`));
     transactionId = transactionRef.id;
 
-    // Upload through the real StorageService (compress-then-store, exactly
-    // what every door in the app calls), not a raw SDK put — a raw put would
-    // skip prepareReceiptImage and prove nothing about the path a real photo
-    // takes. A plain Injector, never TestBed: beforeAll runs before this
-    // describe's own beforeEach gets a turn to (re)configure the testing
-    // module, so an earlier spec file's still-instantiated module would make
-    // TestBed.configureTestingModule here throw.
+    /**
+     * A plain injector, not TestBed: beforeAll runs before any beforeEach resets the testing module,
+     * and an earlier file's module still standing would make configuring it here throw. Through it
+     * the receipt takes the real StorageService path, prepareReceiptImage included, which a raw SDK
+     * put would skip.
+     */
     const uploaderInjector = Injector.create({
       providers: [StorageService, { provide: Storage, useValue: storage }]
     });
@@ -295,13 +228,8 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
           () => harness.detectChanges()
         );
 
-        // The dialog shows the photo that was actually uploaded, not a stand-in.
         expect(document.querySelector('img.receipt-image')?.getAttribute('src')).toBe(receiptUrl);
 
-        // The lens is real, and so is the provider registry behind it: nothing
-        // in this environment holds a key, so the only honest answer is a
-        // held button that says where a key would go. Held, not natively
-        // disabled, so the keyboard still reaches it and its reason.
         const translate = document.querySelector<HTMLButtonElement>('.translate-button');
         expect(translate).withContext('the lens rendered its button').not.toBeNull();
         expect(translate!.getAttribute('aria-disabled')).withContext('no provider can answer').toBe('true');
@@ -351,12 +279,10 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
 
         const image = document.querySelector<HTMLImageElement>('img.receipt-image')!;
         expect(image.getAttribute('src')).toBe(receiptUrl);
-        // window.innerWidth here is karma's real (desktop) window — width$ only
-        // fakes the media matcher, not the viewport — so this proves the image
-        // never overflows the actual window at the phone layout, not that it
-        // fits a 430px phone; that fit is journey 22's, driven in a real browser.
         const rect = image.getBoundingClientRect();
-        expect(rect.right).withContext('right edge inside the viewport').toBeLessThanOrEqual(window.innerWidth);
+        expect(rect.right)
+          .withContext("right edge inside Karma's real window, which width$ does not narrow: the fit in a phone's own window is journey 22's, at 375px")
+          .toBeLessThanOrEqual(window.innerWidth);
         expect(rect.left).withContext('left edge inside the viewport').toBeGreaterThanOrEqual(0);
 
         document.querySelector<HTMLElement>('.close-button')!.click();
@@ -372,10 +298,11 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
   });
 
   describe('vision provider available (lens double)', () => {
-    // Stubbing the cloud façade alone would change nothing: available() stays
-    // false with no key, which is the disabled state the sibling describe
-    // already proves. Doubling the service itself is what lets this side
-    // reach the panel without a real vision call.
+    /**
+     * The translate of a ReceiptTranslationService double. The service itself is doubled, since a
+     * stubbed cloud façade leaves available() false with no key, the held state the describe above
+     * already proves.
+     */
     let translateSpy: jasmine.Spy;
     let failureKeySpy: jasmine.Spy;
 
@@ -417,9 +344,6 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
         expect(document.querySelector('.translated-text')?.textContent).toContain('Rice ball 150');
         expect(document.querySelector('.translation-marker')?.textContent).toContain('noteTranslation.marker');
 
-        // The lens-never-writes contract, checked against the real rules: the
-        // document read back after the panel renders is byte-identical to the
-        // one read before the dialog ever opened.
         const after = JSON.stringify((await getDoc(transactionRef)).data());
         expect(after).withContext('the lens never writes').toBe(before);
 
@@ -430,16 +354,9 @@ describe('Receipt viewer doors and lens (emulator smoke test)', () => {
           () => harness.detectChanges()
         );
 
-        // Drain the exchange-rate initialization chain (Firestore cache read +
-        // external fetch) before teardown — its in-flight work would otherwise
-        // outlive the app and stall the browser (same rationale as
-        // app.smoke.spec.ts).
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Shut down while this spec's injector is alive (see header comment):
-        // close the routed components' Firestore listeners, then the SDK. The
-        // emulator's state is throwaway, so the seeded row is left in place.
         harness.fixture.destroy();
         await new Promise(resolve => setTimeout(resolve, 300));
         await deleteApp(app);

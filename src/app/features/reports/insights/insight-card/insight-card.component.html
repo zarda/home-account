@@ -2,14 +2,12 @@
   <mat-card-header>
     <div class="card-heading">
       <mat-icon class="card-icon">{{ icon() }}</mat-icon>
-      <mat-card-title>{{ title() }}</mat-card-title>
+      <h2 mat-card-title>{{ title() }}</h2>
     </div>
   </mat-card-header>
 
   <mat-card-content>
     @if (isUnknownKind()) {
-      <!-- A snapshot written by a newer build: show the numbers rather than
-           nothing, so old history never renders blank. -->
       <p class="card-body">{{ 'insights.unknownKind' | translate }}</p>
       <dl class="metric-list">
         @for (entry of metricEntries(); track entry[0]) {
@@ -32,8 +30,6 @@
         />
       }
 
-      <!-- No body sentence names a category, and trend cards share a few
-           titles, so the card names the category it is about, one or several. -->
       @if (categoryNames().length > 0) {
         <p class="card-categories">{{ categoryNames().join(', ') }}</p>
       }
@@ -52,10 +48,6 @@
     }
   </mat-card-content>
 
-  <!-- The insights tab stamps one card per insight, and cards of one kind
-       share a title, so each action names the insight by its title and what
-       tells it from the others (itemDetail), around the words it shows; the
-       toggle's name follows its words, and aria-expanded says which it is. -->
   @if (canOpenFilters() || canShowRows()) {
     <mat-card-actions class="card-actions">
       @if (canOpenFilters()) {

@@ -6,10 +6,16 @@ import { Subject, EMPTY } from 'rxjs';
 
 import { CommandPaletteComponent } from './command-palette.component';
 import { AnnouncerService } from '../../../core/services/announcer.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { User, UserPreferences } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  PALETTES,
+  expectPainted,
+  inPalette,
   provideNoMotion,
   runAxe,
   summarizeViolations,
@@ -43,6 +49,8 @@ const EN_LABELS: Record<string, string> = {
   'shortcuts.addTransaction': 'Add a transaction',
   'shortcuts.openPalette': 'Open or close this palette',
   'shortcuts.showShortcuts': 'Show these shortcuts',
+  'shortcuts.undoDelete': 'Take back a delete while its Undo is shown',
+  'shortcuts.characterKeysOff': 'The n and ? keys are off. Turn them back on in Settings → Preferences → Accessibility.',
 };
 
 describe('CommandPaletteComponent', () => {
@@ -83,6 +91,7 @@ describe('CommandPaletteComponent', () => {
         { provide: QuickAddService, useValue: quickAdd },
         { provide: AnnouncerService, useValue: announcer },
         { provide: TranslationService, useValue: translation },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', preferences: {} } as User) } },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -144,12 +153,6 @@ describe('CommandPaletteComponent', () => {
     expect(component.filtered().map(command => command.labelKey)).toEqual(['nav.household']);
   });
 
-  /**
-   * Rows are buttons, never anchors: app.smoke.spec's aria-current invariant
-   * walks `a.nav-item` and asserts exactly one marks itself current, so a
-   * palette that navigated with links would join that set from inside a
-   * dialog and fail every route.
-   */
   it('renders rows as buttons rather than links', () => {
     expect(rows().length).toBeGreaterThan(0);
     for (const row of rows()) {
@@ -186,9 +189,6 @@ describe('CommandPaletteComponent', () => {
     expect(fixture.nativeElement.querySelector('.palette-empty')).toBeTruthy();
   });
 
-  // The filter memo folds the catalog version, so switching language
-  // re-labels and re-filters the open palette instead of matching the
-  // previous locale's words.
   it('re-filters against the new catalog after a locale switch', () => {
     type('レポート');
     expect(component.filtered().length).toBe(0);
@@ -214,7 +214,6 @@ describe('CommandPaletteComponent', () => {
       component.select(dashboard);
 
       expect(dialogRef.close).toHaveBeenCalled();
-      // Still nothing: the navigation waits for the close to finish.
       expect(router.navigate).not.toHaveBeenCalled();
 
       closed$.next(undefined);
@@ -257,9 +256,6 @@ describe('CommandPaletteComponent', () => {
       expect(quickAdd.openScanReceipt).toHaveBeenCalledTimes(1);
     });
 
-    // The rows stay hit-testable for the whole exit transition, so without a
-    // latch a double-click queues two runs on the one close — two stacked
-    // add-transaction dialogs, both opened with disableClose.
     it('runs the command once however many times it is chosen', () => {
       const add = component.actionResults()[0];
 
@@ -293,8 +289,6 @@ describe('CommandPaletteComponent', () => {
     });
   });
 
-  // docs/shortcuts.md promises "type a few letters, Enter" — no ArrowDown
-  // first.
   describe('enter in the search box', () => {
     it('runs the first result', () => {
       type('budget');
@@ -324,7 +318,6 @@ describe('CommandPaletteComponent', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     });
 
-    // The Enter that commits a kana composition is text, not a command.
     it('leaves an IME composition alone', () => {
       type('budget');
 
@@ -357,7 +350,6 @@ describe('CommandPaletteComponent', () => {
       arrowOn(rows()[1], 'ArrowUp');
       expect(document.activeElement).toBe(rows()[0]);
 
-      // First row, ArrowUp: nothing above it to take focus.
       arrowOn(rows()[0], 'ArrowUp');
       expect(document.activeElement).toBe(rows()[0]);
 
@@ -378,15 +370,6 @@ describe('CommandPaletteComponent', () => {
   });
 });
 
-/**
- * The Shortcuts section (#446): reference, not a command. It renders through
- * the real template, as the describe above does, and is driven by the
- * dialog's data the way KeyboardShortcutService opens it: `?` passes
- * `{section: 'shortcuts'}`, Ctrl/Cmd+K passes no data at all, so the token
- * has to be optional. `create` awaits nothing once the palette exists: the
- * section is part of the palette's own template, so it is there after the
- * first render, with no chunk that could arrive late or not at all.
- */
 describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
   let fixture: ComponentFixture<CommandPaletteComponent>;
   let component: CommandPaletteComponent;
@@ -394,7 +377,7 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
   let dialogRef: jasmine.SpyObj<MatDialogRef<CommandPaletteComponent>>;
   let router: jasmine.SpyObj<Router>;
 
-  async function create(data?: unknown): Promise<void> {
+  async function create(data?: unknown, preferences: Partial<UserPreferences> = {}): Promise<void> {
     closed$ = new Subject<undefined>();
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close', 'afterClosed']);
     dialogRef.afterClosed.and.returnValue(closed$.asObservable());
@@ -414,6 +397,7 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
         },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
         { provide: TranslationService, useValue: translation },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', preferences } as User) } },
         ...(data === undefined ? [] : [{ provide: MAT_DIALOG_DATA, useValue: data }]),
         provideNoMotion(),
       ],
@@ -431,6 +415,20 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     Array.from(el().querySelectorAll('.palette-section-title'), title => title.textContent?.trim());
   const rows = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.palette-item'));
   const searchInput = () => el().querySelector('input') as HTMLInputElement;
+
+  /**
+   * The words `node` holds itself, outside its children. axe reads contrast
+   * off an element's own words and never applies it where those are
+   * punctuation alone: the '?' key, the '+' in a chord and the '/' between
+   * two chords. It leaves the '⌘' key undecided (nonBmp). Each is read as
+   * painted instead.
+   */
+  const ownText = (node: Element) =>
+    Array.from(node.childNodes)
+      .filter(child => child.nodeType === Node.TEXT_NODE)
+      .map(child => child.textContent)
+      .join('')
+      .trim();
 
   function type(text: string): void {
     searchInput().value = text;
@@ -458,8 +456,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     expect(sectionTitles()).toEqual(['Keyboard shortcuts', 'Go to', 'Actions']);
   });
 
-  // A section loaded from a chunk pops in a moment after the palette on the
-  // first open, and is missing from a first open made offline.
   it('is in the DOM on the very first open, after one render and nothing awaited, and stays', async () => {
     await create({ section: 'shortcuts' });
 
@@ -484,14 +480,63 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     }));
     expect(entries).toEqual([
       { keys: ['n'], label: 'Add a transaction' },
-      // Both modifiers: there is no platform detection to pick one.
       { keys: ['Ctrl', 'K', '⌘', 'K'], label: 'Open or close this palette' },
       { keys: ['?'], label: 'Show these shortcuts' },
+      { keys: ['Ctrl', 'Z', '⌘', 'Z'], label: 'Take back a delete while its Undo is shown' },
     ]);
+    expect(section()!.querySelector('.shortcut-note')).withContext('no word of the keys being off').toBeNull();
   });
 
-  // Enter runs filtered()[0] and the arrows rove `.palette-item`: a shortcut
-  // row in either would be "run" or focused as if it were a command.
+  it('lists what the keys do on this device, which the switch sets before the account has saved it', async () => {
+    await create();
+    TestBed.inject(KeyboardShortcutService).setCharacterShortcuts(false);
+    fixture.detectChanges();
+
+    expect(Array.from(section()!.querySelectorAll('dt'), term => term.querySelector('kbd')?.textContent?.trim()))
+      .withContext('n and ? gone from the list')
+      .toEqual(['Ctrl', 'Ctrl']);
+    expect(section()!.querySelector('.shortcut-note')).withContext('the note that they are off').not.toBeNull();
+  });
+
+  it('lists only the chords, and says n and ? are off and where to turn them on, when the account turned them off', async () => {
+    await create(undefined, { characterShortcuts: false });
+
+    const keys = Array.from(section()!.querySelectorAll('dt'), term =>
+      Array.from(term.querySelectorAll('kbd'), key => key.textContent?.trim())
+    );
+    expect(keys).withContext('the keys still listed').toEqual([
+      ['Ctrl', 'K', '⌘', 'K'],
+      ['Ctrl', 'Z', '⌘', 'Z'],
+    ]);
+    const note = section()!.querySelector<HTMLElement>('.shortcut-note');
+    expect(note?.textContent?.trim()).toBe('The n and ? keys are off. Turn them back on in Settings → Preferences → Accessibility.');
+    expect(note?.compareDocumentPosition(section()!.querySelector('dl')!))
+      .withContext('read after the list it speaks of')
+      .toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(section()!.querySelectorAll('.palette-item, button, a, input, [tabindex]').length)
+      .withContext('still never a command')
+      .toBe(0);
+  });
+
+  it('passes the axe sweep with n and ? off, in both schemes, and paints the note as the section paints its quiet words', async () => {
+    await create(undefined, { characterShortcuts: false });
+    el().style.display = 'block';
+    el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+    const note = section()!.querySelector<HTMLElement>('.shortcut-note');
+    expect(note).withContext('the note').not.toBeNull();
+
+    for (const scheme of AUDIT_SCHEMES) {
+      await withTheme(scheme, async () => {
+        expect(summarizeViolations(await runAxe(el())))
+          .withContext(`${scheme} scheme`)
+          .toEqual([]);
+      });
+    }
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => expectPainted(note!, '--text-secondary', `${name}: the note`));
+    }
+  });
+
   it('is never a command: no row of it is a .palette-item, focusable, or in filtered()', async () => {
     await create({ section: 'shortcuts' });
 
@@ -531,9 +576,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
     expect(document.activeElement).toBe(rows()[0]);
   });
 
-  // A pin, not a behaviour: the section is the palette's own markup on the
-  // palette's own classes, so both sides read one rule. It fails only if a
-  // restyled copy of the title or the section gap comes back and drifts.
   it("titles and spaces the section the way the palette does its own", async () => {
     await create();
 
@@ -554,18 +596,12 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
       .toBe(sectionGap(el().querySelector('.palette-section')));
   });
 
-  // The keys sit in a fixed column, so a row with two chords wraps. A wrap
-  // inside a chord leaves "⌘" at the end of one line and its "K" alone on the
-  // next, which reads as two shortcuts.
   for (const width of [520, 288]) {
     it(`never splits a chord across lines at ${width} px`, async () => {
       await create({ section: 'shortcuts' });
       const host = el();
       host.style.display = 'block';
       host.style.width = `${width}px`;
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
@@ -600,10 +636,6 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
 
   it('passes the axe sweep in both schemes', async () => {
     await create({ section: 'shortcuts' });
-    // The palette has no fill of its own: it opens in a dialog. Rendered bare
-    // it runs on far below body's box, and axe left every row and title down
-    // there undecided while the pass read clean. It stands on its dialog's
-    // surface, as Material paints it, rather than on the page it never sits on.
     el().style.display = 'block';
     el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
 
@@ -612,6 +644,26 @@ describe('CommandPaletteComponent, Shortcuts section (#446)', () => {
         expect(summarizeViolations(await runAxe(el())))
           .withContext(`${scheme} scheme`)
           .toEqual([]);
+      });
+    }
+  });
+
+  it('paints every key, and the + and / between keys, at AA, in the four palettes', async () => {
+    await create({ section: 'shortcuts' });
+    el().style.display = 'block';
+    el().style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+    const keys = Array.from(section()!.querySelectorAll('kbd'));
+    const ors = Array.from(section()!.querySelectorAll('.shortcut-or'));
+    const joined = Array.from(section()!.querySelectorAll('.shortcut-chord')).filter(chord => ownText(chord) === '+');
+    expect(keys.map(key => key.textContent)).withContext('the keys').toEqual(['n', 'Ctrl', 'K', '⌘', 'K', '?', 'Ctrl', 'Z', '⌘', 'Z']);
+    expect(ors.map(ownText)).withContext("the '/' between two chords").toEqual(['/', '/']);
+    expect(joined.map(chord => chord.textContent)).withContext("the chords joined by '+'").toEqual(['Ctrl+K', 'Ctrl+Z']);
+
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => {
+        for (const key of keys) expectPainted(key, '--text-primary', `${name}: key ${key.textContent}`);
+        for (const or of ors) expectPainted(or, '--text-secondary', `${name}: '/' after ${or.previousElementSibling?.textContent}`);
+        for (const chord of joined) expectPainted(chord, '--text-secondary', `${name}: '+' of ${chord.textContent}`);
       });
     }
   });

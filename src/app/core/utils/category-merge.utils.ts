@@ -23,7 +23,6 @@ export function defaultCategories(): Category[] {
     return parts[parts.length - 1];
   };
 
-  // The list a group sits in decides its type, not the group's own `type`.
   const lists = [
     { groups: DEFAULT_EXPENSE_GROUPS, type: 'expense' },
     { groups: DEFAULT_INCOME_GROUPS, type: 'income' },
@@ -31,7 +30,6 @@ export function defaultCategories(): Category[] {
 
   for (const { groups, type } of lists) {
     for (const group of groups) {
-      // `name` holds the translation key; the display resolves it.
       categories.push({
         id: group.id,
         userId: null,

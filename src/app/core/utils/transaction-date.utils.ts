@@ -7,50 +7,6 @@ import {
   Transaction,
 } from '../../models';
 
-/**
- * How this app reads and writes a local date.
- *
- * Five things here are load-bearing rather than conveniences:
- *
- * 1. `dateOf` is the single coercion for a transaction's date. Persisted rows
- *    carry a Firestore Timestamp, while specs and DTOs pass a plain Date, and
- *    before this file that duck-typing was copy-pasted in seven places.
- *
- * 2. `wholeDaysBetween` normalises to UTC midnight before subtracting. A local
- *    millisecond diff spans 23 or 25 hours across a DST transition, which turns
- *    a monthly subscription cadence into 29.96 days and breaks the detectors'
- *    interval classification.
- *
- * 3. `parseDayKey` is the inverse of `dayKey`, and the reason it exists is that
- *    `new Date('2026-08-01')` is UTC midnight by language spec. West of UTC that
- *    is the previous day, so a receipt dated the 1st filed into the previous
- *    month's budget, comparison and snapshot. Every date-only string arriving
- *    from a model, a CSV or a queued row goes through `parseDateInput`.
- *
- * 4. `dateAtClampedDay` clamps the day to the target month's length. Shifting a
- *    Date's month first and clamping after cannot work: 31 Jan + 1 month
- *    overflows to 3 Mar before anything reads February's length.
- *
- * 5. `parseTypedDate` is the one reader of a date a person typed. Which of
- *    08/09/2026's two numbers is the month is the reader's format, not
- *    something the digits say, so it takes the field order as an argument,
- *    and it builds the Date from parts: `new Date(text)` would read a bare ISO
- *    date as UTC midnight (the previous evening west of Greenwich) and a
- *    slashed one in the platform's own order. A date field reaches it through
- *    `DateFormatService.parseDate`, which supplies the reader's order.
- *
- * Everything reads *local* date parts, so day-of-week and day-of-month results
- * are a function of the runtime's IANA zone. Callers that persist those results
- * must record the zone alongside them.
- *
- * The second half of the file builds windows out of those primitives — the
- * selector's named periods, the dashboard's comparison window, the budget
- * anchoring. Every one of those was hand-rolled in its own caller, and each of
- * #167, #171, #173 and #174 was a defect in one of those private copies rather
- * than in anything here. They live together now so there is one implementation
- * to regress rather than four to keep in step.
- */
-
 /** Milliseconds in a day. Safe as a constant only for UTC-normalised diffs. */
 const MS_PER_DAY = 86_400_000;
 
@@ -392,8 +348,6 @@ export function countDaysByKind(
   }
 
   let weekend = 0;
-  // Advanced in place rather than through addDays: this runs once per day of
-  // the window, and setDate is a local-parts step like addDays is.
   const cursor = startOfDay(start);
   for (let i = 0; i < totalDays; i += 1) {
     if (isWeekend(cursor, weekendDays)) {
@@ -486,7 +440,6 @@ export function periodWindow(
     case 'thisYear':
       return yearWindow(year);
     default:
-      // 'thisMonth', and 'custom' before anything has been picked.
       return monthWindow({ year, month });
   }
 }
@@ -556,7 +509,6 @@ export function previousPeriodWindow(
     }
 
     case 'lastMonth':
-      // Already a closed period, so its predecessor is a whole month too.
       return monthWindow({ year, month: month - 2 });
 
     case 'last3Months':
@@ -615,9 +567,6 @@ export function budgetPeriodWindow(
 
     case 'monthly': {
       const anchorDay = anchor.getDate();
-      // `now` here only donates a clock time that startOfDay discards; the
-      // day itself comes from dateAtClampedDay, which is what keeps a day-31
-      // anchor inside February.
       const beforeAnchor = now.getDate() < Math.min(anchorDay, daysInMonth(now));
       const month = beforeAnchor ? now.getMonth() - 1 : now.getMonth();
       const start = startOfDay(
@@ -652,8 +601,6 @@ export function budgetPeriodWindow(
 export function defaultBudgetStart(period: BudgetPeriod, now: Date): Date {
   switch (period) {
     case 'weekly':
-      // Sunday-based, unlike weekWindow — this is the anchor the user can
-      // still overwrite, not a reporting boundary.
       return addDays(startOfDay(now), -now.getDay());
     case 'monthly':
       return startOfMonth(now);

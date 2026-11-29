@@ -34,8 +34,6 @@ describe('StoredDataService', () => {
   });
 
   describe('the catalogue and the deletion cascade', () => {
-    // The whole point of the hub: a stored kind that the cascade erases but
-    // nothing lists is a record with no door, which is the defect #232 filed.
     it('gives every cascade step either a door or a stated reason for not having one', () => {
       const catalogued = new Set(STORED_DATA_KINDS.map(kind => kind.id));
       const orphaned = DELETION_STEPS.filter(
@@ -49,9 +47,6 @@ describe('StoredDataService', () => {
         .toEqual([]);
     });
 
-    // Memberships and the copies shared into them are household state, not
-    // this account's records: the data hub has no row for them and the
-    // backup does not carry them.
     it('excuses the household step as memberships and shared rows, not records', () => {
       expect(NOT_A_RECORD_KIND['household'])
         .toBe('Memberships, and the rows you shared into them, managed on the Household page.');
@@ -95,10 +90,6 @@ describe('StoredDataService', () => {
       }
     });
 
-    // The hub reads these keys off the catalogue, so check-i18n.mjs counts
-    // them as dynamic usages and skips them. Nothing else would notice a kind
-    // whose strings were never written: t() renders the raw key and the
-    // locale-parity spec only compares the catalogs against each other.
     it('has copy in the catalog for every kind', () => {
       const kinds = (en as { data: { kinds: Record<string, { label?: string; description?: string }> } })
         .data.kinds;
@@ -113,9 +104,6 @@ describe('StoredDataService', () => {
       }
     });
 
-    // A row deep-links at a tab by name. A name the target page does not have
-    // resolves to its first tab, so the link would silently land on the wrong
-    // section rather than fail — nothing else would catch a rename.
     it('names tabs the target page actually has', () => {
       const known: Record<string, readonly string[]> = {
         '/budgets': BUDGET_TABS,
@@ -227,8 +215,6 @@ describe('StoredDataService', () => {
       expect(service.counts()).toEqual({});
     });
 
-    // Twelve counts are in flight at once; a sign-out mid-flight must not land
-    // one account's totals on the next account's page.
     it('drops a count that resolves after the session changed', async () => {
       mockFirestoreService.countDocuments.and.callFake(() => {
         userIdSpy.and.returnValue('someone-else');

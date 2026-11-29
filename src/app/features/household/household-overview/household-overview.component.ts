@@ -173,6 +173,10 @@ function snapshotCategory(row: LedgerRow): Category {
  * Figures are in the viewer's base currency. Any that include a row in
  * another currency were converted at today's rate, and say so: the
  * household's, a member's, and a row's own.
+ *
+ * Each member's line names them, then gives their three figures, which take
+ * a line of their own under the name whenever the two cannot share one, so a
+ * long name never squeezes an amount.
  */
 @Component({
   selector: 'app-household-overview',
@@ -277,25 +281,18 @@ export class HouseholdOverviewComponent {
   readonly memberLines = computed<MemberLine[]>(() => {
     const base = this.baseCurrency();
     const format = (amount: number) => this.currency.formatCurrency(amount, base);
-    // From the cache, a member with nothing in it is not known to have
-    // shared nothing, so no zeros are shown for them.
     const cached = this.ledger.fromCache();
     const why: MemberPending = this.ledger.incomplete() ? 'failed' : this.isOnline() ? 'loading' : 'offline';
-    // Totals short of a row held for today's rates are no one's figures.
     const held = this.ledger.ratesPending();
     return this.ledger.totalsByMember().map(({ member, totals }): MemberLine => {
       const pending = held ? 'loading' : cached && totals.count === 0 ? why : null;
       if (pending) return { member, pending, income: '', expense: '', balance: '', negative: false, atTodaysRate: false };
-      // A residue below the currency's smallest unit is zero, not a signed
-      // zero in the expense tone.
       const net = snapDisplayZero(totals.balance, base);
       return {
         member,
         pending,
         income: format(totals.income),
         expense: format(totals.expense),
-        // A wrapped negative figure must not leave its sign behind on a line
-        // of its own.
         balance: pinLeadingMinus(format(net)),
         negative: net < 0,
         atTodaysRate: totals.atTodaysRate
@@ -336,9 +333,6 @@ export class HouseholdOverviewComponent {
 
   constructor() {
     this.readPeriod(defaultPeriodSelection());
-    // A change in the rows can take the button away while it holds focus.
-    // Whether this runs before or after the button leaves the page, the flag
-    // reads the same, so neither order is relied on.
     effect(() => {
       if (this.hiddenCount() > 0 || !this.moreHasFocus) return;
       this.handFocusOn(untracked(() => this.rows().at(-1)?.key));
@@ -361,8 +355,6 @@ export class HouseholdOverviewComponent {
     const firstRevealed = this.shownCount();
     this.shownCount.update(count => count + HOUSEHOLD_OVERVIEW_ROW_PAGE);
     if (this.hiddenCount() > 0) {
-      // Current state rather than an event: a run of presses must not be
-      // heard as a backlog of counts already passed.
       this.announcer.announce(
         this.translation.t('household.overview.shownCount', {
           shown: this.rows().length,

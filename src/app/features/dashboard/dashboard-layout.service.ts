@@ -45,7 +45,7 @@ export class DashboardLayoutService {
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
 
-  // Compared by structure: a preference write anywhere replaces the user object.
+  /** Compared by structure: a preference write anywhere replaces the user object. */
   private accountLayout = computed(
     () => effectiveDashboardLayout(this.auth.currentUser()?.preferences),
     { equal: sameLayout }
@@ -66,14 +66,15 @@ export class DashboardLayoutService {
   /** The generation the save now out was made in; null while none is out. */
   private readonly savingIn = signal<number | null>(null);
 
-  // The signal itself is the source, not a boolean derived from it: a save
-  // that starts and ends unread must still end the hold.
+  /**
+   * The signal itself is the source, not a boolean derived from it: a save
+   * that starts and ends unread must still end the hold.
+   */
   private readonly held = linkedSignal<
     { account: DashboardLayout; savingIn: number | null; generation: number },
     DashboardLayout
   >({
     source: () => ({ account: this.accountLayout(), savingIn: this.savingIn(), generation: this.generation() }),
-    // Held only for the account the save was made for.
     computation: ({ account, savingIn, generation }, previous) =>
       savingIn === generation && previous ? previous.value : account,
   });
@@ -131,11 +132,14 @@ export class DashboardLayoutService {
     return this.save();
   }
 
+  /**
+   * Starts a run unless one is already draining, and returns the run. Its rejection is also caught
+   * here, since the snackbar is the failure's one report and a caller that ignores the rejection
+   * must not reach the global error handler.
+   */
   private save(): Promise<void> {
     if (!this.draining) {
       this.run = this.drain();
-      // The snackbar is the failure's one report: a caller that ignores the
-      // rejection must not also reach the global error handler.
       this.run.catch(() => undefined);
     }
     return this.run;
@@ -152,7 +156,6 @@ export class DashboardLayoutService {
         await this.writeQueued();
       }
     } catch (error) {
-      // The previous account's failure is not this account's to report.
       if (current()) {
         this.resetQueued = false;
         this.queuedFields.clear();
@@ -160,8 +163,6 @@ export class DashboardLayoutService {
       }
       throw error;
     } finally {
-      // Ends the hold, so the layout becomes the account's again. A run left
-      // behind by a change of account leaves the next one's alone.
       if (generation === this.queueGeneration) {
         this.draining = false;
         this.savingIn.set(null);

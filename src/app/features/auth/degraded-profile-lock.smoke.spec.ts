@@ -1,26 +1,3 @@
-// A start that cannot read the profile, against the Firebase emulators: the
-// real AuthService falls back to its in-memory profile, and the real
-// AppLockService, route guards, lock screen and WidgetSnapshotService decide
-// what that profile may open and what the widget may show. Only the widget's
-// native plugin, the connectivity signal and the page reload are fake.
-//
-// The unit specs raise `profileDegraded` on a double (app-lock.service.spec.ts,
-// widget-snapshot.service.spec.ts). Here a real profile read fails, the way it
-// does on a device that starts offline with nothing cached, and the real routes
-// answer for it.
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages) — see app.smoke.spec.ts for why the copies must match.
-//
-// Runs only under the emulators:
-//   npm run smoke
-//
-// Notes:
-// - Every case boots its own Firebase app, signed in as the one account a
-//   seeder app writes the profile for, because the read can only fail on a
-//   client whose network was down from before its first read.
-// - i18n JSON is not served by the Karma asset config, so the lock screen and
-//   the widget's sentences carry raw keys; nothing here matches copy.
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
@@ -53,7 +30,7 @@ import { WIDGET_SNAPSHOT_PLUGIN } from '../../core/plugins/widget-snapshot.plugi
 import { APP_LOCK_STORAGE_PREFIX, writePinRecord } from '../../core/utils/app-lock.utils';
 import { derivePinRecord, PinRecord } from '../../core/utils/pin-hash.utils';
 import { DEFAULT_USER_PREFERENCES, WidgetSnapshot, WidgetSnapshotInput } from '../../models';
-import { provideNoMotion } from '../../core/services/testing';
+import { keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { emulatorCustomToken } from '../../core/services/testing/emulator-custom-token';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -62,6 +39,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('A profile that could not be read, behind the app lock (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const SPEC_TIMEOUT = 60000;
@@ -155,8 +134,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     const storage = getStorage(app);
     connectStorageEmulator(storage, '127.0.0.1', 9199);
 
-    // Signed in before AuthService exists: its listener's first delivery is
-    // this session, not a change from elsewhere that would ask for a reload.
     await signInWithCustomToken(auth, emulatorCustomToken(uid));
     await disableNetwork(firestore);
 
@@ -168,9 +145,13 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     return { app, auth, firestore, storage };
   }
 
+  /**
+   * Configures the TestBed over the case's device, with the widget plugin,
+   * connectivity and the reload faked. No module is torn down after a case,
+   * since a Firestore timer firing into a torn-down injector fails with NG0205;
+   * the afterEach destroys the routed page by hand instead.
+   */
   function configure(device: Device): void {
-    // Each configuration's fake writes into its own array: the earlier ones'
-    // services outlive their cases (teardown is disabled below).
     const caseWrites: WidgetSnapshot[] = [];
     writes = caseWrites;
     isOnline = signal(false);
@@ -184,11 +165,8 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
         { provide: Firestore, useValue: device.firestore },
         { provide: Auth, useValue: device.auth },
         { provide: Storage, useValue: device.storage },
-        // Offline until a case reconnects; the profile retry runs on the flip.
         { provide: PwaService, useValue: { isOnline } },
-        // A real reload would abort the whole Karma run.
         { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
-        // The web factory yields null, which leaves nothing to write through.
         {
           provide: WIDGET_SNAPSHOT_PLUGIN,
           useValue: {
@@ -198,9 +176,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
           }
         }
       ],
-      // Kept alive after each case (the fixture is destroyed by hand instead):
-      // a Firestore timer that fires into a torn-down injector crashes with
-      // NG0205.
       teardown: { destroyAfterEach: false }
     });
   }
@@ -231,9 +206,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     harness: RouterTestingHarness
   ): Promise<void> {
     await enableNetwork(device.firestore);
-    // No TestBed.tick() to run the retry effect: with a routed page live, the
-    // tick lands inside one the page's own Firestore callbacks started
-    // (NG0101). The scheduler runs it, and the polls flush the fixture.
     isOnline.set(true);
     await waitFor(
       'the retry to swap the stored profile in',
@@ -257,8 +229,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
   }
 
   beforeAll(async () => {
-    // A fresh cache keeps CurrencyService, constructed with the dashboard and
-    // asked to format the widget's figures, off the network.
     localStorage.setItem(
       RATES_CACHE_KEY,
       JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
@@ -275,7 +245,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     await signInWithCustomToken(seederAuth, emulatorCustomToken(uid));
 
     createdAt = Timestamp.now();
-    // A cheap derivation: the production iteration count only slows the run.
     pinRecord = await derivePinRecord(PIN, 1000);
   });
 
@@ -285,7 +254,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
   });
 
   beforeEach(() => {
-    // The fallback's load failure is logged on purpose; keep it out of the run.
     spyOn(console, 'error');
   });
 
@@ -293,24 +261,11 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
     const app = caseApp;
     caseApp = undefined;
     try {
-      // A page left live keeps its offline listeners, which the app's
-      // deletion below would abort under a later case.
       livePage?.fixture.destroy();
     } finally {
       livePage = undefined;
-      // Each case's client goes with the case, not at the end of the file.
-      // An online client holds a hanging request to the emulator for each
-      // open stream, and Chrome pools at most six HTTP/1.1 connections per
-      // origin. With the earlier cases' sessions left online, the next
-      // case's seeder write waited past Karma's 30 s of silence in the full
-      // run (testing.md, Six connections to the emulator).
       if (app) await deleteApp(app).catch(() => undefined);
-      // A recovered session went on with an online boot's work, and the
-      // deletion aborts it; the abort is logged a macrotask later, so let it
-      // land under this case's spy.
       await settle();
-      // PIN records are device-local and keyed by the account every case
-      // shares.
       Object.keys(localStorage)
         .filter(key => key.startsWith(APP_LOCK_STORAGE_PREFIX))
         .forEach(key => localStorage.removeItem(key));
@@ -326,7 +281,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
 
       const { authService, appLock, router, harness } = await boot();
 
-      // The fallback, not the stored profile: it names no lock.
       expect(authService.profileDegraded()).toBeTrue();
       expect(authService.currentUser()!.preferences.enableAppLock).toBeUndefined();
 
@@ -364,7 +318,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
 
       await reconnect(device, authService, harness);
 
-      // The stored profile, which asks for the lock, and the unlock still holds.
       expect(authService.currentUser()!.preferences.enableAppLock).toBeTrue();
       expect(appLock.canEngage()).toBeTrue();
       expect(appLock.isLocked()).toBeFalse();
@@ -380,8 +333,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
   it(
     'takes the lock down by itself once the stored profile arrives asking for none',
     async () => {
-      // The PIN kept after the lock was switched off: the device cannot tell
-      // that apart from a lock while the profile is unknown.
       await seedProfile(false);
       writePinRecord(uid, pinRecord);
       const device = await deviceOffline('stood-down');
@@ -400,9 +351,6 @@ describe('A profile that could not be read, behind the app lock (emulator smoke 
         harness.detectChanges()
       );
 
-      // The fake records a write synchronously, so this is the case's own
-      // write. The dashboard now on screen publishes its own figures as its
-      // listeners answer, and a later one of those may follow it.
       const from = writes.length;
       TestBed.inject(WidgetSnapshotService).publish(FIGURES);
       expect(writes[from].state).toBe('figures');

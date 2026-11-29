@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule, DOCUMENT } from '@angular/common';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatTabGroup, MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -38,6 +39,7 @@ import {
 } from '../../core/utils/transaction-aggregation.utils';
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
+import { errorCode, isRefused } from '../../core/utils/firebase-error.utils';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
@@ -76,24 +78,37 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private analytics = inject(AnalyticsService);
   private pendingFilters = inject(PendingFiltersService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private cdr = inject(ChangeDetectorRef);
   private accessibility = inject(AccessibilityService);
 
   isLoading = signal(true);
 
   /**
-   * Which tab a ?tab= link opens on. Read once at construction rather than
-   * bound to the param stream: after that the tab strip owns the selection,
-   * and re-reading would drag the user back on every param change.
+   * The tab shown. A ?tab= link sets it, as the page is built and while it
+   * is open (the data hub links at /reports?tab=insights, and a link may
+   * arrive while the page is open on another tab); after that the tab strip
+   * owns it, through the two-way `selectedIndex` binding. The link is taken
+   * off the URL once read, so a change of any other parameter does not drag
+   * the reader back to it.
    */
-  selectedTabIndex = tabIndexFromParam(
-    inject(ActivatedRoute).snapshot.queryParamMap.get('tab'),
-    REPORT_TABS
-  );
+  selectedTabIndex = tabIndexFromParam(this.route.snapshot.queryParamMap.get('tab'), REPORT_TABS);
 
-  // 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch).
+  /** The strip, once the page is past its loading gate. */
+  private tabStrip = viewChild(MatTabGroup);
+
+  /** The strip's own element, to tell whether focus is on one of its tabs. */
+  private tabStripElement = viewChild(MatTabGroup, { read: ElementRef<HTMLElement> });
+
+  private document = inject(DOCUMENT);
+
+  /** 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch). */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
 
-  // User info
+  /**
+   * The signed-in account's base currency, USD where none is set, which every
+   * tab and the export total and format their amounts in.
+   */
   baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
   /**
@@ -102,17 +117,23 @@ export class ReportsComponent implements OnInit, OnDestroy {
    */
   selectedPeriod = signal<PeriodSelection>(defaultPeriodSelection());
 
-  // The oldest month the selector's pickers offer; null until read, and for
-  // good when the read fails.
+  /**
+   * The oldest month the selector's pickers offer; null until read, and for
+   * good when the read fails.
+   */
   pickerFloor = signal<Date | null>(null);
 
-  // Date range for child components; the shared period selector drives it.
+  /** Date range for child components; the shared period selector drives it. */
   dateRange = computed<{ start: Date; end: Date }>(() => {
     const selection = this.selectedPeriod();
     return { start: selection.start, end: selection.end };
   });
 
-  // Transaction data
+  /**
+   * The selected period's rows, as getByDateRange writes them into
+   * TransactionService's shared signal: every tab but Insights, and the
+   * export, read them.
+   */
   transactions = this.transactionService.transactions;
   categories = this.categoryService.categories;
 
@@ -121,21 +142,87 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * year-over-year figures. Kept apart from `transactions` on purpose: that
    * signal is what all four tabs render, so the prior-year rows must never
    * reach it.
+   *
+   * A read that answered and then stops on a shutdown (`aborted`, as when
+   * the site's storage is cleared under the open page) or a refusal (the
+   * sign-in it was opened under has ended) keeps what it read, as the
+   * dashboard's period reads do. Any other failure, or a stop before the
+   * read answered, is not a page failure either: the comparison has nothing
+   * to compare against, and is empty. The clear before each read is what
+   * keeps a read that never answered empty: a stop on a shutdown or a
+   * refusal touches nothing, so before the first answer it leaves the
+   * cleared list as it is, never the window left.
    */
   priorYearTransactions = signal<Transaction[]>([]);
   private priorYearSub?: Subscription;
-  // The current-window and category streams never complete either; held for
-  // the same supersede-on-reload and release-on-destroy treatment.
+  /**
+   * The current window's read, held as priorYearSub is: a reload supersedes it
+   * and the page's destroy releases it.
+   */
   private rangeSub?: Subscription;
+  /** The categories read, open while its listener lives: released on destroy. */
   private categoriesSub?: Subscription;
 
-  // Base-currency value: write-time snapshot first (deterministic), live
-  // conversion only as a legacy fallback.
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => this.followTabLink(params));
+  }
+
+  /**
+   * Opens the tab a link names, then takes the name off the URL, as the
+   * budgets page does. It names something to do once: left there, a second
+   * tap on the same link would be a navigation to the URL the page is
+   * already on, which the router ignores. The strip is moved as well as the
+   * field: it reports a tab the reader chose a turn after it moves, and a
+   * link that arrives inside that turn finds the field still on the tab the
+   * last link named, so the binding alone would write nothing. A moved strip
+   * emits `selectedTabChange`, so the tab is reported as a chosen one is,
+   * once. The stripped URL comes back through here and does nothing.
+   *
+   * Focus on one of the strip's tabs goes to the tab the link opens, so the
+   * focus indicator, Enter and the arrow keys start where the strip now is.
+   * Left where it was, focus would stay on the old tab while the strip's
+   * keys moved on: the strip's render moves its key manager to the opened
+   * tab without moving focus, so Enter on the old tab chooses nothing and
+   * the arrow keys move from the opened tab, not from the one that shows
+   * focus. Focus moves before that render, because once the key manager is
+   * on the opened tab `focusTab` finds it there and moves nothing. Focus
+   * outside the strip is not moved; focus inside the panel the link leaves
+   * goes with that panel's content, which the strip takes out of the page
+   * when the move ends.
+   */
+  private followTabLink(params: ParamMap): void {
+    if (!params.has('tab')) return;
+    const index = tabIndexFromParam(params.get('tab'), REPORT_TABS);
+    this.selectedTabIndex = index;
+    const strip = this.tabStrip();
+    if (strip) {
+      strip.selectedIndex = index;
+      if (this.focusIsOnATab()) strip.focusTab(index);
+    }
+    this.cdr.markForCheck();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
+  private focusIsOnATab(): boolean {
+    const tab = this.document.activeElement?.closest('[role="tab"]');
+    return !!tab && tab.closest('mat-tab-group') === this.tabStripElement()?.nativeElement;
+  }
+
+  /**
+   * Base-currency value: write-time snapshot first (deterministic), live
+   * conversion only as a legacy fallback.
+   */
   private toBaseCurrency(t: Transaction): number {
     return this.currencyService.amountInBase(t, this.baseCurrency());
   }
 
-  // Computed totals (using dynamic conversion)
+  /** Computed totals (using dynamic conversion) */
   private typeTotals = computed(
     () => sumByType(this.transactions(), t => this.toBaseCurrency(t)));
 
@@ -144,17 +231,17 @@ export class ReportsComponent implements OnInit, OnDestroy {
   balance = computed(() => this.typeTotals().balance);
 
   ngOnInit(): void {
-    // Categories are period-independent: one live subscription for the page's
-    // lifetime, not one per period change inside loadData().
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
     this.loadData();
     this.loadPickerFloor();
   }
 
+  /**
+   * The Firestore wrappers behind the three reads never complete, so a page
+   * dropped without these unsubscribes would leave their listeners running for
+   * the rest of the session.
+   */
   ngOnDestroy(): void {
-    // The Firestore wrappers behind these windows never complete, so dropping
-    // the page without this leaves listeners running for the rest of the
-    // session.
     this.priorYearSub?.unsubscribe();
     this.rangeSub?.unsubscribe();
     this.categoriesSub?.unsubscribe();
@@ -204,12 +291,13 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.loadData();
   }
 
-  // Read once: a period change does not move the oldest row. An account with
-  // no rows still gets this year, so the pickers are not left without a floor.
+  /**
+   * Read once: a period change does not move the oldest row. An account with
+   * no rows still gets this year, so the pickers are not left without a floor.
+   */
   private loadPickerFloor(): void {
     this.transactionService.getEarliestTransactionDateFromServer().then(
       earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
-      // Offline or refused: no floor, rather than one read from a partial cache.
       () => undefined,
     );
   }
@@ -249,30 +337,18 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
     const range = this.dateRange();
 
-    // The period selector hands out whole calendar bounds, so "This Month" on
-    // the 15th runs to the 31st. Shifting that end back a year unchanged would
-    // weigh a month-to-date window against a complete one — roughly -50% read
-    // as an improvement — and would give months that have not happened yet a
-    // full year-ago figure to be "-100%" against. Clamping first makes the
-    // comparison month-to-date vs month-to-date, the same semantic the
-    // dashboard's getPeriodDates() documents.
     const clampedEnd = clampToEndOfToday(range.end, new Date());
 
-    // Same window a year back, through the non-mutating reader: getByDateRange
-    // would publish these rows to the shared `transactions` signal and every
-    // tab would start showing last year's figures. Cleared first so a period
-    // change cannot flash the old year's comparison against the new period,
-    // and deliberately outside the isLoading gate — the page renders as soon
-    // as the current window is in, and the comparison fills in behind it.
     this.priorYearSub?.unsubscribe();
     this.priorYearTransactions.set([]);
     this.priorYearSub = this.transactionService
       .getTransactionsInRange(addMonths(range.start, -12), addMonths(clampedEnd, -12))
       .subscribe({
         next: rows => this.priorYearTransactions.set(rows),
-        // A prior-year window that fails to load is not a page failure: the
-        // comparison just has nothing to compare against.
-        error: () => this.priorYearTransactions.set([]),
+        error: error => {
+          if (isRefused(error) || errorCode(error) === 'aborted') return;
+          this.priorYearTransactions.set([]);
+        },
       });
 
     this.rangeSub?.unsubscribe();
@@ -284,9 +360,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   private finishLoading(): void {
     this.isLoading.set(false);
-    // The tab group only exists once loading finishes, and it does not emit a
-    // change for the tab it opens on. Without this the landing report — the
-    // most-viewed one — would look like the least-viewed.
     this.reportTab(this.selectedTabIndex);
   }
 }

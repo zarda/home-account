@@ -78,8 +78,9 @@ one-class change.
 self-test of its own scanners and then compares the physical direction in
 `src/**/*.{scss,html}` against a frozen per-file baseline.
 
-Today: **97 hits in 33 files.** Every number in that map is a debt, and the
-only legal edits are downward.
+Today: **96 hits in 33 files**, as the live run and `--print-baseline` both
+print. Every number in that map is a debt, and the only legal edits are
+downward.
 
 ### What counts as a hit
 
@@ -119,10 +120,11 @@ hit and file totals go to stderr so a redirect captures only the map.
 node scripts/check-direction.mjs --self-test
 ```
 
-runs the scanners over embedded must-hit and must-not-hit fixtures. It is
-chained ahead of the live scan by the npm script, and there is no `.spec.ts` —
-the self-test *is* the spec, as with the other gate scripts. Its must-not-hit
-half is the interesting one: `border-radius` is not `border-r`, `flex-start` is
+runs the scanners over embedded must-hit and must-not-hit fixtures, 60 cases
+today. It is chained ahead of the live scan by the npm script, and there is
+no `.spec.ts` — the self-test *is* the spec, as with the other gate
+scripts. Its must-not-hit half is the interesting one: `border-radius` is not
+`border-r`, `flex-start` is
 not a start utility, `me-2`/`ms-2`/`ps-5` are the logical utilities we are
 converting *to*, and `margin-inline-end` and `text-align: end` are the finished
 product. A pattern that flagged those would make the gate unusable and get
@@ -131,9 +133,24 @@ itself deleted.
 ## Exemptions
 
 Comments are blanked before scanning, with byte offsets preserved, so prose
-*about* direction is not a violation. The converted stylesheets explain at
-length what used to be there, and those notes are the reason the next person
-does not put it back.
+*about* direction is not a violation. Since the comment strip a stylesheet
+holds no comment but a tool's marker, the one below among them
+([code-comments.md](code-comments.md),
+[ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)),
+so what a converted rule used to be is no longer written beside it; this page
+and the ADRs say why the logical spelling stays.
+
+**An unquoted `url(…)` hides nothing after it.** Where a stylesheet's code
+reads `url(` with no quote after it, the mask steps over the whole call to
+its `)` on the same line and blanks the address, so the `//` of
+`url(https://…)` or `url(//cdn…)` opens no line comment, and a physical
+declaration after it on that line, or on the next, is still a hit. An upper-case
+`URL(` reads the same, and an address that holds `left:` is not read as a
+declaration. A quoted url's `//` was never a comment. The self-test holds it:
+"an unquoted url()'s // does not hide a hit after it on its line", "nor does
+an upper-case URL( in a stylesheet" and "nor is an unquoted url()'s address
+read as a declaration"
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
 
 **Safe-area insets.** A line mentioning `env(safe-area-inset-` or `var(--safe-`
 is exempt. The notch insets are physical by specification; there is no logical
@@ -191,7 +208,7 @@ here, and the four other utility patterns never excluded it. The
 
 ## Still to do before an RTL locale renders correctly
 
-The conversion is the large item — 97 hits, 33 files — but it is not the only
+The conversion is the large item — 96 hits, 33 files — but it is not the only
 one. These are known, in scope for a first RTL locale, and out of scope for the
 groundwork; #445 tracks them with the conversion:
 
@@ -225,7 +242,7 @@ groundwork; #445 tracks them with the conversion:
      the first non-English one allowed to carry plural members, and
      `i18n.md`'s rule needs rewriting rather than the spec relaxing.
    - `scripts/check-i18n.mjs`'s `LOCALES` constant.
-5. **Then the real work**: the four rows above, and the 98 remaining hits.
+5. **Then the real work**: the four rows above, and the 96 remaining hits.
    Force `dir="rtl"` on `<html>` in a running dev server first — it is the
    cheapest way to see which of them actually matter. One surface is already
    done and needs looking at rather than converting: the import review card's

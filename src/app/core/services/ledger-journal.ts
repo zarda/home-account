@@ -80,13 +80,16 @@ function readJson(key: string): unknown {
   }
 }
 
+/**
+ * Writes an entry, or removes it for null. Unwritable storage loses the entry, which is let go: the
+ * weekly full pass is the floor.
+ */
 function writeJson(key: string, value: unknown): void {
   try {
     const store = storage();
     if (value === null) store?.removeItem(key);
     else store?.setItem(key, JSON.stringify(value));
   } catch {
-    // Unwritable storage loses the entry; the weekly full pass is the floor.
   }
 }
 
@@ -97,14 +100,16 @@ function isRow(value: unknown): value is LedgerJournalRow {
 
 const sameRow = (a: LedgerJournalRow, b: LedgerJournalRow) => a.hid === b.hid && a.txId === b.txId;
 
-/** The account's journal, with anything malformed in it left out. */
+/**
+ * The account's journal, with anything malformed in it left out. A plain list
+ * of households, as an earlier journal stored its marks, reads each as marked
+ * before any pass began, so the next pass clears it.
+ */
 export function readLedgerJournal(uid: string): LedgerJournal {
   const stored = readJson(ledgerJournalKey(uid)) as Partial<Record<keyof LedgerJournal, unknown>> | null;
   const rows = Array.isArray(stored?.rows) ? stored.rows.filter(isRow).map(({ hid, txId }) => ({ hid, txId })) : [];
   const full: Record<string, number> = {};
   if (Array.isArray(stored?.full)) {
-    // A plain list of households, as an earlier journal stored its marks:
-    // each reads as marked before any pass began, so the next pass clears it.
     for (const hid of stored.full) if (typeof hid === 'string') full[hid] = 0;
   } else if (stored?.full && typeof stored.full === 'object') {
     for (const [hid, at] of Object.entries(stored.full)) if (isMark(at)) full[hid] = at;
@@ -121,10 +126,13 @@ function isMarked(journal: LedgerJournal, hid: string): boolean {
   return Object.prototype.hasOwnProperty.call(journal.full, hid);
 }
 
+/**
+ * Stores the journal, and removes the stored entry only once it holds no row,
+ * no mark and no number. The number is kept once any mark was made, since a
+ * pass that read it before the last mark was cleared must still be
+ * outnumbered by the next mark.
+ */
 function writeJournal(uid: string, journal: LedgerJournal): void {
-  // Kept for its number once any mark was made, with nothing else left in
-  // it: a pass that read the number before the last mark was cleared must
-  // still be outnumbered by the next mark.
   const empty = journal.rows.length === 0 && Object.keys(journal.full).length === 0 && journal.seq === 0;
   writeJson(ledgerJournalKey(uid), empty ? null : journal);
 }
@@ -199,7 +207,8 @@ export function forgetJournalHousehold(uid: string, hid: string): void {
  * Everything this device holds for one account: its journal, and the sweep
  * stamps of every household, including those the journal and the index no
  * longer name. For an erased account, whose household and row ids would
- * otherwise stay on the device.
+ * otherwise stay on the device. Storage that cannot be listed cannot be
+ * searched either, so the stamps stay and the refusal is let go.
  */
 export function clearLedgerDeviceState(uid: string): void {
   writeJson(ledgerJournalKey(uid), null);
@@ -207,13 +216,11 @@ export function clearLedgerDeviceState(uid: string): void {
   const keys: string[] = [];
   try {
     const store = storage();
-    // Collected first: removing while walking the keys shifts their indices.
     for (let i = 0; store && i < store.length; i++) {
       const key = store.key(i);
       if (key?.startsWith(prefix)) keys.push(key);
     }
   } catch {
-    // Storage that cannot be listed cannot be searched either; the stamps stay.
   }
   for (const key of keys) writeJson(key, null);
 }

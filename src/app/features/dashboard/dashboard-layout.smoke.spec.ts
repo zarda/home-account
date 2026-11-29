@@ -1,15 +1,9 @@
-// Route-level smoke test for #87: the account's own arrangement of the
-// dashboard's five grid cards, proven against the real router configuration,
-// the Firestore emulator and the Settings editor — not just the pure layout
-// math (dashboard-layout.utils.spec.ts) or the component's stubbed doubles
-// (dashboard.component.spec.ts).
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages), for the compatibility reason app.smoke.spec.ts documents.
-//
-// Runs only under the emulators:
-//   npm run smoke
-// (CI wraps `npm run test:smoke` with `firebase emulators:exec --only auth,storage,firestore`.)
+/**
+ * The cases share one Firebase app, so TestBed keeps each case's module rather than tearing it
+ * down: a Firestore timer firing into a torn-down injector fails with NG0205. Each case destroys its
+ * own fixture instead, closing the routed pages' listeners before the next case starts a harness on
+ * that app.
+ */
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -35,7 +29,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { addDays, budgetPeriodWindow, dayKey, startOfDay } from '../../core/utils/transaction-date.utils';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { dashboardGridAreas } from './dashboard-layout.utils';
 import { BUDGET_TABS } from '../budgets/budgets.component';
@@ -45,6 +39,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('dashboard card arrangement (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';
@@ -61,9 +57,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
   let mockAuth: MockAuthService;
   let harness: RouterTestingHarness;
 
-  // Polls until the rendered DOM satisfies the predicate; flushes change
-  // detection between polls because Firestore listener callbacks arrive
-  // outside the harness's knowledge (app.smoke.spec.ts's idiom).
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
@@ -81,8 +74,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
   }
 
   beforeAll(async () => {
-    // A fresh cache keeps CurrencyService, constructed as soon as the
-    // dashboard is, off the network entirely.
     localStorage.setItem(
       RATES_CACHE_KEY,
       JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
@@ -105,10 +96,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;
 
-    // A category, a transaction dated today and an active budget, mirroring
-    // the shapes TransactionService.addTransaction / BudgetService write —
-    // enough for the budget card to have something to show and for the
-    // arrangement's DOM order to be the whole point of the assertions below.
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
@@ -151,9 +138,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
       updatedAt: now
     });
 
-    // Over its threshold, so the alert banner has something to say. Stamped
-    // with the current period: BudgetService.freshenSpent shows an unstamped
-    // `spent` as 0 and recalculates it, which would clear the alert.
     const budgetStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     await addDoc(collection(firestore, `users/${uid}/budgets`), {
       userId: uid,
@@ -191,9 +175,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: mockAuth }
       ],
-      // Kept alive after each case (destroyed by hand below instead): a
-      // Firestore timer that fires into a torn-down injector crashes with
-      // NG0205, and this file shares one Firebase app across its cases.
       teardown: { destroyAfterEach: false }
     });
     harness = await RouterTestingHarness.create();
@@ -261,9 +242,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
       expect(ariaCheckedFor('dashboard-card-recent-title')).toBe('true');
       expect(ariaCheckedFor('dashboard-card-upcoming-title')).toBe('true');
 
-      // Close the routed components' listeners (getBudgets, getGoals, …)
-      // before the next case's beforeEach spins up a fresh harness on the
-      // same shared Firebase app.
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 200));
     },
@@ -296,8 +274,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
         'APP-AI-SUMMARY',
         'APP-BUDGET-PROGRESS'
       ]);
-      // No provider key survives stripProviderKeys(), so the insights host
-      // renders its own no-provider state rather than nothing at all.
       expect(harness.routeNativeElement?.ownerDocument.querySelector('app-ai-summary')).not.toBeNull();
 
       await waitForDom(
@@ -311,9 +287,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
     CASE_TIMEOUT
   );
 
-  // #442 AC 2, through the real editor and layout service: a toggle sends the
-  // hidden field alone, so no order is pinned on an account that never moved
-  // a card.
   it(
     'saves an editor toggle as the hidden field alone',
     async () => {
@@ -357,9 +330,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
     CASE_TIMEOUT
   );
 
-  // #442: a hidden card opens no listener that nothing else on the page reads.
-  // Budgets is hidden too, yet keeps its one listener: the banner, which
-  // cannot be hidden, reads it.
   it(
     'opens no recent or upcoming listener for hidden cards, and one budgets listener for the banner',
     async () => {
@@ -401,8 +371,6 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
     CASE_TIMEOUT
   );
 
-  // #442 AC 4: a card hidden from its own menu on the dashboard, through the
-  // real layout service, and the editor shows the same state.
   it(
     "hides a card from the dashboard's own menu, and the editor shows it hidden",
     async () => {
@@ -448,17 +416,12 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
       }
 
       harness.fixture.destroy();
-      // The menu rendered into the CDK overlay, outside the routed view.
       doc.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
       await new Promise(resolve => setTimeout(resolve, 200));
     },
     CASE_TIMEOUT
   );
 
-  // #438 P4: the Spending by Category card ranks through the fold reports
-  // uses, so two categories with equal spending list by category id. The
-  // window arrives date-descending, so first-seen order would put Tie Beta,
-  // dated later today, ahead of Tie Alpha.
   it(
     'lists two categories with equal spending in category id order',
     async () => {
@@ -510,7 +473,9 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
             .filter(name => name.startsWith('Tie '));
         await waitForDom('both tied categories in the legend', () => tiedLegend().length === 2);
 
-        expect(tiedLegend()).toEqual(['Tie Alpha', 'Tie Beta']);
+        expect(tiedLegend())
+          .withContext('by category id: the window arrives date-descending, so first-seen order would put Tie Beta, dated later today, first')
+          .toEqual(['Tie Alpha', 'Tie Beta']);
       } finally {
         harness.fixture.destroy();
         for (const id of transactionIds) {
@@ -525,13 +490,9 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
     CASE_TIMEOUT
   );
 
-  // #446: a bill reminder's link, /dashboard?bill=<rule id>, through the real
-  // router, the recurring listener and the card.
   describe('a bill link', () => {
     const RULE_ID = 'smoke-bill-link';
 
-    // Three days ahead, so the catch-up the dashboard runs posts nothing and
-    // the row stays on the Upcoming card.
     beforeEach(async () => {
       const due = addDays(startOfDay(new Date()), 3);
       await setDoc(doc(firestore, `users/${uid}/recurring/${RULE_ID}`), {
@@ -591,27 +552,19 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
         const router = TestBed.inject(Router);
 
         await harness.navigateByUrl(`/dashboard?bill=${RULE_ID}`);
-        // Waiting for the dashboard to be left, not for the rules' URL, lets a
-        // wrong destination fail on the expectation instead of a timeout.
         await waitForDom('the dashboard to be left', () => !router.url.startsWith('/dashboard'));
 
-        // Nothing here looks for the hidden card: the dashboard is left while
-        // its first load still holds every card back, so the card is never
-        // put on the page whether or not the preference hides it, and once
-        // the router has left no card is.
-        // The budgets page opens the tab the link names and takes the name
-        // off the URL, so the tab is what says where the link led.
         await waitForDom('the recurring rules tab', () => {
           const tabs = Array.from(document.querySelectorAll('app-budgets .mdc-tab'));
           return tabs.length > 0 && tabs.findIndex(tab => tab.classList.contains('mdc-tab--active')) === BUDGET_TABS.indexOf('recurring');
         });
-        expect(router.url).toBe('/budgets');
+        expect(router.url)
+          .withContext('the rules page, which takes the tab off the URL; the hidden card is not looked for, since the dashboard is left before its first load puts any card on the page')
+          .toBe('/budgets');
       },
       CASE_TIMEOUT
     );
 
-    // The card has no row for it, so the server is asked before the user is
-    // sent away; the emulator answers that read here.
     it(
       'opens the recurring rules for a rule the server does not list in the fortnight',
       async () => {
@@ -621,12 +574,8 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
         const router = TestBed.inject(Router);
 
         await harness.navigateByUrl('/dashboard?bill=smoke-no-such-rule');
-        // Waiting for the dashboard to be left, not for the rules' URL, lets a
-        // wrong destination fail on the expectation instead of a timeout.
         await waitForDom('the dashboard to be left', () => !router.url.startsWith('/dashboard'));
 
-        // The budgets page opens the tab the link names and takes the name
-        // off the URL, so the tab is what says where the link led.
         await waitForDom('the recurring rules tab', () => {
           const tabs = Array.from(document.querySelectorAll('app-budgets .mdc-tab'));
           return tabs.length > 0 && tabs.findIndex(tab => tab.classList.contains('mdc-tab--active')) === BUDGET_TABS.indexOf('recurring');

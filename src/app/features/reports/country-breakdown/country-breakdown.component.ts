@@ -64,9 +64,11 @@ export class CountryBreakdownComponent {
     return this._currency();
   }
 
-  // Reads the write-time snapshot (CurrencyService.amountInBase,
-  // docs/money-snapshots.md) rather than converting at today's rate, so this
-  // card and the exported report of the same period total the same way.
+  /**
+   * Reads the write-time snapshot (CurrencyService.amountInBase,
+   * docs/money-snapshots.md) rather than converting at today's rate, so this
+   * card and the exported report of the same period total the same way.
+   */
   private toBaseCurrency = (t: Transaction): number =>
     this.currencyService.amountInBase(t, this._currency());
 

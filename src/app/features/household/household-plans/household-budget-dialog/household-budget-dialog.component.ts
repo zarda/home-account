@@ -91,8 +91,6 @@ function endNotBeforeStart(control: AbstractControl<Date | null>): ValidationErr
     TranslatePipe,
     CategoryGlyphPipe
   ],
-  // Each hint and error grows its own field rather than running over the
-  // next one; the stylesheet keeps the one-line row Material would reserve.
   providers: [
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
@@ -157,14 +155,11 @@ export class HouseholdBudgetDialogComponent {
     const { controls } = this.form;
     const destroyRef = inject(DestroyRef);
     controls.categoryIds.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(ids => this.chosen.set(ids));
-    // A new budget's start follows its period until one is chosen; an edited
-    // budget keeps the start it counts from.
     controls.period.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(period => {
       if (!this.editing && controls.startDate.pristine) controls.startDate.setValue(defaultBudgetStart(period, new Date()));
     });
     controls.startDate.valueChanges.pipe(takeUntilDestroyed(destroyRef)).subscribe(() =>
       controls.endDate.updateValueAndValidity({ emitEvent: false }));
-    // Its check reads the start beside it, which it has only once in the form.
     controls.endDate.updateValueAndValidity({ emitEvent: false });
   }
 

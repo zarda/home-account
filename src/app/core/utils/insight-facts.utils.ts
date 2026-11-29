@@ -92,7 +92,12 @@ function omit<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit
   return clone as Omit<T, K>;
 }
 
-/** Milliseconds of a transaction's last write, for fingerprinting. */
+/**
+ * Milliseconds of a transaction's last write, for fingerprinting. A row
+ * written before `updatedAt` was stamped reads as its transaction date, or the
+ * epoch when that is unreadable too, so a legacy row still gives a stable
+ * value.
+ */
 function revisionMillis(transaction: Transaction): number {
   const updated = transaction.updatedAt as unknown;
   const updatedDate = updated instanceof Date
@@ -101,8 +106,6 @@ function revisionMillis(transaction: Transaction): number {
   if (updatedDate instanceof Date && !Number.isNaN(updatedDate.getTime())) {
     return updatedDate.getTime();
   }
-  // Rows written before updatedAt was stamped fall back to the transaction date,
-  // then to zero, so a legacy row still contributes a stable value.
   return dateOf(transaction).getTime();
 }
 

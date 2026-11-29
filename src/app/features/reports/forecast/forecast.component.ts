@@ -96,9 +96,9 @@ export class ForecastComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * The stream never completes (it is an onSnapshot under the hood), so the
-   * previous subscription must be closed before a new window opens — a
-   * horizon toggle must swap listeners, not stack them.
+   * The stream stays open while its listener lives (it is an onSnapshot under
+   * the hood), so the previous subscription must be closed before a new
+   * window opens — a horizon toggle must swap listeners, not stack them.
    */
   private subscribeOccurrences(): void {
     this.occurrenceSub?.unsubscribe();
@@ -107,6 +107,12 @@ export class ForecastComponent implements OnInit, OnDestroy {
       .subscribe(occurrences => this.occurrences.set(occurrences));
   }
 
+  /**
+   * The period's actuals and the horizon's occurrences, each as its own
+   * running net on one axis of days. A row whose date does not read falls
+   * back to the epoch, which lands before any period start and so drops out
+   * of the window.
+   */
   readonly series = computed<ForecastSeries>(() => {
     const currency = this._currency();
     return buildForecastSeries({
@@ -114,8 +120,6 @@ export class ForecastComponent implements OnInit, OnDestroy {
       horizonDays: this.horizon(),
       periodStart: this._dateRange().start,
       actuals: this._transactions().map(t => ({
-        // Ledger dates are always valid; epoch is a defensive fallback that
-        // lands before any period start and so drops out of the window.
         date: toDate(t.date) ?? new Date(0),
         amount: this.currencyService.amountInBase(t, currency),
         type: t.type

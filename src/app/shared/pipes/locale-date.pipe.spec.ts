@@ -5,11 +5,6 @@ import { LocaleDatePipe } from './locale-date.pipe';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { TranslationService } from '../../core/services/translation.service';
 
-/**
- * The reason this pipe exists rather than Angular's `date`: LOCALE_ID is
- * resolved once at bootstrap, so the built-in pipe can never follow a
- * language switch made in the running app (#84).
- */
 describe('LocaleDatePipe', () => {
   let pipe: LocaleDatePipe;
   let locale: ReturnType<typeof signal<string>>;
@@ -39,7 +34,6 @@ describe('LocaleDatePipe', () => {
         .format(day));
   });
 
-  // The regression a pure pipe would reintroduce.
   it('re-renders after a language switch', () => {
     const before = pipe.transform(day, 'long');
 
@@ -58,8 +52,6 @@ describe('LocaleDatePipe', () => {
     expect(format).toHaveBeenCalledTimes(1);
   });
 
-  // Timestamps are rebuilt on every snapshot and Dates are mutable, so
-  // caching on object identity would either never hit or go stale.
   it('keys the memo on the instant, not the object', () => {
     const format = spyOn(TestBed.inject(LocaleFormatService), 'formatDate').and.returnValue('x');
 

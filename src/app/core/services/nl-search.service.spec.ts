@@ -61,8 +61,6 @@ describe('NlSearchService', () => {
     answerHistory.recordFilter.and.resolveTo();
     analytics = jasmine.createSpyObj('AnalyticsService', ['trackAiAssistUsed']);
 
-    // Cold signals with a one-shot fallback, which is how the catalogs reach
-    // a search opened from a page that never subscribed to either.
     goalService = {
       goals: jasmine.createSpy('goals').and.returnValue([]),
       exportAll: jasmine.createSpy('exportAll').and.resolveTo([]),
@@ -72,9 +70,6 @@ describe('NlSearchService', () => {
       exportAll: jasmine.createSpy('exportAll').and.resolveTo([]),
     };
 
-    // The warm list is what a page that subscribed to categories published.
-    // A cold case empties it with `categories.and.returnValue([])`, and the
-    // one-shot read behind it is `exportAll`.
     categoryService = jasmine.createSpyObj('CategoryService', ['categories', 'exportAll']);
     categoryService.exportAll.and.resolveTo([]);
     categoryService.categories.and.returnValue([
@@ -136,8 +131,6 @@ describe('NlSearchService', () => {
       expect(context.categories.some(c => c.id === 'dormant')).toBeFalse();
     });
 
-    // Pin: the day was zero-padded by a private copy before it came from
-    // `dayKey`; a single-digit month and day is the case a missing pad breaks.
     it('writes today as a zero-padded local day', async () => {
       jasmine.clock().install();
       jasmine.clock().mockDate(new Date(2026, 0, 5, 9, 30));
@@ -146,7 +139,9 @@ describe('NlSearchService', () => {
         await service.search('anything');
 
         const context = cloudLLMProvider.interpretSearchQuery.calls.mostRecent().args[1];
-        expect(context.today).toBe('2026-01-05');
+        expect(context.today)
+          .withContext('a single-digit month and day, the case a missing pad breaks')
+          .toBe('2026-01-05');
       } finally {
         jasmine.clock().uninstall();
       }
@@ -183,8 +178,6 @@ describe('NlSearchService', () => {
     });
 
     it('fetches both catalogs when no page has warmed their signals', async () => {
-      // Search opens from anywhere; a cold signal would quietly reduce every
-      // goal question to a keyword guess (ADR 0009).
       goalService.goals.and.returnValue([]);
       goalService.exportAll.and.resolveTo([{ id: 'g1', name: 'Japan trip', isActive: true }]);
       mockIntent({ kind: 'filter', filters: {} });
@@ -200,9 +193,6 @@ describe('NlSearchService', () => {
 
   describe('category catalog', () => {
     describe('when no page has warmed the signal', () => {
-      // Search opens from anywhere (ADR 0009), and a signal nothing subscribed
-      // to holds no built-ins either. The catalog is then the built-ins with
-      // the account's stored categories merged over them, read once.
       beforeEach(() => {
         categoryService.categories.and.returnValue([]);
       });
@@ -295,7 +285,6 @@ describe('NlSearchService', () => {
         expect(categoryService.exportAll).toHaveBeenCalledTimes(1);
       });
 
-      // Pin: a sum with no category and no text never consults the catalog.
       it('does not read the catalog for a sum that names no category and no text', async () => {
         transactionService.getTransactionsInRangeOnce.and.resolveTo([
           expense(80, 'food'),
@@ -324,9 +313,6 @@ describe('NlSearchService', () => {
       });
 
       it('counts no AI use when the catalog cannot be read, since no provider request is made', async () => {
-        // ai_assist_used counts a provider request really made
-        // (docs/analytics.md), and this search falls back before the model
-        // is asked.
         const warn = spyOn(console, 'warn');
         categoryService.exportAll.and.rejectWith(new Error('permission-denied'));
         mockIntent({ kind: 'filter', filters: {} });
@@ -350,8 +336,6 @@ describe('NlSearchService', () => {
     });
 
     describe('when a page has warmed the signal', () => {
-      // Pin: a published list is never empty (the built-ins are merged in), so
-      // it is the catalog and the collection is not read.
       it('never reads the collection for a search', async () => {
         transactionService.getTransactionsInRangeOnce.and.resolveTo([
           expense(50, 'food_groceries'),
@@ -368,7 +352,6 @@ describe('NlSearchService', () => {
         expect(categoryService.exportAll).not.toHaveBeenCalled();
       });
 
-      // Pin: the same for a replay, across all three reasons it would need one.
       it('never reads the collection for a replay', async () => {
         transactionService.getTransactionsInRangeOnce.and.resolveTo([
           expense(50, 'food_groceries', { description: 'Weekly shop' }),
@@ -431,8 +414,6 @@ describe('NlSearchService', () => {
       expect(searchHistory.recordRecent).not.toHaveBeenCalled();
     });
 
-    // The model call is already paid for either way, so a filter reading is
-    // worth the same slot as an aggregate: reopening it replays the scope.
     it('records the interpretation, so reopening it costs no model call', async () => {
       const filters = { categoryId: 'food', startDate: new Date(2026, 5, 1) };
       mockIntent({ kind: 'filter', filters });
@@ -463,13 +444,13 @@ describe('NlSearchService', () => {
       const result = await service.search('coffee, whenever');
       expect(result).toEqual({ kind: 'filter', filters });
 
-      // The write is deliberately floating; give its catch a macrotask to
-      // run before asserting nothing escaped to the global handler.
       await new Promise(resolve => setTimeout(resolve));
-      expect(consoleError).toHaveBeenCalledWith(
-        '[NlSearch] Recording the filter interpretation failed:',
-        jasmine.any(Error)
-      );
+      expect(consoleError)
+        .withContext('logged by the floating write\'s catch, once it has had a macrotask to run')
+        .toHaveBeenCalledWith(
+          '[NlSearch] Recording the filter interpretation failed:',
+          jasmine.any(Error)
+        );
     });
 
     it('"groceries over $50 this month" keeps the amount bound', async () => {
@@ -544,10 +525,6 @@ describe('NlSearchService', () => {
       }
     });
 
-    // The model is told the base currency, so its bounds are base-denominated;
-    // comparing them against raw native amounts would count a ¥5,000 lunch as
-    // "over $100" and drop a €95 dinner. The answer value discriminates every
-    // combination: 33 = JPY kept, 103 = EUR kept, 136 = both.
     it('applies a minimum bound in base currency, like the totals beside it', async () => {
       transactionService.getTransactionsInRangeOnce.and.resolveTo([
         expense(5000, 'food', { currency: 'JPY', amountInBaseCurrency: 33 }),
@@ -668,8 +645,6 @@ describe('NlSearchService', () => {
       }
     });
 
-    // Through replayAggregate, which cannot fall back to keywords: a wrong
-    // answer here fails on its groups, never on a swallowed error.
     it('ranks a tie among parents at the limit by category id, not by row arrival', async () => {
       transactionService.getTransactionsInRangeOnce.and.resolveTo([
         expense(50, 'food_groceries'),
@@ -680,15 +655,14 @@ describe('NlSearchService', () => {
 
       const answer = await service.replayAggregate('topCategories', {}, 2);
 
-      expect(answer.groups).toEqual([
-        { categoryId: 'food', total: 80 },
-        { categoryId: 'pets', total: 40 },
-      ]);
+      expect(answer.groups)
+        .withContext('ranked through replayAggregate, which has no keyword fallback to hide an error behind')
+        .toEqual([
+          { categoryId: 'food', total: 80 },
+          { categoryId: 'pets', total: 40 },
+        ]);
     });
 
-    // 0.1 + 0.2 folds to 0.30000000000000004 under 'transport', which would
-    // outrank 'pets' at 0.3 although both are 30 cents. The noise sits on the
-    // higher id, so only a cent-rounded total lets the id decide the tie.
     it('ranks a tie between cent-rounded totals by id when float noise separates the sums', async () => {
       transactionService.getTransactionsInRangeOnce.and.resolveTo([
         expense(0.1, 'transport'),
@@ -791,11 +765,12 @@ describe('NlSearchService', () => {
       const [query, intent, answer] = answerHistory.recordAnswer.calls.mostRecent().args;
       expect(query).toBe('how much did I spend on food');
       expect(intent.operation).toBe('sum');
-      // The scope handed to the record is the resolved one: a query with no
-      // dates defaults to the current month, and that filled-in range is what
-      // the snapshot must remember.
-      expect(answer.scope.startDate).toBeDefined();
-      expect(answer.scope.endDate).toBeDefined();
+      expect(answer.scope.startDate)
+        .withContext('a dateless query is recorded over its resolved range, the current month')
+        .toBeDefined();
+      expect(answer.scope.endDate)
+        .withContext('a dateless query is recorded over its resolved range, the current month')
+        .toBeDefined();
       expect(answer.value).toBe(100);
     });
 
@@ -828,21 +803,10 @@ describe('NlSearchService', () => {
       expect(answer.value).toBe(100);
       expect(answer.transactionCount).toBe(2);
       expect(cloudLLMProvider.interpretSearchQuery).not.toHaveBeenCalled();
-      // The usage event exists to weigh cloud cost; a replay costs nothing.
       expect(analytics.trackAiAssistUsed).not.toHaveBeenCalled();
-      // Recording stays the caller's choice: a refresh updates its own record.
       expect(answerHistory.recordAnswer).not.toHaveBeenCalled();
     });
 
-    // The figures computed here are written to Firestore — by recordAnswer on
-    // a live search, by refreshAnswer on a Refresh — so per
-    // docs/one-shot-reads.md they must enumerate the collection. The live
-    // listener's first emission is the cache-served one, and on a page that
-    // never browsed this window it is short or empty: the Refresh button then
-    // wrote a stale or zeroed answer back over a good one.
-    //
-    // Seeded the way the defect presents: rows in the collection, nothing in
-    // the listener's first emission.
     it('replays from the collection, never from the live listener', async () => {
       transactionService.getTransactionsInRange.and.returnValue(of([]));
       transactionService.getTransactionsInRangeOnce.and.resolveTo(

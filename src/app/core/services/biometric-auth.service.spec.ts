@@ -63,8 +63,6 @@ describe('BiometricAuthService', () => {
       expect(service.biometry()).toBe('none');
     });
 
-    // Starts from a prior successful probe so the timeout path is caught if it
-    // ever left a stale `true` in place instead of resetting it.
     it('resolves false once the probe outlasts its deadline', fakeAsync(() => {
       spyOn(Capacitor, 'isNativePlatform').and.returnValue(true);
       plugin.isAvailable.and.resolveTo({ available: true, biometry: 'faceId', reason: '' });

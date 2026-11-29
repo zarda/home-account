@@ -1,6 +1,4 @@
 <section class="members" aria-labelledby="household-members-title">
-  <!-- Script focuses it when a removal leaves no other Remove to take focus;
-       Tab passes it by. -->
   <h2 id="household-members-title" class="members-title" tabindex="-1">
     <mat-icon>groups</mat-icon>
     <span>{{ 'household.members.title' | translate }}</span>
@@ -10,7 +8,7 @@
     @for (view of memberViews(); track view.member.uid) {
       <li class="member" [class.is-owner]="view.owner">
         <div class="member-details">
-          <app-member-chip [attr.id]="view.nameId" [member]="view.member" />
+          <app-member-chip [member]="view.member" />
           <span class="member-tags">
             <span class="member-role">
               @if (view.owner) {
@@ -30,7 +28,7 @@
             type="button"
             class="member-remove"
             [id]="view.removeId"
-            [attr.aria-describedby]="view.nameId"
+            [attr.aria-label]="'household.members.removeNamed' | translate: { name: view.name }"
             [disabled]="pending()"
             disabledInteractive
             (click)="remove(view)"
@@ -58,12 +56,12 @@
           [attr.aria-labelledby]="removal.statusId"
         />
       }
-      <!-- Kept while the purge runs again, held, so focus stays on it. -->
       @if (removal.state !== 'running') {
         <button
           mat-stroked-button
           type="button"
           class="member-purge-retry"
+          [attr.aria-label]="'household.members.purgeRetryNamed' | translate: { name: removal.nameInline }"
           [attr.aria-describedby]="removal.statusId"
           [disabled]="pending()"
           disabledInteractive
@@ -106,7 +104,6 @@
     </div>
 
     <div class="members-block">
-      <!-- Script focuses it when a revoked invite's row goes; Tab passes it by. -->
       <h3 id="household-pending-title" class="members-subtitle" tabindex="-1">
         {{ 'household.members.pendingTitle' | translate }}
       </h3>
@@ -117,7 +114,7 @@
           @for (view of invites(); track view.invite.id) {
             <li class="invite">
               <div class="invite-details">
-                <span class="invite-email" [id]="view.emailId">{{ view.invite.inviteeEmail }}</span>
+                <span class="invite-email">{{ view.invite.inviteeEmail }}</span>
                 <span class="invite-meta" [class.is-expired]="view.expired">
                   @if (view.expired) {
                     {{ 'household.members.expired' | translate: { date: view.expiry } }}
@@ -146,7 +143,7 @@
                 mat-stroked-button
                 type="button"
                 class="invite-revoke"
-                [attr.aria-describedby]="view.emailId"
+                [attr.aria-label]="'household.members.revokeNamed' | translate: { email: view.invite.inviteeEmail }"
                 [disabled]="pending()"
                 disabledInteractive
                 (click)="revoke(view.invite)"
@@ -192,8 +189,6 @@
 
   <div class="members-block members-end">
     @if (isOwner()) {
-      <!-- Its own heading, or the outline would file dissolving under
-           renaming, the heading before it. -->
       <h3 class="members-subtitle">{{ 'household.members.dissolveHeading' | translate }}</h3>
       <p class="members-text">{{ 'household.members.dissolveDescription' | translate }}</p>
       <button

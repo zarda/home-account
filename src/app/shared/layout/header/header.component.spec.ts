@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, Subject, map } from 'rxjs';
 import { HeaderComponent } from './header.component';
@@ -9,7 +10,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-search-dialog.component';
 import { CommandPaletteComponent } from '../../components/command-palette/command-palette.component';
-import { User } from '../../../models';
+import { User, UserPreferences } from '../../../models';
 import { TranslationService } from '../../../core/services/translation.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { APP_BREAKPOINTS, AppBreakpointName } from '../../../core/layout/breakpoints';
@@ -57,7 +58,6 @@ describe('HeaderComponent', () => {
       signOut: jasmine.createSpy('signOut').and.resolveTo(undefined),
     };
     pendingDelete = { flushBeforeSignOut: jasmine.createSpy('flushBeforeSignOut').and.resolveTo(undefined) };
-    // Auto-hide only applies on mobile; tests opt in per case.
     viewport$ = new BehaviorSubject<BreakpointState>(mobileViewport(true));
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
 
@@ -106,7 +106,7 @@ describe('HeaderComponent', () => {
 
   it('resets visibility on navigation end', () => {
     const { el } = addScrollContainer();
-    fixture.detectChanges(); // ngOnInit
+    fixture.detectChanges();
     component.ngAfterViewInit();
     el.scrollTop = 200;
     component.isVisible.set(false);
@@ -201,17 +201,142 @@ describe('HeaderComponent', () => {
   });
 });
 
-/**
- * Every case above compiles the header with `{ imports: [], template: '' }`,
- * so the bar itself has never rendered: the menu button's icon flip, the
- * search button, the avatar's fallback when the photo 404s, and the user menu
- * behind it. The avatar fallback in particular is only reachable through a
- * real `<img>` firing a real `error` event.
- *
- * Full render: the header's own children are all Material or directives, so
- * nothing needs excusing. `provideRouter([])` stands in for `routerLink` on
- * the settings item.
- */
+describe('HeaderComponent, keyboard focus inside the phone header a downward scroll took off screen', () => {
+  let fixture: ComponentFixture<HeaderComponent>;
+  let component: HeaderComponent;
+  let scrollTop = 0;
+  let pageControl: HTMLButtonElement;
+
+  const host = () => fixture.nativeElement as HTMLElement;
+  const control = (selector: string) => host().querySelector(selector) as HTMLButtonElement;
+
+  /** Whether the header is on screen, read from the host class its stylesheet moves it off screen by. */
+  function shown(): boolean {
+    fixture.detectChanges();
+    return !host().classList.contains('hidden');
+  }
+
+  /** The page's scroll as the header reads it: its frame, run as the existing cases run it. */
+  function scrollTo(y: number): void {
+    scrollTop = y;
+    component.evaluateScrollFrame();
+  }
+
+  /** Focuses `target` as a key press does: FocusMonitor records the keyboard, and the browser draws its focus indicator. */
+  function focus(target: HTMLElement): void {
+    TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+    expect(document.activeElement).withContext('focus took').toBe(target);
+    expect(target.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+  }
+
+  /**
+   * Focuses `target` as Material hands focus back to the User menu's button when its menu closes after a
+   * tap: through FocusMonitor with the touch as the origin, and with no focus indicator drawn. Karma's
+   * events are untrusted and never reach the browser's own heuristic, so `focusVisible: false` gives the
+   * button the state a tap leaves it in.
+   */
+  function focusAsAfterATap(target: HTMLElement): void {
+    const noIndicator: FocusOptions = { focusVisible: false };
+    TestBed.inject(FocusMonitor).focusVia(target, 'touch', noIndicator);
+    expect(document.activeElement).withContext('focus took').toBe(target);
+    expect(target.matches(':focus-visible')).withContext('no focus indicator, as after a tap').toBeFalse();
+  }
+
+  /**
+   * Karma links styles.css in the body, after the component's own sheet in the head, so Tailwind's
+   * `.hidden` (display: none) beats the header's `:host { display: block }` here, and no focus could
+   * enter a header the scroll took off screen. The build links styles.css in the head, before the
+   * component's sheet, and the app's header stays laid out while it is off screen: the second browser
+   * run read it at translateY(-64px), the User menu focused at y -52. The host's own display, set
+   * inline, gives this page the app's cascade.
+   */
+  function layOutAsTheAppDoes(): void {
+    host().style.display = 'block';
+  }
+
+  beforeEach(async () => {
+    scrollTop = 0;
+    const page = document.createElement('div');
+    page.className = 'main-container';
+    Object.defineProperty(page, 'scrollTop', { get: () => scrollTop, set: (v: number) => (scrollTop = v), configurable: true });
+    pageControl = document.createElement('button');
+    pageControl.textContent = 'A control on the page';
+    page.appendChild(pageControl);
+    document.body.appendChild(page);
+
+    await TestBed.configureTestingModule({
+      imports: [HeaderComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal<User | null>({ id: 'u1', displayName: 'Tester' } as User), signOut: jasmine.createSpy('signOut') },
+        },
+        provideNoPendingDelete(),
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: (query: string) =>
+              new BehaviorSubject<BreakpointState>({ matches: query === APP_BREAKPOINTS.mobile, breakpoints: {} }).asObservable(),
+          },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HeaderComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    layOutAsTheAppDoes();
+
+    scrollTo(200);
+    expect(shown()).withContext('a phone scrolled down past 64px takes the header off screen').toBeFalse();
+  });
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.querySelectorAll('.main-container').forEach(el => el.remove());
+  });
+
+  it('comes back on screen when keyboard focus enters it', () => {
+    focus(control('.menu-button'));
+
+    expect(shown()).withContext('Toggle sidebar holds focus').toBeTrue();
+  });
+
+  it('stays on screen through a further downward scroll while focus is inside it, as it moves between its controls', () => {
+    focus(control('.palette-button'));
+    scrollTo(400);
+    expect(shown()).withContext('Command Palette holds focus, scrolled to 400').toBeTrue();
+
+    focus(control('.user-menu-button'));
+    scrollTo(600);
+    expect(shown()).withContext('User menu holds focus, scrolled to 600').toBeTrue();
+  });
+
+  it('goes off screen again on a downward scroll once focus has left it', () => {
+    focus(control('.user-menu-button'));
+    expect(shown()).withContext('User menu holds focus').toBeTrue();
+
+    focus(pageControl);
+    scrollTo(400);
+    expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+  });
+
+  it('goes off screen on a downward scroll while focus a tap handed back to the User menu is inside it, as that focus shows no indicator', () => {
+    focusAsAfterATap(control('.user-menu-button'));
+    expect(shown()).withContext('focus entering it brings it back').toBeTrue();
+
+    scrollTo(400);
+    expect(shown()).withContext('the User menu holds focus a tap handed back, scrolled down to 400').toBeFalse();
+
+    scrollTo(300);
+    expect(shown()).withContext('an upward scroll brings it back').toBeTrue();
+  });
+});
+
 describe('HeaderComponent, through its own template', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let component: HeaderComponent;
@@ -279,6 +404,23 @@ describe('HeaderComponent, through its own template', () => {
     expect(text('.menu-button mat-icon')).toBe('menu_open');
   });
 
+  it('says whether the sidebar it toggles is open, not only by its glyph', () => {
+    const toggle = () => el().querySelector('.menu-button');
+
+    fixture.componentRef.setInput('isSidebarOpen', false);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar shut').toBe('false');
+
+    fixture.componentRef.setInput('isSidebarOpen', true);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar open').toBe('true');
+
+    fixture.componentRef.setInput('isSidebarOpen', false);
+    fixture.detectChanges();
+    expect(toggle()?.getAttribute('aria-expanded')).withContext('the toggle, its sidebar shut again').toBe('false');
+    expect(toggle()?.getAttribute('aria-label')).withContext("the toggle's name, which stays one name either way").toBe('common.toggleSidebar');
+  });
+
   it('emits the sidebar toggle from its own button', () => {
     let toggled = 0;
     component.toggleSidebar.subscribe(() => (toggled += 1));
@@ -298,8 +440,6 @@ describe('HeaderComponent, through its own template', () => {
   });
 
   it('falls back to a generic icon when the avatar photo fails to load', () => {
-    // The fallback is only reachable through a real <img> error event; the
-    // stubbed template could never have exercised it.
     auth.currentUser.set({
       id: 'u1', displayName: 'Tester', email: 'tester@example.com',
       photoURL: 'https://example.invalid/missing.png',
@@ -312,12 +452,12 @@ describe('HeaderComponent, through its own template', () => {
     avatar.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    expect(el().querySelector('img.user-avatar')).toBeNull();
+    expect(el().querySelector('img.user-avatar'))
+      .withContext('the avatar <img>, gone after a real error event on it: the one way its fallback is reached')
+      .toBeNull();
     expect(text('.user-menu-button mat-icon')).toBe('account_circle');
   });
 
-  // The name beside the avatar says whose it is; the picture says what it is,
-  // in words the catalog writes, and an account with no name has none to lend.
   it('describes the avatar photo as a profile photo, whatever the account is called', () => {
     for (const displayName of ['Tester', '', 'User']) {
       auth.currentUser.set({
@@ -344,7 +484,6 @@ describe('HeaderComponent, through its own template', () => {
     fixture.detectChanges();
 
     expect(el().querySelector('.user-menu-button')).toBeNull();
-    // The search and the sidebar toggle stay: they are not account-scoped.
     expect(el().querySelector('.menu-button')).not.toBeNull();
   });
 
@@ -383,24 +522,19 @@ describe('HeaderComponent, through its own template', () => {
   });
 
   it('signs out from the menu item a user actually clicks', async () => {
-    // No /login route here; the sign-out's own navigation is not the point.
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.detectChanges();
 
     const panel = openUserMenu();
     (Array.from(panel.querySelectorAll('button[mat-menu-item]')) as HTMLButtonElement[])[1].click();
-    // After the flush of any waiting transaction delete, which is a promise.
     for (let i = 0; i < 5; i++) await Promise.resolve();
 
-    expect(auth.signOut).toHaveBeenCalled();
+    expect(auth.signOut)
+      .withContext("signOut, reached once the waiting transaction delete's flush, a promise, has settled")
+      .toHaveBeenCalled();
   });
 });
 
-/**
- * The word for an account with no name is the catalog's, so it follows the
- * language (#500). A second describe: it needs a translation double whose
- * words change, which the shared one above does not have.
- */
 describe('HeaderComponent, the account name when the language switches', () => {
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
@@ -442,17 +576,6 @@ describe('HeaderComponent, the account name when the language switches', () => {
   });
 });
 
-/**
- * The palette button and the one-time '?' hint (#446), through the real
- * template.
- *
- * The BreakpointObserver double answers each query for one width at a time,
- * as CDK does, so the header's two observations (mobile for auto-hide,
- * desktop for the hint) never both match. The shortcut service is the real
- * one over a MatDialog double: what the button must reach is the service's
- * tracked palette, the one Ctrl/Cmd+K toggles closed, not a dialog of its
- * own.
- */
 describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
   const HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
 
@@ -544,8 +667,6 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
       width: '520px',
       maxWidth: '95vw',
     });
-    // The service's own palette: Ctrl/Cmd+K closes it rather than opening a
-    // second one.
     shortcuts.handlePaletteHotkey(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
     expect(paletteRef.close).toHaveBeenCalledTimes(1);
   });
@@ -564,6 +685,23 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
     expect(hint()).not.toBeNull();
     expect(hint()!.textContent).toContain('shortcuts.hint');
     expect(dismissButton()?.getAttribute('aria-label')).toBe('shortcuts.hintDismiss');
+  });
+
+  it('stands the hint down while the single-key shortcuts are off, without retiring it, and keeps the button', () => {
+    const currentUser = TestBed.inject(AuthService).currentUser as WritableSignal<User | null>;
+    const accountWith = (preferences: Partial<UserPreferences>): User =>
+      ({ id: 'u1', displayName: 'Tester', preferences }) as User;
+    currentUser.set(accountWith({ characterShortcuts: false }));
+    create();
+
+    expect(hint()).withContext('a hint for a key that does nothing').toBeNull();
+    expect(paletteButton()).withContext('the palette button, which no switch turns off').not.toBeNull();
+
+    currentUser.set(accountWith({ characterShortcuts: true }));
+    fixture.detectChanges();
+
+    expect(hint()).withContext('the keys turned back on').not.toBeNull();
+    expect(localStorage.getItem(HINT_KEY)).withContext('never retired').toBeNull();
   });
 
   it('hides the hint at tablet and phone widths without retiring it', () => {
@@ -590,10 +728,6 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
     expect(hint()).withContext('after a re-create').toBeNull();
   });
 
-  // The hint shows at desktop widths, which a touch screen reaches too: its
-  // dismiss is a 40px target, the floor every target in the app keeps, not
-  // 32px. The hint grows round it and still sits inside the toolbar's band,
-  // and the indicator a keyboard focus draws inside the button is whole.
   it("gives the hint's dismiss a 40px target inside the toolbar, its focus indicator whole in every palette", () => {
     create();
     const dismiss = dismissButton();
@@ -707,7 +841,6 @@ describe("HeaderComponent, focus after a palette opened from the hint's own dism
 
   beforeEach(async () => {
     localStorage.removeItem(HINT_KEY);
-    // The real MatDialog: restoring focus as a dialog closes is the CDK's.
     await TestBed.configureTestingModule({
       imports: [HeaderComponent],
       providers: [

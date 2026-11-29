@@ -1,4 +1,5 @@
-import { containsPotentialXSS, markdownToHtml } from './markdown.utils';
+import { containsPotentialXSS, holdHeadingsUnder, markdownToHtml } from './markdown.utils';
+import { headingOutline } from '../services/testing';
 
 describe('markdown.utils', () => {
   describe('containsPotentialXSS', () => {
@@ -43,8 +44,6 @@ describe('markdown.utils', () => {
       expect(markdownToHtml('### Three')).toContain('<h3 class="markdown-h3">Three</h3>');
     });
 
-    // A heading is a block of its own. Inside a <p> the HTML parser closes the
-    // paragraph before it, leaving an empty <p> on either side.
     it('leaves a heading line out of any paragraph, and still wraps the prose around it', () => {
       expect(markdownToHtml('# One')).toBe('<h1 class="markdown-h1">One</h1>');
       expect(markdownToHtml('## Two')).toBe('<h2 class="markdown-h2">Two</h2>');
@@ -91,6 +90,108 @@ describe('markdown.utils', () => {
         'Your **groceries** rose 18% over six months.\n- Netflix, monthly\n- Gym, weekly');
       expect(html).toContain('<strong>groceries</strong>');
       expect(html).toContain('<li>Netflix, monthly</li>');
+    });
+  });
+
+  describe('holdHeadingsUnder', () => {
+    /** The outline a reader moving by heading hears once `html` is parsed. */
+    function outlineOf(html: string): string[] {
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      return headingOutline(host);
+    }
+
+    const heldMarkdown = (markdown: string) => outlineOf(holdHeadingsUnder(markdownToHtml(markdown), 2));
+
+    it('holds headings under a parent level', () => {
+      expect(heldMarkdown('## A\n### B')).withContext('## A, ### B').toEqual(['h3 A', 'h4 B']);
+      expect(heldMarkdown('### A\n# B')).withContext('### A, # B').toEqual(['h3 A', 'h3 B']);
+      expect(outlineOf(holdHeadingsUnder('<h1>A</h1>', 2))).withContext('a raw h1').toEqual(['h3 A']);
+    });
+
+    it('keeps each step from the shallowest level, never more than one level under the heading before', () => {
+      expect(heldMarkdown('# A\n### B\n## C')).toEqual(['h3 A', 'h4 B', 'h4 C']);
+    });
+
+    it('holds a raw h1 among markdown headings by the same rule', () => {
+      expect(heldMarkdown('## A\n<h1>B</h1>\n### C')).toEqual(['h3 A', 'h3 B', 'h4 C']);
+    });
+
+    it('caps the deepest at h6, seven headings each a level under the last as far as HTML goes', () => {
+      const html = '<h1>1</h1><h2>2</h2><h3>3</h3><h4>4</h4><h5>5</h5><h6>6</h6><h6>7</h6>';
+      expect(outlineOf(holdHeadingsUnder(html, 2)))
+        .toEqual(['h3 1', 'h4 2', 'h5 3', 'h6 4', 'h6 5', 'h6 6', 'h6 7']);
+    });
+
+    it('closes each heading at the level it opened, and keeps its attributes and the class of its written level', () => {
+      expect(holdHeadingsUnder(markdownToHtml('## Spending\nUp **18%**.\n### Dining'), 2)).toBe(
+        '<h3 class="markdown-h2">Spending</h3><p>Up <strong>18%</strong>.</p><h4 class="markdown-h3">Dining</h4>'
+      );
+      expect(holdHeadingsUnder('<H1 id="top">Report</H1 >', 2)).toBe('<H3 id="top">Report</H3 >');
+    });
+
+    it('leaves text with no heading as it was', () => {
+      const html = markdownToHtml('Groceries are **up** 18%.\n- Cap dining out');
+      expect(holdHeadingsUnder(html, 2)).toBe(html);
+      expect(holdHeadingsUnder('', 2)).toBe('');
+    });
+
+    it('leaves a heading written as text, in inline code or escaped in a code block, as text', () => {
+      const inline = markdownToHtml('`## Plan` opens a section');
+      const block = '<p>Write <code>## Plan</code></p><pre><code>&lt;h1&gt;Raw&lt;/h1&gt;\n# Raw</code></pre>';
+      expect(holdHeadingsUnder(inline, 2)).toBe(inline);
+      expect(holdHeadingsUnder(block, 2)).toBe(block);
+      expect(outlineOf(holdHeadingsUnder(inline + block, 2))).toEqual([]);
+    });
+
+    it('reads a tag name that only starts like a heading as no heading', () => {
+      const html = '<h10>x</h10><p>Rose <h2>B</h2></p>';
+      expect(holdHeadingsUnder(html, 2)).toBe('<h10>x</h10><p>Rose <h3>B</h3></p>');
+    });
+
+    it('passes over a comment, a quoted attribute value and the words of a textarea or title whole, and holds the headings around them', () => {
+      const comment = holdHeadingsUnder(markdownToHtml('<!-- <h1>old</h1> -->\n## A\n### B'), 2);
+      expect(outlineOf(comment)).withContext('after a comment').toEqual(['h3 A', 'h4 B']);
+      expect(comment).withContext('the comment as written').toContain('<!-- <h1>old</h1> -->');
+
+      const attribute = holdHeadingsUnder(markdownToHtml('<span title="<h1>">x</span>\n## A\n### B'), 2);
+      expect(outlineOf(attribute)).withContext('after an attribute value').toEqual(['h3 A', 'h4 B']);
+      expect(attribute).withContext('the attribute value as written').toContain('<span title="<h1>">x</span>');
+
+      const textarea = holdHeadingsUnder(markdownToHtml('<textarea><h1>x</h1></textarea>\n## A'), 2);
+      expect(outlineOf(textarea)).withContext('after a textarea').toEqual(['h3 A']);
+      expect(textarea).withContext("the textarea's words as written").toContain('<textarea><h1>x</h1></textarea>');
+
+      const title = holdHeadingsUnder("<TITLE a='>'><h1>x</h1></title ><h2>A</h2>", 2);
+      expect(title).withContext("a title's words, its end tag found whatever its case").toBe(
+        "<TITLE a='>'><h1>x</h1></title ><h3>A</h3>"
+      );
+    });
+
+    it('ends a comment where the HTML parser ends one, and holds a heading after it', () => {
+      expect(holdHeadingsUnder('<!--><h1>A</h1>', 2)).withContext('<!--> ends at once').toBe('<!--><h3>A</h3>');
+      expect(holdHeadingsUnder('<!-- x --!><h1>A</h1>', 2)).withContext('--!> ends one').toBe('<!-- x --!><h3>A</h3>');
+      expect(holdHeadingsUnder('<![CDATA[<h1>]]><h2>A</h2>', 2))
+        .withContext('a bogus comment ends at its first >')
+        .toBe('<![CDATA[<h1>]]><h3>A</h3>');
+    });
+
+    it('counts no heading inside a comment that markdown has split over its own lines, so the first shown heading is h3', () => {
+      const held = holdHeadingsUnder(
+        markdownToHtml('<!--\n# draft\n-->\n## Spending Pattern\nGroceries up.\n## Budget Status\nFine.'),
+        2
+      );
+      expect(outlineOf(held))
+        .withContext("the comment's # draft is no heading a reader meets, so the card's h2 is followed by an h3, not an h4")
+        .toEqual(['h3 Spending Pattern', 'h3 Budget Status']);
+      expect(held).withContext('the comment as markdown wrote it').toContain('<p><!--</p><h1 class="markdown-h1">draft</h1><p>--></p>');
+      expect(held).withContext('the first shown heading').toContain('<h3 class="markdown-h2">Spending Pattern</h3>');
+    });
+
+    it('closes a heading at its own end tag, not at one quoted inside an attribute', () => {
+      expect(holdHeadingsUnder(markdownToHtml('<h2 title="</h1>">A</h2>\n### B'), 2)).toBe(
+        '<h3 title="</h1>">A</h3><h4 class="markdown-h3">B</h4>'
+      );
     });
   });
 });

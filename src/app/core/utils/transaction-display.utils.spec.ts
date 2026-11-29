@@ -2,8 +2,6 @@ import { isUntitled, quotedTransactionName, transactionDisplayName } from './tra
 import { catalogTranslator } from '../services/testing';
 
 describe('transaction display name', () => {
-  // Marks what went through the translator, so a raw key that skipped it
-  // cannot pass for a translated one.
   const t = (key: string) => `t(${key})`;
 
   it('names a transaction by its description, trimmed', () => {
@@ -19,9 +17,6 @@ describe('transaction display name', () => {
     expect(transactionDisplayName('   ', t)).toBe('t(transactions.untitledRow)');
   });
 
-  // A sentence that quotes a description reads a wording of its own for an
-  // untitled transaction, chosen by this test, so the rule is the display
-  // name's own and never a second copy of it.
   describe('an untitled transaction', () => {
     it('is one whose description is empty or only white space', () => {
       expect(['', '   ', '\t\n'].map(isUntitled)).toEqual([true, true, true]);
@@ -40,10 +35,6 @@ describe('transaction display name', () => {
     });
   });
 
-  // A name only tc quotes takes the description already in the reader's own
-  // quotation marks, and the catalog's words for an untitled transaction
-  // bare: in quotes they would read as its name. The catalogs are read
-  // as literals, so a mark that crept into en or ja fails here too.
   describe('a name only some catalogs quote', () => {
     const marked = (key: string, params?: Record<string, string | number>) =>
       params ? `t(${key}:${JSON.stringify(params)})` : `t(${key})`;

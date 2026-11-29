@@ -21,7 +21,7 @@
   height: 1em;
 }
 
-mat-card-title {
+.mat-mdc-card-title {
   font-size: var(--text-base);
   font-weight: 600;
   line-height: 1.3;
@@ -51,8 +51,6 @@ mat-card-content {
   color: var(--text-muted);
 }
 
-/* "Based on N transactions" — the drill-down promise, so it stays visible
-   even when the card has no button to open one. */
 .card-basis {
   margin: 0;
   font-size: var(--text-xs);
@@ -73,8 +71,6 @@ mat-card-content {
   gap: 12px;
   font-size: var(--text-sm);
 
-  // min-width: 0 with the wrap: the term is the flexible half of the pair and
-  // would otherwise floor at min-content and push the value out of the row.
   dt {
     color: var(--text-muted);
     min-width: 0;

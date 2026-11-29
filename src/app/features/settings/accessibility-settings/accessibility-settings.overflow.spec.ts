@@ -26,6 +26,16 @@ import { provideNoMotion } from '../../../core/services/testing';
 const GROUP_WIDTH_AT_402_VIEWPORT = 320;
 const GROUP_WIDTH_AT_320_VIEWPORT = 238;
 
+/** The group's width at a 375px window, three 97px segments as the walk measured them. */
+const GROUP_WIDTH_AT_375_VIEWPORT = 291;
+
+/**
+ * Material's `--mat-button-toggle-height` default: the floor the Theme group
+ * just above keeps for each option under its own narrow-container rule, so
+ * its one-line segments are a 40px target.
+ */
+const TOGGLE_HEIGHT_PX = 40;
+
 /**
  * Flex distributes fractional remainders unevenly across three `flex: 1`
  * items sharing a 1px divider border (border-box, so the border itself
@@ -58,7 +68,11 @@ describe('overflow guard: the font-size toggle', () => {
 
   const userWith = (preferences: Partial<UserPreferences>): User => ({ id: 'user-1', preferences }) as User;
 
-  /** locale is fixed per test via TranslationService.t below. */
+  /**
+   * Renders the probe in `locale`. The three font-scale keys answer with that
+   * catalog's real labels, whose widths are what the toggle is held to, and
+   * every other key with itself, which never competes for the toggle's width.
+   */
   async function setUp(locale: SupportedLocale): Promise<void> {
     const mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences'], {
       currentUser: signal(userWith({})),
@@ -77,9 +91,6 @@ describe('overflow guard: the font-size toggle', () => {
     const mockTranslationService = jasmine.createSpyObj('TranslationService', ['t'], {
       currentLocale: signal(locale),
     });
-    // Real translated strings for the three font-scale keys — the whole
-    // point of this probe — and the bare key everywhere else, which never
-    // competes for the toggle's width.
     mockTranslationService.t.and.callFake((key: string) => {
       const labels = FONT_SCALE_LABELS[locale];
       if (key === 'settings.fontScaleDefault') return labels.default;
@@ -164,10 +175,40 @@ describe('overflow guard: the font-size toggle', () => {
     });
   });
 
+  describe("each option's press target, under the narrow container's rule", () => {
+    const cases = [
+      { locale: 'en', scale: 1, width: GROUP_WIDTH_AT_375_VIEWPORT },
+      { locale: 'en', scale: 1, width: GROUP_WIDTH_AT_320_VIEWPORT },
+      { locale: 'ja', scale: 1.3, width: GROUP_WIDTH_AT_320_VIEWPORT },
+      { locale: 'en', scale: 1.3, width: GROUP_WIDTH_AT_320_VIEWPORT },
+    ] as const;
+
+    for (const { locale, scale, width } of cases) {
+      it(`is as tall as the Theme group's and fills its segment, in ${locale} at ${scale} in a ${width}px group`, async () => {
+        document.documentElement.style.setProperty('--app-font-scale', String(scale));
+        await setUp(locale);
+        probe.width = width;
+        fixture.detectChanges();
+
+        for (const segment of segments()) {
+          const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
+          const label = segment.textContent?.trim();
+          const target = button.getBoundingClientRect();
+          expect(target.height).withContext(`"${label}": the button's height`).toBeGreaterThanOrEqual(TOGGLE_HEIGHT_PX);
+          expect(target.height)
+            .withContext(`"${label}": the button against its segment`)
+            .toBeGreaterThanOrEqual(segment.getBoundingClientRect().height - 1);
+          const words = (segment.querySelector('.mat-button-toggle-label-content') as HTMLElement).getBoundingClientRect();
+          expect(Math.abs(words.top + words.height / 2 - (target.top + target.height / 2)))
+            .withContext(`"${label}": the words, centred in the button`)
+            .toBeLessThanOrEqual(1);
+        }
+      });
+    }
+  });
+
   describe('at the Extra large font scale', () => {
     beforeEach(() => {
-      // Matches AccessibilityService.applyFontScale: 16 * 1.3 = 20.8px root
-      // font-size, via the same custom property the html rule reads.
       document.documentElement.style.setProperty('--app-font-scale', '1.3');
     });
 

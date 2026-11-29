@@ -1,20 +1,3 @@
-// Offline-capture smoke test: proves that photos captured while offline are
-// persisted through the real OfflineQueueService into real IndexedDB, and
-// that the dialog reports the queued batch. The unit spec mocks the queue;
-// this spec exercises the storage layer end to end.
-//
-// The assertion targets IndexedDB rather than Firestore on purpose: queued
-// images only reach Firestore later, when the offline-queue processor runs
-// them through an AI provider, and no provider exists under the test
-// harness. The queue→Firestore leg is covered separately by
-// offline-queue-processor.service.smoke.spec.ts.
-//
-// The same harness carries one online case: the error line under a failed
-// capture. That one is a component-level proof only — it feeds the dialog the
-// code the import service throws when the queue keeps nothing, and reads what
-// the dialog shows; the throw itself is covered in ai-import.service.spec.ts.
-//
-// Runs under `npm run smoke` alongside the emulator suites.
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { EMPTY } from 'rxjs';
@@ -54,7 +37,6 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
     pwaService.isStandalone.and.returnValue(false);
     pwaService.isOnline.and.returnValue(false);
 
-    // AI must stay inert: only the queue path may run.
     importService = jasmine.createSpyObj('AIImportService', ['importFromImage', 'importFromMultipleImages']);
     strategyService = jasmine.createSpyObj('AIStrategyService', [
       'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform',
@@ -68,16 +50,11 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
       imports: [CameraCaptureComponent],
       providers: [
         OfflineQueueService,
-        // The queue stamps the capturing account onto every item, so it needs
-        // an identity even here where the test only cares that the row lands.
         { provide: AuthService, useValue: { userId: () => 'smoke-user' } },
         { provide: PwaService, useValue: pwaService },
         { provide: AIImportService, useValue: importService },
         { provide: AIStrategyService, useValue: strategyService },
         { provide: TranslationService, useValue: translationService },
-        // The dialog's attempt handle. Stubbed, not real: the real service
-        // reaches Firestore through ImportHistoryService, and this spec
-        // proves the IndexedDB leg only.
         { provide: ReceiptAttemptService, useValue: attempts.service },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
         { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
@@ -94,8 +71,10 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
       .compileComponents();
 
     queue = TestBed.inject(OfflineQueueService);
-    // The service opens IndexedDB asynchronously after construction and
-    // queueImage throws until it's ready — wait for the handle.
+    /**
+     * How long a case waits for the queue's IndexedDB handle: the service
+     * opens it after construction, and queueImage throws until it is open.
+     */
     const deadline = Date.now() + 10000;
     while (!(queue as unknown as { db?: unknown }).db) {
       if (Date.now() > deadline) throw new Error('offline queue DB never initialized');
@@ -131,10 +110,6 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
     expect(attempts.handle.queued).toHaveBeenCalled();
   }, 20000);
 
-  // Component-level proof, not an end-to-end one: both doubles are scripted,
-  // so this shows the dialog's reading of the code, not that the real import
-  // service raises it. Online with a usable cloud provider, the strategy
-  // fails and the fallback reports that the queue kept nothing.
   it('names a capture the queue could not keep in the user\'s language when online', async () => {
     pwaService.isOnline.and.returnValue(true);
     strategyService.canUseCloud.and.returnValue(true);

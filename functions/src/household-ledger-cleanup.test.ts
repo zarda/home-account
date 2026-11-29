@@ -65,8 +65,6 @@ function reaches(plan: CleanupPlan, path: string, data: Data): boolean {
   });
 }
 
-// --- the member trigger --------------------------------------------------------
-
 void test("a member's deletion plans one sweep: its copies of its own generation, in the composite's field order", () => {
   const plan = planCleanup(member({ since: GEN, role: 'member' }));
   assert.deepEqual(sweeps(plan), [
@@ -91,11 +89,9 @@ void test("a member's deletion reaches only its own copies of that generation, n
   const plan = planCleanup(member({ since: GEN }));
   const ledger = `households/${HID}/ledger`;
   assert.equal(reaches(plan, `${ledger}/${SAM}_t1`, { gen: GEN, memberUid: SAM }), true);
-  // Another member's copy, and the member's copies of any other generation.
   assert.equal(reaches(plan, `${ledger}/${ALEX}_t1`, { gen: GEN, memberUid: ALEX }), false);
   assert.equal(reaches(plan, `${ledger}/${SAM}_t2`, { gen: OLDER, memberUid: SAM }), false);
   assert.equal(reaches(plan, `${ledger}/${SAM}_t3`, { gen: NEXT_NANO, memberUid: SAM }), false);
-  // The member's own rows stay the member's: stripping a key is its own job.
   assert.equal(reaches(plan, `users/${SAM}/transactions/t1`, { gen: GEN, memberUid: SAM }), false);
   for (const collection of ['budgets', 'goals', 'members']) {
     assert.equal(reaches(plan, `households/${HID}/${collection}/x`, { gen: GEN, since: GEN, memberUid: SAM }), false);
@@ -112,8 +108,6 @@ void test("a member's deletion is stopped by the same member back in the same ge
   if (plan.kind !== 'sweep') return;
   assert.deepEqual(plan.unlessMember, { householdId: HID, uid: SAM, generation: GEN });
 });
-
-// --- the household trigger ------------------------------------------------------
 
 void test("a household's deletion plans its copies, budgets, each goal's contributions, goals and members, the goals' contributions first", () => {
   const plan = planCleanup(household({ name: 'Home', ownerId: ALEX, createdAt: GEN }));
@@ -150,14 +144,11 @@ void test("a household's deletion never reaches a document of another generation
     delete unstamped[field];
     assert.equal(reaches(plan, path, unstamped), false, `${path} without a generation is kept`);
   }
-  // Nothing outside the household, and nothing by path alone.
   assert.equal(reaches(plan, `users/${SAM}/transactions/t1`, { gen: GEN }), false);
   assert.equal(reaches(plan, `users/${SAM}/households/${HID}`, { since: GEN }), false);
   assert.equal(reaches(plan, `households/other/ledger/${SAM}_t1`, { gen: GEN, memberUid: SAM }), false);
   for (const sweep of sweeps(plan)) assert.ok(sweep.where.length > 0, 'no sweep lists a whole collection');
 });
-
-// --- no generation, nothing planned ------------------------------------------------
 
 void test('a deleted document with no data plans nothing', () => {
   assert.deepEqual(planCleanup(member(undefined)), { kind: 'skip', reason: 'no-document' });
@@ -173,7 +164,6 @@ void test('a deleted document without a Timestamp generation plans nothing', () 
 });
 
 void test('each trigger reads its own generation field and no other', () => {
-  // A member document's generation is `since`; a household's is `createdAt`.
   assert.equal(planCleanup(member({ createdAt: GEN, gen: GEN })).kind, 'skip');
   assert.equal(planCleanup(household({ since: GEN, gen: GEN })).kind, 'skip');
 });
@@ -186,8 +176,6 @@ void test('generationOf admits a stored Timestamp and nothing shaped like one', 
   assert.equal(generationOf(undefined), null);
 });
 
-// --- the member's return -------------------------------------------------------------
-
 void test('memberReturned holds only for a member document of the same generation, to the nanosecond', () => {
   const guard = { householdId: HID, uid: SAM, generation: GEN };
   assert.equal(memberReturned(guard, new Timestamp(GEN.seconds, GEN.nanoseconds)), true);
@@ -197,15 +185,10 @@ void test('memberReturned holds only for a member document of the same generatio
   assert.equal(memberReturned(guard, { seconds: GEN.seconds, nanoseconds: GEN.nanoseconds }), false);
 });
 
-// --- errors ------------------------------------------------------------------------------
-
 void test('isTransientError names the gRPC statuses a later delivery can outlast', () => {
-  // CANCELLED, UNKNOWN, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED, ABORTED, INTERNAL, UNAVAILABLE.
   for (const code of [1, 2, 4, 8, 10, 13, 14]) {
     assert.equal(isTransientError(Object.assign(new Error(`${code}`), { code })), true, `code ${code}`);
   }
-  // INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS, PERMISSION_DENIED, FAILED_PRECONDITION,
-  // OUT_OF_RANGE, UNIMPLEMENTED, DATA_LOSS, UNAUTHENTICATED.
   for (const code of [3, 5, 6, 7, 9, 11, 12, 15, 16]) {
     assert.equal(isTransientError(Object.assign(new Error(`${code}`), { code })), false, `code ${code}`);
   }

@@ -30,8 +30,8 @@
  * flag the cure; asserting the outcome catches every mechanism that kills a
  * ban, including ones not invented yet.
  *
- * Seven further rules ride the same mechanism through no-restricted-syntax.
- * The first three share one options array precisely because a second block
+ * Eight further rules ride the same mechanism through no-restricted-syntax.
+ * The first four share one options array precisely because a second block
  * setting the same key would replace it; the three template rules (the pipe
  * ban, the sort-header rule and the track-by-name ban) govern templates and
  * share the template block's array, and the last governs specs, which the app
@@ -62,6 +62,23 @@
  *     chain (the transaction form's `transaction?.type || 'expense'` seed) and
  *     `??` (test data's default) are not reading an answer off a model or a
  *     file, and the self-test proves both stay legal.
+ *   - A `.focus()` inside an `afterNextRender` hook anywhere but in
+ *     focusWhenRendered (shared/utils/focus-when-rendered.ts). Chrome and
+ *     WebKit press a focused button on every repeat of a held Enter, and on
+ *     the keyup that ends a held Space, so a hook that focuses a control
+ *     hands the rest of the hold to it; the helper cancels those repeats
+ *     until the key is let go (dropHeldRepeats). The selector reads a focus
+ *     call anywhere in the hook's arguments, a phase object such as
+ *     `{ earlyRead: … }` included, and spares the one function declared with
+ *     the helper's name, so the helper's own `target.focus()` needs no
+ *     exemption block. It is matched on the member name `focus`, whatever it
+ *     is called on, so a signal or method named focus that a hook reads is
+ *     refused too. It sits in the app block's array beside the three above
+ *     and is restated in the analytics transport's block, so both rows below
+ *     list it; a spec, which writes such a hook to run ahead of a landing,
+ *     resolves none of it. Each passing fixture in the self-test holds a raw
+ *     call beside the shape it spares, so its pass is the rule in force
+ *     sparing that shape and not a rule that never ran.
  *   - The built-in `date`, `number` and `currency` pipes in a template (ADR
  *     0058). All three are at zero sites, so nothing in the app would notice
  *     the ban dying — which is the exact condition under which the analytics
@@ -99,6 +116,17 @@
  *     spec resolves to, and the same row's unexpected direction keeps the
  *     exemption's old job — the app's firstValueFrom and dynamic-analytics
  *     selectors never reach a spec.
+ *
+ * One more rule is pinned by its severity alone: the template block's
+ * `@angular-eslint/template/prefer-control-flow`, which templateRecommended
+ * sets to error and which fails a `*ngIf`, a `*ngFor` and an
+ * `[ngSwitch]`. check-icon-labels.mjs reads an element under a `*ngIf` as
+ * rendering always, so a control whose only words sat under one would pass
+ * it named in a state where it renders none; it stays sound because lint
+ * keeps every `*ngIf` out. The run resolves the rule for representative
+ * templates (CONTROL_FLOW_FILES) and fails unless it is at error, and the
+ * self-test's fixtures prove it fires on a template and on an inline one,
+ * which the processor lints as a template of the same block.
  *
  * `--self-test` exercises the extraction and diff helpers against known
  * shapes and exits non-zero if the checker itself is broken; npm's
@@ -140,6 +168,17 @@
  *     `type`: a destructured `type || 'expense'`, a ternary, or a member called
  *     something else. The selector reads the one shape the five sites it
  *     replaced all had.
+ *   - A focus call a render hook makes indirectly, which is the rule as
+ *     written: through a method (Upcoming Bills' `afterNextRender(() =>
+ *     this.focusRule(id))`, which focuses a `tabindex="-1"` row a held key
+ *     cannot press, kept outside the helper by decision, and the self-test
+ *     proves it passes), a function held in a variable or passed by
+ *     reference, a computed `el['focus']()`, a `.focus.call(el)`, or a
+ *     method of another name, such as the CDK's FocusMonitor.focusVia. Nor a
+ *     hook registered some other way: `afterNextRender` imported under
+ *     another name or called off a namespace, `afterEveryRender`, or
+ *     `afterRenderEffect`. And any function declaration named
+ *     focusWhenRendered is spared, whatever file it stands in.
  *   - What a bound sort-header description says. The selector asks for a
  *     binding, not for the catalog key: `[sortActionDescription]="'Sort'"` is a
  *     binding and passes.
@@ -170,23 +209,24 @@ const SYNTAX_RULE_KEY = 'no-restricted-syntax';
 const ANALYTICS_PATHS = ['@angular/fire/analytics', '@capacitor-firebase/analytics'];
 const ANALYTICS_PATTERNS = ['firebase/analytics', 'firebase/analytics/*', '@firebase/analytics'];
 const MODEL_PATHS = ['@google/generative-ai', 'openai', '@anthropic-ai/sdk'];
-// The Material date modules, keyed the way extractRestrictions keys a path that
-// bans only some of a module's exports: `name#A,B`, names sorted. Plain strings
-// here, not imported, so a name dropped from the config's list is a missing
-// entry below rather than a shared constant shrinking on both sides.
+/**
+ * The Material date modules, keyed the way extractRestrictions keys a path that
+ * bans only some of a module's exports: `name#A,B`, names sorted. Plain strings
+ * here, not imported, so a name dropped from the config's list is a missing
+ * entry below rather than a shared constant shrinking on both sides.
+ */
 const DATE_MODULE_PATHS = [
   '@angular/material/datepicker#MatDatepickerModule',
   '@angular/material/core#MatNativeDateModule,NativeDateModule',
 ];
 
-// One row per population eslint.config.js distinguishes; the files are
-// representative, not exhaustive. A rename fails loudly below rather than
-// silently narrowing coverage.
+/**
+ * One row per population eslint.config.js distinguishes; the files are
+ * representative, not exhaustive. A rename fails loudly below rather than
+ * silently narrowing coverage.
+ */
 const POPULATIONS = [
   {
-    // Specs resolve the same way: a spec that renders a picker provides an
-    // adapter itself, and none may import a date module to get one. The
-    // transaction-form spec is the one that used to re-import both.
     label: 'ordinary app code and specs — every ban',
     files: [
       'src/app/core/services/pwa.service.ts',
@@ -222,17 +262,19 @@ const POPULATIONS = [
   },
 ];
 
-// The alternation of listener methods the syntax ban names — kept here as a
-// plain string, not imported, so a drift between this file and
-// eslint.config.js shows up as a resolved-selector mismatch below rather than
-// disappearing behind a shared constant.
+/**
+ * The alternation of listener methods the syntax ban names — kept here as a
+ * plain string, not imported, so a drift between this file and
+ * eslint.config.js shows up as a resolved-selector mismatch below rather than
+ * disappearing behind a shared constant.
+ */
 const LISTENER_METHOD_ALTERNATION =
   'getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|' +
   'getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|' +
   'getTransactionDatesForMonth|getByDateRange|' +
   'subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|watch';
 
-// The services whose Observable methods are listeners the ban must name.
+/** The services whose Observable methods are listeners the ban must name. */
 const LISTENER_SOURCES = [
   'src/app/core/services/transaction.service.ts',
   'src/app/core/services/firestore.service.ts',
@@ -246,45 +288,57 @@ const PIPED_LISTENER_SELECTOR =
   `CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child` +
   `[callee.property.name='pipe'][callee.object.callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`;
 
-// The built-in formatting pipes ADR 0058 swept out of every template. All
-// three are at zero sites, so nothing would notice this ban dying — which is
-// exactly the condition the analytics ban died under. Kept as plain strings
-// here, not imported, so a drift from eslint.config.js shows up below.
+/**
+ * The built-in formatting pipes ADR 0058 swept out of every template. All
+ * three are at zero sites, so nothing would notice this ban dying — which is
+ * exactly the condition the analytics ban died under. Kept as plain strings
+ * here, not imported, so a drift from eslint.config.js shows up below.
+ */
 const TEMPLATE_DATE_SELECTOR = 'BindingPipe[name="date"]';
 const TEMPLATE_NUMBER_SELECTOR = 'BindingPipe[name="number"]';
 const TEMPLATE_CURRENCY_SELECTOR = 'BindingPipe[name="currency"]';
 
-// A sortable column header that binds no description for its action. Material
-// describes the sort button to a screen reader as the English word "Sort"
-// unless the template binds `sortActionDescription`, so a header without the
-// binding speaks English to every reader. Only a BINDING passes: a static
-// `sortActionDescription="…"` is written in one language for all of them.
+/**
+ * A sortable column header that binds no description for its action. Material
+ * describes the sort button to a screen reader as the English word "Sort"
+ * unless the template binds `sortActionDescription`, so a header without the
+ * binding speaks English to every reader. Only a BINDING passes: a static
+ * `sortActionDescription="…"` is written in one language for all of them.
+ * `*matHeaderCellDef` hoists a header's inputs onto the Template node that
+ * wraps its Element, and that node is not matched, so a header fails once.
+ */
 const TEMPLATE_SORT_HEADER_SELECTOR =
   'Element:has(> TextAttribute[name="mat-sort-header"], > BoundAttribute[name="mat-sort-header"])' +
   ':not(:has(> BoundAttribute[name="sortActionDescription"]))';
 
-// A `@for` that tracks its items by name (ADR 0186) or by preview (ADR 0187).
-// Two files can share a name, and two picks of one picture a preview read from
-// its bytes, so a list keyed by either hands one row and its preview to the
-// other.
-// The template parser keeps trailing whitespace in the track source, so the
-// pattern allows it. A plain string, not imported, so a drift from
-// eslint.config.js shows up as a resolved-selector mismatch below.
+/**
+ * A `@for` that tracks its items by name (ADR 0186) or by preview (ADR 0187).
+ * Two files can share a name, and two picks of one picture a preview read from
+ * its bytes, so a list keyed by either hands one row and its preview to the
+ * other.
+ * The template parser keeps trailing whitespace in the track source, so the
+ * pattern allows it. A plain string, not imported, so a drift from
+ * eslint.config.js shows up as a resolved-selector mismatch below.
+ */
 const TEMPLATE_TRACK_BY_NAME_SELECTOR = 'ForLoopBlock[trackBy.source=/\\.(name|preview)\\s*$/]';
 
-// The dynamic half of the analytics ban. no-restricted-imports reads static
-// declarations only, so import('@capacitor-firebase/analytics') passes it —
-// which is why this one is a syntax selector and why it lives in the same
-// array as the firstValueFrom pair rather than in a block of its own.
+/**
+ * The dynamic half of the analytics ban. no-restricted-imports reads static
+ * declarations only, so import('@capacitor-firebase/analytics') passes it —
+ * which is why this one is a syntax selector and why it lives in the same
+ * array as the firstValueFrom pair rather than in a block of its own.
+ */
 const DYNAMIC_ANALYTICS_IMPORT_SELECTOR =
   'ImportExpression[source.value=/^(@angular\\/fire\\/analytics|' +
   '@capacitor-firebase\\/analytics|@?firebase\\/analytics)/]';
 
-// A transaction type read with a default: `x.type || 'expense'`, plain or behind
-// a cast. A plain string, not imported, so a drift from eslint.config.js shows
-// up as a resolved-selector mismatch below rather than disappearing behind a
-// shared constant. It rides the app block's array with the three above and is
-// restated in the analytics transport's exemption block.
+/**
+ * A transaction type read with a default: `x.type || 'expense'`, plain or behind
+ * a cast. A plain string, not imported, so a drift from eslint.config.js shows
+ * up as a resolved-selector mismatch below rather than disappearing behind a
+ * shared constant. It rides the app block's array with the three above and is
+ * restated in the analytics transport's exemption block.
+ */
 const LOOSE_TYPE_DEFAULT_SELECTOR =
   "LogicalExpression[operator='||'][right.value=/^(expense|income)$/]" +
   ":matches([left.type='MemberExpression'][left.property.name='type'], " +
@@ -292,17 +346,46 @@ const LOOSE_TYPE_DEFAULT_SELECTOR =
   "[left.type='TSAsExpression'][left.expression.property.name='type'], " +
   "[left.type='TSAsExpression'][left.expression.property.value='type'])";
 
-// The spec-only half: listening for a rejection nobody caught on window. Kept
-// as plain strings, not imported, so a drift from eslint.config.js shows up
-// as a resolved-selector mismatch below.
+/**
+ * A focus call inside an `afterNextRender` hook outside focusWhenRendered. A
+ * plain string, not imported, so a drift from eslint.config.js shows up as a
+ * resolved-selector mismatch below. It rides the app block's array with the
+ * listener pair, the dynamic analytics import and the loose type default, and
+ * is restated in the analytics transport's exemption block.
+ */
+const RENDER_HOOK_FOCUS_SELECTOR =
+  "CallExpression[callee.name='afterNextRender']" +
+  ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
+  "CallExpression[callee.property.name='focus']";
+
+/**
+ * The spec-only half: listening for a rejection nobody caught on window. Kept
+ * as plain strings, not imported, so a drift from eslint.config.js shows up
+ * as a resolved-selector mismatch below.
+ */
 const REJECTION_EVENT_LITERAL_SELECTOR =
   'Literal[value=/^(unhandledrejection|rejectionhandled)$/]';
 const REJECTION_EVENT_HANDLER_SELECTOR =
   'MemberExpression[property.name=/^on(unhandledrejection|rejectionhandled)$/]';
 
+/**
+ * The template rule that refuses a structural directive where Angular's
+ * control flow does the job, `*ngIf` among them.
+ */
+const CONTROL_FLOW_RULE_KEY = '@angular-eslint/template/prefer-control-flow';
+
+/**
+ * Templates the control-flow ban must resolve for at error: two `.html` files
+ * under the template block, the same two the syntax bans probe.
+ */
+const CONTROL_FLOW_FILES = [
+  'src/app/features/reports/monthly-comparison/monthly-comparison.component.html',
+  'src/app/shared/components/transaction-row/transaction-row.component.html',
+];
+
 const SYNTAX_POPULATIONS = [
   {
-    label: 'app code under the firstValueFrom-listener, dynamic-analytics and loose-type-default bans',
+    label: 'app code under the firstValueFrom-listener, dynamic-analytics, loose-type-default and render-hook-focus bans',
     files: [
       'src/app/core/services/insight-snapshot.service.ts',
       'src/app/features/transactions/transactions.component.ts',
@@ -312,23 +395,17 @@ const SYNTAX_POPULATIONS = [
       PIPED_LISTENER_SELECTOR,
       DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
     ],
   },
   {
-    // The one file that may load an analytics SDK on demand. Its exemption
-    // block resolves last and replaces the options above wholesale, so what
-    // must resolve here is the two firstValueFrom selectors and NOT the
-    // analytics one — asserting the absence is as load-bearing as asserting
-    // the presence, because the cheap way to write this exemption is to
-    // forget to restate the pair. The loose-type-default selector is restated
-    // here too: this file is under src/app like any other, so the exemption
-    // exempts it from the analytics selector alone.
-    label: 'the analytics transport — the listener and loose-type-default bans only',
+    label: 'the analytics transport — the listener, loose-type-default and render-hook-focus bans only',
     files: ['src/app/core/services/analytics-transport.ts'],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
       PIPED_LISTENER_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
     ],
   },
   {
@@ -346,12 +423,6 @@ const SYNTAX_POPULATIONS = [
     ],
   },
   {
-    // A spec double is not a warm cache, so the firstValueFrom pair and the
-    // dynamic-analytics selector must NOT resolve here: the unexpected
-    // direction is the old spec exemption's job, and it is as load-bearing as
-    // the presence of the two rejection selectors. The three files are the
-    // specs closest to the rule's origin (the snapshot services and the app
-    // smoke); any *.spec.ts under src/app resolves the same way.
     label: 'specs under the uncaught-rejection-listener ban only',
     files: [
       'src/app/core/services/insight-snapshot.service.spec.ts',
@@ -470,6 +541,18 @@ export function observableMethods(source) {
   return names;
 }
 
+/**
+ * A resolved rule entry's severity as a number, with the same defensiveness
+ * as extractRestrictions: an array or a bare severity, a number or its string
+ * alias. Returns null when the rule is absent.
+ */
+export function ruleSeverity(entry) {
+  if (!entry) return null;
+  const [rawSeverity] = Array.isArray(entry) ? entry : [entry];
+  const severityMap = { off: 0, warn: 1, error: 2 };
+  return typeof rawSeverity === 'number' ? rawSeverity : (severityMap[rawSeverity] ?? 0);
+}
+
 /** The alternation names out of a selector built like DIRECT_LISTENER_SELECTOR. */
 export function selectorNames(selector) {
   const match = selector.match(/\/\^\(([^)]+)\)\$\//);
@@ -548,6 +631,25 @@ async function run() {
     }
   }
 
+  for (const file of CONTROL_FLOW_FILES) {
+    fileCount += 1;
+
+    if (!existsSync(file)) {
+      fail(`${file} (the control-flow ban) — representative file is gone; update CONTROL_FLOW_FILES in this script`);
+      continue;
+    }
+
+    const config = await eslint.calculateConfigForFile(file);
+    const severity = ruleSeverity(config.rules?.[CONTROL_FLOW_RULE_KEY]);
+    if (severity !== 2) {
+      fail(
+        `${file} (the control-flow ban) — ${CONTROL_FLOW_RULE_KEY} resolves at ` +
+          `${severity === null ? 'nothing' : `severity ${severity}`}, not error: a *ngIf could land, ` +
+          'and check-icon-labels.mjs reads one as rendering always'
+      );
+    }
+  }
+
   const named = new Set(selectorNames(DIRECT_LISTENER_SELECTOR));
   const census = [];
   for (const source of LISTENER_SOURCES) {
@@ -583,7 +685,9 @@ async function run() {
     process.exit(1);
   }
 
-  console.log('Every import ban resolves for exactly the files it governs.');
+  console.log(
+    'Every import ban resolves for exactly the files it governs, and the control-flow ban at error for templates.'
+  );
 }
 
 async function selfTest() {
@@ -784,8 +888,6 @@ async function selfTest() {
   );
   check('a piped firstValueFrom over a listener fails the rule once', countSyntaxMessages(pipedBad), 1);
 
-  // The anchored alternation: a name that only extends a listed one is not
-  // covered by it, so the metadata listener must be named in its own right.
   const metadataBad = await fixtureEslint.lintText(
     'declare const firstValueFrom: any;\n' +
       'class X {\n' +
@@ -814,8 +916,6 @@ async function selfTest() {
   );
   check('firstValueFrom over a …Once method passes the rule', countSyntaxMessages(good), 0);
 
-  // The dynamic analytics import: every specifier the static ban covers, the
-  // sub-path form, a model SDK that must pass, and the one exempt file.
   for (const specifier of [
     '@capacitor-firebase/analytics',
     '@angular/fire/analytics',
@@ -862,10 +962,6 @@ async function selfTest() {
     1
   );
 
-  // The template half. @angular-eslint/template-parser publishes visitorKeys
-  // and tags nodes with `type`, so ESLint's own selector engine walks the
-  // template AST — that is the whole mechanism the pipe ban rests on, and it
-  // is worth proving rather than assuming.
   const templatePath = 'src/app/features/about/pipe-fixture.component.html';
   const dateInTemplate = await fixtureEslint.lintText('<p>{{ at | date }}</p>\n', {
     filePath: templatePath,
@@ -882,8 +978,6 @@ async function selfTest() {
   });
   check('a chained built-in pipe still fails the rule once', countSyntaxMessages(chainedInTemplate), 1);
 
-  // The third built-in formatting pipe: its replacement is LocaleCurrencyPipe,
-  // which asks CurrencyService for the amount in the account's language.
   const currencyInTemplate = await fixtureEslint.lintText('<p>{{ amount | currency }}</p>\n', {
     filePath: templatePath,
   });
@@ -895,11 +989,6 @@ async function selfTest() {
   );
   check('the replacement pipes pass the rule', countSyntaxMessages(localeInTemplate), 0);
 
-  // The sort-header half. A header's own description is the English "Sort"
-  // unless the template binds one, so every shape of a sortable header must
-  // fail without the binding and pass with it. `*matHeaderCellDef` hoists a
-  // header's inputs onto the Template node the Element sits inside, which the
-  // selector does not match, so a bound `[mat-sort-header]` fails once.
   const sortHeader = attributes =>
     '<table mat-table matSort><ng-container matColumnDef="d">' +
     `<th mat-header-cell *matHeaderCellDef ${attributes}>x</th>` +
@@ -926,14 +1015,6 @@ async function selfTest() {
   );
   check('only the sort header that lacks a description fails the rule', countSyntaxMessages(twoSortHeaders), 1);
 
-  // The track-by-name half (ADR 0186, its preview arm ADR 0187). Two files can
-  // share a name, and two picks of one picture a preview, so a list tracked by
-  // either hands one row to the other. The template parser keeps the
-  // whitespace after the expression in its source, so a name followed by a
-  // space, or ending its own line, must fail as the plain one does; the item
-  // itself, an id, a longer member that merely starts with `name` or
-  // `preview`, a member of a preview (the wizard's `preview.url`, an object
-  // URL made once per file) and the index must not.
   const trackCases = [
     ['a list tracked by name', '@for (f of files; track f.name) {<p>{{ f.name }}</p>}', 1],
     ['a list tracked by name before a trailing space', '@for (f of files; track f.name ) {<p>{{ f.name }}</p>}', 1],
@@ -954,9 +1035,6 @@ async function selfTest() {
     check(`${shape} ${expected === 0 ? 'passes' : 'fails'} the rule${expected === 0 ? '' : ' once'}`, countSyntaxMessages(linted), expected);
   }
 
-  // The spec-only half: a listener for a rejection nobody caught. Each shape a
-  // spec could use to hear one on window must fail the rule once, and the
-  // shapes that only resemble one must not.
   const rejectionSpecPath = 'src/app/core/services/rejection-fixture.service.spec.ts';
   const listenerShapes = [
     ["window.addEventListener('unhandledrejection', () => {});", 'window.addEventListener'],
@@ -985,18 +1063,12 @@ async function selfTest() {
     check(`${shape} passes the rule`, countSyntaxMessages(rejectionOk), 0);
   }
 
-  // The ban is for specs. App code is under the other bans and has no
-  // business listening either, but that is not this rule's to say.
   const rejectionInApp = await fixtureEslint.lintText(
     "window.addEventListener('unhandledrejection', () => {});\n",
     { filePath: 'src/app/core/services/rejection-fixture.service.ts' }
   );
   check('the same listener in app code is not this rule’s business', countSyntaxMessages(rejectionInApp), 0);
 
-  // The loose type default. The five sites it replaced read a type off a model
-  // or a file as `x.type || 'expense'`, plain or behind a cast; each shape of
-  // that must fail once in app code, in the analytics transport's restated
-  // block too, and the shapes that only resemble it must not.
   const typeDefaultAppPath = 'src/app/core/services/type-fixture.service.ts';
   const typeDefaultCases = [
     ['a member type read with an expense default in app code', typeDefaultAppPath,
@@ -1029,12 +1101,68 @@ async function selfTest() {
     );
   }
 
-  // The static import bans. The population probe above proves each ban
-  // resolves for a file; these prove it fires, on a real import declaration,
-  // in a feature file, in a spec, at app.config.ts and in each owner's own
-  // files, where a block that restated a ban short would let one through. A
-  // namespace import must fail too, and the standalone pieces and the
-  // adapter provider that the date-module message points to must pass.
+  const syntaxLines = lintResults =>
+    lintResults.flatMap(result => result.messages).filter(m => m.ruleId === SYNTAX_RULE_KEY).map(m => m.line);
+  const focusAppPath = 'src/app/features/about/focus-fixture.component.ts';
+  const focusImport = "import { Injector, afterNextRender } from '@angular/core';";
+  const rawLanding = [
+    'export function landRaw(el: HTMLElement, injector: Injector): void {',
+    '  afterNextRender(() => el.focus(), { injector });',
+    '}',
+  ];
+  const focusCases = [
+    ['a .focus() inside afterNextRender in app code is refused once', focusAppPath,
+      [focusImport, ...rawLanding], [3]],
+    ['a .focus() through an optional chain in a block-bodied afterNextRender is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function landChained(host: HTMLElement, injector: Injector): void {',
+        '  afterNextRender(() => {',
+        "    host.querySelector<HTMLElement>('.select-toggle')?.focus();",
+        '  }, { injector });',
+        '}',
+      ], [4]],
+    ['a .focus() in a phase of afterNextRender is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function landEarly(el: HTMLElement, injector: Injector): void {',
+        '  afterNextRender({ earlyRead: () => el.focus() }, { injector });',
+        '}',
+      ], [3]],
+    ['a .focus() inside afterNextRender in the analytics transport is refused once',
+      'src/app/core/services/analytics-transport.ts', [focusImport, ...rawLanding], [3]],
+    ['focusWhenRendered’s own .focus() passes, and a raw one beside it is refused once', focusAppPath,
+      [
+        focusImport,
+        'export function focusWhenRendered(host: HTMLElement, injector: Injector): void {',
+        '  afterNextRender(() => {',
+        "    const target = host.querySelector<HTMLElement>('button');",
+        '    if (target) target.focus();',
+        '  }, { injector });',
+        '}',
+        ...rawLanding,
+      ], [9]],
+    ['an indirect focus through a method, as Upcoming Bills makes, passes, and a raw one beside it is refused once',
+      focusAppPath,
+      [
+        focusImport,
+        'export class BillsFixture {',
+        '  constructor(private readonly injector: Injector) {}',
+        '  focusLater(row: HTMLElement): void {',
+        '    afterNextRender(() => this.focusRule(row), { injector: this.injector });',
+        '  }',
+        '  private focusRule(row: HTMLElement): void {',
+        '    row.focus({ preventScroll: true });',
+        '  }',
+        '}',
+        ...rawLanding,
+      ], [12]],
+  ];
+  for (const [shape, filePath, lines, expected] of focusCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, syntaxLines(linted), expected);
+  }
+
   const importCases = [
     ['a feature component importing MatDatepickerModule', 'src/app/features/about/date-fixture.component.ts',
       "import { MatDatepickerModule } from '@angular/material/datepicker';", 1],
@@ -1072,6 +1200,35 @@ async function selfTest() {
     check(
       `${shape} ${expected === 0 ? 'passes' : 'fails'} the rule${expected === 0 ? '' : ' once'}`,
       countImportMessages(linted),
+      expected
+    );
+  }
+
+  check('a severity string resolves to its number', ruleSeverity('error'), 2);
+  check('a severity in an entry with options resolves to its number', ruleSeverity(['warn', {}]), 1);
+  check('a rule switched off resolves to 0', ruleSeverity(['off']), 0);
+  check('a rule the config does not set resolves to no severity', ruleSeverity(undefined), null);
+
+  const countControlFlowMessages = lintResults =>
+    lintResults.flatMap(result => result.messages).filter(m => m.ruleId === CONTROL_FLOW_RULE_KEY).length;
+  const controlFlowCases = [
+    ['a structural *ngIf in a template', templatePath, '<span *ngIf="shown">a</span>', 1],
+    ['an *ngIf on an ng-template', templatePath, '<ng-template [ngIf]="shown"><span>a</span></ng-template>', 1],
+    [
+      'a structural *ngIf in an inline template',
+      'src/app/features/about/flow-fixture.component.ts',
+      "import { Component } from '@angular/core';\n" +
+        "@Component({ selector: 'app-flow-fixture', template: '<span *ngIf=\"shown\">a</span>' })\n" +
+        'export class FlowFixtureComponent {\n  shown = true;\n}',
+      1,
+    ],
+    ['an @if block in a template', templatePath, '@if (shown) {\n  <span>a</span>\n}', 0],
+  ];
+  for (const [shape, filePath, source, expected] of controlFlowCases) {
+    const linted = await fixtureEslint.lintText(`${source}\n`, { filePath });
+    check(
+      `${shape} ${expected === 0 ? 'passes' : 'fails'} the control-flow ban${expected === 0 ? '' : ' once'}`,
+      countControlFlowMessages(linted),
       expected
     );
   }

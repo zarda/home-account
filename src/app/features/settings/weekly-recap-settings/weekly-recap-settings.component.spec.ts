@@ -15,10 +15,12 @@ import {
   Translator,
   accessibleName,
   catalogTranslator,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
   runAxe,
   summarizeViolations,
+  tokenValue,
 } from '../../../core/services/testing';
 
 describe('WeeklyRecapSettingsComponent', () => {
@@ -77,8 +79,6 @@ describe('WeeklyRecapSettingsComponent', () => {
 
     notifications = jasmine.createSpyObj('NotificationService', ['error', 'info']);
 
-    // The web is the default the other tests read against: nothing is ever
-    // delivered ahead of time there, so nothing is ever asked for either.
     isNative = spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
 
     await TestBed.configureTestingModule({
@@ -91,8 +91,6 @@ describe('WeeklyRecapSettingsComponent', () => {
         {
           provide: WeeklyRecapService,
           useValue: {
-            // Derived through the real resolver, so the stub cannot drift
-            // from what the service would report for the same account.
             enabled: computed(() => weeklyRecapEnabled(currentUser()?.preferences)),
           },
         },
@@ -104,6 +102,23 @@ describe('WeeklyRecapSettingsComponent', () => {
     fixture = TestBed.createComponent(WeeklyRecapSettingsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#weekly-recap-label') as HTMLElement;
+
+    expect(headingOutline(root)).toEqual(['h2 settings.weeklyRecap']);
+    expect(label.tagName).withContext('the label the group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('[role="group"]')!)).withContext("the group's name").toBe('settings.weeklyRecap');
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
   });
 
   it('should default to off when the preference is absent', () => {
@@ -133,8 +148,6 @@ describe('WeeklyRecapSettingsComponent', () => {
 
       await flip(true);
 
-      // The prompt only appears inside a user gesture, and sweeps never ask,
-      // so a permission request that does not happen here never happens.
       expect(reminders.requestPermission).toHaveBeenCalledTimes(1);
       expect(reminders.requestPermission).toHaveBeenCalledBefore(
         mockAuthService.updateUserPreferences
@@ -162,8 +175,6 @@ describe('WeeklyRecapSettingsComponent', () => {
 
       await flip(true);
 
-      // The card is the recap; the nudge only points at it, so a refusal
-      // costs the Monday notification and nothing else.
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledWith({
         enableWeeklyRecap: true,
       });
@@ -200,11 +211,10 @@ describe('WeeklyRecapSettingsComponent', () => {
     it('should sweep so the nudge is retired with the click', async () => {
       await flip(false);
 
-      // The sweep is the only thing here that touches what the operating
-      // system holds: an outright cancel would also retire the bill
-      // reminders of an account that never switched those off.
       expect(reminders.sweep).toHaveBeenCalledTimes(1);
-      expect(reminders.cancelScheduled).not.toHaveBeenCalled();
+      expect(reminders.cancelScheduled)
+        .withContext('no outright cancel: it would also retire the bill reminders of an account that keeps them')
+        .not.toHaveBeenCalled();
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledBefore(reminders.sweep);
     });
   });
@@ -217,9 +227,6 @@ describe('WeeklyRecapSettingsComponent', () => {
     it('should report the failure and leave the stored value showing', async () => {
       await flip(true);
 
-      // The bound expression never changed value, so change detection has no
-      // reason to rewrite the DOM — leaving a switch that reads as on for a
-      // setting that was never stored unless the component turns it back.
       expect(notifications.error).toHaveBeenCalledWith('common.error');
       expect(toggle().checked).toBeFalse();
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
@@ -251,15 +258,6 @@ describe('WeeklyRecapSettingsComponent', () => {
     });
   });
 
-  /**
-   * Material hands a toggle's aria-labelledby to its role="switch" button in
-   * place of its own label, which holds the words shown beside the switch.
-   * Pointed at the section's label, the switch was named by the section and
-   * not by what it shows, so a voice user saying those words reached nothing
-   * (WCAG 2.5.3). The section names the group the switch stands in instead.
-   * Read with the real words, in a component of its own: the ids are the
-   * template's own, so the echo-worded one goes first.
-   */
   describe("the switch's name (real template)", () => {
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the switch by the words it shows, in a group named by the section, in ${l}`, async () => {

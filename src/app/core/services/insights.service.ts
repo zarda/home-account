@@ -41,19 +41,7 @@ import {
 } from '../utils/transaction-date.utils';
 import { recurringCoverageFingerprint } from '../utils/recurring-conversion.utils';
 import { fnv1a32 } from '../utils/transaction-aggregation.utils';
-
-/**
- * Drives the spending-pattern Insights tab.
- *
- * Page-scoped rather than root-provided, following InsightChipsService: it holds
- * a live Firestore listener over six months of transactions, and root scope would
- * keep that open for the whole session. The computation cache lives in
- * sessionStorage, so nothing worth keeping is lost when the tab tears down.
- *
- * The detectors themselves are pure functions in core/utils; this service only
- * decides the window, fetches once, and caches. That split is what lets the
- * snapshot generator produce byte-identical output from the same inputs.
- */
+import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 /** Trailing months the detectors look back over. */
 export const INSIGHT_WINDOW_MONTHS = RAG_TIER_CONFIGS.standard.baselineWindowMonths;
@@ -87,9 +75,6 @@ export function insightWindow(selection: PeriodSelection, now: Date): InsightWin
   const trailingStart = startOfMonth(addMonths(end, -INSIGHT_WINDOW_MONTHS));
   const start = trailingStart < selection.start ? trailingStart : startOfMonth(selection.start);
 
-  // A month still in progress drags every trend downward, which would produce
-  // "your groceries are falling 40%" on the third of the month. The trend series
-  // therefore stops at the last complete month.
   const endsMidMonth = monthKey(end) === monthKey(now) && end.getDate() < daysInMonth(end);
   const allMonths = monthKeysBetween(start, end);
   const months = endsMidMonth ? allMonths.slice(0, -1) : allMonths;
@@ -97,6 +82,15 @@ export function insightWindow(selection: PeriodSelection, now: Date): InsightWin
   return { start, end, months, endsMidMonth };
 }
 
+/**
+ * Drives the spending-pattern Insights tab, provided by the tab rather than at
+ * the root because it holds a live listener over six months of transactions
+ * that root scope would keep open all session; its cache lives in
+ * sessionStorage, so the tab tearing down loses nothing worth keeping. The
+ * detectors are pure functions in core/utils and this service only picks the
+ * window, fetches once and caches, which is what lets the snapshot generator
+ * produce the same output from the same inputs.
+ */
 @Injectable()
 export class InsightsService {
   private transactionService = inject(TransactionService);
@@ -107,11 +101,6 @@ export class InsightsService {
   private destroyRef = inject(DestroyRef);
 
   constructor() {
-    // Saving, pausing or renaming a rule changes which detected groups it
-    // covers, and therefore every recurring figure the tab shows. Recompute from
-    // the rows already in memory rather than re-opening the six-month listener;
-    // the cache is content-keyed, so an edit that cannot move coverage is a
-    // no-op read rather than a recomputation.
     effect(() => {
       this.recurringService.recurringTransactions();
       untracked(() => {
@@ -129,8 +118,10 @@ export class InsightsService {
   private failed = signal<boolean>(false);
   private windowState = signal<InsightWindow | null>(null);
   private windowTransactions = signal<Transaction[]>([]);
-  // The window stream never completes, so each load() must supersede the
-  // previous listener; takeUntilDestroyed alone only covers leaving the tab.
+  /**
+   * The window stream never completes, so each load() must supersede the
+   * previous listener; takeUntilDestroyed alone only covers leaving the tab.
+   */
   private loadSub?: Subscription;
 
   readonly isLoading = this.loading.asReadonly();
@@ -191,6 +182,12 @@ export class InsightsService {
    * touch the shared `transactions` signal that the other three report tabs
    * render from, unlike getByDateRange.
    * Both transaction types are needed, because the payday detector reads income.
+   *
+   * A read that answered and then stops on a shutdown (`aborted`, as when the
+   * site's storage is cleared under the open page) or a refusal (the sign-in
+   * it was opened under has ended) keeps the patterns it showed and says
+   * nothing, as the dashboard's period reads do. Only a read that never
+   * answered, or one that fails another way, fails the tab.
    */
   load(selection: PeriodSelection, now: Date = new Date()): void {
     const window = insightWindow(selection, now);
@@ -199,18 +196,18 @@ export class InsightsService {
     this.failed.set(false);
 
     this.loadSub?.unsubscribe();
+    let answered = false;
     this.loadSub = this.transactionService.getTransactionsInRange(window.start, window.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: transactions => {
+          answered = true;
           this.windowTransactions.set(transactions);
           this.state.set(this.computeOrRestore(transactions, window));
           this.loading.set(false);
         },
-        error: () => {
-          // An onSnapshot listener serves the local cache while offline and
-          // emits empty on a cold cache rather than rejecting, so reaching here
-          // means a genuine failure, not merely being offline.
+        error: error => {
+          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
           this.windowTransactions.set([]);
           this.state.set(null);
           this.failed.set(true);
@@ -285,14 +282,21 @@ export class InsightsService {
     }
   }
 
+  /**
+   * Keeps a computation for this session. A full quota or a disabled store is let go: recomputing is
+   * cheap, so it is not fatal.
+   */
   private writeCache(key: string, entry: CachedComputation): void {
     try {
       sessionStorage.setItem(key, JSON.stringify(entry));
     } catch {
-      // Quota or a disabled store: recomputing is cheap, so this is not fatal.
     }
   }
 
+  /**
+   * Drops this session's cached computations for a window. With the store unavailable there is
+   * nothing to clear.
+   */
   private forget(window: InsightWindow): void {
     try {
       const windowKey = `${dayKey(window.start)}_${dayKey(window.end)}`;
@@ -303,7 +307,6 @@ export class InsightsService {
         }
       }
     } catch {
-      // Nothing to clear if the store is unavailable.
     }
   }
 }

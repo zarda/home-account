@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { MatButtonToggle } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import {
@@ -8,7 +10,16 @@ import {
   defaultPeriodSelection,
 } from './period-selector.component';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
-import { accessibleName, catalogTranslator, holdsShownWords, provideNoMotion } from '../../../core/services/testing';
+import {
+  accessibleName,
+  catalogTranslator,
+  expectIndicatorInEveryPalette,
+  expectTapsWithin,
+  holdsShownWords,
+  keepThePageWhereFound,
+  pressKey,
+  provideNoMotion,
+} from '../../../core/services/testing';
 
 describe('PeriodSelectorComponent', () => {
   let fixture: ComponentFixture<PeriodSelectorComponent>;
@@ -45,8 +56,6 @@ describe('PeriodSelectorComponent', () => {
     expect(sel.start.getDate()).toBe(1);
     expect(sel.start.getMonth()).toBe(now.getMonth());
     expect(sel.end.getMonth()).toBe(now.getMonth());
-    // The last millisecond, not 23:59:59 — the bound has to be inclusive of a
-    // transaction posted in the final second of the month.
     expect(sel.end.getTime()).toBe(
       new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999).getTime());
   });
@@ -55,8 +64,6 @@ describe('PeriodSelectorComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  // A radio group is entered by its name, so a reader hears that the quick
-  // ranges choose a period before the first of them.
   it('names its quick-range group (real template)', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector('.period-toggle') as HTMLElement;
 
@@ -111,11 +118,6 @@ describe('PeriodSelectorComponent', () => {
     expect(component.customPeriodLabel()).toBe('');
   });
 
-  /**
-   * A chosen month or year shows as a chip whose button clears it and returns
-   * to the toggle. It closes nothing, so it is named for what it clears: the
-   * chip's own words, whole, inside a name that says it clears them.
-   */
   describe("the chip's clear button (real template)", () => {
     const pinned = {
       en: { month: 'Clear Oct 2026', year: 'Clear 2025' },
@@ -153,12 +155,6 @@ describe('PeriodSelectorComponent', () => {
       });
     }
 
-    /**
-     * The chip leaves with the period it shows, and the clear with it, so
-     * focus on the clear would fall to the page and a keyboard or screen
-     * reader user would start again from the top. It goes to the quick range
-     * the period returns to, This Month, checked.
-     */
     describe('where focus goes once the chip has gone', () => {
       const host = () => fixture.nativeElement as HTMLElement;
       const thisMonth = () => host().querySelector<HTMLButtonElement>('mat-button-toggle[value="thisMonth"] button');
@@ -176,12 +172,36 @@ describe('PeriodSelectorComponent', () => {
 
         clear.click();
         fixture.detectChanges();
-        // The hand-off waits for the render that removes the chip.
         TestBed.tick();
 
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
         expect(thisMonth()?.getAttribute('aria-checked')).withContext('This Month, checked').toBe('true');
         expect(document.activeElement).withContext('focus, on This Month').toBe(thisMonth());
+      });
+
+      it("keeps a held Enter's repeats, as Chrome sends them, from This Month's toggle once the clear has handed it focus", () => {
+        const clear = host().querySelector<HTMLButtonElement>('.period-chip .clear-btn')!;
+        clear.focus();
+
+        clear.click();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(document.activeElement).withContext('focus, on This Month').toBe(thisMonth());
+        const toggle = fixture.debugElement
+          .query(By.css('mat-button-toggle[value="thisMonth"]'))
+          .componentInstance as MatButtonToggle;
+        const heard = jasmine.createSpy('This Month pressed');
+        const listening = toggle.change.subscribe(heard);
+        try {
+          const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true, legacyKeyCode: true });
+          expect(repeat.defaultPrevented).withContext("a held Enter's repeat, cancelled").toBeTrue();
+          expect(heard)
+            .withContext("the toggle group's own Enter handling, never reached by that repeat")
+            .not.toHaveBeenCalled();
+        } finally {
+          listening.unsubscribe();
+        }
       });
 
       it('stays where it is when the clear did not hold it (pin)', () => {
@@ -196,6 +216,231 @@ describe('PeriodSelectorComponent', () => {
         expect(document.activeElement).withContext('focus, on the calendar button still').toBe(calendar);
       });
     });
+
+    describe('where a tap on it lands', () => {
+      keepThePageWhereFound();
+
+      it("the chip's clear, a 24px box, takes a tap 20px from its centre each way, in a phone page's 16px gutter", () => {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.padding = '16px';
+        component.onMonthSelected(new Date(2026, 9, 15), fakePicker);
+        fixture.detectChanges();
+
+        const clear = host.querySelector<HTMLElement>('.period-chip .clear-btn');
+        expect(clear).withContext("the chip's clear").not.toBeNull();
+        if (!clear) return;
+        const box = clear.getBoundingClientRect();
+        expect(box.width).withContext("the clear's box's width").toBeCloseTo(24, 0);
+        expect(box.height).withContext("the clear's box's height").toBeCloseTo(24, 0);
+        expectTapsWithin(clear, 40);
+      });
+    });
+  });
+
+  describe('the focus indicator of the quick ranges (real template)', () => {
+    it('This Month, checked, and Last Month, not: shown, in its own text colour, 3:1 on the pill and cut off by nothing, in every palette', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      try {
+        for (const [value, state] of [['thisMonth', 'checked'], ['lastMonth', 'not checked']] as const) {
+          const toggle = host.querySelector<HTMLElement>(`mat-button-toggle[value="${value}"]`);
+          const button = toggle?.querySelector<HTMLElement>('button.mat-button-toggle-button') ?? null;
+          const layer = toggle?.querySelector('.mat-button-toggle-focus-overlay') ?? null;
+          expect(button).withContext(`${value}: its button`).not.toBeNull();
+          expect(layer).withContext(`${value}: its focus state layer`).not.toBeNull();
+          if (!toggle || !button || !layer) continue;
+          expect(button.getAttribute('aria-checked')).withContext(`${value}: ${state}`).toBe(String(state === 'checked'));
+          TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+          fixture.detectChanges();
+          expect(toggle.classList).withContext(`${value}: focused by the keyboard`).toContain('cdk-keyboard-focused');
+          expectIndicatorInEveryPalette(toggle, `${value}, ${state}`, {
+            parts: { indicator: button, layer, layerPart: '' },
+          });
+        }
+      } finally {
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+    });
+  });
+
+  describe('hands focus back to the calendar button once a picker its menu opened closes (real template)', () => {
+    /** The window from the start of `from`'s day to the last millisecond of `last`'s, as times. */
+    const through = (from: Date, last: Date) => [
+      new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime(),
+      new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59, 999).getTime(),
+    ];
+
+    const pickers = [
+      {
+        picker: 'month',
+        entry: 'dashboard.selectMonth',
+        held: (now: Date) =>
+          through(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+      },
+      {
+        picker: 'year',
+        entry: 'dashboard.selectYear',
+        held: (now: Date) => through(new Date(now.getFullYear(), 0, 1), new Date(now.getFullYear(), 11, 31)),
+      },
+    ] as const;
+
+    /** A key on the calendar's focused cell, with the legacy keyCode Material's calendar and its overlay read. */
+    const keyOnCell = (cell: Element, type: 'keydown' | 'keyup', key: 'Escape' | 'Enter') =>
+      cell.dispatchEvent(
+        new KeyboardEvent(type, { key, keyCode: key === 'Escape' ? 27 : 13, bubbles: true, cancelable: true })
+      );
+
+    /** An element as a failure names it: its tag and its classes. */
+    const nameOf = (el: Element | null) =>
+      el ? `${el.tagName.toLowerCase()}${[...el.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+    /** Lets the menu leave the page and the calendar focus its active cell, each a task after a render. */
+    const settle = async () => {
+      fixture.detectChanges();
+      TestBed.tick();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    /**
+     * Opens the calendar button's menu by the keyboard and chooses `entry` by
+     * Enter, as a keyboard user does, and gives back the button and the
+     * calendar cell holding focus once the menu, the entry with it, has left
+     * the page.
+     */
+    const openFromTheMenu = async (entry: string) => {
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.picker-btn');
+      expect(button).withContext('the calendar button').not.toBeNull();
+      button!.focus();
+      pressKey(button!, 'Enter', { legacyKeyCode: true });
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(button!.getAttribute('aria-expanded')).withContext("the calendar button's menu, open").toBe('true');
+      const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
+        .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
+      expect(item).withContext(`the menu's ${entry}`).toBeDefined();
+      item!.focus();
+      pressKey(item!, 'Enter', { legacyKeyCode: true });
+      await settle();
+      expect(item!.isConnected).withContext('the entry, gone with its menu').toBeFalse();
+      const cell = document.activeElement as HTMLElement;
+      expect(cell.matches('.mat-datepicker-content .mat-calendar-body-active'))
+        .withContext(`focus, on the calendar's active cell, found on ${nameOf(cell)}`)
+        .toBeTrue();
+      return { button: button!, cell };
+    };
+
+    afterEach(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+
+    for (const { picker, entry, held } of pickers) {
+      it(`the ${picker} picker, closed by Escape`, async () => {
+        const { button, cell } = await openFromTheMenu(entry);
+
+        keyOnCell(cell, 'keydown', 'Escape');
+        await settle();
+
+        expect(document.querySelector('.mat-datepicker-content')).withContext('the picker, closed').toBeNull();
+        expect(emitted).withContext('no period chosen').toEqual([]);
+        expect(document.activeElement)
+          .withContext(`focus, on the calendar button, found on ${nameOf(document.activeElement)}`)
+          .toBe(button);
+      });
+
+      it(`the ${picker} picker, closed by a pick`, async () => {
+        const { button, cell } = await openFromTheMenu(entry);
+
+        pressKey(cell, 'Enter', { legacyKeyCode: true });
+        keyOnCell(cell, 'keyup', 'Enter');
+        await settle();
+
+        expect(document.querySelector('.mat-datepicker-content')).withContext('the picker, closed').toBeNull();
+        expect(emitted.length).withContext(`the ${picker} picked, emitted once`).toBe(1);
+        expect(emitted[0]?.option).withContext(`the ${picker} picked, a custom period`).toBe('custom');
+        expect([emitted[0]?.start.getTime(), emitted[0]?.end.getTime()])
+          .withContext(`the ${picker} the calendar held active, chosen`)
+          .toEqual(held(new Date()));
+        expect(document.activeElement)
+          .withContext(`focus, on the calendar button, found on ${nameOf(document.activeElement)}`)
+          .toBe(button);
+      });
+    }
+  });
+
+  describe("the quick ranges' phone labels, which name ranges and no month (real template)", () => {
+    const pinned = {
+      en: ['Month', 'Last', '3M', 'Year'],
+      ja: ['今月', '先月', '3ヶ月', '年'],
+      tc: ['本月', '上月', '3個月', '年'],
+    } as const;
+
+    /** Every month's name in `locale`, as Intl writes it short and long. */
+    const monthNames = (locale: (typeof INTL_LOCALES)[keyof typeof INTL_LOCALES]) =>
+      Array.from({ length: 12 }, (_, month) =>
+        (['short', 'long'] as const).map(width =>
+          new Intl.DateTimeFormat(locale, { month: width }).format(new Date(2026, month, 1))
+        )
+      ).flat();
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads each range's phone label as the range, none of them a month's name, in ${locale}`, () => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        translation.getIntlLocale.and.returnValue(INTL_LOCALES[locale]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(PeriodSelectorComponent);
+        fixture.detectChanges();
+
+        const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.period-toggle .mobile-label'), label =>
+          label.textContent?.trim() ?? ''
+        );
+        const months = monthNames(INTL_LOCALES[locale]);
+        expect(labels.filter(label => months.includes(label)))
+          .withContext(`the phone labels that read as a month's name in ${locale}, beside ${months.slice(0, 4).join(', ')}…`)
+          .toEqual([]);
+        expect(labels).withContext(`the phone labels in ${locale}, pinned`).toEqual([...pinned[locale]]);
+      });
+    }
+  });
+
+  describe('where each picker opens, against the calendar button its menu hangs from (real template)', () => {
+    afterEach(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+    });
+
+    for (const [picker, entry] of [['month', 'dashboard.selectMonth'], ['year', 'dashboard.selectYear']] as const) {
+      it(`opens the ${picker} picker under the button, from its left edge, not over the window's top corner`, async () => {
+        const host = fixture.nativeElement as HTMLElement;
+        Object.assign(host.style, { position: 'fixed', top: '0px', left: '16px', width: '320px' });
+        const button = host.querySelector<HTMLButtonElement>('.picker-btn');
+        expect(button).withContext('the calendar button').not.toBeNull();
+        if (!button) return;
+
+        button.click();
+        fixture.detectChanges();
+        TestBed.tick();
+        const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
+          .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
+        expect(item).withContext(`the menu's ${entry}`).toBeDefined();
+        item?.click();
+        fixture.detectChanges();
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve));
+
+        const pane = document.querySelector('.mat-datepicker-content')?.closest('.cdk-overlay-pane');
+        expect(pane).withContext(`the ${picker} picker's pane`).not.toBeNull();
+        if (!pane) return;
+        const at = pane.getBoundingClientRect();
+        const by = button.getBoundingClientRect();
+        const reading = `pane ${at.left},${at.top} ${at.width}x${at.height}; button ${by.left},${by.top} ${by.width}x${by.height}; window ${innerWidth}x${innerHeight}`;
+        expect(innerHeight - 8 - by.bottom)
+          .withContext(`the room under the button inside the overlay's 8px margin, which this case needs for the pane (${reading})`)
+          .toBeGreaterThanOrEqual(at.height);
+        expect(at.top).withContext(`the pane's top, on the button's foot (${reading})`).toBeCloseTo(by.bottom, 0);
+        expect(at.left).withContext(`the pane's left edge, on the button's (${reading})`).toBeCloseTo(by.left, 0);
+      });
+    }
   });
 
   describe('picker bounds', () => {
@@ -207,7 +452,6 @@ describe('PeriodSelectorComponent', () => {
         .queryAll(By.directive(MatDatepickerInput))
         .map(node => node.injector.get(MatDatepickerInput) as MatDatepickerInput<Date>);
 
-    // The year view is a CDK overlay, outside the fixture.
     const yearCell = (value: number) =>
       Array.from(document.querySelectorAll<HTMLElement>('.mat-calendar-body-cell'))
         .find(cell => cell.textContent?.trim() === String(value));
@@ -248,7 +492,6 @@ describe('PeriodSelectorComponent', () => {
       expect(yearCell(year - 2)?.getAttribute('aria-disabled')).toBeNull();
       expect(yearCell(year)?.getAttribute('aria-disabled')).toBeNull();
       expect(yearCell(year + 1)?.getAttribute('aria-disabled')).toBeNull();
-      // The page ends on the cap, and there is no page after it.
       expect(yearCell(year + 2)).toBeUndefined();
       expect(document.querySelector('.mat-calendar-next-button')?.getAttribute('aria-disabled'))
         .toBe('true');

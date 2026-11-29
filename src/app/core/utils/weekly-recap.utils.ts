@@ -13,33 +13,6 @@ import {
   weekWindow,
 } from './transaction-date.utils';
 
-/**
- * The weekly recap's arithmetic: which week is being recapped, when the nudge
- * announcing it is due, the fold from two weeks of transactions to the figures
- * every recap surface reads, and the device-local state remembering a
- * dismissal.
- *
- * Pure by design — the service, the reminder sweep and the dashboard card all
- * agree on the week boundary by construction rather than through three private
- * copies of the same arithmetic, which is the standing rule in ADR 0026 and
- * the reason weekWindow is reused here rather than reimplemented.
- *
- * Two things are load-bearing:
- *
- * 1. A week is identified by `dayKey` of its Monday, not by
- *    `budgetPeriodKey(…, 'weekly')`. That label is an unpadded ISO week number
- *    (`2026-W5`), so a set of them does not sort — and this key is compared
- *    against a stored one to decide whether the card was already dismissed.
- *
- * 2. The nudge moment is built from its Monday's own local parts, the
- *    `reminderMoment` idiom: shifting by hours or milliseconds across a DST
- *    transition schedules the notification an hour either side of nine.
- *
- * The fold inherits transaction-aggregation.utils' determinism contract —
- * every sort ends in an explicit tiebreaker, money rounds at the output
- * boundary — by delegating to it rather than re-summing anything.
- */
-
 /** 09:00 local, the hour the bill reminders already use. */
 export const RECAP_NUDGE_HOUR = 9;
 
@@ -87,7 +60,9 @@ export function weekBeforeWindow(now: Date): DateWindow {
 
 /**
  * A recapped week's identity: the day key of its Monday, zero-padded and
- * therefore sortable. See the note on `budgetPeriodKey` above.
+ * therefore sortable. Not `budgetPeriodKey(…, 'weekly')`, whose unpadded ISO
+ * week number (`2026-W5`) does not sort, while this key is compared with a
+ * stored one to tell whether the card was already dismissed.
  */
 export function recapKey(window: DateWindow): string {
   return dayKey(window.start);
@@ -131,16 +106,12 @@ export function composeRecapFigures(
   const previousSpend = sumByType(weekBefore, toBase).expense;
   const spend = totals.expense;
 
-  // Already largest-first with the id tiebreak; re-sorting here would be a
-  // second ordering to keep in step with that one.
   const topCategories = groupExpensesByCategoryWithCounts(lastWeek, toBase)
     .slice(0, TOP_CATEGORY_COUNT)
     .map(({ categoryId, total, count }) => ({
       categoryId,
       total,
       count,
-      // A week of zero-amount expenses ranks categories with nothing to divide
-      // by, and NaN would reach the card as its share.
       share: spend > 0 ? roundRatio(total / spend) : 0,
     }));
 
@@ -216,27 +187,30 @@ export function readDismissedRecapWeek(uid: string): string | null {
   try {
     return localStorage.getItem(weeklyRecapStorageKeys(uid).dismissed) || null;
   } catch {
-    // Private-mode Safari throws on the accessor itself. An unreadable store
-    // means the card shows again, which is the harmless way to be wrong.
     return null;
   }
 }
 
+/**
+ * Records the recap week dismissed on this device. A refused write is let go: it costs one repeat of
+ * the card, never a failed dismissal.
+ */
 export function writeDismissedRecapWeek(uid: string, key: string): void {
   try {
     localStorage.setItem(weeklyRecapStorageKeys(uid).dismissed, key);
   } catch {
-    // A refused write costs one repeat of the card, never a failed dismissal.
   }
 }
 
-/** Drop both keys — what sign-out and an account switch leave behind. */
+/**
+ * Drop both keys — what sign-out and an account switch leave behind. A store that refuses removal
+ * refuses reads too, so its refusal leaves nothing to do.
+ */
 export function clearWeeklyRecapDeviceState(uid: string): void {
   const keys = weeklyRecapStorageKeys(uid);
   try {
     localStorage.removeItem(keys.dismissed);
     localStorage.removeItem(keys.narrative);
   } catch {
-    // Nothing to do — a store that refuses removal refuses reads too.
   }
 }

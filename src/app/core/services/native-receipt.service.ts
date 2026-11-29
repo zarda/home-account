@@ -47,7 +47,11 @@ const CURRENCY_SIGN = /\p{Sc}/u;
  * look wherever it is reviewed, and so is an expense the receipt argued with.
  * A refund the print backs grades higher than one it is silent on, and a
  * purchase the model read stays an expense when its total prints as a
- * negative, flagged. A purchase nothing contradicts carries no grade at all.
+ * negative, flagged. A total the parser reads as a purchase it still doubts
+ * (printed both marked and unmarked, marked where a count might have been the
+ * total, or a labelled aside or read past one) stays an expense at the
+ * parser's own grade for it, `TWINNED_MARK_GRADE`. A purchase nothing
+ * contradicts carries no grade at all.
  *
  * `markedElsewhere` says the receipt prints a negative on some other total
  * than the one the model read. That backs no refund and files no income, but
@@ -72,14 +76,9 @@ function typeVerdict(
       ? { type: 'expense', grade: DISPUTED_TYPE_GRADE }
       : { type: 'income', grade: printed.directionConfidence };
   }
-  // The same figure printed both marked and unmarked: a purchase still, but
-  // one the print argued with, at the parser's own grade for it
-  // (`TWINNED_MARK_GRADE`, ADR 0162).
   if (printed && printed.directionConfidence > 0) {
     return { type: 'expense', grade: printed.directionConfidence };
   }
-  // A negative on a total the model did not read: an expense still, and one
-  // the print argued with.
   if (markedElsewhere) {
     return { type: 'expense', grade: DISPUTED_TYPE_GRADE };
   }
@@ -197,8 +196,6 @@ export class NativeReceiptService {
     for (let i = 0; i < imageFiles.length; i++) {
       const ocrResult = await this.recognize(imageFiles[i]);
       const transaction = await this.structureOcrResult(ocrResult);
-      // One receipt per photo, so the photo mapping is the loop index —
-      // it is what lets the confirm step attach the right photo later.
       transactions.push({ ...transaction, imageIndex: i });
       totalConfidence += transaction.confidence;
     }
@@ -220,8 +217,6 @@ export class NativeReceiptService {
 
   private async recognize(imageFile: File): Promise<VisionOCRResult> {
     const imageBase64 = await fileToBase64(imageFile);
-    // No languages: Vision detects the script itself, and naming any would only
-    // move the ones we did not name further down its list.
     return this.visionOcr.recognizeText({ image: imageBase64 });
   }
 
@@ -242,64 +237,34 @@ export class NativeReceiptService {
 
   /**
    * Structure OCR text with Apple's on-device foundation model.
+   *
+   * The model's total is taken as a magnitude: the schema bounds it at zero,
+   * but the Swift that declares the bound is compiled and never tested
+   * (ADR 0040), and a minus is no verdict on the type (ADR 0147), which the
+   * model's `kind` gives.
    */
   private async parseWithAppleIntelligence(ocrResult: VisionOCRResult): Promise<ProcessedTransaction> {
     const categories = this.categoryService.categories();
     const translate = (name: string) => this.translationService.t(name);
-    // The same two chokepoints as the cloud providers (ADR 0046): the stored
-    // name of every default category is an i18n key, so the model's vocabulary
-    // is the shared catalog rendering — active entries only, translated
-    // `id: Name` lines — and never the keys themselves. The catalog and the
-    // resolver both stay on the expense side even for a refund: its slip
-    // lists the goods going back, which only expense entries name. The row's
-    // type is decided below, and the import doors move an expense category
-    // off an income row onto the income side's catch-all.
     const catalog = buildCategoryPromptCatalog(categories, translate, 'expense');
     const expenseCategories = categories.filter(c => categoryFitsType(c, 'expense'));
     const extraction = await this.appleIntelligence.parseReceiptText({
       text: ocrResult.text,
-      // An empty catalog splits to [''], which the plugin would render as a
-      // one-empty-entry list instead of omitting the instruction.
       categories: catalog ? catalog.split('\n') : [],
     });
 
-    // Ids resolve first, then display names in every shipped locale, then
-    // keywords; `matched` keeps an answer we failed to understand
-    // distinguishable from a deliberate "Other". Resolving against the same
-    // expense-only list the model was offered keeps an income category it
-    // knows from elsewhere from resolving here at all.
     const match = extraction.category
       ? matchCategoryName(extraction.category, expenseCategories, translate)
       : undefined;
     const country = readCountryCode(extraction.country);
-    // The model answers `YYYY-MM-DD`, which the Date constructor reads as UTC
-    // midnight — the day before, west of UTC. parseDateInput anchors on the
-    // day-key shape and returns null rather than an Invalid Date, so the
-    // fallback covers an unreadable string too.
     const parsedDate = parseDateInput(extraction.date);
-    // A magnitude whichever way the money moved. The schema bounds the model's
-    // total at zero, so this should change nothing, but that bound is
-    // compile-checked only (ADR 0040), and a minus is not a verdict on the type
-    // (ADR 0147) — the model's `kind` is — so one is dropped here.
     const amount = Math.abs(extraction.amount) || 0;
-    // Report what was read, empty when nothing was. The consumer knows the
-    // account's base currency; this service does not.
     const currency = readCurrencyCode(extraction.currency);
 
-    // The plugin reports no confidence of its own, so the only corroboration
-    // for its total is running the same OCR text through the regex reader and
-    // comparing the two — in whichever currency either side actually read, or
-    // at two decimal places when neither did (roundToMinorUnit's own fallback
-    // for an unrecognized code).
     const text = parseReceiptOcrText(ocrResult.text);
     const amountCurrency = currency || text.currency;
     const sameTotal = amount > 0 &&
       roundToMinorUnit(amount, amountCurrency) === roundToMinorUnit(text.amount, amountCurrency);
-    // The model says which way the money moved, and the print is the second
-    // witness. Its marks speak for this row only when they are the marks on
-    // the total the model read. A negative on some other total backs no refund
-    // and files no income, but it flags a purchase, and only where the model
-    // read a total at all.
     const verdict = typeVerdict(
       extraction.kind,
       sameTotal ? text : undefined,
@@ -318,8 +283,6 @@ export class NativeReceiptService {
       suggestedCategoryId: match?.matched ? match.id : undefined,
       ...printedLocationSlot(readPrintedLocation(extraction.location, extraction.merchant), country),
       ...(country ? { receiptCountry: country } : {}),
-      // An unreadable field has to say so itself rather than silently landing
-      // on a fallback (today's date, a zero amount) with no mark at all.
       fieldConfidence: {
         amount: !(amount > 0)
           ? 0
@@ -334,37 +297,21 @@ export class NativeReceiptService {
 
   private parseWithRegex(ocrResult: VisionOCRResult): ProcessedTransaction {
     const parsed = parseReceiptOcrText(ocrResult.text);
-    // No model here, so the marks on the total are the only witness to which
-    // way the money moved.
     const verdict = typeVerdict(undefined, parsed);
     return {
       date: parsed.date,
       description: parsed.merchant,
       amount: parsed.amount,
       type: verdict.type,
-      // The parser reports no currency rather than inventing one, and neither
-      // does this service — AIStrategyService substitutes the account's base
-      // currency and flags the row for review.
       currency: readCurrencyCode(parsed.currency),
-      // Vision says how clearly it read the characters, the parser says how
-      // much of a transaction it found in them. Both have to count: a receipt
-      // in a script the parser has no hold on scans perfectly and parses to
-      // nothing, and a caller looking only at Vision's number would take that
-      // for a good result.
       confidence: ocrResult.confidence * parsed.confidence,
       source: 'native',
-      // The regex parser cannot itemize, but the recognized text IS the
-      // receipt's line-by-line content — record it so item details reach
-      // the transaction note
       notes: ocrResult.text?.trim() || undefined,
       fieldConfidence: {
         amount: parsed.amountConfidence,
         date: parsed.dateConfidence,
         ...(verdict.grade !== undefined ? { type: verdict.grade } : {}),
       },
-      // This parser reads figures and evidence tiers; it never looks at what
-      // was bought. Saying so keeps the import from grading a row nobody
-      // categorized as one whose category answer we failed to understand.
       categoryAttempted: false,
     };
   }

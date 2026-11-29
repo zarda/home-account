@@ -1,16 +1,16 @@
-<mat-card class="!rounded-xl">
-  <mat-card-header class="!px-4 !pt-3 !pb-0 flex justify-between items-center">
+<mat-card class="card">
+  <mat-card-header class="justify-between items-center">
     <h2 mat-card-title>{{ 'dashboard.budgetProgress' | translate }}</h2>
     <div class="header-actions">
-      <a mat-button color="primary" routerLink="/budgets" class="!text-sm">
+      <a routerLink="/budgets" class="view-all-link">
         {{ 'budget.manage' | translate }}
-        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        <mat-icon class="view-all-icon">chevron_right</mat-icon>
       </a>
       <ng-content select="[card-actions]" />
     </div>
   </mat-card-header>
 
-  <mat-card-content class="!p-3">
+  <mat-card-content>
     <div class="space-y-2">
       @for (budget of budgets(); track budget.id) {
         <div class="budget-item">

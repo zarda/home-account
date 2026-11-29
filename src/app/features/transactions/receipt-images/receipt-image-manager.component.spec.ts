@@ -20,9 +20,11 @@ import {
   catalogTranslationStub,
   catalogTranslator,
   channels,
+  createTimestamp,
   createTransaction,
   createTranslationStub,
   createLocaleFormatStub,
+  expectPainted,
   paintedBackground,
   paintedColor,
   ratio,
@@ -32,6 +34,7 @@ import {
   provideNoMotion,
 } from '../../../core/services/testing';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
+import { CurrencyService } from '../../../core/services/currency.service';
 
 const managedTransactions = [
   createTransaction({
@@ -41,7 +44,6 @@ const managedTransactions = [
     receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
     receiptCount: 2,
   }),
-  // A legacy row: single receiptUrl, no array.
   createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
 ];
 
@@ -60,7 +62,6 @@ describe('ReceiptImageManagerComponent', () => {
       receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
       receiptCount: 2,
     }),
-    // A legacy row: single receiptUrl, no array.
     createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
   ];
 
@@ -118,28 +119,24 @@ describe('ReceiptImageManagerComponent', () => {
     await component.ngOnInit();
 
     expect(component.groups().length).toBe(2);
-    // The multi-image transaction renders one tile per image, keyed by slot.
     expect(component.groups()[0].images).toEqual([
       { url: 'https://x/1a.jpg', slot: 0 },
       { url: 'https://x/1b.jpg', slot: 1 },
     ]);
-    // A legacy row renders exactly one tile at slot 0.
     expect(component.groups()[1].images).toEqual([{ url: 'https://x/2.jpg', slot: 0 }]);
     expect(component.isLoading()).toBeFalse();
     expect(quota.refreshCount).toHaveBeenCalled();
   });
 
   it('loads with no live listener to fall back to', async () => {
-    // The mock stubs only the one-shot method; a regression to the listener
-    // would call an undefined spy and throw before ngOnInit resolves.
     const component = build();
     await component.ngOnInit();
 
-    expect(component.groups().length).toBe(2);
+    expect(component.groups().length)
+      .withContext('the groups, read once: the mock stubs no listener, so a call to one would throw before ngOnInit resolved')
+      .toBe(2);
   });
 
-  // Template is blanked in this suite (no thumbnail to click), so the door
-  // is proved at method level — the DOM click is the list spec's job.
   it('opens the receipt viewer on the image the thumbnail belongs to', async () => {
     const component = build();
     await component.ngOnInit();
@@ -161,7 +158,6 @@ describe('ReceiptImageManagerComponent', () => {
     await component.removeImage(group, group.images[1]);
 
     expect(transactionService.removeReceiptAt).toHaveBeenCalledWith('t1', 1);
-    // The group stays, holding the surviving image.
     expect(component.groups()[0].images).toEqual([{ url: 'https://x/1a.jpg', slot: 0 }]);
     expect(component.groups().length).toBe(2);
     expect(notifications.success).toHaveBeenCalledWith('receiptImages.removed');
@@ -220,8 +216,6 @@ describe('ReceiptImageManagerComponent', () => {
 
     await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
 
-    // The second conversion must see the note the first one wrote — not the
-    // note the dialog loaded with — or its append would overwrite it.
     receiptToNote.convertReceiptToNote.calls.reset();
     receiptToNote.convertReceiptToNote.and.resolveTo('first details\n\nsecond details');
     await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
@@ -247,7 +241,6 @@ describe('ReceiptImageManagerComponent', () => {
     await component.ngOnInit();
 
     expect(component.isBusy('t1', 0)).toBeFalse();
-    // While slot 1 converts, slot 0 stays actionable.
     let release!: (value: string) => void;
     receiptToNote.convertReceiptToNote.and.returnValue(
       new Promise<string>(resolve => (release = resolve))
@@ -264,13 +257,6 @@ describe('ReceiptImageManagerComponent', () => {
   });
 });
 
-/**
- * Every case above compiles the dialog with `{ imports: [], template: '' }`
- * and drives it by calling methods, so the list a user actually sees has
- * never rendered: the loading/empty/list three-way gate, one tile per image,
- * the remove-all control that only exists on a multi-image row, and the
- * per-tile spinner that replaces both actions while that slot is busy.
- */
 describe('ReceiptImageManagerComponent, through its own template', () => {
   let fixture: ComponentFixture<ReceiptImageManagerComponent>;
   let component: ReceiptImageManagerComponent;
@@ -278,6 +264,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
   let quotaSpy: jasmine.SpyObj<ReceiptQuotaService>;
   let dialogRefSpy: jasmine.SpyObj<MatDialogRef<ReceiptImageManagerComponent>>;
   let atLimit: ReturnType<typeof signal<boolean>>;
+  let formatCurrency: jasmine.Spy<(amount: number, code: string) => string>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -302,9 +289,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     transactionsSpy.removeReceiptAt.and.resolveTo(undefined);
     transactionsSpy.removeAllReceipts.and.resolveTo(undefined);
 
-    // `isAtLimit` is a signal on the real service, and it has to stay one
-    // here: an undeclared change-detection strategy is OnPush, so only a
-    // signal read in the template re-renders the view when it flips.
     quotaSpy = jasmine.createSpyObj(
       'ReceiptQuotaService',
       ['refreshCount', 'hasUnlimitedImages', 'imageLimit'],
@@ -315,6 +299,8 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     quotaSpy.imageLimit.and.returnValue(200);
 
     dialogRefSpy = jasmine.createSpyObj('MatDialogRef', ['close']);
+    formatCurrency = jasmine.createSpy('formatCurrency').and.callFake((amount: number, code: string) =>
+      new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount));
     const toNote = jasmine.createSpyObj('ReceiptToNoteService', ['convertReceiptToNote']);
     toNote.convertReceiptToNote.and.resolveTo('details');
     const dialogSpy = jasmine.createSpyObj('MatDialog', ['open']);
@@ -330,6 +316,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         { provide: ReceiptQuotaService, useValue: quotaSpy },
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
+        { provide: CurrencyService, useValue: { formatCurrency } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
         provideNoMotion(),
       ],
@@ -363,16 +350,31 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     expect(groups()[1].querySelector('.item-description')?.textContent?.trim()).toBe('Market');
   });
 
-  it('numbers each thumbnail and names its transaction for a screen reader', async () => {
+  it("writes each row's amount in its currency through the app's formatter, as the other screens print it, not a code and a bare number", async () => {
+    transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+      createTransaction({ id: 't5', description: 'Ace Hardware', amount: 27.3, currency: 'USD', receiptUrl: 'https://x/5.jpg' }),
+      createTransaction({ id: 't6', description: 'Corner shop', amount: 42, currency: 'EUR', receiptUrl: 'https://x/6.jpg' }),
+    ]);
+    await render();
+
+    const meta = groups().map(group => (group.querySelector('.item-meta')?.textContent ?? '').replace(/\s+/g, ' ').trim());
+    const day = (row: number) => createLocaleFormatStub().formatDate(component.groups()[row].transaction.date);
+    expect(meta).toEqual([`${day(0)} · $27.30`, `${day(1)} · €42.00`]);
+    expect(formatCurrency).toHaveBeenCalledWith(27.3, 'USD');
+    expect(formatCurrency).toHaveBeenCalledWith(42, 'EUR');
+  });
+
+  it('numbers each thumbnail and names its transaction, day and amount for a screen reader', async () => {
     await render();
 
     const alts = (group: HTMLElement) => tiles(group).map(t => (t.querySelector('img') as HTMLImageElement).alt);
+    const [cafe, market] = managedTransactions.map(row => createLocaleFormatStub().formatDate(row.date));
     expect(alts(groups()[0])).toEqual([
-      'receiptImages.imageNumberOf:{"index":1,"total":2,"description":"Cafe"}',
-      'receiptImages.imageNumberOf:{"index":2,"total":2,"description":"Cafe"}',
+      `receiptImages.imageNumberOf:{"index":1,"total":2,"description":"Cafe","date":"${cafe}","amount":"$100.00"}`,
+      `receiptImages.imageNumberOf:{"index":2,"total":2,"description":"Cafe","date":"${cafe}","amount":"$100.00"}`,
     ]);
     expect(alts(groups()[1])).toEqual([
-      'receiptImages.imageNumberOf:{"index":1,"total":1,"description":"Market"}',
+      `receiptImages.imageNumberOf:{"index":1,"total":1,"description":"Market","date":"${market}","amount":"$100.00"}`,
     ]);
     expect(tiles(groups()[0])[0].querySelector('img')?.getAttribute('loading')).toBe('lazy');
   });
@@ -388,24 +390,13 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     await render();
 
     const actions = Array.from(tiles(groups()[0])[0].querySelectorAll('.tile-actions button')) as HTMLButtonElement[];
+    const cafe = createLocaleFormatStub().formatDate(managedTransactions[0].date);
     expect(actions.map(b => b.getAttribute('aria-label'))).toEqual([
-      'receiptImages.convertImageOf:{"index":1,"description":"Cafe"}',
-      'receiptImages.removeImageOf:{"index":1,"description":"Cafe"}',
+      `receiptImages.convertImageOf:{"index":1,"description":"Cafe","date":"${cafe}","amount":"$100.00"}`,
+      `receiptImages.removeImageOf:{"index":1,"description":"Cafe","date":"${cafe}","amount":"$100.00"}`,
     ]);
   });
 
-  /**
-   * Remove-all is stamped once per transaction, and the thumbnail, convert
-   * and remove once per image, so each names its transaction by the
-   * description its row shows, and its image by the number the thumbnail's
-   * alt reads. The thumbnail is named by its alt alone; its tooltip, View
-   * image, is read after the name as its description and does not say the
-   * transaction again. A transaction saved with no description is named by
-   * the catalog's words for an untitled one, so no name ends on "of". A
-   * transaction whose first images were removed keeps its survivors at their
-   * storage slots, so its images are numbered by their place in the row, as
-   * the alts are, never by their slots.
-   */
   describe('every image control names its image and its transaction', () => {
     const untitled = createTransaction({
       id: 't3',
@@ -429,7 +420,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([...managedTransactions, untitled, gapped]);
         await render();
 
-        // The tooltips hand their words to the describer in a render hook.
         TestBed.tick();
 
         const removeAll = (group: HTMLElement) => {
@@ -437,18 +427,17 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           return button ? accessibleName(button) : null;
         };
         const thumbnail = (tile: HTMLElement) => tile.querySelector('.thumbnail-link') as HTMLElement;
-        // Each tile as a reader meets it: the thumbnail, named by its alt,
-        // then the names of its convert and remove, so a name's number sits
-        // beside the alt's.
         const tileNames = (group: HTMLElement) => tiles(group).map(tile => [
           accessibleName(thumbnail(tile)),
           ...Array.from(tile.querySelectorAll('.tile-actions button')).map(button => accessibleName(button)),
         ]);
+        const date = createLocaleFormatStub().formatDate(managedTransactions[0].date);
+        const amount = '$100.00';
         const perTile = (description: string, images: number) =>
           Array.from({ length: images }, (_, i) => i + 1).map(index => [
-            t('receiptImages.imageNumberOf', { index, total: images, description }),
-            t('receiptImages.convertImageOf', { index, description }),
-            t('receiptImages.removeImageOf', { index, description }),
+            t('receiptImages.imageNumberOf', { index, total: images, description, date, amount }),
+            t('receiptImages.convertImageOf', { index, description, date, amount }),
+            t('receiptImages.removeImageOf', { index, description, date, amount }),
           ]);
         const nameless = t('transactions.untitledRow');
         const quoted = (name: string) => t('common.quotedName', { name });
@@ -458,20 +447,24 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           .withContext('Bakery\'s images sit at slots 2 and 5')
           .toEqual([2, 5]);
         expect(removeAll(groups()[0])).withContext('Cafe\'s remove-all')
-          .toBe(t('receiptImages.removeAllImagesOf', { description: quoted('Cafe') }));
+          .toBe(t('receiptImages.removeAllImagesOf', { description: quoted('Cafe'), date, amount }));
         expect(tileNames(groups()[0])).withContext('Cafe, two images').toEqual(perTile(quoted('Cafe'), 2));
         expect(removeAll(groups()[1])).withContext('Market has one image and no remove-all').toBeNull();
         expect(tileNames(groups()[1])).withContext('Market, one image').toEqual(perTile(quoted('Market'), 1));
         expect(removeAll(groups()[2])).withContext('the untitled row\'s remove-all')
-          .toBe(t('receiptImages.removeAllImagesOf', { description: nameless }));
-        expect(tileNames(groups()[2])).withContext('the untitled row').toEqual(perTile(nameless, 2));
-        expect(tileNames(groups()[3])).withContext('Bakery, at slots 2 and 5').toEqual(perTile(quoted('Bakery'), 2));
+          .toBe(t('receiptImages.removeAllImagesOf', { description: nameless, date, amount }));
+        expect(tileNames(groups()[2]))
+          .withContext('the untitled row, named by the catalog\'s words so no name ends on "of"')
+          .toEqual(perTile(nameless, 2));
+        expect(tileNames(groups()[3]))
+          .withContext('Bakery, at slots 2 and 5, its images numbered by their place in the row, as the alts are, never by their slots')
+          .toEqual(perTile(quoted('Bakery'), 2));
 
-        // The tile names above compare the catalog with itself, so they would
-        // still pass if imageNumberOf lost its description: the name is held
-        // to its transaction here. The thumbnail's tooltip reaches it as its
-        // description, in whatever words the tooltip has, and those never
-        // say the transaction again.
+        /**
+         * Each row by the name it shows. The tile names above compare the catalog with itself and
+         * would still pass if imageNumberOf lost its description, so each thumbnail's name is held
+         * to its transaction here.
+         */
         const named = [['Cafe', 2], ['Market', 1], [nameless, 2], ['Bakery', 2]] as const;
         named.forEach(([name, images], g) => {
           const thumbnails = tiles(groups()[g]).map(thumbnail);
@@ -483,6 +476,9 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
             expect(accessibleName(button)).withContext(`${at}: the name carries the transaction`).toContain(name);
             expect(description).withContext(`${at}: the tooltip describes it`).not.toBe('');
             expect(description).withContext(`${at}: in the tooltip's own words`).toBe(tooltip.message);
+            expect(description)
+              .withContext(`${at}: which are the catalog's View image in ${locale}, not another control's words`)
+              .toBe(t('receiptImages.viewImage'));
             expect(description).withContext(`${at}: and does not say the transaction again`).not.toContain(name);
           }
         });
@@ -490,11 +486,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     }
   });
 
-  /**
-   * tc quotes a description in 「」 in each of these names, and the catalog's
-   * words for an untitled transaction would read, in quotes, as its name: an
-   * untitled transaction is named by those words bare.
-   */
   describe('in tc, an untitled transaction\'s image controls', () => {
     for (const blank of ['', '   ']) {
       it(`name a transaction whose description is ${JSON.stringify(blank)} by the catalog's words, unquoted, and Cafe in quotes`, async () => {
@@ -518,14 +509,15 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
             ...Array.from(group.querySelectorAll('.thumbnail-link, .tile-actions button')),
           ].map(button => accessibleName(button as Element));
         const nameless = t('transactions.untitledRow');
+        const date = createLocaleFormatStub().formatDate(managedTransactions[0].date);
         expect(names(groups()[0])).withContext('Cafe keeps its quotes (pin)').toEqual([
-          '刪除「Cafe」的所有圖片',
-          '「Cafe」的第 1 張收據圖片（共 2 張）',
-          '將「Cafe」的第 1 張圖片轉換為備註',
-          '刪除「Cafe」的第 1 張圖片',
-          '「Cafe」的第 2 張收據圖片（共 2 張）',
-          '將「Cafe」的第 2 張圖片轉換為備註',
-          '刪除「Cafe」的第 2 張圖片',
+          `刪除「Cafe」（${date}，$100.00）的所有圖片`,
+          `「Cafe」（${date}，$100.00）的第 1 張收據圖片（共 2 張）`,
+          `將「Cafe」（${date}，$100.00）的第 1 張圖片轉換為備註`,
+          `刪除「Cafe」（${date}，$100.00）的第 1 張圖片`,
+          `「Cafe」（${date}，$100.00）的第 2 張收據圖片（共 2 張）`,
+          `將「Cafe」（${date}，$100.00）的第 2 張圖片轉換為備註`,
+          `刪除「Cafe」（${date}，$100.00）的第 2 張圖片`,
         ]);
         const untitled = names(groups()[2]);
         expect(untitled.length).withContext('remove-all and two images\' thumbnail, convert and remove').toBe(7);
@@ -537,12 +529,62 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     }
   });
 
+  describe("two receipts from one shop, each control naming the day and the amount its row shows", () => {
+    const receipt = (id: string, day: Date, amount: number) => createTransaction({
+      id,
+      description: 'Ace Hardware',
+      date: createTimestamp(day),
+      amount,
+      currency: 'USD',
+      receiptUrl: `https://x/${id}a.jpg`,
+      receiptUrls: [`https://x/${id}a.jpg`, `https://x/${id}b.jpg`],
+      receiptCount: 2,
+    });
+    const pairs = [
+      {
+        apart: 'a month apart at one amount',
+        rows: [receipt('t-oct', new Date(2025, 9, 23, 12), 27.3), receipt('t-nov', new Date(2025, 10, 23, 12), 27.3)],
+      },
+      {
+        apart: 'on one day at two amounts',
+        rows: [receipt('t-am', new Date(2025, 10, 23, 9), 27.3), receipt('t-pm', new Date(2025, 10, 23, 17), 4.5)],
+      },
+    ];
+    const cases = pairs.flatMap(pair => (['en', 'ja', 'tc'] as const).map(locale => ({ ...pair, locale })));
+
+    for (const { apart, rows, locale } of cases) {
+      it(`gives no two of the dialog's controls one name for two rows ${apart}, each holding the day and the amount its row shows, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo(rows);
+        await render();
+
+        const controls = (group: HTMLElement) =>
+          Array.from(group.querySelectorAll('.remove-all-btn, .thumbnail-link, .tile-actions button'));
+        const names = groups().flatMap(group => controls(group).map(control => accessibleName(control)));
+        expect(groups().length).withContext('two rows').toBe(2);
+        expect(names.length).withContext('remove-all and two images\' thumbnail, convert and remove, per row').toBe(14);
+        expect(names.filter((name, n) => names.indexOf(name) !== n))
+          .withContext('names read twice in the dialog')
+          .toEqual([]);
+
+        for (const group of groups()) {
+          const [day, amount] = (group.querySelector('.item-meta')?.textContent ?? '').split('·').map(part => part.trim());
+          expect(day).withContext('the row shows its day').toMatch(/\d/);
+          expect(amount).withContext('the row shows its amount').toMatch(/^\$\d/);
+          for (const control of controls(group)) {
+            const name = accessibleName(control);
+            expect(name).withContext(`"${name}" names the shop`).toContain('Ace Hardware');
+            expect(name).withContext(`"${name}" holds the day its row shows`).toContain(day);
+            expect(name).withContext(`"${name}" holds the amount its row shows`).toContain(amount);
+          }
+        }
+      });
+    }
+  });
+
   it('replaces one busy slot\'s actions with a spinner, leaving its neighbour alone', async () => {
     await render();
     const busySlot = component.groups()[0].images[0].slot;
-    // Driven through the component's own `busyKeys` signal rather than by
-    // spying on `isBusy`: an undeclared change-detection strategy is OnPush
-    // here, so only a signal read in the template re-renders the view.
     component.busyKeys.set(new Set([`t1:${busySlot}`]));
     fixture.detectChanges();
 
@@ -550,7 +592,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     expect(spinner).not.toBeNull();
     expect(spinner?.getAttribute('aria-label')).toBe('receipts.loading');
     expect(tiles(groups()[0])[0].querySelector('.tile-actions button')).toBeNull();
-    // A slot-scoped key locks that slot only: the second tile is still usable.
     expect(tiles(groups()[0])[1].querySelector('mat-spinner')).toBeNull();
     expect(tiles(groups()[0])[1].querySelectorAll('.tile-actions button').length).toBe(2);
   });
@@ -627,8 +668,6 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         withTheme(theme, () => {
           settleAnimations(document);
           expect(getComputedStyle(line).color).withContext(`${theme} line`).toBe(tokenValue('--color-error-text'));
-          // Opaque, so the pair below is the tint and the text alone,
-          // whatever the line is laid over.
           expect(channels(getComputedStyle(line).backgroundColor).alpha)
             .withContext(`${theme} the tint is opaque`)
             .toBe(1);
@@ -653,13 +692,8 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const [name, icon] of icons) {
-            expect(icon).withContext(name).toBeTruthy();
-            expect(getComputedStyle(icon).color).withContext(`${theme} ${name}`).toBe(tokenValue('--color-error-text'));
-            expect(ratio(paintedColor(icon), paintedBackground(icon)))
-              .withContext(`${theme} ${name} on the dialog`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(icon, '--color-error-text', `${theme} ${name}`);
           }
         });
       }

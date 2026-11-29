@@ -11,7 +11,6 @@ describe('focusDropped', () => {
 
   afterEach(() => button.remove());
 
-  // Pin: proved by having focusDropped answer `active === null` alone.
   it('reads focus on the document as dropped (pin)', () => {
     button.focus();
     button.remove();
@@ -20,7 +19,6 @@ describe('focusDropped', () => {
     expect(focusDropped()).toBeTrue();
   });
 
-  // Pin: proved by having focusDropped answer true whatever holds focus.
   it('reads focus on an element as kept (pin)', () => {
     button.focus();
 

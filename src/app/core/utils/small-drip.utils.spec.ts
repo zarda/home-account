@@ -34,7 +34,6 @@ describe('small-drip.utils', () => {
       const amounts = [10, 20, 30, 40, 50, 60, 70, 80];
       const result = computeSmallAmountDrip(
         amounts.map(a => expense(a)), toBase, window, 'USD');
-      // ceil(0.25 * 8) - 1 = index 1 of the ascending list.
       expect(result.threshold).toBe(20);
     });
 
@@ -48,8 +47,6 @@ describe('small-drip.utils', () => {
     });
 
     it('scales with the user\'s own currency magnitude', () => {
-      // The same distribution in JPY-sized numbers yields a JPY-sized
-      // threshold, which no absolute constant could do.
       const yen = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
       expect(computeSmallAmountDrip(yen.map(a => expense(a)), toBase, window, 'JPY').threshold)
         .toBe(2000);
@@ -65,7 +62,6 @@ describe('small-drip.utils', () => {
 
   describe('isNotable', () => {
     it('is false when the small bucket is a trivial share of spending', () => {
-      // 30 tiny purchases against one huge one: plenty of count, no value.
       const transactions = [...many(30, 1), expense(100_000)];
       const result = computeSmallAmountDrip(transactions, toBase, window, 'USD');
       expect(result.count).toBeGreaterThanOrEqual(20);
@@ -74,8 +70,6 @@ describe('small-drip.utils', () => {
     });
 
     it('is true when the small bucket carries real value', () => {
-      // 40 small purchases of 5 (200) against 4 of 50 (200): the smallest
-      // quarter by count is half the spending.
       const transactions = [...many(40, 5), ...many(4, 50)];
       const result = computeSmallAmountDrip(transactions, toBase, window, 'USD');
       expect(result.count).toBe(40);
@@ -92,13 +86,9 @@ describe('small-drip.utils', () => {
     });
 
     it('does not fire for a flat spender, where the count alone would', () => {
-      // Every amount identical: p25 equals every value, so the bucket holds
-      // everything. Gating on count would hand this user a card about nothing.
       const result = computeSmallAmountDrip(many(40, 10), toBase, window, 'USD');
       expect(result.count).toBe(40);
       expect(result.shareOfSpending).toBe(1);
-      // Honest outcome: the share gate passes, so the card is about the fact
-      // that all spending is small — which is true of this data.
       expect(result.isNotable).toBeTrue();
       expect(result.threshold).toBe(10);
     });
@@ -108,7 +98,6 @@ describe('small-drip.utils', () => {
     it('reports the monthly average over the window span', () => {
       const transactions = [...many(40, 5), ...many(4, 50)];
       const result = computeSmallAmountDrip(transactions, toBase, window, 'USD');
-      // 200 over the six months the window spans.
       expect(result.monthlyAverage).toBe(33.33);
     });
 
@@ -134,7 +123,6 @@ describe('small-drip.utils', () => {
     });
 
     it('pin: ranks an exact tie between categories by category id, as every category fold does', () => {
-      // Transport arrives first, so first-seen order would list it first.
       const transactions = [
         ...many(10, 5, { categoryId: 'transport' }),
         ...many(10, 5, { categoryId: 'food' }),
@@ -161,8 +149,6 @@ describe('small-drip.utils', () => {
     });
 
     it('marks it unsafe when any expense is in another currency', () => {
-      // The amount filter compares raw native amounts while the threshold is in
-      // base currency, so narrowing by amount would be a lie here.
       const transactions = [...many(20, 5), expense(500, { currency: 'JPY' })];
       expect(computeSmallAmountDrip(transactions, toBase, window, 'USD').filterSafe).toBeFalse();
     });
@@ -221,8 +207,6 @@ describe('small-drip.utils', () => {
       const forward = computeSmallAmountDrip(transactions, toBase, window, 'USD');
       const reversed = computeSmallAmountDrip(
         [...transactions].reverse(), toBase, window, 'USD');
-      // Ids are sorted newest-first with an id tiebreaker, so even the
-      // drill-down list is order-independent.
       expect(reversed).toEqual(forward);
     });
   });

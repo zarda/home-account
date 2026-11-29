@@ -73,7 +73,6 @@ describe('ClaudeService', () => {
    * initialize() path never reaches the real package or the network.
    */
   function stubSdk(): jasmine.Spy {
-    // Lightweight stand-in; the default constructor accepts the options object.
     class FakeAnthropic {}
     return spyOn(
       service as unknown as { loadSdk: () => Promise<unknown> },
@@ -99,15 +98,11 @@ describe('ClaudeService', () => {
     ]);
 
     mockCategoryService.categories.and.returnValue(categories);
-    // The real method over the double's live list: a case that reassigns
-    // `categories` mid-way moves both.
     mockCategoryService.categoriesOrDefaults.and.callFake(() => {
       const list = mockCategoryService.categories();
       return list.length ? list : defaultCategories();
     });
     mockCurrencyService.convert.and.callFake((amount: number) => amount);
-    // Snapshot-or-identity, matching the fixtures below, which never diverge
-    // amountInBaseCurrency from amount.
     mockCurrencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
     );
@@ -159,8 +154,6 @@ describe('ClaudeService', () => {
     });
 
     it('constructs a client for a real key and becomes available', async () => {
-      // Exercises the real on-demand import seam (offline: the SDK only
-      // performs network I/O when a request method is invoked).
       await service.reinitialize('sk-ant-test');
 
       expect(service.isAvailable()).toBeTrue();
@@ -195,9 +188,6 @@ describe('ClaudeService', () => {
     });
   });
 
-  // A sign-out, or a newer key, can arrive while an earlier key is still
-  // waiting on the SDK import. Whatever the import brings back belongs to the
-  // latest call, not to the one that started it.
   describe('an arm superseded while its SDK loads', () => {
     /** Records the key each client was built with. */
     class FakeAnthropic {
@@ -234,7 +224,6 @@ describe('ClaudeService', () => {
       expect(internals().client).toBeNull();
       expect(errorSpy).not.toHaveBeenCalled();
 
-      // The positive proof: the same import, asked for again, does arm.
       await service.reinitialize('sk-ant-a');
       expect(internals().client?.apiKey).toBe('sk-ant-a');
     });
@@ -353,7 +342,6 @@ describe('ClaudeService', () => {
       expect(result.currency).toBe('EUR');
       expect(result.suggestedCategory).toBe('food');
       expect(result.confidence).toBe(0.85);
-      // png data URL -> media type png and stripped base64 payload.
       const imageBlock = fake.messages.create.calls.mostRecent().args[0].messages[0].content[0];
       expect(imageBlock.source.media_type).toBe('image/png');
       expect(imageBlock.source.data).toBe('abc');
@@ -361,7 +349,6 @@ describe('ClaudeService', () => {
 
     it('strips a data URL prefix and defaults to jpeg for a bare base64 string', async () => {
       const fake = makeFakeClient();
-      // Only suggestedCategory is supplied; every other field falls back.
       fake.messages.create.and.resolveTo(responseWith('{"suggestedCategory":"Other"}'));
       setClient(fake);
 
@@ -369,8 +356,6 @@ describe('ClaudeService', () => {
 
       expect(result.merchant).toBe('Unknown');
       expect(result.amount).toBe(0);
-      // Not defaulted here on purpose: an unreadable currency comes back
-      // empty so the caller can substitute the account's base currency.
       expect(result.currency).toBe('');
       expect(result.confidence).toBe(0.5);
       const imageBlock = fake.messages.create.calls.mostRecent().args[0].messages[0].content[0];
@@ -383,9 +368,6 @@ describe('ClaudeService', () => {
       fake.messages.create.and.resolveTo(responseWith('{"suggestedCategory":"Other"}'));
       setClient(fake);
 
-      // A shared photo can arrive typed application/octet-stream. The bytes
-      // are an image, so the payload is stripped and declared jpeg rather
-      // than the whole data URL being sent as base64.
       await service.parseReceipt('data:application/octet-stream;base64,abc');
 
       const imageBlock = fake.messages.create.calls.mostRecent().args[0].messages[0].content[0];
@@ -466,7 +448,6 @@ describe('ClaudeService', () => {
 
     it('falls back to other_expense when the response has no text block', async () => {
       const fake = makeFakeClient();
-      // No text content block -> extractTextFromResponse returns ''.
       fake.messages.create.and.resolveTo({ content: [{ type: 'tool_use' }] });
       setClient(fake);
 
@@ -713,7 +694,6 @@ describe('ClaudeService', () => {
 
     it('falls back to a default string when the model returns nothing', async () => {
       const fake = makeFakeClient();
-      // Empty content array -> no text block -> '' -> default message.
       fake.messages.create.and.resolveTo({ content: [] });
       setClient(fake);
 
@@ -776,9 +756,6 @@ describe('ClaudeService', () => {
 
       const result = await service.getFinancialAdvice({ ...summary, income: 0 } as MonthlyTotal, 'USD');
       expect(result).toBe('advice');
-      // A zero savings rate selects the low-rate guidance. The prompt's own
-      // wording is asserted in prompt-registry.spec.ts; what matters here is
-      // that the computed rate reaches the registry and picks the right branch.
       const prompt = fake.messages.create.calls.mostRecent().args[0].messages[0].content as string;
       expect(prompt).toContain('Address the low savings rate');
     });
@@ -837,7 +814,6 @@ describe('ClaudeService', () => {
       expect(result.length).toBe(1);
       expect(result[0].amount).toBe(45.99);
       expect(result[0].description).toBe('AMAZON');
-      // gif data URL -> gif media type.
       const imageBlock = fake.messages.create.calls.mostRecent().args[0].messages[0].content[0];
       expect(imageBlock.source.media_type).toBe('image/gif');
     });
@@ -856,8 +832,6 @@ describe('ClaudeService', () => {
     });
 
     it('rethrows on failure and records lastError', async () => {
-      // An empty array here used to render as "no transactions found" and
-      // defeat provider fallback; the failure must propagate.
       const errorSpy = spyOn(console, 'error');
       const fake = makeFakeClient();
       fake.messages.create.and.rejectWith(new Error('vision fail'));
@@ -941,18 +915,13 @@ describe('ClaudeService', () => {
 
       expect(result[0].amount).toBe(10);
       expect(result[0].imageIndex).toBe(1);
-      // Merged is the app's own verdict, reached later in consolidation —
-      // never a claim the model gets to make about its own extraction.
       expect(result[0].wasMerged).toBeFalse();
-      // The receipt-detail fields must survive normalisation so line items
-      // can be consolidated and recorded in the transaction note
       expect(result[0].receiptId).toBe(2);
       expect(result[0].merchant).toBe('Store');
       expect(result[0].category).toBe('food');
       expect(result[0].details).toBe('×2');
       expect(result[0].receiptDetails).toBe('Item ×2 — 10.00\nTotal 10.00');
       expect(result[0].receiptTotal).toBe(24.99);
-      // Two image blocks then a trailing text block.
       const content = fake.messages.create.calls.mostRecent().args[0].messages[0].content;
       expect(content.length).toBe(3);
       expect(content[0].source.media_type).toBe('image/webp');
@@ -1057,13 +1026,6 @@ describe('ClaudeService', () => {
     });
   });
 
-  // #468. A model that reasons before it answers puts its thinking ahead of
-  // the text, as a thinking block (empty when its content is omitted) or a
-  // redacted one, and a budget spent mid-thought leaves only the thinking.
-  // The transport reads the text block wherever it sits, and only the token
-  // ceiling marks an answer cut short. Pinned through both translation
-  // methods because they are the only operations on this transport that read
-  // that flag.
   describe('reads past a reasoning block', () => {
     const ANSWER = JSON.stringify({ translation: 'Rice ball 150', sourceLanguage: 'Japanese' });
 
@@ -1116,8 +1078,6 @@ describe('ClaudeService', () => {
         });
 
         it('refuses a thinking block cut off at the token ceiling as incomplete', async () => {
-          // No text block arrived, so the text is empty: without the flag this
-          // would surface as an unparseable answer rather than a cut-off one.
           fake.messages.create.and.resolveTo(
             message([thinking('The receipt lists')], 'max_tokens')
           );
@@ -1126,8 +1086,6 @@ describe('ClaudeService', () => {
         });
 
         it('reads a whole answer that stopped for a refusal', async () => {
-          // The control: a stop reason other than the ceiling does not mark
-          // the answer cut short.
           fake.messages.create.and.resolveTo(message([text(ANSWER)], 'refusal'));
 
           const translated = await translate();
@@ -1162,10 +1120,6 @@ describe('ClaudeService', () => {
     });
 
     it('maps a category via the keyword fallback table', async () => {
-      // The catalog has to carry the id the keyword names — the table is a
-      // compiled-in guess, and an account need not have every default it
-      // mentions. "coffee time" matches none of these by name, so the
-      // keyword rung is still what resolves it.
       mockCategoryService.categories.and.returnValue([
         createCategory({ id: 'misc', name: 'Totally Unrelated', isActive: true }),
         createCategory({ id: 'food_coffeeAndDrinks', name: 'Hot Beverages', isActive: true }),

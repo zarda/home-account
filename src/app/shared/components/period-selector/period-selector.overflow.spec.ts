@@ -82,10 +82,8 @@ describe('overflow guard: the period selector', () => {
     const group = toggleGroup().getBoundingClientRect();
     const button = pickerButton().getBoundingClientRect();
 
-    // The real reason #452's second part cites: the picker no longer shares
-    // the toggle group's row, so its top reads a whole row lower.
     expect(Math.abs(button.top - group.top))
-      .withContext('calendar button top vs toggle group top')
+      .withContext("calendar button top vs toggle group top: a whole row lower once the picker no longer shares the group's row (#452)")
       .toBeLessThanOrEqual(1);
 
     const segments = Array.from(toggleGroup().querySelectorAll('mat-button-toggle')) as HTMLElement[];
@@ -95,8 +93,6 @@ describe('overflow guard: the period selector', () => {
         .toBeLessThanOrEqual(1);
     }
 
-    // The pill may be wider than the scroller's own box (it scrolls), but it
-    // can never spill past what the scroller actually gives its content.
     expect(toggleGroup().getBoundingClientRect().width)
       .withContext('pill width vs scroller.scrollWidth — the pill never spills past its scroller')
       .toBeLessThanOrEqual(scroller().scrollWidth + 1);
@@ -108,8 +104,6 @@ describe('overflow guard: the period selector', () => {
     const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
       .componentInstance as PeriodSelectorComponent;
 
-    // Measured with the first segment selected and again with an inner one,
-    // so a rule that only reaches the first (or only the others) still fails.
     for (const option of ['thisMonth', 'last3Months'] as const) {
       selector.onToggleChange(option);
       fixture.detectChanges();
@@ -119,8 +113,10 @@ describe('overflow guard: the period selector', () => {
       expect(checked.length).withContext(`one segment selected for ${option}`).toBe(1);
       expect(checked[0]?.getAttribute('value')).withContext(`checked segment for ${option}`).toBe(option);
 
-      // The label's offset inside its own button: the button sits inside the
-      // segment's divider border, so the dividers do not skew the comparison.
+      /**
+       * The label's offset inside its own button, which sits inside the
+       * segment's divider border, so the dividers do not skew the comparison.
+       */
       const inset = (segment: HTMLElement) => {
         const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
         const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;
@@ -151,9 +147,6 @@ describe('overflow guard: the period selector', () => {
     const scrollerRect = scrollerEl.getBoundingClientRect();
     const buttonRect = pickerButton().getBoundingClientRect();
 
-    // #452 P2: `flex: 1 1 0` grows the scroller into the whole row's free
-    // space (836px measured at a 900px host) instead of stopping at its own
-    // content — a regression from the content-sized basis this replaced.
     expect(scrollerEl.scrollWidth)
       .withContext('scroller scrollWidth vs clientWidth — no internal overflow left uncapped')
       .toBe(scrollerEl.clientWidth);
@@ -172,16 +165,10 @@ describe('overflow guard: the period selector', () => {
       .withContext('.period-toggle-scroller: padding-block-end — the gutter the kept scrollbar is drawn in')
       .toBe('12px');
 
-    // The gutter moved outside the pill's rounded border: the pill itself
-    // carries none, and its own height matches a segment's — no blank band.
     expect(getComputedStyle(toggle).paddingBlockEnd)
       .withContext('.period-toggle: padding-block-end — the pill carries no gutter of its own')
       .toBe('0px');
 
-    // The pill's own border (1px top + 1px bottom, drawn outside the
-    // content box) is the frame, not the band — strip it before comparing
-    // so what's left is purely the pill's content height against a
-    // segment's own rendered height.
     const segment = toggle.querySelector('.mat-button-toggle') as HTMLElement;
     const toggleStyle = getComputedStyle(toggle);
     const toggleBorderBlock = parseFloat(toggleStyle.borderTopWidth) + parseFloat(toggleStyle.borderBottomWidth);

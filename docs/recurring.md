@@ -164,6 +164,15 @@ two changes, and the salted digest since. The unsalted ones can still be
 tested against a rule's id ([household.md](household.md#known-gaps)). Only the
 lookup below reads any of them.
 
+`recurring.service.smoke.spec.ts` holds the engine to a real commit on the
+emulators. The unit suite stubs `runTransaction`, so it shows which dates a
+claim computes but not that each becomes its own document, and since a
+posting's id is a digest of the rule's salt, the rule's id and the occurrence
+time, a date bug and a duplicate-posting bug are one bug: two occurrences that
+collapse onto one date collapse onto one document, and the second is never
+written. The id names neither the rule nor the date, so the smoke cases find a
+rule's rows by the `recurringId` each one stores.
+
 **A claim posts at most 400 occurrences.** A Firestore transaction is capped at
 500 writes and one occurrence is one write, plus the rule update — 400 leaves
 headroom. A longer backlog drains across successive claims inside the same run:

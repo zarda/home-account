@@ -133,6 +133,16 @@ describe('NotificationTapService', () => {
       expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/dashboard?bill=rule-1');
     });
 
+    it('opens a route handed to it on arming', async () => {
+      router.navigated = false;
+
+      await service().arm('/budgets?tab=budgets');
+      expect(router.navigateByUrl).withContext('after the first navigation, as a message is').not.toHaveBeenCalled();
+      settleFirstNavigation();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/budgets?tab=budgets');
+    });
+
     it('waits for the first navigation to end before opening the route', async () => {
       router.navigated = false;
       await service().arm();
@@ -144,7 +154,6 @@ describe('NotificationTapService', () => {
       settleFirstNavigation();
       expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/budgets?tab=budgets');
 
-      // Later navigations are the user's own, not a cue to open it again.
       router.events.next(new NavigationEnd(2, '/budgets?tab=budgets', '/budgets?tab=budgets'));
       expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
     });

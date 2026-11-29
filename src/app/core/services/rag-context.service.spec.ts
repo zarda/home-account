@@ -20,9 +20,6 @@ describe('RagContextService', () => {
   };
 
   let nextId = 0;
-  // `date` is widened to Date: the service reads it through `toDate`, which
-  // takes either, and a fixture is far more legible as local parts than as a
-  // Timestamp.
   const expense = (
     overrides: Partial<Omit<Transaction, 'date'>> & { date?: Date },
   ): Transaction => ({
@@ -32,10 +29,6 @@ describe('RagContextService', () => {
     currency: 'TWD',
     type: 'expense',
     categoryId: 'food_groceries',
-    // Local parts, because that is the only shape a real row has: a
-    // transaction is stored at a local wall-clock time. A UTC-midnight
-    // fixture cannot tell a local day key from a UTC one, which is how the
-    // grounding block shipped citing the neighbouring day.
     date: new Date(2026, 5, 1),
     ...overrides,
   } as unknown as Transaction);
@@ -93,13 +86,6 @@ describe('RagContextService', () => {
     expect(lambIndex).toBeLessThan(grapesIndex);
   });
 
-  /**
-   * The prompt asks the model to cite these specifics, so a shifted day is
-   * repeated back to the user as advisory prose — sometimes naming a date
-   * outside the period the summary claims to cover — and the result is cached
-   * for an hour. The two directions need separate fixtures: a midnight row
-   * shifts east of UTC, an evening row shifts west.
-   */
   it('dates a top expense by its local day, east and west of UTC', () => {
     const context = service.buildSummaryGrounding({
       transactions: [
@@ -155,8 +141,6 @@ describe('RagContextService', () => {
   });
 
   it('should flag using the historical baseline even with a single current transaction', () => {
-    // Only one grocery this period — too few for a current-period baseline —
-    // but the trailing window provides enough history to flag it.
     const historicalExpenses = [
       expense({ description: 'Milk', amount: 100 }),
       expense({ description: 'Bread', amount: 110 }),
@@ -173,8 +157,6 @@ describe('RagContextService', () => {
 
     expect(context).toContain('Unusual amounts:');
     expect(context).toContain('Caviar');
-    // "typical" reflects the historical mean (100), proving the baseline came
-    // from history rather than the lone current transaction.
     expect(context).toContain('typical: 100 TWD');
   });
 
@@ -195,7 +177,6 @@ describe('RagContextService', () => {
       historicalExpenses,
     });
 
-    // 5000 is far above the ~1000 historical mean; 300 is below it.
     expect(context).toMatch(/Unusual amounts:[\s\S]*Splurge/);
     expect(context).not.toMatch(/Unusual amounts:[\s\S]*Normal/);
   });
@@ -207,7 +188,6 @@ describe('RagContextService', () => {
       expense({ description: 'Eggs', amount: 90 }),
       expense({ description: 'Butter', amount: 105 }),
       expense({ description: 'Cheese', amount: 95 }),
-      // A huge spend in a category with no current activity — must never surface.
       expense({ categoryId: 'entertainment', description: 'OldSplurge', amount: 9000 }),
     ];
     const context = service.buildSummaryGrounding({
@@ -228,8 +208,6 @@ describe('RagContextService', () => {
       expense({ description: 'Eggs', amount: 90 }),
       expense({ description: 'Butter', amount: 105 }),
       expense({ description: 'Cheese', amount: 95 }),
-      // If these income rows leaked into the baseline they would inflate the
-      // mean enough to suppress the 2000 flag below.
       expense({ type: 'income', amount: 5000 }),
       expense({ type: 'income', amount: 5000 }),
       expense({ type: 'income', amount: 5000 }),
@@ -280,11 +258,9 @@ describe('RagContextService', () => {
 
     expect(context).toContain('Category changes vs. previous period:');
     expect(context).toContain('- Groceries: 3000 → 6000 TWD (up 100%)');
-    // Unchanged categories are not listed
     expect(context).not.toMatch(/Entertainment: 500 → 500/);
   });
 
-  // #488: a tied pair lists in category id order, whichever the rows named first.
   it('should list a tie in the category changes in id order', () => {
     const context = service.buildSummaryGrounding({
       transactions: [
@@ -346,7 +322,6 @@ describe('RagContextService', () => {
   });
 
   describe('tier configs', () => {
-    // Data that produces an anomaly under the standard config.
     const anomalousSet = () => [
       expense({ description: 'Milk', amount: 100 }),
       expense({ description: 'Bread', amount: 110 }),
@@ -391,8 +366,6 @@ describe('RagContextService', () => {
     });
 
     it('deep caps anomalies at 10', () => {
-      // Disjoint history gives each category a tight baseline of 100s; every
-      // current 5000 is anomalous — 12 candidates, capped at 10.
       const historicalExpenses = ['food_groceries', 'entertainment'].flatMap(categoryId =>
         Array.from({ length: 4 }, () => expense({ categoryId, amount: 100 })));
       const transactions = ['food_groceries', 'entertainment'].flatMap(categoryId =>
@@ -414,8 +387,6 @@ describe('RagContextService', () => {
         expense({ categoryId: `cat_${i}`, amount: 1000 + i }));
       const context = service.buildSummaryGrounding({
         transactions,
-        // Small previous-period entry so the section renders; its 50-TWD delta
-        // sorts below every 1000+ new-category delta and falls out of the cap.
         previousByCategory: [{ categoryId: 'cat_prior', total: 50 }],
         baseCurrency: 'TWD',
         config: RAG_TIER_CONFIGS.deep,
@@ -427,8 +398,6 @@ describe('RagContextService', () => {
   });
 
   it('should flag an overlapping anomaly exactly once, counting each row once in the baseline', () => {
-    // Reproduces production wiring: the trailing window INCLUDES the
-    // current-period rows (same ids), plus older history.
     const current = [
       expense({ description: 'Milk', amount: 100 }),
       expense({ description: 'Caviar', amount: 2000 }),
@@ -448,12 +417,10 @@ describe('RagContextService', () => {
 
     const unusualSection = context.split('Unusual amounts:')[1] ?? '';
     expect((unusualSection.match(/Caviar/g) ?? []).length).toBe(1);
-    // Mean over the six distinct rows (each counted once): (100+2000+110+90+105+95)/6 = 416.67
     expect(unusualSection).toContain('typical: 417 TWD');
   });
   describe('buildCategorizationGrounding', () => {
     it('is empty when there is no history to ground in', () => {
-      // An empty block keeps the prompt byte-identical to its ungrounded form.
       expect(service.buildCategorizationGrounding({ transactions: [] })).toBe('');
     });
 
@@ -467,7 +434,6 @@ describe('RagContextService', () => {
       });
 
       expect(grounding).toContain('How this user usually categorizes these merchants:');
-      // The two spellings are one merchant, listed once and ahead of the cinema.
       expect((grounding.match(/Starbucks|STARBUCKS/gi) ?? []).length).toBe(1);
       expect(grounding.indexOf('STARBUCKS')).toBeLessThan(grounding.indexOf('CINEMA'));
       expect(grounding).toContain('(food_groceries)');
@@ -487,7 +453,6 @@ describe('RagContextService', () => {
     });
 
     it('never includes amounts, dates or notes', () => {
-      // A categorizer does not need them, so they are not sent.
       const grounding = service.buildCategorizationGrounding({
         transactions: [expense({ description: 'STARBUCKS', amount: 1234.56 })],
       });
@@ -528,7 +493,6 @@ describe('RagContextService', () => {
 
   describe('buildTagGrounding', () => {
     it('is empty when nothing in the window carries a tag', () => {
-      // Which keeps the prompt byte-identical to its ungrounded form.
       expect(
         service.buildTagGrounding({ transactions: [expense({ description: 'STARBUCKS' })] })
       ).toBe('');
@@ -544,9 +508,7 @@ describe('RagContextService', () => {
       });
 
       expect(grounding).toContain('How this user usually tags these merchants:');
-      // The two spellings are one merchant, carrying both of its tags.
       expect(grounding).toContain('- STARBUCKS → coffee, work');
-      // An untagged merchant says nothing about tagging.
       expect(grounding).not.toContain('CINEMA');
     });
 

@@ -81,6 +81,12 @@ a split and a merge's target, and never written.
 | `reported` | a categorizer answer that carried its own number | that number |
 | none | a floor, a fallback, an answer graded at the default | 0.8, 0.3, 0.1, 0 |
 
+*Amended by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+a placed answer graded at the default is sourced `model`, at 0.8, with a
+sentence of its own; none is left to a floor and a fallback. An edit, a split
+or a merge drops the reason of the field whose grade it drops.*
+
 `fieldDoubt` holds `amount: 'itemSum'` or `'totalDisagrees'`, set by
 `deriveAmount` beside the 0.5 it stamps, and `date: 'unread'`, set by each
 reader beside the 0 it stamps for a date the answer did not give and by the
@@ -98,6 +104,11 @@ it gives an answer with no usable number is a figure a model could have said,
 so the mark is the only thing that tells the two apart afterwards. The ladder
 hands its rows on as one type, memory rows and floors beside model answers, so
 the source is a field of that type and each of the three writes its own.
+
+*Amended by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+the answer with no usable number is marked too, `model`, so both are told
+apart by their mark.*
 
 ### Every site that rebuilds a row carries the mark or drops it on purpose
 
@@ -261,19 +272,49 @@ not switch to the dark theme.
 
 - **The `reported` sentences still say *the AI is confident*.** They are true
   of the one source that keeps them, and were not reworded.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  every sentence of a categorizer's answer names the AI and claims no
+  confidence of it; the three band sentences quote its number in en, ja and
+  tc.*
 - **A categorizer answer with no number of its own reads the unsourced
   sentence**, the same words as a floor at 0.5 or above. Nothing says a model
   suggested it.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  such an answer is sourced `model` and reads "Suggested by the AI — check
+  that it fits".*
 - **The smoke case cannot reach `reported`.** Its stand-in for the cloud
   provider sits above `applyCategorizations`, so that source is proved by unit
   specs alone.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  the import's emulator case puts the real `applyCategorizations` behind the
+  stand-in and reads a reported row and a `model` row on the card.*
 - **A stale `fieldDoubt` stays on a row whose flag an edit answered.** The
   edit drops the grade, and the doubt is read only under a grade, so nothing
   shows it; it is not cleared.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  an edit on the card, a split and a merge take the edited field's reason with
+  its grade; a row doubted on both fields keeps the other's.*
 - **The offline queue keeps a category's id and not its source.** A row
   drained from it is written without a review step, so nothing reads one.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md),
+  as no gap: the queue holds the image, and its drain grades the category
+  again and writes with no review step, where nothing could read a source.*
 - **The statement and CSV doors have no `device` rows** and the device has no
   `reported` ones. Each sentence exists for the lanes that can reach it; no
   gate holds a lane to its sources.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  one spec drives each of nine doors and holds its rows to its own lane's
+  sources, both ways.*
 - **No device run.** The device's sentence was read through the converter in
   specs and in the emulator, never on an iPhone.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a device run scanned two fixtures in the native build on the simulator; the
+  device lane placed no category for either, so the device's sentence was not
+  reached.*

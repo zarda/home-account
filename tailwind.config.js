@@ -1,10 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: ['selector', '.dark-theme'],
-  // Specs, the helpers only specs load and the test entry point are no source
-  // of the app's classes. Tailwind reads comments and strings as candidates,
-  // so a word standing in one of them would otherwise ship a utility that
-  // nothing in the app uses (#545).
   content: [
     "./src/**/*.{html,ts}",
     "!./src/**/*.spec.ts",
@@ -12,10 +8,7 @@ module.exports = {
     "!./src/app/core/services/testing/**",
     "!./src/test-main.ts",
   ],
-  // The role aliases below that no template names yet. They are the theme's
-  // colour API, documented and read off the page by theme-aliases.spec.ts in
-  // every palette, so they keep shipping although only that spec spells them.
-  // A template that starts naming one makes its entry redundant, not wrong.
+  blocklist: ['container', '!container'],
   safelist: [
     'text-fg-disabled',
     'text-fg-inverse',
@@ -40,9 +33,6 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Semantic aliases resolved from the CSS custom-property tokens in
-        // src/styles.scss, so these utilities follow the active theme without
-        // dark: pairs. (No alpha modifiers — the vars carry opaque colors.)
         income: 'var(--color-income)',
         'income-text': 'var(--color-income-text)',
         'income-soft': 'var(--color-income-light)',
@@ -57,12 +47,6 @@ module.exports = {
         'warning-soft': 'var(--color-warning-light)',
         info: 'var(--color-info)',
         'info-soft': 'var(--color-info-light)',
-        // The text and border ramps, the surfaces and the brand, by role, for
-        // the same reason — and high contrast reaches these too, which a
-        // gray-* or indigo-* utility never does. An /alpha modifier on any
-        // of them generates nothing, with no warning: Tailwind cannot split a
-        // var() into channels. A translucent tint is a color-mix() in the
-        // component stylesheet instead.
         fg: {
           DEFAULT: 'var(--text-primary)',
           secondary: 'var(--text-secondary)',

@@ -1,7 +1,6 @@
 import { pinLeadingMinus, snapDisplayZero } from './money-display.utils';
 
 describe('snapDisplayZero', () => {
-  // JPY has 0 decimals: -0.4 would format as the contradiction "−¥0".
   it('snaps a sub-unit negative to unsigned zero for zero-decimal currencies', () => {
     expect(Object.is(snapDisplayZero(-0.4, 'JPY'), 0)).toBeTrue();
   });

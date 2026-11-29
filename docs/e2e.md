@@ -30,10 +30,10 @@ the account's own key.
 
 That is the point of them — nothing else in the repo exercises the wire or the
 deployed rules — and it is the reason for every constraint below. Read the
-whole thing as one rule: **the run is a reader with thirteen permitted writes,
+whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 124.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 132.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -47,8 +47,8 @@ cannot show — the deployed rules and indexes, the callable's public invoker, a
 mail that arrives — is what journey 78 is for, once, on production after the
 merge. Journey 79 needs one account, but it imports into it, and journey 80
 moves one origin's session between accounts under two open tabs, so both run
-there too; neither touches a household or calls a function. Journeys 81 to 124
-need one account as well, 124 a second with no data, and run there for what
+there too; neither touches a household or calls a function. Journeys 81 to 132
+need one account as well, 124 and 132 a second with no data, and run there for what
 they write and what they need seeded: categories, rules, budgets and a
 household whose colours the seed fixes, a category made and deleted, a rule
 paused and resumed, rules due in the
@@ -76,12 +76,32 @@ a saved search and a recent one, rows with receipts written through the
 page's own service, two goals made in the page and a row linked to one,
 rows deleted through the list once their Undo window has run out, a
 dashboard layout moved and reset, and a fourth account, with no data, made
-on the Auth emulator. None of them calls a function, and only 82, 89, 101,
-103, 121 and 124 open a household page: 82, 101 and 121 to read a dialog
-they cancel, 89 to read
+on the Auth emulator; and, from journey 125 on, what the audit's seed writes
+beside the household's ([Pre-flight](#pre-flight)'s check 7): an invite
+Alex sent and one he received, saved answers, a budget past its threshold, a
+year of rows a year back with their receipt photos, and an empty fourth
+account of its own; beside it a recap switched on and off past the rules,
+rows imported from a file, a member removed and written back past the
+rules, rows, a category and receipt objects written past the rules for
+deletes made through the list and finished at the next start, an undo
+window chosen and put back, rows whose receipt slots are emptied past the
+rules, rows written for a sort, the single-key shortcuts switched off and
+on, and the app lock's PIN set through Settings for the walk. None of them
+calls a function but journey 130, whose second half starts the functions
+emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
+121, 124, 125, 127 and 132 open a household page: 82, 101 and 121 to read a
+dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
-and 124 to read the page's headings.
+124 to read the page's headings, 125 to read its members', invites' and
+goal's names, 127 to remove a member by keys, and 132 to walk it.
+
+**The iPhone simulator: device journeys D1 to D4.** The same two back ends,
+driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
+browser: D1 to D3
+in Mobile Safari against the emulators, and D4 in the native build, which
+signs in to production and runs only on the owner's go-ahead
+([Device journeys](#device-journeys)).
 
 **Journeys 58 to 67 are superseded** by 68 to 78 and are not run. They drove
 the household design of PRs #462 and #463 (ADRs 0152–0156), in which every
@@ -228,8 +248,17 @@ itself, read on the one card any step of journey 118 leaves:
 showing `-$11.73`, where `b5ac8a86` shows `-$10.86`, says the same of the
 parser. For the names per item, the still CSV, the shared helpers, the
 focus indicator and Undo it is the served catalog again:
-`(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.deletedWithUndo`
-is defined on this branch and `undefined` on `16f0ddca`. For
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.restored`
+reads *Restored {{description}}* on this branch and `undefined` on
+`16f0ddca`; the key that branch first named here,
+`transactions.deletedWithUndo`, went when the heard sentence came to name
+the window's length (`c08d14d5`). For the names that hold their item across
+a page, the import at a phone's width, the focus hand-offs, the headings,
+the delete that outlives its page, the reads that end quietly and what #554
+changed it is the served catalog once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.deletedWithUndoFor`
+reads *Deleted {{description}}. {{action}} is available for {{length}}.* on
+this branch and `undefined` on `6933ef86`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -371,7 +400,8 @@ full browser window.
   step. The app is not upset by the change either way: an open viewer
   watched through a mobile→desktop swap stayed open while the table
   re-rendered underneath it.
-- **The wizard's back arrow navigates asynchronously.** The click returns
+- **The wizard's back arrow, named *Back to transactions*, navigates
+  asynchronously.** The click returns
   before the route has changed, so a file handed to the dropzone's input in
   the same breath goes to the wizard the run thought it had left and joins
   that batch. In run 1 that cost a second real provider call on the account —
@@ -585,23 +615,27 @@ const lowest = root => [...root.querySelectorAll('*')]
 
 ## What a run may touch
 
-Thirteen writes are authorised — twelve in the live project, one on the device
+Fourteen writes are authorised — thirteen in the live project, one on the device
 only. Each is put back before the run ends — where part of one cannot be, its
 row says what stays — and the restore is *confirmed* — on screen, or by a
 server read where nothing on screen shows it — not assumed. Three of the
-thirteen are journey 78's, and one of those, the invite, is made **only on the
-user's explicit word**, like journey 19's cache writes. Two are made from the
-iOS simulator rather than a tab, and neither is a numbered journey: the
+fourteen are journey 78's, and one of those, the invite, is made **only on the
+user's explicit word**, like journey 19's cache writes. Three are made from the
+iOS simulator rather than a tab, and none is a numbered journey: the
 on-device receipt check of #464, whose failed-scan record is deleted by the
-user, not the run, and the Home Screen widget's session of #441, whose three
-account writes the run puts back itself and reads back. Journey 67's two, which formed a household of the design
+user, not the run, the Home Screen widget's session of #441, whose three
+account writes the run puts back itself and reads back, and device journey
+D4, made **only on the owner's go-ahead**, whose writes the run puts back
+itself, all but the analytics events it sends and its extra row's budget
+stamps. Journey 67's two, which formed a household of the design
 merged in PRs #462 and #463 (ADRs 0152–0156), are withdrawn with that journey.
 The other nine rows write nothing at all and are listed with them anyway: four
 still cost the account a real provider call, two not even that, one leaves a
 notification standing in the operating system rather than anything on the
 account, and two leave a file on disk — what an import journey, a raised
 notification or an export leaves behind is worth stating rather than leaving
-to be inferred.
+to be inferred. One more, device journeys D1 to D3, writes only into the
+emulators, and is listed for what it leaves on the simulator.
 
 | Action | What it writes | How it is put back |
 |---|---|---|
@@ -621,6 +655,8 @@ to be inferred.
 | Draining a receipt captured offline (journey 36) | One provider call under the account's own key, one transaction document, one storage object under that document's id, one queue record that reaches `completed`, and — for an expense row — the `spent` of any budget on its category: the drain's `addTransaction` recomputes `spent` and `spentPeriod` on every active budget on the row's category and stamps its `updatedAt` | The row deleted through the list, which, once its Undo window has run out or the page has been left by the app's own navigation, removes its receipt object with it and recomputes the budget; the list count read back after that; the completed queue entry cleared from the AI settings page. The delete's recompute writes `spent` and `spentPeriod` afresh and stamps `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run; those stamps, and such a refreshed figure, are what a run leaves changed |
 | Scanning the device-only refund slips in the iOS simulator, signed in to production (#464's on-device check, [ADR 0162](ADR/0162-a-refund-read-on-the-device-is-filed-as-income-and-the-review-asks-about-it.md)) | No document while a scan reads something: `refund.png`, `refund-tender.png` and `jp.png` ([model-probe/README.md](model-probe/README.md)) each go through the camera dialog's library picker and stop on the review card. When analytics consent is on, one `receipt_import` event per scan. A scan that reads nothing writes one failed Import History record, door `camera`. A native read under the strategy's usable floor (`USABLE_CONFIDENCE`, 0.4, `ai-strategy.service.ts`) may make one cloud request under the account's own key. The form's Scan Receipt is not driven: its only file input carries `capture="environment"`, which on the simulator opens a camera with no scene to shoot, so no fixture reaches it and the run takes no shot there. The in-form refund is covered by `transaction-form.component.spec.ts`, `transaction-form.smoke.spec.ts` and journey 79's step 7 | Nothing is confirmed or saved: each review card is left by **Cancel**. `/import/history` is read before the first scan and after the last, and any new failed record is reported: the user deletes it by its own **Delete** — the run does not — and the list is read back without it. The events and the provider requests cannot be recalled |
 | Driving the Home Screen widget in the iOS simulator, signed in to production (#441's session, [ADR 0183](ADR/0183-the-widget-reaches-the-lock-screen-opens-the-dashboard-names-itself-in-the-devices-language-and-follows-the-accounts-language-currency-and-hidden-cards.md); [widget.md](widget.md#the-run-on-record) holds the record) | Three writes to the account's user document, each through the app's own control, and state on the device alone. **W1**, `preferences.enableAppLock`: a PIN made up for the session and set on this device, where it lives and never reaches the account, then *Require a PIN* switched on, so that the widget's locked sentence and a tap through the lock can be driven; the relock timeout is read and never written. **W2**, `preferences.dashboardLayout`: Budget Progress hidden from its card menu and Upcoming Bills from the editor in Settings, so that the widget file's hidden set can be read; the editor writes the whole order on any change. **W3**, `preferences.language`, only as a fallback when the device's language does not reach the web view: it did on 2026-10-22, and the write was not made. On the device alone: the widgets placed on the Home Screen and the Lock Screen, the App Group's snapshot file, the simulator's language and region (`AppleLanguages` and `AppleLocale`, each change followed by a reboot), the software keyboard's preference where a step needs it, and the app reinstalled over the top, never uninstalled, which would sign the account out. Opening the dashboard runs the account's normal catch-up and snapshot writes, as every open does. Never: the base currency, the relock timeout, a sign-out by the run, or a real credential, password or provider key typed by the run (W1's made-up PIN is the one value typed, and it stays on the device) | Each read before the first write, put back, and read again. W1: the lock state read first (off, with no PIN on this device, on 2026-10-22): *Remove PIN*, which turns the lock off, then *Require a PIN* read off, the PIN gone, and the widget's file back on its figures once the dashboard repaints. W2: the arrangement read first, put back with the editor's own switches and not with **Reset**, which would also bring back a card the account hides (AI Insights, on 2026-10-22), then the dashboard repainted and the file read back with `hidden []`. What stays: the editor writes the whole order on any change, so a layout that was absent may now hold the default order explicitly, the arrangement shown unchanged. A scroll that starts on a drag handle moves the card, as it did once on 2026-10-22, when it was moved back at once: scroll from the right edge, clear of the handles. W3: the value read first, written back and read back. The device's languages written back from the values read first, a reboot, and read back; the keyboard preference the same; the widgets removed from both screens; the app left installed, built from a clean tree. The shots stay out of the repository ([Evidence](#evidence)), and `ios/` is checked after every build and left as it was |
+| Device journeys D1 to D3, in Mobile Safari on the iPhone simulator against the emulators ([Device journeys](#device-journeys)) | Nothing on a real account: every write lands in the emulators — D3's undo window of 2 minutes, `preferences.undoWindowSeconds` 120, and its delete of the row `ovf-001`, seeded by `seed-audit.mjs` — and goes with them. On the simulator: Safari's site data for `http://localhost:4300`, which holds emulator tokens only, and three screenshots, `photo-1` to `photo-3`, added to the photo library for D1's pick. Never a production sign-in: Alex signs in through the Auth emulator's own account chooser | The [teardown](#teardown), the origin cleared on the simulator too, by Safari's *Clear History and Website Data* in the simulator's Settings, since no Web Inspector runs check 8's script there: Safari terminated on the simulator, the 4300 server and the emulators stopped, the sessions file and the logs deleted, and the ports check printing nothing. What stays: the three photos in the simulator's photo library; and from the run of 2026-11-26, Safari's site data for localhost, which that run did not clear ([The runs on record](#the-runs-on-record)) |
+| Device journey D4, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | Through the app's own controls, on the account the owner signs in: *Send reminders* switched on (`preferences.enableReminders`), with the simulator's permission to notify allowed; one monthly rule, *D4 device run test*, an expense of NT$1 in Food & Drinks starting the day after next with a reminder one day before, which books one local notification for 09:00 the next morning: from 2026-11-28 on 2026-11-26, and from 2026-11-29 for the second morning, set up on 2026-11-27; `preferences.language`, switched in Settings before 09:00 (step 4), which books the pending notification again in the new language, and to ja and then tc for a scan in each (step 6), not made on 2026-11-27, the morning half having begun at 09:53; one row added for the notice's read, *D4 device run test row*, NT$1, so no real row is at risk, deleted from the list, brought back by **Undo** inside the 10-second window, and deleted again for good, and — for an expense row — the `spent` of any budget on its category: its add and its final delete each recompute `spent` and `spentPeriod` on every active budget on the row's category and stamp its `updatedAt`, while the delete undone inside the window was never made and writes nothing; and receipt scans through the camera dialog's library picker, each stopped on its review card: `refund.png` and the `jp` receipt in English, and one in each of ja and tc, not made on 2026-11-27; and on 2026-11-27, between the two in English, a third start, of the `jp` receipt from **+** → **Scan Receipt** while the wizard held the first's result, whose dialog closed with no card of its own ([the ledger's F40](ui-audit/ledger-2026-11.md#f40-a-second-scan-while-the-wizard-holds-an-earlier-ones-result-shows-the-earlier-row)). When usage statistics are on — always, in the account's plan — the scans' analytics events, one `settings_change` event (`setting` `language`) for each language switch and its put-back, and one `transaction_add` event for the extra row. On the device alone, in the web view's `localStorage`: `home-account.reminders.sent.<uid>`, the log of each reminder booked or raised, and `home-account.reminders.language.<uid>`, the language the pending ones were booked in, each written as a reminder is booked and again at a language switch's re-booking. Not written: the undo window, read at 10 seconds and left. Never a credential typed by the run or a sign-out by it | Each read before the first write, put back, and read again. The extra row deleted for good after **Undo**, and the list's count and the month's expenses read as they were before it was added; the final delete's recompute writes `spent` and `spentPeriod` afresh and stamps `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. The rule deleted through its own menu before its first posting date, the confirm dialog naming it and the notice reading *Recurring transaction deleted*, and Recurring read back with only the account's own rules. *Send reminders* switched off and read off. The language written back to the value read first, and read back; on 2026-11-27 it never left English. The scans: neither review card was continued, nothing was imported, and Import History, read on Your Data before the first scan and after the last, unchanged, with no failed record. The build's `ios/App/App/Info.plist` and `Package.resolved` reverted, and the app terminated. The second morning's rule and *Send reminders*, written again on 2026-11-27 at 10:05, were put back the same way at 11:23 that morning, the read given up: the rule deleted before its first posting date, *Send reminders* off, each read back, the language never switched ([The runs on record](#the-runs-on-record)). What stays: the budget stamps of the extra row's add and final delete, and such a refreshed figure, on any active budget on its category; the analytics events, the scans', the third start's where it sent one, the language switches' and the extra row's, which cannot be recalled; whether a scan made a cloud request, which only a network log could show (none was observed, and the scans carried the *Native Vision OCR* badge); and on the simulator, `refund.png` added to the photo library once more, the delivered notification, consumed by its tap, the permission to notify, which is not among what was put back, and the web view's two reminder keys: switching *Send reminders* off cancels what is still pending and drops its entries from the log, while a reminder that fired keeps its entry until it is sixty days old, and the booked language stays until the account is erased on this device |
 | Importing a scanned receipt (journeys 46 and 50) | Everything *Scanning a receipt* writes, then at **Import**: one transaction document, one storage object under its id, one import-history record naming it, the `spent` of any budget on its category, and the category memory's entry for the receipt's merchant — with the tag memory's beside it where the row was offered a tag | Three restores, each confirmed by a read: the row deleted through the list, which, once its Undo window has run out, removes its receipt object with it and recomputes the budget, and a search for its description then read back empty; the import-history record the Import wrote deleted on `/import/history` by its own **Delete**, and the list read back without it; and every memory entry the Import added or changed — the category memory's for the merchant, and the tag memory's where one was written — through the two memory services, reached from the wizard before the Import. An entry the Import added is removed with `forget(merchantKey)`, and a server read (`exportAll()`) finds the key gone. An entry the merchant already had is put back with `restore(entry)` from a server read taken before the Import — the category memory's `categoryId`, `sampleDescription` and `count`, the tag memory's `tags`, `suppressed`, `sampleDescription` and `count` — and a second server read finds each of those fields as it was first read. Its `updatedAt` is not put back: the write stamps it with the time of the restore. Nor are a budget's fields: the delete's recompute writes `spent` and `spentPeriod` afresh on every active budget on the row's category and stamps its `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. Those stamps, and such a refreshed figure, are what a run leaves changed. Journey 46 has both scripts |
 | Importing the two-row CSV on `/data` (journey 53) | Two transaction documents, and the `spent` of any budget on the expense row's category: the door writes the rows without a recompute each, then recomputes `spent` and `spentPeriod` once on every active budget on that category and stamps its `updatedAt`; the income row moves no budget. No provider call, no import record and no memory | Both deleted through the list, and, once the second one's Undo window has run out or the page has been left by the app's own navigation, a search for `e2e-53` read back empty. Deleting the expense row recomputes the same budgets, writing `spent` and `spentPeriod` afresh and stamping `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run; those stamps, and such a refreshed figure, are what a run leaves changed |
 | Exporting the transactions CSV (journey 53) | Nothing on the account. One server-only read of every transaction, and one CSV file in this browser profile's download folder holding them all in clear text | The file is deleted at the end of the run |
@@ -633,8 +669,11 @@ seconds for the notice's **Undo** before it is made
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
 A second delete, leaving the page by the app's own navigation, hiding the
 page and a sign-out through the app's own controls make a waiting delete
-real sooner, while a reload or a closed tab inside the window can keep the
-row. So each restore above that
+real sooner, while a reload or a closed tab inside the window can leave it
+to the account's next signed-in start on the device, which finishes it a
+moment after the load
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+So each restore above that
 deletes through the list is read back only once its window has run out or
 its page has been left that way: inside the window the list and a search
 read the row gone whether it is gone or not.
@@ -663,7 +702,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 124 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 132 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
@@ -914,7 +953,10 @@ and Sam, in two tabs of one origin, and moves the session between them
 ([auth.md](auth.md) describes what it drives).
 
 Journeys 81 to 124 use the same seed as Alex alone, 124 with an account of no
-data made beside him, and drive the account's own
+data made beside him, and 125 to 132 the audit's seed beside it, run after
+the household's with the same sessions file ([Pre-flight](#pre-flight)'s
+check 7), whose fourth account, Robin Park, holds no data; they drive the
+account's own
 pages: the theme tokens and a category's colour, measured where they are
 painted in both themes (81 and 82, whose last surface is Chen home's budget
 dialog); the papercuts of
@@ -991,7 +1033,29 @@ and the shared focus hand-off of
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 with the stylesheet that ships no spec-only rule of
 [ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)
-(124), which reads an account with no data as well.
+(124), which reads an account with no data as well; and the names that hold
+their item and what they act on across a page, in three languages, of
+[ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)
+(125); the review card at a phone's width and the upload area of
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)
+(126); the focus hand-offs, the one indicator, the pickers and focus clear
+of the Undo notice of
+[ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)
+(127); the headings and looks of
+[ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)
+(128); the delete that outlives its page, the reader's window and the count
+of
+[ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)
+(129), which writes rows of its own past the rules; the reads that end
+quietly and the receipts the server sweeps of
+[ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)
+(130), whose second half runs with the functions emulator; what #554
+changed, of
+[ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)
+(131), with a provider that answers from the page; and the whole app walked
+again, the audit of
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)
+and [its ledger](ui-audit/ledger-2026-11.md) (132).
 [accessibility.md](accessibility.md), [dashboard.md](dashboard.md),
 [reminders.md](reminders.md), [shortcuts.md](shortcuts.md),
 [pwa.md](pwa.md), [receipt-import.md](receipt-import.md),
@@ -1003,7 +1067,9 @@ with the stylesheet that ships no spec-only rule of
 [insights.md](insights.md), [goals.md](goals.md), [forecast.md](forecast.md),
 [backup-restore.md](backup-restore.md),
 [ai-models.md](ai-models.md), [auth.md](auth.md), [i18n.md](i18n.md),
-[csv-format.md](csv-format.md), [data.md](data.md) and
+[csv-format.md](csv-format.md), [data.md](data.md),
+[period-totals.md](period-totals.md), [receipt-quota.md](receipt-quota.md),
+[onboarding.md](onboarding.md) and
 [ui-overflow.md](ui-overflow.md) describe what they drive.
 
 Journeys 87 to 96 build on one another's writes, 97 to 124 on the language
@@ -1110,6 +1176,50 @@ emulator session, in this order:
     whose visit to the household page rewrites his member document there,
     and ends with both restored.
 
+Journeys 125 to 132 run in an emulator session of their own, on both seeds
+([Pre-flight](#pre-flight)'s check 7): the audit's seed holds the invites,
+the saved answers, the budget past its threshold, the hostile rows and the
+empty account they read. Its year of receipt photos leaves Alex two short
+of the free tier's 200 (`RECEIPT_IMAGES` in `seed-audit.mjs`), so on it
+journey 121's first step, which stores six photos, is refused at its second
+row: the run of 25 November met that, the seed keeping its quota as it
+means to, and drove 121's and 123's later steps on the rows there were. A
+regression of 121 or 123 that needs those six photos runs instead in a
+session on the household seed alone, as their runs of 19 and 20 November
+did. The two rows journey 125 imports stand in
+the lists journeys 128, 130 and 131 read; nothing else here rests on another
+journey's writes. In this order:
+
+1. journey 132, first, on the seeds as they stand, before any journey
+   writes, as the walk of 21 November read them, opening `/dashboard` once
+   as Alex before anything else;
+2. journey 125, which switches the recap on past the rules and off again,
+   imports two rows from a CSV, holds a failed purge in the page, switches
+   the language to 日本語 and 繁體中文 and back, and ends in English;
+3. journey 126, which writes nothing, reaches the review card at three
+   widths and drags photos by page events, the pane's pointer resting on
+   a row while one is dragged;
+4. journey 127, which moves and hides dashboard cards and resets the layout,
+   removes Sam from *Chen home* and writes him back past the rules, arms
+   the provider for the note lens, chooses a two-minute undo window and puts
+   it back, and ends with the arm gone;
+5. journey 128, which signs Alex out and in again, lays a page-only wrapper
+   on `/data` and ends with a reload that drops it, in English;
+6. journey 131, which arms the provider and ends it, writes two rows for the
+   sort and deletes them, switches the single-key shortcuts off and on, and
+   ends in English with the switch's field removed past the rules;
+7. journey 130's first half, after 131, which deletes the origin's
+   IndexedDB under each page it reads and reloads after each;
+8. the regressions [When it runs](#when-it-runs) names for the branch, the
+   steps 125 to 131 already drove not driven twice;
+9. journey 129, with the pane in view (its venue paragraph), which writes
+   rows, a category and receipt objects past the rules, chooses the undo
+   window and puts it back, and ends with its rows deleted past the rules;
+10. journey 130's second half, **last**, in a session of its own: the
+    emulators stopped and started again with the functions emulator, the
+    pre-flight's checks 1 to 8 with checks 2 and 3, both seeds again, and
+    Alex signed in.
+
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
 journey 88's step 2, and journey 90's steps 3 to 5. The first run of
@@ -1153,9 +1263,10 @@ edit, with the shots `95-cold-refresh-unknown-ja`,
 `94-refused-after-rows-ja-r3` and `93-edit-day-unset-r3`. Every step it ran
 passed, and it found no further defect.
 
-Journeys 97 to 124 rest on none of the earlier journeys' writes, though 107
-reads the records 105 and 106 write, 115 the goal 113 writes, and 123 the
-rows 121 writes, as 124 does the two-image row 123 brings back; 123's pin
+Journeys 97 to 132 rest on none of the earlier journeys' writes, though 107
+reads the records 105 and 106 write, 115 the goal 113 writes, 123 the
+rows 121 writes, as 124 does the two-image row 123 brings back, and 128,
+130 and 131 the two rows 125 imports; 123's pin
 reads a stored answer journeys 92 and 95 leave, and a run without them
 writes one as journey 92's step 4 does. A run of them alone starts from a
 fresh seed, in English, and journey 99's Sync Now
@@ -2114,7 +2225,7 @@ records the first four defects and
 the fifth, and each of ADRs 0192 to 0197 records what the run read of its
 own screens.
 
-A second run of journeys 121 to 124, on 2026-11-21, drove the branch at
+A second run of journeys 121 to 124, on 2026-11-20, drove the branch at
 26.11.186, at *docs: the records and references follow the last fixes*, in
 this venue, served from that branch's own checkout, with the functions
 emulator left out and the bundle naming `demo-home-account` only. The
@@ -2181,13 +2292,190 @@ opaque fill, where the first run's 6.58 and 6.72 were read against another
 fill; each is over 3:1, and step 2 now gives both.
 [In a hidden pane](#in-a-hidden-pane) now holds the pane's lessons.
 
+The first run of journeys 125 to 131, on 2026-11-25, drove the branch for
+#557 and #554 in this venue, served from that
+branch's own checkout, the emulators started without the functions
+emulator, and the bundle naming `demo-home-account` only. Both seeds ran
+(check 7), the origin was cleared, and Alex was signed in by his session
+record, the welcome skipped. The pane was hidden throughout, at 1024×768
+for journeys 125 to 128, 131 and 130's first half and at its own 529×708
+later in the day, with 320, 375 and 601px reached by emulation; every read
+followed a flush and finished animations. Journeys 125 to 128, 131 and
+130's first half ran from 05:42 to 07:19 on `f5551f29`, those marked
+diagnostic-grade where a state was held in the page, and passed on the
+clauses the run then held them to, but where they met the defects below;
+their steps now state those clauses, each read again after its fix as the
+next paragraph says. Journey 125's seventh step drove journey 121's fifth
+through *Import 2 Transactions* with real clicks, the step the second run
+of 121 to 124 had
+stopped short of: both rows were imported, listed and stored, and the
+record read *completed*. The regressions *When it runs* names for the
+branch followed, journeys 86, 101, 112, 121, 122, 123 and 124 where the
+branch touched their triggers, each step 125 to 131 had driven not driven
+twice. They passed but for journey 121's first step, refused at its second
+row on the audit's seed ([the run order](#emulator-journeys)), and its
+thirteenth, which met the receipt manager's names (below); and but for the
+written passes the branch had made stale, which these journeys now give as
+read: 112's and 122's first two steps under photos first, 121's second with
+*Manage* beside the two *View All*, 123's second with the window's length
+heard, and 124's fifth with the sign-in title at 24px and 700.
+
+The run met eleven defects of the app, recorded in the
+[ADRs](ADR/README.md) whose parts they were, each fixed with its test first
+where it was taken, and read again in this venue: an Enter that committed a
+review card's field opened it again (`338e4d48`), a wrapped file name stood
+centred in the upload list (`7ce1d4ff`), the Data page's count note read as
+the subtitle's second line (`913ce7a8`), a tab link left focus on the old
+tab (`ee60011d`), Spending Patterns, the insight chips, Monthly Comparison
+and the share marks each dropped what they showed when Firestore shut down
+under them (`753db5ef`, `85ff798d`, `89eaaf68`, `2a85d1fa`), a saved
+answer's row said nothing of what it opens (`2b680803`), the receipt
+manager named one shop's monthly rows alike (`748889eb`, `1636df67`), and,
+older than the branch, a notice's overlay pane on a phone took the taps
+meant for the bottom navigation (`bf4ae10c`). The first eight were driven
+again from 09:26 to 09:34 on `2e696db5`, each at the step that met it, and
+held; the last three were read again with the audit's second readings that
+day. Two pairs of insight headings that read alike, *Falling*
+twice and *Recurring payments* twice, are drafted to file
+([the ledger's F28](ui-audit/ledger-2026-11.md#to-file)). What the
+re-drive left: a new load after a shutdown, a **Try again** or a change of
+period, opens a listener on the shut client and spins until a reload
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)'s
+*Known gaps*); the Enter's fix was read at 1024 only, the file name's at
+1024 and 320, and the note's in English only.
+
+Journey 129 needs the pane in view, and the pane did not give it. At 09:40,
+on `2e696db5`, the pane reported itself displayed while its page read
+`hidden`, and every screenshot, every two seconds of a wait and some keys
+turned the page visible and hidden again within 1 to 49 ms; the hidden end
+runs the page's own hide-time flush, which made each waiting delete real at
+once ([In a hidden pane](#in-a-hidden-pane)). Its record written at the
+confirm, the resume of a stored row and the sweep of a row already gone
+passed; Undo emptying the record and the top category's chip were read
+diagnostic-grade, and the eight steps whose window must hold across several
+actions were not driven. On the owner's word those eight were driven from
+13:28 to 13:49, on `9a0c5bf7`, behind a page-only shim that held
+`visibilityState` at `visible` and stopped the page's hide events before the
+app heard them, so every one is diagnostic-grade. Six read as the journey
+says, step 6 leaving by a real **Return** on the focused link where the
+bottom navigation took no tap (below). Two did not: the tab close was a
+reload of the page in its own tab, whose row read 404 5.07 s after the
+next load, and the Tab count at 375 read 95, made on a list still loading.
+A second reading doubted those two,
+and held the two-tab sign-out only for two tabs both visible, as two
+windows side by side show them (step 11 says why). The tab close and the
+Tab count were driven again from 14:06 to 14:29 behind a narrower shim that
+let `pagehide` through, with a real tab close and a list scrolled to its
+end: both held, 70 presses to Undo at 1024px and 143 at 375. The shim's run
+met that bottom navigation, which took no tap under a notice, fixed above.
+
+Journey 130's second half ran from 10:01 to 10:11 on `2e696db5`, between
+journey 129's first attempt and its simulated run, the emulators started
+again with the functions emulator and both seeds run again;
+[the run order](#emulator-journeys) now puts it last. Check 2 was skipped,
+on the belief that no secrets file meant no feedback or invite function;
+the functions emulator loaded them all and ran the feedback trigger with
+empty secrets (check 2 says what it did). Every clause passed. Two
+readings are the venue's: the Storage emulator ignores
+`ifGenerationMatch` on a delete, so the triggers' generation guard is the
+functions tests' alone, and the quota's recount triggers, bound to the
+deployed bucket, never fire here. The emulators were then started again
+without the functions emulator, and both seeds run again, for journey
+129's later runs and the audit's second readings.
+
+[The audit's ledger](ui-audit/ledger-2026-11.md) records the second readings
+of its fixes, made in the same venue on 25 and 26 November. The venue was
+torn down on 26 November as [Teardown](#teardown) says: the origin cleared
+on a static page, the 4300 server and the emulators stopped, the sessions
+file and the logs deleted, the ports check printing nothing. The device
+runs of 26 and 27 November are under [The runs on record](#the-runs-on-record).
+[ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)
+to
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)
+each record what the run read of their parts, under *What the browser runs
+found*. Journey 132 was not part of this run.
+
+The second run of journeys 125 to 132, on 2026-11-28, drove the same
+branch after its comment strip in this venue, served from that branch's own
+checkout and the bundle naming `demo-home-account` only, in two passes, each
+set up from check 1 and ended by [Teardown](#teardown): a first pass at
+`e34a7112`, from 19:01 UTC on the 27th to 00:25 UTC, and a re-drive at
+`85f9a75d`, with the fixes the first pass asked for, from 02:04 to 05:23
+UTC. In each the emulators started without the functions emulator, both
+seeds ran, the origin was cleared and Alex was signed in by his session
+record, the welcome skipped. The pane reported itself hidden throughout both
+while its page read `visible` and ran its frames, throttled
+([In a hidden pane](#in-a-hidden-pane)); every read followed a flush and
+finished animations, and what rests on paint or on a frame's timing is
+diagnostic-grade. Journeys 125, 126, 127, 129, 131 and 130's first half
+passed on every clause's sense. Journey 128 and the regressions failed on
+this protocol's text alone, on figures and words the branch or the venue had
+made stale and on scripts that read what their clauses did not mean, and
+their steps now give what was read: 86.5's four chords, 101.5's count from
+the header and its equality on the household seed alone, 121.7's cards as
+the venue's data and 121.8's reworded Japanese name, 123.1's ratios,
+124.2's Reset that cannot be pressed and 124.4's hidden origins, and 128.7's
+positions from the card's top. The passing journeys' text now gives what was
+read too: 126.9's figures by the helper's rounding, 127's hold on trusted
+keyups and its clause for steps 1 and 4 to 8, 129.3's bound and 129.9's
+count, and 131.6's dismissed hint. Journey 132 failed on readings the ledger
+did not hold. Journey 130's second half stopped at check 2, the checkout
+holding no `functions/.secret.local`, and check 2 now says how to write one.
+
+The regressions *When it runs* names for the branch followed in the first
+pass: journeys 86, 101, 112, 114, 121, 122, 123 and 124, each step driven
+where the branch touched its trigger by a change other than the comment
+strip and not driven twice where 125 to 131 had driven it; for the steps
+only the strip touched, the build stands in. Journey 121's first step was
+refused at its second row on the audit's seed, as before, and its later
+steps ran on the rows that were stored. The re-drive took what the first
+pass had left undriven, read on another element or not timed: journey 100's
+first step, 101.5 against the header's count, 101.6, 120.4 and 120.5,
+121.10 and 123.9.
+
+Three of the app defects the first pass met were fixed, each with its test
+first, recorded in the [ADRs](ADR/README.md) whose parts they were, and read
+again in the re-drive: Settings' Sign Out left the reader signed out on
+`/settings` (`1bec97d4`, `e3547506`), driven again at 1024 and 375; the
+phone header stayed off screen while keyboard focus moved inside it
+(`ead03a14`, `3327cce7`, `ef8f7e73`, `366366a5`), read again at 375 and 320,
+diagnostic-grade, since the header hides on a frame; and the category
+manager's kind toggle read *Total Expenses* (`caebabef`, `e9419f11`,
+`0f709001`, `157f385c`), driven again in en, ja and tc. The audit's P7 and
+P8 did not see the focus indicator Material draws beside a native
+checkbox's input, which paints, 2px at 15.49:1; the probes now look there
+(`324e24a9`). What both passes met above the size rule is drafted in
+[the ledger's *To file*](ui-audit/ledger-2026-11.md#to-file), F44 to F57,
+and F3, F20 and F25 are amended.
+
+Journey 130's second half ran last in the re-drive, from 05:08 to 05:15 UTC,
+the emulators stopped and started again with the functions emulator, on a
+placeholder secrets file of the shape check 2 now gives, five keys, host
+`127.0.0.1`, port `1`, mode 600 and gitignored, placed before the
+re-drive: all eight functions loaded, the feedback trigger's two sends were
+refused at `127.0.0.1:1`, and every clause held but two the readings could
+not settle: step 7's 1.5 s bound, which the poll's resolution could not
+judge on the trigger's first, cold delivery, the step now allowing two
+seconds; and step 12's *no notice*, which rests on two reads and no watch.
+Each pass was torn down as [Teardown](#teardown) says: the origin cleared
+on a static page, the 4300 and 4399 servers and the emulators stopped, the
+sessions file, the log and `firestore-debug.log` deleted, the ports check
+printing nothing; the teardown now names the static servers' ports and the
+debug log a redirected start still writes.
+[ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)
+to
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)
+each record what the second run read of their parts, under *Run 2*.
+
 ### Pre-flight
 
-Journeys 79 to 124 call no function, and neither do 72 and 73. A run of only
-those skips checks 2 and 3 and starts the emulators without the functions
-emulator, `--only auth,firestore,storage` in check 4 — which is also how they
-start in a checkout without `functions/.secret.local`, whose functions that
-emulator would not load (check 2).
+Journeys 79 to 129, 131 and 132 call no function, and neither do 72 and 73;
+130 starts the functions emulator for its second half. A run of only those
+skips checks 2 and 3 and starts the emulators without the functions
+emulator, `--only auth,firestore,storage` in check 4, which is also how they
+start in a checkout without `functions/.secret.local`: the functions
+emulator loads its functions without that file and runs the feedback
+trigger on an empty mail host (check 2).
 
 1. **The ports are free.** `npm run smoke` takes the same ports, and a
    standing `emulators:start` is invisible to `pgrep -f emulators:exec`, so
@@ -2195,15 +2483,44 @@ emulator would not load (check 2).
 
    ```bash
    pgrep -f emulators:exec
-   lsof -nP -iTCP:8080 -iTCP:9099 -iTCP:9199 -iTCP:5001 -iTCP:4400 -iTCP:4500 -iTCP:4300 -sTCP:LISTEN
+   lsof -nP -iTCP:8080 -iTCP:9099 -iTCP:9199 -iTCP:5001 -iTCP:4400 -iTCP:4500 -iTCP:4300 -iTCP:4399 -iTCP:8123 -sTCP:LISTEN
    ```
+
+   4399 is a static server of `docs/ui-audit/tools/probes`, where a run
+   started one to load the probes, and 8123 the static server
+   [Fixtures](#fixtures) feeds files from: a static server left standing
+   from an earlier run is no emulator, and only its port shows it.
 
 2. **The emulator secrets exist.** `functions/.secret.local` (gitignored)
    gives the five feedback secrets emulator-only values: the feedback trigger
-   declares all five and the invite callable four of them, and the functions
-   emulator loads neither while a secret either declares has no value. Its
+   declares all five and the invite callable four of them. The functions
+   emulator loads both whether the secrets have values or not. Run 1 of
+   journey 130's second half, on 2026-11-25, started it with no such file:
+   all eight functions loaded, the emulator asked Secret Manager for the
+   five secrets of `demo-home-account` and was refused (403), and the
+   feedback trigger ran on each of the audit seed's two feedback entries
+   with every secret empty, its send falling back to the local default port
+   (`ECONNREFUSED ::1:587`) with no recipient. Nothing listened there, so no
+   mail left; with this file nothing depends on that. Its
    SMTP host is `127.0.0.1` and its port `1`, where nothing listens, so every
-   send fails fast and no mail leaves. Read the key names, never the values:
+   send fails fast and no mail leaves. A checkout without it is given one
+   before the functions emulator starts, mode 600, its other three values
+   placeholders that name no account:
+
+   ```bash
+   (umask 077; printf '%s\n' FEEDBACK_SMTP_HOST=127.0.0.1 FEEDBACK_SMTP_PORT=1 \
+     FEEDBACK_SMTP_USER=emulator FEEDBACK_SMTP_PASS=emulator \
+     FEEDBACK_EMAIL_TO=feedback@example.invalid > functions/.secret.local)
+   ```
+
+   `.gitignore`'s `functions/*.local` keeps it out of the repository, and
+   `functions.ignore` out of a deploy's upload. With such a file, the second
+   run of journey 130's second half, on 2026-11-28, read all eight functions
+   initialized, no log line on a secret and none on a 403, and
+   `onFeedbackCreated` running once on each of the audit seed's two feedback
+   entries, each send logged as *feedback mail failed Error: connect
+   ECONNREFUSED 127.0.0.1:1*: those are the lines expected, and the only
+   sends. Read the key names, never the values:
 
    ```bash
    grep -o '^[A-Z_]*=' functions/.secret.local
@@ -2221,13 +2538,15 @@ emulator would not load (check 2).
    It prints exactly `FEEDBACK_SMTP_HOST=127.0.0.1` and
    `FEEDBACK_SMTP_PORT=1`, with no quotes. Anything else — the Ethereal recipe
    in [feedback.md](feedback.md) leaves a real server there — stops the run
-   before journey 68.
+   before journey 68, and before journey 130's second half.
 
 3. **The functions are built.** The emulator loads `functions/lib`:
    `npm --prefix functions run build`. Once the emulators run (check 4), the
    log names `inviteToHousehold`, `onHouseholdMemberDeleted` and
    `onHouseholdDissolved` as initialized: journeys 74 and 75 read the
-   triggers' work.
+   triggers' work. It names `onTransactionUpdated` and
+   `onTransactionDeleted` too, the receipt triggers journey 130's second
+   half reads.
 
 4. **The emulators run, functions included**, in the background, with their
    log kept outside the repository:
@@ -2271,6 +2590,22 @@ emulator would not load (check 2).
    repository, and the script refuses one inside it: the records carry live
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
+
+   For journeys 125 to 132, and for D3, the audit's seed follows, with the
+   same file:
+
+   ```bash
+   node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json
+   ```
+
+   It writes, for Alex, what the audit and those journeys read: goals, a
+   custom category whose budget its rows exceed, a year of rows a year back
+   with receipt photos two short of the free limit, saved answers and
+   searches, feedback, sign-in events, the four hostile rows in this month,
+   and an invite he sent to Kai and one Sam sent him; then an empty fourth
+   account, Robin Park, whose record joins the others in the file as
+   `robin`. Its two feedback entries are what the feedback trigger runs on
+   wherever the functions emulator runs (check 2).
 
 8. **The origin starts clean.** At `http://localhost:4300`, unregister the
    service worker, delete the caches and every IndexedDB database, and clear
@@ -2398,8 +2733,9 @@ The accounts share this origin's Firestore cache and its `localStorage`,
 whose household entries are keyed by account. A seeded account has not
 finished the welcome, so its first boot opens it, and every tab that loads
 as that account before it is skipped shows its own — the guard against a
-second welcome is per page (`onboarding.service.ts:38-47`): **Skip** it in
-each, a write to the emulators only.
+second welcome is per page (`OnboardingService`'s `attemptedFor` signal,
+read by its `shouldShow`, in `onboarding.service.ts`): **Skip** it in each,
+a write to the emulators only.
 
 ### In a hidden pane
 
@@ -2443,6 +2779,21 @@ widened the first label (journey 120's run). Before calling such a reading a
 finding, set a probe observer on the same element and see whether it is told
 anything; if it is not, the reading is the venue's, and the spec that holds
 the behaviour is the evidence.
+
+**A pane reported hidden can still run its frames.** The pane can report
+itself hidden while its page reads `visibilityState` `'visible'`, its
+screenshots show what the DOM holds, and its frames run, throttled: in the
+second run of journeys 125 to 132, on 2026-11-28, two
+`requestAnimationFrame`s answered in 0.5 and 18.3 ms and a probe
+`ResizeObserver` was told twice at one start, and right after a reload at
+375 none answered for 1.5 s, until a screenshot. So probe the frames at the
+start and again before a reading that rests on one. Where they run, what the
+DOM, layout, focus, keys and hit tests give stands as read; what rests on
+paint, a shot, a hover's look or a colour sampled from a screenshot, or on
+when a frame comes, a hide run from a frame callback or a delay timed in the
+page, stays diagnostic-grade, since those frames are the pane's throttled
+ones and not a screen's. A record says which of the two each reading is:
+*layout-grade* is no grade here.
 
 The last line is for an open dialog. A dialog is a view tree of its own,
 attached to the application beside the page's, so the page's flush never
@@ -2564,6 +2915,47 @@ to 124 met four more traps, none of them the app's:
   starts no swipe by design: a drag from there is a tap, and opens the edit
   form (journey 123's step 7).
 
+**What the first run of journeys 125 to 131 met.** None of it the app's:
+
+- **A pane that says it is displayed can hold its page hidden.** In
+  journey 129's first attempt the pane reported itself displayed while
+  `document.visibilityState` read `'hidden'`, and every screenshot, every
+  two seconds of the pane's wait and some keys turned the page visible and
+  hidden again within 1 to 49 ms. Each flip ends hidden, and a hidden page
+  runs its own hide-time flush, which makes a waiting delete real at once,
+  by design. Read `visibilityState` before any step that spans an Undo
+  window; where it reads `'hidden'`, the step waits for a pane in view, or
+  is driven behind a page-only shim and recorded diagnostic-grade, as
+  journey 129 says.
+- **A key reaches a hidden page only at its next task.** In that attempt a
+  **Return**, **End** and **Return** arrived together at the screenshot
+  that followed them. Take a screenshot before a page's first real key, and
+  read late keys in a later evaluation.
+- **Emulation draws classic scrollbars.** Under the pane's phone emulation
+  the shell's scroller and the review list each take 8px for a scrollbar,
+  where a phone's take none, so a width read there is 8px short of a
+  phone's. Journey 126 reads such a width as drawn and, for one evaluation,
+  with `scrollbar-width: none` set inline on those scrollers and removed in
+  the same evaluation: diagnostic-grade, and both figures recorded.
+- **Pointer clicks stall under emulation.** Reach a control there by
+  focusing it from the console after a screenshot and pressing a real key;
+  where input stalls, a load at the same size frees it (journeys 126 and
+  127).
+- **The key tool sends whole presses.** A press is a `keydown` and its
+  `keyup` a few milliseconds apart, so no key is held: a held key is read as
+  a synthetic repeat with the real `keyup` held back by a capture listener,
+  diagnostic-grade (journey 127). The tool cannot send `?`, which is
+  dispatched instead, diagnostic-grade (journey 131); its **Cmd+A** selects
+  nothing in a field, so clear one with **End** and **Backspace**s; and its
+  **Escape** reaches no overlay, so a `keydown` with `key` `Escape` and
+  `keyCode` 27 is dispatched on the open calendar or dialog (journeys 125
+  and 127).
+- **The pane's console keeps its latest few hundred entries.** A journey
+  that deletes the origin's IndexedDB on page after page logs hundreds of
+  Firestore warnings, and the pane drops the oldest unread; a log laid per
+  load, `console.error` and `console.warn` wrapped to record each call and
+  pass it on, is the evidence (journey 130).
+
 ### Reading past the rules
 
 The journeys read back — and in places write — documents past the rules,
@@ -2632,11 +3024,12 @@ the form. State only, diagnostic-grade, and recorded as such.
 
 Journey 96's `available.set(true)` is not enough here. It marks Claude up,
 and the same flag set on Gemini builds no model: `assertVisionTransport`
-throws while both handles are null (`gemini.service.ts:210-218`). Nor is a
+throws while both handles are null (its
+`if (!this.textModel && !this.visionModel)` in `gemini.service.ts`). Nor is a
 fake import alone: the strategy brings the providers up again on a change of
 connectivity, the drain's `cloudProvidersReady` waits on such a bring-up,
 and each one reads the keys and clears Gemini when they name none
-(`cloud-llm-provider.service.ts:106-123`).
+(`initializeProviders` in `cloud-llm-provider.service.ts`).
 
 **Arming.** Only on a full load of `/import/file`, once the wizard holds its
 catalogue: `ng.getComponent(document.querySelector('app-import-wizard')).categories().length`
@@ -2686,9 +3079,11 @@ the form's description suggestion offers nothing.
 
 - `handle` is `'text'` or `'vision'` by which of the two
   `getGenerativeModel` calls built the model, the text handle's first
-  (`gemini.service.ts:115-116`), and never by the model id: both defaults are
+  (`initializeGemini` in `gemini.service.ts` builds `this.textModel`, then
+  `this.visionModel`), and never by the model id: both defaults are
   the same model. A receipt read tries the text handle first and moves to
-  the vision handle only past a rate limit (`visionModelsFor`, `:220-224`), so
+  the vision handle only past a rate limit (`visionModelsFor`, whose list
+  for a receipt is `[this.textModel, this.visionModel]`), so
   a single-photo `receiptParse` logs `'text'` with an image, while Gemini's
   itemizer, `receiptItems`, asks the vision handle alone
   (`extractWithPositionMetadata`).
@@ -2697,7 +3092,7 @@ the form's description suggestion offers nothing.
   above 0.
 - `text` is the first part, the rendered prompt. Match it by substring and
   never by equality: Gemini puts `JSON_ONLY_PREAMBLE` ahead of every JSON
-  prompt (`renderedText`, `:495-499`).
+  prompt (`renderedText` in `gemini.service.ts`).
 
 The receipt markers come in a pair, each in one render function of
 `receipt.prompts.ts`, so a request names its prompt by carrying one and not
@@ -2718,7 +3113,8 @@ await ng.getComponent(document.querySelector('app-header')).router.navigateByUrl
 ```
 
 Never `/ai`: the page reads the keys through the same patched read
-(`ai-settings-page.component.ts:254`), so its Gemini key field would show
+(`loadApiKeys`'s `await this.providerKeys.resolve()` in
+`ai-settings-page.component.ts`), so its Gemini key field would show
 the made-up value, and a blur there would save it to the emulator account.
 Never `/dashboard`, `/reports`, `/settings` or `/search-history` either, nor
 any other page whose components inject the weekly recap, the AI summary or
@@ -2769,15 +3165,17 @@ leave it: check 8 reloads because a sign-in follows, and here a reload
 boots the app again, signed out, and that boot opens its databases and
 writes its keys back. Cookies are out of scope: one set on `localhost` is
 shared by every port on it, and the session is not kept in one. Close the
-tabs, stop the 4300 server and the emulators — nothing is imported or
-exported, so they keep nothing — delete the sessions file, the file holding
-the empty account's session record where journey 124 made one, the note of
-journey 85's test PIN where one was kept, and the emulator log, and run the
-ports check again, both of pre-flight check 1's commands: they print
-nothing. Emulators started with their output left to firebase-tools,
-rather than sent to check 4's log, write `firebase-debug.log` and
-`firestore-debug.log` into the checkout's root instead; a clean stop
-removes the first, and the second is deleted here. Both are gitignored.
+tabs, stop the 4300 server, any static server that was started, the probes'
+on 4399 or a fixtures server on 8123, and the emulators — nothing is
+imported or exported, so they keep nothing — delete the sessions file, the
+file holding the empty account's session record where journey 124 made one,
+the note of journey 85's test PIN where one was kept, and the emulator log,
+and run the ports check again, both of pre-flight check 1's commands: they
+print nothing. The emulators write `firebase-debug.log` and
+`firestore-debug.log` into the checkout's root even with their output sent
+to check 4's log, the Firestore emulator logging at its `FINE` level; a
+clean stop removes the first, and the second stays until it is deleted
+here. Both are gitignored.
 
 ## The journeys
 
@@ -2894,17 +3292,27 @@ removes the first, and the second is deleted here. Both are gitignored.
 | 109 | A shared file lands in the upload area (emulators) | Stash rows written as the share-target worker writes them, drained on a real load into the dropzone's row and thumbnail and the wizard's selection alike; kept through a pick and a real Remove named for its file; a second share joining the open wizard; the shares the gate refuses named in one alert, rewritten in a live switch of language; two photos of one name each keeping its own preview; and a photo row's name column at a real 375px | `109-shared-row.png`, `109-after-remove.png`, `109-second-share.png`, `109-refused-share.png`, `109-same-name.png` |
 | 110 | The shipped parser on a rendered review card, diagnostic-grade (emulators) | The device's reading of a total over a regular price in parentheses and of a priced line over its total, built in the page by the shipped parser and carried through the camera's converter onto a real review card, the aside's amount flagged by a sentence that names the scan | `110-aside-flag.png`, `110-priced-line.png` |
 | 111 | The upload area's one control (emulators) | One tab stop on the empty upload area under a real Tab, the ring its zone draws round Browse inside a real clip in both contrasts, and the picker asked once for a real key or a real click anywhere on the zone and never from its list | `111-browse-ring.png`, `111-csv-dropped.png`, `111-ring-high-contrast.png`, `111-ja.png` |
-| 112 | Photos numbered among photos (emulators) | Badges, arrows and names that count photos among photos in a real pick with a CSV in it, in three languages, and a real drag on a handle and a real click on an arrow stepping a photo past the CSV, which keeps its place | `112-csv-then-two-photos.png`, `112-after-handle-drag.png`, `112-ja.png`, `112-tc.png`, `112-a-csv-b.png`, `112-after-up-click.png` |
+| 112 | Photos numbered among photos (emulators) | Badges, arrows and names that count photos among photos in a real pick with a CSV in it, the photos listed above the CSV, in three languages, and a real drag on a handle and a real click on an arrow moving a photo among the photos, the CSV keeping its place last | `112-csv-then-two-photos.png`, `112-after-handle-drag.png`, `112-ja.png`, `112-tc.png`, `112-a-csv-b.png`, `112-after-up-click.png` |
 | 113 | A goal card at rest, and its names (emulators) | Every resting line of a real goal card and the Goals tab's hint painted in the muted token at full opacity in four palettes, and the card's Edit and Delete named for their goal in three languages | `113-goal-light.png`, `113-goal-dark.png`, `113-goal-dark-hc.png`, `113-goal-light-hc.png`, `113-goal-ja.png`, `113-goal-tc.png` |
 | 114 | The forecast's notes (emulators) | The forecast's note, its bucket note over a long range and its rate caption painted in the muted token at full opacity in four palettes, beside a chart drawn in the palette the page is in | `114-forecast-30d-light.png`, `114-forecast-year-90d-light.png`, `114-forecast-year-90d-dark.png`, `114-forecast-year-90d-dark-hc.png`, `114-forecast-year-90d-light-hc.png` |
 | 115 | Names that tell items apart (emulators) | A slider and a switch named by their words, Sign out named at a real 375px, a review card's fields and overrule, the search removes, the list's note and receipt buttons and a goal's item deletes each named for its item, and the filters' toggle saying what it opens and Save search whether its box is open, all read in a real layout | `115-budget-slider.png`, `115-ai-auto-sync.png`, `115-settings-375-sign-out.png`, `115-review-two-rows.png`, `115-not-a-duplicate.png`, `115-save-search-ring.png`, `115-search-suggestions.png`, `115-list-note-receipt.png`, `115-goal-item-deletes.png`, `115-filter-toggle.png` |
 | 116 | Sentences end in the reader's stop (emulators) | A Japanese reader's date sentences joined by 。 on a real review card and on the form's scan flag and its tooltip, read through the provider's real prompt answered from the page, the keep button named first by the words it shows, and focus back on the menu's button once the form its entry opened is cancelled | `116-card-keep-date-ja.png`, `116-form-verify-tooltip-ja.png` |
 | 117 | Totals read by where their figures are printed (emulators, diagnostic-grade) | A coupon, round cash, an unmarked change and a bare total over its parts each reach a real review card as the total with the scan's flag on the amount, in three languages; a spaced sign and a subtotal with its tax reach it unflagged; and the flag stands clear of the figure it asks about | `117-coupon-flag.png`, `117-round-cash.png`, `117-spaced-sign.png` |
 | 118 | Dates that take no price, a total with no mark, asides and a code-only receipt (emulators, diagnostic-grade) | A date printed after a spaced price, wrapped onto two lines or year first with two digits leaves the total its own; a total printed with no currency mark reaches a real review card as the total, asked about; a lost parenthesis and a refund printed as an aside ask about the type; a model that reads the cash on a receipt with a code and no sign is disputed; and a lone card is shown whole at phone width | `118-bare-total.png`, `118-aside-type.png`, `118-lone-card.png` |
+| 119 | Review sentences that name where a grade came from (emulators) | The review card's category dot naming what graded the category — the file, the reviewer, memory, a backup — and quoting no percentage for them, with an unsourced answer saying so, on a real review card in three languages | `119-file-and-unresolved.png` |
+| 120 | The reader's language, late: a sort, a filter date, an open calendar and a tab link (emulators) | Descriptions sorted as the account's language orders them and again after a switch, From refused with a reason a reader can see and hear, an open calendar's close button in the new language, and a budgets tab link followed while the page is open | `120-sort-tc.png`, `120-from-refused.png` |
 | 121 | Names per item and per sibling, holding the words they show (emulators) | Controls stamped once per item and siblings that show together each named by their item or by what they act on, holding the words they show, on real goal cards, a real review card, import record, insight cards and receipt manager, the dashboard and the AI page, in three languages; the save box's caption on its pill in four palettes; and focus on the checked toggle after a real Enter clears the period chip | `121-goals-1024.png`, `121-review-names.png`, `121-ai-names.png`, `121-save-caption.png`, `121-thumbnails.png` |
-| 122 | The upload area: a CSV that holds still, a slot where a photo will land, and measured chips (emulators) | A CSV's row unmoved while a photo is held past it and a real pointer's drag, the empty slot and the lifted row as a browser paints them in four palettes and at two widths, the handle's and arrows' targets, and the receipt-or-statement chips scored in four palettes, a second press keeping the pick | `122-mid-drag.png`, `122-real-drag.png`, `122-phone-drag.png`, `122-chips.png` |
+| 122 | The upload area: a CSV that holds still, a slot where a photo will land, and measured chips (emulators) | A CSV's row, listed after the photos, unmoved while a photo is held above it and under a real pointer's drag, the empty slot and the lifted row as a browser paints them in four palettes and at two widths, a long-named photo lifted with its badge whole, only the empty zone repainting under a real hover, the handle's and arrows' targets, and the receipt-or-statement chips scored in four palettes, a second press keeping the pick | `122-mid-drag.png`, `122-long-name-lift.png`, `122-zone-hover.png`, `122-real-drag.png`, `122-phone-drag.png`, `122-chips.png` |
 | 123 | A focus indicator inside every button, focus and Undo after a delete, and a quiet dashboard (emulators) | Material's indicator inside eleven kinds of button after a real Tab, scored in four palettes; a row deleted by real keys and a real swipe leaving at once with focus on the row now in its place, its notice above a real bottom bar, and Undo bringing it back; the delete made real when the window ends, on leaving and before a sign-out, with no request for an emptied receipt slot; and a real Firestore shutdown under the dashboard reaching no global handler | `123-indicator-fab.png`, `123-deleted-notice.png`, `123-phone-notice.png`, `123-swipe-drawer.png` |
 | 124 | Headings one level apart, focus handed on, and a stylesheet without spec-only rules (emulators) | Every page's and tab's headings one level apart, as Alex and as an account with no data, at two widths and in both themes; the shared focus hand-off after real keys on the layout editor and the receipt viewer; and a served stylesheet with no spec-only rule, its alias utility painting its token, beside the sign-in page's one heading | `124-outline-dashboard.png`, `124-empty-dashboard.png`, `124-login.png` |
+| 125 | Names, in three languages (emulators) | The household's buttons named for their goal, member, invite or household, *Try again* named for its member after a purge failed in the page, the import's two Backs, the dashboard's two dismissals, Settings' switches, the filters' calendars, a saved answer's Refresh and View and the twelve single-choice groups, each read in place in en, ja and tc, and journey 121's two rows imported with real clicks | `125-household-ja.png`, `125-household-tc.png`, `125-received-invite.png`, `125-try-again.png`, `125-import-backs.png`, `125-dismissals.png`, `125-switches.png`, `125-review-names.png`, `125-calendars.png`, `125-history-names.png`, `125-retries.png` |
+| 126 | The import at a phone's width, and the upload area (emulators) | The review card a grid at 320 and 375px and a row at 601, its glyph-only controls answering a press across 40px, the wizard's table at a phone's width, photos listed above a CSV, a real hover repainting only the empty zone, no lift while a photo is held, focus handed to *Add more files* after a pick through a Browse a real Tab focused, the focused chip's state layer in four palettes, and a long name and a jump of two rows dragged clear of the CSV | `126-card-320.png`, `126-glyph-targets.png`, `126-cards-375.png`, `126-row-601.png`, `126-photos-first.png`, `126-empty-zone-hover.png`, `126-browse-focused.png`, `126-no-lift-mid-hold.png`, `126-chip-focused.png`, `126-long-name-lift.png`, `126-two-row-jump.png` |
+| 127 | Hand-offs and the held key (emulators) | Focus handed on by real keys after a card's move and hide, the period chip's clear, a photo's arrow, *Add part* and a member's removal, a held key's repeats dropped; Material's indicator on a switch, a tab, a menu item and an import chip in dark; a picker opened from a menu giving focus back to its button; the note lens's hand-offs through a provider answering from the page; and focus clear of the Undo notice at 375px | `127-switch-dark.png`, `127-tab-dark.png`, `127-menu-item-dark.png`, `127-chip-dark.png`, `127-add-part.png`, `127-show-original.png`, `127-try-again.png`, `127-clear-of-notice.png`, `127-last-row.png` |
+| 128 | Headings and looks (emulators) | The outlines of Settings, its categories link, the AI page, Import History, Reports' five tabs and the welcome; the sign-in title in every page title's size and weight at 1024 and 320px; *Manage* and *View All* alike and Budget Progress padded like its neighbours at three widths in both themes; and the Data page's count note in three languages | `128-welcome.png`, `128-login-1024.png`, `128-login-320-dark.png`, `128-budget-progress-320-dark.png`, `128-dashboard-1024-light.png`, `128-dashboard-1024-dark.png`, `128-data-note-en.png`, `128-data-note-ja.png`, `128-data-note-tc.png` |
+| 129 | A delete that outlives its page, the window, the count (emulators; diagnostic-grade where the page is held in view) | A delete kept on the device and finished at the next start after a real tab close, the reader's window of 30 seconds and until leaving, standing still under a dialog, Ctrl/Cmd+Z from the list and not from the search box, real Tab presses to Undo at two widths, the header's count through a filter change and a scroll, a sign-out in a second tab, and the top category's chip leaving with its row | none |
+| 130 | Reads that stop, receipts that go (emulators; its second half with the functions emulator) | A real Firestore shutdown under the dashboard, the transaction list and Budgets' and Reports' tabs, each keeping what it showed with no notice and no handler line; and the receipt triggers deleting an emptied slot's object and every object of a deleted row, a later append and a raced upload kept | `130-dashboard.png`, `130-transactions.png`, `130-monthly.png`, `130-patterns.png` |
+| 131 | What #554 changed (emulators) | A categorizer's two answers in their new sentences in three languages through a provider answering from the page, a doubt leaving with a retyped amount, a sort that turns over with the language, a refused date's reason gone with a switch at two widths, a tab link followed on an open Reports page, and the single-key shortcuts off and on | `131-dots-en.png`, `131-dots-ja.png`, `131-dots-tc.png`, `131-amount-flag.png`, `131-amount-retyped.png`, `131-sort-tc.png`, `131-from-refused.png`, `131-from-cleared-375.png`, `131-tab-link.png`, `131-palette-off.png`, `131-add-by-n.png` |
+| 132 | The whole app, walked again (emulators) | Every route, state, width, palette, language, text size and motion the audit's matrix names read again by its probes, each fixed row confirmed and nothing new at five widths, two themes and three languages | `132-<tier>-<route>.png` |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -2999,7 +3407,8 @@ usage statistics → switch on.
   paragraph when a provider key exists and the account's grounding level is
   not `off`. The card is whole without the narrative; a missing paragraph is
   not a failure ([rag-insights.md](rag-insights.md)).
-- Close the card (×) → it goes → reload → it stays gone. The dismissal is
+- Close the card (×, named *Dismiss last week's recap*) → it goes →
+  reload → it stays gone. The dismissal is
   device-local and keyed by the recapped week's Monday.
 - Settings → switch off → Dashboard → no card.
 
@@ -3136,8 +3545,9 @@ for duplicates — the earlier verdict stands.* Neither is guaranteed with a
 one-receipt fixture against a real account: they are what to recognise if
 they appear, not part of the pass.
 
-Leave by the review step's **Back**, then the wizard's own back arrow to
-Transactions. The processing step behind the review offers Continue and
+Leave by the review step's **Back**, then the wizard's own back arrow,
+*Back to transactions*, to Transactions. The processing step behind the
+review offers Continue and
 nothing else once it has succeeded, so the stepper's header is the only way
 further back — and neither route imports anything.
 
@@ -3165,12 +3575,16 @@ and the type toggle take as many lines as the card's width leaves them.
 Below 600px the wizard trims the 24px a side Material pads each step's
 content with to the 5px the upload area's focus ring needs at its widest,
 3px and its 2px offset under high contrast, drawn round the zone while
-Browse has keyboard focus (journey 111), and takes those back out of its
-own gutter (`import-wizard.component.scss`), so at 375px the card is about
-273px wide and its content column (`.card-main`) about 189px; before that
-rule the column was 141px, and every chip stood on a line of its own
-([ui-overflow.md](ui-overflow.md), where journey 79's 375px step measures
-it). How the row wraps is the meta row doing what it is built to, not a
+Browse has keyboard focus (journey 111), and takes those back out of the
+shell's gutter, the wizard keeping none of its own there
+(`import-wizard.component.scss`). The card is a grid there: the checkbox's
+40px column beside the description and amount, and every row under them
+across the card's width. At 375px the card is 321px wide on a phone and
+305px in a pane that draws 8px scrollbars (journey 126); the content
+column beside the checkbox was about 189px before the grid, and 141px
+before the step's padding was trimmed, when every chip stood on a line of
+its own ([ui-overflow.md](ui-overflow.md), where journey 79's 375px step
+measures it). How the row wraps is the meta row doing what it is built to, not a
 failure; no threshold for it is pinned anywhere, so do not read one off a
 single run. The chips and the editors keep their 40px tap targets at every
 width.
@@ -3179,8 +3593,10 @@ Two more readings, in journey 15's order: with the split field open on the
 card, and — once the split has made two — with the merge menu open over
 the part. What is pinned is what these controls own: every **Split**,
 **Merge…** and **Remove** trigger inside its own card's box and 40px
-tall, and the open split field inside that box too — the 288px probe's own
-reading of them, taken here at the wizard's real width:
+tall, and the open split field inside that box too — the overflow spec's
+own reading of them in its 256px box
+(`transaction-preview-table.overflow.spec.ts`), taken here at the wizard's
+real width:
 
 ```js
 [...document.querySelectorAll('.transaction-card')].every(card => {
@@ -3203,7 +3619,7 @@ the pass here now, on every card:
   .every(c => c.scrollWidth <= c.clientWidth + 1);
 ```
 
-`true`. The pixel of slack is the 288px probe's own, for a sub-pixel width
+`true`. The pixel of slack is the overflow spec's own, for a sub-pixel width
 that reads one over with nothing hiding. The category suggestion chip that
 used to push a real receipt's card wider than that no longer can: its
 section now shrinks with the card instead of sizing itself to the label's
@@ -3241,9 +3657,10 @@ while Material's step padding still stood at that width, saw the pass
 criterion met exactly, not just under it: the card **225px**, the label's
 box **68px** at the 12px floor, and the account's longest category name,
 *Hotels & Accommodation* (22 rendered characters), at **3** lines. The card
-is about 273px there now, its content column about 189px, so the column the
-label sits in is wider than that run's: record the label's box and line
-count afresh, against the same bound, rather than against those figures.
+is 305px there now in a pane and 321px on a phone, a grid whose rows under
+the checkbox span its width, so the row the label sits in is wider than
+that run's: record the label's box and line count afresh, against the same
+bound, rather than against those figures.
 
 Take that reading with the card on screen. A card read before it scrolls
 into view answers a collapsed **34px**, with a **0px** label, under
@@ -3373,8 +3790,11 @@ same rows. **Keep** settles the chip the way journey 8's Keep does: the chip
 goes and the button takes the check.
 
 Every row's category chip reads *Other* and wears the low-confidence dot,
-tooltip *Low confidence (30%) — please review and select the correct
-category*. Nobody named a category in this file, so the door says as much
+tooltip *No category could be suggested — please pick one*, where it read
+*Low confidence (30%) — please review and select the correct category*
+before the dot named where its grade came from
+([ADR 0190](ADR/0190-a-review-sentence-names-where-its-grade-came-from-and-quotes-a-percentage-only-where-a-model-reported-one.md)).
+Nobody named a category in this file, so the door says as much
 instead of vouching for the one it fell back to. A `categoryId` the backup
 did name would keep the full grade and the green dot, which is a case this
 fixture deliberately does not carry — three rows, one reading.
@@ -4242,7 +4662,9 @@ leave its notice alone, the pointer off it, until it goes ten seconds on,
 or leave the page by the app's own navigation, which makes the delete real
 at once. Read nothing back before then: a row inside its window has left
 the list but is not yet deleted. Nor reload or close the tab inside the
-window, which can keep the row.
+window, which can leave the row stored until the account's next signed-in
+start on the device finishes its delete
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 
 **Pass — the confirmation, and the restore.** Each delete reads *"Delete
 this part of \"e2e-27 split\"? Its other parts stay,"* naming the purchase
@@ -4671,8 +5093,10 @@ the notice's **Undo**
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)):
 go to the AI settings page by the app's own navigation, which makes the
 delete real as the list's page goes, or wait for the notice to go first;
-never by a reload or a typed address inside the window, which can keep the
-row. That page's **Clear Queue** control is disabled while nothing is
+never by a reload or a typed address inside the window, which can leave
+the delete to the next start, finished a moment after the load
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+That page's **Clear Queue** control is disabled while nothing is
 pending, so the completed record goes through the queue's own seam from the
 page's console:
 
@@ -5234,8 +5658,10 @@ seconds for its notice's **Undo** before it is deleted
 the second delete makes the first real. Leave the second's notice alone,
 the pointer off it, until it goes, or leave the page by the app's own
 navigation and come back; then search `e2e-53`: none. A search inside the
-window finds none whatever was deleted, and a reload inside it can keep the
-row. Delete the exported file at the end of the run.
+window finds none whatever was deleted, and a reload inside it can leave
+the delete to the next start, finished a moment after the load
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+Delete the exported file at the end of the run.
 
 Two shots: the preview, and the two rows in the list.
 
@@ -6421,21 +6847,29 @@ type grade).
    ```js
    const card = document.querySelector('.transaction-card');
    card.scrollIntoView({ block: 'center' });
+   const look = getComputedStyle(card);
    ({
      fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
      card: Math.round(card.getBoundingClientRect().width),
-     content: Math.round(card.querySelector('.card-main').getBoundingClientRect().width),
+     grid: [look.display, look.gridTemplateColumns, getComputedStyle(card.querySelector('.card-main')).display],
    });
    ```
 
-   **Pass:** `fits` is `true`, the card about **273px** wide and its content
-   column about **189px**, the first run's figures. A pixel or two either
-   way is rounding; a **141px** column is the failure. Below 600px the
-   wizard pads each step's content 5px a side where Material pads it 24px,
-   and a margin of −5px takes those 5px back out of its own 16px gutter, so
-   the content keeps the width the first run measured with no padding at
-   all (`import-wizard.component.scss`) — a viewport query no Karma window
-   can apply ([ui-overflow.md](ui-overflow.md)). Shot: `79-review-375.png`.
+   **Pass:** `fits` is `true`; the card **305px** wide where the pane draws
+   its two 8px scrollbars, on the shell's scroller and on the review list,
+   and **321px** where it draws none, as on a phone; and `grid`
+   `['grid', '40px 221px', 'contents']` (`40px 237px` with no
+   scrollbars): the checkbox's column beside the description and
+   amount, the rows under them across the card, as journey 126's step 3
+   read them on 2026-11-25. `.card-main` is `display: contents` there and
+   measures 0 wide, so its width, which this step used to read, says
+   nothing. A pixel or two either way is rounding; a card that is not a
+   grid below 600px is the failure. Below 600px the wizard keeps no gutter
+   of its own and pads each step's content 5px a side where Material pads
+   it 24px, and a margin of −5px takes those 5px back out of the shell's
+   16px gutter (`import-wizard.component.scss`) — a viewport query no Karma
+   window can apply, which the table's own container query stands in for
+   there ([ui-overflow.md](ui-overflow.md)). Shot: `79-review-375.png`.
 
    Still at 375px, the dropzone's focus ring, which those 5px make room
    for: the step's content container clips at its own box
@@ -6648,7 +7082,9 @@ The marker on `window` dies with the document, so it tells a page that
 reloaded from one that did not. The two `sessionStorage` values survive a
 reload of the same tab. The wrapper goes on once per document — a page
 armed again without reloading keeps the one it has — and stamps the time of
-every report the app's error handler logs (`global-error-handler.ts:39`).
+every report the app's error handler logs (`handleError`'s
+`console.error('[GlobalErrorHandler]', unwrapped)` in
+`global-error-handler.ts`).
 
 **The read**, in each tab after each step, again until it stops changing:
 
@@ -6692,7 +7128,7 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
      it through its own SDK.
    - **Pass, both lists:** *Supermarket*, *Airport taxi*, *Train tickets*
      and *Convenience store*, and none of *Electric bill*, *Hardware store*
-     or *Bookshop* (`seed-household.mjs:98-122`).
+     or *Bookshop* (the `USERS` rows in `seed-household.mjs`).
    - **Pass, the console:** tab 1's counts where they stood. Tab 2's
      `[GlobalErrorHandler]` count is up by no more than its `departing`
      entries — the page the run reloaded reported nothing of its own — and
@@ -6702,7 +7138,7 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
      user menu names *Sam Lee* in both.
    - Shot: `80-reloaded-as-sam.png`, tab 1.
 2. **A sign-out from tab 2.** Arm both. In tab 2, the header's user menu →
-   **Sign Out** (`header.component.ts:218-223`).
+   **Sign Out** (`logout()` in `header.component.ts`).
    - **Pass, tab 2:** `{ marker: 'armed', fresh: false, path: '/login' }` —
      its own sign-out took it to the sign-in page and reloaded nothing. Its
      `departing` is recorded as a diagnostic: its own sign-out is not the
@@ -6717,7 +7153,9 @@ every report the app's error handler logs (`global-error-handler.ts:39`).
    - **Pass, tab 1:** `{ marker: undefined, fresh: true, departing: [],
      path: '/dashboard' }` — the signed-out page heard the sign-in,
      reloaded, and `publicGuard` sent it to `/`, which redirects to the
-     dashboard (`auth.guard.ts:94`, `app.routes.ts:23`). The user menu names
+     dashboard (`publicGuard`'s `router.navigate(['/'])` in `auth.guard.ts`,
+     and `{ path: '', redirectTo: 'dashboard', pathMatch: 'full' }` in
+     `app.routes.ts`). The user menu names
      *Alex Chen*, no welcome opens — Alex skipped it in the setup — and the
      console count is where it stood.
    - **Pass, tab 2:** on `/dashboard` as Alex too, by the run's reload.
@@ -7464,9 +7902,12 @@ opened on this origin since, run
        .map(k => Math.round(k.getBoundingClientRect().top))).size);
    ```
 
-   **Pass:** `[1, 1]` at both widths: each chord stays on one line, and the
-   keys column wraps only between chords. The first run found ⌘ at the end
-   of one line and its K alone on the next. Close the palette.
+   **Pass:** `[1, 1, 1, 1]` at both widths, one count for each of *Ctrl+K*,
+   *⌘K*, *Ctrl+Z* and *⌘Z*, the undo chords listed since
+   [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+   each chord stays on one line, and the keys column wraps only between
+   chords. The first run found ⌘ at the end of one line and its K alone on
+   the next. Close the palette.
 6. **The install card.** `/about`. A real `beforeinstallprompt` cannot be
    seen in a pane, which is an embedded browser with no install UI of its
    own (ADR 0168's Known gaps), so hand the page a synthetic one with a
@@ -7627,11 +8068,11 @@ what each removal could have broken, where only a browser shows it.
 
    A load can find the network again, and so can a real click in a hidden
    pane: it turns the page visible as it lands, `PwaService`'s
-   `visibilitychange` re-check (`pwa.service.ts:76-80`) finds the network,
-   and the press meets the no-provider card instead of the queue. The first
-   run of journeys 111 to 116 met that card on a real click sent straight
-   after `offline`; the scripted press in the same evaluation queued the
-   scan.
+   `visibilitychange` re-check (`initializeListeners` in `pwa.service.ts`)
+   finds the network, and the press meets the no-provider card instead of
+   the queue. The first run of journeys 111 to 116 met that card on a real
+   click sent straight after `offline`; the scripted press in the same
+   evaluation queued the scan.
 
    While the write is held, flush the wizard and read the step:
 
@@ -9452,13 +9893,13 @@ real click.
    reads `'<alex-uid>:true'` there, and `isOnline()` is back to `true`.
    That the hidden pane's page turning visible is what does it is read from
    the code, not from the trace: `PwaService`'s `visibilitychange` re-check
-   (`pwa.service.ts:76-80`) puts the device back online, and the strategy's
-   effect brings up the online attempt. That bring-up's `reinitialize`
-   carries the patched key, so a second arm parks at the same gate. The
-   sign-out's reset, `reinitialize(undefined)`, supersedes both, and the
-   Pass reads the same for one load or two.
+   (`initializeListeners` in `pwa.service.ts`) puts the device back online,
+   and the strategy's effect brings up the online attempt. That bring-up's
+   `reinitialize` carries the patched key, so a second arm parks at the same
+   gate. The sign-out's reset, `reinitialize(undefined)`, supersedes both,
+   and the Pass reads the same for one load or two.
 2. **The page's own sign-out.** The header's user menu → **Sign Out**
-   (`header.component.ts:218-223`). **Pass:** `location.pathname` reads
+   (`logout()` in `header.component.ts`). **Pass:** `location.pathname` reads
    `'/login'` and `window.__f` is still defined: the page awaited its
    sign-out and navigated, and reloaded nothing. Then read, in separate
    evaluations, until it holds:
@@ -9468,11 +9909,12 @@ real click.
    ```
 
    Only the strategy's sign-out branch sets it to `null`, right after it
-   starts the reset (`ai-strategy.service.ts:214-217`), and the reset moves
-   the façade's count and supersedes OpenAI's and Claude's arms before its
-   first await. A rendered `/login` proves nothing: the router has moved,
-   but a root effect runs only on a tick, and the strategy's has not had
-   one yet.
+   starts the reset (`this.providersInitializedFor.set(null)` after
+   `this.cloudLLMProvider.resetProviders()` in `ai-strategy.service.ts`),
+   and the reset moves the façade's count and supersedes OpenAI's and
+   Claude's arms before its first await. A rendered `/login` proves nothing:
+   the router has moved, but a root effect runs only on a tick, and the
+   strategy's has not had one yet.
 3. **Released after the reset.** Only once step 2's read holds:
 
    ```js
@@ -9582,7 +10024,8 @@ decision (ADR 0180), and nothing here reads them.
 
    The rule starts and points at midnight UTC on the 1st of next month, and
    that is the point of it. Step 2 loads the dashboard, whose catch-up
-   (`dashboard.component.ts:498`) posts every occurrence of an active rule
+   (`this.recurringService.catchUpRecurringTransactions()` in
+   `dashboard.component.ts`) posts every occurrence of an active rule
    that has come due. A rule seeded the way journey 93 seeds its own, on a
    5th already past, would post a row in the orphan category on that load,
    and the journey would be reading a row it did not write. A pointer in
@@ -9721,7 +10164,8 @@ decision (ADR 0180), and nothing here reads them.
    preview counted all 60 rows unmatched, each bound for its type's
    catch-all. *fix: the data page loads the category catalog its CSV export
    and import read* subscribes when the page opens, as the reports page does
-   (`reports.component.ts:146-161`; ADR 0180's *What the browser runs
+   (`categoriesSub`, taken in `ngOnInit` and released in `ngOnDestroy` of
+   `reports.component.ts`; ADR 0180's *What the browser runs
    found*). The re-check after the fix read 133 categories on the page, a
    CSV naming each row's own category, and a preview of 59 rows, `0`
    unmatched. The orphan was gone by then — the file held one row fewer,
@@ -10060,9 +10504,10 @@ past the rules.
    label now floats with nothing set.
    *fix(ui): a floated select label is not cut short by the room kept for
    its arrow* gives the notch Material's floated cap under the class the
-   outline does set (`styles.scss:119-121`; ADR 0180's *What the browser
-   runs found*). The re-measure on the served bundle read Category, Currency
-   and Country whole.
+   outline does set (the
+   `.mdc-notched-outline--notched .mdc-notched-outline__notch` rule in
+   `styles.scss`; ADR 0180's *What the browser runs found*). The re-measure
+   on the served bundle read Category, Currency and Country whole.
 
    **What the second run found.** At 1024px the *From* and *To* fields
    showed `10/31` of their date, a 40px input against an 86px date, and
@@ -10325,19 +10770,24 @@ through its `MatDatepickerInput`, whose field is private, as above.
    format.
 5. **Typing, day first and year first.** Write the format past the rules the same way
    (`preferences.dateFormat`, `"DD/MM/YYYY"`), reload, open the panel and
-   read step 1's read. **Pass:** *開始* reads `'01/10/2026'`. Select that
+   read step 1's read. **Pass:** *開始* reads the first of the month, day
+   first: `'01/10/2026'` in October, `'01/11/2026'` in November. Select that
    field's text, type `05/03/2026` with the real keyboard and press Tab,
    then:
 
    ```js
    const start = ng.getComponent(document.querySelector('app-transaction-filters')).filters.startDate;
    [start && [start.getFullYear(), start.getMonth() + 1, start.getDate(), start.getHours(), start.getMinutes()],
-     ng.getComponent(document.querySelector('app-transactions')).transactions().length];
+     ng.getComponent(document.querySelector('app-transactions')).transactionCount()];
    ```
 
-   **Pass:** `[[2026, 3, 5, 0, 0], <rows>]`: 5 March, read day first, at
-   local midnight, and the list counting every row from then on: 58 in the
-   first run, since the seed's rows begin in May. Then `08/09/2026`:
+   The count is the header's, `transactionCount()`: `transactions()` is the
+   list's window, which opens at 50 rows and grows to no more than 100, so
+   its length counts a range of more than 50 rows as 50. **Pass:**
+   `[[2026, 3, 5, 0, 0], <rows>]`: 5 March, read day first, at
+   local midnight, and the list counting every row from then on to the To
+   date: 58 in the first run, since the seed's rows begin in May, and 68 on
+   both seeds on 2026-11-28. Then `08/09/2026`:
    `[2026, 9, 8, 0, 0]` and fewer rows, 10 in the first run, whose REST read
    of the account held no row from 8 to 30 September. Then `2026-03-05`,
    which a leading four-digit year reads year, month, day under every order: `[2026, 3, 5, 0, 0]` again, at midnight where the
@@ -10350,14 +10800,18 @@ through its `MatDatepickerInput`, whose field is private, as above.
      .find(f => f.querySelector('mat-label').textContent.trim() === '開始');
    [ng.getComponent(document.querySelector('app-transaction-filters')).filters.startDate,
      field.classList.contains('mat-form-field-invalid'), field.querySelector('mat-error') !== null,
-     ng.getComponent(document.querySelector('app-transactions')).transactions().length];
+     ng.getComponent(document.querySelector('app-transactions')).transactionCount()];
    ```
 
-   **Pass:** `[null, true, false, <rows>]`, with the count `05/03/2026`
-   gave, 58 in the first run: the text names no day in this order, so the
-   field is invalid and the filter is dropped. The error shows as the outline
-   alone, with no sentence: the filter's compact fields have no room for one,
-   which ADR 0182's *Known gaps* record. Clear the field.
+   **Pass:** `[null, true, false, <rows>]`, the count every row to the To
+   date: the text names no day in this order, so the field is invalid and
+   the filter is dropped. On the household seed alone, whose rows begin in
+   May, that is the count `05/03/2026` gave, 58 in the first run; the audit
+   seed's rows from 2024 and 2025 put it higher, 140 against 68 on
+   2026-11-28. No `mat-error` shows; since *fix: the filter dates tell a
+   screen reader why a date is refused* (`3cc7fde1`) the field is described
+   by its `.date-error` sentence, *正しい日付を入力してください。*, under
+   `filters-from-error-0`. Clear the field.
 6. **Quick add, switched live.** On `/transactions`, first read the insight
    chips above the list:
 
@@ -10486,12 +10940,13 @@ step 6's chip as `'本月新增: 電費'` after the switch.
   supplies.
 - **The calendar's words.** `app-datepicker-intl.spec.ts`, under *a rendered
   picker*, reads each label from the catalog; `app.smoke.spec.ts` builds the
-  app's own provider graph and reads the filters' two toggles as the
-  `datepicker.openCalendarFor` key, since Karma serves no catalog, and the
-  calendar's own labels as the root's; with no catalog it cannot tell the
-  two apart, so `transaction-filters.component.spec.ts`, *names each
-  calendar button for its own date field, in* en, ja and tc, reads each
-  one's words.
+  app's own provider graph and reads each of the filters' two toggles by
+  its computed name through an echoing translator, the
+  `datepicker.openCalendarFor` key with each field's own key slotted, so
+  the two read apart with no catalog served, then the bare key once the
+  echo is lifted, and the calendar's own labels as the root's;
+  `transaction-filters.component.spec.ts`, *names each calendar button for
+  its own date field, in* en, ja and tc, reads each one's words.
 - **The forms.** `transaction-filters.component.spec.ts`, the recurring
   dialog's spec (a cleared start, a parse error on the start and on the end,
   **Save** held) and `household-goal-dialog.component.spec.ts`.
@@ -12413,8 +12868,13 @@ in English ([the run order](#emulator-journeys)), with no provider, on
 arrows and the buttons' names counted every file: with a CSV first the
 photos read 2 and 3, a photo's arrow swapped it with the CSV beside it, and
 in `[a, csv, b]` b's up arrow gave `[a, b, csv]`. Photos are now numbered
-among photos, in place: the files keep the order they were picked in, a
-photo's move or drop steps past a row that is no photo, and such a row is
+among photos. They were first numbered in place, the files kept in the
+order they were picked in and a photo's move or drop stepping past a row
+that is no photo; since
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)
+photos stand together above every other file, each kind in the order it
+was picked, so a CSV picked first or between photos lists after them, a
+photo's move or drop is among photos alone, and a row that is no photo is
 never dragged and never moves. A photo's buttons read *Move photo N (name)
 up*, *… down* and *Remove photo N (name)*, N its badge; any other file's
 remove reads *Remove file N (name)*, N its place among the files that are
@@ -12458,13 +12918,16 @@ the drag are made at the pane's own width.
    'handed';
    ```
 
-   **Pass:** `rows` `['e2e-112.csv', 'e2e-112-a.png', 'e2e-112-b.png']`;
-   `badges` `[null, '1', '2']`; `arrows`
-   `[[], [true, false], [false, true]]`, photo 1's up and the last photo's
+   **Pass:** `rows` `['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv']`,
+   the photos above the CSV picked before them;
+   `badges` `['1', '2', null]`; `arrows`
+   `[[true, false], [false, true], []]`, photo 1's up and the last photo's
    down disabled; `names`
-   `[['Remove file 1 (e2e-112.csv)'], ['Move photo 1 (e2e-112-a.png) up', 'Move photo 1 (e2e-112-a.png) down', 'Remove photo 1 (e2e-112-a.png)'], ['Move photo 2 (e2e-112-b.png) up', 'Move photo 2 (e2e-112-b.png) down', 'Remove photo 2 (e2e-112-b.png)']]`;
-   and `drag` `[[false, false], [true, true], [true, true]]`, the CSV's row
-   neither draggable nor handled. Shot: `112-csv-then-two-photos.png`.
+   `[['Move photo 1 (e2e-112-a.png) up', 'Move photo 1 (e2e-112-a.png) down', 'Remove photo 1 (e2e-112-a.png)'], ['Move photo 2 (e2e-112-b.png) up', 'Move photo 2 (e2e-112-b.png) down', 'Remove photo 2 (e2e-112-b.png)'], ['Remove file 1 (e2e-112.csv)']]`;
+   and `drag` `[[true, true], [true, true], [false, false]]`, the CSV's row
+   neither draggable nor handled. The first runs read the CSV first,
+   `[null, '1', '2']`, before photos stood together. Shot:
+   `112-csv-then-two-photos.png`.
 
    **A real drag.** Log the list's drop, then take the two points:
 
@@ -12474,25 +12937,26 @@ the drag are made at the pane's own width.
    const drop = zone.onFileDrop.bind(zone);
    zone.onFileDrop = event => { window.e2eDrops.push([event.previousIndex, event.currentIndex]); return drop(event); };
    const rows = [...document.querySelectorAll('app-file-dropzone .file-item')];
-   const handle = rows[2].querySelector('.drag-handle').getBoundingClientRect();
-   const onto = rows[1].getBoundingClientRect();
+   const handle = rows[1].querySelector('.drag-handle').getBoundingClientRect();
+   const onto = rows[0].getBoundingClientRect();
    [[Math.round(handle.left + handle.width / 2), Math.round(handle.top + handle.height / 2)],
      [Math.round(handle.left + handle.width / 2), Math.round(onto.top + onto.height / 2)]];
    ```
 
    Drag photo 2 by its handle from the first point to the second, the
    middle of photo 1's row, as a real pointer: press, move at least twice,
-   release. Aim at photo 1's row, not the CSV's above it: CDK sorts only
-   among its drag items, and a pointer over a row that is none sorts
-   nothing, so a photo carried onto the CSV's row without crossing photo
-   1's drops where it started, as the dropzone's spec holds.
+   release. Aim at photo 1's row: CDK sorts only among its drag items, and
+   a pointer over a row that is none sorts nothing, so a photo carried
+   onto the CSV's row drops where it started, as the dropzone's spec holds.
    **Pass:** `window.e2eDrops` `[[1, 0]]`, photo 2 to the first place among
    the photos; `rows`
-   `['e2e-112.csv', 'e2e-112-b.png', 'e2e-112-a.png']`, the CSV still at
-   index 0 and the two photos swapped; `badges` and `arrows` as before; and
-   `names` renumbered, *Move photo 1 (e2e-112-b.png) up* first among the
-   photos' and *Remove photo 2 (e2e-112-a.png)* last. Nothing of the drag
-   is left:
+   `['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv']`, the two photos
+   swapped and the CSV still last; `badges` and `arrows` as before; and
+   `names` renumbered, *Move photo 1 (e2e-112-b.png) up* first and *Remove
+   photo 2 (e2e-112-a.png)* the last photo's. The run of 25 November
+   pressed at (885, 384) and released at (885, 294); in a hidden pane the
+   release can land a frame late, so read after a screenshot. Nothing of
+   the drag is left:
 
    ```js
    [document.querySelectorAll('.cdk-drag-preview, .cdk-drag-placeholder').length,
@@ -12509,9 +12973,9 @@ the drag are made at the pane's own width.
 
    **In Japanese and Traditional Chinese.** Switched as journey 109's step
    5 does, with no load. **Pass:** `names` in Japanese
-   `[['1番目のファイル（e2e-112.csv）を削除'], ['1枚目の写真（e2e-112-b.png）を上へ移動', '1枚目の写真（e2e-112-b.png）を下へ移動', '1枚目の写真（e2e-112-b.png）を削除'], ['2枚目の写真（e2e-112-a.png）を上へ移動', '2枚目の写真（e2e-112-a.png）を下へ移動', '2枚目の写真（e2e-112-a.png）を削除']]`,
+   `[['1枚目の写真（e2e-112-b.png）を上へ移動', '1枚目の写真（e2e-112-b.png）を下へ移動', '1枚目の写真（e2e-112-b.png）を削除'], ['2枚目の写真（e2e-112-a.png）を上へ移動', '2枚目の写真（e2e-112-a.png）を下へ移動', '2枚目の写真（e2e-112-a.png）を削除'], ['1番目のファイル（e2e-112.csv）を削除']]`,
    and in Traditional Chinese
-   `[['移除第 1 個檔案（e2e-112.csv）'], ['將第 1 張照片（e2e-112-b.png）上移', '將第 1 張照片（e2e-112-b.png）下移', '移除第 1 張照片（e2e-112-b.png）'], ['將第 2 張照片（e2e-112-a.png）上移', '將第 2 張照片（e2e-112-a.png）下移', '移除第 2 張照片（e2e-112-a.png）']]`:
+   `[['將第 1 張照片（e2e-112-b.png）上移', '將第 1 張照片（e2e-112-b.png）下移', '移除第 1 張照片（e2e-112-b.png）'], ['將第 2 張照片（e2e-112-a.png）上移', '將第 2 張照片（e2e-112-a.png）下移', '移除第 2 張照片（e2e-112-a.png）'], ['移除第 1 個檔案（e2e-112.csv）']]`:
    Japanese counts a photo with 枚目 and a file with 番目, Traditional
    Chinese with 張 and 個. The multi-image hint above the list stays whole,
    two lines in Japanese and one in Traditional Chinese:
@@ -12536,16 +13000,20 @@ the drag are made at the pane's own width.
    'handed';
    ```
 
-   **Pass:** `rows` `['e2e-112-a.png', 'e2e-112.csv', 'e2e-112-b.png']`;
-   `badges` `['1', null, '2']`, the photos 1 and 2 either side of the CSV;
-   `arrows` `[[true, false], [], [false, true]]`; and `names` led by *Move
-   photo 1 (e2e-112-a.png) up*, then *Remove file 1 (e2e-112.csv)*, then
-   *Move photo 2 (e2e-112-b.png) up*. Shot: `112-a-csv-b.png`. Then a real
+   **Pass:** `rows` `['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv']`,
+   the CSV picked between the photos listed after them;
+   `badges` `['1', '2', null]`;
+   `arrows` `[[true, false], [false, true], []]`; and `names` led by *Move
+   photo 1 (e2e-112-a.png) up*, then *Move photo 2 (e2e-112-b.png) up*,
+   then *Remove file 1 (e2e-112.csv)*. The first runs read
+   `['e2e-112-a.png', 'e2e-112.csv', 'e2e-112-b.png']`, the photos 1 and 2
+   either side of the CSV. Shot: `112-a-csv-b.png`. Then a real
    click on **Move photo 2 (e2e-112-b.png) up**. **Pass:** `rows`
-   `['e2e-112-b.png', 'e2e-112.csv', 'e2e-112-a.png']`, the CSV unmoved at
-   index 1; `badges` `['1', null, '2']`; `names` renumbered, *Move photo 1
+   `['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv']`, the CSV unmoved and
+   last; `badges` `['1', '2', null]`; `names` renumbered, *Move photo 1
    (e2e-112-b.png) up* in the first row and *Move photo 2 (e2e-112-a.png)
-   up* in the last; and `e2ePicks` `[]`. The arrow used to swap b with
+   up* in the second; focus on *Move photo 1 (e2e-112-b.png) down*; and
+   `e2ePicks` `[]`. The arrow used to swap b with
    the CSV beside it. Shot: `112-after-up-click.png`.
 3. **Focus after a move to either end.** From step 2's list, focus **Move
    photo 1 (e2e-112-b.png) down** from the console,
@@ -12557,10 +13025,11 @@ the drag are made at the pane's own width.
      document.activeElement.getAttribute('aria-label') ?? document.activeElement.tagName];
    ```
 
-   **Pass:** `[['e2e-112-a.png', 'e2e-112.csv', 'e2e-112-b.png'], 'Move photo 2 (e2e-112-b.png) up']`:
-   the moved photo is last, the arrow pressed is disabled there, and focus
+   **Pass:** `[['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv'], 'Move photo 2 (e2e-112-b.png) up']`:
+   the moved photo is last among the photos, the CSV still after it, the
+   arrow pressed is disabled there, and focus
    is on that row's other arrow. Press **Enter** again. **Pass:**
-   `[['e2e-112-b.png', 'e2e-112.csv', 'e2e-112-a.png'], 'Move photo 1 (e2e-112-b.png) down']`.
+   `[['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv'], 'Move photo 1 (e2e-112-b.png) down']`.
    The first run met focus on `<body>` after each such move: a disabled
    button gives its focus up, and with two photos every move ends at an
    end. *fix(a11y): keyboard focus stays with a photo moved to either end of
@@ -12575,8 +13044,10 @@ the drag are made at the pane's own width.
    and press **Enter** once, a real key. Flush, and read step 3's pair in a
    later evaluation. **Pass:**
    `[['e2e-112-b.png', 'e2e-112-a.png'], 'Remove photo 2 (e2e-112-a.png)']`:
-   the CSV is gone, and focus is on the remove of the row that took its
-   place. Press **Enter** again. **Pass:**
+   the CSV is gone, and focus is on the remove of the row before it, since
+   the CSV now lists last; the first runs, with the CSV first, read focus
+   on the remove of the row that took its place. Press **Enter** again.
+   **Pass:**
    `[['e2e-112-b.png'], 'Remove photo 1 (e2e-112-b.png)']`, the row before,
    since the row removed was the last. Press **Enter** once more. **Pass:**
    `[[], 'BUTTON']`, `document.activeElement.matches('.browse-btn:focus-visible')`
@@ -12606,41 +13077,56 @@ the drag are made at the pane's own width.
 **What stays in the specs, and why.**
 
 - **The numbers and the moves.** `file-dropzone.component.spec.ts`, under *a
-  pick that mixes photos and a CSV*: *with a CSV first, the badges read 1
-  and 2 and the first photo's up arrow is disabled*, *with two photos before
-  a CSV, the second photo's down arrow is disabled*, *a photo's arrow steps
-  past a CSV and leaves it in place*, *a drop reorders photos among
+  pick that mixes photos and a CSV*: *with a CSV picked first, the badges
+  read 1 and 2 and the first photo's up arrow is disabled*, *with two photos
+  before a CSV, the second photo's down arrow is disabled*, *a photo's arrow
+  swaps it with the photo beside it, a CSV picked between them kept below
+  the photos*, *a drop reorders photos among
   themselves* and *a downward drop reorders photos among themselves*, each
   handing `onFileDrop` the photos' own indices, *a drop on the CSV's row
   leaves the list as it was*, *offers no drag on a non-photo row*, whose
-  drag items are the photos alone, *holds a CSV's row still while a photo
-  is dragged past it* and *moves nothing for a photo dropped on the CSV's
+  drag items are the photos alone, *keeps a CSV's row below the photos
+  while a photo is dragged onto the one above it* and *moves nothing for a
+  photo dropped on the CSV's
   row*, both through mouse events the spec dispatches past CDK's start,
   *names two CSVs of one name apart, and the photo among the photos*, and
   *names carry the badge's number in* en, ja and tc. Under
   *focus after a photo moves*, its six cases, among them *hands focus to
   Move up when Enter moves a photo to the last place*, *follows a photo a
-  click moves past a CSV to the first place* and *moves a photo one place
+  click moves to the first place, a CSV picked between the photos* and
+  *moves a photo one place
   for an Enter held down on its arrow*, which used to send it to one end and
   back for as long as the key was held. Under *focus after a row is
-  removed*, its five: *hands focus to the next row's remove when Enter
-  removes a row between two*, *hands focus to the row before when a click
-  removes the last row*, *hands focus to Browse when Enter removes the only
-  file*, *removes one file for an Enter held down on a remove* and
-  *removes the next file on a fresh Enter once the held one is let go
-  (pin)*. A real pointer through CDK's drag threshold, and a real key, are
-  what the journey adds; a held key is the spec's alone.
+  removed*, its nine: *moves no focus when an unfocused remove is pressed,
+  as a WebKit tap leaves it*, *moves no focus from an arrow the zone still
+  shows when an unfocused remove is pressed*, *hands focus to the next
+  row's remove when Enter removes a row between two*, *hands focus to the
+  row before when a click on a focused remove, as a click in Chrome leaves
+  it, removes the last row*, *hands focus on from a removed photo's focused
+  remove, clicked, to the remove of the CSV that takes its place*, *hands
+  focus to Browse when Enter removes the only file*, *hands focus to Browse
+  when a click on the only file's focused remove, as a click in Chrome
+  leaves it, removes it*, *removes one file for an Enter held down on a
+  remove* and *removes the next file on a fresh Enter once the held one is
+  let go (pin)*. A real pointer through CDK's drag threshold, and a real
+  key, are what the journey adds; a held key is the spec's alone.
 - **The order sent.** `import-wizard.component.spec.ts`: *sends the photos
-  in badge order once a photo is moved past a CSV*.
-  `import-wizard.smoke.spec.ts`: *a mixed pick confirms its photos in the
-  order their badges show*, each stored receipt image's bytes read back
-  from the Storage emulator against its photo, and *a photo dragged by its
-  handle past the CSV is read where it was dropped, the CSV held still*, on
-  the real wizard.
+  in badge order once a photo is moved, a CSV picked between them*, and
+  *reads the photos, then each other file, in the order each kind was
+  picked, though the zone lists the photos above the CSVs picked before and
+  between them*. `import-wizard.smoke.spec.ts`: *a mixed pick confirms its
+  photos in the order their badges show*, each stored receipt image's bytes
+  read back from the Storage emulator against its photo, and *a photo
+  dragged by its handle onto the taller photo above it, in the wizard's own
+  layout, is read where it was dropped, the CSV below the photos met by no
+  photo*, on the real wizard.
 
 **What it does not drive.** **Process with AI** on the photos, which needs a
 provider, and the order they are read in, which the smoke holds; a touch
-drag; focus after a drag, which moves none, being a pointer gesture; and the
+drag, which [D1](#d1-a-touch-drag-in-the-upload-list) drives on the iPhone
+simulator; a tap on a remove, which
+[D2](#d2-a-tap-on-a-remove) drives there; focus after a drag, which moves
+none, being a pointer gesture; and the
 camera's own image list, whose names `camera-capture.component.spec.ts`
 holds, *names each photo's arrows and remove by the photo's number in* en,
 ja and tc.
@@ -13266,9 +13752,12 @@ read only, by emulation.
      badge?.textContent.trim() ?? null, badge?.getAttribute('aria-hidden') ?? null];
    ```
 
-   **Pass:** `['Filters, 2 active', 'false', '2', 'true']`: this month's
-   start and end are two filters, the badge says so to the eye and is
-   hidden from the name that already carries it. A real click on the
+   **Pass:** `['Filters, 1 active', 'false', '1', 'true']`: this month's
+   start and end are one filter, a date range, as the panel shows it; the
+   badge says so to the eye and is hidden from the name that already
+   carries it. The month counted as two, *Filters, 2 active*, before *fix:
+   a date range counts as one filter on the filters toggle* (`92d88b9b`;
+   the audit's row A29). A real click on the
    toggle, and the same read. **Pass:** `aria-expanded` `'true'`. A real
    click on **Clear all**, then, in a hidden pane, a flush of
    `app-transactions` before the read: the second run's read straight after
@@ -13967,9 +14456,19 @@ category the reviewer had picked. It names where the grade came from now, and
 keeps a percentage for a categorizer answer that carried its own
 ([ADR 0190](ADR/0190-a-review-sentence-names-where-its-grade-came-from-and-quotes-a-percentage-only-where-a-model-reported-one.md), [import-fields.md](import-fields.md#what-the-chip-says-of-its-grade)).
 With no provider and no device the journey reaches five of the sentences: the
-file's, the reviewer's, memory's, the backup's and the unsourced one. The
-reader's, the device's and the two amount reasons are held by
-`import-wizard.smoke.spec.ts` and the specs.
+file's, the reviewer's, memory's, the backup's and the unsourced one. A
+categorizer's two, *Suggested by the AI, which was only 72% sure — check
+that it fits* for an answer that carried its number and *Suggested by the
+AI — check that it fits* for one that carried none, are journey 131's, read
+through a provider that answers from the page, and
+`import-wizard.smoke.spec.ts` holds them on the emulators, *names a
+categorizer's own number, and an answer with none, on the card*, beside
+memory's, the reviewer's and the device's
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+The device's was not reached on a device (D4), and the two amount reasons
+are the specs'. The date a pick settles takes its reason with it: the
+smoke's date-pick case reads `fieldDoubt` `{ date: 'unread' }` before the
+pick and nothing after it.
 
 Each file is built in the page and put on the dropzone's hidden input
 ([Feeding the dropzone](#fixtures)); **Process with AI**, **Continue**, the
@@ -14217,12 +14716,20 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
 
    **Pass:** three ids, the rows listed after a reload. `transactionService`
    is private, TypeScript's word, which the running page does not enforce,
-   as journey 14 says.
+   as journey 14 says. On the audit's seed, which leaves Alex two photos
+   short of the free tier's 200, the second row is refused with
+   `RECEIPT_IMAGE_LIMIT_REACHED` and nothing after it is tried, as the run
+   of 25 November read: the app keeping its quota, not a failure of the
+   step ([the run order](#emulator-journeys)).
 2. **The dashboard's two View All.** On `/dashboard`,
    `read('.view-all-link')`. **Pass:**
-   `[['View All Recent Transactions', 'View All', true, 68, 40], ['View All Upcoming Bills', 'View All', true, 68, 40]]`:
+   `[['View All Recent Transactions', 'View All', true, 68, 40], ['View All Upcoming Bills', 'View All', true, 68, 40], ['', 'Manage', false, 67, 40]]`:
    each link names its card around the words it shows, at the 40px floor.
    Both read *View All* alone before, at 68 by 21, under the 24px minimum.
+   The third is Budget Progress's **Manage**, which wears the same class
+   since *fix: Manage looks like View All* (`8f7f5708`): it has no
+   `aria-label`, so `nameOf` reads nothing, and it is named by its own
+   words, as step 9's *Clear all* is.
 3. **A goal's four actions.** On `/budgets?tab=goals`, make two goals with
    real clicks and typing through **Add Goal**, *e2e-121 bike* and *e2e-121
    trip*, each with a target. On `/transactions`, link *Bookshop* to *e2e-121
@@ -14306,10 +14813,16 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    and Traditional Chinese too.
 7. **Insight cards.** On `/reports`, a real click on the **Insights** tab,
    and the open tab body flushed ([In a hidden pane](#in-a-hidden-pane));
-   then `read('app-insight-card mat-card-actions button')`. **Pass:** among
-   them *View transactions: Falling (Groceries)* and *Show transactions:
-   Payday effect*, the cards the seed's rows raise, each `holds` `true`, in
-   Japanese and Traditional Chinese too.
+   then `read('app-insight-card mat-card-actions button')`. **Pass:** one
+   button for each card the seed's rows raise, each named by its card and
+   `holds` `true`, in Japanese and Traditional Chinese too. Which cards those
+   are is the venue's data, the day's included: the first run read *View
+   transactions: Falling (Groceries)* and *Show transactions: Payday effect*
+   among them, and on 2026-11-28, on both seeds, the tab read *View
+   transactions: Falling (Groceries)*,
+   *View transactions: Falling (Restaurants)*, *Show transactions: Month-end
+   spike* and *View transactions: Weekdays cost more*, and no *Payday
+   effect*.
 8. **The AI page.** Load `/ai`, and put a made-up value into each key's
    model, never into its field: nothing is typed, no field loses focus and
    nothing is pressed, so no key is saved and none is tested:
@@ -14339,7 +14852,9 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    `read('app-ai-settings-page button[mat-stroked-button]')`. **Pass:**
    among them *Forget all remembered categories* and *Forget all remembered
    tags*, each showing *Forget all*, `holds` `true`, 40px tall; in Japanese
-   *記憶したカテゴリをすべて削除* and *記憶されたタグをすべて忘れる*, in Traditional
+   *記憶したカテゴリをすべて忘れる* and *記憶されたタグをすべて忘れる*, worded alike
+   but for their object since *fix: the remembered categories and tags cards
+   count and forget in the same words* (`b0dc5bbc`), in Traditional
    Chinese *將已記住的分類全部忘記* and *將已記住的標籤全部忘記*. The first run met
    both named *Forget all*, the same in English and in Traditional Chinese
    and apart in Japanese only by the catalog's chance, before *fix: the AI
@@ -14458,14 +14973,21 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
     and the description its link carries, the tooltip's words, through the
     element its `aria-describedby` names:
     `document.getElementById(document.querySelector('app-receipt-image-manager .thumbnail-link').getAttribute('aria-describedby'))?.textContent.trim()`.
-    **Pass:** *Receipt image 1 of 3 for e2e three images* and on, each alt
-    naming its row and no two alike; the description *View image*, which
-    does not repeat the row;
-    in Traditional Chinese *「e2e three images」的第 1 張收據圖片（共 3 張）* first,
-    and in Japanese the row's name before the same count. A thumbnail used
-    to read *Receipt image 1 of 3*, its number and nothing of its row, and
-    two rows' thumbnails could read alike. Shot: `121-thumbnails.png`.
-    Close.
+    **Pass:** *Receipt image 1 of 3 for e2e three images (<its day>,
+    $15.00)* and on, the row's day and amount as its group's header prints
+    them, each alt naming its row and no two alike; the description *View
+    image*, which does not repeat the row; in Traditional Chinese and
+    Japanese the row's name before the same count, with the day and the
+    amount. A thumbnail used to read *Receipt image 1 of 3*, its number and
+    nothing of its row, and two rows' thumbnails could read alike; until
+    *fix: each receipt image control names its row's day as well as its
+    shop* (`748889eb`) and *fix: a receipt row's amount reads in its
+    currency, and each of its image controls names it* (`1636df67`), the
+    alt and every remove and convert named the row by its description
+    alone, so the audit seed's monthly rows of one shop read alike: 199
+    thumbnails under 37 alts and 647 buttons under 48 names on 25 November,
+    and none of 644 controls sharing a name after the fixes. Shot:
+    `121-thumbnails.png`. Close.
 
 **What stays in the specs, and why.** Each surface's spec reads its names in
 en, ja and tc through its real template: `goal-progress-card.component.spec.ts`,
@@ -14501,18 +15023,25 @@ in English ([the run order](#emulator-journeys)), with no provider, on
 `/import/file`. A photo dragged past a CSV between two photos slid the CSV's
 row aside until the drop, since CDK slides every item a drag passes, a
 disabled one too. The CSV's row is now no drag item at all, and the drop
-counts the photos alone. While a photo is held the list shows where it will
-land as an empty dashed outline in the primary's text colour; the lifted
-row keeps up with the pointer and its own layout; the handle is a 40px
-target under grab cursors; the reorder arrows' touch targets stop at their
-own 28px; and only a row that can move lifts on hover. The
+counts the photos alone; and photos now stand together above every other
+file, so a CSV picked between two photos lists after them, and no photo and
+no slot is ever drawn over its row. While a photo is held the list shows
+where it will land as an empty dashed outline in the primary's text colour;
+the lifted row keeps up with the pointer and its own layout, and lets its
+badge stand whole past its corner; the handle is a 40px target under grab
+cursors; the reorder arrows' touch targets stop at their own 28px; only a
+row that can move lifts on hover, and none while a photo is held; and only
+the empty zone repaints under the pointer. The
 receipt-or-statement chips are scored in four palettes in both states, and
 a second press on the picked chip keeps it picked
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md),
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
 [receipt-import.md](receipt-import.md), [accessibility.md](accessibility.md)).
 The list is read with journey 111's list read and the photos built with
-journey 112's tile. Real clicks and the real drag are made at the pane's own
-width; 375px is a read and a drag by page events, by emulation.
+journey 112's tile. Real clicks, the real hover and the real drag are made
+at the pane's own width; 375px is a read and a drag by page events, by
+emulation. The readings below are the run of 25 November's, on the audit's
+seed, where they differ from the first run's.
 
 **The palettes**, in steps 2 and 5, are switched by the root's three classes,
 as the specs' `inPalette` switches them: `light-theme`, `dark-theme` and
@@ -14521,9 +15050,10 @@ as the specs' `inPalette` switches them: `light-theme`, `dark-theme` and
 high contrast (`['dark-theme', 'high-contrast']`). None of the readers
 [Switching the theme](#switching-the-theme) warns of stands on this screen.
 Note `document.documentElement.className` first, switch in one evaluation,
+`set` holding one of the four,
 
 ```js
-const set = ['dark-theme', 'high-contrast'];  // one of the four
+const set = ['dark-theme', 'high-contrast'];
 for (const name of ['light-theme', 'dark-theme', 'high-contrast']) document.documentElement.classList.toggle(name, set.includes(name));
 'switched';
 ```
@@ -14532,8 +15062,8 @@ and read in a later one, with
 [Reading a painted colour](#reading-a-painted-colour)'s arithmetic pasted;
 put the noted classes back after.
 
-1. **A CSV between two photos.** Hand the input three files in this order,
-   as journey 112's step 2 hands its own:
+1. **A CSV picked between two photos.** Hand the input three files in this
+   order, as journey 112's step 2 hands its own:
 
    ```js
    const tile = colour => new Promise(done => {
@@ -14578,16 +15108,24 @@ put the noted classes back after.
    empty where nothing nests, so a flatten that kept only the rules without
    one dropped every plain rule and read `lifts` `[]`.
 
-   **Pass:** `drag` `[[true, true], [false, false], [true, true]]`, the
-   CSV's row no drag item and no handle; `handle` `[40, 40, 'grab']`; `zone`
+   **Pass:** journey 111's list read gives `rows`
+   `['a.png', 'b.png', 'rows.csv']`, the photos together and the CSV last;
+   `drag` `[[true, true], [true, true], [false, false]]`, the CSV's row no
+   drag item and no handle; `handle` `[40, 40, 'grab']`; `zone`
    `'default'` once files are picked; `arrows` each `[28, 28]`, and `apart`
    `true`, no arrow's touch target over the other arrow; and `lifts` one
    rule, `.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover`.
    The handle stood 26 by 26 before, the two arrows' touch spans overlapped
-   10px, and the zone kept `cursor: pointer` after a pick.
-2. **Mid-drag, held by page events.** The press and the moves the specs'
+   10px, and the zone kept `cursor: pointer` after a pick. The CSV's row
+   stood between the photos, `drag`
+   `[[true, true], [false, false], [true, true]]`, before *fix: photos stay
+   together above other files, so a dragged photo is never drawn over the
+   CSV* (`1d8181ca`).
+2. **Mid-drag, held by page events; a long-named photo lifted; the zone
+   under the pointer.** The press and the moves the specs'
    shared `dragByHandle` makes (`core/services/testing/drag-by-handle.ts`),
-   for the dropzone's spec and the wizard's smoke: a press on b's handle
+   for the dropzone's spec and the wizard's smoke: a press on b's handle,
+   the second row's,
    with the button held and a click count, a move 6px toward a's row, past
    CDK's 5px start, and a move to the middle of a's row, held there. One
    evaluation:
@@ -14596,11 +15134,11 @@ put the noted classes back after.
    const mouse = (target, type, x, y) => target.dispatchEvent(new MouseEvent(type, { bubbles: true,
      cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1, detail: 1 }));
    const rows = [...document.querySelectorAll('app-file-dropzone .file-list > .file-item')];
-   const grip = rows[2].querySelector('.drag-handle').getBoundingClientRect();
+   const grip = rows[1].querySelector('.drag-handle').getBoundingClientRect();
    const onto = rows[0].getBoundingClientRect();
    const x = grip.left + grip.width / 2, y = grip.top + grip.height / 2, held = onto.top + onto.height / 2;
-   window.e2eDrag = { x, held, csvTop: rows[1].getBoundingClientRect().top };
-   mouse(rows[2].querySelector('.drag-handle'), 'mousedown', x, y);
+   window.e2eDrag = { x, held, csvTop: rows[2].getBoundingClientRect().top };
+   mouse(rows[1].querySelector('.drag-handle'), 'mousedown', x, y);
    mouse(document, 'mousemove', x, y - 6);
    mouse(document, 'mousemove', x, held);
    'held';
@@ -14617,23 +15155,25 @@ put the noted classes back after.
    ({
      still: [Math.round(row('rows.csv').getBoundingClientRect().top - window.e2eDrag.csvTop),
        row('rows.csv').style.transform, row('a.png').style.transform],
-     preview: [preview.parentElement === list, p.transitionProperty, p.boxShadow, p.opacity],
+     preview: [preview.parentElement === list, p.transitionProperty, p.boxShadow, p.opacity, p.overflow],
      cursor: [getComputedStyle(preview.querySelector('.drag-handle')).cursor, getComputedStyle(list).cursor],
      slot: [s.borderTopStyle, s.borderTopWidth, s.borderTopColor, getComputedStyle(slot.querySelector('.file-name')).visibility],
    });
    ```
 
-   **Pass:** `still` `[0, '', 'translate3d(0px, 172px, 0px)']`: the CSV's
-   row has not moved and carries no transform, while photo a slid 172px down
-   to make room; `preview` drawn in the list itself, its transition
+   **Pass:** `still` `[0, '', 'translate3d(0px, 90px, 0px)']`: the CSV's
+   row has not moved and carries no transform, while photo a slid 90px down
+   to make room, b's 82px row and the list's 8px gap; `preview` drawn in the
+   list itself, its transition
    `'border-color, box-shadow'` and no longer every property, so it keeps up
-   with the pointer, its shadow the first run's `rgba(0,0,0,.15)` at
-   `0 4px 12px`, and opacity `'1'`; `cursor` `['grabbing', 'grabbing']` over
+   with the pointer, its shadow `rgba(0, 0, 0, 0.15) 0px 4px 12px 0px`,
+   opacity `'1'` and overflow `'visible'`; `cursor` `['grabbing', 'grabbing']` over
    the handle and the whole list; and `slot`
    `['dashed', '1px', 'rgb(63, 81, 181)', 'hidden']`, an empty outline where
-   the photo will land, with nothing of the row shown in it. Shot:
-   `122-mid-drag.png`. Still held, the outline against the zone in each
-   palette:
+   the photo will land, with nothing of the row shown in it. The first run,
+   with the CSV listed between the photos, read a slid 172px, b's row, the
+   CSV's and two gaps. Shot: `122-mid-drag.png`. Still held, the outline
+   against the zone in each palette:
 
    ```js
    const slot = document.querySelector('.cdk-drag-placeholder');
@@ -14642,41 +15182,103 @@ put the noted classes back after.
    ```
 
    **Pass:** each over the 3:1 a graphic needs, and the preview's border the
-   slot's colour in each. The first run read 6.58 plain, 6.58 with high
-   contrast, 6.72 dark and 6.72 dark with high contrast, the figures
+   slot's colour in each: 6.30 plain and with high contrast, against the
+   list's first opaque fill `#f5f5f5`, and 11.6 dark and dark with high
+   contrast, against `#121212`, the figures
    [ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)
-   gives for the hovered zone; the second read 6.30, 6.30, 11.6 and 11.6
-   against the list's first opaque fill, `#f5f5f5` and `#121212`, the
-   figures it gives at rest. Put the classes back, then release, in
+   gives at rest. The first run's 6.58 and 6.72 were read against the
+   hovered zone's fill, which a zone that holds files no longer paints
+   (*fix: only the empty upload zone repaints under the pointer*,
+   `04dcc24f`). Put the classes back, then release, in
    one evaluation with `mouse` pasted again:
    `mouse(document, 'mouseup', window.e2eDrag.x, window.e2eDrag.held)`. Once
    no `.cdk-drag-preview` is left, journey 111's list read. **Pass:** `rows`
-   `['b.png', 'rows.csv', 'a.png']`, the photos swapped round the CSV.
-3. **The pane's own drag.** From `[b, csv, a]`, drag a by its handle up onto
+   `['b.png', 'a.png', 'rows.csv']`, the photos swapped above the CSV.
+
+   **A long-named photo, lifted.** Set the pane to 375 by 812, load
+   `/import/file` at that width, and hand over a long-named photo, the CSV
+   and b, in that order, the first built as the others are and named
+   `receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png`.
+   Observe the list's sorts, an observer that changes nothing:
+
+   ```js
+   const drops = ng.getDirectives(document.querySelector('app-file-dropzone .file-list'));
+   window.e2eSorted = [];
+   drops.find(d => d.sorted).sorted.subscribe(e => window.e2eSorted.push([e.previousIndex, e.currentIndex]));
+   'observing';
+   ```
+
+   Then drag b onto the long-named row as above, by page events, its handle
+   now the second row's, and read, flushed and with the animations
+   finished:
+
+   ```js
+   const preview = document.querySelector('.cdk-drag-preview');
+   const p = getComputedStyle(preview), r = preview.getBoundingClientRect();
+   const badge = preview.querySelector('.image-number').getBoundingClientRect();
+   [window.e2eSorted, preview.parentElement.classList.contains('file-list'), p.display, p.overflow,
+     Math.round(r.width), Math.round(r.height), Math.round(r.left - badge.left), Math.round(r.top - badge.top)];
+   ```
+
+   **Pass:** `[[[1, 0]], true, 'grid', 'visible', 291, 111, 5, 5]`: CDK
+   sorted once; the lifted row drawn in the list, a grid of its own
+   `40px 161px 40px` columns, 291 by 111 where the pane draws its 8px
+   scrollbar; and its badge, 22 by 22, standing 5px past the row's left and
+   top edges, drawn whole since the row's overflow is visible (*fix: the
+   lifted photo row shows its badge whole*, `1209fdac`). Measured from the
+   list's top, the long-named photo, 153px tall, is
+   drawn from 119 to 272 and the slot from 0 to 111, against the CSV's row
+   from 280 to 347 with no transform: neither meets it. The preview takes
+   no pointer, so the badge is read from its box and a zoomed shot, not hit
+   tested. Shot: `122-long-name-lift.png`. Release. **Pass:** `rows`
+   `['b.png', 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png', 'rows.csv']`.
+   Clear the width.
+
+   **The zone under the pointer.** At 1024px, a fresh load of
+   `/import/file`, before any pick: the pane's own pointer hovered on the
+   header, then over the empty zone's blank area right of its upload glyph.
+   Read the zone, `app-file-dropzone .dropzone`: its `:hover`, its
+   `backgroundColor`, its `borderTopColor` and `borderTopStyle`, and its
+   `cursor`. **Pass:** with the pointer on the header `false`,
+   `rgb(245, 245, 245)`, `rgb(229, 231, 235)` dashed; over the zone `true`,
+   `rgb(249, 250, 251)`, the `--surface-hover` fill, an
+   `rgb(63, 81, 181)` dashed edge and `pointer`. Hand step 1's three files
+   over and hover over the multi-image hint: **Pass:** `true`,
+   `rgb(245, 245, 245)`, its resting fill, an `rgb(34, 197, 94)` solid edge
+   and `default`: a zone that holds files does not repaint, where it used
+   to take the hovered fill. Then over photo a's name: its row lifted,
+   `box-shadow` `rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, the `--shadow-sm`
+   lift, and an `rgb(63, 81, 181)` edge, the other rows none. Shot:
+   `122-zone-hover.png`.
+3. **The pane's own drag.** From `[b, a, csv]`, drag a by its handle up onto
    b's row with a real pointer, the two points taken from the rects as
    journey 112's step 1 takes them: press, move at least twice, release.
-   **Pass:** `rows` `['a.png', 'rows.csv', 'b.png']`; and the wizard's
+   **Pass:** `rows` `['a.png', 'b.png', 'rows.csv']`; and the wizard's
    preview list followed,
    `[...document.querySelectorAll('.image-previews .preview-name')].map(n => n.textContent.trim())`
-   reading `['a.png', 'b.png']`. The first run pressed at (884, 470) and
-   released at (884, 284). Shot: `122-real-drag.png`.
+   reading `['a.png', 'b.png']`. The run of 25 November pressed at
+   (885, 555) and released at (885, 466). Shot: `122-real-drag.png`.
 4. **At a phone's width, dark.** Set the pane to 375 by 812, load
    `/import/file` at that width, switch to the dark theme as
    [Switching the theme](#switching-the-theme) says, and hand the same three
    files over. **Pass:** the zone's top,
    `document.querySelector('app-file-dropzone .dropzone').getBoundingClientRect().top`,
-   at 395, on the first screen (both runs read 403, before the word list
-   came to stand 16px over the steps at phone widths); a photo's row, its
+   at 374, on the first screen (the first two runs read 403, before the
+   word list came to stand 16px over the steps at phone widths, and the
+   written 395 stood until the wizard dropped its own gutter below 600px,
+   since which its header's lines wrap less); a photo's row, its
    `display` and
-   `gridTemplateColumns` read, a grid of `40px 129px 40px`, 111px tall, its
-   handle 40 by 40. Press and move as step 2 does, and read
-   the preview's top before and after one more move,
+   `gridTemplateColumns` read, a grid of `40px 161px 40px`, the 32px the
+   wizard's gutter gave back beside the `40px 129px 40px` it was, 111px
+   tall, its handle 40 by 40. Press and move as step 2 does, b onto a, and
+   read the preview's top before and after one more move,
    `mouse(document, 'mousemove', window.e2eDrag.x, window.e2eDrag.held + 60)`.
    **Pass:** the preview 60px lower for the pointer's 60px; its parent the
-   list, `display: grid` with the row's own columns, 259 by 111, so the
+   list, `display: grid` with the row's own columns, 291 by 111, so the
    lifted row keeps its two-line layout; the CSV's row 0px from where it
-   stood with no transform; and photo a 194px down. Release. **Pass:**
-   `['b.png', 'rows.csv', 'a.png']`. Shot: `122-phone-drag.png`. Clear the
+   stood with no transform; and photo a 119px down, b's row and the gap,
+   where it slid 194px with the CSV between them. Release. **Pass:**
+   `['b.png', 'a.png', 'rows.csv']`. Shot: `122-phone-drag.png`. Clear the
    width and put the theme back.
 5. **The chips.** At 1024px with the photos picked, the **Receipts** and
    **Statement** chips under the list:
@@ -14698,27 +15300,46 @@ put the noted classes back after.
    stays `'true'`, and
    `ng.getComponent(document.querySelector('app-import-wizard')).imageKind()`
    keeps its value. A second press used to deselect both chips while the
-   wizard still read the photos as before. Shot: `122-chips.png`.
+   wizard still read the photos as before. Shot: `122-chips.png`. A chip
+   reached by a real **Tab**, with its state layer over the fill, is
+   journey 126's step 9.
 
 **What stays in the specs, and why.** `file-dropzone.component.spec.ts`,
-*holds a CSV's row still while a photo is dragged past it* and *moves
-nothing for a photo dropped on the CSV's row*, through the real drag the
-journey's step 2 copies, and the slot, the preview, the cursors and the
-reorder targets; `import-wizard.smoke.spec.ts`'s real drag over the real
-wizard; and `import-wizard.component.spec.ts` for the chips in four palettes
-and in both states, and for a second press. The journey adds a real
-pointer, a real layout at two widths and the colours a browser paints.
+*keeps a CSV's row below the photos while a photo is dragged onto the one
+above it* and *moves nothing for a photo dropped on the CSV's row*, through
+the real drag the journey's step 2 copies; the three *keeps every photo and
+the slot off the CSV's row while …* cases, a shorter photo onto a taller,
+a taller onto a shorter and a jump of two rows; *lifts a dragged photo in
+its own two-line row, on the pointer and on the up-and-down axis*, which
+reads the lifted row's overflow with CDK's reset taken out; *repaints only
+the empty zone under the pointer*; *lifts a row under the pointer only when
+it can move, and none while a photo is held*; *reorders photos by a touch
+drag on the handle, the CSV held still*, through the shared `dragByTouch`;
+and the slot, the preview, the cursors and the reorder targets. In
+`import-wizard.smoke.spec.ts`, on the real wizard, *a photo dragged by its
+handle onto the taller photo above it, in the wizard's own layout, is read
+where it was dropped, the CSV below the photos met by no photo*, and *a
+mixed pick confirms its photos in the order their badges show*, the photos
+read and their bytes stored in badge order. `import-wizard.component.spec.ts`
+holds the chips in four palettes and in both states, focused and not, and
+a second press. The journey adds a real pointer and a real hover, a real
+layout at two widths and the colours a browser paints.
 
-**What it does not drive.** A touch drag; the hover lift under a real
-pointer, which a pane cannot hold over a row, so the rule is read from the
-stylesheet; a cursor as the eye sees it, read here as computed; and the
+**What it does not drive.** A touch drag, which `dragByTouch` makes in
+Karma and [D1](#d1-a-touch-drag-in-the-upload-list) drives with a finger on
+the iPhone simulator; a
+tap on a remove, which [D2](#d2-a-tap-on-a-remove) drives there; the hover
+in dark or with high contrast, read here in light; a hit test of the lifted
+row's badge, since the preview takes no pointer; a cursor as the eye sees
+it, read here as computed; and the
 lifted row's motion frame by frame, which a pane painting a few frames a
 second cannot show.
 
 **Cleanup.** Nothing was imported; each load dropped the picks. The theme
 and the palette classes are back as they were.
 
-Four shots: the held drag, the pane's drag, the drag at 375px, and the chips.
+Six shots: the held drag, the long-named photo lifted, the zone under the
+pointer, the pane's drag, the drag at 375px, and the chips.
 
 ### 123. A focus indicator inside every button, focus and Undo after a delete, and a quiet dashboard
 
@@ -14802,21 +15423,23 @@ A row's document is read past the rules
    glyphs then keep the colours chosen for the service's theme
    ([Switching the theme](#switching-the-theme)),
    which no read here takes. **Pass:** the width `'3px'` in both
-   high-contrast palettes, and the first run's ratios, plain / high
-   contrast / dark / dark with high contrast:
+   high-contrast palettes, and these ratios, plain / high contrast / dark /
+   dark with high contrast, read on 2026-11-25 and again on 2026-11-28; the
+   first run read the FAB, **Select**, the footer **Close**, **Add Goal**
+   and **Contribute** lower, each still over 3:1:
 
    | Control | Where | Ratios |
    |---|---|---|
    | a row's menu, `.action-btn` | `/transactions` | 8.87 / 8.87 / 14.36 / 14.36 |
-   | the FAB, **Add Transaction** | `/transactions` | 5.97 / 5.97 / 5.52 / 5.52 |
-   | a text button, **Select** | `/transactions` | 5.02 / 5.02 / 8.71 / 8.71 |
+   | the FAB, **Add Transaction** | `/transactions` | 7.21 / 7.21 / 7.21 / 7.21 |
+   | a text button, **Select** | `/transactions` | 5.95 / 5.95 / 11.01 / 11.01 |
    | **Save search**, in its pill | the filters | 8.48 / 8.48 / 10.67 / 10.67 |
    | the period chip's clear | `/dashboard` | 8.34 / 8.34 / 6.96 / 6.96 |
    | the month picker, a month chosen | `/dashboard` | 6.29 / 6.29 / 5.95 / 5.95 |
    | the receipt viewer's header close | the viewer | 8.87 / 8.87 / 14.36 / 14.36 |
-   | the viewer's footer **Close**, a text button | the viewer | 5.19 / 5.19 / 8.57 / 8.57 |
-   | a flat button, **Add Goal** | `/budgets?tab=goals` | 4.95 / 4.95 / 6.29 / 6.29 |
-   | a stroked button, **Contribute** | `/budgets?tab=goals` | 4.94 / 4.94 / 7.77 / 7.77 |
+   | the viewer's footer **Close**, a text button | the viewer | 6.17 / 6.17 / 10.89 / 10.89 |
+   | a flat button, **Add Goal** | `/budgets?tab=goals` | 6.48 / 6.48 / 7.74 / 7.74 |
+   | a stroked button, **Contribute** | `/budgets?tab=goals` | 5.85 / 5.85 / 10.08 / 10.08 |
    | a pinned answer's pin, pressed | `/search-history` | 6.30 / 6.30 / 5.43 / 5.43 |
 
    The period chip and the month picker's fill need a month chosen, as
@@ -14848,9 +15471,12 @@ A row's document is read past the rules
    row now in the deleted row's place; `notice`
    *Deleted e2e two images* with its **Undo** action, 344 by 48 at 712 of a
    768px window, its own live region `'off'`; and `said` holding
-   *Deleted e2e two images. Undo is available for a few seconds.* once:
-   the app's announcer says the notice and names its action, since the
-   snackbar's own region is off. The document still answers 200: the
+   *Deleted e2e two images. Undo is available for 10 seconds.* once:
+   the app's announcer says the notice and names its action and how long
+   it waits, the account's window, ten seconds unless it chose another,
+   since the snackbar's own region is off. The first two runs heard *…
+   for a few seconds.*, before the window became the account's to choose
+   (`c08d14d5`). The document still answers 200: the
    delete waits. Shot: `123-deleted-notice.png`.
 3. **Undo.** Focus the notice's **Undo** from the console and press
    **Enter**, a real key. **Pass:** the row back at index 1, `rows` 15
@@ -14858,7 +15484,8 @@ A row's document is read past the rules
    and the document 200.
 4. **A window waited out, with an emptied slot.** On `/data`, **Manage
    receipt images**, a real click on **Remove image 2 of e2e three
-   images** and on its confirm's **Remove**; close. Past the rules, the
+   images (<its day>, $15.00)**, the row's day as its group's header
+   prints it, and on its confirm's **Remove**; close. Past the rules, the
    row's `receiptUrls` holds its first and third addresses with `''`
    between them, and its `receiptCount` is 2.
    Log the storage requests on `/transactions`, after its load:
@@ -14952,11 +15579,14 @@ A row's document is read past the rules
     and delete the origin's databases with pre-flight check 8's two
     IndexedDB lines. **Pass:** the console holds Firestore's own warnings,
     *Terminating Firestore due to IndexedDb database deletion* among them,
-    and the app's *[OfflineQueue] Closing so a newer version can open* and
-    *[RowSharing] The account's households were not read; no share controls
-    are offered*, and no `[GlobalErrorHandler]` line and no error-level line;
+    and the app's *[OfflineQueue] Closing so a newer version can open*, and
+    no `[GlobalErrorHandler]` line and no error-level line;
     `window.e2eErrors` `[]`; no *Error* notice; and the cards show what they
-    showed. The session stays: it lives in local storage. The same deletion
+    showed. Since *fix: Select and the share marks stay when the households
+    read stops* (`2a85d1fa`), *[RowSharing] The account's households were
+    not read; no share controls are offered* prints only for a households
+    read that stops before it has answered, so an answered read adds no line
+    here. The session stays: it lives in local storage. The same deletion
     used to log five `[GlobalErrorHandler] FirebaseError: Firestore shutting
     down` errors and raise the *Error* notice. Reload before journey 124:
     the page's Firestore is gone until a load opens it again.
@@ -14969,7 +15599,11 @@ and `transactions.component.spec.ts` hold focus after a row leaves from each
 of its three doors; `pending-delete.service.spec.ts` the one pending delete,
 its single flush and the sign-out doors; and
 `features/transactions/delete-undo.smoke.spec.ts` the same delete, focus and
-Undo against the emulators, through to the household copy.
+Undo against the emulators, through to the household copy, and the
+header's count through a filter change and a trimming scroll inside the
+window, *header equals the filtered server count less the waiting row after
+a filter change inside the window* and *holds the header steady from
+confirm through the delete's refresh, with the row trimmed by a scroll*.
 `transaction.service.spec.ts` and `transaction-receipts.smoke.spec.ts` hold
 the sweep's slots. `dashboard.component.spec.ts`, under *a live read that
 fails*, errors each of the five reads; no emulator case does, since a
@@ -14980,7 +15614,9 @@ which the specs hold; the notice's timer held while it is hovered or
 focused, which `pending-delete.service.spec.ts` holds; the totals line on a
 delete and an Undo from the desktop menu and the swipe door, which the
 first run read at the phone's menu alone (step 6); a tab closed inside the
-window; a held key; and a screen reader's own reading of the notice.
+window, which journey 129 and [D3](#d3-a-delete-its-page-did-not-finish-and-the-notice-above-the-tab-bar)
+drive; a held key, which journey 127 reads diagnostic-grade; and a screen
+reader's own reading of the notice.
 
 **Cleanup.** *e2e one image*, *e2e three images* and *Farmers market* are
 deleted for real, their receipts with them; *e2e two images* and *Parking
@@ -15017,7 +15653,9 @@ outside the repository that only its owner can read: it carries live
 emulator tokens, as the sessions file does. Nothing is written for it in
 Firestore. It is signed in and out the way
 [Signing in a seeded account](#signing-in-a-seeded-account) swaps a seeded
-one in.
+one in. Where the audit's seed has run (check 7), its Robin Park, `robin` in
+the sessions file, is that account already, as the run of 25 November used
+it.
 
 **The outline**, read on each page and in each tab, flushed, the open tab
 body's components with it ([In a hidden pane](#in-a-hidden-pane)):
@@ -15055,8 +15693,13 @@ read gives the dialog's own outline then.
    down*, on the moved row, and *Recent Transactions moved to position 2 of
    5* said. Focus **Move Recent Transactions up** and press **Enter**.
    **Pass:** the row back at the top, its Move up disabled, and focus on
-   its *Move Recent Transactions down*. Press **Reset**, as journey 25
-   does, so no layout stays stored. Then the receipt viewer: on
+   its *Move Recent Transactions down*. The order is the default again, so
+   **Reset to default** is disabled and cannot be pressed, while the two
+   moves leave `preferences.dashboardLayout` stored as an empty map, read
+   past the rules: remove that field there,
+   `PATCH ?updateMask.fieldPaths=preferences.dashboardLayout` with an empty
+   body, so no layout stays stored, as the runs of 2026-11-25 and
+   2026-11-28 did. Then the receipt viewer: on
    `/transactions`, a real click on **View receipt for e2e two images**,
    flushed once open, and **Next image** focused and pressed with **Enter**
    until the last image. **Pass:** Next disabled there and focus on
@@ -15102,12 +15745,16 @@ read gives the dialog's own outline then.
 
    ```js
    [...document.querySelectorAll('.content-wrapper :is(button, a[href], input, [role=combobox], [role=switch])')]
-     .filter(el => el.checkVisibility())
+     .filter(el => el.checkVisibility({ visibilityProperty: true }))
      .filter(el => !(nameOf(el) || shown(el) || [...(el.labels ?? [])].map(l => l.textContent.trim()).join(' ')))
      .map(el => el.outerHTML.slice(0, 80));
    ```
 
-   reads `[]`; and
+   reads `[]`. `visibilityProperty` leaves out what `visibility: hidden`
+   hides, which is neither focusable nor in the accessibility tree: the
+   period pickers' two origin inputs under the calendar button, since
+   `c78dd79b`, which a bare `checkVisibility()` lists on the dashboard and
+   each Reports tab; and
    [Reading a painted colour](#reading-a-painted-colour)'s
    `lowest(document.querySelector('.content-wrapper'))` lists nothing under
    its bar. Shot: `124-empty-dashboard.png`.
@@ -15122,11 +15769,14 @@ read gives the dialog's own outline then.
    ```
 
    **Pass:** the outline `['H1 Home Account']`, `true`; and
-   `[true, '22px', '400', '28px', '0px', true]`: one heading, the card's
-   own title, in the look the title had, since the card's own sheet loads
-   after the utilities in the app. Karma loads the sheets the other way
-   round, and there the utilities win, 24px / 700 / 32px with a 16px top
-   margin; `login.component.spec.ts` reads the title in both orders. The
+   `[true, '24px', '700', '32px', '16px 0px 0px', true]`: one heading,
+   the card's own title, in the size and weight of every page's title, in
+   whichever order the sheets load, since *fix: the sign-in title is set
+   like every page's title* (`6b3cc2d6`); journey 128's step 7 reads it at
+   1024 and 320px. The first two runs read `'22px'`, `'400'`, `'28px'` and
+   `'0px'`, the card's own sheet loading after the utilities in the app,
+   where Karma, loading them the other way round, gave the utilities' look;
+   `login.component.spec.ts` reads the title in both orders. The
    page had no heading before *fix: the sign-in
    page's title is its heading*. The lead line,
    `app-login p.text-fg-secondary`, paints the colour of step 3's token
@@ -15172,6 +15822,1778 @@ session record is deleted with the sessions file at the
 
 Three shots: the dashboard's outline, the empty account's dashboard, and the
 sign-in page.
+
+### 125. Names, in three languages
+
+**Emulators**, as Alex, at the pane's own width of 1024px, after journey 132
+on the audit's seed ([the run order](#emulator-journeys)), in English and
+light, with no provider. The household's own buttons were named by their
+bare words, *Remove*, *Revoke*, *Accept*, with the item in a description,
+and controls that showed the same words across a page shared one name: the
+import's header back arrow and a step's *Back*, the dashboard's budget
+banner and recap closes, the list's and the totals' *Retry*. Each now names
+its item or what it acts on, in the words it shows, and
+`icon-labels:check` holds both: a name must hold the words its control
+shows, and no two controls a page can show together may share one; Settings'
+switches are named by their labels, the filters' calendar buttons by their
+fields, and a saved answer's *Refresh* and *View* by what they act on
+([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md),
+[accessibility.md](accessibility.md), [household.md](household.md)). Every
+name is read from the DOM with journey 121's `nameOf`, `shown`, `holds` and
+`read`, pasted in each evaluation, after the flush of
+[In a hidden pane](#in-a-hidden-pane); the language is switched through the
+page's own write, as journey 119's step 3 switches it, to `ja`, to `tc` and
+back to `en`, and every step reads again after each switch. A dialog is
+read once its `mat-dialog-container` carries `mdc-dialog--open`. Real
+clicks and keys, but where a step says diagnostic-grade.
+
+1. **The household, as owner.** On `/household`, flushed: the switcher on
+   *Chen home*, the plans holding the goal *Holiday* and the budget *Food*,
+   the members Alex and Sam, and one pending invite to Kai, its mail
+   failed. Then
+   `read('app-household-plans button.plan-contribute, app-household-members button.member-remove, app-household-members button.invite-revoke')`
+   and each button's `aria-describedby`. **Pass:** *Add contribution to
+   Holiday* showing *Add contribution*, 170 by 40; *Remove Sam Lee*
+   showing *Remove*, 98 by 40; *Revoke the invite to {Kai's address}*
+   showing *Revoke*, 93 by 40, the address the invite was sent to; every
+   `holds` `true`; and no `aria-describedby` on any: the descriptions that
+   only repeated the item are gone. In Japanese *Holidayに積み立てを追加*,
+   *Sam Leeを世帯から削除* and *{Kai's address}への招待を取り消す*; in
+   Traditional Chinese *為「Holiday」新增存入紀錄*, *移除 Sam Lee* and
+   *撤回寄給 {Kai's address} 的邀請*; every `holds` `true`. Shots:
+   `125-household-ja.png` and `125-household-tc.png`.
+2. **The invite Alex received.** Real clicks on the switcher and on *Start
+   or join another household* in its panel: the setup view, *Invites for
+   you*, *Trip fund*, *Invited by Sam Lee*. Then
+   `read('app-household-setup button.invite-accept, app-household-setup button.invite-decline')`.
+   **Pass:** *Accept the invite to Trip fund* showing *Accept*, 88 by 40,
+   and *Decline the invite to Trip fund* showing *Decline*, 96 by 40, every
+   `holds` `true`, neither described; *Trip fundへの招待を承諾* and
+   *Trip fundへの招待を辞退*; *接受「Trip fund」的邀請* and
+   *拒絕「Trip fund」的邀請*. Neither is pressed. Back to *Chen home* through
+   the switcher. Shot: `125-received-invite.png`.
+3. **Try again, after a purge that fails in the page (diagnostic-grade).**
+   On `/household/chen-home`, the members component's own household
+   service is made to fail its purge, so that nothing reaches the
+   emulators:
+
+   ```js
+   const svc = ng.getComponent(document.querySelector('app-household-members')).household;
+   window.e2ePurges = [];
+   svc.ledgerShare = async () => ({ purgeMember: async (household, uid) => {
+     window.e2ePurges.push([household, uid]);
+     throw new Error('e2e-125 purge');
+   } });
+   svc.remove = (uid, household, progress) => svc.purgeMemberRows('e2e-125-no-household', uid, progress);
+   'patched';
+   ```
+
+   A real click on **Remove** (*Remove Sam Lee*) and on its confirm's
+   **Remove**, *Remove Sam Lee?*. After a screenshot and a flush:
+   `window.e2ePurges` and `read('app-household-members button.member-purge-retry')`,
+   with the text of the element its `aria-describedby` names. **Pass:** one
+   purge asked, for `e2e-125-no-household` and Sam's uid; the line *Sam Lee
+   was removed, but some of the transactions they shared are still in the
+   household. Try again to take them out.*, and the same words in an error
+   notice; *Try again for Sam Lee* showing *Try again*, 105 by 40, `holds`
+   `true`, described by that line; *Sam Leeについて再試行* and *針對 Sam Lee
+   再試一次*, each described by its language's line. *Try again* keeps its
+   description, the status it answers. Past the rules Sam's member document
+   still answers 200 and the household's ledger holds the copies it held:
+   the failure was the page's. A load of `/import/file` drops the patch.
+   Shot: `125-try-again.png`.
+4. **The import's two Backs.** On `/import/file`, `read('app-import-wizard .back-button')`.
+   **Pass:** *Back to transactions*, a 40 by 40 icon button that shows no
+   words; *取引履歴に戻る*, *返回交易紀錄*. The steps' own **Back** buttons
+   are named by their words and stand inert on the upload step; on the
+   review and import steps (step 7 below) the live one reads *Back*, *戻る*,
+   *返回*, beside the header's. Shot: `125-import-backs.png`.
+5. **The dashboard's two dismissals.** The recap shows only on an account
+   that has it on: write `preferences.enableWeeklyRecap` `true` past the
+   rules,
+   `curl -s -o /dev/null -w '%{http_code}\n' -X PATCH -H 'Authorization: Bearer owner' -H 'Content-Type: application/json' -d '{"fields":{"preferences":{"mapValue":{"fields":{"enableWeeklyRecap":{"booleanValue":true}}}}}}' "$FS/users/<alex-uid>?updateMask.fieldPaths=preferences.enableWeeklyRecap"`,
+   200, then load `/dashboard`: the budget banner, *Subscriptions: budget
+   exceeded*, and last week's recap beside it. Then
+   `read('app-budget-alert-banner .dismiss-button, app-weekly-recap .recap-dismiss')`.
+   **Pass:** *Dismiss budget alerts* and *Dismiss last week's recap*, two
+   40 by 40 icon buttons that show no words, apart in every language:
+   *予算アラートを閉じる* and *先週のサマリーを閉じる*, *關閉預算提醒* and
+   *關閉上週的摘要*. Neither is pressed. Remove the field past the rules
+   after, the same `PATCH` with `-d '{}'`. Shot: `125-dismissals.png`.
+6. **Settings' switches.** On `/settings`, each switch's
+   `button[role=switch]` read through its own `aria-labelledby`.
+   **Pass:** *High contrast*, *Reduce motion* and *Single-key shortcuts*,
+   each its label's words exactly, each described by its hint; *ハイコントラスト*,
+   *モーションを減らす*, *単一キーのショートカット*; *高對比*, *減少動態效果*,
+   *單鍵快捷鍵*. Shot: `125-switches.png`.
+7. **Journey 121's fifth step, through *Import 2 Transactions*.** On
+   `/import/file`, journey 121's two-row `rows.csv` dropped as its fifth
+   step drops it, then real clicks on **Process with AI** (*Found 2
+   transactions*) and **Continue**, and its read of the two cards.
+   **Pass:** six names a card, each holding its own card's description,
+   every `holds` `true` and every height 40: *Split e2e-121 coffee beans
+   into two rows* showing *Split*, 62 wide; *Merge e2e-121 coffee beans
+   into another row* showing *Merge…*, 79; *Remove e2e-121 coffee beans*,
+   78; *Add location to e2e-121 coffee beans*, 103; *Add tag to e2e-121
+   coffee beans*, 78; *Notes for e2e-121 coffee beans*, 74; and the same
+   six for *e2e-121 bus pass*. In Japanese and Traditional Chinese the same,
+   *e2e-121 coffee beansを2つの行に分割* showing *分割*,
+   *將「e2e-121 coffee beans」分割成兩列* showing *分割*, and on. Shot:
+   `125-review-names.png`. Then, in English, real clicks on **Continue 2**
+   and, on the summary, **Import 2 Transactions**. **Pass:** the page on
+   `/transactions?showAll=true` with *Successfully imported 2
+   transactions*, both rows listed under Today, -$40.00 and -$12.50; past
+   the rules the two rows stored on the catch-all, `other_expense`, and an
+   import record of `rows.csv`, `completed`, 2 rows. The second run of 121
+   to 124 stopped short of this import. In a session where 121's own fifth
+   step has imported these rows today, this step is that one, not driven
+   twice: the duplicate check would deselect both rows.
+8. **Journey 121's sixth step, the record.** On `/import/history`,
+   `read('app-import-history mat-card-actions button')`. **Pass:** the
+   record's two, *View transactions (2) from rows.csv (11/25/2026 5:47 AM)*
+   showing *View transactions (2)* and *Delete rows.csv (11/25/2026 5:47
+   AM) from import history* showing *Delete*, as the run of 25 November
+   read them, the import's own date and time; the seed's records named the
+   same way; every `holds` `true`, in Japanese and Traditional Chinese too.
+9. **The filters' From and To.** On `/transactions`, a real click on the
+   filters' toggle, then `read('app-transaction-filters mat-datepicker-toggle button')`.
+   **Pass:** *Open calendar: From* and *Open calendar: To*, 40 by 40, each
+   holding its field's label; *カレンダーを開く：開始* and *カレンダーを開く：終了*;
+   *開啟日曆：從* and *開啟日曆：至*. Open each calendar with a real click on
+   its toggle. **Pass:** the open calendar,
+   `.mat-datepicker-content-container[role=dialog]`, named through its
+   `aria-labelledby` by its field's floating label, *From* or *To*, *開始* or
+   *終了*, *從* or *至*; its close button, after a live switch with the
+   calendar open, *Close calendar*, *カレンダーを閉じる*, *關閉日曆*. Close each
+   with a `keydown` Escape dispatched on `mat-calendar`. Shot:
+   `125-calendars.png`.
+10. **Refresh and View, on a saved sum and a saved count.** The audit's seed
+    holds a sum, *how much did I spend on board games this month*, pinned,
+    and a count, *how many times did I eat out last year*, written past the
+    rules as journey 92 writes one; read them back past the rules first. On
+    `/search-history`, a real click on each question opens its answer; then
+    `read('app-search-answer-history .history-refresh, app-search-answer-history app-nl-answer-card button')`.
+    **Pass:** the sum's *Refresh how much did I spend on board games this
+    month (11/25/2026)* showing *Refresh*, and *View matching transactions
+    (Total spent, 11/01/2026 – 11/30/2026)* showing *View matching
+    transactions*; the count's *Refresh how many times did I eat out last
+    year (11/24/2026)* and *View matching transactions (01/01/2025 –
+    12/31/2025)*, a count's View named by its period alone; the dates those
+    the seed wrote on 25 November, which it moves with the day it runs;
+    every `holds` `true`, in Japanese and Traditional Chinese too,
+    *「…」（11/25/2026）を更新*, *重新整理「…」（11/25/2026）*. Neither is pressed.
+    The row's button says whether its answer is open:
+    `document.querySelector('app-search-answer-history .history-open').getAttribute('aria-expanded')`
+    reads `'true'` on the open row and `'false'` on the other answer, and a
+    filter record's row, which leaves the page, carries none; the first run
+    read none on any row, before *fix: a saved answer's row says whether its
+    answer is open* (`2b680803`). Shot: `125-history-names.png`.
+11. **The two Retries (diagnostic-grade).** On `/transactions`, hold both
+    unavailable states in the page, with no request made:
+
+    ```js
+    ng.getComponent(document.querySelector('app-transactions')).periodTotals.status.set({ kind: 'unavailable' });
+    ng.getComponent(document.querySelector('app-transaction-list')).windowSource.loadError.set('initial');
+    'held';
+    ```
+
+    Flush, then `read('.period-totals-retry, .initial-error button')`.
+    **Pass:** *Retry loading totals* beside *Totals unavailable*, 64 by 40,
+    and *Retry loading transactions* under *Couldn't load transactions*,
+    99 by 40, each showing *Retry* and `holds` `true`; *合計の取得を再試行*
+    and *取引の読み込みを再試行*; *重試取得總計* and *重試載入交易*. Neither
+    is pressed; the next load drops the states. Shot: `125-retries.png`.
+12. **The twelve single-choice groups.** On each page, flushed, and in each
+    dialog opened and cancelled by real clicks, the names of
+    `mat-button-toggle-group, mat-radio-group, [role=radiogroup]` through
+    `nameOf`. **Pass:** every one `role="radiogroup"`, none `multiple`,
+    none unnamed in any language: the period selector *Period*; Settings'
+    *Theme*, *Font size* and the category manager's *Category type*; the
+    transaction form's, the recurring rule's and Reports' Categories *Type*;
+    the goal form's *Goal type*; the contribute dialog's *Add or take back*;
+    the forecast's *Forecast period*, reached by real keys where the strip
+    holds it past the window's edge; the export dialog's *Export Format*;
+    and the feedback dialog's *Category*. [accessibility.md](accessibility.md)
+    lists them with their ja and tc words.
+13. **Captures for the native read.** Each name above captured in place in
+    Japanese and Traditional Chinese. A name is not painted: a capture shows
+    the control and its words, and the name is the DOM reading beside it.
+    **Pass:** a capture of each.
+
+**What stays in the specs, and why.** Each surface's spec reads its names in
+en, ja and tc through its real template, `holdsShownWords`
+(`core/services/testing/axe.ts`) holding each name to its words:
+`household-members.component.spec.ts`, `household-setup.component.spec.ts`,
+`household-plans.component.spec.ts`, `import-wizard.component.spec.ts`,
+`accessibility-settings.component.spec.ts`,
+`transaction-filters.component.spec.ts` and
+`search-answer-history.component.spec.ts`, whose *says whether an answer's
+row is open and names what it opens, shut, open and shut again; a filter
+record's row, which leaves the page, says neither* holds the row's state.
+`icon-labels:check` holds the same shapes in every template, its eleventh
+rule the shown words. `search-answer-history.component.smoke.spec.ts`
+*renders, reopens, refreshes and deletes a stored answer end to end* on the
+emulators, and `app.smoke.spec.ts` reads the filters' two calendar buttons
+apart through an echoing translator. The journey adds the words a real page
+shows in three languages.
+
+**What it does not drive.** A screen reader's own reading of any name,
+whose native read in Japanese and Traditional Chinese the captures wait
+for; two members with no name, which the seed does not hold; *Try again*
+after a purge that really failed, and focus after a real removal, which
+`household-members.component.spec.ts` holds (journey 127 removes a member);
+and a press of any control named here, but the import.
+
+**Cleanup.** The recap's field written and removed past the rules, the
+language back in English, every dialog cancelled, the patch and the held
+states gone with page loads. The two imported rows and their record stay;
+journeys 128, 130 and 131 read them, and they go with the emulators at the
+[teardown](#teardown).
+
+Eleven shots: the household in Japanese and in Traditional Chinese, the
+invite received, *Try again*, the import's Backs, the dismissals, the
+switches, the review card's names, the calendars, the saved answers' names
+and the Retries; and a capture of each name in both languages.
+
+### 126. The import at a phone's width, and the upload area
+
+**Emulators**, as Alex, after journey 125, in English and light, with no
+provider, on `/import/file`. At 320px the review card stood its checkbox in
+a narrow column of its own and squeezed every row beside it, inside a
+wizard that kept a gutter of its own inside the shell's; a CSV picked
+between photos stood between them; the lifted row hid its badge; a zone
+that held files repainted under the pointer; and a pick through Browse left
+focus nowhere. On a phone the card is now a grid, the checkbox beside the
+description and amount and every row under them across the card; the
+wizard keeps no gutter of its own below 600px; the location chip's
+glyph-only controls are 40px to the touch; photos stand together above
+every other file; the lifted row lets its badge stand whole; only the empty
+zone repaints under the pointer; a pick through a focused Browse hands
+focus to *Add more files*; and an Enter that commits a card's field closes
+it
+([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
+[ui-overflow.md](ui-overflow.md), [receipt-import.md](receipt-import.md)).
+The review card comes from a two-row CSV, which needs no provider and makes
+the same card a receipt does, handed to the hidden input at each width:
+
+```js
+const d = new Date().toLocaleDateString('en-CA');
+const dt = new DataTransfer();
+dt.items.add(new File([`date,description,amount\n${d},e2e-126 groceries from the corner shop on the high street,-23.40\n${d},e2e-126 tram,-3.20\n`], 'rows.csv', { type: 'text/csv' }));
+const input = document.querySelector('app-file-dropzone input[type=file]');
+input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+'handed';
+```
+
+At 320 by 568, 375 by 812 and 601 by 900, set by the pane's emulation and
+each followed by a load at that size, **Process with AI** and **Continue**
+are reached by real keys, each focused from the console after a screenshot
+and pressed with **Enter**, since pointer clicks stall there; at 1024 by
+real clicks. Under emulation the pane draws classic 8px scrollbars on the
+shell's scroller and on the review list ([In a hidden pane](#in-a-hidden-pane)):
+read each width as drawn, and again, diagnostic-grade, with
+`scrollbar-width: none` set inline on `.main-container` and
+`.transactions-list` and removed in the same evaluation. Import is never
+pressed.
+
+1. **The card at 320 by 568, a grid.** The first card scrolled into view,
+   then:
+
+   ```js
+   [...document.querySelectorAll('.transaction-card')].map(card => {
+     const s = getComputedStyle(card), at = el => el.getBoundingClientRect();
+     return [s.display, s.gridTemplateColumns, getComputedStyle(card.querySelector('.card-main')).display,
+       Math.round(at(card.querySelector('.card-select')).top) === Math.round(at(card.querySelector('.card-top-row')).top),
+       [...card.querySelectorAll('.card-bottom-row, .card-extras, .notes-section')]
+         .map(r => [getComputedStyle(r).gridColumn, Math.round(at(r).left), Math.round(at(r).right)]),
+       card.scrollWidth <= card.clientWidth];
+   });
+   ```
+
+   **Pass:** for each card `'grid'`, `'40px 166px'` as drawn (`'40px
+   182px'` with the scrollbars at no width), `'contents'`, `true`, each row
+   under it `['1 / -1', 44, 260]`, the card's inner box, and `true`: the
+   checkbox's column beside the top row, sharing its top, and every row
+   under them across the card. No sideways scroll:
+   `document.documentElement.scrollWidth` 320. Shot: `126-card-320.png`.
+2. **The glyph-only controls, at 320.** A CSV row carries no place, so make
+   one by real keys: on the first card **Add location** focused and
+   **Enter**, *Market hall* typed, **Enter**: a chip with the name and a
+   country button showing only the `public` glyph, *Set country*. On the
+   second, *Tram stop* the same way; the country button, **Enter**,
+   **ArrowDown**, **Enter**, *Australia*; the name trigger, **Enter**, the
+   name taken out with **Backspace**, **Enter**: a chip whose name trigger
+   shows only the `edit` glyph, *Add a place name*. **Pass:** each
+   committing **Enter** closes its editor with focus on its trigger; the
+   first run met each one opening it again, until *fix: an Enter that
+   commits a review card's field does not open the field again*
+   (`338e4d48`), and the fix was read again at 1024 only, so this clause
+   has not yet stood at 320. Then hit-test each glyph control's target
+   from the extents its `::after` computes to, one point a pixel from half
+   a pixel inside its start edge, across and down its middle, the control
+   in view.
+   **Pass:** *Set country*, a 28 by 20 box with an `::after` at `-10px -6px
+   -10px -6px`, and *Add a place name*, 33 by 14 at `-13px 2px -13px -9px`,
+   each a 40 by 40 target answering 40 points of 40 across and down; just
+   past each edge the neighbour or the extras row; and the name trigger's
+   target ending where the country button's begins, meeting and not
+   overlapping. Shot: `126-glyph-targets.png`.
+3. **The wizard's table at 320 and 375.** On the review step at each
+   width, `.content-wrapper`'s padding, `.import-wizard`'s
+   `paddingInline`, the step content's padding and margin, and the width of
+   `app-transaction-preview-table .table-container`. **Pass:** at both, 16px,
+   `'0px'`, 5px and −5px; the table 280 at 320 and 335 at 375 as drawn,
+   288 and 343 with the scrollbars at no width, as on a phone; at 375 the
+   cards 305 and 321, grids of `40px 221px` and `40px 237px`. Shot:
+   `126-cards-375.png`.
+4. **At 601 by 900, a row.** **Pass:**
+   `matchMedia('(max-width: 600px)').matches` `false`; the table 465 wide,
+   over the container query's 448; each card `display: flex` in a row,
+   `.card-main` a block beside the checkbox from the same top, its top and
+   bottom rows in rows; no sideways scroll. Shot: `126-row-601.png`.
+5. **Photos first** (1024). On a fresh load, one pick of four files in this
+   order: a long-named photo,
+   `receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png`,
+   `rows.csv`, `b.png` and `c.png`, the photos 16px tiles built as journey
+   122 builds them. Journey 111's list read. **Pass:** the long-named photo,
+   `b.png` and `c.png` badged 1 to 3, each a `cdk-drag` with its handle,
+   then `rows.csv` with no badge and no drag; the wizard's
+   `selectedFiles()` in the same order and its previews the three photos.
+   Shot: `126-photos-first.png`.
+6. **The zone under a real pointer** (1024). Before the pick, the pane's
+   own pointer on the header and then over the empty zone's blank area,
+   then after it over the multi-image hint, as journey 122's step 2 reads
+   them. **Pass:** the empty zone repaints, `rgb(249, 250, 251)` with the
+   primary dashed edge and `pointer`, and a zone that holds files does not,
+   keeping `rgb(245, 245, 245)`, its green solid edge and `default`; the
+   sheet's hovered rules on the zone are two, `.dropzone:hover` and
+   `.dropzone:not(.has-files):not(.dragover):hover`, and none names
+   `.multi-image-hint`. Shot: `126-empty-zone-hover.png`.
+7. **A real Tab onto Browse, then a pick** (1024). The pointer on the
+   header; the selected step header, *1 Upload*, focused from the console;
+   after a screenshot one real **Tab**. **Pass:** focus on *Browse Files*,
+   `:focus-visible`, the zone's ring round it. With Browse still focused,
+   step 5's four files handed to the hidden input. **Pass:** Browse gone with
+   the empty zone, and `document.activeElement` *Add more files*,
+   `:focus-visible` `true`, the CSV's row last. Shot:
+   `126-browse-focused.png`.
+8. **No lift while a photo is held** (1024). The pane's pointer on the
+   first photo's name: its row `:hover`, lifted, `box-shadow`
+   `rgba(0, 0, 0, 0.05) 0px 1px 2px 0px`, the `--shadow-sm` lift, with the
+   primary edge. Then, by page events in one evaluation, with journey
+   122's `mouse`, a press on the third photo's handle, a move 6px up and a
+   move to the middle of the second's row, held. Flushed, animations
+   finished. **Pass:** the list `cdk-drop-list-dragging`, the preview drawn,
+   the second photo slid 90px; the hovered row still `:hover`, its
+   `box-shadow` `none` and its edge `rgb(229, 231, 235)`: no lift
+   mid-hold, read again after a screenshot. Release with a page `mouseup`.
+   Shot: `126-no-lift-mid-hold.png`.
+9. **The focused chips, four palettes** (1024). With the photos listed,
+   *Add more files* focused from the console and one real **Tab**: focus on
+   the picked **Receipts** chip's primary action, `:focus-visible`. Read
+   its `.mat-mdc-chip-focus-overlay`'s opacity and the label's ratio over
+   the fill with the overlay composed on it, in the four palettes switched
+   as journey 122 switches them; then one real **ArrowRight**, focus on
+   **Statement**, the pick unchanged, and the same. **Pass:** the focused
+   chip's overlay `0.12`, the other's `0`; by
+   [Reading a painted colour](#reading-a-painted-colour)'s helper, which
+   rounds each painted channel to a whole number, *Receipts*, picked, 6.01:1
+   in both light palettes and 5.39:1 in both dark; *Statement*, not picked,
+   7.07:1 and 10.95:1: each label over 4.5:1 with the layer on it. The first
+   run's 6.02, 5.40 and 10.97 are the same composite unrounded. Shot:
+   `126-chip-focused.png`, dark with high contrast.
+10. **A long-named photo dragged, at 375 by 812.** Loaded at 375; the
+    long-named photo, `rows.csv` and `b.png` picked, listed long, b, CSV.
+    **Pass:** each photo's row a grid of `40px 161px 40px`, the long one
+    153 tall and b's 111, the CSV's 67; and journey 122's step 2 reading of
+    b dragged onto the long row by page events: CDK sorted once, `[[1,
+    0]]`; the long photo drawn from 119 to 272 and the slot from 0 to 111,
+    against the CSV's row from 280 to 347 with no transform, neither
+    meeting it; the lifted row in the list, `display: grid`, `overflow:
+    visible`, 291 by 111, its badge 22 by 22 standing 5px past the row's
+    corner, drawn whole. Released: `['b.png', <the long name>, 'rows.csv']`,
+    the wizard's list the same. Shot: `126-long-name-lift.png`, zoomed.
+11. **A jump of two rows, at 375.** Reloaded; `a.png`, `b.png`, `rows.csv`
+    and `c.png` picked, listed a, b, c, CSV, each photo's row 111 tall. c
+    dragged by page events from its handle straight to a's middle in one
+    move, held. **Pass:** `[[2, 0]]`, c past two rows at once; a drawn from
+    119 to 230 and b from 238 to 349, each slid 119px, the slot from 0 to
+    111, against the CSV's row from 357 to 424 with no transform: none
+    meets it; the preview's overflow `visible`. Released:
+    `['c.png', 'a.png', 'b.png', 'rows.csv']`. Shot: `126-two-row-jump.png`.
+
+**What stays in the specs, and why.**
+`transaction-preview-table.overflow.spec.ts` measures the phone card in a
+256px box, a floor under the 288 a 320px page leaves, through the container
+query, *stands the checkbox beside the top row and the rows under it across
+the card*, with the 900px pin for the desktop row, and *keeps both of the
+location chip's controls reachable, and its editor inside the card*, each
+glyph control's `::after` at 40px, in both directions.
+`transaction-preview-table.component.spec.ts` holds a committing Enter
+cancelled, one case an editor, *cancels the Enter that commits* the field,
+*so its keypress does not press the trigger focus returns to and open the
+field again*.
+`import-wizard.component.spec.ts` holds *drops the wizard's own gutter under
+the phone rule* and *reads a focused receipt-or-statement chip's label at AA
+with its state layer over the fill, picked or not, in the four palettes*.
+`file-dropzone.component.spec.ts` holds the photos-first order, the three
+*keeps every photo and the slot off the CSV's row while …* cases, *lifts a
+dragged photo in its own two-line row, on the pointer and on the
+up-and-down axis*, *repaints only the empty zone under the pointer*, *lifts
+a row under the pointer only when it can move, and none while a photo is
+held*, *hands focus to Add more once a pick through a focused Browse lists
+its files*, and *starts a wrapped file name at the start of its column, as
+its size and type are, in either direction*.
+`check-icon-labels.mjs`'s self-test holds the twelfth rule, a file input
+kept out of the element that clicks it. The journey adds real keys and a
+real pointer, the page's real widths in a browser, and the colours
+painted.
+
+**What it does not drive.** A phone's own scrollbars, which take no width:
+the pane's are set aside for one evaluation, diagnostic-grade; pointer
+clicks under emulation, which stall; a touch drag and a drag on WebKit,
+which [D1](#d1-a-touch-drag-in-the-upload-list) drives; the hover in dark
+or with high contrast; a hit test of the lifted row's badge, since the
+preview takes no pointer; the chips' focus indicator, journey 127's;
+step 8 with the button held by the real pointer, since a pane cannot
+hover one row and drag another at once; and any provider.
+
+**Cleanup.** Nothing is written to the emulators: Import is never pressed,
+and every edit on a card lives in the page and goes with the next load. The
+palette classes and the width are put back.
+
+Eleven shots: the card at 320, the glyph targets, the cards at 375, the row
+at 601, photos first, the hovered empty zone, Browse focused, no lift
+mid-hold, a focused chip, the long-named photo lifted, and the jump of two
+rows.
+
+### 127. Hand-offs and the held key
+
+**Emulators**, as Alex, after journey 126, at the pane's own width of
+1024px but for step 8's 375 by 812, in English, light but where a step says
+dark, switched with `ThemeService.setTheme`, which writes nothing. Six
+private hand-offs moved onto the shared `focusWhenRendered`, whose guard
+drops a held key's repeats until the key is let go; Material's own focus
+indicator marks every Material control; a picker opened from a menu gives
+focus back to the menu's button; and a control that takes focus under the
+Undo notice is scrolled clear of it
+([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md),
+[accessibility.md](accessibility.md)). Every hand-off is pressed with a real
+key but step 3's Escape, a dispatched event and so diagnostic-grade, and
+every indicator read follows a real key.
+
+**The held key (diagnostic-grade).** The pane's key tool sends a whole
+press, a `keydown` and its `keyup` a few milliseconds apart, and a real
+`keyup` ends the guard: where the hand-off lands inside the keydown's task,
+the guard stands only those milliseconds, as it should. So each hand-off is
+pressed with its real `keyup` held back, standing in for a key still held
+down, by a capture listener on the window laid on each load before any
+guard, which logs each Enter and holds back only a trusted `keyup`, the
+key tool's, so the script below can let the key go with a `keyup` of its
+own:
+
+```js
+window.e2eKeys = [];
+window.e2eHoldKeyup = true;
+addEventListener('keydown', e => { if (e.key === 'Enter') window.e2eKeys.push(['keydown', Math.round(performance.now())]); }, true);
+addEventListener('keyup', e => {
+  if (e.key !== 'Enter') return;
+  window.e2eKeys.push(['keyup', Math.round(performance.now())]);
+  if (window.e2eHoldKeyup && e.isTrusted) e.stopImmediatePropagation();
+}, true);
+'armed';
+```
+
+Material's calendar picks a month or a day on the Enter's `keyup`, so a
+pick made with the hold on leaves the calendar open: set
+`window.e2eHoldKeyup = false` before a calendar's keys, in steps 1 and 3,
+and `true` again after the pick.
+
+After each hand-off, on the control it landed on:
+
+```js
+const t = document.activeElement;
+const a = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+t.dispatchEvent(a);
+t.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true }));
+const b = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+t.dispatchEvent(b);
+[t.getAttribute('aria-label') ?? t.textContent.trim(), t.matches(':focus-visible'), a.defaultPrevented, b.defaultPrevented, document.activeElement === t];
+```
+
+No `keyCode` is passed, so no Material handler that reads one acts on
+either repeat. **Pass**, at every hand-off of steps 1 and 4 to 8: the
+repeat prevented, `true`, while the key is held, and not, `false`, once its
+`keyup` has come. Step 3's landings are `openPastTheMenu`'s and Material's
+own focus restore, which no guard holds, so the script is not run there.
+With a hold that held back every `keyup`, the script's own was held back too,
+and *Move down* read `['More actions for Upcoming Bills', true, true, true,
+true]` on 2026-11-28.
+
+1. **The dashboard: Move down, Hide, Hide on the last card, and the period
+   chip's clear.** On `/dashboard`, *More actions for Upcoming Bills*
+   focused from the console, **Enter**, **End**, **Enter** on *Move down*.
+   **Pass:** the card moved, focus on its own *More actions for Upcoming
+   Bills*, `:focus-visible`, `true` then `false`. *More actions for
+   Spending by Category*, **Enter**, **Enter** on *Hide*. **Pass:** the card
+   hidden, focus on the next card's menu in page order, *More actions for
+   Budget Progress*. The last card with a menu hidden the same way.
+   **Pass:** focus on *Customize dashboard*. A month chosen through the
+   period picker, the chip's clear reached by a real **Tab** from the
+   calendar button, **Enter**. **Pass:** the chip gone, focus on the checked
+   *This Month* toggle. Put the layout back with **Reset to default** on
+   `/settings?panel=dashboard`.
+2. **Dark: a switch, a tab, a menu item and an import chip.** Each reached
+   by real keys: the Dashboard panel's *Recent Transactions* switch by a
+   **Tab** from the panel's header; the *Budgets* tab by a **Tab** from the
+   sidebar; *Pick a day* in Custom's menu on `/transactions` by **Enter** on
+   *Custom*, since a menu item is no Tab stop; and the picked *Receipts*
+   chip on `/import/file`, three photos listed, by a **Tab** from *Add more
+   files*. Read `getComputedStyle(indicator, '::before')` of the focused
+   control's own `.mat-focus-indicator`, or the one Material puts inside
+   it, and the control's `outlineStyle`. **Pass:** each `:focus-visible`,
+   `display` `'block'`, `content` `'""'`, a solid 2px border in the
+   control's own colour, and the app's outline `'none'`; the on switch's
+   indicator also carries its on-primary band,
+   `rgb(8, 33, 138) 0px 0px 0px 2px inset`; the chip's indicator is drawn
+   outside the chip, where Material places it. Shots: `127-switch-dark.png`,
+   `127-tab-dark.png`, `127-menu-item-dark.png` and `127-chip-dark.png`.
+3. **A picker opened from a menu.** On `/transactions`, dark: *Custom*,
+   **Enter**, **Enter** on *Pick a day*, and a `keydown` Escape
+   (`key: 'Escape'`, `keyCode: 27`) dispatched on the active cell, since
+   the pane's key tool reaches no overlay with Escape (diagnostic-grade).
+   **Pass:** the calendar and the menu gone, focus on
+   *Custom*, `:focus-visible`, the quick filter unchanged. Then **Enter**,
+   **ArrowDown** to *Select Month*, **Enter**, **ArrowLeft**, **Enter**.
+   **Pass:** last month chosen, focus on *Custom*. The same on the
+   dashboard's calendar button, *Select Month*: after the same dispatched
+   Escape and after a month picked, focus on `.picker-btn`,
+   `:focus-visible`. The button's
+   name still says *Select Month* with a month chosen
+   ([the ledger's F36](ui-audit/ledger-2026-11.md#to-file)).
+4. **Add part in a split.** On `/transactions`, the FAB's menu, **Enter**,
+   **Enter** on *Add Transaction*; *30* typed into the amount; *Split
+   across categories* focused from the console, **Enter**. **Pass:** one
+   part, focus on its *Category* select, `:focus-visible`, `true` then
+   `false`, no panel opened. A real click on the same button. **Pass:** two
+   parts, focus on the second's select, not `:focus-visible`, a pointer's.
+   **Cancel** by **Enter**: focus back on the FAB. Shot:
+   `127-add-part.png`.
+5. **A photo's arrow.** On `/import/file` with `a.png`, `b.png` and `c.png`,
+   *Move photo 1 (a.png) down* focused from the console, **Enter**.
+   **Pass:** `[b, a, c]`, focus on *Move photo 2 (a.png) down*, the arrow
+   pressed while the photo can still go that way, `true` then `false`.
+   **Enter** again. **Pass:** `[b, c, a]`, the down arrow disabled, focus on
+   *Move photo 3 (a.png) up*, `true` then `false`.
+6. **A member's removal.** On `/household/chen-home`, dark, *Remove Sam
+   Lee* focused from the console, **Enter**, a real **Tab** to the
+   confirm's **Remove**, **Enter**. **Pass:** the notice *Sam Lee was
+   removed from the household.*, Alex alone in the list, and focus on the
+   section's heading, *Members* (`#household-members-title`,
+   `tabindex="-1"`, `:focus-visible`), the last landing, since Sam was the
+   only member who could be removed; `true` then `false`. Past the rules,
+   Sam's member document 404 and his two shared copies purged. Write the
+   member document and the two copies back past the rules with the fields
+   read before the removal, and read them back equal.
+7. **The note lens, with a provider that answers from the page
+   (diagnostic-grade).** On a full load of `/import/file`, the arm of
+   [A provider that answers from the page](#a-provider-that-answers-from-the-page),
+   its request with no image answered from a second queue the run fills,
+   `window.e2eProvider.textAnswers.shift() ?? '[]'`; then
+   `/transactions` through the header's router. *View note for Hardware
+   store*, **Enter**; one answer queued,
+   `{"translation":"e2e-127: brackets for the hall shelf","sourceLanguage":"Japanese"}`;
+   *Translate* focused, **Enter**. **Pass:** focus on *Show original*,
+   `:focus-visible`, the panel *Translated from Japanese*, one text request
+   in the arm's log. **Enter** on *Show original*. **Pass:** focus on
+   *Translate*, the note shown again. On another note, *Translate* with
+   nothing queued: the arm answers `[]`, which the reader refuses.
+   **Pass:** focus on *Try again*, under *The translation came back cut
+   short. Please try again.*. End with the protocol's vendor read,
+   **Pass:** `[]`, then `sessionStorage.removeItem('e2e.arm')` and a load.
+   Shots: `127-show-original.png` and `127-try-again.png`.
+8. **At 375 by 812: clear of the Undo notice.** Choose *2 minutes* for
+   the undo window in Settings first, since the keys, the settle and the
+   read do not fit ten seconds in a hidden pane. A full load of
+   `/transactions` at that size; the announcer and the notice service's
+   `keepClear` logged. A row whose menu button stands in the band the
+   notice will take, deleted by keys: its `.row-menu-btn`, **Enter**,
+   **End**, **Enter**, the confirm's **Tab** and **Enter**; then, in one
+   evaluation, the rows read and **Undo** focused. **Pass:** focus on the
+   menu button of the row now in its place, its box 8px clear above the
+   notice's top, the scroller moved by `keepClear` at the notice's open;
+   the body `action-notice-shown`. Undo by **Enter**. Then the last row of
+   the list. **Pass:** focus on the row before's menu button, clear above
+   the notice, nothing scrolled. Undo. Put the window back to ten seconds.
+   Shots: `127-clear-of-notice.png` and `127-last-row.png`.
+
+**What stays in the specs, and why.** `focus-when-rendered.spec.ts` holds
+the shared hand-off, its guard and the held key it drops, and lint refuses a
+focus call after a render that does not go through it; each caller's spec
+holds its own landing. `focus-indicator.spec.ts` holds the indicator on
+every Material control, `npm run test:forced-colors` the forced palette.
+`notification.service.spec.ts`, *scrolls a control that takes focus under
+the notice clear of it* and its neighbours, holds the notice's clearance.
+The journey adds real keys and the landings a browser renders.
+
+**What it does not drive.** A key held down by a hand on a real keyboard,
+and a browser turning its repeats into presses: the held key here is a
+synthetic repeat with the real `keyup` held back, diagnostic-grade; the
+*Customize dashboard* link's repeat, which only WebKit makes; a real
+Escape on an open picker, step 3's being a dispatched one; a removal
+between two removable members; the lens in the transaction form, a real
+provider's answer and the lens in ja or tc; the indicators in light, with
+high contrast and in forced colours, which the specs hold; and what a
+screen reader says at any landing.
+
+**Cleanup.** The layout reset; Sam's member document and copies written
+back past the rules and read back equal; every delete brought back by Undo;
+the undo window put back; the arm ended and its entry removed; the theme
+back to light.
+
+Nine shots: the switch, the tab, the menu item and the chip in dark, *Add
+part*, *Show original*, *Try again*, and focus clear of the notice and above
+it on the last row.
+
+### 128. Headings and looks
+
+**Emulators**, as Alex, and signed out for step 7, after journey 127, at
+the pane's own width of 1024px, with 320 by 568 and 375 by 812 by
+emulation in steps 7 and 8, each followed by a load at that size; in
+English but for step 9, and light but where a step says dark, the
+signed-in pages switched with `ThemeService.setTheme` and the signed-out
+page by the pane's emulated colour scheme. Every Settings section and card
+title is now a heading, each page opens at `h1`, Reports' tabs and the
+welcome keep their levels one apart, the sign-in title is set like every
+page's title, *Manage* looks like *View All*, Budget Progress is padded and
+rounded like its neighbours, and the Data page's note reads one sentence
+for any number of counts it could not make
+([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md),
+[accessibility.md](accessibility.md), [onboarding.md](onboarding.md),
+[data.md](data.md)).
+
+**Two outlines.** Read journey 124's outline, and a reader's beside it,
+which also leaves out what `visibility` hides and what an `inert` ancestor
+holds:
+
+```js
+const heads = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role=heading]')]
+  .filter(h => h.checkVisibility({ visibilityProperty: true }) && !h.closest('[aria-hidden="true"], [inert]'))
+  .map(h => [Number(h.getAttribute('aria-level') ?? (/^H\d$/.test(h.tagName) ? h.tagName[1] : 2)), h.textContent.trim().slice(0, 30)]);
+[heads.map(([level, text]) => `H${level} ${text}`), heads.every(([level], i) => i === 0 || level <= heads[i - 1][0] + 1)];
+```
+
+They differ only where a collapsed panel holds a heading: Material leaves
+its body laid out, `visibility: hidden` and `inert`, so journey 124's
+script counts its headings and a reader does not. The reader's is the one
+judged; both are recorded where they differ. A heading that carries a
+`mat-icon` reads the icon's ligature as text; its name leaves it out.
+
+1. **`/settings`.** Preferences open. **Pass:** `H1 Settings`, then `H2`
+   *Theme*, *Accessibility*, *App Lock*, *Bill and budget reminders*,
+   *Weekly recap*, *Usage statistics* and *Recent Sign-In Activity*,
+   `true`; each `h2.section-label` at 14px, 500, a 24px line, the look the
+   label had.
+2. **`/settings?panel=categories`.** **Pass:** the reader's `['H1
+   Settings']`, `true`, the seven `h2`s inside the closed Preferences panel
+   left out; journey 124's script lists them after the `H1`, `true` as
+   well. Nothing skips.
+3. **`/ai`.** **Pass:** `H1 AI Processing`, `H2 Cloud AI Providers`, `H3`
+   *Google Gemini*, *OpenAI (ChatGPT)* and *Anthropic Claude*, then `H2`
+   *AI Insights*, *Offline Queue*, *Remembered categories*, *Remembered
+   tags* and *Storage*, `true`: each card title one level under what heads
+   it.
+4. **`/import/history`.** **Pass:** `H1 Import History` over each record's
+   title, `H2`, `true`, the first journey 125's *rows.csv*.
+5. **Reports' five tabs**, each by a real click on its label, read in a
+   later evaluation once its body is attached. **Pass:** *Spending
+   Analysis* `H1 Reports`, `H2 Income vs Expenses Trend`, `H2 Top Spending
+   Categories`; *Category Breakdown* `H2` *Spending by Category*,
+   *Recurring vs One-off Spending* and *Spending by Country* over `H3 No
+   countries recorded yet`; *Monthly Comparison* `H2 Monthly Income vs
+   Expenses` and `H2 Monthly Details`; *Spending Patterns* each insight
+   card's title `H2` and the recurring list's `H2` over its `H3 Set up by
+   you`; *Cash-flow Forecast* `['H1 Reports']`; every one `true`. Two pairs
+   of those `H2`s read alike, *Falling* twice and *Recurring payments*
+   twice ([the ledger's F28](ui-audit/ledger-2026-11.md#to-file)).
+6. **The welcome, from About's replay.** `/about` reads `H1 About`, `H2
+   Home Account`, `H3 Support Home Account`, `H3 Built With`. A real click
+   on **Replay welcome**, the dialog read once open, each pane after a real
+   click on **Next**. **Pass:** `H2 Welcome to Home Account` over one `H3`
+   a pane, *Everything about your money, in one place*, *Three ways to
+   record what you spend*, *Start with one*, `true` each. **Done** writes
+   the welcome's flag, already set. Shot: `128-welcome.png`.
+7. **The sign-in page.** First, the dashboard's `h1.page-title`: 24px, 700,
+   a 36px line. Sign out through the header's account menu, real clicks.
+   On `/login` at 1024 in light and at 320 in dark and in light:
+
+   ```js
+   const title = document.querySelector('app-login h1'), s = getComputedStyle(title);
+   const card = document.querySelector('app-login .login-card').getBoundingClientRect().top;
+   const top = el => Math.round(el.getBoundingClientRect().top - card), bottom = el => Math.round(el.getBoundingClientRect().bottom - card);
+   [s.fontSize, s.fontWeight, s.lineHeight, s.margin, bottom(document.querySelector('app-login .icon-wrapper')), top(title),
+     document.documentElement.scrollWidth === innerWidth];
+   ```
+
+   The two positions are measured from the card's top, which the page
+   centres in the window: from the window they read 324 and 340 at 1024 by
+   768 and 216 and 232 at 320 by 568, the card's top at 210.5 and 102.5.
+   **Pass:** the outline `['H1 Home Account']`, `true`, at each; and
+   `['24px', '700', '32px', '16px 0px 0px', 113, 129, true]` at each: the
+   title in every page title's size and weight, one line at 320, the logo
+   above it 16px clear; the subtitle flush under it, 16px, 500, opacity
+   0.8; the content a block with 16px sides; a 400 by 347 card at 1024.
+   Shots: `128-login-1024.png` and `128-login-320-dark.png`. Sign Alex
+   back in ([Signing in a seeded account](#signing-in-a-seeded-account)).
+8. **The dashboard's links and Budget Progress**, at 320, 375 and 1024, in
+   both themes, each width by a load at that size. On *Manage*
+   (`app-budget-progress .view-all-link`) and both *View All*, the computed
+   `display`, alignment, gap, `min-height`, type, colour, underline,
+   padding and family, and the chevron. **Pass:** the same string on all
+   three at every width and in both themes: `flex`, centred, a 2px gap, a
+   40px floor, 14px, 500, a 21px line, no underline, no padding;
+   `rgb(79, 70, 229)` in light and `rgb(129, 140, 248)` in dark, 5.67:1 and
+   5.75:1 over the card; a `chevron_right` of 18px in the link's colour.
+   On the three cards: **Pass:** a 16px corner each; the header padded
+   `16px 16px 12px` at 1024 and `14px 14px 10px` at 320 and 375; Budget
+   Progress's content `0px 16px 16px` at 1024 and `0px 14px 16px` below,
+   its first budget row 16px and 14px in; the titles 18px, 600; no
+   sideways scroll at any width. Shots:
+   `128-budget-progress-320-dark.png`, `128-dashboard-1024-light.png` and
+   `128-dashboard-1024-dark.png`.
+9. **The Data page's note (diagnostic-grade).** On a full load of `/data`
+   every count reads and no note shows. Lay journey 83's page-only
+   `XMLHttpRequest` wrapper, sending any URL that holds
+   `:runAggregationQuery` to `http://127.0.0.1:1/`, then
+   `await ng.getComponent(document.querySelector('app-data-hub')).storedData.loadCounts()`,
+   since the page reads its counts once, at its start. Flush.
+   **Pass:** `#data-count-note`, *Not counted — this needs a connection.*,
+   14px on a 21px line; every counted row's dash `aria-hidden` and its link
+   described by the note, *API keys*, which is not counted, by nothing; and
+   the subtitle from 144 to 165, the note from 177 to 198 and the list from
+   210, 12px each side. Then switch the language through the account's
+   preferences, never a reload, which would drop the wrapper. **Pass:**
+   *件数を取得できません — 接続が必要です。* and *無法取得數量 — 需要連線。*,
+   each describing the same rows. The first run read the note flush under
+   the subtitle, from 165, before *fix: the count note stands apart from
+   the page's subtitle* (`913ce7a8`). A reload drops the wrapper; its
+   requests to port 1 leave `net::ERR_UNSAFE_PORT` lines in the console,
+   the only errors the journey makes. Shots: `128-data-note-en.png`,
+   `128-data-note-ja.png` and `128-data-note-tc.png`.
+
+**What stays in the specs, and why.** The walkthrough in `app.smoke.spec.ts`
+runs its one-rule `heading-order` pass on every page it opens, and the tabs
+it does not open are held by their components' outline cases;
+`security-activity.component.spec.ts`, *heads the empty state under the
+section's own h2*; `onboarding-dialog.component.spec.ts`, *heads the welcome
+h2 and each pane h3*; `login.component.spec.ts`, *draws its title in the
+app's sheet order as in Karma's, in both themes*;
+`budget-progress.component.spec.ts`, *gives Manage the look of the other
+cards' View All*; and `data-hub.component.spec.ts`, *reads one note in the
+same words for one unavailable count and for every count offline, in* en,
+ja and tc, and *sets the count note apart from the page's subtitle, as far
+below it as the list is below the note*. `material:check` holds the rule
+that a utility Material's own styles override is refused.
+
+**What it does not drive.** The headings a model writes into the AI summary
+and the insight narrative, and the two insights titles' new look: neither
+card draws without a provider; Security activity's and the category
+manager's empty states, which Alex's data never shows; the sign-in title at
+text size 1.3 and in dark at 1024; one unavailable count beside ready ones,
+which the data hub's spec holds; and what a screen reader says on reaching
+a heading.
+
+**Cleanup.** The language back in English; the welcome's flag rewritten
+with the value it held; Alex signed in again; the wrapper gone with a
+reload; the width and the theme as they were.
+
+Nine shots: the welcome, the sign-in page at 1024 and at 320 in dark,
+Budget Progress at 320 in dark, the dashboard at 1024 in both themes, and
+the Data page's note in three languages.
+
+### 129. A delete that outlives its page, the window, the count
+
+**Emulators**, as Alex, after the regressions
+([the run order](#emulator-journeys)), in English and light, at the pane's
+own size but where a step names one, **with the pane in view and its page
+reading `visible` throughout**: read `document.visibilityState` before each
+timed step. A page the pane holds hidden runs its own hide-time flush at
+every flip, which makes a waiting delete real at once
+([In a hidden pane](#in-a-hidden-pane)). A confirmed delete is now kept on
+the device until it settles, as `{ id, slots, type, categoryId }` under
+`localStorage['transactions.pendingDeletes.<uid>']`, read only for that
+account, kept through a sign-out and cleared when the account is erased on
+the device; the next signed-in start finishes what its page did not, its
+receipts swept and its budgets recalculated; the window is the reader's,
+from Settings' *Time to undo a delete*, and stands still under a dialog;
+Ctrl+Z, or Cmd+Z on a Mac, takes the waiting delete back from anywhere but
+a text field or an open overlay; and the header's count leaves the waiting
+row out of
+whatever the filters hold, through a filter change and a scroll
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md),
+[receipt-quota.md](receipt-quota.md), [period-totals.md](period-totals.md)).
+
+**Diagnostic-grade, when no pane is in view.** Run 1 had none. Steps 2
+and 5 to 11 were driven behind a page-only shim that held the page visible
+and stopped its `visibilitychange`, `pagehide`, `freeze` and window `blur`
+before the app heard them; steps 2 and 9 were then driven again behind a
+narrower one, which holds the page visible and stops only the page's
+visibility and window-blur events, laid after every load and recorded with
+each step:
+
+```js
+(() => {
+  if (window.__e2eVisible) return 'already laid';
+  const visible = { configurable: true, get: () => 'visible' };
+  const notHidden = { configurable: true, get: () => false };
+  Object.defineProperty(Document.prototype, 'visibilityState', visible);
+  Object.defineProperty(Document.prototype, 'hidden', notHidden);
+  Object.defineProperty(document, 'visibilityState', visible);
+  Object.defineProperty(document, 'hidden', notHidden);
+  Document.prototype.hasFocus = () => true;
+  document.hasFocus = () => true;
+  const swallow = event => {
+    if (event.type === 'blur' && event.target !== window && event.target !== document) return;
+    event.stopImmediatePropagation();
+  };
+  for (const type of ['visibilitychange', 'blur']) window.addEventListener(type, swallow, true);
+  window.__e2eVisible = true;
+  return 'laid';
+})()
+```
+
+It lets `pagehide` and `freeze` through, so a closing page's own listeners
+can hear its close. Behind the wider shim step 2 was no close: its tab was
+reloaded in place, and the row read 404 only 5.07 s after the next load,
+which is why run 1 drove that step again behind this one. There the first
+close, of the pane's original tab, reached no listener of its page, not
+even `pagehide`; the second close delivered `pagehide` and then
+`visibilitychange` to its page, the second stopped by the shim, and step 2
+rests on it. Under any shim the hide-time flush cannot win, by design.
+
+**The rows**, written past the rules as journey 92's step 2 writes rows,
+with its script: 55 expense rows of this month, `e2e-129-f01` to
+`e2e-129-f55`, described *e2e-129 family 01* to *e2e-129 family 55*, $1
+each in Family (`family`), one amount for all so no
+unusual-amount chip comes of them; a category of their own, `e2e-129-cat`,
+written in the shape `seed-audit.mjs` gives its custom category, holding
+three rows of $450,000 this month, the month's largest, and one more of
+them dated last month, written by the same script with its date moved a
+month back, without which the category is a new one and never the top
+chip; and one $1 Family row with two receipt objects, written with this
+script, which uploads a 1×1 PNG to each slot and names them on the row as
+the app does, or, given `legacy` last, by `receiptUrl` alone, the shape
+older rows have; given no slots, it writes a row with no receipt:
+
+```bash
+node --input-type=module -e '
+const [FS, uid, id, description, slots, amount = "1", categoryId = "family", shape = "slots"] = process.argv.slice(1);
+const ST = "http://127.0.0.1:9199/v0/b/demo-home-account.appspot.com/o";
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+const urls = [];
+for (let slot = 0; slot < Number(slots); slot++) {
+  const name = `users/${uid}/receipts/${id}${slot ? `_${slot}` : ""}`;
+  const res = await fetch(`${ST}?name=${encodeURIComponent(name)}`, { method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "image/png" }, body: png });
+  const token = String((await res.json()).downloadTokens ?? "").split(",")[0];
+  urls.push(`${ST}/${encodeURIComponent(name)}?alt=media&token=${token}`);
+  console.log(name, res.status);
+}
+const s = v => ({ stringValue: v }), n = v => ({ integerValue: String(v) }), t = d => ({ timestampValue: d.toISOString() });
+const at = new Date(); at.setHours(12, 0, 0, 0);
+const named = !urls.length ? {} : shape === "legacy" ? { receiptUrl: s(urls[0]) }
+  : { receiptUrl: s(urls[0]), receiptUrls: { arrayValue: { values: urls.map(s) } }, receiptCount: n(urls.length) };
+const fields = { userId: s(uid), type: s("expense"), amount: n(amount), currency: s("USD"), amountInBaseCurrency: n(amount),
+  exchangeRate: n(1), categoryId: s(categoryId), description: s(description), date: t(at), createdAt: t(at),
+  updatedAt: t(at), isRecurring: { booleanValue: false }, ...named };
+const res = await fetch(`${FS}/users/${uid}/transactions/${id}`, { method: "PATCH",
+  headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+console.log(id, res.status);
+' "$FS" <alex-uid> e2e-129-two 'e2e-129 two receipts' 2
+```
+
+A row's document is read past the rules as journey 123 reads one, 200 while
+it is stored and 404 once it is gone, and every timed read is a terminal's,
+started with the confirm, never a page timer. Steps that span several
+actions choose *2 minutes* in Settings first, with real keys. The rows read
+as journey 123 reads them, with the device's record beside them.
+
+1. **A delete writes its record; Undo empties it.** A row deleted by real
+   keys, as journey 123's step 2 deletes one. **Pass:** the row gone and
+   focus on the menu button of the row now in its place; the notice and,
+   heard, *Deleted e2e-129 family 48. Undo is available for 10 seconds.*;
+   and the record
+   `[{"id":"e2e-129-f48","slots":[],"type":"expense","categoryId":"family"}]`.
+   **Undo** by **Enter**. **Pass:** the record `null`, the row back, and
+   *Restored e2e-129 family 48*. Run 1 read the first half by real keys;
+   the pane's flip then made that delete real before **Undo** could be
+   pressed, and the **Enter** meant for it opened the focused row's menu.
+   The second half was read on another delete, of *e2e-129 family 24*,
+   from the console, the confirm's **Delete** and the notice's **Undo**
+   pressed by `click()` in one evaluation (diagnostic-grade): the record
+   `null`, the row back and *Restored e2e-129 family 24* heard. **Undo** by
+   a real **Enter** has not been read.
+2. **The page's tab closed inside the window.** *2 minutes* chosen. A
+   second tab opened in the background on a static file of the origin,
+   `/favicon.ico`, so the pane stays. A row deleted, its record kept; the
+   page's tab closed, and the row read at once, then every quarter second.
+   **Pass:** 200 at once, the close having made nothing real; then, with
+   the second tab loaded on `/transactions`, the next start's idle task
+   finishing it: 404 within a second of the load and the key gone, with no
+   notice and no console line. Run 1's reading is its second close: 200 at
+   once, 404 0.57 s after the next load, the key gone 0.87 s after it, and
+   the resume's own `deleteTransaction` logged from its stored-row branch
+   0.51 s after the load. Its first close read alike, 404 at 0.95 s and the
+   key gone at 0.92 s, but that page heard no close at all, so it shows a
+   torn-down page rather than a close. Where the first
+   read is 404, the hide-time flush won the close: show the resume of a
+   stored row instead, as step 3 does.
+3. **The resume of a stored row.** On `/transactions`, a record written by
+   hand for a row still stored,
+   `localStorage['transactions.pendingDeletes.<alex-uid>'] = '[{"id":"e2e-129-f47","slots":[],"type":"expense","categoryId":"family"}]'`,
+   then a full load. **Pass:** 404 within two seconds of the load's start,
+   about 1.3 s in run 1 and 0.71 s on 2026-11-28, the key gone, the row not
+   listed, no notice and no console line.
+4. **A record for a row already gone, with a receipt.** A $10 row in the
+   seed's *Board games & tabletop* with one receipt object, written with
+   the script above,
+   `"$FS" <alex-uid> e2e-129-gone 'e2e-129 receipt row' 1 10 audit-board-games`;
+   the budget's `spent` raised by
+   the row's $10 past the rules, standing in for the app's own add; the
+   row's document deleted past the rules, its object left; then a record
+   for it, `"slots":[0]`, and a full load of `/budgets`. **Pass:** within a
+   second the budget's `spent` down by the row's $10, 70.49 to 60.49 on the
+   first run, and the Storage listing under the row's id empty; on the page
+   the record `null` and the card's figure the lower one, with no notice.
+5. ***30 seconds*.** Chosen, and a row deleted. **Pass:** 200 at 12 s and
+   404 by 31 s; run 1 read 200 at 12.18 s and 404 at 31.20 s, the delete
+   called 30.002 s after the sentence was heard.
+6. ***Until I leave the page*.** Chosen, and a row deleted. **Pass:** heard
+   *… Undo stays available while this page is open and on screen.*; at
+   30 s the notice up and the row 200; then a real tap on the bottom
+   navigation's **Dashboard**, and 404 straight after: run 1 read it
+   0.36 s after the key. The first run's tap did nothing, the notice's pane
+   lying over the bar, until *fix: the bottom nav takes a tap while a
+   notice stands above it* (`bf4ae10c`).
+7. **`n` inside the window.** *10 seconds*, a row deleted, and a real `n`.
+   **Pass:** *Add Transaction* open over the notice, the window standing
+   still while it is (9,915 ms left at two reads seconds apart), and 200 at
+   15 s. Leave it by its **Cancel**: quick add is `disableClose`, so Escape
+   leaves it open. **Pass:** the window running again with what it had
+   left, the notice up, and **Undo** bringing the row back.
+8. **Ctrl+Z, or Cmd+Z on a Mac.** A row deleted; the chord from the list.
+   **Pass:** *Restored …*, the record `null`, the row back. A row deleted
+   again, the filters' search box focused and *family* typed, the chord in
+   the box. **Pass:** the key not prevented, the record kept, the notice
+   up and no *Restored* line: the box's own undo has the key. Then the
+   chord from a row's menu button. **Pass:** prevented, and the row back.
+   Run 1 pressed Cmd+Z alone, on a Mac; the pane's key carried no editing
+   command, so the box's own undo of the typing was shown by
+   `document.execCommand('undo')` only.
+9. **Tab presses to Undo, at 1024 and at 375.** On a list scrolled to its
+   end first, by real wheel scrolls until the window service's
+   `reachedEnd` reads `true`, a row deleted by real keys, then one real
+   **Tab** at a time, each followed by one read of `document.activeElement`.
+   **Pass:** every press one stop, **Undo** last, `:focus-visible` on it,
+   the presses from the landing to **Undo**, at 1024, where each row holds
+   one stop, one for each row after it, then **Undo**, and at 375 one for
+   the landing row's own button, then two for each row after it, the row's
+   menu button and its own button, then the bottom navigation's five, then
+   **Undo**; and focus resting on **Undo** holding the window,
+   `remainingMs` equal at two reads seconds apart. The count follows where
+   the deleted row stood, which the step leaves open: run 1 read 70 at 1024
+   and 143 at 375, and on 2026-11-28 42 and 49. Undo by **Enter**: focus on
+   the row's menu button.
+   Run 1 at 375 rested the pointer on the notice's text from press 94, since
+   143 presses at the pane's pace outran two minutes, and moved it off
+   before reading the window.
+10. **The Expense filter, and a scroll.** A row deleted, the filters opened,
+    a `MutationObserver` on `app-transactions` logging each new text of
+    `.transaction-count`, and *Expense* chosen in *Type* by real keys.
+    **Pass:** the header the server's count of this month's expense rows
+    less one, *(71)* where 72 are stored with the waiting row among them;
+    and through ten real wheel scrolls that load the rest of the list, the
+    log never reads *(72)*. The chord brings the row and *(72)* back.
+11. **A sign-out in a second tab.** A row with two receipts deleted in tab
+    A, then a second tab, B, on `/dashboard`, holding A's lock,
+    `navigator.locks.query()` naming `pending-delete:<alex-uid>:e2e-129-two`,
+    and finishing nothing. In B, **Sign Out** by real clicks inside A's
+    window. **Pass:** A reloaded onto `/login`, the record kept and the lock
+    let go, the row 200 throughout. Alex signed in again. **Pass:** 404
+    within seconds, and a moment later Storage lists neither object. A and
+    B stand in two windows side by side, both in view: a tab A put behind B
+    is hidden, and its hide-time flush makes the delete real at once. Run 1
+    held A visible by the shim alone, both tabs in one hidden pane, so its
+    reading stands for two windows, not for two tabs of one.
+12. **The top category's chip.** On `/transactions`, the top chip, *Top:
+    e2e-129 Tabletop club*, pressed, and one of its three rows deleted.
+    **Pass:** the chip gone, the page's `periodTotals.exclude()` holding the
+    row, the header one lower; **Undo**, the chip and the row back.
+
+Run 1 drove steps 1, 3, 4 and 12 on its first attempt, the record at the
+confirm by real keys and the rest from the console; every other step behind
+a shim, and steps 2 and 9 a second time behind the narrower shim above.
+Every reading here but those of step 1's first half and of steps 3 and 4
+is diagnostic-grade until a run with the pane in view.
+
+**What stays in the specs, and why.** `pending-delete-resume.spec.ts` holds
+the finish at the next start, for a row already gone, a row still stored and
+another tab's lock; `pending-delete.service.spec.ts` and
+`pending-delete-store.spec.ts` the record. `delete-undo.smoke.spec.ts` holds
+on the emulators, under *a delete its page did not live to settle*, *makes,
+at the next start, a delete a killed page kept*, *sweeps the receipts and
+recalculates the budget of a kept delete whose commit landed*, *finishes at
+the next sign-in a delete queued offline at sign-out* and *keeps a waiting
+delete through a sign-out the page did not start, sends nothing, and makes
+it at the next sign-in*; beside them *keeps the row stored while the
+palette covers the notice past the window*, *brings the row back by Ctrl+Z
+pressed from the list, with no focus set by script*, and the header's two
+count cases. `main-layout.component.spec.ts` holds the bottom navigation's
+tap under a notice. The journey adds a real tab close, real time and a page
+another tab signs out under.
+
+**What it does not drive.** The hide-time flush winning a real close, which
+only run 1's flips showed; a page in view, which run 1 never had; Ctrl+Z
+off a Mac, an
+input method's composition and a repeat; the browser's own undo from a real
+chord in the search box; the delete of a row linked to a goal while
+offline; and what a screen reader says beyond the announcer's log.
+
+**Cleanup.** Every row the journey wrote deleted past the rules, or by the
+app in its steps, the category with them and the receipt objects, so the
+account and its Storage read as they did; the window put back to ten
+seconds, which leaves `preferences.undoWindowSeconds` explicit where the
+seed left it unset; the budget step 4 raised read as before, its
+`updatedAt` the app's recalculation's; the second tabs closed, and no key
+left under `transactions.pendingDeletes`.
+
+No shots: what the journey reads is time and the server, and a screenshot
+of a pane that holds its page hidden flips the page, which ends the window.
+
+### 130. Reads that stop, receipts that go
+
+**Emulators**, as Alex, at the pane's own width, in English and light. A
+read that stops, a shutdown or a refusal, now ends quietly at its source,
+and a read that has answered keeps what it showed: on the dashboard, and
+past it on Spending Patterns, the insight chips, Monthly Comparison and the
+share marks; and two receipt triggers delete what no slot of a row names
+any more
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md),
+[dashboard.md](dashboard.md), [insights.md](insights.md),
+[receipt-quota.md](receipt-quota.md)). Its first half runs on the
+emulators the other journeys use; its second, **last**, with the functions
+emulator ([the run order](#emulator-journeys)).
+
+**The first half.** Each page is opened by a full load and flushed. In one
+evaluation, a log for that load: `console.error` and `console.warn` wrapped
+to record each call and pass it on, `error` and `unhandledrejection`
+listeners on the window as journey 123's step 10 lays them, and a
+`MutationObserver` on `body` recording each `mat-snack-bar-container`
+added. Then the page's words read, its routed root's whole text and each
+named part; the origin's IndexedDB deleted with pre-flight check 8's two
+lines; five seconds by the pane's own wait; a flush; and the words read
+again. **Pass**, on every page: the words the same, no notice, no
+`[GlobalErrorHandler]` line, no error-level line and no window error; the
+log holding Firestore's own warnings, *Terminating Firestore due to
+IndexedDb database deletion* among them, and *[OfflineQueue] Closing so a
+newer version can open* once.
+
+1. **`/dashboard`.** **Pass:** Budget Progress, the chart's legend, the
+   summary's three deltas, Recent Transactions, Upcoming Bills and the
+   insights card as they were, the page's whole text with them. Shot:
+   `130-dashboard.png`.
+2. **The Recent Transactions share chip (diagnostic-grade).** The card's
+   own rows hold no shared row, so, on a second load, set its signal to the
+   account's two shared rows from the page's own list:
+   `ng.getComponent(document.querySelector('app-dashboard')).recentTransactions`
+   set to those rows before the first three others. **Pass:** before, each
+   *Shared · Chen home*, named *Shared with Chen home*; after, the same, the
+   households read having answered. The first run read both chips go,
+   before *fix: Select and the share marks stay when the households read
+   stops* (`2a85d1fa`), and no run has read this card again since.
+3. **`/transactions`.** **Pass:** the rows, the header's count and figures,
+   the insight chips, **Select** and each *Shared · Chen home* mark as they
+   were, and no *[RowSharing]* line. The first run read the chips, *Select*
+   and the marks go, before *fix: the insight chips stay when their read
+   stops* (`85ff798d`) and the households fix above. Shot:
+   `130-transactions.png`.
+4. **`/budgets`, each tab by its own load.** **Pass:** *Budgets*, *Goals*
+   and *Recurring* each as they were, the goals' and the page's
+   `isLoading()` `false` before and after.
+5. **`/reports`, each tab by its own load.** **Pass:** *Spending Analysis*,
+   *Category Breakdown* and *Cash-flow Forecast* as they were, each chart's
+   labels and series read through `ng.getDirectives(canvas)`; *Monthly
+   Comparison* keeping its *Spending vs last year* column and its four
+   series; *Spending Patterns* keeping every card it showed, no *Could not
+   load your insights*. The first run read Monthly Comparison drop both
+   last-year series and Spending Patterns turn into that error, whose **Try
+   again** then spun for good, before *fix: Monthly Comparison keeps last
+   year's figures when the prior-year read stops* (`89eaaf68`) and *fix:
+   Spending Patterns keeps what it showed when its read stops*
+   (`753db5ef`). Shots: `130-monthly.png` and `130-patterns.png`.
+6. **After a reload.** `/dashboard` by a full load. **Pass:** signed in as
+   Alex, the session having lived in local storage, and every page read
+   before the deletion as it was.
+
+**The second half: the receipt triggers.** Stop the emulators, build the
+functions, start them again with the functions emulator, run checks 1 to 8
+with checks 2 and 3 ([Pre-flight](#pre-flight)), both seeds again, and sign
+Alex in. **Pass:** the emulators' log names `onTransactionUpdated` and
+`onTransactionDeleted` as initialized. Every reading below is a terminal's:
+rows read and written past the rules, and Storage listed through the
+emulator's JSON API, the API and prefix the Admin SDK's `getFiles` uses,
+with each object's generation and time of creation:
+
+```bash
+curl -s -H 'Authorization: Bearer owner' \
+  'http://127.0.0.1:9199/storage/v1/b/demo-home-account.appspot.com/o?prefix=users%2F<alex-uid>%2Freceipts%2F<row-id>' |
+  node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log((JSON.parse(s).items??[]).map(i=>i.name.split("/").pop()+"@"+i.generation).join("\n")))'
+```
+
+The Firebase listing, `/v0/b/…/o`, refuses a prefix that does not end in
+`/`. A poll lists the prefix every 50 to 200 ms and prints each change and
+each new log line with the clock. Write four rows with journey 129's
+script: `e2e-130-two` with two receipts, `e2e-130-row` and `e2e-130-row2`
+with one each, and `e2e-130-legacy` with one, given `legacy`. Each is a
+create, which no trigger answers.
+
+7. **A slot emptied.** `PATCH e2e-130-two` with `receiptUrls` holding its
+   first address alone, `receiptUrl` that address and `receiptCount` 1, its
+   mask naming those three and `updatedAt`, the clock's, as the app writes
+   a removed last slot. **Pass:** the log's
+   *Beginning execution of "asia-east1-onTransactionUpdated"* and its line
+   *receipt sweep deleted objects no slot names*, `"deleted":1`; the
+   listing down to `e2e-130-two` alone, with its generation, within two
+   seconds of the commit. The first delivery after a start is cold: run 1
+   read the object gone 0.87 to 1.49 s after the commit, and on 2026-11-28,
+   as this step's write was the first update since the start, the listing
+   last showed both 1.40 s after the commit and first showed one at 1.61 s,
+   the handler having finished by about 1.55 s, where the trigger's later
+   deliveries began within about 0.13 s of their commits.
+8. **A row with `receiptUrl` alone, cleared.** `PATCH e2e-130-legacy` with
+   `receiptUrl` and `receiptUrls` in the mask and absent, and
+   `receiptCount` 0. **Pass:** its object gone, the log `"deleted":1`: a
+   lone `receiptUrl` reads as slot 0.
+9. **A later append into the emptied slot.** An object uploaded to
+   `e2e-130-two_1`, then the commit that names it, `receiptCount` 2.
+   **Pass:** the object kept, the commit's run sweeping nothing.
+10. **An upload that races the emptying write.** Slot 1 emptied again and,
+    from the same script at once, an object uploaded into it. **Pass:** the
+    object kept, no sweep line: the handler reads the newer object and keeps
+    it by its time. Run 1 made it twice, 21 and 29 ms after the commit.
+11. **The row deleted.** `DELETE e2e-130-two`, then `DELETE e2e-130-row`.
+    **Pass:** *onTransactionDeleted*'s line, `"deleted":2`, both objects of
+    `e2e-130-two` gone, the unnamed `_1` among them; then `"deleted":1` for
+    `e2e-130-row`, whose prefix also lists `e2e-130-row2`, which keeps its
+    object: an object is swept only by its exact name.
+12. **`/transactions` after.** A full load. **Pass:** the rows left listed
+    with their receipt marks, none of the deleted ones, no notice and no new
+    console error.
+
+**What stays in the specs, and why.** `dashboard.component.spec.ts`, under
+*a live read that fails*, and `dashboard-shutdown.smoke.spec.ts` hold the
+dashboard's reads; `insights.service.spec.ts`,
+`insight-chips.service.spec.ts`, `reports.component.spec.ts` and
+`row-sharing.service.spec.ts` hold the four readers past it, *keeps the
+patterns it showed when its window read stops on a shutdown or a refusal,
+and fails only a read that never answered* among them; `receipt-reconcile-handler.test.ts` and
+`receipt-reconcile-admin-deps.test.ts` hold the triggers, the generation
+guard among them, which the Storage emulator cannot show: it ignores
+`ifGenerationMatch` on a delete. The journey adds a real shutdown under a
+real page, and real triggers over a real emulator's objects.
+
+**What it does not drive.** A shutdown under the reads no page here shows,
+and under a period other than this month; a refusal in place of a shutdown;
+a new load after a shutdown, a **Try again** or a change of period, which
+opens a listener on the shut client and spins until a reload (ADR 0204's
+*Known gaps*); the app's own removal and delete, whose client sweep and
+quota drop are journey 123's and the specs'; the quota's recount triggers,
+bound to the deployed bucket, which never fire here; an interior slot
+emptied, two slots at once, a transient failure and its redelivery; objects
+older than the triggers, which nothing sweeps; and the deployed project's
+grants and event times.
+
+**Cleanup.** The four rows deleted past the rules, and with them their
+objects, by the triggers; the first half's deletions reopened by each load,
+the session kept; the logs gone with each load. The second half's seed and
+the emulators it started go at the [teardown](#teardown).
+
+Four shots: the dashboard, the transaction list, Monthly Comparison and
+Spending Patterns after a shutdown; the second half takes none.
+
+### 131. What #554 changed
+
+**Emulators**, as Alex, after journey 128, at the pane's own width of
+1024px but where step 4 names 375 by 812, in English and light. A
+categorizer's answer now names the AI in every sentence and quotes a
+percentage only where the answer carried one; an edit takes its field's
+doubt with it; the description sort follows the reader's language; a date
+field drops a stale parse error when the language changes; the reports page
+follows a tab link while it is open; and the single-key shortcuts can be
+turned off
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md),
+[import-fields.md](import-fields.md), [shortcuts.md](shortcuts.md),
+[locale-formatting.md](locale-formatting.md)). The language is switched
+through the page's own write of the account's preference, never a reload.
+A reminder pending this morning, booked again in a new language, is the
+device's: D4.
+
+1. **A categorizer's two answers, in three languages (diagnostic-grade).**
+   On a full load of `/import/file`, the arm of
+   [A provider that answers from the page](#a-provider-that-answers-from-the-page),
+   with `textAnswers: []` added to `window.e2eProvider` and a request with
+   no image answered `window.e2eProvider.textAnswers.shift() ?? '[]'` where
+   its prompt holds *Categorize these transactions*, and `'[]'` elsewhere.
+   **Pass:** the arm's `[{ gemini: true, openai: false, claude: false },
+   'gemini', true]`. Queue one answer,
+   `[{"index": 0, "categoryId": "food", "confidence": 0.72}, {"index": 1, "categoryId": "transport"}]`,
+   and drop a two-row CSV of merchants no memory holds, as journey 121's
+   fifth step drops its file: *e2e-131 numbered deli*, -12.00, and
+   *e2e-131 unnumbered kiosk*, -7.00, both today. Real clicks on **Process
+   with AI** and **Continue**. Then:
+
+   ```js
+   [ng.getComponent(document.querySelector('app-import-wizard')).extractedTransactions()
+       .map(r => [r.description, r.suggestedCategoryId, r.categoryConfidence, r.categorySource]),
+     [...document.querySelectorAll('.confidence-dot')].map(dot => [
+       dot.className.match(/(high|medium|low)-confidence/)[0], dot.getAttribute('aria-label')]),
+     window.e2eProvider.requests.length];
+   ```
+
+   **Pass:** `['e2e-131 numbered deli', 'food', 0.72, 'reported']` and
+   `['e2e-131 unnumbered kiosk', 'transport', 0.8, 'model']`; the deli's
+   dot `medium-confidence`, amber, *Suggested by the AI, which was only 72%
+   sure — check that it fits*, and the kiosk's `high-confidence`, green,
+   *Suggested by the AI — check that it fits*, each name equal to its
+   tooltip; one request, its prompt the categorizer's, both answers in its
+   reply. In Japanese *AIが提案したカテゴリです（確信度は72%にとどまります）—
+   合っているか確認してください* and *AIが提案したカテゴリです —
+   合っているか確認してください*; in Traditional Chinese *AI 建議的類別（信心僅有
+   72%）— 請確認是否合適* and *AI 建議的類別 — 請確認是否合適*. End the arm
+   with the protocol's vendor read on the armed page. **Pass:** `[]`. Then
+   `sessionStorage.removeItem('e2e.arm')`; step 2's reload ends it. Nothing
+   is imported. Shots: `131-dots-en.png`, `131-dots-ja.png` and
+   `131-dots-tc.png`.
+2. **An edit takes its doubt with it (diagnostic-grade).** On the same
+   page, one evaluation builds a row through the wizard's own converter,
+   `importService.convertStrategyResultToCategories`, from a cloud reading
+   of *e2e-131 itemized kiosk*, $15 of groceries today, its
+   `fieldConfidence` `{ amount: 0.5, date: 0.9 }` and its `fieldDoubt`
+   `{ amount: 'itemSum' }`; runs the duplicate check; and writes the
+   camera's hand-off into `history.state`, `door` `'camera'`, as the camera
+   writes it. Reload: the wizard opens on the review of one row.
+   **Pass:** *-$15.00*, the amount's flag named *Double-check this amount —
+   no printed total was read, so it is added up from the lines that were*,
+   and the card's row holding both doubts. A real click on *Edit amount
+   (currently -$15.00)*, **End**, six **Backspace**s, *16.40* typed and
+   **Tab**. **Pass:** *-$16.40*, no flag, the row's `fieldDoubt`
+   `undefined` on the card and in the wizard's `extractedTransactions()`,
+   its `fieldConfidence` `{ date: 0.9 }`: the date's grade, never doubted,
+   stays. Leave with `history.replaceState({}, '')` and a load of
+   `/transactions`. Shots: `131-amount-flag.png` and
+   `131-amount-retyped.png`.
+3. **The description sort in Japanese, then Traditional Chinese.** Alex's
+   own rows are Latin text, which sorts alike in all three, so write two
+   past the rules with journey 129's script and no slots,
+   `"$FS" <alex-uid> e2e-131-rent 家賃 0 21 food_groceries` and
+   `"$FS" <alex-uid> e2e-131-tokyo 東京 0 22 food_groceries`. On
+   `/transactions` in Japanese, a real click on the Description header,
+   *説明*. **Pass:** `aria-sort` `ascending`, the Latin rows A to Z, then
+   *家賃*, *東京*. Lay a capture-phase click counter on the header and switch
+   to Traditional Chinese. **Pass:** the header *描述*, still `ascending`,
+   the counter 0, and *東京*, *家賃* first, the Latin rows after them in the
+   same order. Shot: `131-sort-tc.png`.
+4. **A date that is no date, then a switch of language.** At 1024, in
+   English, the filters opened by a real click and *next tuesday* typed into
+   *From* over its date, with real **End**, **Backspace**s and keys, then
+   **Tab**. **Pass:** the field invalid, `aria-invalid` `true`, described
+   by *Enter a valid date.*, its outline the error colour. Switch to
+   Japanese. **Pass:** the field emptied and valid, `aria-invalid`
+   `false`, its reason gone, with no keystroke; *To* keeps its date, the
+   account's format unchanged. Then at 375 by 812, loaded at that size, in
+   Traditional Chinese, the same by real keys. **Pass:** *請輸入有效的日期。*,
+   then, switched to English, the same clearing. Shots:
+   `131-from-refused.png` and `131-from-cleared-375.png`.
+5. **A tab link on an open Reports page, twice (diagnostic-grade).** The
+   worker posts a notification's route only from a `notificationclick`,
+   which a pane cannot make, so its message is dispatched in the page, in
+   its shape and from its controller:
+   `navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'notification-route', route: '/reports?tab=insights' }, source: navigator.serviceWorker.controller, origin: location.origin }))`.
+   On a full load of `/reports`, Forecast chosen by keys, a real click on
+   *Spending Analysis*, **ArrowRight** to it and **Enter**, then the
+   message. **Pass:** the router's `/reports?tab=insights` started and
+   ended at `/reports`; Spending Patterns selected in the strip and in the
+   page; the address `/reports`; and focus, which sat on the Forecast
+   label, on the *Spending Patterns* tab, its tab stop the strip's only
+   one, a real **Enter** keeping it. Forecast chosen again with
+   **ArrowRight** and **Enter**, and the message again. **Pass:** the same.
+   The first run left focus on the old label, Enter choosing nothing, until
+   *fix: a tab link followed while focus is on a tab moves focus to the tab
+   it opens* (`ee60011d`). Shot: `131-tab-link.png`.
+6. **The single-key shortcuts off, then on.** The header's hint shows only
+   at a desktop width, with the keys on and the hint not dismissed on this
+   origin, and opening the palette dismisses it, so an earlier journey that
+   opened one has left it dismissed: first remove the browser's
+   `homeaccount.shortcuts-hint-dismissed` and reload, and read the hint
+   there before the switch. On `/settings`, the
+   *Single-key shortcuts* switch, named by its label, `aria-checked`
+   `true`; a bubble-phase `keydown` log on the window. A real click on it.
+   **Pass:** `aria-checked` `false`, the header's *Press ? to see the
+   keyboard shortcuts* gone, and past the rules
+   `preferences.characterShortcuts` `false`. Focus on the page, a
+   screenshot, then a real `n`. **Pass:** not prevented, no dialog. A `?`
+   dispatched on `document.body`, `new KeyboardEvent('keydown', { key: '?',
+   shiftKey: true, bubbles: true, cancelable: true })`, since the key tool
+   cannot send it (diagnostic-grade). **Pass:** not prevented, no dialog. A
+   real **Ctrl+K**. **Pass:** the palette, its Keyboard Shortcuts section
+   holding the two chords alone, *Ctrl + K / ⌘ K* and *Ctrl + Z / ⌘ Z*,
+   and *The n and ? keys are off. Turn them back on in Settings →
+   Preferences → Accessibility.*; a second **Ctrl+K** closes it. The switch
+   clicked on again, then a real `n`. **Pass:** prevented, and *Add
+   Transaction* open; **Cancel**. Shots: `131-palette-off.png` and
+   `131-add-by-n.png`.
+
+**What stays in the specs, and why.** `import-wizard.smoke.spec.ts`, *names a
+categorizer's own number, and an answer with none, on the card*, and
+`category-suggestion.component.spec.ts` hold the sentences in en, ja and
+tc; `transaction-preview-table.component.spec.ts` the doubt an edit takes;
+`relabel-open-calendar.directive.spec.ts` and
+`transaction-filters.component.spec.ts` the cleared error; `app.smoke.spec.ts`
+the sort's switch from en to tc; `reports.component.spec.ts`, under *a ?tab=
+link followed while the page is open*, the link and where focus goes, and
+`app.config.spec.ts` a message heard before the app is idle;
+`keyboard-shortcut.service.spec.ts` the switch. The journey adds the
+provider's real prompt carried through a real page, real keys and a live
+switch of language.
+
+**What it does not drive.** A notification tapped for real, which D4 reads
+on the simulator; the early listener, a message heard before the idle task
+arms the service, since run 1 found the service already armed 4.5 s after a
+full load, so every message reached the armed service, and
+`app.config.spec.ts` holds the early path; a real provider and how a real model numbers its
+confidence; the native read of the sentences in Japanese and Traditional
+Chinese; an amount committed with **Enter**, the same commit as **Tab**;
+the sort in English and by amount; the switch's analytics report, a failed
+save and its offline case; and the palette at a phone's height.
+
+**Cleanup.** The language back in English; the switch's field removed past
+the rules, `PATCH ?updateMask.fieldPaths=preferences.characterShortcuts`
+with an empty body; the two sort rows deleted past the rules; the arm ended
+and the hand-off cleared; nothing imported.
+
+Eleven shots: the dots in three languages, the amount's flag and its retype,
+the sort, *From* refused and cleared, the tab link, the palette with the
+keys off, and *Add Transaction* by `n`.
+
+### 132. The whole app, walked again
+
+**Emulators**, on a fresh seed, first in its session
+([the run order](#emulator-journeys)), as Alex, Robin, and signed out. The
+whole app was walked once on 2026-11-21, in tiers, every reading a row of
+[the audit's ledger](ui-audit/ledger-2026-11.md); what its size rule allows
+was fixed and read again on 25 and 26 November, and the rest is drafted to
+file
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
+This journey walks it again on the final tree: the matrix read again, each
+fixed row confirmed at its own state, and nothing new at 320, 375, 768,
+1024 and 1440px, in both themes and in three languages. It is the ledger's
+venue: both seeds, the probes of [the harness README](ui-audit/tools/README.md#probes)
+pasted into the page, axe-core loaded as journey 77 loads it, every switch
+that writes nothing made through its service, the language loaded at 320
+before it is read, overlays opened by keys or from the console under
+emulation, and a state held in the page marked diagnostic-grade. Each
+reading goes on the ledger as a row's re-read, or as a new row.
+
+1. **The dashboard first.** Before any reading, `/dashboard` once as Alex,
+   recorded. **Pass:** the overdue occurrences of the seed's rules posted
+   and the closed months written, so no later page reads a false empty
+   state.
+2. **Tier 1.** Every route, `/login` and `/lock` outside the shell and the
+   twelve inside it, the Budgets and Reports tabs and `/household/:hid`
+   among them, in every state the ledger names: populated as Alex, empty as
+   Robin, loading, an error held in the page, an offline event dispatched,
+   and Alex's hostile month; every tab, dialog, menu, select, datepicker
+   and tooltip; at 320 in light, 375 in dark and 1024 in light, in English
+   at text size 1. On each screen P1 to P6 and P9, and the focus walk, one
+   real **Tab** and then P7 and P8, to the end of the page. **Pass:** every
+   probe row a pass, or the ledger's own row with the outcome it holds:
+   fixed and read again, filed with its draft, or not confirmed.
+3. **Tier 2.** Every route at 320, light, in Japanese and Traditional
+   Chinese, at text size 1.3, with tier 1's probes. **Pass:** as tier 1.
+4. **Tier 3.** Every route at 375, in both high-contrast palettes, light
+   and dark, English, size 1. **Pass:** as tier 1.
+5. **Tier 4.** The shell, the grids and the dialogs at 600, 768 and 1440,
+   light. **Pass:** as tier 1.
+6. **Tier 5.** The charts, the tabs and the dialogs with reduced motion,
+   and the forms at 1.15, at tier 1's widths. **Pass:** as tier 1.
+7. **Each fixed row, at its own state.** Every row whose outcome names its
+   fix's commits, read again at the width, palette, language, scale and
+   motion its row names, by the probe or the press its row names.
+   **Pass:** the reading its *re-read* cell gives.
+8. **Nothing new across the widths.** Every route at 320, 375, 768, 1024
+   and 1440, in light and dark, in English, Japanese and Traditional
+   Chinese, with tier 1's probes. **Pass:** no failing row the ledger
+   does not hold. A new one is a defect: reproduced, recorded with its
+   reading, and fixed with its spec failing first where the size rule
+   allows, else drafted to file.
+
+**What stays in the specs, and why.** Each fixed row's case, named by its
+`test:` commit in the ledger's outcome column; the walkthrough's axe pass in
+`app.smoke.spec.ts` on every page it opens; and the gates, each over the
+whole tree. The probes are scripts, not specs: they read a page as a
+browser lays it out, which Karma's fixed window cannot.
+
+**What it does not drive.** WebKit and a phone, the device journeys';
+iOS 15, which no simulator here runs until #559 settles its floor; a screen
+reader's own reading; forced colours, `npm run test:forced-colors`'s; what
+the ledger's *Not reached* names; and the journeys only the comment strip
+would trigger, for which the strip's build stands in, its JavaScript the
+build before it but for the `@charset` lines it lost
+([ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)).
+
+**Cleanup.** The app lock's PIN, set through Settings for `/lock`, removed
+and the lock off; every switch, the theme, the language and the text size
+back as they were; nothing else is written but the seed's own first
+opens. The session goes on to journey 125.
+
+One shot a route and tier where a row is read, named
+`132-<tier>-<route>.png`, kept out of the repository with every run's.
+
+## Device journeys
+
+Four journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
+what only WebKit on a phone shows: a finger's drag and tap in the upload
+list, a notice above a phone's tab bar, and, in the native build, a local
+notification, its tap and the on-device reader. They are lettered rather
+than numbered.
+
+**D1 to D3, Mobile Safari against the emulators.** The emulators and
+`npm run start:emulators` as for any emulator journey
+([Pre-flight](#pre-flight)), with the one more seed D3 names for its row,
+and Safari on the simulator opening
+`http://localhost:4300`: the same WebKit as the app's web view, with nothing
+real read or written. Alex signs in through the Auth emulator's own account
+chooser. Each time the address is opened on the simulator from outside
+Safari, Safari opens a tab of its own, so other tabs of the same origin and
+account may stand open beside the page; D3 says what they did. They end
+with the [teardown](#teardown). No Web Inspector runs check 8's script on
+the simulator, so its origin is cleared there by Safari's *Clear History
+and Website Data* in the simulator's Settings.
+
+**D4, the native build, on production.** `npm run build:ios` and a signed
+simulator build (`xcodebuild build -scheme App`), then
+`ios/App/App/Info.plist` and `Package.resolved` reverted. The native build
+signs in to production, so D4 runs only on the owner's go-ahead, on an
+account the owner signs in, and each of its writes is listed in
+[What a run may touch](#what-a-run-may-touch) and put back. It spans two
+days, or more where a missed reading is set up again for the next morning:
+a reminder for 09:00 is booked the day before.
+
+**How a step is driven.** By finger: taps, long presses and touch paths, in
+the simulator's device points. A shot is the evidence: a step's reading is
+what its shot shows, beside, in D4, what the app's console logs from a
+relaunch, and, in D3, the emulators read over REST from a shell, as
+[Reading past the rules](#reading-past-the-rules) gives the calls.
+
+**What cannot be read there.** No Web Inspector is attached: no
+`document.activeElement`, and no pending request's body. Where focus lands
+is read only as the indicator a shot shows, so a row that takes focus and
+draws none is not read at all. Nor iOS 15: this Mac runs only the iOS 26.2
+runtime (15.5 is listed unavailable), so the iOS 15 gaps wait on the floor
+#559 asks the owner to settle.
+
+### D1. A touch drag in the upload list
+
+**Mobile Safari against the emulators**, as Alex, at the phone's own width,
+on `/import/file`. Every drag of a photo in the upload list had been made by
+page mouse events or the pane's pointer (journeys 112 and 122); this one is
+a finger's.
+
+1. **Sign in.** Alex through the Auth emulator's account chooser. **Pass:**
+   signed in; on the way, the sign-in card draws its logo above its title in
+   WebKit.
+2. **Three photos.** Three screenshots, `photo-1` to `photo-3`, in the
+   simulator's photo library, picked through the zone's **Photo Library**
+   sheet. **Pass:** three rows, `photo-3`, `photo-2`, `photo-1`.
+3. **A finger's drag.** A touch path from row 3's handle, held 350 ms before
+   it moves, to above row 1, and released. **Pass:** the rows read
+   `photo-1`, `photo-3`, `photo-2`, their badges 1, 2 and 3; the preview
+   strip follows the new order; and neither the page nor the list scrolled:
+   **Add more files** stands at the same height. Shot: `d1-after-drag.png`.
+
+**What it does not drive.** **Process with AI**, which needs a provider; a
+CSV among the photos; a tap on an arrow, whose hand-off is still open
+([the ledger's F43](ui-audit/ledger-2026-11.md#f43-a-tap-on-a-photos-arrow-still-hands-focus-on-to-the-moved-photos-arrow));
+and where focus stands after the drag, which no Web Inspector reads here.
+
+**Cleanup.** Nothing was imported. The three photos stay in the simulator's
+photo library.
+
+One shot: the list after the drag.
+
+### D2. A tap on a remove
+
+**Mobile Safari against the emulators**, as Alex, at the phone's own width,
+on `/import/file`, with photos listed. A tap on WebKit presses a button it
+does not focus, and the remove handed focus on to the next remove whatever
+had held it, so a tap could draw the focus indicator there unasked. Since
+*fix: a tap on a remove that held no focus moves none*, the remove hands
+focus on only when focus was in the zone as it was pressed (journey 112
+reads the hand-off by keys).
+
+1. **A tap on the first row's remove**, with nothing focused before.
+   **Pass:** the row leaves, and the remove now in its place draws no focus
+   indicator. Shot: `d2-reread-after-fix.png`. The first reading drew the
+   indicator, until a tap on plain text cleared it
+   ([The runs on record](#the-runs-on-record)).
+   What stays is WebKit's hover under the finger: the remove now in its
+   place is red and its row keeps the hover border until the next tap
+   elsewhere, and once the list is empty the empty zone keeps its hover
+   fill after a tap the same way. No rule here holds a hover look to a
+   pointer that can hover
+   ([the ledger's F38](ui-audit/ledger-2026-11.md#f38-a-tap-in-the-upload-area-leaves-its-hover-look-standing-on-webkit)).
+
+**What stays in the specs, and why.** `file-dropzone.component.spec.ts`,
+under *focus after a row is removed*: *moves no focus when an unfocused
+remove is pressed, as a WebKit tap leaves it* and *moves no focus from an
+arrow the zone still shows when an unfocused remove is pressed*, each a
+click on a remove that holds no focus, as a tap leaves it; the hand-offs by
+key and by a focused click are journey 112's list.
+
+**What it does not drive.** A tap on a photo's arrow, which still hands
+focus on (F43, unread on a device); and VoiceOver's double-tap on a remove,
+which needs a real iPhone: the simulator has no VoiceOver, so where
+VoiceOver's place lands once the row goes is unread.
+
+**Cleanup.** Nothing was imported; the picks went with the page.
+
+Two shots: the first reading's indicator, and the second reading's none.
+
+### D3. A delete its page did not finish, and the notice above the tab bar
+
+**Mobile Safari against the emulators**, as Alex, at the phone's own width,
+on `/transactions`. A deleted row waits out its Undo window before its
+delete is made; a closed tab inside the window can keep the row, and the
+account's next signed-in start finishes the delete its page did not. The
+row is read over REST from a shell,
+`$FS/users/<uid>/transactions/ovf-001` with the owner token, answering 200
+while it is stored and 404 once it is gone.
+
+That row is not Pre-flight's. `ovf-001` is the first of the four hostile
+rows of `docs/ui-audit/tools/hostile-rows.mjs`, which `seed-household.mjs`
+does not write: `seed-audit.mjs` moves them to the newest moments of this
+month, so `ovf-001` heads the list. It runs after
+[Pre-flight](#pre-flight)'s step 7 and before its step 8, with the same
+sessions file, and [the harness README](ui-audit/tools/README.md) lists
+what else it seeds:
+
+```bash
+node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json
+```
+
+1. **A window of 2 minutes.** On `/settings`, the undo window set to *2
+   minutes*. **Pass:** saved, `preferences.undoWindowSeconds` 120.
+2. **A delete, and the notice.** Row `ovf-001` deleted. **Pass:** the
+   header's count one lower; the notice's bottom stands at
+   about 704pt, above the tab bar's top at about 712pt. Shot:
+   `d3-notice.png`. Over REST at once: 200, the delete waiting.
+3. **The tab closed inside the window**, from Safari's tab overview, and the
+   row read over REST every three seconds. **Pass**, as step 4's
+   precondition: 200 at each read, no delete landing as the page went. It
+   is no pass for the flush made on hiding the page, which may have run
+   without landing, and which no Web Inspector shows running here. A 404
+   there would be that flush landing, and the resume would go unread.
+4. **The page opened again.** **Pass:** 200 at the first read, then 404
+   within about five seconds, inside the 2-minute window; the header's count
+   the one step 2 read, and the month's expenses less the row's amount in
+   the base currency. No budget names the row's
+   category on its own: `b-food`, its parent's, read 0 spent before and
+   after, so the budget's part of the delete reads nothing here.
+
+**What it does not drive.** The flush made on hiding the page: on
+2026-11-26 none landed as the tab closed, and whether one ran is not read
+here. And where focus lands after the
+delete, which no Web Inspector reads here.
+
+**Cleanup.** The delete and the 2-minute window are writes to the emulators,
+and go with them at the [teardown](#teardown).
+
+One shot: the notice above the tab bar.
+
+### D4. A reminder and its tap, the notice in the app's own web view, and the device's sentence
+
+**The native build on the iPhone simulator, signed in to production**, only
+on the owner's go-ahead, on the account the owner signs in, over two days.
+Every write is
+[What a run may touch](#what-a-run-may-touch)'s, and the state each puts
+back is read first. The evening half books a reminder for the next 09:00;
+the morning half reads it, and builds nothing.
+
+1. **The state before.** In Settings: the language, the text size,
+   *Send reminders*, the undo window, and on Recurring the account's own
+   rules. **Pass:** each noted for the put-back; the undo window is read
+   and never written.
+2. **A reminder for the morning.** *Send reminders* switched on, the
+   simulator's permission to notify allowed. A monthly rule,
+   *D4 device run test*: an expense of NT$1 in Food & Drinks, starting the
+   day after next, with a reminder one day before. Relaunch, and read the
+   app's console for `LocalNotifications` `getPending`. **Pass:** one
+   notification, at 09:00 local the next morning, its body *D4 device run
+   test is due in 1 day*, its `extra.route` `/dashboard?bill=<the rule's
+   id>`. With the keyboard up in the rule dialog, the dialog's title draws
+   under the status bar and the Dynamic Island
+   ([the ledger's F37](ui-audit/ledger-2026-11.md#f37-in-the-native-app-the-rule-dialogs-title-draws-under-the-status-bar-and-the-dynamic-island-while-the-keyboard-is-up)).
+   Shot: `d4-dialog-title-under-island.png`.
+3. **The notice in the app's web view.** At the phone's width and the
+   account's text size, a row added for the read, *D4 device run test row*,
+   NT$1, so no real row is at risk, then deleted from the list. **Pass:**
+   the list's count one lower; the notice's bottom at about 768pt, the tab
+   bar's top at about 777pt, no overlap. **Undo** inside the window.
+   **Pass:** the row back, the count as it was. Then deleted for good.
+   **Pass:** the list's count and the month's expenses as they were before
+   the row was added.
+4. **The language, before 09:00.** Switched in Settings, and the pending
+   list read again. **Pass:** the same notification, its body in the new
+   language. Not yet read on a device
+   ([The runs on record](#the-runs-on-record)).
+5. **The banner and its tap.** **Pass:** delivered at 09:00, *Home
+   Account* over *D4 device run test is due in 1 day*, in the language then
+   set. Shot: `d4-banner-english-0954.png`. A tap on it, then **Open**.
+   **Pass:** the app opens on the dashboard, scrolled to Upcoming Bills with
+   the rule's row in view. Shot: `d4-tap-lands-on-bill.png`. Its focus is
+   not read: no indicator was drawn on the row, which the global
+   `:focus-visible` outline of `src/styles.scss` reaches, drawn inside it by
+   `.bill-row:focus-visible` in `upcoming-bills.component.scss`. Whether
+   `row.focus()` landed without `:focus-visible` matching, or did not land,
+   is open.
+6. **Two scans through the library picker.** Import History's count read on
+   Your Data first. `refund.png` through the camera dialog's **Choose from
+   library** and **Photo Library**. **Pass:** read on the device, a review
+   card *HARBOUR SUPPLIES*, +$14.03 USD, Income, its date flagged, on the
+   category the device placed. A long press (1.5 s) on the category's dot
+   reads its sentence. **Pass:** *Suggested by the scan on this device —
+   check that it fits* (`import.categoryFromDevice`). A card left on the
+   catch-all, *Other Income* here, whose dot reads *No category could be
+   suggested — please pick one* (`import.categoryUnresolved`), is the
+   device placing none: the step is then recorded as not reached, not
+   passed. Shot: `d4-scan-refund-en.png`. Left by **Back**, nothing
+   imported. Then the `jp` receipt, from the dashboard's **+** → **Scan
+   Receipt**. **Pass:** read on the device, セブン-イレブン, -¥538 JPY, the
+   合計 it prints, an expense, its date flagged, on the category the device
+   placed, and its dot reading `import.categoryFromDevice` as before, the
+   catch-all here being *Other*. Shot: `d4-scan-jp-en.png`. Not passed on
+   2026-11-27 for the total: the tendered 現金 ¥1,000 was read
+   ([the ledger's F41](ui-audit/ledger-2026-11.md#f41-the-on-device-read-of-the-japanese-fixture-takes-the-tendered-cash-for-its-total)).
+   And the device's sentence was not reached on either card: both stood on
+   the catch-all with the unplaced sentence
+   ([The runs on record](#the-runs-on-record)).
+   Then the language switched to ja, and to tc, with a scan in each.
+   **Pass:** the device's sentence, `import.categoryFromDevice`, in that
+   language. Not yet read on a device
+   ([The runs on record](#the-runs-on-record)).
+7. **Import History after.** **Pass:** the count as it was before the first
+   scan; nothing imported; both review cards left without **Continue**.
+8. **Put back.** The rule deleted through its own menu: **Pass:** the
+   confirm dialog names it, the notice reads *Recurring transaction
+   deleted*, and Recurring holds only the account's own rules. *Send
+   reminders* switched off: **Pass:** read off. Shot:
+   `d4-put-back-reminders-off.png`. The language back on its first value.
+   The app terminated.
+
+**What stays in the specs, and why.** `reminder.service.spec.ts` and
+`reminder.service.smoke.spec.ts`, from *fix: a reminder pending for this
+morning is booked again in the new language*, hold the re-booking in the
+new language; `category-suggestion.component.spec.ts` holds the dot's
+sentences in en, ja and tc. The journey adds the operating system's own
+delivery, its tap, a real reader on the device and the notice in the app's
+own web view.
+
+**What it does not drive.** Whether a scan made a cloud request, which only
+a network log shows; the row's focus after the tap, which no Web Inspector
+reads; and, on 2026-11-27, step 4's words and step 6's device sentence, in
+ja and tc too ([The runs on record](#the-runs-on-record)).
+
+**Cleanup.** Step 8, and what the run leaves:
+[What a run may touch](#what-a-run-may-touch)'s row for D4.
+
+Six shots: the rule dialog's title, the banner, the tap's landing, the two
+review cards, and *Send reminders* off.
+
+### The runs on record
+
+**2026-11-26, D1 to D3.** iPhone 17 simulator, iOS 26.2, Mobile Safari
+against the emulators, the branch at `e7a980c4` until D2's second reading.
+
+| Part | What was done | Result |
+|---|---|---|
+| D1 | Three photos picked, then a touch path from row 3's handle, held 350 ms, to above row 1 | Pass. `photo-1`, `photo-3`, `photo-2`, badges 1-2-3, the preview strip in the new order, the page and the list not scrolled; the sign-in card's logo above its title |
+| D2, first reading | A tap on row 1's remove, nothing focused before | Not passed. The remove now in its place drew the focus indicator, its row the hover lift's border under the finger (the row has no focus style), until a tap on plain text cleared both (`d2-after-remove-tap.png`). Fixed by `d8edc799`, *fix: a tap on a remove that held no focus moves none*, and its case in `04cbebaf`, *test: an unfocused remove pressed moves no focus, and a focused one hands it on* |
+| D3 | The window set to 2 minutes; `ovf-001` deleted at 22:23; the tab closed from the tab overview at about 22:23:40; the page opened again at about 22:24:02 | Pass, for the resume; no flush on hiding the page landed after a close from the tab overview, and whether one ran is not read without Web Inspector. The header 16 to 15, the notice's bottom at about 704pt above the tab bar's top at about 712pt (`d3-notice.png`). REST: 200 at 22:23:29; after the close, 200 at :42, :45, :48 and :51; after the reopening, 200 at 22:24:03 and 404 at 22:24:07. The list 15 rows, expenses $4,147.11; `b-food` 0 spent before and after. Three other tabs of the same origin and account stood open, and none finished the delete while the page's tab was open |
+| D2, read again at 23:19, after `d8edc799` | The same steps | Pass for focus: no indicator on the remove now in its place (`d2-reread-after-fix.png`). Not passed, and not fixed: WebKit's hover stays under the finger, the remove red and its row with the hover border until the next tap elsewhere, and the empty zone's hover fill after a tap; the repository has no `@media (hover: hover)` rule, so it is filed (F38). The arrows' hand-off after a tap was not read |
+
+Torn down after the second reading: Safari terminated on the simulator, the
+4300 server and the emulators stopped, the sessions file and the logs
+deleted, and the ports check printing nothing. Safari's site data for
+localhost on the simulator was not cleared; it holds emulator tokens only.
+
+**2026-11-26 and 2026-11-27, D4.** The same simulator and runtime, a signed
+build of `e7a980c4`, `Info.plist` and `Package.resolved` reverted after it.
+On launch the app was already signed in, from an earlier run's session, and
+the owner chose to use that account. Its state before: English, text size
+Extra large, theme System, *Send reminders* off, the weekly recap off, an
+undo window of 10 seconds, and its own rules, none of them the run's.
+
+| Part | What was done | Result |
+|---|---|---|
+| Reminder booked, evening | *Send reminders* on, the permission allowed; the rule *D4 device run test*, NT$1, Food & Drinks, monthly from 2026-11-28, a reminder one day before; a relaunch, its console read | Pass. One pending notification at `2026-11-27T01:00:00Z`, 09:00 local, *D4 device run test is due in 1 day*, `extra.route` `/dashboard?bill=<the rule's id>` |
+| Rule dialog, evening | The keyboard up in the rule dialog | Not passed. The title drawn under the status bar and the Dynamic Island (`d4-dialog-title-under-island.png`); filed (F37) |
+| Notice, evening | The added row deleted at phone width, text size Extra large; **Undo** inside the 10 s window; then deleted for good | Pass. The count one lower, the notice's bottom at about 768pt and the tab bar's top at about 777pt, no overlap; the row back on **Undo**; after the last delete the count and the month's expenses as before |
+| Language, morning | Planned before 09:00: the language switched and the pending body read in it | **Not read on a device.** The morning half began at 09:53, after the 09:00 moment, so the language was never switched before it; `reminder.service.spec.ts` and its smoke hold the re-booking. A second morning, 2026-11-28, was set up for it and withdrawn the same day, below; #560 holds what the read needs |
+| Banner and tap, morning | The notification read at 09:54; a tap, then **Open** | Pass. Delivered at 09:00 in English, *Home Account* over *D4 device run test is due in 1 day*, *54m ago* at 09:54 (`d4-banner-english-0954.png`); the app opened on the dashboard scrolled to Upcoming Bills with the rule's row in view (`d4-tap-lands-on-bill.png`), no indicator drawn on it, its focus not readable |
+| Scans, morning | Import History read; `refund.png`; a start of the `jp` receipt from **+** → **Scan Receipt** while the wizard held `refund.png`'s result, its dialog closing with no card of its own (F40); the `jp` receipt started again, from the dashboard; the dot long-pressed on each card; Import History read again | **Not passed** for the `jp` total, -¥1,000 read where 合計 reads ¥538 (F41), and **the device's sentence not reached**: both cards stood on the catch-all, *Other Income* and *Other*. `refund.png`: *HARBOUR SUPPLIES* +$14.03 USD, Income, *Other Income*, date flagged (`d4-scan-refund-en.png`); the `jp` receipt: セブン-イレブン -¥1,000 JPY, Expense, *Other*, date flagged, the amount the tendered 現金 ¥1,000 where 合計 reads ¥538 (`d4-scan-jp-en.png`; F41). On both the dot read *No category could be suggested — please pick one* in English: on this simulator the device lane placed no category for either fixture, so `import.categoryFromDevice` was never shown, and ja and tc were not scanned, where two more scans would read the same unplaced sentence. Import History the same after as before; nothing imported |
+
+Met on the way, in the morning, each filed: a page opened from a scrolled
+page keeps the old scroll offset, `/import/file` blank until scrolled up
+and the review step opening at its bottom (F39); with the wizard holding
+the first scan's result, a second scan from **+** → **Scan Receipt** closed
+its dialog and the wizard still showed the first scan's row, read once and
+to be reproduced on the emulators (F40); and the drawer marked Dashboard
+while the page was `/import/file` (F42).
+
+Put back at 10:00 and read back: the rule deleted through its own menu, the
+confirm dialog naming it and the notice reading *Recurring transaction
+deleted*, the account's own rules alone left; *Send reminders* off
+(`d4-put-back-reminders-off.png`); the language never left English. The
+extra row went in the evening. The app was terminated at 10:01. What cannot
+be put back: the analytics events of the two scans that reached a card, of
+the start between them where it sent one, and of the extra row's add, usage
+statistics being always on in the account's plan, and, on any
+active budget on the extra row's category, the stamps its add and its final
+delete left. No cloud request was observed, the scans carrying the *Native
+Vision OCR* badge, which only a network log could confirm. Left on the
+simulator: `refund.png` added to the photo library once more, and the
+delivered notification, consumed by its tap.
+
+**2026-11-27, D4's second morning, set up.** At 10:05 to 10:07, on the
+owner's word, the language's read was set up again for the next morning:
+*Send reminders* on, and the rule *D4 device run test* once more, NT$1,
+Food & Drinks, monthly from 2026-11-29, a reminder one day before, the
+notice reading *Recurring transaction created*. The console of a relaunch
+read one pending notification at `2026-11-28T01:00:00Z`, 09:00 local,
+*D4 device run test is due in 1 day*, in English, its `extra.route`
+`/dashboard?bill=<the rule's id>`.
+
+**2026-11-27, the second morning withdrawn.** At 11:23 to 11:24, on the
+owner's word, the read was given up and step 8's put-back made the same
+morning: the rule deleted through its own menu, the confirm dialog naming
+it and the notice reading *Recurring transaction deleted*, Recurring read
+back with only the account's own rules, and *Send reminders* switched off
+and read off, which cancels the pending notification. The language never
+left English, and the app was terminated. The re-booked reminder in another
+language stays **not read on a device**: the re-booking runs only on the
+reminder's own day, before 09:00, and the simulator keeps the Mac's clock,
+so the read cannot be made at another hour. #560 asks for a device run
+that sets its own clock, against the emulators.
 
 ## Evidence
 
@@ -15255,7 +17677,13 @@ under a real drag with chips painted in four palettes, a focus indicator
 after a real Tab, a real Undo window and a delete made real on leaving and
 before a sign-out, a real Firestore shutdown under the dashboard, and each
 page's headings as Alex and as an account with no data (journeys 121 to
-124).
+124); and names read in place in three languages, a review card laid out
+at a real phone's width with a real pointer over the upload area, focus
+handed on by real keys, headings and looks as a browser computes them, a
+delete kept past a real tab close and real time, a real shutdown under
+every page that reads and real triggers over a real emulator's objects,
+the categorizer's real prompt answered from the page, and the whole app
+walked again by its probes (journeys 125 to 132).
 
 A journey that could be a spec should be deleted from here and written as one.
 
@@ -15279,7 +17707,7 @@ review card's type or category, the camera's converter, or the form's scanned
 type, and journey 80 on one that touches the session: the auth listener and
 its reload (`auth.service.ts`, `page-reload.ts`), where the web keeps the
 session (`appAuthFactory` in `app.config.ts`), the route guards
-(`auth.guard.ts`), or this protocol's session writes. Journeys 81 to 124 follow
+(`auth.guard.ts`), or this protocol's session writes. Journeys 81 to 131 follow
 it on a branch that touches what each one drives: 81 a theme token, a
 stylesheet's colours or the chart palette; 82 a category colour's reader —
 the category chip, the `categoryGlyph` and `readableOn` pipes, a category
@@ -15358,7 +17786,8 @@ the device reads a receipt's text (`receipt-text-parser.ts`,
 (`onZoneClick`) or the ring it draws (`frame-ring` in
 `src/theme/_a11y.scss`); 112 a photo's number, move or drop in a pick that
 mixes kinds (`places`, `photoNumber`, `swapWithPhoto`, or `onFileDrop` and
-the photo indices it takes) or the rows' button names; 113 the goal card's
+the photo indices it takes), the order a pick lists its files in (`take`)
+or the rows' button names; 113 the goal card's
 or the Goals tab's resting colours, or the card's Edit and Delete; 114 the forecast's notes and caption or their
 colours; 115 a control named by its label or by its item on a surface it
 reads, or `visually-hidden` in `src/theme/_a11y.scss`; 116 how two
@@ -15371,7 +17800,13 @@ on the review card; 118 how the parser reads a date (`readDate`,
 `yearLastRuns`, `takesInMoney`), a total with no currency mark
 (`unmarkedTotal`), an aside (`isAside`, `signPatterns`) or a direction
 beside one, how the device lane disputes a model on a receipt that prints a
-code and no sign (`printsACodeAndNoSign`), or the review list's fold; 121 a
+code and no sign (`printsACodeAndNoSign`), or the review list's fold; 119 a
+review sentence's grade source (`CategorySuggestionComponent.confidenceTooltip`,
+a row's `categorySource`, `applyCategorizations`); 120 the description sort's
+collation (`LocaleFormatService.compare`), a filter date's refusal
+(`.date-error`, `matDatepickerParse`), an open calendar's close label
+(`relabel-open-calendar.directive.ts`, `AppDatepickerIntl`) or a budgets tab
+link (`BudgetsComponent.followTabLink`); 121 a
 name that holds its item or what it acts on — a goal's, an import record's,
 an insight card's or a dashboard link's, the review card's row actions
 (`splitLabel`, `mergeLabel`, `removeLabel`), a receipt thumbnail's alt
@@ -15387,9 +17822,65 @@ indicator (`.mat-mdc-button-base` in `styles.scss`), where focus lands after
 a row leaves the list, the deferred delete and its notice
 (`PendingDeleteService`, `NotificationService.withAction`) or what flushes
 it, the receipt sweep (`receiptImageSlots`), or the error paths of the
-dashboard's live reads; and 124 a page's heading levels or an empty state's
+dashboard's live reads; 124 a page's heading levels or an empty state's
 `headingLevel`, `focusWhenRendered` or a caller of it, Tailwind's `content`
-or `safelist`, or the sign-in page's title.
+or `safelist`, or the sign-in page's title; 125 a household button's name
+(`household.members.removeNamed`, `revokeNamed`, `purgeRetryNamed`,
+`household.plans.addContributionTo`, `household.setup.acceptNamed`,
+`declineNamed`), the import's header back arrow
+(`import.backToTransactions`), the dashboard's dismissals
+(`budget.dismissAlert`, `recap.dismiss`), the two Retries
+(`transactions.retryTotals`, `retryList`), a switch's label, a calendar
+button's name, a saved answer's Refresh, View or row, a single-choice
+group's name, `holdsShownWords` or a rule of `icon-labels:check`; 126 the
+review card at a phone's width (the `phone-card` mixin and the
+`review-table` container in `transaction-preview-table.component.scss`),
+the wizard's gutter below 600px, the location chip's glyph-only controls,
+a committing Enter (`cancelCommittingEnter`), the order a pick lists its
+files in (`take`), the lifted row, the zone's hover, focus after a pick
+(`onFileSelect`) or the chips' focused look; 127 `focusWhenRendered` and
+its guard (`dropHeldRepeats`) or a caller of either, Material's focus
+indicator on any control (`styles.scss`), a picker opened from a menu, or
+the notice's `keepClear`; 128 a heading's level, the welcome's outline,
+the sign-in card's title, the dashboard cards' header links and padding,
+or the Data page's count note; 129 the kept delete
+(`pending-delete-store.ts`, `pending-delete-resume.ts`,
+`PendingDeleteService`), the undo window (`effectiveUndoWindowMs`,
+`settings.undoWindow`), the undo chord (`handleUndoHotkey`), the header's
+count (`countBasis` in `TransactionWindowService`), the insight chips'
+waiting row, or the bottom navigation under a notice; 130 a live read's
+error path (`listenerStopped`, `isRefused`) or what a read that has
+answered keeps, and, for its second half, the receipt triggers
+(`onTransactionUpdated`, `onTransactionDeleted`,
+`receipt-reconcile-handler.ts`, `receipt-reconcile-admin-deps.ts`); and
+131 a categorizer's sentence (`CategorySuggestionComponent.confidenceTooltip`,
+`import.confidenceMedium`, `import.categoryFromModel`), a field's doubt on
+an edit (`fieldDoubt`), the description sort, a date field's stale parse
+error, the reports page's tab link (`ReportsComponent.followTabLink`) or a
+notification's route message (`NotificationTapService`), or the
+single-key shortcuts (`settings.characterShortcuts`,
+`KeyboardShortcutService`). Journey 132 runs on the final tree of a branch
+that walked the app for an audit, as that walk's second reading, and of a
+branch whose change reaches the layout of many routes. For the journeys
+that only the comment strip would trigger, the build stands in: the
+strip's JavaScript is the build before it but for the `@charset` lines and
+the chunk names they move, and its stylesheet differs only as
+[ADR 0198](ADR/0198-code-carries-no-comments-but-jsdoc-and-tool-directives-and-a-gate-holds-it.md)
+sets out.
+
+The [device journeys](#device-journeys) follow it too, on a branch that
+touches what each drives: D1 the upload list's drag; D2 the upload list's
+remove and where it hands focus; D3 the kept delete (`PendingDeleteService`,
+`pending-delete-resume.ts`) or the notice's lift above the tab bar; and D4
+reminders and a notification's tap (`reminder.service.ts`, the reminder's
+words `reminders.billDueIn` in any catalog, the dashboard's `?bill`), the
+notice in the app's own web view, or the device lane's review sentences
+(`import.categoryFromDevice`, `import.categoryUnresolved`). D1 to D3 run
+from the emulators the emulator journeys use. D4 runs only on the owner's
+go-ahead, since the native build signs in to production, and spans two days,
+or more where a missed reading is set up again for the next morning: its
+rule is made the day before the 09:00 reminder it reads.
+
 **Journey 78 runs once**, on production, after the merge — when the deploys
 it checks have finished — because what it proves is the deployed rules,
 indexes and callable, which exist only then.

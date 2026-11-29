@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, SecurityContext, signal, untracked,
+} from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -20,7 +22,7 @@ import {
   hasMaterialChange,
   insightFactsFingerprint,
 } from '../../../../core/utils/insight-facts.utils';
-import { containsPotentialXSS, markdownToHtml } from '../../../../core/utils/markdown.utils';
+import { containsPotentialXSS, holdHeadingsUnder, markdownToHtml } from '../../../../core/utils/markdown.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 
@@ -78,6 +80,10 @@ export class InsightNarrativeComponent {
   readonly isAvailable = computed(
     () => this.cloudLLM.hasAnyCloudProvider() && this.ragLevel() !== 'off');
 
+  /**
+   * The narrative as HTML. On either path its own headings are held from h3 down, the level under
+   * a card title, so a `#` in the text opens no second h1 on Reports.
+   */
   readonly formatted = computed<SafeHtml>(() => {
     const text = this.narrative();
     if (!text) {
@@ -85,9 +91,9 @@ export class InsightNarrativeComponent {
     }
     if (containsPotentialXSS(text)) {
       console.warn('[Insights] Potential XSS detected in narrative content');
-      return this.sanitizer.sanitize(1, text) || '';
+      return holdHeadingsUnder(this.sanitizer.sanitize(SecurityContext.HTML, text) || '', 2);
     }
-    return this.sanitizer.bypassSecurityTrustHtml(markdownToHtml(text));
+    return this.sanitizer.bypassSecurityTrustHtml(holdHeadingsUnder(markdownToHtml(text), 2));
   });
 
   constructor() {
@@ -106,9 +112,6 @@ export class InsightNarrativeComponent {
   }
 
   private cacheKey(facts: InsightFacts): string {
-    // An exact fact fingerprint, unlike the dashboard summary's cache key, which
-    // truncates its transaction-id list to 100 characters and can therefore
-    // collide across genuinely different inputs.
     return [
       'insights-narrative',
       facts.window.start,
@@ -130,8 +133,6 @@ export class InsightNarrativeComponent {
       return;
     }
 
-    // Nothing moved materially since the stored month, so there is nothing new
-    // to say and no reason to spend a request saying it.
     const previous = this.previousFacts();
     if (previous && !hasMaterialChange(diffInsightFacts(previous, facts))) {
       this.isUnchanged.set(true);
@@ -140,8 +141,6 @@ export class InsightNarrativeComponent {
     }
     this.isUnchanged.set(false);
 
-    // Past the cache hit and the nothing-changed short circuit, so this counts
-    // requests actually issued rather than times the card was rendered.
     this.analytics.trackAiAssistUsed({ feature: 'narrative' });
 
     this.isLoading.set(true);
@@ -152,7 +151,6 @@ export class InsightNarrativeComponent {
       this.narrative.set(text);
       this.writeCache(key, text);
     } catch (error) {
-      // Failures are never cached, so a retry is not stuck with the error.
       this.narrative.set('');
       this.errorKey.set(this.describeFailure(error));
     } finally {
@@ -244,14 +242,21 @@ export class InsightNarrativeComponent {
     }
   }
 
+  /**
+   * Keeps the narrative for this session. A full quota or a disabled store is let go: it is not
+   * fatal, the narrative just regenerates next time.
+   */
   private writeCache(key: string, value: string): void {
     try {
       sessionStorage.setItem(key, value);
     } catch {
-      // Quota or a disabled store: not fatal, it just regenerates next time.
     }
   }
 
+  /**
+   * Drops this session's cached narrative and asks for it again. A store that refuses the removal
+   * has nothing to clear.
+   */
   regenerate(): void {
     const facts = this.facts();
     if (!facts) {
@@ -260,7 +265,6 @@ export class InsightNarrativeComponent {
     try {
       sessionStorage.removeItem(this.cacheKey(facts));
     } catch {
-      // Nothing to clear.
     }
     this.isUnchanged.set(false);
     void this.generate(facts);

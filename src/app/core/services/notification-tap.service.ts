@@ -13,14 +13,7 @@ import type { ActionPerformed, LocalNotificationsPlugin } from '@capacitor/local
 import { filter, take } from 'rxjs';
 
 import { WIDGET_SNAPSHOT_PLUGIN } from '../plugins/widget-snapshot.plugin';
-import { safeAppRoute, widgetRoute } from '../utils/notification-route.utils';
-
-/**
- * The type of the message `public/share-target-sw.js` posts to an open tab
- * when one of its notifications is tapped. The worker cannot import it, so
- * the literal is written on both sides.
- */
-const NOTIFICATION_ROUTE_MESSAGE = 'notification-route';
+import { safeAppRoute, widgetRoute, workerMessageRoute } from '../utils/notification-route.utils';
 
 /** The plugin's name for opening the app from the notification itself, as opposed to `dismiss`. */
 const TAP_ACTION = 'tap';
@@ -44,9 +37,10 @@ const LOG = '[NotificationTapService]';
  * path.
  *
  * Loaded by dynamic import (`armNotificationTaps` in app.config.ts), so this
- * code stays out of the initial bundle: from an idle task on the web, and at
- * once in the iOS app, where the held tap would otherwise open seconds after
- * launch, over wherever the user had gone.
+ * code stays out of the initial bundle: from an idle task on the web, or at
+ * once when a tap's message reaches the page before that task has run, and
+ * at once in the iOS app, where the held tap would otherwise open seconds
+ * after launch, over wherever the user had gone.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationTapService {
@@ -56,11 +50,12 @@ export class NotificationTapService {
   private armed = false;
 
   /**
-   * Starts listening for taps; later calls do nothing. Never rejects. In the
-   * iOS app the reminders and the widget arm side by side, and either one
-   * failing leaves the other armed.
+   * Starts listening for taps, then opens `route` when one is handed over: a
+   * tap whose message the page heard before this service was loaded. Later
+   * calls do nothing. Never rejects. In the iOS app the reminders and the
+   * widget arm side by side, and either one failing leaves the other armed.
    */
-  async arm(): Promise<void> {
+  async arm(route?: unknown): Promise<void> {
     if (this.armed) return;
     this.armed = true;
     if (Capacitor.isNativePlatform()) {
@@ -68,21 +63,23 @@ export class NotificationTapService {
     } else {
       this.listenToWorker();
     }
+    if (route !== undefined) this.open(route);
   }
 
+  /**
+   * Hears the worker's route messages. `navigator.serviceWorker` is global
+   * and outlives this injector, so the listener is taken off when the
+   * injector goes.
+   */
   private listenToWorker(): void {
-    const container = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
-    if (!container) return;
+    const serviceWorker = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+    if (!serviceWorker) return;
     const onMessage = (event: MessageEvent<unknown>) => {
-      const data = event.data;
-      if (typeof data !== 'object' || data === null) return;
-      const message = data as { type?: unknown; route?: unknown };
-      if (message.type !== NOTIFICATION_ROUTE_MESSAGE) return;
-      this.open(message.route);
+      const route = workerMessageRoute(event.data);
+      if (route !== undefined) this.open(route);
     };
-    container.addEventListener('message', onMessage);
-    // The container is global and outlives this injector.
-    this.destroyRef.onDestroy(() => container.removeEventListener('message', onMessage));
+    serviceWorker.addEventListener('message', onMessage);
+    this.destroyRef.onDestroy(() => serviceWorker.removeEventListener('message', onMessage));
   }
 
   /**

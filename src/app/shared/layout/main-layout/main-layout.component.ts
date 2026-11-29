@@ -30,15 +30,12 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
   host: {
     '(document:keydown.escape)': 'onEscape()',
     '(document:keydown.n)': 'onAddHotkey($event)',
-    // Two lines because Angular matches the modifier by name, not by
-    // platform: Ctrl+K is the Windows/Linux chord, Cmd+K the macOS one.
     '(document:keydown.control.k)': 'onPaletteHotkey($event)',
     '(document:keydown.meta.k)': 'onPaletteHotkey($event)',
-    // Two lines for '?' too: Angular folds Shift into the matched key, so
-    // the US layout's Shift+/ arrives as "shift.?", while layouts with an
-    // unshifted '?' send it bare.
     '(document:keydown.?)': 'onHelpHotkey($event)',
     '(document:keydown.shift.?)': 'onHelpHotkey($event)',
+    '(document:keydown.control.z)': 'onUndoHotkey($event)',
+    '(document:keydown.meta.z)': 'onUndoHotkey($event)',
   },
 })
 export class MainLayoutComponent {
@@ -56,31 +53,18 @@ export class MainLayoutComponent {
   sidebarCollapsed = signal(this.readCollapsePreference());
 
   constructor() {
-    // The overlay drawer only exists in overlay mode; close it when the
-    // viewport grows into the docked-desktop range.
     effect(() => {
       if (!this.isOverlayMode()) {
         this.sidebarOpen.set(false);
       }
     });
 
-    // The first-run welcome belongs to the authed shell: /login and /lock
-    // live outside this layout, and authGuard has already waited out
-    // AuthService.isLoading before routing here. An effect rather than a
-    // one-shot, because a launch that started on a degraded profile becomes
-    // eligible only when the real profile arrives, with the shell already
-    // mounted. OnboardingService owns the once-per-account guard.
     effect(() => {
       if (this.onboarding.shouldShow()) {
         this.onboarding.show();
       }
     });
 
-    // A notice opens on the viewport's bottom edge, outside this shell, so
-    // the body says when the bottom nav is shown for the notice to stand
-    // above it. A class rather than :has(): iOS 15's WebView before 15.4
-    // does not parse :has(), and drops the whole rule that holds it.
-    // The mark goes with the shell.
     const body = inject(DOCUMENT).body;
     effect(onCleanup => {
       body.classList.toggle(BOTTOM_NAV_SHOWN, this.isMobile());
@@ -88,8 +72,10 @@ export class MainLayoutComponent {
     });
   }
 
-  // The app's one breakpoint scale (core/layout/breakpoints.ts):
-  // <600 mobile · 600–1023 tablet (overlay drawer) · ≥1024 docked sidebar.
+  /**
+   * The app's one breakpoint scale (core/layout/breakpoints.ts):
+   * <600 mobile · 600–1023 tablet (overlay drawer) · ≥1024 docked sidebar.
+   */
   private breakpoint$ = this.breakpointObserver.observe([
     APP_BREAKPOINTS.mobile,
     APP_BREAKPOINTS.tablet,
@@ -111,7 +97,7 @@ export class MainLayoutComponent {
   isTablet = computed(() => this.breakpointSignal().isTablet);
   isDesktop = computed(() => this.breakpointSignal().isDesktop);
 
-  // Sidebar should be overlay mode on tablet and mobile
+  /** Sidebar should be overlay mode on tablet and mobile */
   isOverlayMode = computed(() => this.isMobile() || this.isTablet());
 
   /** Docked (non-modal) sidebar: desktop width and not collapsed away. */
@@ -141,10 +127,12 @@ export class MainLayoutComponent {
     }
   }
 
-  // A host binding's `$event` is typed `Event` however specific the key
-  // qualifier is, so these take `Event` and narrow. Declaring KeyboardEvent
-  // here compiles under the test tsconfig and fails `ng build`, which is how
-  // it got missed the first time.
+  /**
+   * A host binding's `$event` is typed `Event` however specific the key
+   * qualifier is, so these take `Event` and narrow. Declaring KeyboardEvent
+   * here compiles under the test tsconfig and fails `ng build`, which is how
+   * it got missed the first time.
+   */
   onAddHotkey(event: Event): void {
     this.keyboardShortcuts.handleAddHotkey(event as KeyboardEvent);
   }
@@ -157,8 +145,16 @@ export class MainLayoutComponent {
     this.keyboardShortcuts.handleHelpHotkey(event as KeyboardEvent);
   }
 
+  /**
+   * Ctrl+Z and Cmd+Z, one binding each, since a binding names its modifier
+   * and not the platform's. Shift or Alt held with either makes another key
+   * name, which neither binding matches.
+   */
+  onUndoHotkey(event: Event): void {
+    this.keyboardShortcuts.handleUndoHotkey(event as KeyboardEvent);
+  }
+
   onNavItemClicked(): void {
-    // On tablet/mobile, close sidebar after navigation
     if (this.isOverlayMode()) {
       this.closeSidebar();
     }
@@ -172,11 +168,14 @@ export class MainLayoutComponent {
     }
   }
 
+  /**
+   * Remembers whether the sidebar is collapsed. With storage unavailable (private mode) the
+   * preference is session-only.
+   */
   private persistCollapsePreference(collapsed: boolean): void {
     try {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));
     } catch {
-      // Storage unavailable (private mode) — the preference is session-only.
     }
   }
 }

@@ -6,7 +6,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { CategoryBreakdownComponent } from './category-breakdown.component';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { provideAppCharts } from '../../../core/config/chart.config';
 import { SpendingChartComponent } from '../../dashboard/spending-chart/spending-chart.component';
@@ -15,15 +15,23 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import {
   accessibleName,
+  catalogTranslationStub,
+  catalogTranslator,
+  expectOneRule,
   expectPainted,
   headingOutline,
   provideNoMotion,
+  rulesUnder,
+  textLines,
   tokenValue,
+  underRule,
   withTheme,
 } from '../../../core/services/testing';
 
-// Stands in for the reused donut when the real breakdown template is
-// rendered, so the drill-down wiring can be exercised without a live chart.
+/**
+ * Stands in for the reused donut when the real breakdown template is
+ * rendered, so the drill-down wiring can be exercised without a live chart.
+ */
 @Component({ selector: 'app-spending-chart', standalone: true, template: '' })
 class SpendingChartStubComponent {
   categoryTotals = input<{ categoryId: string; total: number; count: number }[]>([]);
@@ -123,7 +131,7 @@ describe('CategoryBreakdownComponent', () => {
     const mockCurrencyService = {
       currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
       getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
-      convert: (amount: number) => amount, // 1:1 conversion for tests
+      convert: (amount: number) => amount,
       amountInBase: (t: Transaction) => t.amountInBaseCurrency
     };
 
@@ -191,16 +199,12 @@ describe('CategoryBreakdownComponent', () => {
       component.selectedType.set('expense');
       const breakdown = component.categoryBreakdown();
 
-      // Should only include expense category transactions
-      expect(breakdown.length).toBe(2); // cat1 and cat2
+      expect(breakdown.length).toBe(2);
     });
 
-    // selectedType is a signal that starts on 'expense'; this case reads the
-    // breakdown without setting it, so it pins the default side.
     it('should use selectedType when filtering', () => {
-      // selectedType defaults to 'expense', which filters to expense transactions
       const breakdown = component.categoryBreakdown();
-      expect(breakdown.length).toBe(2); // cat1 and cat2 are expense categories
+      expect(breakdown.length).toBe(2);
     });
   });
 
@@ -214,7 +218,7 @@ describe('CategoryBreakdownComponent', () => {
 
     it('should group transactions by category', () => {
       const breakdown = component.categoryBreakdown();
-      expect(breakdown.length).toBe(2); // 2 expense categories with transactions
+      expect(breakdown.length).toBe(2);
     });
 
     it('should calculate total per category', () => {
@@ -226,12 +230,9 @@ describe('CategoryBreakdownComponent', () => {
     it('should calculate percentage of total', () => {
       const breakdown = component.categoryBreakdown();
       const food = breakdown.find(b => b.categoryId === 'cat1');
-      // 200 out of 250 total expense = 80%
       expect(food?.percentage).toBe(80);
     });
 
-    // The shared fixture already arrives largest first, so a smaller total
-    // arrives first here: the order can only come from the sort.
     it('lists the larger total first (pin)', () => {
       component.transactions = [
         { ...mockTransactions[0], id: 'p1', categoryId: 'cat1', amount: 50, amountInBaseCurrency: 50 },
@@ -262,16 +263,11 @@ describe('CategoryBreakdownComponent', () => {
       expect(component.total()).toBe(250);
     });
 
-    // No set here: selectedType is a signal that starts on 'expense', so this
-    // case pins the default side.
     it('should calculate total using default expense type', () => {
-      expect(component.total()).toBe(250); // 200 + 50 expense transactions
+      expect(component.total()).toBe(250);
     });
   });
 
-  // #429 P1: this used to convert every past transaction at whatever rate was
-  // loaded when the tab rendered, so the total on this tab and the exported
-  // report of the same period could disagree.
   describe('currency conversion', () => {
     it('reads the base-currency snapshot rather than a live conversion', () => {
       component.transactions = [
@@ -281,8 +277,6 @@ describe('CategoryBreakdownComponent', () => {
       component.selectedType.set('expense');
       fixture.detectChanges();
 
-      // The mock's `convert` is a 1:1 passthrough, so a total of 999 can only
-      // have come from amountInBase reading the stamped snapshot.
       expect(component.total()).toBe(999);
     });
   });
@@ -307,9 +301,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // #488: rows arrive date-descending, so a fold that keeps first-seen order
-  // through a stable sort lists a tie by whichever row is newest. Each tie
-  // here has the higher id's row first, the order that exposes that.
   describe('a tie between categories', () => {
     const freelance: Category = { ...mockCategories[2], id: 'cat4', name: 'Freelance' };
     const row = (id: string, type: 'expense' | 'income', categoryId: string, amount: number): Transaction => ({
@@ -325,7 +316,7 @@ describe('CategoryBreakdownComponent', () => {
       component.categories = [...mockCategories, freelance];
     });
 
-    it('lists an equal total in category id order, on each side', () => {
+    it("lists an equal total in category id order, on each side, when the higher id's row arrives first", () => {
       component.transactions = [
         row('e1', 'expense', 'cat2', 100),
         row('e2', 'expense', 'cat1', 100),
@@ -342,8 +333,6 @@ describe('CategoryBreakdownComponent', () => {
       expect(component.chartTotals().map(t => t.categoryId)).withContext('income donut').toEqual(['cat3', 'cat4']);
     });
 
-    // The lower id's row arrives first, so arrival order would already list
-    // it first: only the unrounded 0.30000000000000004 can put cat2 ahead.
     it('counts a total that differs only by float noise as a tie', () => {
       component.transactions = [
         row('n1', 'expense', 'cat1', 0.3),
@@ -358,10 +347,6 @@ describe('CategoryBreakdownComponent', () => {
     });
   });
 
-  // The shared TestBed above blanks the template, so it cannot catch the
-  // donut's drill-down being left unwired, nor read what the stylesheet
-  // paints. Re-configure to render the REAL breakdown template with the
-  // chart swapped for a stub.
   async function renderRealTemplate(
     t: (key: string) => string = key => key
   ): Promise<ComponentFixture<CategoryBreakdownComponent>> {
@@ -433,24 +418,20 @@ describe('CategoryBreakdownComponent', () => {
 
       realFixture.componentInstance.selectedType.set('income');
       realFixture.detectChanges();
-      // The donut is showing income categories here, so a hardcoded expense
-      // type would open a list that can only ever be empty.
       innerChart().categoryActivated.emit('cat3');
 
       expect(activated).toEqual([{ categoryId: 'cat3', type: 'income' }]);
     });
 
-    // A radio group is entered by its name, so a reader hears that the two
-    // choices are a transaction type before the first of them.
     it('names its Expenses / Income group', () => {
       const group = (realFixture.nativeElement as HTMLElement).querySelector('mat-button-toggle-group') as HTMLElement;
 
       expect(group.getAttribute('role')).toBe('radiogroup');
-      expect(accessibleName(group)).toBe('transactions.type');
+      expect(accessibleName(group))
+        .withContext('a radio group is entered by its name, heard before the first choice')
+        .toBe('transactions.type');
     });
 
-    // #488: the panels and the donut both render a tie in category id order,
-    // with the higher id's row arriving first.
     it('renders a tie in category id order in the panels and the donut', () => {
       realFixture.componentInstance.transactions = [
         { ...mockTransactions[0], id: 'e1', categoryId: 'cat2', amount: 100, amountInBaseCurrency: 100 },
@@ -458,25 +439,17 @@ describe('CategoryBreakdownComponent', () => {
       ];
       realFixture.detectChanges();
 
-      // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
-      expect(names).withContext('panel order').toEqual(['Food & Drinks', 'Transportation']);
+      expect(names)
+        .withContext("panel order, the higher id's row arriving first")
+        .toEqual(['Food & Drinks', 'Transportation']);
       expect(innerChart().categoryTotals().map(t => t.categoryId))
-        .withContext('donut order')
+        .withContext("donut order, the higher id's row arriving first")
         .toEqual(['cat1', 'cat2']);
     });
 
     it('keeps the amount in the row when a description is far too long', () => {
-      /* `.transaction-info` had no `min-width: 0`, so it floored at its own
-         min-content size, refused to shrink, and pushed the amount out of the
-         panel — G1 in docs/ui-overflow.md, the same defect the transaction row
-         had. Measured rather than asserted on the stylesheet, because the
-         declaration only matters if it changes where the amount lands.
-
-         Attached to the document at a fixed width: an element with no layout
-         box has no geometry to check, and a width that came from the browser
-         running the test would make this pass or fail by window size. */
       realFixture.componentInstance.transactions = [
         {
           ...mockTransactions[0],
@@ -499,17 +472,13 @@ describe('CategoryBreakdownComponent', () => {
       const amount = host.querySelector('.transaction-amount') as HTMLElement;
       expect(item).withContext('transaction row rendered').not.toBeNull();
       expect(amount.getBoundingClientRect().right)
-        .withContext('amount inside its row')
+        .withContext('amount inside its row, the host attached at a fixed 311px so no window size decides it')
         .toBeLessThanOrEqual(item.getBoundingClientRect().right + 1);
 
       host.remove();
     });
   });
 
-  // #497: a category the catalog lacks reads in the reader's language. The
-  // stub marks what it translates, so a name translated twice, once in the
-  // breakdown and again by a pipe in the template, shows as ‹‹…›› where an
-  // echo of the key could not tell the two apart.
   describe('a category the catalog lacks (real template)', () => {
     it('names its panel in the reader\'s language, translated once like a named one', async () => {
       const realFixture = await renderRealTemplate(key => `‹${key}›`);
@@ -519,18 +488,485 @@ describe('CategoryBreakdownComponent', () => {
       ];
       realFixture.detectChanges();
 
-      // The count sits inside the name, as " (N)".
       const names = Array.from((realFixture.nativeElement as HTMLElement).querySelectorAll('.category-name'))
         .map(el => (el.textContent ?? '').replace(/\s*\(\d+\)\s*$/, '').trim());
-      expect(names).toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+      expect(names)
+        .withContext('the stub marks what it translates, so a name translated twice reads ‹‹…››')
+        .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
   });
 
-  // The Reports page's h1 heads the tab with no heading between. The reused
-  // donut's title is an h2 under it, and each panel's recent transactions an
-  // h3 under that; with nothing to chart, the empty state stands where the
-  // donut would, an h2. The donut is the real one here, as its title is the
-  // level the panels sit under.
+  describe("the empty state's sentence, in each catalog's words (real template)", () => {
+    async function emptyFor(locale: SupportedLocale, type: 'expense' | 'income'): Promise<string> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CategoryBreakdownComponent],
+        providers: [
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`
+            }
+          },
+          {
+            provide: TranslationService,
+            useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] }
+          },
+          provideNoMotion()
+        ]
+      })
+        .overrideComponent(CategoryBreakdownComponent, {
+          remove: { imports: [SpendingChartComponent] },
+          add: { imports: [SpendingChartStubComponent] }
+        })
+        .compileComponents();
+
+      const rendered = TestBed.createComponent(CategoryBreakdownComponent);
+      rendered.componentInstance.categories = mockCategories;
+      rendered.componentInstance.transactions = [];
+      rendered.componentInstance.selectedType.set(type);
+      rendered.detectChanges();
+      const sentence = (rendered.nativeElement as HTMLElement).querySelector('app-empty-state p');
+      return sentence?.textContent?.trim() ?? '';
+    }
+
+    const cases: readonly [SupportedLocale, 'expense' | 'income', string][] = [
+      ['en', 'expense', 'No expense transactions found for this period.'],
+      ['en', 'income', 'No income transactions found for this period.'],
+      ['ja', 'expense', 'この期間の支出取引はありません。'],
+      ['ja', 'income', 'この期間の収入取引はありません。'],
+      ['tc', 'expense', '此期間沒有支出交易。'],
+      ['tc', 'income', '此期間沒有收入交易。'],
+    ];
+
+    for (const [locale, type, words] of cases) {
+      it(`reads "${words}" for an empty ${type} side in ${locale}`, async () => {
+        expect(await emptyFor(locale, type)).toBe(words);
+      });
+    }
+  });
+
+  describe("an open row's four figures at a phone's width (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    async function renderIn(locale: SupportedLocale): Promise<void> {
+      realFixture = await renderRealTemplate(catalogTranslator(locale));
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const textBox = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+
+    for (const [tabWidth, locale, intl, scale] of [
+      [240, 'en', 'en-US', '1'],
+      [240, 'en', 'en-US', '1.3'],
+      [240, 'tc', 'zh-TW', '1.3'],
+      [326, 'en', 'en-US', '1.3'],
+      [326, 'tc', 'zh-TW', '1.3'],
+    ] as const) {
+      it(`keeps each figure inside its own tile in a ${tabWidth}px tab, in ${locale} at text size ${scale}`, async () => {
+        await renderIn(locale);
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        host.style.width = `${tabWidth}px`;
+        const currency = TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string };
+        currency.formatCurrency = (a, c) => new Intl.NumberFormat(intl, { style: 'currency', currency: c }).format(a);
+        realFixture.componentInstance.transactions = [
+          { ...mockTransactions[0], id: 'big1', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+          { ...mockTransactions[0], id: 'big2', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+        ];
+        realFixture.detectChanges();
+        realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
+        realFixture.detectChanges();
+
+        const details = host.querySelector('.category-details') as HTMLElement;
+        expect(Math.round(details.getBoundingClientRect().width))
+          .withContext("the open panel's details, inside its body's padding")
+          .toBe(tabWidth - 24);
+        const items = Array.from(host.querySelectorAll('.stat-item')) as HTMLElement[];
+        expect(items.length).withContext('the four figures').toBe(4);
+        for (const item of items) {
+          const value = item.querySelector('.stat-value') as HTMLElement;
+          const label = value.textContent?.trim();
+          const tile = item.getBoundingClientRect();
+          const text = textBox(value);
+          expect(text.left).withContext(`${label}: starts inside its tile`).toBeGreaterThanOrEqual(tile.left - 0.5);
+          expect(text.right).withContext(`${label}: ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+        }
+        const panel = host.querySelector('mat-expansion-panel') as HTMLElement;
+        expect(panel.scrollWidth).withContext('nothing in the open panel runs past its edge').toBeLessThanOrEqual(panel.clientWidth);
+      });
+    }
+  });
+
+  describe("an open row's four labels at a phone's width, in each catalog's words (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    /**
+     * Renders a category of two transactions in `locale`'s words at text size
+     * `scale` in a tab `tabWidth` wide, and opens its panel: 232 at a 320px
+     * window and 287 at 375, as the second reading measured them, and 326 at
+     * 414. The open panel's details are 24px narrower, inside its body's
+     * padding. The face is pinned as docs/testing.md *Karma serves no fonts*
+     * says. Answers the four tiles.
+     */
+    async function openIn(tabWidth: number, locale: SupportedLocale, scale: string): Promise<HTMLElement[]> {
+      realFixture = await renderRealTemplate(catalogTranslator(locale));
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${tabWidth}px`;
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      realFixture.componentInstance.transactions = [
+        { ...mockTransactions[0], id: 'g1', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+        { ...mockTransactions[0], id: 'g2', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+      ];
+      realFixture.detectChanges();
+      realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
+      realFixture.detectChanges();
+      const details = host.querySelector('.category-details') as HTMLElement;
+      expect(Math.round(details.getBoundingClientRect().width)).withContext("the open panel's details").toBe(tabWidth - 24);
+      return Array.from(host.querySelectorAll('.stat-item')) as HTMLElement[];
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    /** The text box of each word of `element`'s text, a word broken by a line giving more than one line. */
+    function wordsOf(element: Element): { word: string; lines: number; right: number }[] {
+      const text = Array.from(element.childNodes).find(node => node.nodeType === Node.TEXT_NODE) as Text;
+      return Array.from(text.data.matchAll(/\S+/g)).map(match => {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0);
+        return {
+          word: match[0],
+          lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+          right: Math.max(...rects.map(rect => rect.right)),
+        };
+      });
+    }
+
+    /** Fails unless each tile's label keeps its words whole and inside the tile, and the grid has nothing to scroll. */
+    function expectLabelsInside(items: HTMLElement[]): void {
+      expect(items.length).withContext('the four figures').toBe(4);
+      for (const item of items) {
+        const label = item.querySelector('.stat-label') as HTMLElement;
+        const name = label.textContent?.trim();
+        const tile = item.getBoundingClientRect();
+        for (const { word, lines, right } of wordsOf(label)) {
+          expect(lines).withContext(`${name}: "${word}" whole on one line`).toBe(1);
+          expect(right).withContext(`${name}: "${word}" ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+        }
+      }
+      const grid = items[0].parentElement as HTMLElement;
+      expect(grid.scrollWidth).withContext('the grid has nothing to scroll sideways').toBeLessThanOrEqual(grid.clientWidth);
+    }
+
+    for (const [tabWidth, viewport, locale, scale] of [
+      [232, 320, 'en', '1'],
+      [232, 320, 'en', '1.3'],
+      [232, 320, 'ja', '1.3'],
+      [232, 320, 'tc', '1.3'],
+      [287, 375, 'en', '1.3'],
+    ] as const) {
+      it(`keeps each label's words whole inside its tile in a ${tabWidth}px tab (a ${viewport}px window), in ${locale} at text size ${scale}`, async () => {
+        expectLabelsInside(await openIn(tabWidth, locale, scale));
+      });
+    }
+
+    it("sets the share and the count one under the other, each the grid's width, in a 287px tab (a 375px window) in en at text size 1, where two would fit", async () => {
+      const items = await openIn(287, 'en', '1');
+      expectLabelsInside(items);
+      const grid = (items[0].parentElement as HTMLElement).getBoundingClientRect();
+      const [share, count] = items.filter(item => !item.classList.contains('amount-stat')).map(item => item.getBoundingClientRect());
+      expect(count.top).withContext('the count under the share').toBeGreaterThanOrEqual(share.bottom);
+      expect(Math.round(share.width)).withContext("the share the grid's width").toBe(Math.round(grid.width));
+      expect(Math.round(count.width)).withContext("the count the grid's width").toBe(Math.round(grid.width));
+    });
+
+    it('keeps the share and the count side by side, each label inside its tile, in a 326px tab (a 414px window) in en at text size 1.3', async () => {
+      const items = await openIn(326, 'en', '1.3');
+      expectLabelsInside(items);
+      const [share, count] = items.filter(item => !item.classList.contains('amount-stat')).map(item => item.getBoundingClientRect());
+      expect(Math.round(count.top)).withContext("the count on the share's row").toBe(Math.round(share.top));
+      expect(count.left).withContext('the count after the share').toBeGreaterThanOrEqual(share.right);
+    });
+  });
+
+  describe("a row's header at a phone's width (real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+      realFixture = await renderRealTemplate();
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = FACE;
+      for (const token of [
+        '--mat-sys-body-large-font',
+        '--mat-sys-body-small-font',
+        '--mat-sys-label-large-font',
+        '--mat-sys-title-medium-font',
+      ]) {
+        host.style.setProperty(token, FACE);
+      }
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      host.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    for (const [width, scale] of [[240, '1'], [295, '1'], [240, '1.3']] as const) {
+      it(`keeps a long name and its count clear of the share chip, and the chip whole, in a ${width}px tab at text size ${scale}`, () => {
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        host.style.width = `${width}px`;
+        realFixture.componentInstance.categories = [
+          ...mockCategories,
+          { ...mockCategories[0], id: 'games', name: 'Board games & tabletop', isDefault: false },
+          { ...mockCategories[0], id: 'subs', name: 'サブスクリプション', isDefault: false },
+        ];
+        realFixture.componentInstance.transactions = [
+          { ...mockTransactions[0], id: 'g1', categoryId: 'games', amount: 40, amountInBaseCurrency: 40 },
+          { ...mockTransactions[0], id: 'g2', categoryId: 'games', amount: 20, amountInBaseCurrency: 20 },
+          { ...mockTransactions[0], id: 's1', categoryId: 'subs', amount: 15, amountInBaseCurrency: 15 },
+          { ...mockTransactions[0], id: 's2', categoryId: 'subs', amount: 9, amountInBaseCurrency: 9 },
+          { ...mockTransactions[0], id: 'f1', categoryId: 'cat1', amount: 300, amountInBaseCurrency: 300 },
+        ];
+        realFixture.detectChanges();
+
+        const headers = Array.from(host.querySelectorAll('mat-expansion-panel-header')) as HTMLElement[];
+        expect(headers.length).withContext('one header a category').toBe(3);
+        for (const header of headers) {
+          const name = header.querySelector('.category-name') as HTMLElement;
+          const label = name.textContent?.trim();
+          const content = header.querySelector('.mat-content') as HTMLElement;
+          const chip = header.querySelector('.category-percentage') as HTMLElement;
+          const nameBox = name.getBoundingClientRect();
+          const countBox = (header.querySelector('.category-count') as HTMLElement).getBoundingClientRect();
+          const chipBox = chip.getBoundingClientRect();
+
+          expect(Math.max(nameBox.right, countBox.right))
+            .withContext(`${label}: the name and its count end before the chip`)
+            .toBeLessThanOrEqual(chipBox.left + 0.5);
+          expect(chip.scrollWidth).withContext(`${label}: the chip holds its figure`).toBeLessThanOrEqual(chip.clientWidth);
+          expect(content.scrollWidth)
+            .withContext(`${label}: nothing in the header runs past its edge`)
+            .toBeLessThanOrEqual(content.clientWidth);
+        }
+      });
+    }
+  });
+
+  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const WIDE = 'min-width: 768px';
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    /**
+     * The names of the second reading's month that wrapped at 320 and text
+     * size 1.3, by their catalog keys so each locale reads its own words; a
+     * custom name longer than that reading's Board games & tabletop, which in
+     * a 326px tab at text size 1 ran only 3px past its line in Verdana and
+     * could keep one line in another face, so that every case has a name that
+     * wraps; and a custom Tea, short enough to keep one line at every width
+     * and size here. Listed largest total first, so Tea's panel is the last.
+     */
+    const NAMES = [
+      'categoryNames.bills',
+      'categoryNames.subscriptions',
+      'categoryNames.taxiAndRideShare',
+      'categoryNames.homeAndGarden',
+      'categoryNames.health',
+      'categoryNames.moviesAndShows',
+      'categoryNames.booksAndSupplies',
+      'categoryNames.groceries',
+      'Board games, puzzles & tabletop',
+      'Tea',
+    ];
+
+    /**
+     * Renders a category of one transaction for each of NAMES in `locale`'s
+     * words at text size `scale`, in a tab `tabWidth` wide: 232 at a 320px
+     * window and 326 at 414, as the second reading measured them. The chip is
+     * the real one, its 40px tile setting a one-line row's height; the face is
+     * pinned as docs/testing.md *Karma serves no fonts* says. Fails unless
+     * each panel, in NAMES order, shows its name in `locale`'s words: the stub
+     * answers a key its catalog lacks with the key, which would be measured in
+     * their place. Answers the panels, every one closed.
+     */
+    async function layOut(tabWidth: number, locale: SupportedLocale, scale: string): Promise<HTMLElement[]> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CategoryBreakdownComponent],
+        providers: [
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`
+            }
+          },
+          {
+            provide: TranslationService,
+            useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] }
+          },
+          provideNoMotion()
+        ]
+      })
+        .overrideComponent(CategoryBreakdownComponent, {
+          remove: { imports: [SpendingChartComponent] },
+          add: { imports: [SpendingChartStubComponent] }
+        })
+        .compileComponents();
+
+      realFixture = TestBed.createComponent(CategoryBreakdownComponent);
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${tabWidth}px`;
+      host.style.fontFamily = FACE;
+      for (const token of [
+        '--mat-sys-body-large-font',
+        '--mat-sys-body-small-font',
+        '--mat-sys-label-large-font',
+        '--mat-sys-title-medium-font',
+      ]) {
+        host.style.setProperty(token, FACE);
+      }
+      document.body.appendChild(host);
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      realFixture.componentInstance.categories = NAMES.map((name, i) => ({ ...mockCategories[0], id: `c${i}`, name, isDefault: false }));
+      realFixture.componentInstance.transactions = NAMES.map((_, i) => ({
+        ...mockTransactions[0],
+        id: `t${i}`,
+        categoryId: `c${i}`,
+        amount: 200 - i,
+        amountInBaseCurrency: 200 - i,
+      }));
+      realFixture.detectChanges();
+      const panels = Array.from(host.querySelectorAll('mat-expansion-panel')) as HTMLElement[];
+      expect(panels.length).withContext('one panel a category').toBe(NAMES.length);
+      const words = catalogTranslator(locale, { strict: true });
+      NAMES.forEach((key, i) => {
+        const shown = key.startsWith('categoryNames.') ? words(key) : key;
+        expect(nameOf(panels[i]).textContent?.trim()).withContext(`${locale}: ${key} in its words`).toBe(`${shown} (1)`);
+      });
+      return panels;
+    }
+
+    afterEach(() => {
+      host?.remove();
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const headerOf = (panel: HTMLElement) => panel.querySelector('mat-expansion-panel-header') as HTMLElement;
+    const nameOf = (panel: HTMLElement) => panel.querySelector('.category-name') as HTMLElement;
+
+    /**
+     * Fails unless some row's name wraps and some row's keeps one line, and
+     * each closed panel holds its name and its count whole inside its header
+     * and inside the panel, the share bar 4 to 7px above the panel's foot
+     * under both, the two ending before the % chip, and its header is the
+     * name's lines with `room` px above and below them, or `floor` px where
+     * those are less: a name on one line keeps the row its 40px tile sets.
+     */
+    function expectEachClosedRowHoldsItsName(panels: HTMLElement[], floor: number, room: number): void {
+      expect(panels.some(panel => textLines(nameOf(panel)) > 1)).withContext('a row whose name wraps').toBeTrue();
+      expect(panels.some(panel => textLines(nameOf(panel)) === 1)).withContext('a row whose name keeps one line').toBeTrue();
+      for (const panel of panels) {
+        const header = headerOf(panel);
+        const name = nameOf(panel);
+        const label = `${name.textContent?.trim()} on ${textLines(name)} lines`;
+        const box = panel.getBoundingClientRect();
+        const headerBox = header.getBoundingClientRect();
+        const nameBox = name.getBoundingClientRect();
+        const countBox = (name.querySelector('.category-count') as HTMLElement).getBoundingClientRect();
+        const bar = (header.querySelector('.row-bar') as HTMLElement).getBoundingClientRect();
+        const chip = (header.querySelector('.category-percentage') as HTMLElement).getBoundingClientRect();
+
+        expect(header.getAttribute('aria-expanded')).withContext(`${label}: closed`).toBe('false');
+        expect(box.bottom - bar.bottom).withContext(`${label}: the share bar's foot 4px above the panel's`).toBeCloseTo(4, 0);
+        expect(box.bottom - bar.top).withContext(`${label}: the share bar's top 7px above the panel's foot`).toBeCloseTo(7, 0);
+        for (const [part, rect] of [['name', nameBox], ['count', countBox]] as const) {
+          for (const [frame, frameBox] of [['header', headerBox], ['panel', box]] as const) {
+            expect(rect.top).withContext(`${label}: its ${part} starts inside the ${frame}`).toBeGreaterThanOrEqual(frameBox.top - 0.5);
+            expect(rect.bottom).withContext(`${label}: its ${part} ends inside the ${frame}`).toBeLessThanOrEqual(frameBox.bottom + 0.5);
+          }
+          expect(rect.bottom).withContext(`${label}: its ${part} above the share bar`).toBeLessThanOrEqual(bar.top + 0.5);
+          expect(rect.right).withContext(`${label}: its ${part} ends before the % chip`).toBeLessThanOrEqual(chip.left + 0.5);
+        }
+        expect(headerBox.height)
+          .withContext(`${label}: the header its name's lines and ${room}px above and below them, or ${floor}px`)
+          .toBeCloseTo(Math.max(floor, nameBox.height + 2 * room), 0);
+      }
+    }
+
+    for (const [tabWidth, viewport] of [[232, 320], [326, 414]] as const) {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const scale of ['1', '1.3']) {
+          it(`holds each closed row's name and count inside its header and above the share bar 4px from its foot, a wrapped name's header its lines and 8px above and below them, a one-line row 48px, in a ${tabWidth}px tab (a ${viewport}px window), in ${locale} at text size ${scale}`, async () => {
+            expectEachClosedRowHoldsItsName(await layOut(tabWidth, locale, scale), 48, 8);
+          });
+        }
+      }
+    }
+
+    for (const [tabWidth, scale] of [[232, '1.3'], [326, '1']] as const) {
+      it(`keeps an open row's header at Material's 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
+        const panels = await layOut(tabWidth, 'en', scale);
+        const tea = panels[panels.length - 1];
+        expect(nameOf(tea).textContent?.trim()).withContext('the last panel').toBe('Tea (1)');
+        realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.length - 1].componentInstance.open();
+        realFixture.detectChanges();
+
+        expect(headerOf(tea).getAttribute('aria-expanded')).withContext('open').toBe('true');
+        expect(headerOf(tea).getBoundingClientRect().height).withContext("the open header's height").toBeCloseTo(64, 0);
+      });
+    }
+
+    it("holds each closed name above the bar, a wrapped name's header its lines and 12px above and below them and a one-line row at 56px under the rules from 768px, laid on the nodes, in a 326px tab in en at text size 1.3", async () => {
+      const panels = await layOut(326, 'en', '1.3');
+      const scope = Array.from(nameOf(panels[0]).attributes).find(attribute => attribute.name.startsWith('_ngcontent'))?.name;
+      const headerRules = rulesUnder(WIDE, text => text.includes(`.categories-accordion[${scope}] .mat-expansion-panel-header`));
+      const nameRules = rulesUnder(WIDE, text => text === `.category-name[${scope}]`);
+      expectOneRule(headerRules);
+      expectOneRule(nameRules);
+
+      await underRule(headerRules[0], panels.map(headerOf), 'the header rule from 768px', () =>
+        underRule(nameRules[0], panels.map(nameOf), 'the name rule from 768px', () => expectEachClosedRowHoldsItsName(panels, 56, 12))
+      );
+    });
+  });
+
   describe('its headings (real template, with the real donut)', () => {
     let realFixture: ComponentFixture<CategoryBreakdownComponent>;
     const outline = () => headingOutline(realFixture.nativeElement);
@@ -597,7 +1033,6 @@ describe('CategoryBreakdownComponent', () => {
 
     beforeEach(async () => {
       realFixture = await renderRealTemplate();
-      // The breakdown sits on the reports tab group's card surface (reports.component.scss).
       (realFixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--surface-card)';
     });
 
@@ -615,7 +1050,6 @@ describe('CategoryBreakdownComponent', () => {
           expectPainted(part('.total-label'), '--text-muted', `${theme} total label`);
           expectPainted(part('.category-name'), '--text-primary', `${theme} name`);
           expectPainted(part('.category-percentage'), '--text-muted', `${theme} share`);
-          // Shown from 768 px, wider than the Karma window, so only its colour is read.
           expect(getComputedStyle(part('.category-amount')).color)
             .withContext(`${theme} amount`)
             .toBe(tokenValue('--text-primary'));

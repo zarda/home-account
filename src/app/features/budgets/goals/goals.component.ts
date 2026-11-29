@@ -58,9 +58,14 @@ export class GoalsComponent implements OnInit {
     return this.translationService.t(key, params);
   }
 
+  /**
+   * Holds the live goals until the page goes: the stream stays open while its
+   * listener lives, so without the destroy hook a closed page would keep its
+   * listener for the rest of the session. The spinner falls with the first
+   * list, or with a completion that came before one (a listener that
+   * stopped).
+   */
   ngOnInit(): void {
-    // A live stream that never completes; without the destroy hook a closed
-    // page keeps its listener for the rest of the session.
     this.goalService.getGoals()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -68,7 +73,7 @@ export class GoalsComponent implements OnInit {
           this.goals.set(goals);
           this.isLoading.set(false);
         },
-        error: () => this.isLoading.set(false)
+        complete: () => this.isLoading.set(false)
       });
   }
 

@@ -17,16 +17,11 @@ import { dayKey } from './transaction-date.utils';
 import { Transaction } from '../../models';
 import { createTransaction } from '../services/testing/test-data';
 
-/**
- * Dates are constructed from local parts throughout (`new Date(2026, 7, 5)`),
- * never parsed from an ISO string: `new Date('2026-08-05')` is UTC midnight by
- * language spec, so west of UTC every weekday assertion here would land on the
- * previous day. Run at three offsets by `npm run test:dates`.
- *
- * 2026-08-03 is a Monday, so the week of the 3rd runs to Sunday the 9th and
- * the two weeks before it are 27 July - 2 August and 20 - 26 July.
- */
 describe('weekly-recap.utils', () => {
+  /**
+   * Wednesday 5 August 2026: its week runs from Monday the 3rd to Sunday the
+   * 9th, and the two weeks before it are 27 July to 2 August and 20 to 26 July.
+   */
   const WEDNESDAY = new Date(2026, 7, 5, 14, 30);
 
   const toBase = (transaction: Transaction) => transaction.amountInBaseCurrency;
@@ -73,8 +68,6 @@ describe('weekly-recap.utils', () => {
       expect(dayKey(end)).toBe('2026-08-02');
     });
 
-    // 8 March 2026 is a 23-hour day in the US zones; an hours-based shift
-    // would close this window on the 7th.
     it('closes on the last millisecond of a Sunday that lost an hour', () => {
       const { end } = recapWindow(new Date(2026, 2, 11, 9));
 
@@ -105,7 +98,6 @@ describe('weekly-recap.utils', () => {
   });
 
   describe('nextRecapMoment', () => {
-    // The hour the reminder sweep schedules against, matching the bills'.
     it('fires at nine', () => {
       expect(RECAP_NUDGE_HOUR).toBe(9);
     });
@@ -129,8 +121,6 @@ describe('weekly-recap.utils', () => {
       expect(moment.getHours()).toBe(9);
     });
 
-    // The week 2-8 March 2026 loses an hour in the US zones; adding 7 * 24
-    // hours to its Monday would schedule this nudge at 10:00.
     it('still lands at nine across a DST change', () => {
       const moment = nextRecapMoment(new Date(2026, 2, 4, 10));
 
@@ -241,8 +231,6 @@ describe('weekly-recap.utils', () => {
         topCategories: [],
       });
 
-      // Firestore refuses NaN and the card would render it; a week of
-      // zero-amount rows has categories but nothing to divide by.
       const free = composeRecapFigures([expense(0, 'food_groceries')], [], toBase);
       expect(free.topCategories[0].share).toBe(0);
     });
@@ -363,7 +351,6 @@ describe('weekly-recap.utils', () => {
       expect(localStorage.getItem(weeklyRecapStorageKeys(UID).narrative)).toBeNull();
     });
 
-    // Private-mode Safari throws on the accessor itself, not just on writes.
     it('reads null rather than throwing when the store refuses access', () => {
       spyOn(Storage.prototype, 'getItem').and.throwError('SecurityError');
 

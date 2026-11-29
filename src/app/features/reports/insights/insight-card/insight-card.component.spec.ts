@@ -14,8 +14,12 @@ import {
   catalogTranslationStub,
   catalogTranslator,
   createTranslationStub,
+  headingOutline,
   holdsShownWords,
   provideNoMotion,
+  settleAnimations,
+  tokenValue,
+  withTheme,
 } from '../../../../core/services/testing';
 
 describe('InsightCardComponent', () => {
@@ -97,14 +101,10 @@ describe('InsightCardComponent', () => {
   describe('rendering', () => {
     it('resolves the category name into the body params', () => {
       build(card());
-      // The card stores an id; the renderer injects the localised name, so the
-      // stored form stays locale-free.
       expect(component.body()).toContain('categoryNames.groceries');
     });
 
     it('names a category the catalog lacks in the reader\'s language, not by its id', () => {
-      // A deleted category, or an id written on another device, must not print
-      // its raw id in the card's sentence.
       build(card({ categoryIds: ['gone'] }));
       expect(component.body()).toContain('"category":"common.unknownCategory"');
       expect(component.body()).not.toContain('"category":"gone"');
@@ -139,8 +139,6 @@ describe('InsightCardComponent', () => {
 
   describe('unknown kinds', () => {
     it('falls back to a generic rendering rather than a blank card', () => {
-      // A snapshot written by a newer build can name a kind this version has
-      // never heard of; it must still render.
       build(card({
         kind: 'somethingNew' as InsightCard['kind'],
         titleKey: 'insights.futureTitle',
@@ -177,10 +175,6 @@ describe('InsightCardComponent', () => {
       expect(filters.categoryId).toBe('food_groceries');
     });
 
-    // Day keys mean local calendar days. Revived as UTC midnight they skew
-    // by the zone offset: west of UTC the window loses its whole last day,
-    // east of UTC it swallows the previous evening. Green only at offset 0,
-    // which is why this file runs under both offsets in CI (test:dates).
     it('revives day-key bounds as local dates covering the whole window', () => {
       build(card());
       component.openFilters();
@@ -243,13 +237,6 @@ describe('InsightCardComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so they prove the
- * computeds and leave the card's five gates unproven: the unknown-kind
- * fallback that stops old history rendering blank, the headline stat card,
- * the category line, the inline row list, and the actions bar that only
- * exists when at least one of its two buttons does.
- */
 describe('InsightCardComponent, through its own template', () => {
   let fixture: ComponentFixture<InsightCardComponent>;
   let pendingFilters: jasmine.SpyObj<PendingFiltersService>;
@@ -330,8 +317,31 @@ describe('InsightCardComponent, through its own template', () => {
     render(insight());
 
     expect(text('.card-icon')).toBe('show_chart');
-    expect(text('mat-card-title')).toBe('insights.trendRisingTitle');
+    expect(text('.mat-mdc-card-title')).toBe('insights.trendRisingTitle');
     expect(text('.card-body')).toContain('insights.trendRisingBody');
+  });
+
+  it("titles the card as an h2, one level under the Reports page's own heading", () => {
+    render(insight());
+
+    expect(headingOutline(el())).toEqual(['h2 insights.trendRisingTitle']);
+  });
+
+  it("keeps its title's own size, weight and line height on the h2 that carries it, in both themes", () => {
+    render(insight());
+    const title = el().querySelector('.mat-mdc-card-title') as HTMLElement;
+    const size = tokenValue('--text-base', 'font-size');
+    for (const theme of ['light', 'dark'] as const) {
+      withTheme(theme, () => {
+        settleAnimations(document);
+        const style = getComputedStyle(title);
+        expect(style.fontSize).withContext(`${theme}: size`).toBe(size);
+        expect(style.fontWeight).withContext(`${theme}: weight`).toBe('600');
+        expect(parseFloat(style.lineHeight)).withContext(`${theme}: line height, 1.3 of its size`).toBeCloseTo(parseFloat(size) * 1.3, 2);
+        expect(style.margin).withContext(`${theme}: margin`).toBe('0px');
+        expect(style.color).withContext(`${theme}: colour`).toBe(tokenValue('--text-primary'));
+      });
+    }
   });
 
   it('always says how many transactions the card stands on', () => {
@@ -360,8 +370,6 @@ describe('InsightCardComponent, through its own template', () => {
     expect(el().querySelector('app-stat-card')).toBeNull();
   });
 
-  // No body sentence names its category, and up to three trend cards share a
-  // title, so the card names the category it is about, one or several.
   it('names the category the card is about, and each of several', () => {
     render(insight());
     expect(text('.card-categories')).toBe('categoryNames.groceries');
@@ -549,8 +557,6 @@ describe('InsightCardComponent, through its own template', () => {
         expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
         return name;
       };
-      // A new fixture takes the previous one out of the document, so each
-      // card is read while it is the one on the page.
       const read: string[] = [];
       const readCard = (input: InsightCard, shownKey: string) => {
         const card = stamp(input);

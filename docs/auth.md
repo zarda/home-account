@@ -224,6 +224,8 @@ from `currentUser`, which is null while a fresh session is still loading its
 first profile, so a guard keyed on it would abandon every legitimate sign-in.
 This is where the rule differs from `ProviderKeyService`, which compares
 `userId()` because it is a *consumer* of the identity rather than its owner.
+The check is `stillSignedInAs(uid)`, and it is public: `PendingDeleteService`
+asks it too ([below](#a-delete-waiting-across-an-account-change)).
 
 **Compare uids, not objects.** A token refresh hands over a fresh
 `FirebaseUser` for the same person; that is the session continuing, not a
@@ -276,6 +278,38 @@ both arrive through the listener — and none of them help a read that is
 already in flight. On the web neither runs the null branch any more: each is
 an account change the page did not start, and the page reloads instead. On a
 device a revoked token still runs it.
+
+### A delete waiting across an account change
+
+A deleted transaction waits for its *Undo*, and this device keeps a record of
+it until it settles
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+Nothing flushes it on an auth change. When its window ends, or the page's
+hide-time flush runs, `PendingDeleteService`'s `finish` sends nothing and
+settles `'signed-out'` when nobody is signed in, when someone else is, or when
+`stillSignedInAs(owner)` says the SDK's session no longer names the owner.
+The signals cannot answer that: after another tab's sign-out, `userId()` and
+`firebaseUser()` stay on the departing account until the reload, and a delete
+sent then would go under the next session, where the rules refuse it. The
+kept record stays and the row's lock goes, so that account's next signed-in
+start on this device finishes the delete
+(`PendingDeleteResume.finishKeptDeletes`). A delete already on its way at a
+sign-out, queued offline say, keeps its record the same way: Firestore sends
+its queued write at that account's next sign-in, and the resume reads the row
+as gone and runs the steps after it, the receipt sweep and the budget.
+
+The resume is armed at each change to a signed-in account, a sign-out and a
+sign-in again in the same tab included, and at each return online
+(`armPendingDeleteResume` in `app.config.ts`). Each account keeps its own run
+chain, so a finish held on a write the SDK answers only once its account is
+back never holds up the next account's. A sign-out clears no kept record;
+only the finish and the account wipe do. The pins are
+`auth.service.spec.ts`'s "answers stillSignedInAs from the SDK's session once
+another tab moves it, while the signals stay on the account it left", and on
+the emulators `delete-undo.smoke.spec.ts`'s "finishes at the next sign-in a
+delete queued offline at sign-out" and "keeps a waiting delete through a
+sign-out the page did not start, sends nothing, and makes it at the next
+sign-in".
 
 ## The AI providers across an account change
 
@@ -342,9 +376,11 @@ The guard protects `AuthService`'s own writes. Every other account-scoped
 service is protected transitively, by being keyed on `userId()`, which no
 longer takes a value from a dead session — except where a service does its own
 post-await write. `ProviderKeyService` checks for itself after every await in
-`load` and `setKey`, and the provider clients, which hold a key rather than an
+`load` and `setKey`, the provider clients, which hold a key rather than an
 account, are held by the counts
-[above](#the-ai-providers-across-an-account-change).
+[above](#the-ai-providers-across-an-account-change), and a waiting delete asks
+`stillSignedInAs` before it sends
+([above](#a-delete-waiting-across-an-account-change)).
 
 A cross-session bail is the case that now re-arms: the abandoned read bumps
 the counter on its way out, so a session that degraded while its predecessor's

@@ -44,6 +44,9 @@ export class CategoryMemoryService {
    * twenty rows must not cost twenty reads. Signing out clears the map so one
    * account's merchants can never surface for the next sign-in on a shared
    * device — the same reason search history clears itself.
+   *
+   * A failed read is not an error: memory only saves asking the model, so the
+   * map stays empty and unloaded, and the next call reads again.
    */
   async ensureLoaded(): Promise<void> {
     const userId = this.authService.userId();
@@ -64,8 +67,6 @@ export class CategoryMemoryService {
       this.entries.set(stored);
       this.loadedForUser = userId;
     } catch (error) {
-      // Memory is an optimization. Failing to read it means asking the model,
-      // which is what the app did before this existed.
       console.warn('[CategoryMemory] Could not load remembered categories:', error);
       this.entries.set([]);
     }
@@ -107,8 +108,6 @@ export class CategoryMemoryService {
       count: existing && existing.categoryId === categoryId ? existing.count + 1 : 1,
     };
 
-    // Update the map first: the preview should reflect the correction even if
-    // the write is still in flight or the device is offline.
     this.entries.update(current => [
       ...current.filter(e => e.merchantKey !== key),
       entry,
@@ -171,6 +170,10 @@ export class CategoryMemoryService {
    *
    * `setDocument` stamps `updatedAt` from today; the field is allowed and
    * optional, and it is the one thing here that is not the file's own.
+   *
+   * The loaded map is updated as well as the document: it is read once per
+   * user and never again, so a restore that only wrote would leave the
+   * settings screen showing the old memory until the next sign-in.
    */
   async restore(entry: CategoryMemoryEntry): Promise<void> {
     if (!this.authService.userId()) return;
@@ -182,9 +185,6 @@ export class CategoryMemoryService {
       count: entry.count,
     };
 
-    // The map is loaded once per user and never re-read, so a restore that
-    // only wrote would leave the settings screen showing the pre-restore
-    // memory until the next sign-in.
     this.entries.update(current => [
       ...current.filter(e => e.merchantKey !== stored.merchantKey),
       stored,

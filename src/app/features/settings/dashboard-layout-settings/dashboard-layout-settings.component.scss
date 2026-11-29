@@ -11,8 +11,6 @@
   gap: 8px;
 }
 
-// Wraps rather than squeezing the title: at phone widths the switch and the
-// two 40px buttons take most of the row, so they drop to their own line.
 .card-row {
   display: flex;
   flex-wrap: wrap;
@@ -31,8 +29,6 @@
   }
 }
 
-// The 40px tap-target floor (docs/ui-overflow.md), on the handle's own box
-// rather than the 24px glyph inside it.
 .drag-handle {
   display: flex;
   align-items: center;
@@ -66,8 +62,6 @@
   margin-inline-start: auto;
 }
 
-// Pinned to the 40px tap-target floor (docs/ui-overflow.md) rather than left
-// to the theme density, which would shrink the button's own box with it.
 .move-button {
   --mat-icon-button-state-layer-size: 40px;
 }

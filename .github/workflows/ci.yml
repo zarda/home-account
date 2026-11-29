@@ -87,6 +87,17 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Code carries no comment but JSDoc on a declaration and the directives
+      # a tool reads, each with its reason (docs/code-comments.md). A comment
+      # compiles, lints and passes every spec, so nothing else here refuses
+      # one. This reads every code file git tracks or would track, never the
+      # gitignored stubs above, with its own language's parser, never a
+      # pattern over raw text, so a `//` inside a string or a URL is text,
+      # and fails on any comment the rule refuses, old or new: the tree has
+      # been swept, so nothing is frozen. Its self-test runs first.
+      - name: Check code carries no comments
+        run: npm run comments:check
+
       # Lint just ran, but a flat-config collision can leave an import ban
       # written in eslint.config.js and applied to nothing — the config still
       # reads as enforced and lint stays green. This resolves the config for
@@ -261,6 +272,19 @@ jobs:
       # counts, so a new colour fails, and so does a marker that widens.
       - name: Check colours come from the theme
         run: npm run colors:check
+
+      # Tailwind writes a rule for every utility it finds named in a file its
+      # content reads, and it reads every word there: a template's class, but
+      # also a comment, JSDoc, a string, or a `!` before a variable's name,
+      # which it takes for that utility made important. Such a rule matches
+      # nothing, so no spec, lint or screenshot sees it; `.ring` and six
+      # `.\!container` rules shipped that way. This rebuilds Tailwind's layer
+      # in node and compares its class selectors with the list the script
+      # records: a new one fails, naming the files that spell its word, and so
+      # does a recorded one the layer lost. Its self-test runs first and pins
+      # each of the config's content exclusions with a fixture tree.
+      - name: Check Tailwind's layer against its record
+        run: npm run stylesheet:check
 
       # A mat-icon that carries role="img" or an aria-label and no *literal*
       # aria-hidden. MatIcon hides itself at construction unless the template

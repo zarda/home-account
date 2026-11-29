@@ -1,34 +1,31 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   ViewChild,
-  afterNextRender,
   computed,
   inject,
   input,
   output,
   signal,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
-import { MatButtonToggle, MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepicker, MatDatepickerInput } from '@angular/material/datepicker';
 import { RelabelOpenCalendarDirective } from '../../directives/relabel-open-calendar.directive';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 import { CustomPeriod, PeriodOption, PeriodSelection } from '../../../models';
 import { periodWindow, pickerBounds } from '../../../core/utils/transaction-date.utils';
 
-// The period vocabulary lives in the models barrel so transaction-date.utils
-// can resolve a window without importing a component. Re-exported here because
-// this is where every consumer already imports it from.
 export type { CustomPeriod, PeriodOption, PeriodSelection };
 
 /**
@@ -49,6 +46,10 @@ export function defaultPeriodSelection(): PeriodSelection {
  * template lines and two subtly divergent date implementations): quick
  * ranges as a toggle group, plus a custom month/year picker behind a
  * calendar menu, surfaced as a dismissible chip.
+ *
+ * A picker opens against its input's box, so the two inputs lie unseen in
+ * the calendar button's own box rather than out of the layout: an input with
+ * no box opened its picker over the window's top corner, far from the button.
  */
 @Component({
   selector: 'app-period-selector',
@@ -71,6 +72,12 @@ export class PeriodSelectorComponent {
   private translationService = inject(TranslationService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   selectionChange = output<PeriodSelection>();
 
@@ -104,8 +111,10 @@ export class PeriodSelectorComponent {
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;
 
-  private readonly quickRanges = viewChildren(MatButtonToggle);
   private readonly clearButton = viewChild('clearButton', { read: ElementRef<HTMLButtonElement> });
+
+  /** The calendar button, whose menu offers the month and year pickers. */
+  private readonly menuTrigger = viewChild(MatMenuTrigger);
 
   onToggleChange(option: PeriodOption): void {
     this.customPeriod.set(null);
@@ -114,11 +123,23 @@ export class PeriodSelectorComponent {
   }
 
   openMonthPicker(): void {
-    this.monthPicker.open();
+    this.openPastTheMenu(this.monthPicker);
   }
 
   openYearPicker(): void {
-    this.yearPicker.open();
+    this.openPastTheMenu(this.yearPicker);
+  }
+
+  /**
+   * Opens `picker` from its menu entry with focus put back on the calendar
+   * button first. A picker hands focus back, once it closes by Escape or by a
+   * pick, to what held focus when it opened; left on the entry, that is an
+   * element the menu takes off the page as it closes, and focus would fall to
+   * the page. The button stays, so focus returns to it.
+   */
+  private openPastTheMenu(picker: MatDatepicker<Date>): void {
+    this.menuTrigger()?.focus();
+    picker.open();
   }
 
   onMonthSelected(date: Date, picker: MatDatepicker<Date>): void {
@@ -136,17 +157,12 @@ export class PeriodSelectorComponent {
   }
 
   clearCustomPeriod(): void {
-    // The chip leaves with the period, and the clear with it, so focus on the
-    // clear would fall to the page. It goes to the quick range the period
-    // returns to, once the render that removes the chip has checked it.
     const clear = this.clearButton()?.nativeElement;
     const held = !!clear && this.document.activeElement === clear;
     this.customPeriod.set(null);
     this.selectedPeriod.set('thisMonth');
     this.emitSelection();
-    if (held) {
-      afterNextRender(() => this.quickRanges().find(toggle => toggle.checked)?.focus(), { injector: this.injector });
-    }
+    if (held) focusWhenRendered(this.focus, '.mat-button-toggle-checked .mat-button-toggle-button');
   }
 
   private emitSelection(): void {

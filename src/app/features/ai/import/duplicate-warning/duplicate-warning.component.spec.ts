@@ -12,6 +12,7 @@ import { LocaleFormatService } from '../../../../core/services/locale-format.ser
 import {
   createLocaleFormatStub,
   createTranslationStub,
+  expectPainted,
   paintedBackground,
   paintedColor,
   provideNoMotion,
@@ -113,11 +114,6 @@ describe('DuplicateWarningComponent', () => {
     });
 
     it('resolves every key in every locale', () => {
-      // These labels were hard-coded English until now. The keys are looked up
-      // dynamically, so check-i18n.mjs cannot see them — its regex only matches
-      // a literal key next to the translate pipe. This assertion is the only
-      // thing standing between a renamed key and a raw 'import.matchExact'
-      // rendering in the UI.
       for (const locale of [en, ja, tc]) {
         for (const type of matchTypes) {
           const leaf = component.getMatchLabelKey(type).split('.')[1];
@@ -167,14 +163,6 @@ describe('DuplicateWarningComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so the outer
- * `@if (duplicates.length > 0)` gate, the panel header's pluralised count,
- * the per-row icon and label the two mapping functions feed, the sign on the
- * amount and the two action buttons are all unproven by them. `getMatchIcon`
- * and `getMatchLabelKey` are tested as functions; this is the one place their
- * output actually reaches the DOM.
- */
 describe('DuplicateWarningComponent, through its own template', () => {
   let fixture: ComponentFixture<DuplicateWarningComponent>;
   let component: DuplicateWarningComponent;
@@ -300,9 +288,6 @@ describe('DuplicateWarningComponent, through its own template', () => {
     expect(seen).toEqual(['exclude', 'include']);
   });
 
-  // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11). The amber the
-  // warning family is named for is a fill: on a white row it measures under
-  // 2:1, so a match the reader is asked to weigh is drawn in its text step.
   it('paints a likely and a possible match\'s icon in --color-warning-text at 3:1 or better on its row, in both themes', () => {
     render([
       { transaction: txn({ id: 'a' }), check: { ...mockDuplicateCheck, transactionId: 'a', matchType: 'likely' } },
@@ -326,8 +311,6 @@ describe('DuplicateWarningComponent, through its own template', () => {
     }
   });
 
-  // The amber fill measures under 2:1 on the panel's own 5% tint of it in
-  // light, so the glyph that heads the warning takes the text step too.
   it('paints the panel header\'s glyph in --color-warning-text at 3:1 or better on the panel, in both themes', () => {
     render([{ transaction: txn(), check: mockDuplicateCheck }]);
     const icon = el().querySelector('.warning-panel .warning-icon') as HTMLElement;
@@ -335,11 +318,7 @@ describe('DuplicateWarningComponent, through its own template', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const warningText = tokenValue('--color-warning-text');
-        expect(getComputedStyle(icon).color).withContext(`${theme} header icon`).toBe(warningText);
-        expect(ratio(paintedColor(icon), paintedBackground(icon)))
-          .withContext(`${theme} header icon on the panel`)
-          .toBeGreaterThanOrEqual(3);
+        expectPainted(icon, '--color-warning-text', `${theme} header icon`, 3);
       });
     }
   });

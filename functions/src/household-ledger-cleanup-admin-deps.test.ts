@@ -86,7 +86,6 @@ class FakeFirestore {
         return batch;
       },
       commit: async () => {
-        // The Admin SDK refuses a commit of more than 500 writes.
         if (deletes.length > 500) throw new Error(`a commit of ${deletes.length} writes`);
         this.commits.push([...deletes]);
         for (const path of deletes) this.docs.delete(path);
@@ -107,7 +106,7 @@ class FakeFirestore {
     };
   }
 
-  // Equality only, in document id order, over the collection's own documents.
+  /** Equality only, in document id order, over the collection's own documents. */
   private run(path: string, where: Clause[], limit?: number): string[] {
     const prefix = `${path}/`;
     const equal = (a: unknown, b: unknown) =>
@@ -131,8 +130,6 @@ function setup() {
   return { firestore, deps };
 }
 
-// --- each dep -------------------------------------------------------------------------
-
 void test('find queries by equality on each field in the order given, lists ids only, and answers full paths', async () => {
   const { firestore, deps } = setup();
   firestore
@@ -154,10 +151,8 @@ void test('find queries by equality on each field in the order given, lists ids 
     ['gen', '==', GEN],
     ['memberUid', '==', SAM],
   ]);
-  // The stored Timestamp itself is the value compared.
   assert.equal(query.where[0][2], GEN);
   assert.equal(query.limit, CLEANUP_BATCH_SIZE);
-  // No field is read: a delete needs only the reference.
   assert.deepEqual(query.select, []);
 });
 
@@ -195,8 +190,6 @@ void test("memberSince reads the member document's since, and nothing when there
   assert.equal(await deps.memberSince(HID, ALEX), undefined);
   assert.deepEqual(firestore.reads, [`${BASE}/members/${SAM}`, `${BASE}/members/${ALEX}`]);
 });
-
-// --- the handler over the Admin deps ----------------------------------------------------------
 
 void test("a member's deletion queries the (gen, memberUid) composite's fields and deletes only what it found", async () => {
   const { firestore, deps } = setup();
@@ -244,7 +237,6 @@ void test("a household's deletion sweeps each goal's contributions, a deleted go
     .seed(`${BASE}/goals/g1/contributions/c2`, { gen: GEN, memberUid: ALEX })
     .seed(`${BASE}/goals/gone/contributions/c3`, { gen: GEN, memberUid: SAM })
     .seed(`${BASE}/members/${SAM}`, { [MEMBER_GENERATION_FIELD]: GEN })
-    // The household formed again under the same id.
     .seed(`${BASE}/goals/later`, { gen: LATER })
     .seed(`${BASE}/goals/later/contributions/c4`, { gen: LATER, memberUid: SAM })
     .seed(`${BASE}/members/${ALEX}`, { [MEMBER_GENERATION_FIELD]: LATER });
@@ -277,12 +269,10 @@ void test("a household's deletion sweeps each goal's contributions, a deleted go
     [`${BASE}/goals/g1`],
     [`${BASE}/members/${SAM}`],
   ]);
-  // The re-formed household's documents are untouched.
   assert.deepEqual([...firestore.docs.keys()].sort(), [
     `${BASE}/goals/later`,
     `${BASE}/goals/later/contributions/c4`,
     `${BASE}/members/${ALEX}`,
   ]);
-  // Nothing is read of a household that is gone.
   assert.deepEqual(firestore.reads, []);
 });

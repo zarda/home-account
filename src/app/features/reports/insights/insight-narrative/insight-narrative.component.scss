@@ -1,5 +1,3 @@
-// Both stops mix into the card rather than into transparent, so the gradient
-// is opaque and every line on it is measured against declared colours.
 .narrative-card {
   background-image: linear-gradient(
     to bottom right,
@@ -33,11 +31,12 @@ mat-card-header {
   height: 1em;
 }
 
-mat-card-title {
-  font-size: var(--text-base);
+.mat-mdc-card-title {
+  font-size: var(--text-lg);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--text-primary);
 }
 
 .refresh {

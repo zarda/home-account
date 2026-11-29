@@ -3,18 +3,12 @@
 }
 
 // colors:allow-start(brand) the sign-in backdrop is the product's own gradient, not a theme surface
-// Gradient background container
 .login-container {
-  // iOS resolves vh against the largest viewport — the one with Safari's
-  // toolbars collapsed — so a vh-sized box is taller than what is on screen
-  // whenever they are showing, and the sign-in card gets pushed below the
-  // fold. vh first as the fallback where dvh is unsupported.
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  // Full-screen and outside the app shell, so it owns its own insets.
   padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right))
     max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left));
   background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
@@ -26,7 +20,6 @@
   }
 }
 
-// Floating decorative shapes
 .bg-shape {
   position: absolute;
   border-radius: 50%;
@@ -73,7 +66,6 @@
 }
 
 // colors:allow-start(brand) the glass card's edge and glow, drawn for the brand gradient behind it
-// Glass-morphism card
 .login-card {
   width: 100%;
   max-width: 400px;
@@ -117,18 +109,18 @@ mat-card-header {
 
   .mat-mdc-card-title {
     color: var(--text-primary);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    line-height: 2rem;
+    margin-top: 1rem;
   }
 
-  // Secondary, not muted: the template fades the subtitle to 80% over the
-  // translucent card, and --text-muted measures 4.13:1 there on the light
-  // gradient's middle stop.
   .mat-mdc-card-subtitle {
     color: var(--text-secondary);
   }
 }
 
 // colors:allow-start(brand) the app's mark: its gradient tile, glow and the white glyph on it
-// Icon with gradient background
 .icon-wrapper {
   width: 80px;
   height: 80px;
@@ -139,6 +131,7 @@ mat-card-header {
   justify-content: center;
   box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
   animation: pulse 2s ease-in-out infinite;
+  order: -1;
 }
 
 @keyframes pulse {
@@ -157,7 +150,6 @@ mat-card-header {
 }
 // colors:allow-end
 
-// Error message styling
 .error-message {
   width: 100%;
   margin-bottom: 1rem;
@@ -178,7 +170,6 @@ mat-card-header {
   height: 1em !important;
 }
 
-// Google sign-in button
 .google-btn {
   width: 100%;
   height: 48px !important;
@@ -229,7 +220,6 @@ mat-card-footer {
   border-top: 1px solid var(--border-secondary) !important;
 }
 
-/* Stop the looping background float and icon pulse under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   .bg-shape,
   .icon-wrapper {

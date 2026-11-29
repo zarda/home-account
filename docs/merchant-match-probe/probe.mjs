@@ -37,8 +37,6 @@ const EMBED_MODEL = argOf('--model', 'gemini-embedding-001');
 const SWEEP = [];
 for (let t = 0.6; t <= 0.951; t += 0.05) SWEEP.push(Number(t.toFixed(2)));
 
-/* ------------------------------------------------------------------ metrics */
-
 /** Counts and rates for one decider over one set of labelled pairs. */
 function score(pairs, decide) {
   let tp = 0, fp = 0, fn = 0, tn = 0;
@@ -72,8 +70,6 @@ function byFamily(pairs, decide) {
   }
   return out;
 }
-
-/* -------------------------------------------------------------- self-test */
 
 function selfTest() {
   const fake = (same, said) => ({ same, said });
@@ -119,8 +115,6 @@ function selfTest() {
 
 if (has('--self-test')) selfTest();
 
-/* ------------------------------------------------------------ the app's code */
-
 /**
  * Bundle the app's real normaliser and matcher.
  *
@@ -157,16 +151,11 @@ function loadKey() {
   return m[1];
 }
 
-/* --------------------------------------------------------------- the corpus */
-
 function loadPairs() {
   const pairs = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).pairs;
   const csvPath = argOf('--csv', null);
   if (!csvPath) return { pairs, fromCsv: 0 };
 
-  // Pairs drawn from a real export: every distinct description against every
-  // other, kept only where the string ladder and the label could differ. The
-  // file is read from wherever it sits and nothing from it is written here.
   const rows = fs.readFileSync(csvPath, 'utf8').split(/\r?\n/).slice(1).filter(Boolean);
   const extra = [];
   for (const line of rows) {
@@ -177,8 +166,6 @@ function loadPairs() {
   }
   return { pairs: [...pairs, ...extra], fromCsv: extra.length };
 }
-
-/* ------------------------------------------------------------- embeddings */
 
 async function embedAll(keys, key) {
   const vectors = new Map();
@@ -221,8 +208,6 @@ function cosine(a, b) {
   }
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
-
-/* -------------------------------------------------------------------- run */
 
 const app = await import(buildAppApi());
 const { pairs, fromCsv } = loadPairs();
@@ -276,15 +261,10 @@ if (has('--embeddings')) {
     families: byFamily(sims, bestDecide),
     requests,
     elapsedMs,
-    // Pairs the string ladder misses that the best embedding threshold gets,
-    // and vice versa. The reason to adopt or decline is in these two lists,
-    // not in the F1 delta alone.
     wonByEmbedding: sims.filter(p => p.same && !stringDecide(p) && bestDecide(p)).map(p => [p.a, p.b]),
     lostByEmbedding: sims.filter(p => !p.same && !stringDecide(p) && bestDecide(p)).map(p => [p.a, p.b]),
   };
 }
-
-/* ----------------------------------------------------------------- output */
 
 const pct = (n) => `${(n * 100).toFixed(1)}%`;
 console.log(`\n${report.pairs} pairs (${fromCsv} from --csv), string threshold ${threshold}\n`);

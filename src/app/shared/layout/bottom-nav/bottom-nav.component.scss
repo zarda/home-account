@@ -11,12 +11,9 @@
   height: 100%;
   background: var(--surface-card);
   border-top: 1px solid var(--border-primary);
-  // Keep items in the 64px band; the surface itself covers the
-  // home-indicator inset below.
   padding: 0 8px var(--safe-bottom);
 }
 
-// Icon + label column. The whole 48px-tall link is the touch target.
 .nav-item {
   display: flex;
   flex-direction: column;
@@ -26,9 +23,6 @@
   flex: 1;
   max-width: 88px;
   height: 52px;
-  // appFitText fits the label to this content box, so at a large font scale
-  // it fits two neighbouring labels flush against each other. The gutter is
-  // what keeps them apart.
   padding-inline: 4px;
   color: var(--text-muted);
   text-decoration: none;
@@ -52,9 +46,6 @@
   }
 }
 
-// .nav-item is capped at 88px, and this had nothing stopping it from
-// overflowing that — a longer translation simply ran past the tab. It
-// scales instead of truncating: a half-word label is worse than a small one.
 .nav-label {
   font-size: var(--text-xs);
   line-height: 1;
@@ -66,7 +57,6 @@
   background-color: var(--surface-hover);
 }
 
-// Active: M3-style tonal pill behind the icon + emphasized label.
 .nav-item.active {
   color: var(--color-primary-text);
 
@@ -79,11 +69,6 @@
   }
 }
 
-// Both cues above are colour, and forced colors replaces author colours with
-// system ones — so the tonal pill and the primary text collapse into the rest
-// of the bar, leaving only the label weight. An outline survives the mode,
-// so the active item stays findable without relying on weight alone
-// (ADR 0055).
 @media (forced-colors: active) {
   .nav-item.active .icon-pill {
     outline: 2px solid CanvasText;

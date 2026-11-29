@@ -22,7 +22,6 @@
   font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text-primary);
-  // A word longer than the line breaks rather than running past the card's edge.
   overflow-wrap: anywhere;
 
   mat-icon {
@@ -44,8 +43,6 @@
   min-width: 0;
 }
 
-// A line holds its details and its button while both fit; the button drops
-// below rather than squeezing a name or an address.
 .member,
 .invite {
   display: flex;
@@ -78,22 +75,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
-  // Level with the name beside the chip's avatar: its 1.5em avatar and
-  // 0.375em gap, at the chip's size rather than this line's smaller one.
   padding-inline-start: calc(1.875 * var(--text-base));
   font-size: var(--text-sm);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
-// The primary colour as a label on the card: the pair check-contrast.mjs
-// scores for exactly that.
 .member.is-owner .member-role {
   font-weight: 600;
   color: var(--color-primary);
 }
 
-// What a removal's purge has got to, under the list it took the member from.
 .member-purge {
   display: flex;
   flex-direction: column;
@@ -145,7 +137,6 @@
 }
 
 .members-field-button {
-  // Level with the outline field's box rather than with its hint line.
   margin-block-start: 8px;
 }
 
@@ -153,7 +144,6 @@
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-primary);
-  // An address may be one unbroken word longer than the line.
   overflow-wrap: anywhere;
 }
 

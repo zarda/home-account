@@ -104,8 +104,6 @@ describe('category-merge.utils', () => {
       }
     });
 
-    // The list lands in signals and write payloads; a shared one would let one
-    // caller's edit reach every other.
     it('hands out a fresh list of fresh rows on every call', () => {
       const first = defaultCategories();
       first[0].name = 'edited';

@@ -1,0 +1,14 @@
+# docs: comments that stood above declarations become their JSDoc
+4c327f716f6230ca2cf769733bb50861a7080958
+
+# refactor: the scripts, the tools, the configs, the functions and the share-target worker carry no comments
+fa0dded73d3d6755d43133908c8b62742368e8fb
+
+# refactor: the app's code, templates and stylesheets carry no comments
+f730cf437fb2c89b01052f3aabdf841d1fb38514
+
+# refactor: the specs carry no comments
+3056797c33dcab9c96d62c8900f8fd2f00c4af27
+
+# refactor: the Swift sources carry no comments but their doc lines
+0b3841a781c24fcaf2e1c6861a8958f7acaf4d75

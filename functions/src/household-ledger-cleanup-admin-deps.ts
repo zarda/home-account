@@ -19,9 +19,6 @@ export function householdLedgerCleanupAdminDeps({
   log,
 }: HouseholdLedgerCleanupAdminWiring): HouseholdLedgerCleanupDeps {
   return {
-    // Equalities in the order given, which the plan takes from the composite
-    // that serves them. select() with no field lists references only: a
-    // delete needs nothing of a document's data.
     find: async (collection, where, limit) => {
       let query: Query = firestore.collection(collection);
       for (const { field, value } of where) query = query.where(field, '==', value);
@@ -29,9 +26,6 @@ export function householdLedgerCleanupAdminDeps({
       return listed.docs.map(doc => doc.ref.path);
     },
 
-    // listDocuments, not a query: a goal deleted before its contributions has
-    // no document for a query to find, and its id is still listed while
-    // anything sits under it.
     childIds: async collection =>
       (await firestore.collection(collection).listDocuments()).map(ref => ref.id),
 
@@ -40,9 +34,6 @@ export function householdLedgerCleanupAdminDeps({
       return member.get(MEMBER_GENERATION_FIELD);
     },
 
-    // One batch per commit rather than a BulkWriter: each commit either lands
-    // or rejects, so a failure reaches the handler as the one error it
-    // classifies, and a document already gone deletes without one.
     remove: async paths => {
       for (let start = 0; start < paths.length; start += CLEANUP_BATCH_SIZE) {
         const batch = firestore.batch();

@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { FormsModule } from '@angular/forms';
@@ -10,8 +10,7 @@ import { RelabelOpenCalendarDirective } from '../../../shared/directives/relabel
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { Category, CurrencyInfo, Goal, SavedSearch, TransactionFilters } from '../../../models';
 import { TransactionService } from '../../../core/services/transaction.service';
@@ -41,6 +40,29 @@ let nextDateErrorId = 0;
 /** Numbers each filter panel's save-search box, so its label's `for` names that panel's box alone. */
 let nextSaveNameId = 0;
 
+/**
+ * The transactions page's filters: quick ranges, a search with its recent and
+ * saved searches, and a panel of narrowing fields.
+ *
+ * While the search suggestions are open the component's frame stops clipping
+ * its corners, since the suggestions hang below the search box and would
+ * otherwise be cut off at the frame's lower edge.
+ *
+ * Each suggestion row cancels its own mousedown, so a click on it does not take
+ * focus from the search box before the row's handler runs; the suggestions'
+ * panel does not, so its scrollbar can still be dragged.
+ *
+ * Each track of the panel's fields is at least 56px plus 10ch, or the panel's
+ * whole width where that is less: a date field's 12px start padding and 44px
+ * calendar button, and the ten characters, eight digits and two separators, of
+ * the longest date any language and format prints. The fields take the form field's own face and size, so a ch is a
+ * digit of the input's font at every font scale.
+ *
+ * The calendar's income and expense dots are styled through ::ng-deep, since
+ * the datepicker renders in an overlay, and each lies over the foot of its
+ * date's circle: stacked under the date, it needed row height the popup does
+ * not have, and fell out of view.
+ */
 @Component({
   selector: 'app-transaction-filters',
   standalone: true,
@@ -57,7 +79,6 @@ let nextSaveNameId = 0;
     MatChipsModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,8 +101,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   searchHistory = inject(SearchHistoryService);
   private analytics = inject(AnalyticsService);
 
-  // Where focus goes once Clear all, a suggestion or the save-search box
-  // takes the control holding it off the page (focusWhenRendered).
+  /**
+   * Where focus goes once Clear all, a suggestion or the save-search box
+   * takes the control holding it off the page (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: this.elementRef.nativeElement,
     injector: inject(Injector),
@@ -93,6 +116,9 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   @ViewChild('endPicker') endPicker!: MatDatepicker<Date>;
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;
+
+  /** Custom, whose menu offers the day, month and year pickers. */
+  private readonly menuTrigger = viewChild(MatMenuTrigger);
 
   @Input() categories: Category[] = [];
   @Input() incomeCategories: Category[] = [];
@@ -150,36 +176,49 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     return countryOptions(this.localeFormat.locale, this.filters.country);
   }
 
-  // Store transaction dates for calendar highlighting - keyed by "year-month"
+  /** Store transaction dates for calendar highlighting - keyed by "year-month" */
   private transactionDatesCache = new Map<string, Map<string, 'income' | 'expense' | 'both'>>();
   private loadingMonths = new Set<string>();
   private datesSubs: Subscription[] = [];
 
   private initialFilterApplied = false;
 
-  // The two typed controls — search and the amount bounds — are debounced so a
-  // filter pass (and window refetch) runs once typing pauses, not per
-  // keystroke. Every control the user operates as a single decision (selects,
-  // date pickers, quick filters) still emits immediately.
+  /**
+   * The two typed controls — search and the amount bounds — are debounced so a
+   * filter pass (and window refetch) runs once typing pauses, not per
+   * keystroke. Every control the user operates as a single decision (selects,
+   * date pickers, quick filters) still emits immediately.
+   */
   private static readonly TYPING_DEBOUNCE_MS = 250;
   private searchInput$ = new Subject<void>();
   private searchSub?: Subscription;
   private searchHistorySub?: Subscription;
+  /**
+   * Keeps the goals goalOptions reads filled: the goal signals are only warm
+   * where a page subscribes (ADR 0009), and the transactions page has no goal
+   * surface of its own.
+   */
   private goalsSub?: Subscription;
-  // Last searchQuery included in any emission; a pending debounce tick whose
-  // value already went out (via Enter, blur, or another filter change) no-ops.
+  /**
+   * Last searchQuery included in any emission; a pending debounce tick whose
+   * value already went out (via Enter, blur, or another filter change) no-ops.
+   */
   private lastEmittedSearch = '';
 
-  // Typing 1500 into Min Amount used to run four window resets — four count
-  // aggregations and four page fetches — and scroll the list to the top under
-  // the cursor four times, filtering on 1, 15 and 150 along the way: three
-  // bounds nobody asked for.
+  /**
+   * Typing 1500 into Min Amount used to run four window resets — four count
+   * aggregations and four page fetches — and scroll the list to the top under
+   * the cursor four times, filtering on 1, 15 and 150 along the way: three
+   * bounds nobody asked for.
+   */
   private amountInput$ = new Subject<void>();
   private amountSub?: Subscription;
-  // Same contract as lastEmittedSearch, over the min/max pair.
+  /** Same contract as lastEmittedSearch, over the min/max pair. */
   private lastEmittedAmounts = '';
-  // Last query written to search history, so a repeated flush of the same
-  // text records it once.
+  /**
+   * Last query written to search history, so a repeated flush of the same
+   * text records it once.
+   */
   private lastRecordedQuery = '';
 
   searchFocused = signal(false);
@@ -196,19 +235,13 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
       .subscribe(() => this.commitAmounts());
 
     this.searchHistorySub = this.searchHistory.loadSearches().subscribe();
-    // The goals signal is only warm where a page subscribed (ADR 0009), and
-    // the transactions page has no goal surface of its own.
     this.goalsSub = this.goalService.getGoals().subscribe();
 
-    // Default filter will be applied in ngOnChanges or after a tick if no initialDate
     setTimeout(() => {
       if (!this.initialFilterApplied) {
         if (this.showAll) {
-          // Show all transactions without any date filter
           this.clearFilters();
         } else {
-          // Default to the current month: "Today" left the desktop canvas
-          // near-empty (often a single row).
           this.setQuickFilter('thisMonth');
         }
         this.initialFilterApplied = true;
@@ -231,7 +264,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   ngAfterViewInit(): void {
-    // Subscribe to datepicker view changes to pre-load data
     this.setupDatepickerListeners(this.dayPicker);
     this.setupDatepickerListeners(this.startPicker);
     this.setupDatepickerListeners(this.endPicker);
@@ -248,14 +280,14 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   onSearchInput(): void {
-    // Input events only come from a focused input; resync the flag in case a
-    // panel tap dropped it while DOM focus stayed on the input.
     this.searchFocused.set(true);
     this.searchInput$.next();
   }
 
-  // Enter or leaving the search area commits the search immediately instead
-  // of waiting out the debounce, and remembers the settled query.
+  /**
+   * Enter or leaving the search area commits the search immediately instead
+   * of waiting out the debounce, and remembers the settled query.
+   */
   flushSearch(): void {
     this.commitSearch();
     this.recordSearch();
@@ -266,27 +298,33 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.flushSearch();
   }
 
-  // Saving hands focus to Save search, and a button presses itself on the
-  // keypress that follows Enter's keydown to whatever holds focus by then,
-  // so the Enter that saves is cancelled. One that ends a composition is the
-  // IME's and stays as it is. A held Enter's repeats never reach the box:
-  // focusWhenRendered drops them wherever the press that opened it handed
-  // focus.
+  /**
+   * Saving hands focus to Save search, and a button presses itself on the
+   * keypress that follows Enter's keydown to whatever holds focus by then,
+   * so the Enter that saves is cancelled. One that ends a composition is the
+   * IME's and stays as it is. A held Enter's repeats never reach the box:
+   * focusWhenRendered drops them wherever the press that opened it handed
+   * focus.
+   */
   onSaveLabelEnter(event: Event): void {
     if (isImeComposition(event)) return;
     event.preventDefault();
     this.confirmSaveSearch();
   }
 
-  // Escape closes the box onto Save search; one that ends a composition is
-  // the IME's.
+  /**
+   * Escape closes the box onto Save search; one that ends a composition is
+   * the IME's.
+   */
   onSaveLabelEscape(event: Event): void {
     if (isImeComposition(event)) return;
     this.closeSaveMode();
   }
 
-  // A keystroke in either amount box. Leaving the box commits straight away
-  // rather than waiting out the debounce, as the search area does on blur.
+  /**
+   * A keystroke in either amount box. Leaving the box commits straight away
+   * rather than waiting out the debounce, as the search area does on blur.
+   */
   onAmountInput(): void {
     this.amountInput$.next();
   }
@@ -305,9 +343,11 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.onFilterChange();
   }
 
-  // A cleared number input writes literal null through ngModel, so the key has
-  // to tell null from undefined from 0 — otherwise clearing a bound looks like
-  // no change and the window keeps the old one.
+  /**
+   * A cleared number input writes literal null through ngModel, so the key has
+   * to tell null from undefined from 0 — otherwise clearing a bound looks like
+   * no change and the window keeps the old one.
+   */
   private amountKey(): string {
     return `${this.filters.minAmount ?? ''}|${this.filters.maxAmount ?? ''}`;
   }
@@ -323,11 +363,10 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   /**
    * Whether the search was run against anything narrower than the default view.
    *
-   * Deliberately not activeFilterCount(): that counts startDate and endDate as
-   * two separate filters, and every quick filter — including the "this month"
-   * one ngOnInit applies before the user touches anything — sets both. Reading
-   * it here would report has_filters for a plain visit and miss the
-   * distinction the event exists to draw.
+   * Deliberately not activeFilterCount(): that counts the date range, and every
+   * quick filter — including the "this month" one ngOnInit applies before the
+   * user touches anything — sets one. Reading it here would report has_filters
+   * for a plain visit and miss the distinction the event exists to draw.
    *
    * Reported only from recordSearch(), which runs on a committed, non-empty,
    * changed query — so this is one event per search the user meant, not one
@@ -347,7 +386,7 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     );
   }
 
-  // The recents/saved dropdown renders under a focused, still-empty search box.
+  /** The recents/saved dropdown renders under a focused, still-empty search box. */
   showSearchPanel(): boolean {
     return (
       this.searchFocused() &&
@@ -361,9 +400,11 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.searchFocused.set(true);
   }
 
-  // Fired on the whole search wrapper: focus moving between the input and the
-  // suggestion buttons keeps the panel alive (Tab is how keyboard users reach
-  // it); leaving the area closes it and commits the query.
+  /**
+   * Fired on the whole search wrapper: focus moving between the input and the
+   * suggestion buttons keeps the panel alive (Tab is how keyboard users reach
+   * it); leaving the area closes it and commits the query.
+   */
   onSearchAreaFocusout(event: FocusEvent): void {
     const wrapper = event.currentTarget as HTMLElement;
     if (event.relatedTarget instanceof Node && wrapper.contains(event.relatedTarget)) {
@@ -371,6 +412,21 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     }
     this.searchFocused.set(false);
     this.flushSearch();
+  }
+
+  /**
+   * A press on the search pill's padding or on its glyph focuses the search
+   * box: the pill is what a reader sees as the box, and only the box takes
+   * focus of itself. The press's own focus move, to the page, is held back,
+   * so a box that has focus keeps it and its suggestions stay open. A press
+   * on the box itself, a button or the suggestions is theirs.
+   */
+  onSearchPillPress(event: MouseEvent): void {
+    const pill = event.currentTarget as HTMLElement;
+    const target = event.target as Element | null;
+    if (event.button !== 0 || (target !== pill && !target?.closest('.search-icon'))) return;
+    event.preventDefault();
+    pill.querySelector<HTMLInputElement>('.search-input')?.focus();
   }
 
   onSearchEscape(): void {
@@ -384,16 +440,16 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     first.focus();
   }
 
-  // One tap on a remembered search: apply it immediately (no debounce wait)
-  // and refresh its recency instead of re-recording it.
+  /**
+   * One tap on a remembered search: apply it immediately (no debounce wait)
+   * and refresh its recency instead of re-recording it.
+   */
   applySearch(item: SavedSearch): void {
     this.filters.searchQuery = item.query;
     this.lastRecordedQuery = item.query;
     this.searchFocused.set(false);
     this.onFilterChange();
     void this.searchHistory.touch(item.id);
-    // Enter on a suggestion reached by ArrowDown took the button holding
-    // focus away with the panel; a pointer tap never left the search box.
     focusWhenRendered(this.focus, '.search-input');
   }
 
@@ -402,10 +458,12 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     void this.searchHistory.deleteSearch(item.id);
   }
 
-  // Save search opens a box whose one job is the name, so focus goes into it,
-  // with the query it offers as the name selected. A second press closes it
-  // as Cancel does: a tap focuses nothing in WebKit, so focus is still in the
-  // box that press takes away.
+  /**
+   * Save search opens a box whose one job is the name, so focus goes into it,
+   * with the query it offers as the name selected. A second press closes it
+   * as Cancel does: a tap focuses nothing in WebKit, so focus is still in the
+   * box that press takes away.
+   */
   toggleSaveMode(): void {
     if (this.saveMode()) {
       this.closeSaveMode();
@@ -460,7 +518,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   private setupDatepickerListeners(picker: MatDatepicker<Date>): void {
     if (!picker) return;
 
-    // When picker opens, load current and adjacent months
     const openSub = picker.openedStream.subscribe(() => {
       const now = new Date();
       this.preloadMonthsAround(now.getFullYear(), now.getMonth());
@@ -469,35 +526,31 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   private preloadMonthsAround(year: number, month: number): void {
-    // Previous month
     const prevMonth = month === 0 ? 11 : month - 1;
     const prevYear = month === 0 ? year - 1 : year;
     this.loadTransactionDatesForMonth(prevYear, prevMonth);
 
-    // Current month
     this.loadTransactionDatesForMonth(year, month);
 
-    // Next month
     const nextMonth = month === 11 ? 0 : month + 1;
     const nextYear = month === 11 ? year + 1 : year;
     this.loadTransactionDatesForMonth(nextYear, nextMonth);
   }
 
-  // Called when user navigates to a different month in the calendar
+  /** Called when user navigates to a different month in the calendar */
   onCalendarMonthChange(date: Date): void {
     this.preloadMonthsAround(date.getFullYear(), date.getMonth());
   }
 
-  // Called when user selects a different year
+  /** Called when user selects a different year */
   onCalendarYearChange(date: Date): void {
     this.preloadMonthsAround(date.getFullYear(), date.getMonth());
   }
 
-  // Load transaction dates for a specific month (with caching)
+  /** Load transaction dates for a specific month (with caching) */
   private loadTransactionDatesForMonth(year: number, month: number): void {
     const monthKey = `${year}-${month}`;
 
-    // Skip if already loaded or loading
     if (this.transactionDatesCache.has(monthKey) || this.loadingMonths.has(monthKey)) {
       return;
     }
@@ -506,18 +559,17 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     const sub = this.transactionService.getTransactionDatesForMonth(year, month).subscribe(dates => {
       this.transactionDatesCache.set(monthKey, dates);
       this.loadingMonths.delete(monthKey);
-      this.cdr.markForCheck(); // Trigger re-render of calendar cells
+      this.cdr.markForCheck();
     });
     this.datesSubs.push(sub);
   }
 
-  // Date class function for highlighting dates with transactions
+  /** Date class function for highlighting dates with transactions */
   dateClass = (date: Date): string => {
     const year = date.getFullYear();
     const month = date.getMonth();
     const monthKey = `${year}-${month}`;
 
-    // Trigger loading for this month if not cached
     if (!this.transactionDatesCache.has(monthKey)) {
       this.loadTransactionDatesForMonth(year, month);
       return '';
@@ -533,14 +585,17 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     return '';
   };
 
+  /**
+   * How many filters are set, as the toggle's name and badge say it. A date
+   * range is one filter, its start and its end together, as the panel shows
+   * it and as every quick filter sets it.
+   */
   activeFilterCount(): number {
     let count = 0;
     if (this.filters.type) count++;
     if (this.filters.categoryId) count++;
-    if (this.filters.startDate) count++;
-    if (this.filters.endDate) count++;
+    if (this.filters.startDate || this.filters.endDate) count++;
     if (this.filters.searchQuery) count++;
-    // typeof: a cleared number input holds null, which is not an active bound.
     if (typeof this.filters.minAmount === 'number') count++;
     if (typeof this.filters.maxAmount === 'number') count++;
     if (this.filters.currency) count++;
@@ -604,11 +659,23 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   openMonthPicker(): void {
-    this.monthPicker.open();
+    this.openPastTheMenu(this.monthPicker);
   }
 
   openYearPicker(): void {
-    this.yearPicker.open();
+    this.openPastTheMenu(this.yearPicker);
+  }
+
+  /**
+   * Opens `picker` from its entry in Custom's menu with focus put back on
+   * Custom first. A picker hands focus back, once it closes by Escape or by a
+   * pick, to what held focus when it opened; left on the entry, that is an
+   * element the menu takes off the page as it closes, and focus would fall to
+   * the page. Custom stays, so focus returns to it.
+   */
+  openPastTheMenu(picker: MatDatepicker<Date>): void {
+    this.menuTrigger()?.focus();
+    picker.open();
   }
 
   onMonthSelected(date: Date, picker: MatDatepicker<Date>): void {
@@ -651,7 +718,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     this.lastEmittedSearch = this.filters.searchQuery ?? '';
     this.lastEmittedAmounts = this.amountKey();
 
-    // Clean up undefined values
     const cleanFilters: TransactionFilters = {};
 
     if (this.filters.type) cleanFilters.type = this.filters.type;
@@ -659,9 +725,6 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
     if (this.filters.startDate) cleanFilters.startDate = this.filters.startDate;
     if (this.filters.endDate) cleanFilters.endDate = this.filters.endDate;
     if (this.filters.searchQuery) cleanFilters.searchQuery = this.filters.searchQuery;
-    // A cleared number input writes literal null through ngModel, and
-    // null !== undefined — so an emptied box would ship a bound that
-    // downstream compares as <= 0 and hides every transaction.
     if (typeof this.filters.minAmount === 'number') cleanFilters.minAmount = this.filters.minAmount;
     if (typeof this.filters.maxAmount === 'number') cleanFilters.maxAmount = this.filters.maxAmount;
     if (this.filters.currency) cleanFilters.currency = this.filters.currency;

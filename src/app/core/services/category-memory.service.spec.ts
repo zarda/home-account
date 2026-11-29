@@ -42,8 +42,6 @@ describe('CategoryMemoryService', () => {
 
   describe('ensureLoaded', () => {
     it('reads the collection once per user', async () => {
-      // The import path calls this on every run; a twenty-row batch must not
-      // cost twenty reads.
       await service.ensureLoaded();
       await service.ensureLoaded();
       await service.ensureLoaded();
@@ -66,8 +64,6 @@ describe('CategoryMemoryService', () => {
       userId.set(null);
       await service.ensureLoaded();
 
-      // One account's merchants must never surface for the next sign-in on a
-      // shared device.
       expect(service.rememberedCount()).toBe(0);
       expect(service.lookup('STARBUCKS #123')).toBeNull();
     });
@@ -93,10 +89,7 @@ describe('CategoryMemoryService', () => {
       expect(service.lookup('STAR BUCKS')).toBe('food_coffee');
     });
 
-    it('treats a differently-suffixed branch as a different merchant', () => {
-      // "STARBUCKS #123" keys as starbucks123, so a store number makes it a
-      // distinct merchant. That is deliberate: branches can be categorized
-      // differently, and a wrong merge is worse than a missed one.
+    it('treats a differently-suffixed branch as a different merchant, since branches may be filed differently and a wrong merge costs more than a missed one', () => {
       expect(service.lookup('STARBUCKS #123')).toBeNull();
     });
 
@@ -148,8 +141,6 @@ describe('CategoryMemoryService', () => {
     });
 
     it('never writes an empty document id', async () => {
-      // An empty path segment addresses the collection rather than a document
-      // in it, so this has to be refused before the write.
       await service.remember('***', 'food_coffee');
       await service.remember('', 'food_coffee');
       expect(firestore.setDocument).not.toHaveBeenCalled();
@@ -167,7 +158,6 @@ describe('CategoryMemoryService', () => {
     });
 
     it('updates the map even when the write fails', async () => {
-      // The preview should reflect the correction offline; the write catches up.
       spyOn(console, 'warn');
       firestore.setDocument.and.rejectWith(new Error('offline'));
       await service.remember('STARBUCKS', 'food_coffee');
@@ -188,8 +178,6 @@ describe('CategoryMemoryService', () => {
     });
 
     it('remembers nothing for a merchant the batch categorized two ways', async () => {
-      // Picking either answer would invent a preference the user never
-      // expressed, and then apply it to every future import of that merchant.
       await service.rememberAll([
         { description: 'STARBUCKS', categoryId: 'food_coffee' },
         { description: 'Starbucks', categoryId: 'food_restaurants' },
@@ -268,9 +256,6 @@ describe('CategoryMemoryService', () => {
   });
 
   describe('restore', () => {
-    // What a backup actually hands a restore: the read that produced the file
-    // injected the document id as a field, and the entry's own `count` records
-    // how settled the choice was when it was taken.
     const fromBackup = (overrides: Record<string, unknown> = {}): CategoryMemoryEntry => ({
       id: 'starbucks',
       merchantKey: 'starbucks',
@@ -284,8 +269,6 @@ describe('CategoryMemoryService', () => {
       firestore.setDocument.calls.mostRecent().args[1] as Record<string, unknown>;
 
     it('writes the entry at its merchant key, preserving the count', async () => {
-      // remember() would increment; a restore records what was decided, not a
-      // fresh confirmation.
       await service.restore(fromBackup());
 
       expect(firestore.setDocument.calls.mostRecent().args[0])
@@ -296,8 +279,6 @@ describe('CategoryMemoryService', () => {
     });
 
     it('strips the id the read injected and writes no userId', async () => {
-      // categoryMemoryValid hasOnly() merchantKey, categoryId,
-      // sampleDescription, count and updatedAt — either extra field is denied.
       await service.restore(fromBackup());
 
       expect('id' in written()).toBeFalse();
@@ -305,9 +286,6 @@ describe('CategoryMemoryService', () => {
     });
 
     it('shows the restored entry without a reload', async () => {
-      // ensureLoaded is idempotent per user, so a restore that only wrote
-      // would leave the settings screen showing the pre-restore map until the
-      // next sign-in.
       await service.ensureLoaded();
 
       await service.restore(fromBackup());

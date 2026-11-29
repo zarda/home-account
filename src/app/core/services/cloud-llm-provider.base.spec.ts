@@ -132,8 +132,6 @@ describe('CloudLLMProviderBase', () => {
       'categoriesOrDefaults',
     ]);
     categoryService.categories.and.returnValue(categories);
-    // The real method over the double's live list: a case that reassigns
-    // `categories` mid-way moves both.
     categoryService.categoriesOrDefaults.and.callFake(() => {
       const list = categoryService.categories();
       return list.length ? list : defaultCategories();
@@ -146,9 +144,6 @@ describe('CloudLLMProviderBase', () => {
     ]);
     currencyService.convert.and.callFake((amount: number) => amount);
     currencyService.formatAmount.and.callFake((amount: number) => amount.toFixed(2));
-    // Deliberately distinct from `convert`'s passthrough: reads the stamped
-    // snapshot so a site that still calls `convert` is caught rather than
-    // passing by coincidence.
     currencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
     );
@@ -168,9 +163,6 @@ describe('CloudLLMProviderBase', () => {
       ],
     });
 
-    // Constructed by hand rather than injected: the base reads its
-    // collaborators in field initializers, so this is also the assertion that
-    // an injection context is all a subclass needs.
     provider = runInInjectionContext(
       TestBed.inject(EnvironmentInjector),
       () => new StubProvider()
@@ -178,9 +170,6 @@ describe('CloudLLMProviderBase', () => {
   });
 
   describe('arm generations', () => {
-    // What every provider's reinitialize and clear lean on: an arm still
-    // waiting on its SDK import checks, once the import lands, whether a later
-    // call has superseded it.
     it('makes an earlier arm stale once a later one is taken', () => {
       const first = provider.callSupersedeArms();
       expect(provider.callIsLatestArm(first)).withContext('the only arm').toBeTrue();
@@ -252,8 +241,6 @@ describe('CloudLLMProviderBase', () => {
 
       expect(rows[0].suggestedCategoryId).toBe('other_expense');
       expect(rows[0].confidence).toBe(0.1);
-      // Nothing is shown to the user on this path, so nothing is left behind
-      // to be reported later against an unrelated request.
       expect(provider.lastError()).toBeNull();
       expect(provider.isProcessing()).toBeFalse();
     });
@@ -302,13 +289,10 @@ describe('CloudLLMProviderBase', () => {
       const result = await provider.categorizeTransactions(rows);
 
       expect(provider.sent).toEqual(['categorizeTransactions', 'categorizeTransactions']);
-      // The overflow row is the second request's index 0, not 25:
-      // applyCategorizations matches answers by position within its chunk.
       expect(provider.renderedSent[1].user).toContain(`0: "Row ${CATEGORIZE_CHUNK_SIZE}"`);
       expect(provider.renderedSent[1].user).not.toContain(
         `${CATEGORIZE_CHUNK_SIZE}: "Row ${CATEGORIZE_CHUNK_SIZE}"`
       );
-      // Merge-by-position preserves input order across the chunks.
       expect(result.length).toBe(CATEGORIZE_CHUNK_SIZE + 1);
       expect(result[0].suggestedCategoryId).toBe('food_groceries');
       expect(result[CATEGORIZE_CHUNK_SIZE].suggestedCategoryId).toBe('transport');
@@ -332,12 +316,6 @@ describe('CloudLLMProviderBase', () => {
       expect(result[CATEGORIZE_CHUNK_SIZE].confidence).toBe(0.7);
     });
 
-    /**
-     * The catalog rendered into the prompt is one shared thing per request,
-     * built before the chunk loop — so it can only be narrowed when every row
-     * in the batch agrees on a direction. One row of the other type, or one
-     * that never learned its type at all, has to see everything.
-     */
     describe('the catalog offered', () => {
       it('offers only expense categories for an all-expense batch', async () => {
         const rows = [row(0, 'expense'), row(1, 'expense')];
@@ -446,7 +424,6 @@ describe('CloudLLMProviderBase', () => {
 
       expect(result.slice(0, CATEGORIZE_CHUNK_SIZE).every(tags => tags.length === 0)).toBeTrue();
       expect(result[CATEGORIZE_CHUNK_SIZE]).toEqual(['work']);
-      // Nothing is shown to the user on this path.
       expect(provider.lastError()).toBeNull();
     });
   });
@@ -477,8 +454,6 @@ describe('CloudLLMProviderBase', () => {
       await provider.generateSpendingSummary([income, expense], 'This month', 'USD');
 
       const prompt = provider.renderedSent[0].user;
-      // The snapshots (500/999), not what `convert`'s passthrough fake would
-      // report for the raw amounts (50/100).
       expect(prompt).toContain('Total Income: 500.00 USD');
       expect(prompt).toContain('Total Expenses: 999.00 USD');
       expect(prompt).toContain('Net: -499.00 USD');
@@ -488,9 +463,6 @@ describe('CloudLLMProviderBase', () => {
       expect(prompt).not.toContain('100.00');
     });
 
-    // #438 P4: the breakdown keeps the five largest, so a tie at rank five
-    // decides which category reaches the prompt. The shared fold ranks it by
-    // id, not by whichever row arrived first.
     it('breaks a tie at rank five by category id', async () => {
       categoryService.categories.and.returnValue([
         createCategory({ id: 'rank_1', name: 'First', type: 'expense' }),
@@ -514,14 +486,9 @@ describe('CloudLLMProviderBase', () => {
 
       const prompt = provider.renderedSent[0].user;
       expect(prompt).toContain('Fourth: 30.00 USD (1 transactions)\nTied A: 20.00 USD (1 transactions)');
-      // The largest-expenses list ranks rows, not categories, and may still
-      // name it; only the breakdown's own line is ruled out.
       expect(prompt).not.toContain('Tied B: ');
     });
 
-    // The budget lines read their spent figure from the same ranked fold as
-    // the breakdown, looked up by category id. The budgets arrive in the
-    // opposite order to the fold, so a positional read would swap them.
     it('gives each budget line the spending of its own category', async () => {
       const expense = (categoryId: string, amount: number) =>
         createTransaction({ type: 'expense', amount, categoryId });
@@ -565,9 +532,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('leaves the category undefined when nothing matches', async () => {
-      // An unrecognized answer must stay distinguishable from a deliberate
-      // "Other": a truthy other_expense would wear the extraction-named grade
-      // downstream and override the categorization ladder's answer.
       provider.response = { text: statementJson('Zeugs'), truncated: false };
 
       const rows = await provider.extractStatementTransactions('img');
@@ -595,8 +559,6 @@ describe('CloudLLMProviderBase', () => {
 
   describe('extractTransactionsFromMultipleImages merged flag', () => {
     it("does not copy the model's own wasMerged claim", async () => {
-      // Whether an item was deduplicated across photos is decided later, by
-      // consolidation and reviewer merges — never taken on the model's word.
       provider.response = {
         text: JSON.stringify([
           { date: '2024-06-01', description: 'A', amount: 5, type: 'expense', currency: 'USD',
@@ -614,10 +576,6 @@ describe('CloudLLMProviderBase', () => {
   });
 
   describe('the type a model answers', () => {
-    // The strict reader (readTransactionType): only the exact string "income"
-    // files a row as income. A refund worded any other way, in another casing
-    // or as something that is not text at all is an expense, the side every
-    // row without an answer already lands on (ADR 0162, ADR 0147).
     const answers: [unknown, 'income' | 'expense'][] = [
       ['income', 'income'],
       ['Income', 'expense'],
@@ -657,8 +615,6 @@ describe('CloudLLMProviderBase', () => {
       const rows = await provider.extractStatementTransactions('img');
 
       expect(rows.map(row => row.type)).toEqual(answers.map(([, filed]) => filed));
-      // A statement's credits are the page's own words, not a model's call on a
-      // receipt, so the type is all the reading carries: no grade rides on it.
       for (const row of rows) {
         expect('typeConfidence' in row).withContext(`${row.description} carries no type grade`).toBeFalse();
       }
@@ -677,8 +633,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('returns the trimmed text when there is no JSON at all', () => {
-      // Deliberately not a throw: the caller's JSON.parse is what fails, and
-      // it fails with the model's own words in the message.
       expect(provider.callExtractJson('  I cannot help with that  ')).toBe(
         'I cannot help with that'
       );
@@ -711,13 +665,6 @@ describe('CloudLLMProviderBase', () => {
   });
 
   describe('parseReceipt', () => {
-    // The receiptParse prompt asks for suggestedCategory but its "use
-    // defaults" line names only merchant, currency, date, items and amount —
-    // so a receipt whose category the model cannot judge legitimately comes
-    // back without the field. It lands on the catalog fallback, which is a
-    // real category the form will pre-select rather than a "no suggestion"
-    // sentinel; the point of these is that the rest of the receipt survives
-    // instead of the whole scan failing over its least consequential field.
     it('falls back to the catalog default when the model names no category', async () => {
       provider.response = {
         text: '{"merchant":"Cafe","amount":4}',
@@ -732,9 +679,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('falls back when the model answers the category with a list', async () => {
-      // Not the same case as an absent field: this one is truthy, so a guard
-      // that only tested for a missing value would pass it straight through
-      // to suggestedCategory, where the import flow reads it as a category id.
       provider.response = {
         text: '{"merchant":"Cafe","amount":4,"suggestedCategory":["Groceries","Food"]}',
         truncated: false,
@@ -746,9 +690,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('resolves a receipt\'s category name against the shipped catalogue while the account\'s has not loaded', async () => {
-      // A photo can be read before the account's listener has answered. The
-      // answer is the same name it would have had a moment later, not the
-      // catch-all that an empty list leaves nothing else to offer.
       categoryService.categories.and.returnValue([]);
       provider.response = {
         text: '{"merchant":"Cafe","amount":4,"suggestedCategory":"Groceries"}',
@@ -760,17 +701,7 @@ describe('CloudLLMProviderBase', () => {
       expect(receipt.suggestedCategory).toBe('food_groceries');
     });
 
-    /**
-     * The model answers with a date-only string — the receiptParse prompt pins
-     * the format — and `new Date('2026-08-01')` is UTC midnight by language
-     * specification. West of UTC that instant is 31 July, so the scan filed
-     * into the previous month's budget, comparison and snapshot.
-     *
-     * Every assertion here reads local parts. Comparing against a Date built
-     * the same broken way, as the provider specs used to, holds in every zone
-     * and proves nothing.
-     */
-    describe('dates', () => {
+    describe('dates, asserted through their local parts, never against a Date parsed the same way', () => {
       const today = new Date(2026, 7, 20, 9, 30);
 
       beforeEach(() => {
@@ -795,8 +726,6 @@ describe('CloudLLMProviderBase', () => {
       });
 
       it('falls back to today for a well-shaped date that does not exist', async () => {
-        // new Date('2026-02-31') is 3 March in V8. A date the receipt never
-        // named is better reported than quietly moved.
         const date = await dateFrom('{"merchant":"Cafe","amount":4,"date":"2026-02-31"}');
 
         expect(date.getMonth()).toBe(today.getMonth());
@@ -804,8 +733,6 @@ describe('CloudLLMProviderBase', () => {
       });
 
       it('falls back to today for a shape it cannot read at all', async () => {
-        // An Invalid Date is truthy, so the form's `|| new Date()` guard never
-        // replaced it and the datepicker rendered blank with no error.
         const date = await dateFrom('{"merchant":"Cafe","amount":4,"date":"31/12/2024"}');
 
         expect(isNaN(date.getTime())).toBeFalse();
@@ -830,9 +757,6 @@ describe('CloudLLMProviderBase', () => {
       });
 
       it('reports {date: 0} rather than staying undefined when the model claimed no confidences at all', async () => {
-        // The common case: most answers name no confidence field at all, so
-        // `readFieldConfidence` returns undefined and this is the
-        // `{ ...undefined, date: 0 }` path — legal, but worth pinning.
         provider.response = {
           text: '{"merchant":"Cafe","amount":4,"date":"31/12/2024"}',
           truncated: false,
@@ -841,7 +765,6 @@ describe('CloudLLMProviderBase', () => {
         const receipt = await provider.parseReceipt('img');
 
         expect(receipt.fieldConfidence).toEqual({ date: 0 });
-        // The 0 is the provider's own, so it says what it is a grade of.
         expect(receipt.fieldDoubt).toEqual({ date: 'unread' });
       });
 
@@ -858,12 +781,6 @@ describe('CloudLLMProviderBase', () => {
       });
     });
 
-    /**
-     * Which way the money moved is the model's call (ADR 0162), read strictly
-     * (readTransactionType) and never off the sign of the total (ADR 0147). A
-     * refund is filed as income and graded under the review bar so it is asked
-     * about; a purchase carries no grade at all.
-     */
     describe('direction', () => {
       const read = async (json: string) => {
         provider.response = { text: json, truncated: false };
@@ -933,8 +850,6 @@ describe('CloudLLMProviderBase', () => {
       const rows = await provider.extractTransactionsFromImage('img');
 
       expect(rows.length).toBe(1);
-      // The statement prompt, not a receipt-specific one: Gemini is the only
-      // provider that answers this with something else, and it overrides.
       expect(provider.sent).toEqual(['statementTransactions']);
       expect(provider.imagesSent).toEqual([['img']]);
     });
@@ -956,8 +871,6 @@ describe('CloudLLMProviderBase', () => {
 
       const rows = await provider.extractStatementTransactions('img');
 
-      // The import flow reads this field as a category id, so the model's own
-      // wording must not reach it.
       expect(rows[0].category).toBe('food_groceries');
     });
   });
@@ -982,8 +895,6 @@ describe('CloudLLMProviderBase', () => {
 
       const rows = await provider.extractStatementTransactions('img');
 
-      // A missing date is patched with a parseable today-string, which must
-      // not ride the model's own dateConfidence past detection.
       expect(rows[0].date).toBe(dayKey(today));
       expect(rows[0].dateConfidence).toBe(0);
       expect(rows[0].dateUnread).toBeTrue();
@@ -1024,8 +935,6 @@ describe('CloudLLMProviderBase', () => {
 
       const rows = await provider.extractTransactionsFromMultipleImages(['img']);
 
-      // A missing date is patched with a parseable today-string, which must
-      // not ride the model's own dateConfidence past detection.
       expect(rows[0].date).toBe(dayKey(today));
       expect(rows[0].dateConfidence).toBe(0);
       expect(rows[0].dateUnread).toBeTrue();
@@ -1046,11 +955,6 @@ describe('CloudLLMProviderBase', () => {
     });
   });
 
-  /**
-   * An answer that stopped at the output ceiling used to take the whole
-   * import down with it, on the parser's own words (#331). What the reader
-   * finished is worth keeping; that it did not finish is worth saying.
-   */
   describe('a cut-off answer', () => {
     const wholeRow = (description: string) =>
       `{"date":"2026-07-01","description":"${description}","amount":4.5,"type":"expense","currency":"USD","receiptId":1}`;
@@ -1067,8 +971,6 @@ describe('CloudLLMProviderBase', () => {
       expect(rows.map(r => r.description)).toEqual(['MILK', 'BREAD']);
       expect(provider.answerIncomplete()).toBeTrue();
       expect(consoleWarn).toHaveBeenCalledOnceWith('[Stub] answer was cut short; kept 2 complete row(s)');
-      // Salvage is not failure: the caller gets rows, and nothing is recorded
-      // as an error for the wizard to render instead of them.
       expect(provider.lastError()).toBeNull();
     });
 
@@ -1081,8 +983,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('clears the flag on the next clean answer', async () => {
-      // The flag describes the call just awaited. A salvage on one receipt
-      // must not still be reported against the next one.
       const consoleWarn = spyOn(console, 'warn');
       provider.response = { text: `[${wholeRow('MILK')},{"date":"2026`, truncated: true };
       await provider.extractTransactionsFromMultipleImages(['a']);
@@ -1118,8 +1018,6 @@ describe('CloudLLMProviderBase', () => {
       await expectAsync(provider.extractTransactionsFromMultipleImages(['a'])).toBeRejectedWithError(
         AI_ANSWER_INCOMPLETE
       );
-      // A code rather than the parser's sentence, so parseAIError can name it
-      // in the user's language instead of quoting the engine.
       expect(provider.lastError()).toBe(AI_ANSWER_INCOMPLETE);
       expect(consoleError).toHaveBeenCalledOnceWith(
         '[Stub] multi-image extraction failed:',
@@ -1128,12 +1026,6 @@ describe('CloudLLMProviderBase', () => {
     });
   });
 
-  /**
-   * Where the receipt says it was issued, and only when it says so. An absent
-   * `location` slot means nobody read one, so a row must never carry a place
-   * the receipt did not print — the map pin and the searchable name are both
-   * that string.
-   */
   describe('printed location', () => {
     it('carries the address a receipt printed', async () => {
       provider.response = {
@@ -1193,9 +1085,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('drops a location that is only the merchant name repeated', async () => {
-      // The prompt forbids inferring a place from the name. A model that did
-      // it anyway has not said where the receipt was issued, and the repeat
-      // would be indistinguishable downstream from a branch actually printed.
       provider.response = {
         text: JSON.stringify([
           { date: '2026-07-01', description: 'CAFE', amount: 4.5, type: 'expense',
@@ -1231,11 +1120,8 @@ describe('CloudLLMProviderBase', () => {
       const rows = await provider.extractStatementTransactions('img');
       expect(rows[0].location).toEqual({ name: 'Shibuya 1-2-3', country: 'JP' });
       expect(rows[0].receiptCountry).toBe('JP');
-      // No address: since 0068 the country is a location in its own right,
-      // and still a mark on the row for the currency ladder to read.
       expect(rows[1].location).toEqual({ country: 'JP' });
       expect(rows[1].receiptCountry).toBe('JP');
-      // A name is not a code.
       expect('receiptCountry' in rows[2]).toBeFalse();
     });
 
@@ -1290,10 +1176,6 @@ describe('CloudLLMProviderBase', () => {
     });
 
     it('refuses a cut-off answer instead of showing what arrived', async () => {
-      // Every other salvage keeps the rows that arrived whole. A translation
-      // has no rows: what arrives is a shorter note the reader cannot check
-      // against the original, which is a wrong translation rather than a
-      // partial one.
       provider.response = { text: answer('Rice ball 150'), truncated: true };
 
       await expectAsync(provider.translateText('おにぎり 150')).toBeRejectedWithError(

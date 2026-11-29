@@ -81,6 +81,10 @@ holds focus, and runs out what was left once let go. The timer runs outside
 Angular, so a waiting delete does not keep the app from reporting itself
 stable for ten seconds; the delete itself runs inside.
 
+*Amended by
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+the window is the account's to choose, ten seconds by default, or none.*
+
 When the window ends, `deleteTransaction` runs, unchanged. Undo only
 dismisses the notice and settles `'undone'`: the receipts, the goal link, the
 budgets and the household copies were never touched, and the other members of
@@ -120,6 +124,13 @@ the window holds, so under the filters it was deleted under it is taken off
 the count even once a scroll has trimmed it from the window or a jump has
 moved the window elsewhere.
 
+*Amended by
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+a hidden row keeps the row and the count read its delete settled under; the
+count names the filters and the read it came from, and a settled row is let go
+once a count read started after its delete has landed and the window no longer
+holds it.*
+
 ### The delete is made real on leaving, on hiding and at every sign-out door
 
 The page flushes in `ngOnDestroy` and on `visibilitychange` once the document
@@ -137,6 +148,11 @@ landed, and never run. A delete made offline settles only once the
 connection returns, and a sign-out must never wait on that: on the lock
 screen sign-out is the one way off the screen. The lock screen still clears
 the credential first.
+
+*Corrected by
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+left waiting, such a delete is now kept on the device for that account's next
+signed-in start.*
 
 A flush deletes only for the account that asked. With nobody signed in, or
 someone else, it settles `'signed-out'`, deletes nothing and says nothing.
@@ -158,6 +174,12 @@ available for a few seconds.*, with the translated `common.undo` in
 `{{action}}`, so the spoken text names the button in every language. What is
 shown is `transactions.deleted`, *Deleted {{description}}*, beside **Undo**.
 
+*Amended by
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+`transactions.deletedWithUndo` is retired; the sentence heard names the
+window's length (`transactions.deletedWithUndoFor`,
+`transactions.deletedWithUndoUntilLeft`).*
+
 While the phone's bottom nav is shown, every notice opens above it:
 `body.bottom-nav-shown .mat-mdc-snack-bar-container` takes
 `margin-bottom: calc(64px + var(--safe-bottom) + 8px)`, so the Undo does not
@@ -167,6 +189,11 @@ while the bottom nav is shown and takes it away when the shell goes. The
 rule was first keyed on `body:has(.bottom-nav-container.visible)`, which
 iOS 15's WebView before 15.4 does not parse; it drops the whole rule there,
 and the notice sat over the tabs.
+
+*Corrected by
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+no WebView before iOS 15.4 runs the app (the App target deploys to 15.6; #559
+holds the floor); the class-keyed lift stays.*
 
 ### Focus goes on as the confirm returns, and comes back with the row
 
@@ -264,10 +291,18 @@ Undo.
   confirmed while it waits, five seconds at most in all.
 - Every notice, not only Undo's, opens above the phone's bottom nav, on
   iOS 15's first WebViews as everywhere else.
+  *Corrected by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  no WebView before iOS 15.4 runs the app (the App target deploys to 15.6;
+  #559 holds the floor); the class-keyed lift stays.*
 - When the page was wired, `pending-delete.service.ts` measured 2,670 B of
   `main`, initial because the header injects it. The build's initial-bundle
   warning stood 175 B over before these commits and 3.96 kB over after them;
   these commits do not move it.
+  *Corrected by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  `0d59c948`, later on this record's branch, moved the warning to 2.428 MB,
+  and at the merge the initial bundle stood 80 bytes under it.*
 - Two stand-ins join the shared testing helpers in
   `src/app/core/services/testing/`: `FakeNotice`, and
   `provideNoPendingDelete()` for the TestBeds that render a sign-out door and
@@ -358,7 +393,7 @@ before Undo and has no finding about it.
 were elsewhere and are recorded in 0196 and
 [0194](0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md).
 
-### Run 2, on 21 November 2026
+### Run 2, on 20 November 2026
 
 The second run drove version 26.11.186, every fix since run 1 in, in the
 same venue: emulators only (Auth, Firestore and Storage), started from the
@@ -389,6 +424,10 @@ finished animations. Journey 123's delete and Undo steps were driven again.
   announced once, and the document read 200. A real Enter on Undo brought
   the row, the totals and focus back, and *Restored Parking garage* was
   announced.
+  *Corrected by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  no WebView before iOS 15.4 runs the app; the lift was read in Mobile Safari
+  and in the app's own web view on iOS 26.2 (D3, D4).*
 - **The swipe door, at 375 px.** Started on the row's description line, the
   pane's drag opened the drawer, *Edit r2 two images* and *Delete r2 two
   images*, 72 × 83. Real clicks on Delete and on the confirm's Delete took
@@ -465,6 +504,10 @@ changed.
   the notice has gone.
 - **The window's server count now lands with its page.** The issue names the
   count, not how it is read.
+  *Amended by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  a reset whose page fails waits for its own count and publishes it with the
+  error.*
 
 ## Things that only became apparent while building
 
@@ -482,6 +525,10 @@ changed.
   a waiting row out of a set that never held it. The count now lands with its
   page, and a hidden row is taken off while the window holds it, or while its
   delete waits under the filters it was deleted under.
+  *Amended by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  the count now names the filters and the read it came from, and a hidden row
+  is counted out of exactly the counts whose filters hold it.*
 - **The Undo button keeps focus as its notice leaves**, then drops it to the
   document. Hence `from`.
 - **A notice up when a failure lands is the next row's.** By the time a
@@ -501,6 +548,10 @@ changed.
   notice's lift was first keyed on the bottom nav through `:has()`, so on
   those WebViews the notice sat over the tabs; the shell's class on the body
   replaced it.
+  *Corrected by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  no WebView before iOS 15.4 runs the app (the App target deploys to 15.6;
+  #559 holds the floor); the class-keyed lift stays.*
 - **An offline delete settles only when the connection returns**, which
   turned a plain await at the sign-out doors into the five-second cap.
 - **The confirm's last sentence became false** the moment Undo existed.
@@ -532,6 +583,11 @@ changed.
   one round trip after the confirm; it now lasts up to ten seconds more.
   Closing it would need the waiting id kept where the next start can find it
   and make the delete then.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  a confirmed delete is kept on the device until it settles, and that
+  account's next signed-in start there finishes it; journey 129 and D3 read
+  it.*
 - **A page suspended or killed after its hide-time flush can half-delete
   the row.** When the flush's commit is queued but the page goes before the
   steps after it, the queued write deletes the row and its household copies
@@ -540,16 +596,34 @@ changed.
   category budget's stored spent stays stale until it is next recalculated.
   Keeping what those steps need where the next start can find it, and
   running them then, would close it.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  when the row is already gone, the next start sweeps the kept receipt slots,
+  drops the cached receipt count and recalculates an expense's category
+  budgets.*
 - **The ten-second limit itself** (WCAG 2.2.1). The window stands still while
   the notice is hovered or focused, but nothing lets a reader lengthen it or
   turn it off beforehand. A setting for its length, or none, would close it.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  Settings offers 10 seconds, 30 seconds, 2 minutes or until the page is left,
+  and the sentence heard names the length.*
 - **A dialog opened during the window covers the Undo**, and the window runs
   on under it. Holding the window while a dialog is open would close it.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  the window stands still while any dialog is open and runs out what was left
+  once the last closes.*
 - **How a keyboard reaches the Undo is not checked.** The smoke case focuses
   the notice's Undo by script before it presses Enter, and the run of 19
   November records only Enter pressed on it; no case or run reaches it by
   Tab from the list. A case that moves there by keyboard alone would close
   it.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  Ctrl or Cmd+Z takes back the waiting delete, an emulator case presses it
+  from the list with no focus set by script, and journey 129 counts the Tab
+  presses to Undo.*
 
 ### What still counts the row
 
@@ -558,15 +632,27 @@ changed.
   spending, not through the page's hidden set, and another tab of the app
   sees only the store. Feeding the chips the same set would close the first
   half; the second is the deferred delete's own premise.
+  *Narrowed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  the chips leave a waiting row out; other tabs, the deferred delete's
+  premise, still count it.*
 
 ### The header count
 
 - **A filter change inside the window to a filter that matches the waiting
   row**, when the row lies beyond the first page, counts it one too high
   until the delete settles and a refresh lands.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  the count names the filters and the read it came from, and a waiting row is
+  counted out of any filter that holds it.*
 - **A reset whose page fails keeps the previous count**, where before it
   showed the new filter's count above the error banner (a missing composite
   index fails only the page).
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  a reset whose page fails waits for its own count and shows it with the
+  error.*
 
 Both last until the next refresh. A count read with the knowledge of which
 waiting rows its filters hold would close them.
@@ -578,9 +664,17 @@ waiting rows its filters hold would close them.
   network, so once the window ends it fails and the row returns with the
   error notice naming it. Before Undo it failed the same way, at the
   confirm. No spec or run drives it.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  kept as it is, the row coming back with its error, and pinned by a unit case
+  and an emulator case.*
 - **A sign-out with an offline delete waiting** ends the session after five
   seconds with the write still queued. Nothing follows that write past the
   sign-out.
+  *Closed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  the delete's record stays on the device, and that account's next sign-in
+  finishes it with its receipts and its budget.*
 - **A session that ends by another way than the three doors** (another tab's
   sign-out, a token the SDK revokes) gives the delete no door to wait at. A
   flush deletes only for the account that asked, and on the web such an end
@@ -588,3 +682,8 @@ waiting rows its filters hold would close them.
   ([0163](0163-a-page-reloads-on-an-account-change-it-did-not-start-and-the-web-keeps-the-session-in-local-storage.md));
   whether the delete is made first is not checked. A flush on the auth
   change, before the reload, would close it.
+  *Narrowed by
+  [0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+  there is no flush on the auth change, which cannot work; a delete whose
+  account another tab signed out sends nothing and is finished at that
+  account's next sign-in. A token the SDK revokes is driven by no case.*

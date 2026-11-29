@@ -27,8 +27,6 @@
   }
 }
 
-// New budget and New goal: side by side while they fit, each on its own
-// line when they do not.
 .plans-actions {
   display: flex;
   flex-wrap: wrap;
@@ -36,8 +34,6 @@
   min-width: 0;
 }
 
-// A label that outgrows a phone's width takes a second line rather than
-// spilling out of Material's fixed height.
 .plans-actions button,
 .plan-contribute {
   display: inline-flex;
@@ -60,7 +56,6 @@
   overflow-wrap: anywhere;
 }
 
-// Offline, with nothing of the plans on this device.
 .plans-offline {
   display: flex;
   align-items: center;
@@ -83,7 +78,6 @@
   }
 }
 
-// The lists could not all be read: said once, above whatever was.
 .plans-note {
   display: flex;
   align-items: center;
@@ -148,7 +142,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-// The name, then Edit and Delete at the line's end.
 .plan-head {
   display: flex;
   align-items: flex-start;
@@ -156,22 +149,17 @@
   min-width: 0;
 }
 
-// The buttons' 40px may be taller than the name's line; the name's line
-// keeps its own height.
 .plan-actions {
   display: flex;
   flex-shrink: 0;
   margin-block: -8px;
 }
 
-// 40px, the touch target included: Material's own is 48, which would reach
-// past the card's edge and under the neighbouring button.
 .plan-actions button,
 .contribution-delete {
   --mat-icon-button-touch-target-size: 40px;
 }
 
-// A plan's name is its members' own text, and may be one long word.
 .plan-name {
   flex: 1 1 0;
   min-width: 0;
@@ -182,8 +170,6 @@
   overflow-wrap: anywhere;
 }
 
-// The period and the window, or the target date: each wraps as a whole
-// when the two cannot share a line.
 .plan-meta {
   display: flex;
   flex-wrap: wrap;
@@ -198,10 +184,6 @@
   }
 }
 
-// The figure, the limit or target, and the percentage. A figure too wide
-// for the line takes one of its own; one too wide for that scales to fit
-// (appFitText, which needs the nowrap), and is never broken between its
-// digits.
 .plan-figures {
   display: flex;
   flex-wrap: wrap;
@@ -217,7 +199,6 @@
   }
 }
 
-// The spending, or what was saved: the card's own figure.
 .plan-amount {
   font-size: var(--text-base);
   font-weight: 600;
@@ -239,13 +220,6 @@
   color: var(--color-warning-text);
 }
 
-// A budget's bar, in the colours of the app's other budget bars. Material
-// paints the indicator from this token alone: [color] only adds a
-// .mat-accent or .mat-warn class, and mat.theme() gives those no colours.
-// The -text tokens, because the fills measure under 3:1 on Material's track
-// in light. Past its limit the bar takes the red of the card's own amount,
-// percentage and alert, so the card shows one red. A goal's bar keeps
-// Material's primary.
 .plans-budgets mat-progress-bar {
   --mat-progress-bar-active-indicator-color: var(--color-success-text);
 
@@ -258,7 +232,6 @@
   }
 }
 
-// A budget near or past its limit, said in words beside the bar's colour.
 .plan-alert {
   display: flex;
   align-items: center;
@@ -286,7 +259,6 @@
   }
 }
 
-// In place of the figures of a plan made while the others are counted again.
 .plan-counting {
   margin: 0;
   font-size: var(--text-sm);
@@ -294,8 +266,6 @@
   overflow-wrap: anywhere;
 }
 
-// Beside a figure that took in an amount in another currency: that amount
-// was converted at today's rate, not the rate of its day.
 .rate-caption {
   margin: 0;
   font-size: var(--text-xs);
@@ -341,9 +311,6 @@
   overflow-wrap: anywhere;
 }
 
-// Who, how much and when. The amount and the date take a line under the
-// member whenever the three cannot share one, so a long name never squeezes
-// an amount.
 .contribution {
   display: flex;
   flex-wrap: wrap;
@@ -379,8 +346,6 @@
   overflow-wrap: anywhere;
 }
 
-// At the line's end, or at the start of a line of its own when the rest
-// fills one.
 .contribution-delete {
   flex-shrink: 0;
   align-self: center;

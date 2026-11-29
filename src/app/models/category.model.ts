@@ -4,20 +4,20 @@ export type CategoryType = 'income' | 'expense' | 'both';
 
 export interface Category {
   id: string;
-  userId: string | null;         // null = system default
+  userId: string | null;
   name: string;
-  icon: string;                  // Material icon name
-  color: string;                 // Hex color
+  icon: string;
+  color: string;
   type: CategoryType;
-  parentId?: string;             // For subcategories
-  order: number;                 // Display order
+  parentId?: string;
+  order: number;
   isActive: boolean;
-  isDefault: boolean;            // System-provided category
+  isDefault: boolean;
 }
 
 export interface CategoryGroup {
   id: string;
-  nameKey: string;  // Translation key, e.g., 'categoryNames.food'
+  nameKey: string;
   icon: string;
   color: string;
   type: TransactionType;
@@ -25,7 +25,7 @@ export interface CategoryGroup {
 }
 
 export interface CategoryItem {
-  nameKey: string;  // Translation key, e.g., 'categoryNames.restaurants'
+  nameKey: string;
   icon: string;
 }
 
@@ -49,8 +49,11 @@ export const CATEGORY_PALETTE: readonly string[] = [
 /** The colour painted for a category that is missing or has none: the seeded Other Expense grey. */
 export const CATEGORY_FALLBACK_COLOR = '#9E9E9E'; // colors:allow(category-data) a missing category's colour, the same in every theme
 
+/**
+ * The built-in expense groups, each with its subcategories, which `defaultCategories` flattens ahead of
+ * the income groups; a group's `id` becomes its category's stored id, so it never changes.
+ */
 // colors:allow-start(category-data) a seeded category's colour is data: its own colour, the same in every theme
-// Default Expense Category Groups
 export const DEFAULT_EXPENSE_GROUPS: CategoryGroup[] = [
   {
     id: 'food',
@@ -264,7 +267,10 @@ export const DEFAULT_EXPENSE_GROUPS: CategoryGroup[] = [
   },
 ];
 
-// Default Income Category Groups
+/**
+ * The built-in income groups, each with its subcategories, which `defaultCategories` flattens after the
+ * expense groups; a group's `id` becomes its category's stored id, so it never changes.
+ */
 export const DEFAULT_INCOME_GROUPS: CategoryGroup[] = [
   {
     id: 'employment',

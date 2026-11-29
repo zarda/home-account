@@ -41,8 +41,6 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    // MARK: - Attachment intake
-
     private func saveAttachments(completion: @escaping (Int) -> Void) {
         guard let container = Self.sharedFolderURL() else {
             completion(0)
@@ -66,8 +64,6 @@ final class ShareViewController: UIViewController {
             provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
                 defer { group.leave() }
                 guard let url else { return }
-                // The URL is a temporary file that dies with this handler, so
-                // the copy happens here and now.
                 if Self.stash(fileAt: url, as: type, into: container) {
                     lock.lock()
                     saved += 1
@@ -88,9 +84,6 @@ final class ShareViewController: UIViewController {
         let payloadURL = container.appendingPathComponent("\(id).payload")
         let sidecarURL = container.appendingPathComponent("\(id).json")
 
-        // The matched type is abstract — `.image` is `public.image`, which
-        // declares no MIME tag — so ask the delivered file what it concretely
-        // is. The abstract type's own MIME is the fallback, octet-stream last.
         let concreteType = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
             ?? UTType(filenameExtension: url.pathExtension)
         let mimeType = concreteType?.preferredMIMEType
@@ -101,8 +94,6 @@ final class ShareViewController: UIViewController {
             "name": url.lastPathComponent,
             "mimeType": mimeType,
             "payload": payloadURL.lastPathComponent,
-            // Epoch milliseconds as a string: the sidecar is string-typed
-            // throughout, and the consumer's claim window needs an age.
             "receivedAt": String(Int64(Date().timeIntervalSince1970 * 1000))
         ]
 
@@ -125,8 +116,6 @@ final class ShareViewController: UIViewController {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
-
-    // MARK: - Confirmation card
 
     private func showConfirmationCard() {
         let card = UIView()

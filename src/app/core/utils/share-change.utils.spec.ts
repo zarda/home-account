@@ -7,8 +7,6 @@ describe('share change utils', () => {
     });
 
     it('moves nothing the controls did not offer', () => {
-      // h3 is a key the row still holds for a membership that has ended: no
-      // control showed it, so leaving it out of the choice is not a choice.
       expect(shareChange(['h1', 'h3'], ['h1'], ['h1', 'h2'])).toEqual({ share: [], unshare: [] });
       expect(shareChange([], ['h3'], ['h1'])).toEqual({ share: [], unshare: [] });
     });

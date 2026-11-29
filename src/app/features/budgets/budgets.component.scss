@@ -2,7 +2,6 @@
   @apply max-w-7xl mx-auto;
 }
 
-// Tab styling
 .budget-tabs {
   ::ng-deep .mat-mdc-tab-header {
     @apply mb-0;
@@ -21,13 +20,6 @@
   }
 
   .tab-icon {
-    // Sized the way every other icon in the app is: the box tracks the glyph
-    // through 1em, and line-height is left at the Material default of 1 so
-    // all three agree. `@apply text-lg` set font-size to 18px *and*
-    // line-height to 28px — a Tailwind text-* utility always ships both — so
-    // an 18px glyph sat in a 28px line box inside a 20px element and rendered
-    // low against its label. The reports strip never had this because it sets
-    // font-size alone.
     font-size: var(--text-xl);
     width: 1em;
     height: 1em;
@@ -35,11 +27,6 @@
 
   .tab-badge {
     @apply ms-1 px-1.5 py-0.5 text-xs font-medium rounded-full;
-    // The count is 12px text: --color-primary itself measures 4.42:1 on this
-    // tint in dark, so it reads in --color-primary-text. The tint is mixed
-    // into the page the strip sits on rather than into transparent, so it is
-    // opaque; --color-primary-light, the scored pair's fill, is within 1.03:1
-    // of the light page and the pill all but vanishes on it.
     background: color-mix(in srgb, var(--color-primary) 16%, var(--surface-background));
     color: var(--color-primary-text);
     min-width: 20px;
@@ -47,7 +34,6 @@
   }
 }
 
-// Tab content
 .tab-content {
   @apply pt-6;
 }

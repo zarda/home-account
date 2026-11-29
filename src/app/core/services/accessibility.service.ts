@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, effect, inject } from '@angular/core';
+import { DestroyRef, Injectable, signal, computed, effect, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import {
   UserPreferences,
@@ -7,6 +7,9 @@ import {
   highContrastEnabled,
   reducedMotionRequested,
 } from '../../models';
+
+/** The variable on `<html>`'s style that styles.scss's html rule scales the root font-size by. */
+const FONT_SCALE = '--app-font-scale';
 
 /**
  * Carries the three accessibility preferences (user.model.ts: fontScale,
@@ -17,43 +20,60 @@ import {
 export class AccessibilityService {
   private document = inject(DOCUMENT);
 
-  // Stored account preferences
+  /** The font scale the account stored, which the first constructor effect writes to `<html>`. */
   private _fontScale = signal<number>(DEFAULT_FONT_SCALE);
   private _highContrast = signal<boolean>(false);
   private _reducedMotionPref = signal<boolean>(false);
 
-  // System preference from the OS
+  /** System preference from the OS */
   private _systemReducedMotion = signal<boolean>(false);
 
-  // Media query for the system preference
+  /** Media query for the system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  // Public readonly signals
+  /** The font scale the accessibility settings show, changed only through `init` and `setFontScale`. */
   readonly fontScale = this._fontScale.asReadonly();
   readonly highContrast = this._highContrast.asReadonly();
 
-  // Reduced motion is honored whether the account asked for it or the OS did.
+  /** Reduced motion is honored whether the account asked for it or the OS did. */
   readonly reducedMotion = computed(() => this._reducedMotionPref() || this._systemReducedMotion());
 
-  // Tab-switch (and similar) animation length; collapses to instant when
-  // motion should be reduced.
+  /**
+   * Tab-switch (and similar) animation length; collapses to instant when
+   * motion should be reduced.
+   */
   readonly tabAnimationDuration = computed(() => (this.reducedMotion() ? '0ms' : '200ms'));
 
+  /**
+   * Puts back the two classes and the font scale `<html>` carried when the
+   * service was built, once its injector goes, as ThemeService does for the
+   * theme. The app's root injector lasts as long as the page, so in the app
+   * this never runs; in a test bed that tears its module down after each spec,
+   * what the service stamped goes with it. A page found without a scale has
+   * the variable taken off again, as `applyFontScale` does for the default.
+   */
   constructor() {
-    // Initialize system preference detection
-    this.initSystemPreferenceListener();
+    const root = this.document.documentElement,
+      destroyRef = inject(DestroyRef),
+      scale = root.style.getPropertyValue(FONT_SCALE);
+    destroyRef.onDestroy(() =>
+      scale ? root.style.setProperty(FONT_SCALE, scale) : root.style.removeProperty(FONT_SCALE)
+    );
+    for (const name of ['high-contrast', 'reduced-motion']) {
+      const found = root.classList.contains(name);
+      destroyRef.onDestroy(() => root.classList.toggle(name, found));
+    }
 
-    // Apply the font-scale variable whenever it changes
+    this.initSystemPreferenceListener(destroyRef);
+
     effect(() => {
       this.applyFontScale(this._fontScale());
     });
 
-    // Apply the high-contrast class whenever it changes
     effect(() => {
       this.applyHighContrast(this._highContrast());
     });
 
-    // Apply the reduced-motion class whenever the resolved value changes
     effect(() => {
       this.applyReducedMotion(this.reducedMotion());
     });
@@ -97,20 +117,22 @@ export class AccessibilityService {
   }
 
   /**
-   * Initialize listener for system reduced-motion preference
+   * Initialize listener for system reduced-motion preference, taken off once
+   * the injector goes (`destroyRef`, the constructor's, so this needs no
+   * injection context of its own): the effects go with the injector, and a
+   * listener left on the MediaQueryList would keep the service for the page's
+   * life and go on setting a signal nothing reads.
    */
-  private initSystemPreferenceListener(): void {
+  private initSystemPreferenceListener(destroyRef: DestroyRef): void {
     if (typeof window === 'undefined') return;
 
     this.mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    // Set initial value
     this._systemReducedMotion.set(this.mediaQuery.matches);
 
-    // Listen for changes
-    this.mediaQuery.addEventListener('change', (event) => {
-      this._systemReducedMotion.set(event.matches);
-    });
+    const listener = (event: MediaQueryListEvent) => this._systemReducedMotion.set(event.matches);
+    this.mediaQuery.addEventListener('change', listener);
+    destroyRef.onDestroy(() => this.mediaQuery?.removeEventListener('change', listener));
   }
 
   /**
@@ -123,9 +145,9 @@ export class AccessibilityService {
     const htmlElement = this.document.documentElement;
 
     if (scale === DEFAULT_FONT_SCALE) {
-      htmlElement.style.removeProperty('--app-font-scale');
+      htmlElement.style.removeProperty(FONT_SCALE);
     } else {
-      htmlElement.style.setProperty('--app-font-scale', String(scale));
+      htmlElement.style.setProperty(FONT_SCALE, String(scale));
     }
   }
 

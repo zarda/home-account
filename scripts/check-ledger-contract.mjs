@@ -141,10 +141,6 @@ const WRITERS = {
     "membership's cleanup takes it off; its copies follow in the same service",
 };
 
-// ---------------------------------------------------------------------------
-// Text utilities.
-// ---------------------------------------------------------------------------
-
 /**
  * Blanks comments while preserving every byte offset, so prose about a path
  * or a field list is never read as one and a line number taken from the
@@ -154,7 +150,7 @@ const WRITERS = {
 export function maskComments(source) {
   const out = source.split('');
   let i = 0;
-  let state = 'code'; // code | line | block | single | double | template
+  let state = 'code';
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -278,10 +274,6 @@ function quotedStrings(listText) {
   return [...listText.matchAll(/'([^']*)'|"([^"]*)"/g)].map(m => m[1] ?? m[2]);
 }
 
-// ---------------------------------------------------------------------------
-// (1) The copy's fields.
-// ---------------------------------------------------------------------------
-
 /** The strings of `export const NAME = [...]` in a TypeScript source, or null. */
 export function exportedList(source, name) {
   const masked = maskComments(source);
@@ -374,10 +366,6 @@ export function fieldProblems(modelSource, rules) {
   return keyListProblems(modelSource, MODEL, COPY_LISTS, rules);
 }
 
-// ---------------------------------------------------------------------------
-// (2) The query shapes.
-// ---------------------------------------------------------------------------
-
 /**
  * The entries of `export const LEDGER_QUERY_SHAPES = { name: { collectionGroup,
  * fields: [[field, order], ...] }, ... }`, or null when the constant is
@@ -428,10 +416,6 @@ function compositeFor(shape) {
     fields: shape.fields.map(([fieldPath, order]) => ({ fieldPath, order })),
   };
 }
-
-// ---------------------------------------------------------------------------
-// (3) The writers of transactions.
-// ---------------------------------------------------------------------------
 
 const LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
 const KEYWORDS = new Set([
@@ -566,8 +550,6 @@ function valueCarriesPath(value, tainted) {
  */
 function definitions(masked) {
   const found = [];
-  // A definition's parameter list is followed by an optional return type
-  // and its body; a call's is followed by anything else.
   const callable = /(?:^|[^\w$.])(?:get\s+)?([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(/g;
   for (const match of masked.matchAll(callable)) {
     const name = match[1];
@@ -694,10 +676,6 @@ function posix(path) {
   return path.split(sep).join('/');
 }
 
-// ---------------------------------------------------------------------------
-// (4) The share-key cap.
-// ---------------------------------------------------------------------------
-
 /** The rules' bound on a row's sharedWith and the model's cap; a message when they differ. */
 export function capProblems(rules, householdModel) {
   const body = rulesFunctionBody(rules, 'txOptionalsValid');
@@ -710,10 +688,6 @@ export function capProblems(rules, householdModel) {
   }
   return [];
 }
-
-// ---------------------------------------------------------------------------
-// (5) The category snapshot's bounds.
-// ---------------------------------------------------------------------------
 
 /** The numbers of `export const NAME = { key: N, ... }` in a TypeScript source, by key, or null. */
 function exportedNumbers(source, name) {
@@ -757,10 +731,6 @@ export function snapshotProblems(modelSource, rules) {
   return problems;
 }
 
-// ---------------------------------------------------------------------------
-// (6) The plans' fields.
-// ---------------------------------------------------------------------------
-
 /** The household's plan kinds, each as COPY_LISTS names the copy's. */
 const PLAN_LISTS = [
   { fields: 'HOUSEHOLD_BUDGET_FIELDS', required: 'HOUSEHOLD_BUDGET_REQUIRED', rulesFunction: 'householdBudgetShapeValid' },
@@ -776,10 +746,6 @@ const PLAN_LISTS = [
 export function planFieldProblems(plansModelSource, rules) {
   return PLAN_LISTS.flatMap(kind => keyListProblems(plansModelSource, PLANS_MODEL, kind, rules));
 }
-
-// ---------------------------------------------------------------------------
-// (7) The plans' bounds.
-// ---------------------------------------------------------------------------
 
 /** `export const NAME = N;` in a TypeScript source, as a number, or null. */
 function exportedNumber(source, name) {
@@ -935,10 +901,6 @@ export function planCurrencyProblems(serviceSource, rules) {
   return problems;
 }
 
-// ---------------------------------------------------------------------------
-// (8) The copy's faithfulness.
-// ---------------------------------------------------------------------------
-
 /**
  * The copy's fields its row does not decide: who wrote it and from which
  * row, the generation and projection version, the category snapshot and
@@ -1003,10 +965,6 @@ export function faithfulProblems(modelSource, rules) {
   }
   return problems;
 }
-
-// ---------------------------------------------------------------------------
-// The live check.
-// ---------------------------------------------------------------------------
 
 function run() {
   const model = readFileSync(MODEL, 'utf8');
@@ -1084,17 +1042,12 @@ function run() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// The self-test.
-// ---------------------------------------------------------------------------
-
 function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
     results.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   };
 
-  // --- (1) fields ---------------------------------------------------------
   const model = [
     '/** Every field. LEDGER_COPY_FIELDS = [\'note\'] in prose is not the list. */',
     'export const LEDGER_COPY_FIELDS = [',
@@ -1147,7 +1100,6 @@ function selfTest() {
     `${RULES}: copyShapeValid holds no d.keys().hasAll([...]) list`,
   ]);
 
-  // --- (2) shapes ---------------------------------------------------------
   const shapesSource = [
     'export const LEDGER_QUERY_SHAPES = {',
     "  // byDate: { collectionGroup: 'ghost', fields: [['x', 'ASCENDING']] },",
@@ -1189,7 +1141,6 @@ function selfTest() {
   }
   check('a shape the parser cannot read fails loudly', unreadable, true);
 
-  // --- (3) writers --------------------------------------------------------
   const calls = source => transactionsWrites(source).map(write => write.call);
   const service = body => [
     'export class S {',
@@ -1204,7 +1155,6 @@ function selfTest() {
     '}',
   ].join('\n');
 
-  // must hit
   check('an add to a literal path', calls('await this.fs.addDocument(`users/${uid}/transactions`, row);'), ['addDocument']);
   check('a set through a path getter', calls(service('async a() { await this.fs.setDocument(`${this.userTransactionsPath}/${id}`, row); }')), ['setDocument']);
   check('an add to the getter itself', calls(service('async a() { await this.fs.addDocument(this.userTransactionsPath, row); }')), ['addDocument']);
@@ -1330,12 +1280,20 @@ function selfTest() {
     ['commitBatch']
   );
 
-  // must not hit
   check('a read of a transactions path', calls(service('async a() { return this.fs.getCollection(this.userTransactionsPath); }')), []);
   check('a document read', calls('await this.fs.getDocument(`users/${uid}/transactions/${id}`);'), []);
   check('a write to another collection', calls(service('async a() { await this.fs.updateDocument(`${this.userGoalsPath}/${id}`, { linkedAmount: 0 }); }')), []);
   check('a router path', calls("this.router.navigate(['/transactions']); await this.fs.addDocument(`users/${uid}/goals`, g);"), []);
   check('a path in a comment', calls('// writes users/x/transactions\nawait this.fs.deleteDocument(`users/${uid}/goals/${id}`);'), []);
+  check(
+    'a new URL(`…${x()}`) stays code',
+    transactionsWrites(
+      'const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI); ' +
+        "await this.fs.addDocument('users/u/transactions', row); // setDoc(doc(db, 'users/u/transactions/a'), v);\n" +
+        "await this.fs.deleteDocument('users/u/transactions/b');"
+    ).map(write => `${write.line} ${write.call}`),
+    ['1 addDocument', '2 deleteDocument']
+  );
   check('a component import path', calls("const load = () => import('../transactions/row.component');\nawait this.fs.addDocument(`users/${uid}/goals`, g);"), []);
   check('a collection whose name only starts the same', calls('await this.fs.addDocument(`users/${uid}/transactionsArchive`, row);'), []);
   check('a signal named for transactions', calls('this.transactions.set([]); this.transactions.update(rows => rows);'), []);
@@ -1387,7 +1345,6 @@ function selfTest() {
     []
   );
 
-  // the list
   const found = new Map([
     ['a.ts', [{ line: 3, call: 'addDocument' }]],
     ['b.ts', [{ line: 9, call: 'tx.set' }]],
@@ -1400,7 +1357,6 @@ function selfTest() {
     'c.ts is on WRITERS but no longer writes transactions; remove its entry.',
   ]);
 
-  // --- (4) cap ------------------------------------------------------------
   const txRules = bound => `function txOptionalsValid(d) {\n  return (!('sharedWith' in d) || (d.sharedWith is list && d.sharedWith.size() <= ${bound}));\n}`;
   const household = '/** MAX_HOUSEHOLDS_PER_ACCOUNT = 3 in prose */\nexport const MAX_HOUSEHOLDS_PER_ACCOUNT = 10;';
   check('a cap that agrees', capProblems(txRules(10), household), []);
@@ -1411,7 +1367,6 @@ function selfTest() {
     `${RULES}: txOptionalsValid holds no d.sharedWith.size() <= N bound`,
   ]);
 
-  // --- (5) snapshot bounds -----------------------------------------------
   const snapshotModel = (name, icon, color) => [
     '/** LEDGER_SNAPSHOT_MAX_LENGTH = { name: 1 } in prose is not the constant. */',
     'export const LEDGER_SNAPSHOT_MAX_LENGTH = {',
@@ -1444,7 +1399,6 @@ function selfTest() {
     `${MODEL}: no LEDGER_SNAPSHOT_MAX_LENGTH found`,
   ]);
 
-  // --- (6) the plans' fields ----------------------------------------------
   const plansModel = [
     "/** HOUSEHOLD_BUDGET_FIELDS = ['spent'] in prose is not the list. */",
     "export const HOUSEHOLD_BUDGET_FIELDS = ['gen', 'name', 'endDate'] as const satisfies readonly (keyof HouseholdBudget)[];",
@@ -1482,7 +1436,6 @@ function selfTest() {
     hasAll: ['gen', 'targetAmount'],
   });
 
-  // must not hit
   check('plan lists that agree', planFieldProblems(plansModel, planRules()), []);
   check(
     'plan lists that agree in another order',
@@ -1490,7 +1443,6 @@ function selfTest() {
     []
   );
 
-  // must hit
   check(
     'a budget field the rules admit and the model does not',
     planFieldProblems(plansModel, planRules({ budget: ["'gen', 'name', 'endDate', 'spent'", "'gen', 'name'"] })),
@@ -1526,7 +1478,6 @@ function selfTest() {
     ]
   );
 
-  // --- (7) the plans' bounds ---------------------------------------------
   const boundsModel = ({ cap = 3, name = '{ min: 1, max: 100 }', id = '{ min: 1, max: 64 }' } = {}) =>
     [
       '/** HOUSEHOLD_PLAN_CATEGORY_MAX = 99 in prose is not the constant. */',
@@ -1564,7 +1515,6 @@ function selfTest() {
     { min: undefined, max: undefined }
   );
 
-  // must not hit
   check('plan bounds that agree', planBoundProblems(boundsModel(), boundsRules()), []);
   check(
     'plan bounds that agree, the entry checks in another order',
@@ -1572,7 +1522,6 @@ function selfTest() {
     []
   );
 
-  // must hit
   check('a name bound that differs', planBoundProblems(boundsModel(), boundsRules({ name: [1, 60] })), [
     `${RULES}: householdPlanNameValid bounds name.size() <= 60, HOUSEHOLD_PLAN_NAME_LENGTH.max is 100`,
   ]);
@@ -1617,7 +1566,6 @@ function selfTest() {
       '  }',
       '}',
     ].join('\n');
-  // A pattern of null leaves the function holding the currency only as a string.
   const currencyTerm = pattern => (pattern === null ? '' : ` && d.currency.matches(${pattern})`);
   const currencyRules = ({ budget = `'${codePattern}'`, goal = `'${codePattern}'` } = {}) =>
     [
@@ -1642,7 +1590,6 @@ function selfTest() {
   });
   check("reads a plan's currency pattern, not a comment's", rulesCurrencyPattern(currencyRules(), 'householdBudgetShapeValid'), codePattern);
 
-  // must not hit
   check('currency patterns that agree', planCurrencyProblems(currencyService(), currencyRules()), []);
   check(
     'currency patterns that agree, a backslash escaped in the rules string',
@@ -1650,7 +1597,6 @@ function selfTest() {
     []
   );
 
-  // must hit
   check('a budget pattern wider than the service', planCurrencyProblems(currencyService(), currencyRules({ budget: "'^[A-Z]{2,3}$'" })), [
     `${RULES}: householdBudgetShapeValid holds d.currency to '^[A-Z]{2,3}$', HouseholdPlansService.currencyCode to /${codePattern}/`,
   ]);
@@ -1671,7 +1617,6 @@ function selfTest() {
     `${PLANS_SERVICE}: no currencyCode method testing a /.../ pattern found`,
   ]);
 
-  // --- (8) the copy's faithfulness ---------------------------------------
   const faithfulModel = (extra = '') =>
     [
       "/** LEDGER_COPY_FIELDS = ['note'] in prose is not the list. */",
@@ -1702,7 +1647,6 @@ function selfTest() {
     crossed: [],
   });
 
-  // must not hit
   check('faithful terms that agree', faithfulProblems(faithfulModel(), faithfulRules()), []);
   check(
     'faithful terms that agree, one written row first',
@@ -1710,7 +1654,6 @@ function selfTest() {
     []
   );
 
-  // must hit
   check('a term the rules dropped', faithfulProblems(faithfulModel(), faithfulRules(termsWithout('currency'))), [
     `${RULES}: copyFaithful holds no d.currency == row.currency, so a copy's currency may differ from its row's`,
   ]);

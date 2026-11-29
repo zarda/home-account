@@ -50,9 +50,6 @@ export class OnboardingService {
     const user = this.auth.currentUser();
     if (!user) return;
 
-    // Marked before the open, not after: opening is what makes a second
-    // read of shouldShow re-entrant, and the guard has to be standing by
-    // then or two welcomes stack.
     this.attemptedFor.set(user.id);
 
     const ref = this.dialog.open(OnboardingDialogComponent, {
@@ -61,13 +58,8 @@ export class OnboardingService {
     });
 
     ref.afterClosed().subscribe((result?: OnboardingResult) => {
-      // Every close reason completes the first run — Done, Skip, the
-      // close-X, the backdrop, Escape. A first-run dialog that can come
-      // back is a nag.
       void this.persistCompletion();
 
-      // After the close, never over it: the quick-add dialogs are the same
-      // MatDialog surface and would stack on a welcome still animating out.
       if (result === 'add') {
         this.quickAdd.openAddTransaction();
       } else if (result === 'scan') {
@@ -76,13 +68,15 @@ export class OnboardingService {
     });
   }
 
+  /**
+   * Records the first run as done, and swallows a failed write with no toast: the flag stays absent,
+   * so the next launch offers the welcome again. That retry is the design, and a failed write is not
+   * the user's problem.
+   */
   private async persistCompletion(): Promise<void> {
     try {
       await this.auth.updateUserPreferences({ onboardingCompleted: true });
     } catch {
-      // Swallowed on purpose, with no toast: the flag simply stays absent,
-      // so the next launch offers the welcome again. The retry is the
-      // construction, and a failed write is not the user's problem.
     }
   }
 }

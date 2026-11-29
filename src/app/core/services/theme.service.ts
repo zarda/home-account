@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, effect, inject } from '@angular/core';
+import { DestroyRef, Injectable, signal, computed, effect, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -16,19 +16,19 @@ const THEME_COLOR: Record<EffectiveTheme, string> = {
 export class ThemeService {
   private document = inject(DOCUMENT);
 
-  // Current theme preference (what user selected)
+  /** Current theme preference (what user selected) */
   private _theme = signal<ThemePreference>('system');
 
-  // System preference from OS
+  /** What `prefers-color-scheme` answers, followed through its change events, and `light` where there is no window. */
   private _systemPreference = signal<EffectiveTheme>('light');
 
-  // Media query for system preference
+  /** Media query for system preference */
   private mediaQuery: MediaQueryList | null = null;
 
-  // Public readonly signals
+  /** The preference as the user chose it, `system` included, read only: `init`, `setTheme` and `toggle` set it. */
   readonly theme = this._theme.asReadonly();
 
-  // Computed effective theme (resolves 'system' to actual theme)
+  /** Computed effective theme (resolves 'system' to actual theme) */
   readonly effectiveTheme = computed<EffectiveTheme>(() => {
     const preference = this._theme();
     if (preference === 'system') {
@@ -37,14 +37,26 @@ export class ThemeService {
     return preference;
   });
 
-  // Whether dark mode is active
+  /** Whether dark mode is active */
   readonly isDark = computed(() => this.effectiveTheme() === 'dark');
 
+  /**
+   * Puts back the two theme classes `<html>` carried when the service was
+   * built, once its injector goes. The app's root injector lasts as long as
+   * the page, so in the app this never runs; in a test bed that tears its
+   * module down after each spec, the classes the service stamped go with it.
+   * A service built while a spec held a class on `<html>` for the moment finds
+   * that class, and puts it back.
+   */
   constructor() {
-    // Initialize system preference detection
+    const root = this.document.documentElement;
+    for (const name of ['light-theme', 'dark-theme']) {
+      const found = root.classList.contains(name);
+      inject(DestroyRef).onDestroy(() => root.classList.toggle(name, found));
+    }
+
     this.initSystemPreferenceListener();
 
-    // Apply theme class whenever effective theme changes
     effect(() => {
       this.applyTheme(this.effectiveTheme());
     });
@@ -84,10 +96,8 @@ export class ThemeService {
 
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-    // Set initial value
     this._systemPreference.set(this.mediaQuery.matches ? 'dark' : 'light');
 
-    // Listen for changes
     this.mediaQuery.addEventListener('change', (event) => {
       this._systemPreference.set(event.matches ? 'dark' : 'light');
     });

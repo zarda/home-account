@@ -31,6 +31,11 @@ import { CARD_ICONS, CARD_TITLE_KEYS } from '../../dashboard/dashboard-layout.ut
  * position it announced that a failed save made untrue.
  *
  * Move up / Move down are the keyboard path the drag handle does not offer.
+ *
+ * The drag handle and the move buttons keep the 40px tap-target floor of
+ * docs/ui-overflow.md on their own boxes: the handle round its 24px glyph,
+ * and each button through Material's state-layer size, pinned so a lower
+ * theme density cannot take its box under 40px.
  */
 @Component({
   selector: 'app-dashboard-layout-settings',
@@ -45,8 +50,10 @@ export class DashboardLayoutSettingsComponent {
   private layoutService = inject(DashboardLayoutService);
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
-  // The rows re-render after a move, and the move button pressed may be
-  // disabled by then (focusWhenRendered).
+  /**
+   * The rows re-render after a move, and the move button pressed may be
+   * disabled by then (focusWhenRendered).
+   */
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -84,7 +91,6 @@ export class DashboardLayoutSettingsComponent {
 
   move(id: DashboardCardId, delta: -1 | 1): void {
     const before = this.layout();
-    // Every card is a row here, so a move steps over the whole order.
     const save = this.layoutService.moveVisible(id, delta, before.order);
     const next = this.layout();
     if (next === before) return;
@@ -94,8 +100,6 @@ export class DashboardLayoutSettingsComponent {
     this.pendingMove = { id, save };
     this.settle(save);
 
-    // A position is current state, and the next press makes it stale, so it
-    // replaces any position still waiting rather than queueing behind it.
     const card = this.translation.t(CARD_TITLE_KEYS[id]);
     this.announcer.announce(
       this.translation.t('settings.dashboardCardMoved', { card, position, total }),
@@ -103,8 +107,6 @@ export class DashboardLayoutSettingsComponent {
       'replace'
     );
 
-    // The pressed button is disabled once its card reaches that end, and a
-    // disabled button drops focus, so the card's other button takes it.
     const [pressed, other] = delta === -1 ? ['up', 'down'] : ['down', 'up'];
     const atEnd = delta === -1 ? position === 1 : position === total;
     focusWhenRendered(this.focus, `[data-card="${id}"] [data-move="${atEnd ? other : pressed}"]`);
@@ -134,18 +136,19 @@ export class DashboardLayoutSettingsComponent {
     );
   }
 
+  /**
+   * Ends what joined `save`, and on a failure corrects the announced move and
+   * turns back each switch pressed into it. A rejection can land before change
+   * detection draws the optimistic value, and the `[checked]` binding, reading
+   * the value it last wrote, then leaves the switch where the click moved it.
+   */
   private settled(save: Promise<void>, failed: boolean): void {
     if (this.pendingMove?.save === save) {
-      // Landed, the announced position is the truth again; failed, it never was.
       if (failed) this.announceMoveReverted(this.pendingMove.id);
       this.pendingMove = null;
     }
     for (const [id, pressed] of this.pressedSwitches) {
       if (pressed.save !== save) continue;
-      // The switch's `[checked]` binding follows the rows, but a rejection
-      // can land before change detection has rendered the optimistic value.
-      // The binding then reads the value it last wrote and skips the DOM,
-      // leaving the control where the click moved it.
       if (failed) pressed.toggle.checked = !this.layout().hidden.includes(id);
       this.pressedSwitches.delete(id);
     }

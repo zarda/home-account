@@ -3,11 +3,6 @@ import { DetectorWindow } from './spending-pattern.types';
 import { Transaction } from '../../models';
 import { createTimestamp, createTransaction } from '../services/testing/test-data';
 
-/**
- * Dates are built from local parts throughout. `new Date('2026-01-03')` parses
- * as UTC and would shift to Friday the 2nd in a negative-offset zone, making
- * every weekday assertion below depend on where the suite runs.
- */
 describe('habit-rhythm.utils', () => {
   const toBase = (t: Transaction) => t.amount;
 
@@ -67,10 +62,6 @@ describe('habit-rhythm.utils', () => {
 
   describe('weekday against weekend', () => {
     it('does NOT call a higher weekday total a weekday lean', () => {
-      // This is the headline case. January has 22 weekdays to 9 weekend days,
-      // so a flat spender racks up a far bigger weekday *total* while spending
-      // exactly the same per day. Comparing totals would tell essentially every
-      // user they spend more on weekdays.
       const result = computeHabitRhythms(everyDay(10), [], toBase, january);
 
       expect(result.weekdayWeekend.weekdayTotal).toBe(220);
@@ -91,7 +82,6 @@ describe('habit-rhythm.utils', () => {
     });
 
     it('detects a genuine weekend lean', () => {
-      // Same per-day spend on weekdays, triple on weekend days.
       const transactions = Array.from({ length: 31 }, (_, i) => {
         const day = i + 1;
         const dow = new Date(2026, 0, day).getDay();
@@ -114,7 +104,6 @@ describe('habit-rhythm.utils', () => {
     });
 
     it('stays even inside the lean threshold', () => {
-      // 11 vs 10 per day is a 10% difference, under the 20% threshold.
       const transactions = Array.from({ length: 31 }, (_, i) => {
         const day = i + 1;
         const dow = new Date(2026, 0, day).getDay();
@@ -127,15 +116,13 @@ describe('habit-rhythm.utils', () => {
     it('honours an overridden weekend definition', () => {
       const result = computeHabitRhythms(
         everyDay(10), [], toBase, january, { weekendDays: [1] });
-      expect(result.weekdayWeekend.weekendDays).toBe(4);   // four Mondays
+      expect(result.weekdayWeekend.weekendDays).toBe(4);
       expect(result.weekdayWeekend.weekdayDays).toBe(27);
     });
   });
 
   describe('month-end spike', () => {
     it('does NOT call a flat spender a month-end spike', () => {
-      // 5 tail days against 26 others: the tail total is far smaller while the
-      // per-day rate is identical.
       const result = computeHabitRhythms(everyDay(10), [], toBase, january);
       expect(result.monthEnd.tailTotal).toBeLessThan(result.monthEnd.restTotal);
       expect(result.monthEnd.tailDailyAverage).toBe(10);
@@ -145,8 +132,6 @@ describe('habit-rhythm.utils', () => {
     });
 
     it('detects a real spike across several months', () => {
-      // Jan-Mar, spending five times as much per day in each month's last five
-      // days. Fifteen tail days clears the six-sample floor.
       const quarter: DetectorWindow = {
         start: new Date(2026, 0, 1),
         end: new Date(2026, 2, 31, 23, 59, 59, 999),
@@ -165,18 +150,17 @@ describe('habit-rhythm.utils', () => {
     });
 
     it('will not claim a spike from a single month-end', () => {
-      // A month has only five tail days, so one month can never reach the
-      // six-sample floor — one month-end is an event, not a pattern.
       const transactions = Array.from({ length: 31 }, (_, i) =>
         expense(i + 1, i + 1 > 26 ? 50 : 10));
       const result = computeHabitRhythms(transactions, [], toBase, january);
       expect(result.monthEnd.tailCount).toBe(5);
       expect(result.monthEnd.ratio).toBe(5);
-      expect(result.monthEnd.isSpike).toBeFalse();
+      expect(result.monthEnd.isSpike)
+        .withContext('five tail rows sit under the six-sample floor: one month-end is an event, not a pattern')
+        .toBeFalse();
     });
 
     it('needs enough tail samples before claiming a spike', () => {
-      // Only two tail days have any activity, so one big weekend cannot pass.
       const transactions = [
         ...Array.from({ length: 26 }, (_, i) => expense(i + 1, 10)),
         expense(30, 500),
@@ -194,7 +178,6 @@ describe('habit-rhythm.utils', () => {
       };
       const transactions = Array.from({ length: 28 }, (_, i) => expense(i + 1, 10, 1));
       const result = computeHabitRhythms(transactions, [], toBase, february);
-      // 24th-28th is the tail of a 28-day month.
       expect(result.monthEnd.tailCount).toBe(5);
       expect(result.monthEnd.restCount).toBe(23);
     });
@@ -250,7 +233,6 @@ describe('habit-rhythm.utils', () => {
         income(10, 3000, { recurringId: 'salary' }),
         income(10, 3000, { recurringId: 'salary' }),
       ];
-      // Days 10-12 are the post-payday window.
       const transactions = Array.from({ length: 31 }, (_, i) => {
         const day = i + 1;
         return expense(day, day >= 10 && day <= 12 ? 100 : 10);
@@ -258,7 +240,7 @@ describe('habit-rhythm.utils', () => {
       const result = computeHabitRhythms(transactions, incomes, toBase, january);
       expect(result.payday.postPaydayCount).toBe(3);
       expect(result.payday.ratio).toBe(10);
-      expect(result.payday.isPresent).toBeFalse();  // only 3 samples, needs 5
+      expect(result.payday.isPresent).toBeFalse();
     });
 
     it('needs enough post-payday samples to claim the effect', () => {
@@ -286,7 +268,6 @@ describe('habit-rhythm.utils', () => {
     });
 
     it('does not key the payday on a salary category id', () => {
-      // Category ids are user-extensible, so the basis must come from the dates.
       const incomes = [
         income(25, 3000, { categoryId: 'freelance_invoices', recurringId: 'r' }),
         income(25, 3000, { categoryId: 'freelance_invoices', recurringId: 'r' }),

@@ -35,7 +35,6 @@ describe('csv.utils', () => {
     it('guards every character a spreadsheet would read as a formula', () => {
       for (const trigger of CSV_FORMULA_TRIGGERS) {
         const escaped = escapeCsvCell(`${trigger}SUM(A1)`);
-        // A leading tab or CR also forces quoting, so compare the unwrapped cell.
         const cell = escaped.startsWith('"') ? escaped.slice(1, -1) : escaped;
         expect(cell).toBe(`'${trigger}SUM(A1)`);
       }
@@ -166,9 +165,6 @@ describe('csv.utils', () => {
     });
 
     it('round-trips the JSON cell through the CSV escaper unchanged', () => {
-      // The JSON form carries both a comma and quotes, exactly the two
-      // characters escapeCsvCell quotes a cell for — proof the encoding
-      // needs no escaper change of its own.
       const cell = encodeTagsCell(['a; b', 'c']);
 
       const [[roundTripped]] = parseCsvRows(toCsvRow([cell]));
@@ -177,18 +173,12 @@ describe('csv.utils', () => {
     });
 
     it('writes the JSON form for a single tag that is itself a JSON string array', () => {
-      // The classic join of one tag is the tag itself, so it would come out
-      // as `["x","y"]` — indistinguishable from the JSON form of two tags.
       const tags = ['["x","y"]'];
 
       expect(decodeTagsCell(encodeTagsCell(tags))).toEqual(tags);
     });
 
     it('writes the JSON form for a join that merely starts with [ but is not valid JSON', () => {
-      // The classic join, `[draft]; x`, starts with `[` but does not parse as
-      // JSON, so today's reader would still split it correctly. The writer
-      // goes by the same `[` test as the reader rather than trying to predict
-      // what will parse, so it still moves to the JSON form here.
       const tags = ['[draft]', 'x'];
 
       expect(encodeTagsCell(tags)).toBe(JSON.stringify(tags));

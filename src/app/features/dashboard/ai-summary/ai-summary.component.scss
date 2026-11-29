@@ -1,5 +1,3 @@
-// Both stops mix into the card rather than into transparent, so the gradient
-// is opaque and every line on it is measured against declared colours.
 .ai-summary-card {
   background-image: linear-gradient(
     to bottom right,
@@ -23,7 +21,6 @@ mat-card-header {
   width: 100%;
 }
 
-// Refresh and the card's menu, together at the end of the title's row.
 .header-actions {
   display: flex;
   align-items: center;
@@ -44,11 +41,10 @@ mat-card-header {
 }
 
 .title {
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--color-primary-text);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  line-height: 1.5;
+  color: var(--text-primary);
 }
 
 .refresh-btn {
@@ -94,7 +90,6 @@ mat-card-content {
   padding: 16px;
 }
 
-// Error state
 .error-state {
   display: flex;
   align-items: center;
@@ -116,14 +111,10 @@ mat-card-content {
   }
 }
 
-// Insight sections
 .insight-section {
   margin-bottom: 16px;
 }
 
-// The summary is bound through [innerHTML], so its elements carry no
-// encapsulation attribute and only a ::ng-deep rule reaches them. :host keeps
-// these rules inside this card.
 :host ::ng-deep .structured-content {
   font-size: var(--text-base);
   line-height: 1.6;
@@ -131,14 +122,16 @@ mat-card-content {
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4,
+  h5,
+  h6 {
     color: var(--text-primary);
     font-weight: 600;
     line-height: 1.4;
     margin-block: 16px 8px;
   }
 
-  // The opening section sits flush under the card header.
   > :first-child {
     margin-block-start: 0;
   }
@@ -191,7 +184,6 @@ mat-card-content {
   }
 }
 
-// The header, its icon and the body all take the section's colour.
 .advice-section {
   padding: 12px;
   border-radius: var(--radius-md);

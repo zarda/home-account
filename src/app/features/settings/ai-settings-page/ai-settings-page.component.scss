@@ -4,7 +4,6 @@
   padding-bottom: 32px;
 }
 
-// Header
 .page-header {
   display: flex;
   align-items: flex-start;
@@ -37,12 +36,10 @@
   }
 }
 
-// Main Content
 .main-content {
   padding: 0 16px;
 }
 
-// Status Card
 .status-card {
   margin-bottom: 24px;
 
@@ -129,7 +126,6 @@
   }
 }
 
-// Settings Section
 .settings-section {
   margin-bottom: 24px;
 
@@ -166,7 +162,6 @@
   }
 }
 
-// Provider Cards
 .provider-cards {
   display: flex;
   flex-direction: column;
@@ -181,15 +176,6 @@
     box-shadow: 0 0 0 1px var(--mat-sys-primary);
   }
 
-  // The Recommended chip stands in the header's row, after the title: at the
-  // row's end where the two fit, on a line of its own where they do not. Laid
-  // over the row instead, it sat on "Google Gemini" at 320px. The row breaks
-  // before the chip, never before the title: the title block is capped at the
-  // room beside Material's 40px avatar, where its words wrap. Uncapped, a
-  // block wider than that room took a line of its own under the avatar,
-  // "OpenAI (ChatGPT)" and "Anthropic Claude" at 320px. The row keeps
-  // Material's own alignment, so each avatar stands at the top beside its
-  // title's first line; only the chip is centred in the row.
   mat-card-header {
     flex-wrap: wrap;
 
@@ -216,17 +202,14 @@
       z-index: 1;
     }
 
-    // Gemini - Blue/Green gradient
     &.gemini {
       background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
     }
 
-    // OpenAI - Green gradient
     &.openai {
       background: linear-gradient(135deg, #10a37f 0%, #1a7f64 100%);
     }
 
-    // Claude - Orange/Amber gradient
     &.claude {
       background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
     }
@@ -246,10 +229,6 @@
     }
   }
 
-  // The avatar's 16px bottom margin, matched, keeps the chip level with the
-  // avatar on a shared row; on its own row it ends the header the same way.
-  // Centred in its row: beside the title, its 16px bottom margin matches
-  // the avatar's, so it stands level with the avatar.
   .recommended-chip {
     align-self: center;
     margin-inline-start: auto;
@@ -273,13 +252,6 @@
   }
 }
 
-// A card's actions wrap rather than squeezing: Material's row does not wrap,
-// so at 320px Test Key and Sync Now shrank to share it and took two lines.
-// The buttons keep flex: 0 1 auto, so lines are collected at their content
-// widths and a button that fits the row gets a line of its own; the shrink is
-// kept for one label wider than the row on its own, which then wraps inside a
-// button that grows with it (styles.scss). The row gap keeps the 48px touch
-// targets of two stacked 40px buttons from overlapping. G1.
 .provider-card mat-card-actions,
 .queue-actions {
   flex-wrap: wrap;
@@ -289,7 +261,6 @@
 .api-key-field {
   width: 100%;
 
-  // Improve visibility in dark mode
   ::ng-deep {
     .mdc-text-field--outlined {
       background-color: var(--mat-sys-surface-container-high);
@@ -364,10 +335,6 @@
   }
 }
 
-// Card avatar tiles: the mat-icon itself is the mat-card-avatar, so the
-// decorated 40px box is larger than the glyph and must flex-center it —
-// border-box padding on the icon would shrink the glyph area below 1em
-// and clip the glyph.
 .preferences-icon,
 .insights-icon,
 .queue-icon,
@@ -382,20 +349,16 @@
   font-size: var(--text-2xl);
 }
 
-// Provider Preferences
 .preferences-icon {
   background-color: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
 
-// AI Insights
 .insights-icon {
   background-color: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
 
-// AI Insights card: stacked setting — name, muted description, the level
-// select sized so its full label fits, and the per-level hint tied to it.
 .rag-setting {
   display: flex;
   flex-direction: column;
@@ -446,7 +409,6 @@
   color: var(--mat-sys-primary);
 }
 
-// Info Cards Grid
 .info-cards-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -524,7 +486,6 @@
   }
 }
 
-// Dark mode specific adjustments using Angular Material's theme
 :host-context(.dark-theme) {
   // colors:allow-start(brand) the providers' colours, a step lighter for the dark card
   .provider-avatar {
@@ -547,7 +508,6 @@
   }
 }
 
-// Model Selection
 .model-selection {
   display: flex;
   flex-direction: column;
@@ -557,11 +517,6 @@
 .model-field {
   width: 100%;
 
-  // Material's own trigger CSS, not a rule this file wrote: nowrap plus an
-  // ellipsis, on both the value box and its text span. truncation:check scans
-  // for text-overflow declarations in this codebase's own stylesheets, so a
-  // vendor rule reachable only through ::ng-deep is invisible to it — a long
-  // model name still ends in "…" unless it is overridden here.
   ::ng-deep .mat-mdc-select-value,
   ::ng-deep .mat-mdc-select-value-text {
     white-space: normal;

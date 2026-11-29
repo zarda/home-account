@@ -56,14 +56,10 @@ describe('HouseholdLedgerService', () => {
   };
   const sam: HouseholdMemberIdentity = { uid: SAM, displayName: 'Sam' };
 
-  // Microseconds in it, as the server stamps a generation: an equality on a
-  // copy of it rounded to milliseconds would match nothing.
   const GEN = new Timestamp(1_767_605_400, 123_456_000);
   const HOME: LedgerHousehold = { id: 'h1', ownerId: ME, createdAt: GEN };
   const LEDGER = `households/${HOME.id}/ledger`;
 
-  // Closes mid-morning on its last day: the listener must still ask through
-  // the last millisecond of that day, in the runtime's own zone.
   const AUGUST: DateWindow = { start: new Date(2026, 7, 1), end: new Date(2026, 7, 31, 9, 30) };
   const SEPTEMBER: DateWindow = monthWindow({ year: 2026, month: 8 });
 
@@ -159,8 +155,6 @@ describe('HouseholdLedgerService', () => {
   const LEDGER_PREFIX = '[HouseholdLedger]';
 
   beforeEach(async () => {
-    // A rates cache leaked from another spec file would outrank the table
-    // pinned below, and a live fetch could replace it mid-case.
     localStorage.removeItem('home-account.exchangeRates');
     spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
 
@@ -182,10 +176,6 @@ describe('HouseholdLedgerService', () => {
     });
     firestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
 
-    // The real conversion, settled first so the fallback ladder cannot land
-    // on top of the table a microtask later, then pinned to rates unlike the
-    // compiled-in ones (EUR 0.92, TWD 31.5, JPY 149.5): a figure that skipped
-    // conversion, or converted at a constant, shows.
     currency = TestBed.inject(CurrencyService);
     await currency.ensureRatesLoaded();
     currency.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.8], ['TWD', 32], ['JPY', 150]]));
@@ -200,13 +190,9 @@ describe('HouseholdLedgerService', () => {
     consoleWarn = quietConsole('warn', [LEDGER_PREFIX]);
     consoleError = spyOn(console, 'error').and.callThrough();
 
-    // Provided below the root, as the household page provides it, so its
-    // DestroyRef is one a case can end.
     injector = createEnvironmentInjector([HouseholdLedgerService], TestBed.inject(EnvironmentInjector));
     destroyed = false;
     ledger = injector.get(HouseholdLedgerService);
-    // Straight to the fake: the case that needs the dynamic import itself
-    // lets it through.
     loader = spyOn(ledger as unknown as SharingLoader, 'ledgerShare')
       .and.callFake(async () => sharing as unknown as LedgerShareService);
   });
@@ -231,10 +217,7 @@ describe('HouseholdLedgerService', () => {
         orderBy: [{ field: 'date', direction: 'desc' }],
         limit: LEDGER_VIEW_CAP + 1
       });
-      // The composite that serves it: the equality on its first field, the
-      // range and the order on its second.
       expect(LEDGER_QUERY_SHAPES.ledgerByDate.fields).toEqual([['gen', 'ASCENDING'], ['date', 'DESCENDING']]);
-      // Nothing under any member's own records, their categories included.
       expect(firestore.subscribeToCollection).not.toHaveBeenCalled();
 
       const upper = (latest().options!.where![2].value as Timestamp).toDate();
@@ -295,7 +278,6 @@ describe('HouseholdLedgerService', () => {
         { field: 'date', op: '>=', value: Timestamp.fromDate(SEPTEMBER.start) },
         { field: 'date', op: '<=', value: Timestamp.fromDate(endOfDay(SEPTEMBER.end)) }
       ]);
-      // August's rows are not shown under September while it loads.
       expect(ledger.rows()).toEqual([]);
       expect(ledger.loading()).toBeTrue();
 
@@ -340,8 +322,6 @@ describe('HouseholdLedgerService', () => {
       ]);
       expect(rows[0]).toEqual(jasmine.objectContaining({ amount: 12, currency: 'EUR', type: 'expense' }));
       expect(rows[3]).toEqual(jasmine.objectContaining({ amount: 40, currency: 'USD', type: 'income' }));
-      // The snapshot as its author's app wrote it: a built-in's key, or the
-      // author's own text. The page renders it through the translation.
       expect(rows[1].categoryId).toBe('kai-gym');
       expect(rows[1].category).toEqual(custom);
       expect(rows[2].category).toEqual({ name: 'categoryNames.groceries', icon: 'local_grocery_store', color: '#4CAF50' });
@@ -373,13 +353,10 @@ describe('HouseholdLedgerService', () => {
       expect(ledger.combined().expense).toBe(2);
       expect(ledger.combined().count).toBe(2);
 
-      // A member joining the list shows what they had shared.
       ledger.setMembers([me, kai, { uid: GONE, displayName: 'Back' }]);
       expect(ledger.rows().length).toBe(3);
       expect(ledger.combined().expense).toBe(502);
 
-      // The owner's server-read answer started a purge of the stranger's
-      // copies; it runs out here, while the case's fakes and injector stand.
       await settle();
       expect(sharing.purgeMember.calls.allArgs()).toEqual([[HOME.id, GONE]]);
       expect(consoleLines(consoleWarn, LEDGER_PREFIX)).toEqual([]);
@@ -409,7 +386,6 @@ describe('HouseholdLedgerService', () => {
 
       const [mine, kais, sams] = ledger.totalsByMember();
       expect(mine.totals).toEqual({ income: 100, expense: 50.25, balance: 49.75, count: 2, atTodaysRate: false });
-      // 10 / 0.8. The compiled-in 0.92 would give 10.87.
       expect(kais.totals).toEqual({ income: 4, expense: 12.5, balance: -8.5, count: 2, atTodaysRate: true });
       expect(sams.totals).toEqual({ income: 0, expense: 0, balance: 0, count: 0, atTodaysRate: false });
       expect(ledger.combined()).toEqual({ income: 104, expense: 62.75, balance: 41.25, count: 4, atTodaysRate: true });
@@ -442,9 +418,7 @@ describe('HouseholdLedgerService', () => {
 
       expect(ledger.totalsByMember().map(line => [line.member.uid, line.totals.expense, line.totals.atTodaysRate]))
         .toEqual([
-          // 50 × 32
           [ME, 1600, true],
-          // 10 × 32 / 0.8, and 3200 as it is
           [KAI, 3600, true]
         ]);
       const dinner = ledger.rows().find(row => row.sourceId === 'dinner')!;
@@ -452,14 +426,11 @@ describe('HouseholdLedgerService', () => {
 
       currency.exchangeRates.set(new Map([['USD', 1], ['EUR', 0.5], ['TWD', 30], ['JPY', 150]]));
 
-      // 50 × 30; 10 × 30 / 0.5 + 3200
       expect(ledger.totalsByMember().map(line => line.totals.expense)).toEqual([1500, 3800]);
       expect(ledger.combined().expense).toBe(5300);
     });
 
     describe("before today's rates have loaded", () => {
-      // Until the rate table settles on a source it is a placeholder, and
-      // any conversion through it reads 1:1.
       beforeEach(() => {
         currency.rateSource.set(null);
         user.set(viewer('EUR'));
@@ -501,7 +472,6 @@ describe('HouseholdLedgerService', () => {
           const [rent, ramen] = ledger.rows();
           expect([rent.sourceId, rent.inBase, rent.atTodaysRate]).toEqual(['rent', 50, false]);
           expect([ramen.sourceId, ramen.atTodaysRate]).toEqual(['ramen', true]);
-          // 15000 × 0.8 / 150, where the placeholder's 1:1 would give 15000.
           expect(ramen.inBase).toBeCloseTo(80, 9);
           expect(ledger.combined().expense).toBeCloseTo(130, 9);
           expect(ledger.combined()).toEqual(jasmine.objectContaining({ count: 2, atTodaysRate: true }));
@@ -513,8 +483,6 @@ describe('HouseholdLedgerService', () => {
   describe('its cap', () => {
     it('keeps the newest copies up to the cap and says there were more', () => {
       follow([me, kai]);
-      // Newest first, as the query delivers them: the one past the cap is
-      // the oldest.
       const many = Array.from({ length: LEDGER_VIEW_CAP + 1 }, (_, i) =>
         copy(i % 2 ? ME : KAI, `row-${String(i).padStart(5, '0')}`, {
           date: Timestamp.fromMillis(at(31).toMillis() - i * 1000)
@@ -545,8 +513,6 @@ describe('HouseholdLedgerService', () => {
   });
 
   describe("the household's plans' window", () => {
-    // September's budgets, as planWindow hands them over: through the last
-    // millisecond of the month. August, the period, is a month already over.
     const SEPTEMBER_BUDGETS: DateWindow = { start: new Date(2026, 8, 1), end: new Date(2026, 8, 30, 23, 59, 59, 999) };
     const JULY: DateWindow = monthWindow({ year: 2026, month: 6 });
     const open = () => opened.filter(listener => listener.subject.observed);
@@ -574,10 +540,8 @@ describe('HouseholdLedgerService', () => {
         orderBy: [{ field: 'date', direction: 'desc' }],
         limit: LEDGER_VIEW_CAP + 1
       });
-      // No query spans the weeks between the two.
       expect(opened.map(boundsOf)).toEqual([reading(AUGUST), reading(SEPTEMBER_BUDGETS)]);
 
-      // September holds more copies than the cap; August far fewer.
       const september = newestFirst(LEDGER_VIEW_CAP + 1, new Date(2026, 8, 29), 'sep');
       answerTo(plans, september);
       answerTo(period, [
@@ -589,7 +553,6 @@ describe('HouseholdLedgerService', () => {
       expect(ledger.rows().map(row => row.sourceId)).toEqual(['aug-last', 'aug', 'aug-first']);
       expect(ledger.combined()).toEqual({ income: 0, expense: 7, balance: -7, count: 3, atTodaysRate: false });
       expect(ledger.truncated()).toBeFalse();
-      // The plans read their own listener's copies, and where it was cut.
       expect(ledger.windowCopies().length).toBe(LEDGER_VIEW_CAP);
       expect(ledger.windowCopies().every(held => held.sourceId.startsWith('sep'))).toBeTrue();
       expect(ledger.windowKeptFrom()).toBe(september[LEDGER_VIEW_CAP - 1].date.toMillis());
@@ -606,7 +569,6 @@ describe('HouseholdLedgerService', () => {
       expect(open().length).toBe(2);
       const plans = latest();
       expect(boundsOf(plans)).toEqual(reading(YEAR));
-      // The year's copies from December back, none of them January's, past the cap.
       answerTo(plans, newestFirst(LEDGER_VIEW_CAP + 1, new Date(2026, 11, 30), 'dec'));
       answerTo(period, [
         copy(KAI, 'jan-late', { date: Timestamp.fromDate(new Date(2026, 0, 30)) }),
@@ -615,7 +577,6 @@ describe('HouseholdLedgerService', () => {
 
       expect(ledger.rows().map(row => row.sourceId)).toEqual(['jan-late', 'jan-early']);
       expect(ledger.truncated()).toBeFalse();
-      // A budget over the year may be missing copies: those kept stop short of its start.
       expect(ledger.windowKeptFrom()!).toBeGreaterThanOrEqual(YEAR.start.getTime());
     });
 
@@ -649,13 +610,11 @@ describe('HouseholdLedgerService', () => {
       ledger.setPlanWindow({ start: new Date(SEPTEMBER_BUDGETS.start), end: new Date(SEPTEMBER_BUDGETS.end) });
       expect(opened.length).withContext('the same plan window again').toBe(2);
 
-      // Another period that does not hold it either: only the period is read afresh.
       ledger.setPeriod(JULY);
       expect(opened.length).toBe(3);
       expect(boundsOf(latest())).toEqual(reading(JULY));
       expect(plans.subject.observed).withContext("the plans' listener is kept").toBeTrue();
 
-      // A period that holds it: the period's listener serves the plans too.
       ledger.setPeriod(SEPTEMBER);
       expect(plans.subject.observed).toBeFalse();
       expect(open().map(boundsOf)).toEqual([reading(SEPTEMBER)]);
@@ -663,7 +622,6 @@ describe('HouseholdLedgerService', () => {
       answer([copy(KAI, 'sep', { date: Timestamp.fromDate(new Date(2026, 8, 2)) })]);
       expect(ledger.windowCopies().map(held => held.sourceId)).toEqual(['sep']);
 
-      // No budget window left: the plans read nothing, and the period is read as it was.
       ledger.setPlanWindow(null);
       expect(opened.length).toBe(4);
       expect(ledger.windowCopies()).toEqual([]);
@@ -762,7 +720,6 @@ describe('HouseholdLedgerService', () => {
       expect(ledger.loading()).withContext('the cache is an answer').toBeFalse();
       expect(ledger.rows().length).toBe(1);
 
-      // Only the metadata moves: the same copies, now confirmed.
       answer([copy(KAI, 'cached')]);
       expect(ledger.fromCache()).toBeFalse();
 
@@ -829,7 +786,6 @@ describe('HouseholdLedgerService', () => {
       expect(ledger.fromCache()).withContext('still only what this device held').toBeTrue();
       expect(ledger.rows().map(row => row.sourceId)).toEqual(['cached']);
       expect(consoleLines(consoleWarn, LEDGER_PREFIX)).toEqual([['[HouseholdLedger] The ledger listener stopped:', failure]]);
-      // A failure is no server answer: nobody is judged from the cache.
       expect(memberReads()).toEqual([]);
       expect(sharing.purgeMember).not.toHaveBeenCalled();
     });

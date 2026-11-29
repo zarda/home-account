@@ -32,7 +32,6 @@ describe('category-trend.utils', () => {
     });
 
     it('drops a category below the window-share floor', () => {
-      // food is 99% of the window; noise is under 2% and must not surface.
       const series = seriesOf([
         { categoryId: 'food', values: [1000, 1100, 1200, 1300, 1400, 1500] },
         { categoryId: 'noise', values: [1, 2, 3, 4, 5, 6] },
@@ -76,9 +75,6 @@ describe('category-trend.utils', () => {
     });
 
     it('treats zero-filled gap months as part of the trend, not as missing points', () => {
-      // Active in months 1, 3 and 5 with the gaps zero-filled. Dropping the
-      // empty months would leave three descending points of equal weight; the
-      // zeros are what make the decline as steep as it really is.
       const series = seriesOf([
         { categoryId: 'food', values: [600, 0, 300, 0, 100, 0] },
       ]);
@@ -96,7 +92,6 @@ describe('category-trend.utils', () => {
     });
 
     it('resolves the direction threshold at the boundary', () => {
-      // mean 100, slope must reach 8 for relativeSlope 0.08.
       const rising = seriesOf([
         { categoryId: 'food', values: [80, 88, 96, 104, 112, 120] },
       ]);
@@ -113,9 +108,6 @@ describe('category-trend.utils', () => {
 
   describe('reported numbers', () => {
     it('computes the half-mean change ratio used for the sentence', () => {
-      // First half mean 100, second half 140 -> +40%. A step this size is
-      // needed to clear the 0.08 relative-slope gate; a +18% step over six
-      // months reads as steady, which is the gate doing its job.
       const series = seriesOf([
         { categoryId: 'food', values: [100, 100, 100, 140, 140, 140] },
       ]);
@@ -151,7 +143,6 @@ describe('category-trend.utils', () => {
       ]);
       const food = computeCategoryTrends(series).find(t => t.categoryId === 'food')!;
       expect(food.transactionCount).toBe(12);
-      // food totals 900 of a 1500 window.
       expect(food.windowShare).toBe(0.6);
     });
 

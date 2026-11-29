@@ -1,0 +1,146 @@
+/**
+ * What forced colours keep of a focused Material button, read in a browser
+ * that renders them: `npm run test:forced-colors` starts ChromeHeadless with
+ * `--force-high-contrast` (karma.forced-colors.conf.cjs), and `test:ci` leaves
+ * this file out, so it runs locally, like `test:ios`.
+ *
+ * In forced colours Material outlines every kind of button the app holds in a
+ * solid line, and the app's clear of a focused button's outline stands under
+ * `(forced-colors: none)` alone (styles.scss), so that line stays. Karma lays
+ * the app's sheet after Material's, so a clear outside that query would win
+ * their tie here, and the outline would read none.
+ *
+ * The sidebar marks the page's own link with a 2px outline of its own in
+ * forced colours, at the link's edge. A focused link draws its indicator
+ * 4px inside the link there (styles.scss), so on the page's own link the two
+ * lines stand apart, and a focused link elsewhere never looks like the mark.
+ */
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslationService } from './core/services/translation.service';
+import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
+import { createTranslationStub, provideNoMotion } from './core/services/testing';
+
+/** A Material button of each kind the app holds, by its `data-case`. */
+@Component({
+  selector: 'app-forced-colours-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule],
+  template: `
+    <button mat-button type="button" data-case="text">Cancel</button>
+    <button mat-flat-button type="button" data-case="flat">Save</button>
+    <button mat-stroked-button type="button" data-case="stroked">Browse</button>
+    <button mat-raised-button type="button" data-case="raised">Donate</button>
+    <button mat-icon-button type="button" data-case="icon" aria-label="Edit">
+      <mat-icon>edit</mat-icon>
+    </button>
+  `,
+})
+class ForcedColoursHostComponent {}
+
+describe('the focus look in forced colours', () => {
+  let fixture: ComponentFixture<ForcedColoursHostComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursHostComponent], providers: [provideNoMotion()] });
+    fixture = TestBed.createComponent(ForcedColoursHostComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    fixture.destroy();
+  });
+
+  it('runs in forced colours', () => {
+    expect(matchMedia('(forced-colors: active)').matches)
+      .withContext('started by npm run test:forced-colors, whose launcher passes --force-high-contrast')
+      .toBeTrue();
+  });
+
+  it('a focused Material button keeps an outline', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    for (const kind of ['text', 'flat', 'stroked', 'raised', 'icon']) {
+      const button = host.querySelector<HTMLElement>(`[data-case="${kind}"]`);
+      expect(button).withContext(`the ${kind} button`).not.toBeNull();
+      if (!button) continue;
+      TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+      fixture.detectChanges();
+      expect(button.matches(':focus-visible')).withContext(`the ${kind} button, focused as a key press does`).toBeTrue();
+      const style = getComputedStyle(button);
+      expect(style.outlineStyle).withContext(`the ${kind} button's outline`).toBe('solid');
+      expect(parseFloat(style.outlineWidth)).withContext(`the ${kind} button's outline width`).toBeGreaterThanOrEqual(1);
+      button.blur();
+    }
+  });
+});
+
+/** Somewhere for the sidebar's Dashboard link to land, so it reads as the page's own. */
+@Component({ selector: 'app-forced-colours-stub-page', changeDetection: ChangeDetectionStrategy.OnPush, template: '' })
+class ForcedColoursStubPageComponent {}
+
+describe("the sidebar's links in forced colours", () => {
+  let fixture: ComponentFixture<SidebarComponent>;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [SidebarComponent],
+      providers: [
+        provideNoMotion(),
+        provideRouter([{ path: 'dashboard', component: ForcedColoursStubPageComponent }]),
+        { provide: TranslationService, useValue: createTranslationStub() },
+      ],
+    });
+    fixture = TestBed.createComponent(SidebarComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/dashboard');
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    fixture.destroy();
+  });
+
+  it("a focused link draws its indicator 2px or more inside the outline that marks the page's own link", () => {
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('a.nav-item')];
+    const active = links.find(link => link.classList.contains('active')) ?? null;
+    const other = links.find(link => !link.classList.contains('active')) ?? null;
+    expect(active).withContext("the page's own link, Dashboard").not.toBeNull();
+    expect(other).withContext('another link').not.toBeNull();
+    if (!active || !other) return;
+    const mark = getComputedStyle(active);
+    expect(mark.outlineStyle).withContext("the page's own link, marked by its outline").toBe('solid');
+    const markInner = -parseFloat(mark.outlineOffset);
+    for (const [link, state] of [[active, "the page's own link"], [other, 'another link']] as const) {
+      TestBed.inject(FocusMonitor).focusVia(link, 'keyboard');
+      fixture.detectChanges();
+      expect(link.matches(':focus-visible')).withContext(`${state}, focused as a key press does`).toBeTrue();
+      if (link === active) {
+        expect(getComputedStyle(link).outlineStyle).withContext(`${state}: its mark, kept while focused`).toBe('solid');
+      }
+      const indicator = link.querySelector<HTMLElement>(':scope > .mat-focus-indicator');
+      expect(indicator).withContext(`${state}: its focus indicator`).not.toBeNull();
+      if (!indicator) continue;
+      const line = getComputedStyle(indicator, '::before');
+      expect(line.content).withContext(`${state}: the indicator's show rule holds`).toBe('""');
+      expect(line.display).withContext(`${state}: shown`).toBe('block');
+      const box = indicator.getBoundingClientRect();
+      const edge = link.getBoundingClientRect();
+      const outer = Math.min(
+        box.top - edge.top + parseFloat(line.marginTop),
+        edge.right - box.right + parseFloat(line.marginRight),
+        edge.bottom - box.bottom + parseFloat(line.marginBottom),
+        box.left - edge.left + parseFloat(line.marginLeft)
+      );
+      expect(outer)
+        .withContext(`${state}: the indicator's outer edge, px inside the link, against the mark's inner edge ${markInner}px in`)
+        .toBeGreaterThanOrEqual(markInner + 2);
+      link.blur();
+    }
+  });
+});

@@ -9,8 +9,6 @@ import {
   createHouseholdInviteCallable,
   householdInviteCallableFactory
 } from './household-invite-callable';
-// The hosts the `emulators` build configuration swaps in; imported directly
-// because the unit build compiles the committed, null EMULATOR_HOSTS.
 import { EMULATOR_HOSTS as EMULATOR_BUILD_HOSTS } from '../../../environments/emulators.on';
 
 describe('household invite callable seam', () => {
@@ -38,8 +36,6 @@ describe('household invite callable seam', () => {
       'httpsCallable',
       'connectFunctionsEmulator'
     ]);
-    // The @angular/fire wrappers warn when called outside an injection
-    // context; the fake proves it is inside one by injecting.
     sdk.getFunctions.and.callFake((() => {
       resolvedInContext.push(inject(FirebaseApp) === fakeApp);
       return fakeFunctions;
@@ -124,8 +120,6 @@ describe('household invite callable seam', () => {
     await expectAsync(invite(request)).toBeRejectedWith(refusal);
   });
 
-  // The token's own factory: what HouseholdService gets unless a spec or a
-  // smoke suite provides the token itself.
   describe('the default factory', () => {
     const build = (hosts?: typeof EMULATOR_BUILD_HOSTS) =>
       TestBed.runInInjectionContext(() => householdInviteCallableFactory(hosts, loadSdk));
@@ -133,8 +127,6 @@ describe('household invite callable seam', () => {
     it('connects the Functions emulator on 127.0.0.1:5001 and keeps asia-east1 when the build names hosts', async () => {
       await build(EMULATOR_BUILD_HOSTS)(request);
 
-      // The emulator routes by region as well, so the pin still decides the
-      // URL: /<project>/asia-east1/inviteToHousehold.
       expect(sdk.getFunctions).toHaveBeenCalledOnceWith(fakeApp, 'asia-east1');
       expect(sdk.connectFunctionsEmulator).toHaveBeenCalledOnceWith(fakeFunctions as never, '127.0.0.1', 5001);
       expect(callableFn).toHaveBeenCalledOnceWith(request);

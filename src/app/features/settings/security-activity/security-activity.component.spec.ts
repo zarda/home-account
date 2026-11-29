@@ -10,7 +10,14 @@ import { DateFormatService } from '../../../core/services/date-format.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { SecurityEvent } from '../../../models';
-import { headingOutline } from '../../../core/services/testing';
+import { accessibleName, headingOutline, tokenValue } from '../../../core/services/testing';
+
+/** The clock the cases read: the day after the fixture's sign-in, so that sign-in is the Yesterday the date service is stubbed to say. */
+const NOW = new Date('2026-07-21T12:00:00Z');
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const WEEK = 7 * DAY;
 
 describe('SecurityActivityComponent', () => {
   let component: SecurityActivityComponent;
@@ -47,7 +54,12 @@ describe('SecurityActivityComponent', () => {
     component = fixture.componentInstance;
   }
 
+  const back = (ms: number): SecurityEvent => event({ occurredAt: Timestamp.fromDate(new Date(NOW.getTime() - ms)) });
+
   beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(NOW);
+
     mockSecurityLog = jasmine.createSpyObj('SecurityLogService', ['watchRecent']);
     mockSecurityLog.watchRecent.and.returnValue(of([]));
 
@@ -57,8 +69,6 @@ describe('SecurityActivityComponent', () => {
     mockDateFormat.formatRelativeDate.and.returnValue('Yesterday');
     mockDateFormat.formatDate.and.returnValue('07/20/2026');
 
-    // A marker no Intl formatter would produce, so a row can only show it by
-    // having asked the service.
     mockLocaleFormat = jasmine.createSpyObj('LocaleFormatService', ['formatTime']);
     mockLocaleFormat.formatTime.and.returnValue('TIME-FROM-FORMATTER');
 
@@ -68,6 +78,8 @@ describe('SecurityActivityComponent', () => {
         params ? `${key}:${params['date']}:${params['time']}` : key
     );
   });
+
+  afterEach(() => jasmine.clock().uninstall());
 
   it('creates', async () => {
     await setup();
@@ -133,8 +145,17 @@ describe('SecurityActivityComponent', () => {
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(occurred.occurredAt);
     });
 
-    it('exposes the absolute date for the tooltip', () => {
+    it('gives the absolute date the row shows', () => {
       expect(component.absoluteWhen(event())).toBe('07/20/2026');
+    });
+
+    it('gives the date only where formatRelativeDate names a day, today or less than a week back, and none where its day is a date', () => {
+      expect(component.absoluteWhen(back(-MINUTE))).withContext('a minute ahead, today still').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(MINUTE))).withContext('a minute back').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(WEEK - MINUTE))).withContext('a minute short of a week back').toBe('07/20/2026');
+      expect(component.absoluteWhen(back(WEEK))).withContext('a week back').toBeNull();
+      expect(component.absoluteWhen(back(10 * DAY))).withContext('ten days back').toBeNull();
+      expect(component.absoluteWhen(back(-2 * DAY))).withContext('two days ahead').toBeNull();
     });
 
     it('maps known platforms to their labels', () => {
@@ -158,14 +179,57 @@ describe('SecurityActivityComponent', () => {
       expect(meta?.textContent).toContain('settings.activityAt:Yesterday:TIME-FROM-FORMATTER');
     });
 
-    // Settings' panels are titled by no heading, and the section's own label
-    // is a line of text, so the empty state sits directly under the page's h1.
-    it("heads the empty state one level under the page's own heading", async () => {
+    it("shows each sign-in's date in its words, which a title on a span kept from touch and keys", async () => {
+      mockSecurityLog.watchRecent.and.returnValue(of([event()]));
+      await setup();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.activity-meta')?.textContent).toContain('07/20/2026');
+      expect(root.querySelector('.activity-item [title]')).withContext('a date held in a title').toBeNull();
+    });
+
+    it('shows a sign-in ten days back by its date once, the day it names being that date', async () => {
+      mockDateFormat.formatRelativeDate.and.returnValue('Jul 11');
+      mockDateFormat.formatDate.and.returnValue('07/11/2026');
+      mockSecurityLog.watchRecent.and.returnValue(of([back(10 * DAY)]));
+      await setup();
+      fixture.detectChanges();
+      const meta = (fixture.nativeElement as HTMLElement).querySelector('.activity-meta')?.textContent ?? '';
+
+      expect(meta).withContext('the day, a date').toContain('settings.activityAt:Jul 11:TIME-FROM-FORMATTER');
+      expect(meta).withContext('the same date again, in figures').not.toContain('07/11/2026');
+      expect(meta.match(/·/g)?.length).withContext('the separators: the day, then the platform').toBe(1);
+    });
+
+    it('heads its section as an h2', async () => {
+      mockSecurityLog.watchRecent.and.returnValue(of([event()]));
+      await setup();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const label = root.querySelector('#security-activity-label') as HTMLElement;
+
+      expect(headingOutline(root)).toEqual(['h2 settings.securityActivity']);
+      expect(label.tagName).withContext('the label the list names itself by').toBe('H2');
+      expect(accessibleName(root.querySelector('.activity-list')!)).withContext("the list's name").toBe('settings.securityActivity');
+
+      const style = getComputedStyle(label);
+      const size = tokenValue('--text-sm', 'font-size');
+      expect(style.fontSize).withContext('size').toBe(size);
+      expect(style.fontWeight).withContext('weight').toBe('500');
+      expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+      expect(style.margin).withContext('margin').toBe('0px');
+      expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
+    });
+
+    it("heads the empty state under the section's own h2", async () => {
       await setup();
       fixture.detectChanges();
 
-      const outline = headingOutline(fixture.nativeElement);
-      expect(outline).toEqual(['h2 settings.securityActivityEmpty']);
+      expect(headingOutline(fixture.nativeElement)).toEqual([
+        'h2 settings.securityActivity',
+        'h3 settings.securityActivityEmpty',
+      ]);
     });
   });
 });

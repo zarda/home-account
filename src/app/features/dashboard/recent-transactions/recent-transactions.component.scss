@@ -1,16 +1,13 @@
+@use 'card-link';
+
 .card {
   border-radius: var(--radius-lg);
   height: 100%;
   overflow: hidden;
-  min-width: 0; // Allow card to shrink in grid
-  width: 100%; // Ensure it respects grid constraints
+  min-width: 0;
+  width: 100%;
 }
 
-// View all and the card's menu stay one line together, beside the title
-// while the whole title fits next to them and on the row below once it does
-// not, as Budget Progress's do: the title's base width is all of it, so it
-// never breaks to keep them beside it. It wraps only when it alone is wider
-// than the card. At 1024 px the rail is about 229 px wide, and they drop.
 .card-header {
   display: flex;
   flex-wrap: wrap;
@@ -36,32 +33,7 @@
   white-space: nowrap;
 }
 
-// A 40px target, the floor every target in the app keeps: its words are a
-// 21px line, and the link was no taller.
-.view-all-link {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 40px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-accent);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-// Toward the text colour, so the hover reads stronger in either theme:
-// darker in light, lighter in dark. --color-accent-light, the lighter step,
-// is under 3:1 on the light card.
-.view-all-link:hover {
-  color: color-mix(in srgb, var(--color-accent) 75%, var(--text-primary));
-}
-
-.view-all-icon {
-  font-size: var(--text-lg);
-  width: 1em;
-  height: 1em;
-}
+@include card-link.view-all-link;
 
 .card-content {
   padding: 0;

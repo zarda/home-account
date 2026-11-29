@@ -16,10 +16,8 @@ import {
   createTransaction,
   createTranslationStub,
   createUser,
+  expectPainted,
   hoverValue,
-  paintedBackground,
-  paintedColor,
-  ratio,
   settleAnimations,
   tokenValue,
   withTheme,
@@ -139,13 +137,8 @@ describe('InsightChipsComponent', () => {
 
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          // The chip carries `transition: all`, which would hold the other
-          // theme's colours for as long as the spec runs.
           settleAnimations(document);
-          expect(getComputedStyle(label).color).withContext(`${theme} label`).toBe(tokenValue('--text-muted'));
-          expect(ratio(paintedColor(label), paintedBackground(label)))
-            .withContext(`${theme} label on the chip`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(label, '--text-muted', `${theme} label`);
           expect(getComputedStyle(button).borderBlockStartColor)
             .withContext(`${theme} border`)
             .toBe(tokenValue('--border-primary'));
@@ -173,15 +166,10 @@ describe('InsightChipsComponent', () => {
   });
 });
 
-/**
- * The chips through the page-provided service the component really reads, so
- * a language switched while the page is open reaches the rendered chip.
- */
 describe('InsightChipsComponent, through its own chips service', () => {
   let fixture: ComponentFixture<InsightChipsComponent>;
   let translation: TranslationStub;
-  // What every key reads through; `switchCatalog` moves to another one the
-  // way a language change does.
+  let pets: Transaction;
   let catalog: string;
 
   function switchCatalog(prefix: string): void {
@@ -191,6 +179,7 @@ describe('InsightChipsComponent, through its own chips service', () => {
 
   const now = new Date();
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 15);
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
 
   beforeEach(async () => {
     catalog = '';
@@ -198,17 +187,22 @@ describe('InsightChipsComponent, through its own chips service', () => {
       t: (key: string, params?: Record<string, string | number>) =>
         `${catalog}${key}${params ? `:${Object.values(params).join(',')}` : ''}`,
     });
-    const pets: Transaction = createTransaction({
+    pets = createTransaction({
       type: 'expense',
       amount: 30,
       amountInBaseCurrency: 30,
       categoryId: 'pets',
       date: createTimestamp(thisMonth),
     });
+    const food: Transaction = createTransaction({
+      type: 'expense',
+      amount: 40,
+      amountInBaseCurrency: 40,
+      categoryId: 'food',
+      date: createTimestamp(lastMonth),
+    });
     const transactionService = {
-      getExpensesInRange: jasmine.createSpy('getExpensesInRange').and.returnValue(of([pets])),
-      getPeriodCategoryTotals: jasmine.createSpy('getPeriodCategoryTotals').and.returnValue(
-        of({ income: 0, expense: 40, byCategory: [{ categoryId: 'food', total: 40 }] })),
+      getExpensesInRange: jasmine.createSpy('getExpensesInRange').and.returnValue(of([pets, food])),
     };
 
     await TestBed.configureTestingModule({
@@ -237,7 +231,6 @@ describe('InsightChipsComponent, through its own chips service', () => {
     fixture.detectChanges();
   });
 
-  // ADR 0182: the sentence followed a switch and the category inside it did not.
   it('renames the category inside a rendered chip when the catalog switches', () => {
     const label = () =>
       (fixture.nativeElement as HTMLElement).querySelector('.insight-chip span')?.textContent?.trim();
@@ -247,5 +240,19 @@ describe('InsightChipsComponent, through its own chips service', () => {
     fixture.detectChanges();
 
     expect(label()).toBe('ja:transactions.chipNewCategory:ja:Pets');
+  });
+
+  it('leaves out the rows it is handed, and shows them again when they are handed back', () => {
+    const label = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.insight-chip span')?.textContent?.trim();
+    expect(label()).toBe('transactions.chipNewCategory:Pets');
+
+    fixture.componentRef.setInput('exclude', new Set([pets.id]));
+    fixture.detectChanges();
+    expect(label()).withContext("this month's one row waiting for its delete").toBeUndefined();
+
+    fixture.componentRef.setInput('exclude', new Set());
+    fixture.detectChanges();
+    expect(label()).withContext('back on Undo').toBe('transactions.chipNewCategory:Pets');
   });
 });

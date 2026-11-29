@@ -9,8 +9,10 @@ import VisionOCR, { VisionOCRAvailability, VisionOCRResult } from '../plugins/vi
  */
 @Injectable({ providedIn: 'root' })
 export class VisionOcrService {
-  // Seeded from a user-agent heuristic, refined by the native plugin
-  // once detectEnvironment() has run.
+  /**
+   * Seeded from a user-agent heuristic, refined by the native plugin
+   * once detectEnvironment() has run.
+   */
   private _isMacEnvironment = signal<boolean>(this.detectMacEnvironmentFromUserAgent());
   isMacEnvironment = computed(() => this._isMacEnvironment());
 

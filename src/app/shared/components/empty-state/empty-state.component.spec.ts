@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EmptyStateComponent } from './empty-state.component';
 import {
+  expectPainted,
   headingOutline,
   iconBox,
   iconSquare,
@@ -8,7 +9,6 @@ import {
   paintedColor,
   provideNoMotion,
   ratio,
-  tokenValue,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -75,8 +75,6 @@ describe('EmptyStateComponent', () => {
     expect(root().classList).not.toContain('py-12');
   });
 
-  // A glyph fills its box only when its line box is its font size, so the
-  // circle that centres the box centres the glyph.
   it('sizes its icon at --text-4xl, and --text-2xl when size=sm, its box and line box the same', () => {
     const icon = (): HTMLElement => fixture.nativeElement.querySelector('mat-icon');
     expect(iconBox(icon())).withContext('md').toEqual(iconSquare('--text-4xl'));
@@ -126,12 +124,8 @@ describe('EmptyStateComponent', () => {
       const description = host.querySelector('p') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(getComputedStyle(title).color)
-            .withContext(`${theme} title`)
-            .toBe(tokenValue('--text-primary'));
-          expect(getComputedStyle(description).color)
-            .withContext(`${theme} description`)
-            .toBe(tokenValue('--text-muted'));
+          expectPainted(title, '--text-primary', `${theme} title`);
+          expectPainted(description, '--text-muted', `${theme} description`);
         });
       }
     });

@@ -54,9 +54,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// SELF is the repo-root-relative form used in human-facing messages; the
-// self-test's spawned child needs SCRIPT_PATH, an absolute path that still
-// resolves wherever the child runs.
+/**
+ * SELF is the repo-root-relative form used in human-facing messages; the
+ * self-test's spawned child needs SCRIPT_PATH, an absolute path that still
+ * resolves wherever the child runs.
+ */
 const SELF = 'scripts/wait-for-indexes.mjs';
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const WORKFLOW = '.github/workflows/ci.yml';
@@ -65,19 +67,19 @@ const PROJECT = 'home-accounter';
 const DEFAULT_BASE_URL = 'https://firestore.googleapis.com';
 const INDEXES_PATH = `/v1/projects/${PROJECT}/databases/(default)/collectionGroups/-/indexes`;
 const CONSOLE_URL = `https://console.firebase.google.com/project/${PROJECT}/firestore/indexes`;
-// Both scopes: datastore is what the Firestore Admin API checks, and
-// cloud-platform is what the CLI's own credential path requests.
+/**
+ * Both scopes: datastore is what the Firestore Admin API checks, and
+ * cloud-platform is what the CLI's own credential path requests.
+ */
 const SCOPES = 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/cloud-platform';
 const JWT_BEARER_GRANT = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_INTERVAL_MS = 15 * 1000;
-// A server that keeps handing back a nextPageToken (a loop, not real
-// pagination) must not be allowed to page forever inside one poll attempt.
+/**
+ * A server that keeps handing back a nextPageToken (a loop, not real
+ * pagination) must not be allowed to page forever inside one poll attempt.
+ */
 const MAX_INDEX_PAGES = 50;
-
-// ---------------------------------------------------------------------------
-// Pure: everything the self-test can judge without a network or a clock.
-// ---------------------------------------------------------------------------
 
 /** Flattens the paginated list responses; a page with no `indexes` key holds none. */
 function indexesOf(pages) {
@@ -184,10 +186,6 @@ function signJwt({ clientEmail, privateKey, tokenUri, now }) {
   const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKey);
   return `${signingInput}.${signature.toString('base64url')}`;
 }
-
-// ---------------------------------------------------------------------------
-// The messages every failure path prints.
-// ---------------------------------------------------------------------------
 
 const SHIPPED_BUT_UNVERIFIED =
   `The deploy itself already ran — hosting, the rules and the index definitions\n` +
@@ -307,10 +305,6 @@ function pageCapMessage(pageCount, cap) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Effectful shell.
-// ---------------------------------------------------------------------------
-
 function fail(message) {
   console.error(message);
   process.exit(1);
@@ -330,7 +324,9 @@ async function readDetail(response) {
 /**
  * Reads the service-account key google-github-actions/auth wrote. Only the
  * three fields the token flow needs are touched, and none of them is ever
- * printed — a failure names the field, never its value.
+ * printed — a failure names the field, never its value. A parse error is
+ * swallowed unread, since V8's SyntaxError quotes a fragment of the input and
+ * this file can hold a private key.
  */
 function readCredentials() {
   const path = process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -344,11 +340,6 @@ function readCredentials() {
     );
   }
 
-  // V8's JSON.parse SyntaxError embeds a fragment of the input it choked on
-  // ("Unexpected token 'x', "...fragment..." is not valid JSON") — and this
-  // file can hold a private key. Swallow the parse error itself, unread and
-  // unlogged, so that property holds unconditionally, not just when the
-  // file happens to be well-formed.
   let credentials;
   try {
     credentials = JSON.parse(readFileSync(path, 'utf8'));
@@ -465,9 +456,6 @@ async function main() {
   const fetchTimeoutMs = fetchTimeoutFor(intervalMs);
   const credentials = readCredentials();
 
-  // The budget starts here, above the mint, so a token that only comes back
-  // after a couple of transient retries still leaves the poll loop the rest
-  // of the same ten minutes rather than a fresh one bolted on afterward.
   const started = Date.now();
   const deadline = started + timeoutMs;
 
@@ -520,9 +508,6 @@ async function main() {
     } else if (result.status === 400 || result.status === 404) {
       fail(badRequestMessage(result.status, result.path, result.detail));
     } else {
-      // Transient by assumption: a 5xx, a 429 or a dropped connection says
-      // nothing about the builds, so it costs one interval rather than the
-      // job.
       const what = result.status === 0 ? `could not be reached (${result.detail})` : `answered HTTP ${result.status}`;
       console.log(`  the Firestore Admin API ${what} after ${formatDuration(elapsed)} — retrying.`);
     }
@@ -532,10 +517,6 @@ async function main() {
     await sleep(delay);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Self-test
-// ---------------------------------------------------------------------------
 
 const STUB_ACCESS_TOKEN = 'stub-access-token-4f21';
 const FIXTURE_INDEX_NAME = `projects/${PROJECT}/databases/(default)/collectionGroups/transactions/indexes/CICAgJi0mYEK`;
@@ -669,7 +650,6 @@ async function selfTestStubServerVectors(check) {
         })
       );
 
-    // Leg 1 — CREATING on the first poll, READY across two pages on the second.
     const finishes = {
       indexes: (call, pageToken) => {
         if (call === 1) return { indexes: [fixtureIndex('CREATING')] };
@@ -719,7 +699,6 @@ async function selfTestStubServerVectors(check) {
       check('the second poll asked for the second page', requests.indexes[2]?.pageToken, 'page-2');
     });
 
-    // Leg 2 — never finishes; the bound must fire and name what is stuck.
     const neverFinishes = { indexes: () => ({ indexes: [fixtureIndex('CREATING')] }) };
     await withStubServer(neverFinishes, async stubUrl => {
       writeCredentials(stubUrl);
@@ -739,10 +718,6 @@ async function selfTestStubServerVectors(check) {
       );
     });
 
-    // Leg 3 — a 5xx is worth one interval, not the job; a NEEDS_REPAIR index
-    // is worth neither. The pair in one leg also pins the dangerous misread:
-    // an unreadable poll treated as an empty index list would report every
-    // index READY and pass.
     const flakesThenRepairs = {
       indexStatus: call => (call === 1 ? 503 : 200),
       indexes: () => ({ indexes: [fixtureIndex('NEEDS_REPAIR')] }),
@@ -762,7 +737,6 @@ async function selfTestStubServerVectors(check) {
       check('the NEEDS_REPAIR failure says waiting cannot help', result.output.includes('NEEDS_REPAIR'), true);
     });
 
-    // Leg 4 — a refused grant must fail now, not after burning the budget.
     const refusesTheGrant = { tokenStatus: 403, indexes: () => ({}) };
     await withStubServer(refusesTheGrant, async (stubUrl, requests) => {
       writeCredentials(stubUrl);
@@ -777,8 +751,6 @@ async function selfTestStubServerVectors(check) {
       check('a refused grant never starts polling', requests.indexes.length, 0);
     });
 
-    // Leg 5 — the token endpoint answers 5xx once, then succeeds; the mint
-    // must retry inside the shared budget instead of failing outright.
     const mintFlakesThenSucceeds = {
       tokenStatus: call => (call === 1 ? 503 : 200),
       indexes: () => ({ indexes: [fixtureIndex('READY')] }),
@@ -795,9 +767,6 @@ async function selfTestStubServerVectors(check) {
       check('polling only began once a token was actually minted', requests.indexes.length, 1);
     });
 
-    // Leg 6 — the token endpoint never recovers; the shared budget must
-    // expire during minting, with a headline distinct from "still building"
-    // and without ever starting to poll.
     const mintNeverRecovers = { tokenStatus: 503, indexes: () => ({ indexes: [fixtureIndex('READY')] }) };
     await withStubServer(mintNeverRecovers, async (stubUrl, requests) => {
       writeCredentials(stubUrl);
@@ -821,9 +790,6 @@ async function selfTestStubServerVectors(check) {
       check('a token that never mints never starts polling', requests.indexes.length, 0);
     });
 
-    // Leg 7 — a 404 at the poll (wrong path, rejected wildcard) must fail
-    // now instead of being mistaken for transient, burning the whole budget
-    // and then reading like a build timeout.
     const pollRejectsThePath = { indexStatus: () => 404, indexes: () => ({}) };
     await withStubServer(pollRejectsThePath, async (stubUrl, requests) => {
       writeCredentials(stubUrl);
@@ -840,9 +806,6 @@ async function selfTestStubServerVectors(check) {
       check('a 404 at the poll costs exactly one attempt, not the budget', requests.indexes.length, 1);
     });
 
-    // Leg 8 — the poll never once succeeds (a persistent 5xx); lastBuilding
-    // stays null the whole run, so the timeout headline must say the index
-    // list was never read rather than defaulting to "still building".
     const pollNeverSucceeds = { indexStatus: () => 503, indexes: () => ({ indexes: [fixtureIndex('READY')] }) };
     await withStubServer(pollNeverSucceeds, async (stubUrl, requests) => {
       writeCredentials(stubUrl);
@@ -870,9 +833,6 @@ async function selfTestStubServerVectors(check) {
       );
     });
 
-    // Leg 9 — a server that always hands back a nextPageToken must not spin
-    // forever inside one poll; the cap aborts the listing as its own
-    // failure rather than paging indefinitely.
     const loopsForever = { indexes: () => ({ indexes: [fixtureIndex('CREATING')], nextPageToken: 'again' }) };
     await withStubServer(loopsForever, async (stubUrl, requests) => {
       writeCredentials(stubUrl);
@@ -887,10 +847,6 @@ async function selfTestStubServerVectors(check) {
       check('the pagination stopped exactly at the cap', requests.indexes.length, 50);
     });
 
-    // Leg 10 — invalid JSON in the credentials file must fail cleanly,
-    // naming the path, and must never let V8's SyntaxError text (which can
-    // embed a fragment of the file — and this file can hold a private key)
-    // reach the log.
     const badJsonPath = join(root, 'bad-credentials.json');
     const secretLeakMarker = 'SECRETLEAKMARKER_9f3c';
     writeFileSync(badJsonPath, secretLeakMarker);
@@ -923,7 +879,6 @@ async function selfTest() {
     cases.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   }
 
-  // Classification.
   const allReady = classifyIndexes([{ indexes: [fixtureIndex('READY'), fixtureIndex('READY')] }]);
   check('all-READY pages leave nothing building', allReady, { building: [], needsRepair: [] });
 
@@ -948,24 +903,20 @@ async function selfTest() {
   check('an empty {} response counts zero indexes', indexesOf([{}]).length, 0);
   check('a nameless index still gets a label', indexLabel({ state: 'CREATING' }).length > 0, true);
 
-  // Deadline math.
   check('a full interval fits while the budget is ample', nextPollDelay(1000, 100000, 15000), 15000);
   check('the last wait is clamped to the remaining budget', nextPollDelay(1000, 6000, 15000), 5000);
   check('a spent budget yields no further poll', nextPollDelay(6000, 6000, 15000), null);
   check('an overrun budget yields no further poll', nextPollDelay(9000, 6000, 15000), null);
 
-  // The pagination page cap.
   check('below the cap, another page is still allowed', exceedsPageCap(49, 50), false);
   check('at the cap, another page is refused', exceedsPageCap(50, 50), true);
   check('past the cap, another page is refused', exceedsPageCap(51, 50), true);
   check('a cap of zero refuses immediately', exceedsPageCap(0, 0), true);
 
-  // The per-request fetch bound.
   check('a short interval is floored at 5s so a fast poll keeps headroom', fetchTimeoutFor(10), 5000);
   check('a mid interval scales to twice itself', fetchTimeoutFor(15000), 30000);
   check('a long interval is capped at 30s so one socket cannot eat the budget', fetchTimeoutFor(60000), 30000);
 
-  // Env seams.
   check('an unset override keeps the default', parseMillis(undefined, DEFAULT_TIMEOUT_MS, 'X'), DEFAULT_TIMEOUT_MS);
   check('an empty override keeps the default', parseMillis('', DEFAULT_INTERVAL_MS, 'X'), DEFAULT_INTERVAL_MS);
   check('a numeric override wins', parseMillis('50', DEFAULT_TIMEOUT_MS, 'X'), 50);
@@ -981,7 +932,6 @@ async function selfTest() {
   check('durations under a minute read in seconds', formatDuration(45000), '45s');
   check('longer durations read in minutes and seconds', formatDuration(DEFAULT_TIMEOUT_MS), '10m 0s');
 
-  // The signed assertion.
   const { publicKey, privateKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
     publicKeyEncoding: { type: 'spki', format: 'pem' },

@@ -18,9 +18,6 @@ import {
   serializeScope,
 } from './search-answer.utils';
 
-// Runs in test:dates under both CI timezones (America/New_York and
-// Asia/Tokyo): the day-key round trip is exactly the place a UTC-midnight
-// parse would shift a stored scope by one day west of UTC.
 describe('search-answer.utils', () => {
   const august = (): TransactionFilters => ({
     startDate: new Date(2026, 7, 1),
@@ -110,9 +107,6 @@ describe('search-answer.utils', () => {
     });
 
     it('round-trips a serialized scope to the same day keys', () => {
-      // The end date's 23:59:59.999 truncates to its day key by design:
-      // getTransactionsInRange re-clamps the end of the range to end-of-day,
-      // so replaying the revived scope fetches the identical window.
       const roundTripped = serializeScope(deserializeScope(serializeScope(august())));
       expect(roundTripped).toEqual({ startDate: '2026-08-01', endDate: '2026-08-31' });
     });
@@ -144,9 +138,6 @@ describe('search-answer.utils', () => {
       });
     });
 
-    // Written explicitly rather than left absent, the way SavedSearch does it:
-    // the prune reads the field, and a create that omitted it would rely on
-    // undefined being falsy everywhere it is consulted.
     it('writes a new snapshot unpinned', () => {
       const fields = buildAnswerFields('anything', { operation: 'sum', limit: 3 }, sumAnswer(), 'USD');
 
@@ -253,15 +244,11 @@ describe('search-answer.utils', () => {
       expect(searchRecordDedupeKey(agg({ scope: { ...scope, currency: 'JPY' } }))).not.toBe(base);
     });
 
-    // The same sentence can produce either shape across prompt revisions, and
-    // an answer must never be overwritten by a filter reading of those words.
     it('separates the two kinds of record for one question', () => {
       expect(searchRecordDedupeKey({ kind: 'filter', query: 'food', scope }))
         .not.toBe(searchRecordDedupeKey(agg()));
     });
 
-    // A filter record has no operation or limit, so folding them in would make
-    // its identity depend on fields it never carries.
     it('ignores operation and limit on a filter record', () => {
       expect(searchRecordDedupeKey({ kind: 'filter', query: 'food', scope, operation: 'sum', limit: 3 }))
         .toBe(searchRecordDedupeKey({ kind: 'filter', query: 'food', scope }));
@@ -286,8 +273,6 @@ describe('search-answer.utils', () => {
       });
     });
 
-    // A filter record carrying a value would render as an answer nobody
-    // computed, so the shape has to stay free of the aggregate half.
     it('carries none of the aggregate fields', () => {
       const fields = buildFilterFields('coffee last month', august()) as Record<string, unknown>;
 

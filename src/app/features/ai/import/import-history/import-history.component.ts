@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -30,6 +42,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 
 /**
  * A failed receipt attempt's error line, a sentence per failure class.
@@ -178,6 +191,17 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The record a confirmed delete takes off the list, and its card's place
+   * among the cards, from the confirm until the list comes back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal(true);
@@ -189,6 +213,14 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
   private t(key: string, params?: Record<string, string | number>): string {
     return this.translationService.t(key, params);
+  }
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.importHistory().some(item => item.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
   }
 
   ngOnInit(): void {
@@ -246,8 +278,10 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     }
   }
 
-  // fileType, not source: receipts and statement screenshots share
-  // source 'image' and are exactly the two kinds worth telling apart.
+  /**
+   * fileType, not source: receipts and statement screenshots share
+   * source 'image' and are exactly the two kinds worth telling apart.
+   */
   getFileTypeLabel(fileType: ImportFileType): string {
     switch (fileType) {
       case 'receipt_image':
@@ -259,7 +293,6 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
       case 'backup_json':
         return this.t('import.kindBackup');
       default:
-        // bank_csv, generic_csv, credit_card, spreadsheet — all CSV shapes.
         return this.t('import.kindCsv');
     }
   }
@@ -297,9 +330,6 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   }
 
   formatDuration(durationMs: number): string {
-    // A native pass often finishes in a few hundred milliseconds; floor
-    // alone renders every one of those as "0 s", which reads as instant
-    // rather than fast.
     if (durationMs < 1000) {
       return this.t('import.durationUnderOneSecond');
     }
@@ -329,11 +359,40 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     return key ? this.t(key) : (error.message ?? '');
   }
 
+  /**
+   * The count the count tile's label is chosen by. Required by the type, but
+   * not by `firestore.rules`, so a restore or a write from outside the app
+   * can leave a record without one. en's label is a plural, which resolves
+   * to nothing without a number and would read its catalog key, so such a
+   * record reads the plural's other form, as the label before it did.
+   */
+  labelCount(item: ImportHistory): number {
+    return item.successCount ?? 0;
+  }
+
+  /**
+   * A record's day and time as one string, for the names of its buttons:
+   * built from the header's own day and time, so a button names the record
+   * by the date its header shows. Both read the active language, not the
+   * browser's: the two used to disagree on the same page whenever the UI
+   * language was not the device's.
+   */
   formatDate(timestamp: Timestamp): string {
-    const date = timestamp.toDate();
-    // The active language, not the browser's: these two used to disagree on
-    // the same screen whenever the UI language was not the device's.
-    return `${this.localeFormat.formatDate(date, 'short')} ${this.localeFormat.formatTime(date)}`;
+    return `${this.formatDay(timestamp)} ${this.formatTimeOfDay(timestamp)}`;
+  }
+
+  /** A record's day, as its header shows it before the time. */
+  formatDay(timestamp: Timestamp): string {
+    return this.localeFormat.formatDate(timestamp.toDate(), 'short');
+  }
+
+  /**
+   * A record's time of day, which its header keeps on one line: en writes
+   * its period after a space, and a narrow header broke there, leaving AM
+   * on a line of its own.
+   */
+  formatTimeOfDay(timestamp: Timestamp): string {
+    return this.localeFormat.formatTime(timestamp.toDate());
   }
 
   /**
@@ -345,25 +404,27 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    * are nearly all of them. Either way the figure is formatted rather than
    * handed to the bare `currency` pipe, which defaulted every record to
    * dollars.
+   *
+   * Each line carries its side's sign, + for income and - for expenses, and
+   * a side with nothing on it reads as a bare zero: a failed record with no
+   * rows read +$0.00 and -$0.00.
    */
   totalLines(item: ImportHistory, kind: 'income' | 'expenses'): string[] {
     const base = baseCurrencyOf(this.authService.currentUser());
+    const sign = kind === 'income' ? '+' : '-';
     const perCurrency = (item.totalsByCurrency ?? [])
       .filter(total => total[kind] > 0)
-      .map(total => this.currencyService.formatCurrency(total[kind], total.currency));
+      .map(total => sign + this.currencyService.formatCurrency(total[kind], total.currency));
     if (perCurrency.length) return perCurrency;
-    // Required by the type, but not by `firestore.rules` — its create and
-    // update validators require only userId, importedAt, source, fileType,
-    // fileName and status. A record from before either total existed, a
-    // restore, or a write from outside the app can reach here with neither;
-    // every in-app writer seeds both, so this guards what the rules let
-    // through, not a shape this app produces.
     const legacy = (kind === 'income' ? item.totalIncome : item.totalExpenses) ?? 0;
-    return [this.currencyService.formatCurrency(item.totalsByCurrency ? 0 : legacy, base)];
+    const amount = item.totalsByCurrency ? 0 : legacy;
+    return [(amount > 0 ? sign : '') + this.currencyService.formatCurrency(amount, base)];
   }
 
-  // A record's size in the reader's language, through the formatter the
-  // upload area's rows read too.
+  /**
+   * A record's size in the reader's language, through the formatter the
+   * upload area's rows read too.
+   */
   formatFileSize(bytes: number): string {
     return this.localeFormat.formatFileSize(bytes);
   }
@@ -380,6 +441,7 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(async (confirmed) => {
       if (confirmed) {
+        this.leaving.set({ id: item.id, index: this.importHistory().findIndex(listed => listed.id === item.id) });
         try {
           await this.importHistoryService.deleteImportHistory(item.id);
           const message = this.t('import.historyDeleted');
@@ -389,6 +451,22 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           this.notifications.error(message);
         }
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted record's card has left the list: to the
+   * Delete of the card now in its place, else of the card before it, else to
+   * the empty state's Start import. The confirm gives focus back to the
+   * card's own Delete, which leaves with the card and drops focus to the
+   * document; only then does it move, and focus the reader has put anywhere
+   * else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.history-list > :nth-child(${place}) .record-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), 'app-empty-state button'], {
+      onlyIfDropped: true,
     });
   }
 
@@ -422,8 +500,10 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     this.router.navigate(['/settings/import']);
   }
 
-  // The menu's entries are positional — the record stores no per-row data —
-  // so every id, however it arrives, opens the same way.
+  /**
+   * The menu's entries are positional — the record stores no per-row data —
+   * so every id, however it arrives, opens the same way.
+   */
   openTransaction(id: string): void {
     this.router.navigate(['/transactions'], { queryParams: { tx: id } });
   }

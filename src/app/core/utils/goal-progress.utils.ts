@@ -1,15 +1,6 @@
 import { Goal, GoalItem } from '../../models';
 
 /**
- * Progress math for goals. One rule (ADR 0021): `targetAmount` is
- * authoritative for both kinds; `items` is a checklist whose sum the form
- * can copy into the target, never a second source of truth. Since ADR 0027
- * progress has two sources — the manual counter and the linked-transaction
- * counter — and every display reads their sum through goalProgressAmount,
- * never a raw counter.
- */
-
-/**
  * What has been put toward the goal: manual contributions plus linked
  * transactions. `linkedAmount` is absent on documents written before links
  * existed and reads as 0.

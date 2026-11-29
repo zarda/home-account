@@ -38,9 +38,11 @@ const FIRESTORE_API = 'node_modules/firebase-tools/lib/firestore/api.js';
 const DEPLOY_DOC = 'docs/deploy.md';
 const BLIND_SPOTS_DOC = 'docs/emulator-blind-spots.md';
 
-// Overridable so the failure path can be proven in CI or locally without
-// hand-editing the pin (#351); the value checked into this file is the
-// real gate.
+/**
+ * Overridable so the failure path can be proven in CI or locally without
+ * hand-editing the pin (#351); the value checked into this file is the
+ * real gate.
+ */
 const PINNED_MAJOR = process.env.FIREBASE_TOOLS_EXPECTED_MAJOR
   ? Number(process.env.FIREBASE_TOOLS_EXPECTED_MAJOR)
   : 15;

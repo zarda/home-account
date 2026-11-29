@@ -45,8 +45,6 @@ void test('a missing account email renders as unknown', () => {
   assert.match(mail.text, /Account email: unknown/);
 });
 
-// Entries written before the rules deploy turned validation on can be
-// shaped arbitrarily; the mail renders instead of throwing.
 void test('non-string fields render as unknown', () => {
   const mail = composeFeedbackEmail({
     ...wellFormed,

@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import { EMPTY, firstValueFrom, of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 
 import { RecurringTransactionsComponent } from './recurring-transactions.component';
 import { RecurringFormDialogComponent } from './recurring-form-dialog/recurring-form-dialog.component';
@@ -19,6 +20,7 @@ import {
   Category,
   DEFAULT_EXPENSE_GROUPS,
   DEFAULT_INCOME_GROUPS,
+  FONT_SCALES,
   RecurringTransaction,
 } from '../../../models';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -26,11 +28,14 @@ import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import {
   AUDIT_SCHEMES,
   channels,
+  closeEveryDialog,
+  createTranslationStub,
   expectPainted,
   headingOutline,
   hoverValue,
   paintedBackground,
   paintedColor,
+  pressMenuEntry,
   provideNoMotion,
   ratio,
   settleAnimations,
@@ -132,8 +137,6 @@ describe('RecurringTransactionsComponent', () => {
         'common.close': 'Close',
         'common.delete': 'Delete',
         'common.moreActionsFor': `More actions for ${params?.['description']}`,
-        // As the Japanese catalog has it, so an English literal in its place
-        // reads as neither.
         'common.unknownCategory': '不明',
         'Food & Drinks': 'Food & Drinks'
       };
@@ -191,6 +194,15 @@ describe('RecurringTransactionsComponent', () => {
 
     it('should set isLoading to false after loading', () => {
       expect(component.isLoading()).toBeFalse();
+    });
+
+    it('lowers the spinner when the rules read ends before its first list', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      const freshFixture = TestBed.createComponent(RecurringTransactionsComponent);
+      freshFixture.detectChanges();
+
+      expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
+      expect(freshFixture.componentInstance.recurringTransactions()).withContext('the list').toEqual([]);
     });
 
     it('should store loaded recurring transactions', () => {
@@ -469,10 +481,6 @@ describe('RecurringTransactionsComponent', () => {
   });
 
   describe('rendered card template', () => {
-    // The shared TestBed above swaps the template out for '<div></div>', so
-    // it cannot catch a regression that removes the Edit action from the
-    // card menu. These tests re-configure the TestBed WITHOUT the template
-    // override and drive the real markup.
     beforeEach(async () => {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
@@ -486,9 +494,6 @@ describe('RecurringTransactionsComponent', () => {
           { provide: TranslationService, useValue: mockTranslationService },
           { provide: AnnouncerService, useValue: mockAnnouncer },
           {
-            // The shared app-amount-display inside the card formats
-            // through CurrencyService; keep the real (Firestore-backed)
-            // service out of the suite.
             provide: CurrencyService,
             useValue: {
               formatCurrency: (amount: number, code: string) => `${code} ${amount.toFixed(2)}`,
@@ -512,8 +517,7 @@ describe('RecurringTransactionsComponent', () => {
       fixture.detectChanges();
     });
 
-    // Opens the first card's action menu and returns its items (the menu
-    // content renders lazily into the overlay, so it must be opened first).
+    /** Opens the first card's action menu and returns its items, which render into the overlay only once the menu is open. */
     function openCardMenu(): HTMLElement[] {
       const trigger = (fixture.nativeElement as HTMLElement)
         .querySelector<HTMLButtonElement>('.recurring-card .action-btn');
@@ -524,12 +528,9 @@ describe('RecurringTransactionsComponent', () => {
     }
 
     function findEditItem(items: HTMLElement[]): HTMLElement | undefined {
-      // The TranslationService mock returns the key for 'common.edit'.
       return items.find(item => item.textContent?.includes('common.edit'));
     }
 
-    // Re-renders the card grid over a given set of rules; the TestBed is
-    // already configured, so only the component is built again.
     function renderRules(rules: RecurringTransaction[]): HTMLElement {
       mockRecurringService.getRecurring.and.returnValue(of(rules));
       fixture = TestBed.createComponent(RecurringTransactionsComponent);
@@ -537,8 +538,6 @@ describe('RecurringTransactionsComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    // The tab sits directly under the Budgets page's h1, with no heading
-    // between.
     it("heads the empty state one level under the page's own heading", () => {
       const host = renderRules([]);
 
@@ -546,13 +545,36 @@ describe('RecurringTransactionsComponent', () => {
       expect(outline).toEqual(['h2 settings.noRecurring']);
     });
 
+    it('shows the empty state, not a spinner, when the rules read ends before its first list', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      fixture = TestBed.createComponent(RecurringTransactionsComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(headingOutline(host)).withContext('the empty state').toEqual(['h2 settings.noRecurring']);
+    });
+
+    it("heads each card by its rule's name, one level under the page's own heading, as a budget's and a goal's card are", () => {
+      const host = renderRules([mockRecurring[0], { ...mockRecurring[0], id: 'rec2', name: 'Gym Membership' }]);
+
+      expect(headingOutline(host)).toEqual(['h2 Monthly Rent', 'h2 Gym Membership']);
+    });
+
+    it("keeps the name's look as a heading: the base size at weight 500, with no margin of its own", () => {
+      const name = renderRules(mockRecurring).querySelector('.recurring-name') as HTMLElement;
+      expect(name).withContext("the rule's name").toBeTruthy();
+      const style = getComputedStyle(name);
+
+      expect(style.fontSize).withContext('size').toBe(tokenValue('--text-base', 'font-size'));
+      expect(style.fontWeight).withContext('weight').toBe('500');
+      expect([style.marginTop, style.marginBottom]).withContext('margins').toEqual(['0px', '0px']);
+    });
+
     it('shows the next date of a rule whose pointer reads', () => {
       expect(renderRules(mockRecurring).querySelector('.recurring-next')).toBeTruthy();
     });
 
-    // This page is the manual route back for a rule the catch-up skipped, so
-    // a pointer a restore or a hand edit left unreadable has to leave the row
-    // standing without its next date rather than take the grid down.
     it('shows no next date when the stored pointer is not a timestamp', () => {
       const host = renderRules([{
         ...mockRecurring[0],
@@ -563,9 +585,6 @@ describe('RecurringTransactionsComponent', () => {
       expect(host.querySelector('.recurring-next')).toBeNull();
     });
 
-    // One card per rule, so a menu button named only "More actions" would
-    // repeat across the grid with nothing to say which rule it pauses,
-    // edits or deletes.
     it("names each card's menu button after its own rule", () => {
       const host = renderRules([mockRecurring[0], { ...mockRecurring[0], id: 'rec2', name: 'Gym Membership' }]);
 
@@ -574,6 +593,26 @@ describe('RecurringTransactionsComponent', () => {
         'More actions for Monthly Rent',
         'More actions for Gym Membership',
       ]);
+    });
+
+    describe("each card's menu button, as large as a budget card's w-10 one on the tab beside it, growing with the text", () => {
+      afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+      for (const scale of FONT_SCALES) {
+        it(`draws it 2.5rem square, ${2.5 * 16 * scale} px, at text size ${scale}`, () => {
+          document.documentElement.style.setProperty('--app-font-scale', String(scale));
+          const host = renderRules(mockRecurring);
+          const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          expect(root).withContext("the root font, px, at the account's text size").toBeCloseTo(16 * scale, 1);
+          const trigger = host.querySelector<HTMLElement>('.recurring-card .action-btn');
+          expect(trigger).withContext("the card's menu button").toBeTruthy();
+          if (!trigger) return;
+
+          const box = trigger.getBoundingClientRect();
+          expect(box.width).withContext('width, px, where 32 px at every size left its 48 px touch target holding the area').toBeCloseTo(2.5 * root, 1);
+          expect(box.height).withContext('height, px').toBeCloseTo(2.5 * root, 1);
+        });
+      }
     });
 
     it('should offer an Edit action in the card menu', fakeAsync(() => {
@@ -618,12 +657,10 @@ describe('RecurringTransactionsComponent', () => {
         return [mix(0), mix(1), mix(2)];
       }
 
-      // The list sits on the page itself, under the budgets tab.
       beforeEach(() => {
         el().style.backgroundColor = 'var(--surface-background)';
       });
 
-      // The card menu renders in the CDK overlay, outside the fixture.
       afterEach(() => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
       });
@@ -636,7 +673,6 @@ describe('RecurringTransactionsComponent', () => {
               .toEqual(channels(tokenValue('--surface-background', 'background-color')).rgb);
             expectPainted(part('.section-description'), '--text-muted', `${theme} description`);
             expectPainted(part('.recurring-meta'), '--text-muted', `${theme} meta`);
-            // The frequency carries the meta colour onto its own pill.
             expectPainted(part('.recurring-frequency'), '--text-muted', `${theme} frequency`);
           });
         }
@@ -658,7 +694,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
       it('paints the menu button in --text-muted at rest and --text-secondary hovered, its glyph at 3:1 or better, in both themes', () => {
         const button = part('.action-btn');
         const glyph = button.querySelector('mat-icon') as HTMLElement;
@@ -701,8 +736,6 @@ describe('RecurringTransactionsComponent', () => {
           .toBeGreaterThanOrEqual(4.5);
       }
 
-      // Every colour a category can take: the seeded ones, the picker's
-      // palette and the fallback for a missing category.
       it('draws every category glyph at AA or better on its own tile, in both themes', () => {
         const colours = [
           ...new Set(
@@ -731,8 +764,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // The Paused chip already says the rule is paused. Faded as well, the
-      // whole card falls under AA, the category glyph included.
       it('leaves a paused rule unfaded, its category glyph at AA or better on its tile, in both themes', () => {
         mockCategoryService.loadCategories.and.returnValue(of([{ ...mockCategories[0], color: '#FF9800' }]));
         const host = renderRules([{ ...mockRecurring[0], isActive: false }]);
@@ -750,8 +781,6 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      // Material paints a chip's label from its own token, not from the
-      // colour set on the chip, so the label is read where it is painted.
       it('paints the Paused chip as a warning, --color-warning-text on --color-warning-light at AA or better, in both themes', () => {
         const host = renderRules([{ ...mockRecurring[0], isActive: false }]);
         host.style.backgroundColor = 'var(--surface-background)';
@@ -768,15 +797,10 @@ describe('RecurringTransactionsComponent', () => {
         }
       });
 
-      /**
-       * Material paints a menu item's label and icon from its own tokens, so
-       * both are read where they are painted, in the overlay.
-       */
       it('paints the delete item of the card menu red, label and icon, at AA or better on the menu, in both themes', fakeAsync(() => {
         const items = openCardMenu();
         expect(items.length).withContext('edit, pause and delete').toBe(3);
         const remove = items[2];
-        // The TranslationService mock reads 'common.delete' as 'Delete'.
         expect(remove.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim())
           .withContext('the last item deletes')
           .toBe('Delete');
@@ -798,9 +822,6 @@ describe('RecurringTransactionsComponent', () => {
   });
 });
 
-// The refusal a resume shows when the schedule cannot advance. The component
-// spec above mocks the TranslationService, and Karma serves no catalogs, so
-// the sentences the user reads are checked here against the files themselves.
 describe('settings.recurringResumeInvalidFrequency, the copy of a refused resume', () => {
   const KEY = 'recurringResumeInvalidFrequency';
 
@@ -825,5 +846,145 @@ describe('settings.recurringResumeInvalidFrequency, the copy of a refused resume
     expect(tc.settings[KEY]).toContain('儲存');
     expect(tc.settings[KEY]).toContain('請先');
     expect(tc.settings[KEY]).not.toContain('至少 1');
+  });
+});
+
+describe("RecurringTransactionsComponent, focus after a rule's Delete, confirmed in the app's own confirm, takes its card and the menu button focus went back to off the grid (real template)", () => {
+  let fixture: ComponentFixture<RecurringTransactionsComponent>;
+  let rules: Subject<RecurringTransaction[]>;
+  let deleteRecurring: jasmine.Spy;
+
+  /** A monthly expense rule that names `name`. */
+  function ruleNamed(id: string, name: string): RecurringTransaction {
+    return {
+      id,
+      userId: 'user1',
+      name,
+      type: 'expense',
+      amount: 20,
+      currency: 'USD',
+      categoryId: 'cat1',
+      description: '',
+      frequency: { type: 'monthly', interval: 1, dayOfMonth: 1 },
+      startDate: Timestamp.fromDate(new Date(2024, 0, 1)),
+      nextOccurrence: Timestamp.fromDate(new Date(2024, 6, 1)),
+      isActive: true,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  }
+
+  const rent = ruleNamed('rent', 'Rent');
+  const gym = ruleNamed('gym', 'Gym');
+  const phone = ruleNamed('phone', 'Phone');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The grid with these rules listed. */
+  function render(list: RecurringTransaction[]): void {
+    fixture = TestBed.createComponent(RecurringTransactionsComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The rules' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: RecurringTransaction[]): void {
+    rules.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The menu button of the card that names `name`. */
+  function menuButtonOf(name: string): HTMLElement {
+    const card = Array.from(el().querySelectorAll<HTMLElement>('.recurring-card'))
+      .find(each => each.querySelector('.recurring-name')?.textContent?.trim() === name);
+    expect(card).withContext(`the card of ${name}`).toBeDefined();
+    return card!.querySelector<HTMLElement>('.action-btn')!;
+  }
+
+  /**
+   * Chooses Delete from the menu of the card that names `name` and presses
+   * the confirm's Delete. The confirm gives focus back to that card's menu
+   * button, past the closed menu, while the card is still listed.
+   */
+  async function confirmDeleteOf(name: string, id: string): Promise<void> {
+    const trigger = menuButtonOf(name);
+    const ref = await pressMenuEntry(fixture, trigger, '.menu-item-destructive');
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteRecurring).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the card's menu button while its card is listed")
+      .toBe(trigger);
+  }
+
+  beforeEach(async () => {
+    rules = new Subject<RecurringTransaction[]>();
+    deleteRecurring = jasmine.createSpy('deleteRecurring').and.resolveTo();
+    const recurring = {
+      getRecurring: () => rules.asObservable(),
+      deleteRecurring,
+      getFrequencyText: () => 'Every month on the 1st',
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [RecurringTransactionsComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: RecurringService, useValue: recurring },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: CurrencyService, useValue: { formatCurrency: (amount: number, code: string) => `${code} ${amount}` } },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the menu button of the card now in its place', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Gym', 'gym');
+    answer([rent, phone]);
+
+    expect(document.activeElement).withContext("the menu button of Phone's card").toBe(menuButtonOf('Phone'));
+  });
+
+  it('hands focus to the menu button of the card before it when the last card goes', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Phone', 'phone');
+    answer([rent, gym]);
+
+    expect(document.activeElement).withContext("the menu button of Gym's card").toBe(menuButtonOf('Gym'));
+  });
+
+  it("hands focus to the empty state's Add recurring when the only card goes", async () => {
+    render([rent]);
+
+    await confirmDeleteOf('Rent', 'rent');
+    answer([]);
+
+    const add = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurring');
+    expect(document.activeElement).withContext("the empty state's Add recurring").toBe(add);
+  });
+
+  it('leaves focus the reader has moved on before the card goes where they put it', async () => {
+    render([rent, gym, phone]);
+
+    await confirmDeleteOf('Gym', 'gym');
+    const add = el().querySelector<HTMLElement>('.add-btn')!;
+    add.focus();
+    answer([rent, phone]);
+
+    expect(document.activeElement).withContext('Add, where the reader put focus').toBe(add);
   });
 });

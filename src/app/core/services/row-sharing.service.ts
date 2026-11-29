@@ -1,5 +1,5 @@
 import { Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
 import type { LedgerShareResult, LedgerShareService } from './ledger-share.service';
 import { AuthService } from './auth.service';
 import { FirestoreService } from './firestore.service';
@@ -7,6 +7,7 @@ import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { HouseholdIndexData, joinedFirst, toMembership } from '../utils/household-index.utils';
+import { errorCode, isRefused } from '../utils/firebase-error.utils';
 import { ShareChange, ShareTarget } from '../utils/share-change.utils';
 import { MAX_BULK_SHARE, householdIndexPath } from '../../models';
 
@@ -61,8 +62,9 @@ export class RowSharingService {
 
   /**
    * The signed-in account's live memberships, earliest joined first; none
-   * while nobody is signed in or when the index cannot be read, which leaves
-   * the share controls out rather than failing the form or the list.
+   * while nobody is signed in or when the index could not be read before it
+   * answered, which leaves the share controls out rather than failing the
+   * form or the list.
    *
    * It follows the account for as long as it is subscribed: on a change the
    * last account's listener is closed and the next account's index is read
@@ -70,9 +72,10 @@ export class RowSharingService {
    * Another tab's sign-in makes that change with no signed-out state
    * between. On the web the page now reloads for it instead (ADR 0163), and
    * this handling stays as a defence: Firestore hears the new session before
-   * the app does and may refuse the last account's index under it, so an
-   * index that could not be read ends only that account's listing, never the
-   * next one's.
+   * the app does and may refuse the last account's index under it, so a
+   * refusal ends only that account's read, which keeps the list it last
+   * answered until the change of account clears it, never the next one's
+   * read.
    */
   targets(): Observable<ShareTarget[]> {
     return this.accountIds().pipe(
@@ -84,15 +87,26 @@ export class RowSharingService {
     );
   }
 
-  /** One account's live memberships from its own index, or none once that index cannot be read. */
+  /**
+   * One account's live memberships from its own index, or none once that index cannot be read. A
+   * read that answered and then stops on a shutdown (`aborted`, as when the site's storage is cleared
+   * under the open page) or a refusal (the sign-in it was opened under has ended) ends quietly
+   * instead, so the list it last answered stays offered, Select and the share marks with it, as the
+   * dashboard's period reads keep theirs. Each call is one read, followed once by `targets`.
+   */
   private memberships(uid: string): Observable<ShareTarget[]> {
+    let answered = false;
     return this.firestore.subscribeToCollection<HouseholdIndexData>(householdIndexPath(uid)).pipe(
+      tap(() => {
+        answered = true;
+      }),
       map(entries => entries
         .map(toMembership)
         .filter(membership => !membership.ended)
         .sort(joinedFirst)
         .map(({ householdId, name }) => ({ householdId, name }))),
       catchError(error => {
+        if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return EMPTY;
         console.warn('[RowSharing] The account\'s households were not read; no share controls are offered', error);
         return of([]);
       })
@@ -162,7 +176,6 @@ export class RowSharingService {
     if (landed.share.length > 0 || landed.unshare.length > 0) this.revision.update(seq => seq + 1);
     if (failed) {
       const name = targets.find(target => target.householdId === refusedFor)?.name;
-      // The row itself is what keeps it out of every household, so that is said first.
       this.notifications.error(unshareable
         ? this.translation.t('transactions.share.unshareable')
         : name !== undefined
@@ -201,19 +214,14 @@ export class RowSharingService {
     const rows = [...txIds];
     const steps = householdIds.length;
     const landed: string[] = [];
-    // The households that did not take the rows, in the order asked, and
-    // whether any of them failed for a reason other than a membership that
-    // has ended.
     const failed: string[] = [];
     let onlyRefused = true;
     let tooMany = false;
-    // The rows passed over, each once however many households passed it over.
     const skipped = new Set<string>();
     progress?.(0);
     for (const [step, householdId] of householdIds.entries()) {
       const within = (done: number, total: number) => progress?.((step + (total > 0 ? done / total : 1)) / steps);
       try {
-        // An unshare answers nothing, and a share that answers nothing passed no row over.
         const result: LedgerShareResult | void = await (kind === 'share'
           ? ledger.share(rows, householdId, within)
           : ledger.unshare(rows, householdId, within));

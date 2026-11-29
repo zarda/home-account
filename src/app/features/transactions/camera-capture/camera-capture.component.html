@@ -2,7 +2,6 @@
 
 <mat-dialog-content>
   <div class="camera-capture-container">
-    <!-- AI Processing mode indicator -->
     <div class="mode-indicator" 
          [class.offline]="!isOnline()" 
          [class.native]="willUseNativeAI()"
@@ -36,7 +35,6 @@
     }
 
     @if (!hasImages()) {
-      <!-- Initial capture area -->
       <div class="capture-area">
         <input
           #cameraInput
@@ -46,9 +44,6 @@
           (change)="onImageCaptured($event)"
           hidden
         />
-        <!-- Separate library input: `multiple` and `capture` don't combine
-             reliably on mobile browsers, so the camera stays single-shot and
-             multi-select lives on the picker without a capture attribute. -->
         <input
           #libraryInput
           type="file"
@@ -81,7 +76,6 @@
         <p class="capture-hint">{{ 'import.cameraHint' | translate }}</p>
         <p class="capture-hint multi-snap-hint">{{ 'import.multiSnapHint' | translate }}</p>
 
-        <!-- iOS-specific hint for better camera access -->
         @if (isIOS() && !isStandalone()) {
           <div class="ios-hint">
             <mat-icon>info</mat-icon>
@@ -90,7 +84,6 @@
         }
       </div>
     } @else {
-      <!-- Multi-image preview area -->
       <div class="multi-image-preview">
         @if (isProcessing()) {
           <div class="processing-overlay">
@@ -98,10 +91,9 @@
           </div>
         }
 
-        <!-- Image thumbnails with reordering -->
         <div class="image-grid" cdkDropList (cdkDropListDropped)="onImageDrop($event)">
           @for (image of capturedImages(); track image.id; let i = $index) {
-            <div class="image-item" cdkDrag>
+            <div class="image-item" cdkDrag [attr.data-photo]="i">
               <div class="image-number">{{ i + 1 }}</div>
               <img
                 [src]="image.previewUrl"
@@ -112,6 +104,7 @@
                 <button
                   mat-icon-button
                   type="button"
+                  data-move="up"
                   (click)="moveImageUp(i)"
                   [disabled]="i === 0 || isProcessing()"
                   [attr.aria-label]="'receiptImages.moveImageUp' | translate: { index: i + 1 }"
@@ -122,6 +115,7 @@
                 <button
                   mat-icon-button
                   type="button"
+                  data-move="down"
                   (click)="moveImageDown(i)"
                   [disabled]="i === imageCount() - 1 || isProcessing()"
                   [attr.aria-label]="'receiptImages.moveImageDown' | translate: { index: i + 1 }"
@@ -133,6 +127,7 @@
                   mat-icon-button
                   color="warn"
                   type="button"
+                  class="remove-btn"
                   (click)="removeImage(image.id)"
                   [disabled]="isProcessing()"
                   [attr.aria-label]="'receiptImages.removeImageNumber' | translate: { index: i + 1 }"
@@ -148,7 +143,6 @@
           }
         </div>
 
-        <!-- Add more photos button -->
         @if (canAddMore()) {
           <div class="add-more-area">
             <input
@@ -188,7 +182,6 @@
           </div>
         }
 
-        <!-- Hint for multiple images -->
         @if (imageCount() > 1) {
           <p class="sequence-hint">
             <mat-icon>info</mat-icon>
@@ -225,9 +218,6 @@
       [attr.aria-label]="isProcessing() ? (imageCount() > 1 ? ('import.processMultipleWithAI' | translate) : ('import.processWithAI' | translate)) : null"
     >
       @if (isProcessing()) {
-        <!-- The processing overlay's own spinner announces the page-level
-             state, but this button's own visible label is replaced too, so
-             it still needs its idle key back as the busy name. -->
         <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
       } @else {
         @if (imageCount() > 1) {

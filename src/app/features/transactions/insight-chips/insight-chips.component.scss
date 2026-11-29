@@ -1,10 +1,7 @@
-// Mirrors the quick-filter buttons in transaction-filters so the two rows
-// read as one control family.
 .insight-chips {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  // Gutter under the chips so the kept scrollbar draws below them, not over.
   padding-block-end: 12px;
   -webkit-overflow-scrolling: touch;
 }

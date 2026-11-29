@@ -17,7 +17,6 @@ export class QuickAddService {
   private router = inject(Router);
 
   openAddTransaction(): void {
-    // Open dialog directly - works from any page
     this.dialog.open(TransactionFormComponent, {
       width: '500px',
       maxWidth: '95vw',
@@ -27,7 +26,6 @@ export class QuickAddService {
   }
 
   openScanReceipt(): void {
-    // Same dialog config as the transactions page camera entry
     this.dialog.open(CameraCaptureComponent, {
       width: '500px',
       maxWidth: '95vw',

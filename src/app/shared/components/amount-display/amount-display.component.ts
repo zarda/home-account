@@ -16,18 +16,20 @@ import { CurrencyService } from '../../../core/services/currency.service';
       [class.text-lg]="size() === 'lg'"
       [class.text-xl]="size() === 'xl'"
       [class.text-2xl]="size() === '2xl'"
-    >
-      @if (showSign() && amount() !== 0) {
-        <span>{{ amount() > 0 ? '+' : '-' }}</span>
-      }
-      {{ formattedAmount() }}
-    </span>
+    >{{ shownAmount() }}</span>
+  `,
+  styles: `
+    span {
+      white-space: nowrap;
+    }
   `,
 })
 export class AmountDisplayComponent {
-  // Signal inputs: the computeds below track them, so the rendered amount
-  // and color update when a bound input changes — with plain @Input fields
-  // the computeds captured no dependencies and never recomputed.
+  /**
+   * Signal inputs: the computeds below track them, so the rendered amount
+   * and color update when a bound input changes — with plain `@Input` fields
+   * the computeds captured no dependencies and never recomputed.
+   */
   amount = input.required<number>();
   currency = input('USD');
   type = input<'income' | 'expense' | 'neutral'>('neutral');
@@ -41,9 +43,25 @@ export class AmountDisplayComponent {
     return this.currencyService.formatCurrency(Math.abs(this.amount()), this.currency());
   });
 
-  // Token-backed utilities (tailwind.config.js maps these to the CSS
-  // custom properties), so amounts follow the one income/expense pair
-  // app-wide and adapt to the theme without dark: variants.
+  /**
+   * The amount as shown. With `showSign`, a non-zero amount's sign is
+   * written against its figure, as Intl writes a signed amount and as the
+   * rows, the totals and Monthly show one: `-$15.99`, never `- $15.99`. The
+   * span holds the two on one line (`white-space: nowrap`): with no space
+   * between them a line could still break after the sign before a
+   * full-width yen, as in ja's `-￥3,000`.
+   */
+  shownAmount = computed(() => {
+    const amount = this.amount();
+    if (!this.showSign() || amount === 0) return this.formattedAmount();
+    return `${amount > 0 ? '+' : '-'}${this.formattedAmount()}`;
+  });
+
+  /**
+   * Token-backed utilities (tailwind.config.js maps these to the CSS
+   * custom properties), so amounts follow the one income/expense pair
+   * app-wide and adapt to the theme without dark: variants.
+   */
   colorClass = computed(() => {
     switch (this.type()) {
       case 'income':

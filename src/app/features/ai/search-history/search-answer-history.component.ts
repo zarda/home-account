@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -25,9 +38,11 @@ import {
 } from '../../../models';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NlAnswerCardComponent } from '../../../shared/components/nl-answer-card/nl-answer-card.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 /**
  * Every stored smart-search answer, newest first — the "see all" behind the
@@ -40,6 +55,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
   standalone: true,
   imports: [
     EmptyStateComponent,
+    LoadingSpinnerComponent,
     MatButtonModule,
     MatIconModule,
     NlAnswerCardComponent,
@@ -61,15 +77,38 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dateFormatService = inject(DateFormatService);
   private notifications = inject(NotificationService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
   history = inject(SearchAnswerHistoryService);
 
+  /**
+   * The saved answer a confirmed delete takes off the list, and its row's
+   * place among the rows, from the confirm until the list comes back
+   * without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
+
   isRefreshing = signal(false);
+
+  /**
+   * Whether the page's read of the saved answers is still out. The service's
+   * list starts empty, so until the read lands or ends an empty list says
+   * nothing about the account, and the page shows a spinner rather than
+   * the empty state. Answers the service already holds from an earlier
+   * visit show at once.
+   */
+  readonly isLoading = signal(true);
   private expandedId = signal<string | null>(null);
   private subscription?: Subscription;
   private categoriesSub?: Subscription;
 
-  // Read live from the subscription: a record deleted elsewhere collapses
-  // instead of lingering as stale data.
+  /**
+   * Read live from the subscription: a record deleted elsewhere collapses
+   * instead of lingering as stale data.
+   */
   expandedRecord = computed(() =>
     this.history.answers().find(r => r.id === this.expandedId()) ?? null);
   expandedAnswer = computed(() => {
@@ -78,11 +117,18 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   });
   expandedComputedAt = computed(() => this.expandedRecord()?.computedAt.toDate() ?? null);
 
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.history.answers().some(record => record.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
+
   ngOnInit(): void {
-    this.subscription = this.history.loadAnswers().subscribe();
-    // The card names each group from the catalog, and a refresh rolls child
-    // categories up to their parents from it; on a direct load no other page
-    // has loaded it.
+    this.subscription = this.history.loadAnswers()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe(() => this.isLoading.set(false));
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
   }
 
@@ -103,7 +149,6 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
       this.viewTransactions(recordToFilters(record));
       return;
     }
-    // Collapsing is not a use of the record, so it reports nothing.
     if (this.expandedId() === record.id) {
       this.expandedId.set(null);
       return;
@@ -129,6 +174,11 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
    * unchanged is indistinguishable from a button that did nothing, and a
    * rejected replay or write used to become an unhandled rejection while the
    * spinner cleared — the same silence either way.
+   *
+   * Refresh is held while this runs (disabledInteractive) rather than
+   * disabled: a disabled button gives up focus to the page, so a keyboard
+   * press left focus nowhere once the answer was updated. A press while it
+   * is held returns here at once.
    */
   async refreshExpanded(): Promise<void> {
     const record = this.expandedRecord();
@@ -141,7 +191,6 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
       const intent = recordToIntent(record);
       const fresh = await this.nlSearch.replayAggregate(intent.operation, intent.filters, intent.limit);
       await this.history.refreshAnswer(record.id, fresh);
-      // Past the recomputation, so the event counts what happened.
       this.analytics.trackSearchHistoryUsed({ action: 'refresh' });
       this.notifications.success(this.translationService.t('aiSearch.historyRefreshed'));
     } catch (error) {
@@ -167,8 +216,26 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
     });
     confirmRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
+        const index = this.history.answers().findIndex(listed => listed.id === record.id);
+        this.leaving.set({ id: record.id, index });
         void this.history.deleteAnswer(record.id);
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted answer's row has left the list: to the
+   * delete of the row now in its place, else of the row before it, else to
+   * the empty state, which holds no control and says the list is empty. The
+   * confirm gives focus back to the row's own delete, which leaves with the
+   * row and drops focus to the document; only then does it move, and focus
+   * the reader has put anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.history-list > li:nth-child(${place}) .history-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), 'app-empty-state'], {
+      onlyIfDropped: true,
     });
   }
 

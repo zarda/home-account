@@ -70,11 +70,6 @@ export function suggestCurrency(evidence: CurrencyEvidence): CurrencySuggestion 
     fromCountry(evidence.localeRegion, 'locale'),
   ];
   const first = rungs.find((rung): rung is CurrencySuggestion => rung !== null);
-  // `!first` is silence: no rung had usable evidence, so there is nothing to
-  // offer. `first.code === currentCurrency` is different — a rung answered,
-  // and a lower rung must not be given the chance to contradict it with
-  // weaker evidence, so the ladder stops here and offers nothing rather than
-  // falling through.
   if (!first || first.code === evidence.currentCurrency) {
     return null;
   }

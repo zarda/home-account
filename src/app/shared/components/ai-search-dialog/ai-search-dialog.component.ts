@@ -100,8 +100,10 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   });
 
   historyPreview = computed(() => this.answerHistory.answers().slice(0, 5));
-  // The find survives deletion and refresh: the record is always read live
-  // from the subscription, so a deleted record simply closes the snapshot.
+  /**
+   * The find survives deletion and refresh: the record is always read live
+   * from the subscription, so a deleted record simply closes the snapshot.
+   */
   openedRecord = computed(() =>
     this.answerHistory.answers().find(r => r.id === this.openedRecordId()) ?? null);
   snapshotAnswer = computed(() => {
@@ -115,11 +117,13 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
     && !this.openedRecord()
     && this.historyPreview().length > 0);
 
+  /**
+   * Holds the answer history and the category catalog while the dialog is open. A search reads the
+   * catalog to interpret the question, scope a category with its children and name each group, and the
+   * dialog opens from pages that never load it.
+   */
   ngOnInit(): void {
     this.historySubscription = this.answerHistory.loadAnswers().subscribe();
-    // A search reads the catalog to interpret the question, scope a category
-    // with its children and name each group, and the dialog opens from pages
-    // that never load it.
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
   }
 
@@ -188,7 +192,6 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
       const intent = recordToIntent(record);
       const fresh = await this.nlSearch.replayAggregate(intent.operation, intent.filters, intent.limit);
       await this.answerHistory.refreshAnswer(record.id, fresh);
-      // Past the recomputation, so the event counts what happened.
       this.analytics.trackSearchHistoryUsed({ action: 'refresh' });
       this.notifications.success(this.translationService.t('aiSearch.historyRefreshed'));
     } catch (error) {
@@ -291,8 +294,6 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   goalName(goalId: string): string {
     const goal = this.goalService.goals().find(g => g.id === goalId)
       ?? this.fallbackGoals().find(g => g.id === goalId);
-    // Unlike a category: no t() (goal names are the user's own text, not
-    // i18n keys) and no Unknown (a missing goal reads better as its id).
     return goal?.name ?? goalId;
   }
 

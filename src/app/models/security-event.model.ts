@@ -1,7 +1,9 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-// Named alias rather than a bare literal so later entry kinds can be added
-// without reshaping documents that are already stored.
+/**
+ * Named alias rather than a bare literal so later entry kinds can be added
+ * without reshaping documents that are already stored.
+ */
 export type SecurityEventType = 'signIn';
 
 /**
@@ -17,6 +19,6 @@ export interface SecurityEvent {
   type: SecurityEventType;
   occurredAt: Timestamp;
   platform: string;
-  createdAt?: Timestamp;  // stamped by FirestoreService.addDocument
-  updatedAt?: Timestamp;  // stamped by FirestoreService.addDocument
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }

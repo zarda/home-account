@@ -105,6 +105,10 @@ nothing forgotten.
 
 - **Only what is ahead.** A bill due today and a budget alert have no
   `schedule.at`. They were raised when they were due and are not raised twice.
+  *Amended by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a bill whose 09:00 request is still pending on its day is booked again at
+  that moment, in the new words.*
 - **Only once the account's own catalog is the one loaded.** The comparison is
   between the record and the account's language, and it waits until the
   catalog in use is that language's. The device's language at start is no
@@ -141,6 +145,11 @@ host that forgets fails in silence. `material:check` gains a third rule: a
 component whose template declares a `<mat-datepicker>` lists the directive in
 its `imports`. Ten do.
 
+*Amended by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+the rule also fails any range picker, and a calendar created in code without
+the directive.*
+
 ### The sort description is a sentence
 
 The key keeps its name and its three bindings: *Sort the list by this
@@ -161,6 +170,12 @@ boolean or a number. It fails naming the event, the parameter and the value.
 The comments and the doc now say what holds what: the compiler the event and
 parameter names, the runtime check the values, the registry check that every
 declared value is written somewhere.
+
+*Amended by
+[0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+a value counts only where its event's senders' import graph quotes it, testing
+helpers are no app code, and the compiler holds each value too, since the
+taxonomy is typed.*
 
 ### The budgets page follows a tab link while open
 
@@ -196,10 +211,19 @@ unchanged and the binding wrote nothing.
 - **Looking for a value only in its sender's files.** `receipt_import`,
   `receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or
   a model file wrote; every one would fail.
+  *Amended by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  it looks in the senders' import graph instead, which takes in the helpers
+  and model files they import; the sender's own files alone stay rejected.*
 - **Narrowing the wrappers' types** so the compiler would hold the values.
   A JSON import cannot be read `as const`, and a second, typed copy of the
   taxonomy is what the JSON exists to avoid (the script reads it with
   `JSON.parse`).
+  *Reversed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  the taxonomy is a typed `as const` object in `analytics-events.ts`, which
+  the registry check transpiles, so there is one copy and the compiler holds
+  each value.*
 - **Sending `transaction_add` from the wizard** with `ai_import` and `mixed`,
   as #517 offers. 0185 rejected it.
 - **Leaving `tab` on the URL** and following it only when it changes. The
@@ -286,6 +310,9 @@ The run did not switch to the dark theme.
 - **#517's check looks anywhere under `src/app`**, not at "a sender". The
   issue asks for a declared value no sender can produce; the check holds the
   weaker and decidable form, that some code writes it.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  it looks in the senders' import graph.*
 - **#446 is closed without a device run of the tap.** Its tap listener has
   unit cases; the browser run sent the worker's message to the page.
 - **The `tab` parameter leaves the URL**, which no issue asks for.
@@ -307,6 +334,11 @@ The run did not switch to the dark theme.
 - The transaction list renders as cards at the smoke harness's width, so its
   sort has no header there. The collation is held by the list's spec and the
   browser journey.
+  *Corrected by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  true of `app.smoke.spec.ts`, which keeps Karma's width; three other smoke
+  specs fake a 1440px window and open the list as its table, and the sort's
+  own emulator case does too.*
 - A hidden pane paints no frame, so anything that waits on a
   `ResizeObserver` reads as broken there.
 
@@ -317,10 +349,20 @@ The run did not switch to the dark theme.
 - **A reminder due the same morning keeps the old language.** On its day a
   bill is produced with no `schedule.at`, so a 09:00 notification still
   pending when the language changes that morning is not booked again.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a re-booking sweep reads the pending list once and books such a reminder
+  again under its own id, at the moment its pending request holds, while that
+  moment is ahead. Not read on a device (#560).*
 - **A switch made on another device arrives at the next start.** The account
   document is read once, at sign-in.
 - **Nothing was read on a device.** The re-booking is proved against the
   plugin's stand-in, from stored rules in the emulator.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a device run read the booking, the 09:00 banner and its tap landing on the
+  bill's row in the native build on the simulator; the re-booked reminder in
+  another language was not read (#560).*
 - **The web has nothing to re-book**, and a web reminder raised in the old
   language stays as it was shown.
 
@@ -328,12 +370,26 @@ The run did not switch to the dark theme.
 
 - **The comparison label stays in the language the calendar opened in.**
   Nothing in the app reads it. A range picker would.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `material:check` fails any range picker until the directive is widened for
+  it, so no page can show the label stale.*
 - **The directive reads a private field of Material's.** Its spec fails if the
   field moves; nothing fails if Material starts listening for itself and the
   directive becomes redundant, except the pin that a host without it keeps the
   old label.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  the pin that fails once Material relabels by itself now says, in its
+  failure, to remove the directive and the calendar rule; the private read
+  stays.*
 - **A calendar created in code, or declared in a template another component
   projects, is not seen by the rule.** There is none.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a calendar created in code without the directive fails `material:check`; a
+  projected calendar was never a blind spot, since the rule and the directive
+  match it where it is written.*
 
 ### The taxonomy
 
@@ -341,17 +397,52 @@ The run did not switch to the dark theme.
   some file whether or not the event's sender can produce it. Many
   declared values are written in exactly one file, so the check is thin and
   true.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a value counts only where a file in its event's senders' import graph quotes
+  it. The graph is a floor still: `none` is quoted in 4 of the 47 files of
+  `receipt_import`'s.*
 - **Only `.ts` files are read**, the non-spec `testing/` helpers among them.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a testing helper is neither a source nor a call site, and a tracking call
+  made from a template fails.*
 - **The doc's value cells are still not compared** with the taxonomy.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  each value cell is held to the union of its parameter's declared values,
+  both ways.*
 - **No type holds a value.** The runtime check is the only thing between a
   call site and an undeclared one.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  the taxonomy is a typed object, so the compiler holds each parameter to its
+  declared values; the runtime check stays.*
 
 ### The rest
 
 - **The filter dates' stale parse error across a switch** (0182) stands.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `RelabelOpenCalendarDirective` revalidates its input on a change of language
+  or date format.*
 - **The sort is not walked by a smoke case** (above).
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `transaction-sort.smoke.spec.ts` clicks the Description header at 1440px in
+  en and reads it re-sorted in tc.*
 - **`/reports?tab=` keeps its parameter and is read once**, as the budgets
   page was. No notification links there.
+  *Closed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  the page follows the link while it is open and takes it off the URL, as the
+  budgets page does.*
 - **#446's other gaps stand**: a web tap in the first idle window after load
   only focuses the tab, a week that gains news after the last sweep is not
   nudged, and no shortcut can be rebound.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  a web tap heard before the idle task lands, an add or update this device
+  saves in a quiet week books the nudge, and the single-key shortcuts can be
+  turned off; nothing is rebound, and another device's expense waits for the
+  next sweep.*

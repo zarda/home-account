@@ -107,8 +107,6 @@ describe('GoalProgressCardComponent', () => {
   });
 
   it('reads progress as manual plus linked, on every figure at once', () => {
-    // 750 manual + 750 linked = 1500 of 3000: the percentage, the remaining
-    // amount and the reached flag must all see the same total.
     fixture.componentRef.setInput('goal', goal({ linkedAmount: 750 }));
     fixture.detectChanges();
 
@@ -127,7 +125,7 @@ describe('GoalProgressCardComponent', () => {
   });
 
   it('exposes the linked share only when there is one', () => {
-    expect(component.linkedAmount()).toBe(0); // pre-link document
+    expect(component.linkedAmount()).toBe(0);
 
     fixture.componentRef.setInput('goal', goal({ linkedAmount: 120 }));
     fixture.detectChanges();
@@ -170,14 +168,6 @@ describe('GoalProgressCardComponent', () => {
   });
 });
 
-/**
- * The cases above override the template to `<div></div>`, so they prove the
- * computeds and nothing else: the four `@if` gates on the card (the target
- * date, the linked breakdown, the reached note, the checklist), the
- * "View transactions" button that only exists once linked money arrives, and
- * the five outputs each control emits are all unproven by them. This is the
- * card as a user meets it.
- */
 describe('GoalProgressCardComponent, through its own template', () => {
   let fixture: ComponentFixture<GoalProgressCardComponent>;
   let component: GoalProgressCardComponent;
@@ -224,8 +214,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     expect(text('.kind-icon')).toBe('savings');
   });
 
-  // The Goals tab lists the cards under the page's own h1, as the Budgets tab
-  // lists its cards, so each goal's name is an h2, as each budget's is.
   it('names the goal in an h2, one level under the page', () => {
     card({ kind: 'project', items: [{ name: 'Deposit', amount: 100, done: false }] });
 
@@ -386,7 +374,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     expect(text('.goal-note')).toBe('Three months of expenses');
   });
 
-  // A token colour, not an opacity, so the high-contrast theme reaches it.
   it('strikes a done item through without fading it', () => {
     card({
       items: [
@@ -400,14 +387,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     expect(getComputedStyle(done).opacity).toBe('1');
   });
 
-  /**
-   * #533: a secondary line rests in the muted token, not a fade. A fade
-   * lowers a line against whatever it sits on, and the high-contrast palette
-   * deepens the token but can never reach an opacity. The card is filled so
-   * every faded line renders at once: the target date and its glyph, the
-   * target, the linked share, the remaining amount, the checklist count, an
-   * item's amount and the note.
-   */
   it('rests every secondary line in the muted token, at AA on the card, in all four palettes', () => {
     card({
       targetDate: Timestamp.fromDate(new Date('2026-12-01T00:00:00Z')),
@@ -442,13 +421,10 @@ describe('GoalProgressCardComponent, through its own template', () => {
       });
     }
 
-    // Four palettes prove four things only while high contrast moves the token.
     expect(muted.get('high contrast')).withContext('light high contrast').not.toBe(muted.get('plain'));
     expect(muted.get('dark high contrast')).withContext('dark high contrast').not.toBe(muted.get('dark'));
   });
 
-  // The reached note is the card's good news, so it speaks in the card's own
-  // colour rather than the muted one its `.status` class would give it.
   it('lets the reached note keep the card\'s own colour, unfaded and at AA, in all four palettes', () => {
     card({ contributedAmount: 3000 });
     const note = el().querySelector<HTMLElement>('.status.reached-note');
@@ -469,10 +445,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     }
   });
 
-  // Material paints the indicator as the inner bar's top border, from
-  // --mat-progress-bar-active-indicator-color alone. It is a graphic, so its
-  // floor is 3:1 (WCAG 1.4.11), against the track it runs along and the card
-  // around it.
   it("draws a reached goal's bar apart from one in progress, at 3:1 or better on its track and the card, in both themes", () => {
     const part = (selector: string) => el().querySelector<HTMLElement>(selector)!;
     const states = [
@@ -504,21 +476,13 @@ describe('GoalProgressCardComponent, through its own template', () => {
     }
   });
 
-  // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
   it("paints the kind icon in the theme's primary, at 3:1 or better on the card, in both themes", () => {
     card();
     const icon = el().querySelector<HTMLElement>('.kind-icon')!;
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--mat-sys-primary)';
-        document.body.appendChild(probe);
-        try {
-          settleAnimations(document);
-          expect(getComputedStyle(icon).color).withContext(theme).toBe(getComputedStyle(probe).color);
-        } finally {
-          probe.remove();
-        }
+        const primary = tokenValue('--mat-sys-primary');
+        expect(getComputedStyle(icon).color).withContext(theme).toBe(primary);
         expect(ratio(paintedColor(icon), paintedBackground(icon)))
           .withContext(`${theme} on the card`)
           .toBeGreaterThanOrEqual(3);
@@ -526,15 +490,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     }
   });
 
-  /**
-   * The account's text size scales the page's root: AccessibilityService
-   * writes --app-font-scale on <html>, and styles.scss sizes the root from it.
-   * A size in the app's type scale is in rem and follows it; a px size stays
-   * where it was while the words round it grow. Every size the card sets is
-   * read on a filled card and on a reached one, at the default scale and at
-   * 1.3, the largest the account offers: a line of type at its token, and a
-   * glyph set in such a line at its token, its box and line box the same.
-   */
   it("sets its type in the app's scale, so every size it sets follows the account's text size", () => {
     const lines: [string, string][] = [
       ['.goal-date', '--text-xs'],
@@ -544,7 +499,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
       ['.item-amount', '--text-xs'],
       ['.goal-note', '--text-sm'],
     ];
-    // A box is laid out in 64ths of a pixel, so 1em of 18.2px is 18.19.
     const expectSquare = (icon: Element | null, token: string, label: string) => {
       expect(icon).withContext(label).not.toBeNull();
       if (!icon) return;
@@ -583,15 +537,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
     }
   });
 
-  /**
-   * On a 320px phone the Goals tab gives each card 248px. The card keeps
-   * every control whole and on the card there: Edit and Delete apart, so a
-   * press meant for one never lands on the other, and the foot's two buttons
-   * on a row of their own each when they no longer fit one together, each
-   * label on one line. Karma serves none of the app's fonts, so each
-   * platform measures in its own fallback; the Linux runner's is DejaVu Sans,
-   * which Verdana matches to within a few pixels.
-   */
   describe("at the width the Goals tab gives a card on a 320px phone", () => {
     const face = "Verdana, 'DejaVu Sans', sans-serif";
 
@@ -607,8 +552,6 @@ describe('GoalProgressCardComponent, through its own template', () => {
 
     const box = (node: Element) => node.getBoundingClientRect();
 
-    // Material lays a 48px touch span round each 40px icon button, 4px past
-    // its edge on every side; two buttons that touch share 8px of it.
     it('holds Edit and Delete apart: each a 40px target, and the touch spans round them clear of each other', () => {
       card();
       const [edit, remove] = Array.from(el().querySelectorAll<HTMLElement>('.goal-actions button'));

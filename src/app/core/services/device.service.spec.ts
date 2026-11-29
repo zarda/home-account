@@ -10,7 +10,6 @@ describe('DeviceService', () => {
   });
 
   it('should not report a desktop browser as mobile', () => {
-    // Karma runs in headless desktop Chrome
     expect(service.isMobile()).toBeFalse();
   });
 

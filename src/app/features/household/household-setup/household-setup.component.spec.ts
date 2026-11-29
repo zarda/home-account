@@ -15,8 +15,16 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { TranslationService } from '../../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
+import {
+  accessibleDescription,
+  accessibleName,
+  catalogTranslationStub,
+  catalogTranslator,
+  createTranslationStub,
+  holdsShownWords,
+  provideNoMotion
+} from '../../../core/services/testing';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HouseholdInvite, HouseholdMembership, LEDGER_COPY_FIELDS, MAX_HOUSEHOLDS_PER_ACCOUNT } from '../../../models';
 import { HouseholdPageFocus } from '../household-focus';
@@ -43,8 +51,6 @@ function invite(overrides: Partial<HouseholdInvite> = {}): HouseholdInvite {
   };
 }
 
-// Rendered throughout (ADR 0144): the form's refusal, the invite lines and
-// the buttons that act on them are all template facts.
 describe('HouseholdSetupComponent', () => {
   let fixture: ComponentFixture<HouseholdSetupComponent>;
   let receivedInvites: ReturnType<typeof signal<HouseholdInvite[]>>;
@@ -118,7 +124,6 @@ describe('HouseholdSetupComponent', () => {
             ...household,
             receivedInvites,
             memberships,
-            // As the service derives it.
             liveMemberships: computed(() => memberships().filter(membership => !membership.ended))
           }
         },
@@ -247,7 +252,6 @@ describe('HouseholdSetupComponent', () => {
       createButton().click();
       render();
 
-      // Held, not disabled: a disabled button would drop focus on the document.
       expect(held(createButton())).toBe(true);
       expect(createButton().disabled).toBe(false);
       createButton().click();
@@ -379,15 +383,57 @@ describe('HouseholdSetupComponent', () => {
       expect(row.querySelector('button.invite-decline')).not.toBeNull();
     });
 
-    it('ties each invite’s buttons to its household name', () => {
+    it('names each invite’s buttons by its household, and describes them by nothing that repeats the household', () => {
       receivedInvites.set([invite()]);
       render();
 
       const row = inviteRows()[0];
-      const nameId = row.querySelector('.invite-name')?.id;
-      expect(nameId).toBeTruthy();
-      expect(row.querySelector('button.invite-accept')?.getAttribute('aria-describedby')).toBe(nameId!);
-      expect(row.querySelector('button.invite-decline')?.getAttribute('aria-describedby')).toBe(nameId!);
+      const name = JSON.stringify({ name: 'The Lins' });
+      for (const [selector, key] of [['button.invite-accept', 'acceptNamed'], ['button.invite-decline', 'declineNamed']]) {
+        const control = row.querySelector(selector);
+        expect(control?.getAttribute('aria-label')).withContext(selector).toBe(`household.setup.${key}:${name}`);
+        expect(control?.hasAttribute('aria-describedby')).withContext(selector).toBeFalse();
+      }
+    });
+
+    describe('in the words a reader sees', () => {
+      function renderIn(l: SupportedLocale): void {
+        fixture.destroy();
+        (fixture.nativeElement as HTMLElement).remove();
+        Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(l));
+        fixture = TestBed.createComponent(HouseholdSetupComponent);
+        render();
+      }
+
+      const shownBy = (control: Element): string =>
+        control.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`names each Accept and Decline by its household and the words they show, in ${l}`, () => {
+          const t = catalogTranslator(l);
+          const strict = catalogTranslator(l, { strict: true });
+          receivedInvites.set([invite(), invite({ householdId: 'h2', householdName: 'Flat 4B', inviterName: 'Sam' })]);
+          renderIn(l);
+          const households = ['The Lins', 'Flat 4B'];
+          expect(inviteRows().length).withContext('both invites').toBe(2);
+
+          inviteRows().forEach((row, i) => {
+            for (const [selector, key] of [['button.invite-accept', 'accept'], ['button.invite-decline', 'decline']] as const) {
+              const control = row.querySelector<HTMLButtonElement>(selector);
+              expect(control).withContext(`${households[i]}'s ${key}`).not.toBeNull();
+              const name = accessibleName(control!);
+              const shown = shownBy(control!);
+              expect(shown).withContext(`${households[i]}'s ${key} shows its word`).toBe(t(`household.setup.${key}`));
+              expect(name).withContext(`"${name}" names ${households[i]}`).toContain(households[i]);
+              expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+              expect(accessibleDescription(control!))
+                .withContext(`"${name}" is described by nothing that repeats ${households[i]}`)
+                .toBe('');
+              expect(name).toBe(strict(`household.setup.${key}Named`, { name: households[i] }));
+            }
+          });
+        });
+      }
     });
 
     describe('accepting', () => {
@@ -436,14 +482,12 @@ describe('HouseholdSetupComponent', () => {
         expect(notification.error).toHaveBeenCalledOnceWith('household.errors.offline');
       });
 
-      /**
-       * The disclosure is the one place a joiner learns what the others will
-       * read: only the rows they share, and of each only the fields a ledger
-       * copy carries. The key is asserted above; the copy under it is
-       * asserted here, in the catalog every other locale is kept at parity
-       * with.
-       */
       describe('the disclosure copy', () => {
+        /**
+         * The disclosure in English, the catalog every other locale is kept at
+         * parity with: the one place a joiner learns that the others read only
+         * the rows shared, and of each only the fields a ledger copy carries.
+         */
         const copy = en.household.setup.acceptDisclosure;
 
         it('keeps the sender line first and names the household', () => {

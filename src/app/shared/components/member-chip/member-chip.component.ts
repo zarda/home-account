@@ -34,8 +34,10 @@ export class MemberChipComponent {
 
   member = input.required<HouseholdMemberIdentity>();
 
-  // Resets whenever the picture's address changes, so a failure never
-  // outlives the picture that failed.
+  /**
+   * Resets whenever the picture's address changes, so a failure never
+   * outlives the picture that failed.
+   */
   protected readonly photoFailed = linkedSignal({
     source: () => this.member().photoURL,
     computation: () => false
@@ -52,7 +54,9 @@ export class MemberChipComponent {
   /** What the chip says: the name, or the word for a member who gave none. */
   protected readonly name = computed(() => memberDisplayName(this.member().displayName, key => this.translation.t(key)));
 
-  // By code point, so a name that opens with a character outside the Basic
-  // Multilingual Plane is not split in half. Only a name gives an initial.
+  /**
+   * By code point, so a name that opens with a character outside the Basic
+   * Multilingual Plane is not split in half. Only a name gives an initial.
+   */
   protected readonly initial = computed(() => Array.from(this.given())[0]?.toLocaleUpperCase() ?? '');
 }

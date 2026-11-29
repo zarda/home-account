@@ -63,9 +63,6 @@ let hintSeq = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './file-dropzone.component.html',
   styleUrl: './file-dropzone.component.scss',
-  // On the host rather than the template: a template click on the zone, an
-  // element with no tabindex, fails interactive-supports-focus, and the zone
-  // must not be a tab stop or a button. Browse is both, inside it.
   host: {
     '(click)': 'onZoneClick($event)',
   },
@@ -89,34 +86,34 @@ export class FileDropzoneComponent implements OnDestroy {
 
   isDragOver = signal(false);
   selectedFiles = signal<File[]>([]);
-  // What the banner refuses, not its words: the sentences are written as it
-  // renders, in the language the page is in then, so a reader who switches
-  // language with a refusal standing reads it in the new one. Writing a list
-  // equal to the standing one is no change and brings nothing into view; a
-  // fresh pick empties it first, so its refusals always do.
+  /**
+   * What the banner refuses, not its words: the sentences are written as it
+   * renders, in the language the page is in then, so a reader who switches
+   * language with a refusal standing reads it in the new one. Writing a list
+   * equal to the standing one is no change and brings nothing into view; a
+   * fresh pick empties it first, so its refusals always do.
+   */
   private readonly refusals = signal<readonly Refusal[]>([], { equal: sameRefusals });
   readonly hasError = computed(() => this.refusals().length > 0);
-  // One sentence a file, joined by the reader's own stop through
-  // joinSentences, the import area's one way to join two sentences: a Latin
-  // one and a space in en, 。 alone in ja and tc. None of the four sentences
-  // ends in a stop of its own in any catalog, so none is given up.
+  /**
+   * One sentence a file, joined by the reader's own stop through
+   * joinSentences, the import area's one way to join two sentences: a Latin
+   * one and a space in en, 。 alone in ja and tc. None of the four sentences
+   * ends in a stop of its own in any catalog, so none is given up.
+   */
   readonly errorMessage = computed(() =>
     this.refusals()
       .map(r => this.refusal(r.name, r.reason))
       .reduce((lead, next) => joinSentences((k, p) => this.translationService.t(k, p), lead, next), '')
   );
 
-  // Keyed by the File itself: two files can share a name (two iOS captures
-  // are both image.jpg), and each row shows its own photo.
+  /**
+   * Keyed by the File itself: two files can share a name (two iOS captures
+   * are both image.jpg), and each row shows its own photo.
+   */
   private filePreviews = new Map<File, string>();
 
   constructor() {
-    // The banner sits below the zone, and the zone fills the first screen
-    // of a short window, so a refusal shown only there changed nothing a
-    // sighted user could see. It is brought into view after the render that
-    // inserts it or changes what it refuses, without smooth motion and
-    // without focus: an alert is announced where it is. A language switch
-    // rewrites its words in place and moves nothing.
     effect(() => {
       if (this.refusals().length === 0) return;
       untracked(() => afterNextRender(
@@ -158,7 +155,7 @@ export class FileDropzoneComponent implements OnDestroy {
     return this.places().photos.size;
   }
 
-  // The badges, the arrows and the drag handles stand once two photos are listed.
+  /** The badges, the arrows and the drag handles stand once two photos are listed. */
   readonly hasMultipleImages = computed(() => this.photoCount() > 1);
 
   /** What Browse's aria-describedby names: the hint under the zone's title. */
@@ -202,6 +199,12 @@ export class FileDropzoneComponent implements OnDestroy {
     this.isDragOver.set(false);
   }
 
+  /**
+   * Takes the dropped files as a pick takes its own, but hands no focus on:
+   * a drop that takes a focused Browse away with the empty zone leaves focus
+   * on the page, where a pick through Browse goes on to Add more. That loss
+   * is known, not intended.
+   */
   onDrop(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -213,25 +216,52 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
+  /**
+   * A pick through Browse takes Browse away: the list stands in the empty
+   * zone's place, and a focused button taken out of the page drops focus to
+   * the page itself. So when focus was inside the zone as the pick landed,
+   * which is Browse or Add more, both buttons, and the pick listed a file,
+   * focus goes on to Add more, the list's own way to pick again, as a remove
+   * hands it on. Whether it was is read before the files are taken. A pointer
+   * click on the zone and a tap on WebKit, which focuses no button, leave
+   * focus on the page, and a pick that finds it outside the zone leaves it
+   * there; a drop never comes here. Focus the host has moved by the render
+   * stays where the host put it.
+   */
   onFileSelect(event: Event): void {
     const input = event.target as HTMLInputElement;
+    const held = this.host.nativeElement.contains(document.activeElement);
     if (input.files) {
-      this.processFiles(Array.from(input.files));
+      const taken = this.processFiles(Array.from(input.files));
+      if (held && taken.length > 0) focusWhenRendered(this.focus, ['.add-more-btn'], { onlyIfDropped: true });
     }
-    // Reset input so same file can be selected again
     input.value = '';
   }
 
-  private processFiles(files: File[]): void {
-    if (this.take(files).length > 0) this.filesSelected.emit(this.selectedFiles());
+  /** Takes a pick or a drop, emits the list when it took a file, and returns what it took. */
+  private processFiles(files: File[]): File[] {
+    const taken = this.take(files);
+    if (taken.length > 0) this.filesSelected.emit(this.selectedFiles());
+    return taken;
   }
 
-  // Checks each file, writes what the banner refuses, mints the previews of
-  // what passed and lists it, then returns what it took. The banner starts
-  // empty, unless `keepStanding` asks to keep the refusals it already shows:
-  // the new ones, `upstream` first, are then added after those. Starting
-  // empty is a change of its own, so a file refused again, whose list equals
-  // the standing one, still brings the banner into view again.
+  /**
+   * Checks each file, writes what the banner refuses, mints the previews of
+   * what passed and lists it, then returns what it took. The banner starts
+   * empty, unless `keepStanding` asks to keep the refusals it already shows:
+   * the new ones, `upstream` first, are then added after those. Starting
+   * empty is a change of its own, so a file refused again, whose list equals
+   * the standing one, still brings the banner into view again.
+   *
+   * Lists what it takes with the photos above every other file: a new photo
+   * goes in before the first file that is no photo, and each kind keeps the
+   * order it came in. CDK slides the photos a drag passes by the dragged
+   * row's height and its gap to the next photo, which is exact only while
+   * the photos stand together; a CSV between two photos widened that gap by
+   * its own row, so a passed photo, or the slot, was drawn over it. The
+   * wizard reads the photos and the other files apart, each in list order,
+   * so what it processes is the same.
+   */
   private take(files: readonly File[], upstream: readonly Refusal[] = [], keepStanding = false): File[] {
     if (!keepStanding) this.refusals.set([]);
     const refused: Refusal[] = [...this.refusals(), ...upstream];
@@ -239,15 +269,11 @@ export class FileDropzoneComponent implements OnDestroy {
     const validFiles: File[] = [];
 
     for (const file of files) {
-      // Check file size. Both refusals are read by whoever tried to import,
-      // so their sentences come from the catalog as the banner renders; the
-      // file's own name is the one part that stays as the disk spells it.
       if (file.size > this.maxFileSize) {
         refused.push({ name: file.name, reason: 'tooLarge' });
         continue;
       }
 
-      // Check file type
       if (!this.isValidFileType(file)) {
         refused.push({ name: file.name, reason: 'type' });
         continue;
@@ -261,11 +287,18 @@ export class FileDropzoneComponent implements OnDestroy {
     if (validFiles.length === 0) return [];
     if (this.multiple) {
       this.mintPreviews(validFiles);
-      this.selectedFiles.update(current => [...current, ...validFiles]);
+      this.selectedFiles.update(current => {
+        const photo = (f: File) => this.isImageFile(f);
+        const other = (f: File) => !this.isImageFile(f);
+        return [
+          ...current.filter(photo),
+          ...validFiles.filter(photo),
+          ...current.filter(other),
+          ...validFiles.filter(other),
+        ];
+      });
       return validFiles;
     }
-    // Single mode replaces the selection, so whatever it displaced has to
-    // be released — nothing else will ever refer to it again.
     const kept = validFiles.slice(0, 1);
     this.selectedFiles().forEach(f => {
       if (!kept.includes(f)) this.revokePreview(f);
@@ -275,10 +308,12 @@ export class FileDropzoneComponent implements OnDestroy {
     return kept;
   }
 
-  // Generates the previews of the images take() lists, and of no other: a
-  // blob for a file left off the list would live until the zone goes. The
-  // same File taken again would otherwise overwrite its entry and leave the
-  // old blob alive with nothing pointing at it.
+  /**
+   * Generates the previews of the images take() lists, and of no other: a
+   * blob for a file left off the list would live until the zone goes. The
+   * same File taken again would otherwise overwrite its entry and leave the
+   * old blob alive with nothing pointing at it.
+   */
   private mintPreviews(files: readonly File[]): void {
     for (const file of files) {
       if (this.isImageFile(file)) {
@@ -288,15 +323,14 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
-  // One sentence per reason, each under a literal key: the catalog check
-  // reads only literal `t(` arguments. The zone's own two refusals come
-  // through here too, so a file refused upstream reads as one refused here.
+  /**
+   * One sentence per reason, each under a literal key: the catalog check
+   * reads only literal `t(` arguments. The zone's own two refusals come
+   * through here too, so a file refused upstream reads as one refused here.
+   */
   private refusal(name: string, reason: ShareRefusalReason): string {
     switch (reason) {
       case 'tooLarge':
-        // The limit named is this zone's: the share gate's ceiling
-        // (IMPORT_FILE_MAX_BYTES) unless a host sets a smaller
-        // [maxFileSize], and the wizard does not.
         return this.translationService.t('import.fileTooLarge', {
           name,
           limit: this.formatFileSize(this.maxFileSize),
@@ -314,12 +348,10 @@ export class FileDropzoneComponent implements OnDestroy {
     const extension = '.' + file.name.split('.').pop()?.toLowerCase();
     const acceptedExtensions = this.acceptedTypes.split(',').map(t => t.trim().toLowerCase());
 
-    // Check by extension
     if (acceptedExtensions.includes(extension)) {
       return true;
     }
 
-    // Check by MIME type
     const mimeTypeMap: Record<string, string[]> = {
       '.csv': ['text/csv', 'application/vnd.ms-excel'],
       '.pdf': ['application/pdf'],
@@ -339,9 +371,11 @@ export class FileDropzoneComponent implements OnDestroy {
     return false;
   }
 
-  // The component holds blob URLs, so it has to release them when it goes:
-  // the wizard renders one of these, so a session without this leaked two
-  // sets of previews per image, not one.
+  /**
+   * The component holds blob URLs, so it has to release them when it goes:
+   * the wizard renders one of these, so a session without this leaked two
+   * sets of previews per image, not one.
+   */
   ngOnDestroy(): void {
     this.filePreviews.forEach(url => URL.revokeObjectURL(url));
     this.filePreviews.clear();
@@ -355,11 +389,13 @@ export class FileDropzoneComponent implements OnDestroy {
     }
   }
 
-  // For a host that has already let these files go from its own selection:
-  // every change here emits the whole list, so a file this list still held
-  // would walk back into the host's with the next add, remove or reorder.
-  // It emits nothing: the host is the one asking, its selection is written
-  // already, and an emit would run its handler over that selection again.
+  /**
+   * For a host that has already let these files go from its own selection:
+   * every change here emits the whole list, so a file this list still held
+   * would walk back into the host's with the next add, remove or reorder.
+   * It emits nothing: the host is the one asking, its selection is written
+   * already, and an emit would run its handler over that selection again.
+   */
   forget(files: readonly File[]): void {
     const gone = this.selectedFiles().filter(f => files.includes(f));
     const kept = this.selectedFiles().filter(f => !gone.includes(f));
@@ -367,16 +403,18 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.set(kept);
   }
 
-  // For a host that received files elsewhere (a share reaches the wizard,
-  // not this zone): they join this list as a pick's would, so the next add,
-  // remove or reorder emits them with the rest, and the files a gate
-  // upstream refused are named in this banner, after any refusal it still
-  // shows. A file already listed, or repeated in the batch, is taken once.
-  // It emits nothing: the host is the one asking, its selection is written
-  // from this list once the call returns, and an emit would run its handler
-  // over that selection twice. The host asks after an await, so the zone
-  // can be gone by then, and a preview minted once it is has no destroy
-  // left to release it: it takes nothing.
+  /**
+   * For a host that received files elsewhere (a share reaches the wizard,
+   * not this zone): they join this list as a pick's would, so the next add,
+   * remove or reorder emits them with the rest, and the files a gate
+   * upstream refused are named in this banner, after any refusal it still
+   * shows. A file already listed, or repeated in the batch, is taken once.
+   * It emits nothing: the host is the one asking, its selection is written
+   * from this list once the call returns, and an emit would run its handler
+   * over that selection twice. The host asks after an await, so the zone
+   * can be gone by then, and a preview minted once it is has no destroy
+   * left to release it: it takes nothing.
+   */
   adopt(files: readonly File[], refused: readonly RefusedShare[] = []): File[] {
     if (this.destroyRef.destroyed) return [];
     const listed = this.selectedFiles();
@@ -384,18 +422,31 @@ export class FileDropzoneComponent implements OnDestroy {
     return this.take(fresh, refused.map(r => ({ name: r.file.name, reason: r.reason })), true);
   }
 
+  /**
+   * Takes the file off the list and emits the rest. The remove pressed goes
+   * with its row, and a focused button taken out of the page drops focus to
+   * the page itself; the last file's remove takes the whole list with it. So
+   * when focus was inside the zone as the remove was pressed, which a key
+   * press or a click in Chrome leaves on the remove itself, focus goes on to
+   * the remove of the row that takes this one's place, else of the row
+   * before it, and to Browse, back with the empty zone, once nothing is
+   * left: the places the review card hands a removed row's focus to.
+   * Whether it was is read before the list changes, as a pick reads it, and
+   * the landing is made, as a pick's is, only when the render finds focus
+   * dropped to the page: focus on a control the zone still shows, such as
+   * another row's arrow, was not dropped and stays there. A tap on WebKit,
+   * or a click in Safari, presses the remove without focusing it, so
+   * nothing was dropped and nothing moves: a landing there drew the focus
+   * indicator on the next remove, and its row as focused, after a tap that
+   * asked for neither.
+   * Nothing is announced: the remove that takes focus reads the file now in
+   * that place. The neighbour is found while it is still beside the file,
+   * and its row by its new place.
+   */
   removeFile(file: File, event: Event): void {
     event.stopPropagation();
 
-    // The remove pressed goes with its row, and a focused button taken out
-    // of the page drops focus to the page itself; the last file's remove
-    // takes the whole list with it. So focus goes on to the remove of the
-    // row that takes this one's place, else of the row before it, and to
-    // Browse, back with the empty zone, once nothing is left: the review
-    // card hands a removed row's focus on the same way, and a click hands it
-    // on too, as a click on an arrow does. Nothing is announced: the remove
-    // that takes focus reads the file now in that place. The neighbour is
-    // found while it is still beside the file, and its row by its new place.
+    const held = this.host.nativeElement.contains(document.activeElement);
     const listed = this.selectedFiles();
     const at = listed.indexOf(file);
     const neighbour = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1]);
@@ -405,16 +456,13 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.update(files => files.filter(f => f !== file));
     this.filesSelected.emit(this.selectedFiles());
 
+    if (!held) return;
     focusWhenRendered(this.focus, [
       ...(neighbour ? [`[data-row="${this.selectedFiles().indexOf(neighbour)}"] .remove-btn`] : []),
       '.browse-btn',
-    ]);
+    ], { onlyIfDropped: true });
   }
 
-  // The arrows move a photo among the photos: it swaps rows with the photo
-  // before or after it, and a file between them that is no photo keeps its
-  // row. The photos are sent in list order, so the badges stay the order
-  // they are read in.
   moveFileUp(file: File, event: Event): void {
     event.stopPropagation();
     this.swapWithPhoto(file, -1);
@@ -425,24 +473,26 @@ export class FileDropzoneComponent implements OnDestroy {
     this.swapWithPhoto(file, 1);
   }
 
+  /**
+   * The arrows move a photo among the photos: it swaps rows with the photo
+   * before or after it, which stands beside it, since the photos are listed
+   * together above every other file. At either end of the photos, where the
+   * arrow is disabled, nothing moves, and the file after the last photo is
+   * never one it swaps with. The photos are sent in list order, so the
+   * badges stay the order they are read in.
+   */
   private swapWithPhoto(file: File, step: -1 | 1): void {
     const files = this.selectedFiles();
     const from = files.indexOf(file);
     if (from < 0 || !this.isImageFile(file)) return;
-    let to = from + step;
-    while (to >= 0 && to < files.length && !this.isImageFile(files[to])) to += step;
-    if (to < 0 || to >= files.length) return;
+    const to = from + step;
+    if (to < 0 || to >= files.length || !this.isImageFile(files[to])) return;
 
     const moved = [...files];
     [moved[from], moved[to]] = [moved[to], moved[from]];
     this.selectedFiles.set(moved);
     this.filesSelected.emit(moved);
 
-    // The pressed arrow is disabled once its photo reaches that end, and a
-    // disabled button drops focus; a row the swap takes out of the page and
-    // puts back drops it too. So focus is put back on the moved photo's row,
-    // now at `to`: on the arrow pressed while the photo can still go that
-    // way, on its other arrow once it cannot.
     const [pressed, other] = step === -1 ? ['up', 'down'] : ['down', 'up'];
     const row = `[data-row="${to}"]`;
     focusWhenRendered(this.focus, [
@@ -452,26 +502,24 @@ export class FileDropzoneComponent implements OnDestroy {
     ]);
   }
 
-  // Only a photo's row is a drag item, so the indices a drop reports count
-  // the photos alone: where the dragged photo started among them and where
-  // it landed. CDK slides every item a drag passes, a disabled one too, and
-  // no sort predicate holds an item in place, so a row that is no photo is no
-  // item at all: it never moves under a drag. The photos are reordered among
-  // themselves and written back into the photos' own rows; every other file
-  // keeps its row.
+  /**
+   * Only a photo's row is a drag item, so the indices a drop reports count
+   * the photos alone: where the dragged photo started among them and where
+   * it landed. CDK slides every item a drag passes, a disabled one too, and
+   * no sort predicate holds an item in place, so a row that is no photo is no
+   * item at all: it never moves under a drag. The photos are listed first, so
+   * a photo's place among them is its row in the list: the move is made on a
+   * copy of the list, the signal's own array left as it was for whoever
+   * holds it, and every other file keeps its row below the photos.
+   */
   onFileDrop(event: CdkDragDrop<File[]>): void {
-    const files = this.selectedFiles();
-    const photos = files.filter(f => this.isImageFile(f));
-    moveItemInArray(photos, event.previousIndex, event.currentIndex);
-    let next = 0;
-    const placed = files.map(f => (this.isImageFile(f) ? photos[next++] : f));
+    const placed = [...this.selectedFiles()];
+    moveItemInArray(placed, event.previousIndex, event.currentIndex);
     this.selectedFiles.set(placed);
     this.filesSelected.emit(placed);
   }
 
   isImageFile(file: File): boolean {
-    // MIME or extension: a shared photo can arrive typed
-    // application/octet-stream and still needs its thumbnail.
     return looksLikeImageFile(file);
   }
 
@@ -522,8 +570,10 @@ export class FileDropzoneComponent implements OnDestroy {
     return extension || 'FILE';
   }
 
-  // A file's size, and the limit a refusal names, in the reader's language,
-  // through the app's one locale formatter.
+  /**
+   * A file's size, and the limit a refusal names, in the reader's language,
+   * through the app's one locale formatter.
+   */
   formatFileSize(bytes: number): string {
     return this.localeFormat.formatFileSize(bytes);
   }

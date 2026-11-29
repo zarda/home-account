@@ -6,7 +6,6 @@
 
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <mat-dialog-content class="!px-6 !py-4">
-      <!-- Budget name -->
       <mat-form-field appearance="outline" class="w-full">
         <mat-label>{{ 'budget.budgetName' | translate }}</mat-label>
         <input matInput formControlName="name" [placeholder]="'budget.budgetNamePlaceholder' | translate">
@@ -15,7 +14,6 @@
         }
       </mat-form-field>
 
-      <!-- Category selection -->
       <mat-form-field appearance="outline" class="w-full">
         <mat-label>{{ 'transactions.category' | translate }}</mat-label>
         <mat-select formControlName="categoryId">
@@ -39,7 +37,6 @@
         }
       </mat-form-field>
 
-      <!-- Amount and Currency -->
       <div class="flex gap-4">
         <mat-form-field appearance="outline" class="flex-1 min-w-0">
           <mat-label>{{ 'budget.budgetAmount' | translate }}</mat-label>
@@ -64,7 +61,6 @@
         </mat-form-field>
       </div>
 
-      <!-- Period and Start Date; they stack when the row cannot hold both (budget-form.component.scss) -->
       <div class="period-row flex gap-4">
         <mat-form-field appearance="outline" class="flex-1 min-w-0">
           <mat-label>{{ 'budget.budgetPeriod' | translate }}</mat-label>
@@ -75,20 +71,18 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="flex-1 min-w-0"
-                        [matTooltip]="'budget.startDateTooltip' | translate"
-                        matTooltipPosition="above">
+        <mat-form-field appearance="outline" class="flex-1 min-w-0" subscriptSizing="dynamic">
           <mat-label>{{ 'budget.startDateOptional' | translate }}</mat-label>
           <input matInput [matDatepicker]="picker" formControlName="startDate" [placeholder]="'budget.useDefault' | translate">
           <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
           <mat-datepicker #picker></mat-datepicker>
+          <mat-hint>{{ 'budget.startDateTooltip' | translate }}</mat-hint>
           @if (form.controls['startDate'].hasError('matDatepickerParse')) {
             <mat-error>{{ 'datepicker.dateInvalid' | translate }}</mat-error>
           }
         </mat-form-field>
       </div>
 
-      <!-- Alert threshold slider -->
       <div class="threshold-section mt-4 mb-2">
         <span class="block text-xs text-fg-muted mb-3 text-center"><span id="threshold-label">{{ 'budget.alertWhenReaches' | translate }}</span>: <strong class="text-sm text-fg-secondary">{{ form.value.alertThreshold }}%</strong></span>
         <div class="slider-container">
@@ -110,7 +104,6 @@
       <button mat-flat-button color="primary" type="submit"
               [disabled]="form.invalid || isSubmitting()">
         @if (isSubmitting()) {
-          <!-- The button's label text below is set unconditionally. -->
           <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
         }
         {{ data.mode === 'add' ? ('budget.createBudget' | translate) : ('transactions.saveChanges' | translate) }}

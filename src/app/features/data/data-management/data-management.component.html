@@ -1,5 +1,4 @@
 <div class="data-management">
-  <!-- Export Section -->
   <div class="section">
     <div class="section-header">
       <mat-icon class="section-icon">download</mat-icon>
@@ -38,7 +37,6 @@
     </div>
   </div>
 
-  <!-- Smart Import Section -->
   <div class="section smart-import-section">
     <div class="section-header">
       <mat-icon class="section-icon ai-icon">auto_awesome</mat-icon>
@@ -79,7 +77,6 @@
     </div>
   </div>
 
-  <!-- Receipt Images Section -->
   <div class="section">
     <div class="section-header">
       <mat-icon class="section-icon">photo_library</mat-icon>
@@ -105,7 +102,6 @@
     </button>
   </div>
 
-  <!-- Simple Import Section -->
   <div class="section">
     <div class="section-header">
       <mat-icon class="section-icon">upload</mat-icon>
@@ -116,8 +112,6 @@
     </div>
 
     @if (!showImportPreview()) {
-      <!-- Beside the area, not inside it: the input's own click, which is the
-           picker, would bubble back out through the area's click and ask again. -->
       <input
         #fileInput
         type="file"
@@ -135,11 +129,8 @@
         }
       </div>
     } @else {
-      <!-- Import Preview -->
       <div class="import-preview">
         @if (backupContents(); as backup) {
-          <!-- A full backup: show what every section will restore, not just
-               the transactions, so the scope of the restore is visible. -->
           <div class="preview-header">
             <mat-icon>preview</mat-icon>
             <span>{{ 'settings.previewBackup' | translate:{ version: backup.version } }}</span>
@@ -229,7 +220,6 @@
     }
   </div>
 
-  <!-- Danger Zone -->
   <div class="section danger-zone">
     <div class="section-header">
       <mat-icon class="section-icon danger">warning</mat-icon>
@@ -266,8 +256,6 @@
       </div>
 
       @if (isDeletingAccount()) {
-        <!-- No control near it changes its own text while this runs, and the
-             state is too generic to earn a catalog entry of its own. -->
         <mat-progress-bar mode="indeterminate" [attr.aria-label]="'common.loading' | translate"></mat-progress-bar>
       }
     </div>

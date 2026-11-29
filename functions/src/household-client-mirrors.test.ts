@@ -141,7 +141,6 @@ void test("the household trigger filters each collection on the field the app's 
       assert.equal(sweep.where[0].field, shape.fields[0], `${collection} is swept on its lists' generation`);
     }
   }
-  // Every collection the app lists by generation is one the household trigger sweeps.
   for (const shape of shapes) assert.ok(swept.has(shape.collectionGroup), `${shape.collectionGroup} is swept`);
 });
 

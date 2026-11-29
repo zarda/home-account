@@ -67,10 +67,6 @@ describe('AIStrategyService', () => {
   beforeEach(() => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
 
-    // initializeProviders and resetProviders are what the constructor's effect
-    // actually calls. The list used to name initializeFromUserPreferences,
-    // which no longer exists, and omit initializeProviders — so every run of
-    // this suite threw into an unobserved promise.
     cloudMock = jasmine.createSpyObj('CloudLLMProviderService', [
       'initializeProviders',
       'resetProviders',
@@ -121,8 +117,6 @@ describe('AIStrategyService', () => {
     nativeMock.processImage.and.resolveTo(nativeResult);
     nativeMock.processImages.and.resolveTo(nativeResult);
 
-    // The key write a save from settings makes. The bring-up's own key read
-    // goes through the façade, which is a double here.
     keysLoadFailed = signal(false);
     providerKeysMock = jasmine.createSpyObj<ProviderKeyService>(
       'ProviderKeyService',
@@ -155,16 +149,14 @@ describe('AIStrategyService', () => {
   }
 
   it('constructs without narrating', () => {
-    // Before createService(): the line under test runs from the constructor.
     const logSpy = spyOn(console, 'log');
     createService('web');
-    expect(logSpy).not.toHaveBeenCalledWith(jasmine.stringContaining('[AIStrategy]'));
+    expect(logSpy)
+      .withContext('spied before createService(), since the constructor is what would log')
+      .not.toHaveBeenCalledWith(jasmine.stringContaining('[AIStrategy]'));
   });
 
   describe('provider lifecycle across accounts', () => {
-    // Sign-out is a router navigation, so every root singleton survives it. On
-    // a shared device that meant account B's receipts were sent to account A's
-    // provider on A's key — billed to A, and logged in A's provider account.
     it('tears the providers down when the account signs out', () => {
       authUserId.set('user-a');
       const service = createService('web');
@@ -178,8 +170,6 @@ describe('AIStrategyService', () => {
       expect(service).toBeTruthy();
     });
 
-    // The effect also runs once before auth resolves, when nothing has been
-    // brought up for an account and there is nothing to tear down.
     it('does not reset on the first run before auth has resolved', () => {
       createService('web');
       TestBed.flushEffects();
@@ -205,10 +195,6 @@ describe('AIStrategyService', () => {
   });
 
   describe('cloud provider readiness', () => {
-    // The queue drain asks this before it sends a photo. A drain that ran
-    // ahead of the bring-up found no provider and filed the photo as failed,
-    // so the answer has to cover the whole bring-up for the current account
-    // and connectivity: the key read and the SDK import after it.
     function deferred(outcome: BringUpOutcome = { keyReadFailed: false }) {
       let resolve!: (o?: BringUpOutcome) => void;
       const promise = new Promise<BringUpOutcome>(res => (resolve = (o = outcome) => res(o)));
@@ -232,8 +218,8 @@ describe('AIStrategyService', () => {
       cloudMock.initializeProviders.calls.reset();
       const sdkLoaded = deferred();
       cloudMock.initializeProviders.and.callFake(async () => {
-        await Promise.resolve({}); // the key read, already answered
-        await sdkLoaded.promise; // the provider SDK's import, still loading
+        await Promise.resolve({});
+        await sdkLoaded.promise;
         return { keyReadFailed: false };
       });
 
@@ -257,14 +243,12 @@ describe('AIStrategyService', () => {
 
       const ready = service.cloudProvidersReady();
 
-      // Started before its first await, so the effect finds it in flight.
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
 
       TestBed.flushEffects();
 
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
       await expectAsync(ready).toBeResolvedTo(true);
-      // A bring-up whose keys were read answers with no second read.
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
     });
 
@@ -283,7 +267,6 @@ describe('AIStrategyService', () => {
       const before = cloudMock.initializeProviders.calls.count();
       online.set(true);
       TestBed.flushEffects();
-      // The reconnect started one, and that is the one still loading.
       expect(cloudMock.initializeProviders.calls.count()).toBe(before + 1);
 
       cloudMock.initializeProviders.calls.reset();
@@ -314,9 +297,6 @@ describe('AIStrategyService', () => {
     });
 
     it('answers false when the account signs out during the wait, and starts nothing for no one (pin)', async () => {
-      // Each pass reads the account afresh: one read before the wait would
-      // carry the departed account past it, start a bring-up for no one and
-      // answer true.
       authUserId.set('user-a');
       const service = createService('web');
       cloudMock.initializeProviders.calls.reset();
@@ -330,7 +310,6 @@ describe('AIStrategyService', () => {
       cloudMock.initializeProviders.and.resolveTo({ keyReadFailed: false });
       authUserId.set(null);
       TestBed.flushEffects();
-      // The sign-out reached the strategy: it reset the providers it had up.
       expect(cloudMock.resetProviders).toHaveBeenCalledTimes(1);
 
       held.resolve();
@@ -358,8 +337,6 @@ describe('AIStrategyService', () => {
 
       expect(ready.settled).toBeTrue();
       expect(ready.value).toBeFalse();
-      // The answer comes after a bring-up for the offline state, not off the
-      // one that was started while online.
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(2);
     });
 
@@ -377,7 +354,6 @@ describe('AIStrategyService', () => {
       online.set(true);
       TestBed.flushEffects();
 
-      // The reconnect started the newer one on top of the drain's own.
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(2);
 
       offlineBringUp.resolve();
@@ -409,8 +385,6 @@ describe('AIStrategyService', () => {
       online.set(true);
       TestBed.flushEffects();
 
-      // Back on the state the wait began in, but on a newer bring-up than
-      // the one it is waiting for.
       expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(3);
 
       first.resolve();
@@ -437,10 +411,6 @@ describe('AIStrategyService', () => {
     });
 
     describe('a bring-up whose key read failed', () => {
-      // A key read that fails while online leaves the bring-up keyless, and
-      // nothing starts another until the account or connectivity changes: the
-      // drain's wait answered on it and sent the photo to no provider. The
-      // wait reads the keys once more, going by the bring-up's own outcome.
       const FAILED: BringUpOutcome = { keyReadFailed: true };
       const READ: BringUpOutcome = { keyReadFailed: false };
 
@@ -456,7 +426,6 @@ describe('AIStrategyService', () => {
         try {
           first.resolve();
           await settle();
-          // The second read is under way, and the wait is on it.
           expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(2);
           expect(ready.settled).toBeFalse();
         } finally {
@@ -470,10 +439,6 @@ describe('AIStrategyService', () => {
       });
 
       it("reads the keys once more after the settings page's own read has cleared the flag", async () => {
-        // The issue's flow. The bring-up's read fails; opening Settings → AI
-        // then reads the keys for the page, which clears the key service's
-        // flag and arms nothing. Only the bring-up's outcome still says that
-        // its read failed.
         keysLoadFailed.set(true);
         authUserId.set('user-a');
         const service = createService('web');
@@ -484,7 +449,7 @@ describe('AIStrategyService', () => {
         const ready = track(service.cloudProvidersReady());
         try {
           expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
-          keysLoadFailed.set(false); // the page's own read
+          keysLoadFailed.set(false);
         } finally {
           first.resolve();
         }
@@ -555,7 +520,6 @@ describe('AIStrategyService', () => {
       });
 
       it('reads nothing more when the wait ends offline', async () => {
-        // Offline a read cannot land; the reconnect's bring-up reads again.
         pwaMock.isOnline.and.returnValue(false);
         authUserId.set('user-a');
         const service = createService('web');
@@ -563,21 +527,11 @@ describe('AIStrategyService', () => {
         cloudMock.initializeProviders.and.resolveTo(FAILED);
 
         await expectAsync(service.cloudProvidersReady()).toBeResolvedTo(false);
-        // The wait's own bring-up, and nothing after it.
         expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
       });
     });
 
     describe('a key saved in settings', () => {
-      // Settings → AI saves a key when its field blurs, and pressing Sync Now
-      // is what blurs it. The save is a Firestore write and then a bring-up;
-      // a drain that started during the write used to find the previous
-      // bring-up finished, send the photo to a provider the key had not
-      // reached, and spend one of the receipt's retries on it.
-      //
-      // Effects coalesce, so every signal write below is flushed on its own:
-      // two changes flushed together reach the effect as one.
-
       /** A held key write: setKey answers when the case says. */
       function heldWrite() {
         let land!: () => void;
@@ -663,7 +617,6 @@ describe('AIStrategyService', () => {
         providerKeysMock.setKey.and.returnValue(write.promise);
 
         const save = watch(service.applyProviderKey('gemini', 'k'));
-        // Under way at once: a wait that starts in the same task sees it.
         expect(providerKeysMock.setKey).toHaveBeenCalledOnceWith('gemini', 'k');
         try {
           await settle();
@@ -676,7 +629,6 @@ describe('AIStrategyService', () => {
 
         expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
         expect(save).toEqual({ settled: true });
-        // The page used to arm the key itself, outside any bring-up.
         expect(cloudMock.updateProviderApiKey).not.toHaveBeenCalled();
       });
 
@@ -691,7 +643,6 @@ describe('AIStrategyService', () => {
         const ready = track(service.cloudProvidersReady());
         try {
           await settle();
-          // The account's providers were up, but not with the key being saved.
           expect(ready.settled).toBeFalse();
 
           write.land();
@@ -716,12 +667,10 @@ describe('AIStrategyService', () => {
         const saveBringUp = deferred();
         cloudMock.initializeProviders.and.returnValue(saveBringUp.promise);
 
-        // The write lands at once; B0 is what it waits for.
         const save = watch(service.applyProviderKey('gemini', 'k'));
         try {
           b0.resolve();
           await settle();
-          // B0 is up, and the save's own bring-up is the one still loading.
           expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
           expect(ready.settled).toBeFalse();
         } finally {
@@ -741,7 +690,6 @@ describe('AIStrategyService', () => {
         const save = watch(service.applyProviderKey('gemini', 'k'));
         try {
           await settle();
-          // The write is in, and the save still waits its turn behind B0.
           expect(providerKeysMock.setKey).toHaveBeenCalledOnceWith('gemini', 'k');
           expect(cloudMock.initializeProviders).not.toHaveBeenCalled();
           expect(save.settled).toBeFalse();
@@ -763,7 +711,6 @@ describe('AIStrategyService', () => {
         const ready = track(service.cloudProvidersReady());
         try {
           await settle();
-          // Refused, but B0 has not come up: neither answers before it.
           expect(ready.settled).toBeFalse();
           expect(save.settled).toBeFalse();
         } finally {
@@ -774,13 +721,10 @@ describe('AIStrategyService', () => {
         expect(ready.settled).toBeTrue();
         expect(ready.value).toBeTrue();
         expect(save).toEqual({ settled: true, error: refusal });
-        // A write that did not land has nothing to bring up.
         expect(cloudMock.initializeProviders).not.toHaveBeenCalled();
       });
 
       it('reads the keys once more for a wait on a refused save behind a bring-up whose read failed', async () => {
-        // Sync Now's own blur starts the save, so the drain's wait joins it.
-        // The save read nothing, and the read it sat behind failed.
         const { service, b0 } = signedInWithBringUpHeld();
         const refusal = new Error('permission-denied');
         providerKeysMock.setKey.and.rejectWith(refusal);
@@ -864,13 +808,11 @@ describe('AIStrategyService', () => {
           TestBed.tick();
           ready = track(service.cloudProvidersReady());
           await settle();
-          // Two new attempts, and neither came up ahead of the write.
           expect(cloudMock.initializeProviders).not.toHaveBeenCalled();
           expect(ready.settled).toBeFalse();
 
           write.land();
           await settle();
-          // The save's bring-up first, and the reconnect's behind it.
           expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
           expect(ready.settled).toBeFalse();
         } finally {
@@ -879,7 +821,6 @@ describe('AIStrategyService', () => {
         }
         await settle();
 
-        // Then one for each attempt the reconnect started.
         expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(3);
         expect(ready).toEqual({ settled: true, value: true });
         expect(save).toEqual({ settled: true });
@@ -897,7 +838,6 @@ describe('AIStrategyService', () => {
           TestBed.tick();
           authUserId.set('user-b');
           TestBed.tick();
-          // B's own bring-up, started while A's write is still out.
           expect(accounts).toEqual(['user-b']);
           const ready = track(service.cloudProvidersReady());
           await settle();
@@ -920,12 +860,12 @@ describe('AIStrategyService', () => {
 
         const save = watch(service.applyProviderKey('gemini', 'k'));
         try {
-          // One flush for both writes: the effect never sees the sign-out, so
-          // nothing unlinks the save. Its account tag is what keeps B out.
           authUserId.set(null);
           authUserId.set('user-b');
           TestBed.tick();
-          expect(cloudMock.resetProviders).not.toHaveBeenCalled();
+          expect(cloudMock.resetProviders)
+            .withContext('one flush for both writes: the effect never sees the sign-out, so nothing unlinks the save')
+            .not.toHaveBeenCalled();
           expect(accounts).toEqual(['user-b']);
           const ready = track(service.cloudProvidersReady());
           await settle();
@@ -941,8 +881,6 @@ describe('AIStrategyService', () => {
       });
 
       it('brings the account up at once when it signs back in during the save it left behind', async () => {
-        // The account tag cannot tell the two sessions apart; the sign-out's
-        // unlink is what keeps the new one from queueing behind the old write.
         const service = await signedInAndUp();
         const accounts = bringUpAccounts();
         const write = heldWrite();
@@ -961,9 +899,6 @@ describe('AIStrategyService', () => {
         }
         await settle();
 
-        // The save belongs to the session that ended, so it brings nothing up
-        // in the new one: that session's own read sees the write, which
-        // Firestore lays over the stored key while it is out.
         expect(save).toEqual({ settled: true });
         expect(accounts).toEqual(['user-a']);
       });
@@ -981,7 +916,6 @@ describe('AIStrategyService', () => {
           TestBed.tick();
           authUserId.set('user-a');
           TestBed.tick();
-          // The new session's own bring-up, with its read still out.
           expect(facade.reads.length).toBe(1);
           answer = service.cloudProvidersReady().then(ready => ({ ready, armed: facade.armed }));
           write.land();
@@ -1010,7 +944,6 @@ describe('AIStrategyService', () => {
         const save = watch(service.applyProviderKey('gemini', 'k'));
         let answer: Promise<{ ready: boolean; armed: boolean }> | undefined;
         try {
-          // A reconnect during the save: both attempts queue behind its write.
           online.set(false);
           TestBed.tick();
           online.set(true);
@@ -1036,10 +969,6 @@ describe('AIStrategyService', () => {
         expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
       });
 
-      // The Firestore SDK keeps a departed account's write until that account
-      // is current again, so these hold the write past the account's change:
-      // the save's hold on a wait ends with the change, not with the write.
-
       it('answers false for a wait on the save once the account signs out, its write still out', async () => {
         const service = await signedInAndUp();
         const write = heldWrite();
@@ -1054,7 +983,6 @@ describe('AIStrategyService', () => {
           TestBed.tick();
           await settle();
           expect(ready).toEqual({ settled: true, value: false });
-          // The page's own promise still waits for the write.
           expect(save.settled).toBeFalse();
         } finally {
           write.land();
@@ -1080,7 +1008,6 @@ describe('AIStrategyService', () => {
           TestBed.tick();
           authUserId.set('user-b');
           TestBed.tick();
-          // B's own bring-up, with its read still out.
           expect(facade.reads.length).toBe(1);
           await settle();
           expect(answered.settled).toBeFalse();
@@ -1140,7 +1067,6 @@ describe('AIStrategyService', () => {
         const save = watch(service.applyProviderKey('gemini', 'k'));
         let answer: Promise<{ ready: boolean; armed: boolean }> | undefined;
         try {
-          // A reconnect during the save: both attempts queue behind its write.
           online.set(false);
           TestBed.tick();
           online.set(true);
@@ -1160,17 +1086,12 @@ describe('AIStrategyService', () => {
         }
         await settle();
 
-        // A's attempts queued behind the save read whoever is signed in, so
-        // each would supersede B's own bring-up and the wait would answer on
-        // one that armed nothing.
         expect(await answer).toEqual({ ready: true, armed: true });
         expect(save).toEqual({ settled: true });
         expect(cloudMock.initializeProviders).toHaveBeenCalledTimes(1);
       });
 
       it('holds a wait on a save made after the start-up run before auth resolved (pin)', async () => {
-        // That run is signed out, so it ends the saves' hold; a save made after
-        // it has to take a new one, or it would hold no wait at all.
         const service = createService('web');
         TestBed.tick();
         authUserId.set('user-a');
@@ -1203,7 +1124,6 @@ describe('AIStrategyService', () => {
         await service.applyProviderKey('gemini', undefined);
 
         expect(providerKeysMock.setKey).toHaveBeenCalledOnceWith('gemini', undefined);
-        // The whole bring-up on the stored model choices, as at sign-in.
         expect(cloudMock.setOpenAIModel).toHaveBeenCalledOnceWith(DEFAULT_OPENAI_MODEL);
         expect(cloudMock.setClaudeModel).toHaveBeenCalledOnceWith(DEFAULT_CLAUDE_MODEL);
         expect(cloudMock.initializeProviders).toHaveBeenCalledOnceWith(DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL);
@@ -1326,10 +1246,6 @@ describe('AIStrategyService', () => {
     });
 
     it('propagates a cloud auth failure on the web instead of an empty result', async () => {
-      // OpenAI and Claude used to swallow a 401 into an empty array, which
-      // this layer accepted as a valid answer — the wizard then reported
-      // "no transactions found" for an expired key. The throw has to reach
-      // the caller so parseAIError can classify it.
       cloudMock.parseReceipt.and.rejectWith(new Error('401 Incorrect API key provided'));
       const service = createService('web');
 
@@ -1338,8 +1254,6 @@ describe('AIStrategyService', () => {
     });
 
     it('carries the receipt count out, so the form can offer the multi-receipt review', async () => {
-      // Every provider parses this field; nothing used to carry it past here,
-      // so the chooser could not fire for anyone but Gemini.
       cloudMock.parseReceipt.and.resolveTo({ ...parsedReceipt, receiptCount: 3 });
       const service = createService('web');
 
@@ -1410,9 +1324,6 @@ describe('AIStrategyService', () => {
     });
 
     it('carries why a grade is the provider\'s own to the form\'s lane', async () => {
-      // The single-receipt lane is the one the transaction form scans
-      // through: a date the answer gave and nothing could parse is graded 0
-      // by the provider, and the form must not quote that as a confidence.
       cloudMock.parseReceipt.and.resolveTo({
         ...parsedReceipt,
         fieldConfidence: { amount: 0.9, date: 0 },
@@ -1433,9 +1344,6 @@ describe('AIStrategyService', () => {
     });
 
     it('falls back to the account base currency when the model read none', async () => {
-      // The provider services used to invent one, and disagreed about which:
-      // the same unreadable currency became CNY, JPY or USD depending only on
-      // which extraction path had run.
       authMock.currentUser.and.returnValue(
         { preferences: { baseCurrency: 'KRW' } } as never
       );
@@ -1480,9 +1388,6 @@ describe('AIStrategyService', () => {
       expect(result.transactions[0].notes).toContain('KRW');
     });
 
-    // The native pipeline reports what OCR read and nothing more — it has no
-    // access to the account. Substituting here is what keeps the on-device and
-    // cloud paths agreeing about an unreadable currency.
     it('substitutes the base currency into a native row that read none', async () => {
       authMock.currentUser.and.returnValue(
         { preferences: { baseCurrency: 'THB' } } as never
@@ -1537,8 +1442,6 @@ describe('AIStrategyService', () => {
 
   describe('engine availability', () => {
     it('offers the receipt UI with a provider configured but no connection', () => {
-      // Attaching and previewing images has to survive losing signal; only
-      // issuing the scan needs a reachable engine.
       pwaMock.isOnline.and.returnValue(false);
       const service = createService('web');
 
@@ -1571,8 +1474,6 @@ describe('AIStrategyService', () => {
     };
 
     it('tries the cloud when native OCR read too little to trust', async () => {
-      // The case the old exception-only fallback could never catch: Vision
-      // does not throw on an unfamiliar script, it just reads almost nothing.
       nativeMock.processImage.and.resolveTo(unreadable);
       const service = createService('ios');
 
@@ -1593,7 +1494,6 @@ describe('AIStrategyService', () => {
     });
 
     it('keeps the native result when the cloud attempt throws', async () => {
-      // A second engine failing must not turn a poor result into no result.
       nativeMock.processImage.and.resolveTo(unreadable);
       cloudMock.parseReceipt.and.rejectWith(new Error('offline'));
       const service = createService('ios');
@@ -1687,9 +1587,6 @@ describe('AIStrategyService', () => {
 
       const result = await service.processMultipleImages([imageFile(), imageFile()]);
 
-      // The merge has no reported receipt total, so the amount grade is the
-      // review-flag confidence the same as the plain merge test above; the
-      // unparseable date must carry its own 0 right alongside it.
       expect(result.transactions[0].fieldConfidence).toEqual({ amount: REVIEW_AMOUNT_CONFIDENCE, date: 0 });
       expect(result.transactions[0].fieldDoubt).toEqual({ amount: 'itemSum', date: 'unread' });
     });
@@ -1707,12 +1604,7 @@ describe('AIStrategyService', () => {
 
       const result = await service.processMultipleImages([imageFile()]);
 
-      // The date string itself parses fine, so only honoring the producer's
-      // own grade — not the unparseable-string check above — can carry this
-      // 0 through. The reported receipt total keeps deriveAmount from adding
-      // its own review-flag noise to the amount slot.
       expect(result.transactions[0].fieldConfidence).toEqual({ date: 0 });
-      // A 0 that arrived with no mark is taken for the producer's own figure.
       expect('fieldDoubt' in result.transactions[0]).toBeFalse();
     });
 
@@ -1730,8 +1622,6 @@ describe('AIStrategyService', () => {
       const result = await service.processMultipleImages([imageFile()]);
 
       expect(result.transactions[0].type).toBe('income');
-      // The printed total corroborates the amount, so the type is the only
-      // thing graded: the review row is asked about the direction alone.
       expect(result.transactions[0].fieldConfidence).toEqual({ type: MODEL_INCOME_GRADE });
     });
 
@@ -1758,9 +1648,6 @@ describe('AIStrategyService', () => {
 
       const result = await service.processMultipleImages([imageFile(), imageFile()]);
 
-      // The hop to ProcessedTransaction used to drop both fields, so the
-      // review step stamped every strategy row "image_0" and the confirm
-      // step could not tell whose photo was whose.
       expect(result.transactions[0].mergedFromImages).toEqual([0, 1]);
       expect(result.transactions[1].imageIndex).toBe(1);
       expect('mergedFromImages' in result.transactions[1]).toBeFalse();
@@ -1864,10 +1751,6 @@ describe('AIStrategyService', () => {
   });
 
   describe('attempt diagnostics', () => {
-    // The engine, the fallback, the provider, the duration and the error
-    // class are all known here and used to be thrown away — four
-    // console.warns and a signal nobody read. This is the one place every
-    // door passes through, so it is the one place to record them.
     const unreadable: ProcessingResult = {
       ...nativeResult,
       transactions: [{ ...nativeResult.transactions[0], amount: 0, confidence: 0.1 }],
@@ -1943,8 +1826,6 @@ describe('AIStrategyService', () => {
       const failure = await service.processReceipt(imageFile()).catch(e => e);
 
       expect(failure).toBeInstanceOf(ReceiptProcessingError);
-      // The message is the cause's, so callers comparing sentinels or
-      // asserting the provider's wording see exactly what they saw before.
       expect(failure.message).toBe('401 Incorrect API key provided');
       expect(failure.diagnostics).toEqual(jasmine.objectContaining({
         engine: 'cloud', provider: 'gemini', errorType: 'auth', retryable: false,
@@ -1980,10 +1861,6 @@ describe('AIStrategyService', () => {
     });
 
     it('reports no provider when the device was offline and nothing was sent', async () => {
-      // canUseCloud() is isOnline && hasAnyCloudProvider, but receiptProvider()
-      // reads availability alone — so a configured key on an offline phone used
-      // to be reported as the provider that answered, for a request
-      // ensureCloudAvailable refused to send.
       cloudMock.hasAnyCloudProvider.and.returnValue(true);
       cloudMock.resolveProvider.and.returnValue('gemini');
       pwaMock.isOnline.and.returnValue(false);
@@ -2023,12 +1900,6 @@ describe('AIStrategyService', () => {
       expect(stored.textModel).toBe('gemma-4-26b-a4b-it');
     });
 
-    // A pin: it passes on arrival, because the first save writes the merged
-    // object and not the patch. Nothing is stored until one of the five
-    // settings the blob holds changes, auto sync or a model choice, and that
-    // change writes every model id and the schema stamp. A later move of the
-    // catalog's defaults never reaches this user: the stored ids outrank the
-    // defaults, and the migration skips a blob that carries the current stamp.
     it('stores the whole blob, every model id included, on the first change of any one setting', () => {
       const service = createService('web');
       expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).toBeNull();
@@ -2044,10 +1915,6 @@ describe('AIStrategyService', () => {
       expect(stored.schemaVersion).toBe(AI_PREFERENCES_SCHEMA_VERSION);
     });
 
-    // The success arm used to print `[AIStrategy] Models updated
-    // successfully:` with both model ids. ADR 0123's rule took it out and
-    // no-console keeps it out; the failure arm still errors, and the
-    // reinitializeGemini spy above is what says the switch happened.
     it('switches models without narrating the switch', () => {
       const logSpy = spyOn(console, 'log');
       const service = createService('web');
@@ -2084,12 +1951,6 @@ describe('AIStrategyService', () => {
       expect(service.preferences().textModel).toBe(DEFAULT_TEXT_MODEL);
     });
 
-    /**
-     * A stored blob outranks the catalog by design, so moving the defaults on
-     * does nothing for anyone who has ever changed auto sync or a model
-     * choice: that first change stored every model id. These two are the load
-     * path either side of the schema stamp.
-     */
     describe('a stored blob naming a superseded model', () => {
       /** Default for both text and vision until it was shut down upstream. */
       const RETIRED_DEFAULT = 'gemini-3.1-flash-lite-preview';
@@ -2106,19 +1967,12 @@ describe('AIStrategyService', () => {
         expect(service.preferences().textModel).toBe(DEFAULT_TEXT_MODEL);
         expect(service.preferences().visionModel).toBe(DEFAULT_VISION_MODEL);
 
-        // The rewrite is what makes this a one-time pass. Without the stamp
-        // reaching storage, the migration below could never decline to run.
         const stored = JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY)!);
         expect(stored.textModel).toBe(DEFAULT_TEXT_MODEL);
         expect(stored.schemaVersion).toBe(AI_PREFERENCES_SCHEMA_VERSION);
       });
 
       it('should leave it alone once the blob carries the current stamp', () => {
-        // The catalog still offers 3.1 Flash-Lite, so a stamped blob naming it
-        // is a deliberate choice. This is the assertion that fails if the
-        // merge with DEFAULT_PREFERENCES happens before the migration: the
-        // defaults carry the stamp, so a legacy blob would look migrated and
-        // the case above would silently stop rewriting anything.
         localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({
           autoSync: true,
           textModel: RETIRED_DEFAULT,

@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -24,27 +21,6 @@ import { Transaction } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
-/**
- * Integration smoke test for the rate fallback ladder against the emulators.
- *
- * Every other smoke suite stubs CurrencyService out, which is exactly the
- * seam the defects here lived in: a rates response that is HTTP 200 with an
- * error body used to resolve as success and leave the table at its USD-only
- * placeholder, and a failed fetch used to discard an expired-but-real device
- * cache in favour of compiled-in constants. Both let the write path persist
- * wrong money. This is the one suite that runs the real CurrencyService
- * inside a real write: addTransaction converts through whatever table the
- * initialization ladder actually chose, the document lands under the
- * deployed rules, and the assertions read it back off the emulator.
- *
- * The cached probe rates differ from every compiled-in constant (JPY is
- * 149.5 there, 157 here), so the persisted figures say which rung of the
- * ladder produced them.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('Currency fallback ladder (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -94,8 +70,6 @@ describe('Currency fallback ladder (emulator smoke test)', () => {
     ratesFailure = 'reject';
     fetchedUrls = [];
 
-    // An expired cache with real market data: 13 hours old against the
-    // service's 12-hour TTL.
     localStorage.setItem(
       RATES_CACHE_KEY,
       JSON.stringify({
@@ -104,9 +78,6 @@ describe('Currency fallback ladder (emulator smoke test)', () => {
       })
     );
 
-    // Only the rates endpoint is intercepted. Auth token exchange and the
-    // Firestore transport ride window.fetch too, and they must keep reaching
-    // the emulators, so everything else passes through to the real fetch.
     const realFetch = window.fetch.bind(window);
     spyOn(window, 'fetch').and.callFake(((input: RequestInfo | URL, init?: RequestInit) => {
       const url =
@@ -133,8 +104,6 @@ describe('Currency fallback ladder (emulator smoke test)', () => {
         FirestoreService,
         { provide: Firestore, useValue: firestore },
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        // Receipts and quota are exercised in transaction-receipts.smoke.spec.ts;
-        // no receipt files travel through these writes.
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } }
       ]
@@ -169,41 +138,27 @@ describe('Currency fallback ladder (emulator smoke test)', () => {
   }
 
   function expectCachedRateSnapshot(row: Transaction | undefined): void {
-    // 1/157 is the cached rung; 1/149.5 would be the constants rung and 1
-    // the placeholder that used to leak through.
     expect(row?.exchangeRate).toBeCloseTo(1 / 157, 6);
     expect(row?.exchangeRate).not.toBeCloseTo(1 / 149.5, 6);
     expect(row?.exchangeRate).not.toBe(1);
     expect(row?.amountInBaseCurrency).toBeCloseTo(1000 / 157, 4);
     expect(row?.amountInBaseCurrency).not.toBe(1000);
     expect(row?.baseCurrency).toBe('USD');
-    // The ladder was actually exercised — this was not the fresh-cache path.
     expect(fetchedUrls.some(url => url.startsWith(RATES_API_PREFIX))).toBeTrue();
-    // And the rung the service reports matches the rate it converted through:
-    // the same instance the write above went out on.
     expect(TestBed.inject(CurrencyService).rateSource()).toBe('expired');
   }
 
   function expectConstantsRateSnapshot(row: Transaction | undefined): void {
-    // The mirror of the snapshot above: 1/149.5 is the constants rung, and
-    // 1/157 — the cached table — is what a device with no cache must not be
-    // able to produce.
     expect(row?.exchangeRate).toBeCloseTo(1 / 149.5, 6);
     expect(row?.exchangeRate).not.toBeCloseTo(1 / 157, 6);
     expect(row?.exchangeRate).not.toBe(1);
     expect(row?.amountInBaseCurrency).toBeCloseTo(1000 / 149.5, 4);
     expect(row?.amountInBaseCurrency).not.toBe(1000);
     expect(row?.baseCurrency).toBe('USD');
-    // The ladder was actually exercised — the fetch ran and failed before
-    // constants took over, not skipped outright.
     expect(fetchedUrls.some(url => url.startsWith(RATES_API_PREFIX))).toBeTrue();
 
     const currency = TestBed.inject(CurrencyService);
-    // And the rung the service reports matches the rate it converted through:
-    // the same instance the write above went out on.
     expect(currency.rateSource()).toBe('fallback');
-    // Approximations carry no date, and this instance has no cache stamp to
-    // keep either: it was built with the key already gone.
     expect(currency.lastUpdated()).toBeNull();
   }
 
@@ -226,10 +181,6 @@ describe('Currency fallback ladder (emulator smoke test)', () => {
   }, 30000);
 
   it('persists a row converted through the compiled-in constants when this device has never cached a table', async () => {
-    // The last rung is only reachable with nothing cached, and the seeded
-    // 13-hour table above would take the write to the rung before it. Cleared
-    // here rather than in the seeding block because the service reads the key
-    // once, in its constructor, and injection is what runs that.
     localStorage.removeItem(RATES_CACHE_KEY);
     ratesFailure = 'reject';
     const service = buildTransactionService();

@@ -12,7 +12,6 @@ describe('ReceiptQuotaService', () => {
   let service: ReceiptQuotaService;
   let firestoreMock: jasmine.SpyObj<FirestoreService>;
   let authMock: MockAuthService;
-  // Signals stand in for the RemoteConfigService computeds
   let freeLimit: ReturnType<typeof signal<number>>;
   let premiumLimit: ReturnType<typeof signal<number>>;
 
@@ -65,7 +64,6 @@ describe('ReceiptQuotaService', () => {
     expect(await service.canAddImages(1)).toBeFalse();
     expect(service.isAtLimit()).toBeTrue();
 
-    // Raising the remote value immediately lifts the limit
     freeLimit.set(5);
     expect(service.isAtLimit()).toBeFalse();
     expect(service.remaining()).toBe(3);
@@ -161,7 +159,6 @@ describe('ReceiptQuotaService', () => {
 
   describe('counting images rather than transactions', () => {
     it('sums the receiptUrls array where present, tombstones excluded', () => {
-      // The array outranks a drifted denormalized count.
       firestoreMock.getCollection.and.resolveTo([
         { id: 'a', receiptUrl: 'u0', receiptUrls: ['u0', '', 'u2'], receiptCount: 3 },
         { id: 'b', receiptUrl: 'u', receiptCount: 1 },
@@ -171,7 +168,6 @@ describe('ReceiptQuotaService', () => {
     });
 
     it('counts every image on a multi-image transaction', () => {
-      // The quota limits images, and one transaction can hold several.
       firestoreMock.getCollection.and.resolveTo([
         { id: 'a', receiptUrl: 'u', receiptCount: 3 },
         { id: 'b', receiptUrl: 'u', receiptCount: 1 },
@@ -181,8 +177,6 @@ describe('ReceiptQuotaService', () => {
     });
 
     it('counts a row written before receiptCount existed as one image', () => {
-      // Treating it as zero would let the user exceed the limit, and would
-      // make replacing its receipt consume a second slot for the same picture.
       firestoreMock.getCollection.and.resolveTo([
         { id: 'legacy', receiptUrl: 'https://example.test/r.jpg' },
       ] as never);
@@ -191,9 +185,6 @@ describe('ReceiptQuotaService', () => {
     });
 
     it('filters on receiptUrl, never on a field that can hold an array', () => {
-      // Firestore orders arrays after strings, so an inequality against the
-      // image field would match every document — including ones with no
-      // images — and every user would hit the limit at once.
       firestoreMock.getCollection.and.resolveTo([] as never);
 
       return service.refreshCount().then(() => {

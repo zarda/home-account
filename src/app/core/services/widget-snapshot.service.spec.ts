@@ -99,8 +99,6 @@ describe('WidgetSnapshotService', () => {
   let profileDegraded: ReturnType<typeof signal<boolean>>;
   let formatCurrency: jasmine.Spy<(amount: number, code: string) => string>;
   let translation: TranslationStub;
-  // What every key reads through: '' is the echo catalog the cases assert on;
-  // `switchCatalog` moves to another one the way a language change does.
   let catalog: string;
 
   /** Reads every key through `prefix` from now on and bumps the catalog version. */
@@ -132,9 +130,6 @@ describe('WidgetSnapshotService', () => {
       .createSpy('formatCurrency')
       .and.callFake((amount: number, code: string) => `${code} ${amount}`);
 
-    // On the web every formatter throws when resolved. Leaving them out is not
-    // enough: they are root-provided and construct for real, and the real
-    // CurrencyService fetches rates from its constructor.
     const unresolvable = (name: string) => () => {
       throw new Error(`${name} was resolved on the web`);
     };
@@ -226,7 +221,6 @@ describe('WidgetSnapshotService', () => {
         service.publish(input({ budgets: [budget({ spent: 50 })], upcoming: [occurrence({})] }))
       ).not.toThrow();
 
-      // The harness would have caught a resolution: every formatter throws here.
       expect(() => TestBed.inject(TranslationService)).toThrowError(/resolved on the web/);
       expect(() => TestBed.inject(CurrencyService)).toThrowError(/resolved on the web/);
       expect(() => TestBed.inject(LocaleFormatService)).toThrowError(/resolved on the web/);
@@ -270,10 +264,6 @@ describe('WidgetSnapshotService', () => {
         expect(written(2).monthKey).toBe('2026-10');
       });
 
-      // A dashboard left open past the month's end still holds last month's
-      // window and republishes its figures: they keep that month, so the
-      // widget shows the stale sentence rather than last month under This
-      // Month. The write time and the updated label stay on the clock.
       it('stamps the month the figures were summed over, not the month of the clock', () => {
         const now = new Date(2026, 9, 2, 8, 15);
 
@@ -286,8 +276,6 @@ describe('WidgetSnapshotService', () => {
         expect(snapshot.labels.updated).toBe('widget.updated|{"date":"medium:2026-10-2"}');
       });
 
-      // A pin: a sentence has no window, and its month is the clock's. Proved
-      // by mutation: composing the locked sentence with `input.month` fails it.
       it("stamps the clock's month on the locked sentence a publish writes", () => {
         canEngage.set(true);
 
@@ -400,10 +388,6 @@ describe('WidgetSnapshotService', () => {
       });
     });
 
-    // #441 P5: the widget follows the dashboard's hidden set. A hidden card's
-    // field is null, as the card's empty state is too, so its id is listed
-    // beside it; and nothing the section would show is composed, so no name or
-    // amount of a hidden card reaches the home screen.
     describe('a card the account hid', () => {
       const food = () => budget({ name: 'Food', amount: 100, spent: 82, currency: 'EUR' });
       const rent = () =>
@@ -419,7 +403,6 @@ describe('WidgetSnapshotService', () => {
         expect(write.calls.argsFor(0)[0].snapshot).not.toContain('widget.budgetDetail');
         expect(formatCurrency).not.toHaveBeenCalledWith(82, 'EUR');
         expect(formatCurrency).not.toHaveBeenCalledWith(100, 'EUR');
-        // The positive proof: the same publish formatted the month's own figures.
         expect(formatCurrency).toHaveBeenCalledWith(4200, 'JPY');
         expect(figures.spent).toBe('JPY 4200');
       });
@@ -433,7 +416,6 @@ describe('WidgetSnapshotService', () => {
         expect(write.calls.argsFor(0)[0].snapshot).not.toContain('Rent');
         expect(write.calls.argsFor(0)[0].snapshot).not.toContain('medium:2026-9-20');
         expect(formatCurrency).not.toHaveBeenCalledWith(-1200, 'EUR');
-        // The positive proof: the same publish formatted the month's own figures.
         expect(formatCurrency).toHaveBeenCalledWith(800, 'JPY');
         expect(figures.net).toBe('JPY 800');
       });
@@ -464,8 +446,6 @@ describe('WidgetSnapshotService', () => {
         });
       });
 
-      // A pin: only the widget's own cards leave a section out. Proved by
-      // mutation: hiding Budget Progress on any hidden id fails it.
       it('composes both sections when only cards the widget does not draw are hidden', () => {
         service.publish(input({ budgets: [food()], upcoming: [rent()], hidden: ['recent', 'chart', 'insights'] }));
 
@@ -496,8 +476,6 @@ describe('WidgetSnapshotService', () => {
         expect(written(1).figures!.spent).toBe('JPY 4300');
       });
 
-      // A pin on the stub, and on the content the dedupe compares: the labels
-      // are part of it, so a publish after a catalog switch is not skipped.
       it('writes again when the catalog switches, though no figure changed', async () => {
         const version = translation.translationsVersion();
 
@@ -515,9 +493,6 @@ describe('WidgetSnapshotService', () => {
         expect(written(1).figures!.spent).toBe(written(0).figures!.spent);
       });
 
-      // The two payloads differ only in the list: the card's field is null both
-      // times, and the widget must still move from *No active budgets* to no
-      // section at all.
       it('writes again when an already-empty card becomes hidden', async () => {
         service.publish(input({ budgets: [] }));
         await settle();
@@ -541,12 +516,12 @@ describe('WidgetSnapshotService', () => {
         expect(written(1).labels.updated).toBe('widget.updated|{"date":"medium:2026-9-15"}');
       });
 
-      // publish() runs from the spec body, outside NgZone, so zone.js reports
-      // a write's rejection that nobody caught on console.error as the bare
-      // value, and window never hears it. The console spies are the detector;
-      // the write count is the positive proof that both publishes reached the
-      // plugin.
       it('settles a rejected write with no unhandled rejection and no console line, and tries again next time', async () => {
+        /**
+         * The detector for an uncaught rejection: publish() runs from the spec
+         * body, outside NgZone, where zone.js reports one on console.error as
+         * the bare value and window never hears it.
+         */
         const consoleLines = [
           spyOn(console, 'error'),
           spyOn(console, 'warn'),
@@ -621,9 +596,6 @@ describe('WidgetSnapshotService', () => {
         expect(written().state).toBe('signedOut');
       });
 
-      // The catalog arrives after the effects' first write (a cold start composes
-      // against the empty table, or the English fallback), and no publish follows
-      // a lock or a sign-out to carry the words over.
       it('writes the locked sentence again when the catalog switches', async () => {
         canEngage.set(true);
         TestBed.tick();
@@ -658,10 +630,6 @@ describe('WidgetSnapshotService', () => {
         expect(snapshot.labels.signedOut).toBe('ja:widget.signedOut');
       });
 
-      // Documentation pin: a reload that brings no new word (the same language
-      // fetched again, or the error fallback re-loading the default) bumps the
-      // version, recomposes an equal payload, and the dedupe skips it. The
-      // positive proof that the write path stays live is the two cases above.
       it('writes nothing more when the catalog reloads with the same words', async () => {
         canEngage.set(true);
         TestBed.tick();
@@ -676,10 +644,6 @@ describe('WidgetSnapshotService', () => {
       });
     });
 
-    // The device ends a session on its own (an expired token, a revoked
-    // account) while the dashboard stays open, and the dashboard's effect then
-    // republishes the figures it still holds. Those must not replace the
-    // signed-out sentence the account's sign-out wrote.
     describe('with nobody signed in', () => {
       it('writes nothing more from publish after the signed-out snapshot, and writes again once someone is', async () => {
         currentUser.set(null);
@@ -692,7 +656,6 @@ describe('WidgetSnapshotService', () => {
         await settle();
         expect(write).withContext('a publish with nobody signed in').toHaveBeenCalledTimes(1);
 
-        // The positive proof: the same call reaches the plugin for an account.
         currentUser.set(createMockUser('user-1'));
         service.publish(input());
         await settle();
@@ -720,10 +683,6 @@ describe('WidgetSnapshotService', () => {
     });
   });
 
-  // The lock decides between the locked sentence and figures, so a double of
-  // it cannot show what a profile that could not be read does to the widget.
-  // These run over the real AppLockService, on the fallback profile AuthService
-  // falls back to: the defaults under the same uid, naming no lock.
   describe('over the real lock, on a profile that could not be read', () => {
     let service: WidgetSnapshotService;
 

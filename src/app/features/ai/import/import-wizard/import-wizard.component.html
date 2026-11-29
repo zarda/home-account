@@ -1,7 +1,6 @@
 <div class="import-wizard">
-  <!-- Header -->
   <header class="wizard-header">
-    <button mat-icon-button (click)="goBack()" class="back-button" [disabled]="isImporting()" [attr.aria-label]="'common.back' | translate">
+    <button mat-icon-button (click)="goBack()" class="back-button" [disabled]="isImporting()" [attr.aria-label]="'import.backToTransactions' | translate">
       <mat-icon>arrow_back</mat-icon>
     </button>
     <div class="header-content">
@@ -10,9 +9,6 @@
     </div>
   </header>
 
-  <!-- What the import can do: words, not chips. The upload step's own chips
-       (receipt or statement) are pressed, and these are not. role="list"
-       because WebKit drops the role from a list drawn without markers. -->
   <ul class="features-list" role="list">
     <li>
       <mat-icon aria-hidden="true">receipt_long</mat-icon>
@@ -32,7 +28,6 @@
     </li>
   </ul>
 
-  <!-- Stepper -->
   <mat-stepper [linear]="!fromCamera" #stepper class="modern-stepper">
     <ng-template #sealIcon>
       <mat-icon
@@ -44,7 +39,6 @@
       >lock</mat-icon>
     </ng-template>
 
-    <!-- Step 1: Upload -->
     <mat-step [completed]="uploadComplete()" [editable]="!isImporting()">
       <ng-template matStepLabel>
         {{ 'import.uploadStep' | translate }}
@@ -59,8 +53,6 @@
           (filesSelected)="onFilesSelected($event)"
         ></app-file-dropzone>
 
-        <!-- What kind of image was selected: a receipt collapses to one
-             transaction, a statement stays one row per line. -->
         @if (hasImageFiles()) {
           <div class="image-kind">
             <span class="image-kind-label" id="image-kind-label">{{ 'import.imageKindQuestion' | translate }}</span>
@@ -86,7 +78,6 @@
           </div>
         }
 
-        <!-- Image Preview Section -->
         @if (imagePreviewUrls().length > 0) {
           <div class="image-previews">
             <h2>{{ 'import.preview' | translate }}</h2>
@@ -116,7 +107,6 @@
       </div>
     </mat-step>
 
-    <!-- Step 2: Processing -->
     <mat-step [completed]="processingComplete()" [editable]="!isImporting()">
       <ng-template matStepLabel>
         {{ 'import.processingStep' | translate }}
@@ -170,9 +160,6 @@
             </h2>
             <p class="success-subtitle">{{ 'import.reviewDescription' | translate }}</p>
 
-            <!-- Rows from one file and a failure from another: this branch
-                 wins because the rows are real and the user can still import
-                 them, so the failure has to be named here or nowhere. -->
             @if (processingError()) {
               <div class="multi-image-info">
                 <mat-icon>error_outline</mat-icon>
@@ -180,9 +167,6 @@
               </div>
             }
 
-            <!-- A mixed batch whose photos were stored: the rows below are the
-                 files that needed no reader, and the photos are announced
-                 nowhere else. -->
             @if (queuedOfflineCount() > 0) {
               <div class="multi-image-info">
                 <mat-icon>cloud_off</mat-icon>
@@ -190,7 +174,6 @@
               </div>
             }
 
-            <!-- Multi-image info banner -->
             @if (hasMultiImageData()) {
               <div class="multi-image-info">
                 <mat-icon>photo_library</mat-icon>
@@ -205,7 +188,6 @@
               </div>
             }
 
-            <!-- Several receipts recognized (possibly within one photo) -->
             @if (receiptsDetectedCount() > 1) {
               <div class="multi-image-info">
                 <mat-icon>receipt_long</mat-icon>
@@ -220,16 +202,11 @@
               <mat-icon>arrow_forward</mat-icon>
             </button>
           </div>
-        <!-- Ahead of the queued branch: a batch where the photos were stored
-             and a later file failed is a failure the user can act on, and
-             the queued card would report it as a clean success. -->
         } @else if (processingError()) {
           <div class="error-card" [class]="'error-card error-' + processingErrorType()">
             <mat-icon class="error-icon">{{ getErrorIcon() }}</mat-icon>
             <h2 class="error-title">{{ getErrorTitle() }}</h2>
             <p class="error-message">{{ getErrorMessage() }}</p>
-            <!-- The photos are stored whatever else went wrong, and this is
-                 the only place that says so. -->
             @if (queuedOfflineCount() > 0) {
               <div class="multi-image-info">
                 <mat-icon>cloud_off</mat-icon>
@@ -295,7 +272,6 @@
       </div>
     </mat-step>
 
-    <!-- Step 3: Review -->
     <mat-step [completed]="reviewComplete()" [editable]="!isImporting()">
       <ng-template matStepLabel>
         {{ 'import.reviewStep' | translate }}
@@ -347,16 +323,12 @@
           (selectionChanged)="onSelectionChanged($event)"
         ></app-transaction-preview-table>
 
-        <!-- Why Continue is held: the receipt rows above still owe a date
-             answer (Keep, or another day). -->
         @if (unansweredDates() > 0) {
           <p class="dates-hint" role="status">
             {{ 'import.datesToCheck' | translate:{ count: unansweredDates() } }}
           </p>
         }
 
-        <!-- And why else: a row above carries no amount or no description —
-             the one the reviewer just added, or one that arrived that way. -->
         @if (unfilledRows() > 0) {
           <p class="rows-hint" role="status">
             {{ 'import.rowsToFill' | translate:{ count: unfilledRows() } }}
@@ -383,7 +355,6 @@
       </div>
     </mat-step>
 
-    <!-- Step 4: Confirm -->
     <mat-step [editable]="!isImporting()">
       <ng-template matStepLabel>
         {{ 'import.confirmStep' | translate }}
@@ -406,10 +377,6 @@
               <span class="card-label">{{ 'common.transactions' | translate }}</span>
             </div>
           </div>
-          <!-- One line per currency, never one figure across them. Tracked by
-               position and not by the line itself: a formatted figure is its
-               own identity, so every tick of the selection re-creates the
-               whole list and Angular warns about it (NG0956). -->
           <div class="summary-card income-card">
             <mat-icon>trending_up</mat-icon>
             <div class="card-content">
@@ -437,8 +404,6 @@
               </div>
             </div>
           }
-          <!-- Reachable with questions open only through the non-linear
-               camera stepper; the card says why Import is held. -->
           @if (unansweredDates() > 0) {
             <div class="summary-card dates-card">
               <mat-icon>event</mat-icon>
@@ -504,7 +469,6 @@
             (click)="confirmImport()"
           >
             @if (isImporting()) {
-              <!-- The button's label text below is set unconditionally. -->
               <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
             } @else {
               <mat-icon>file_download</mat-icon>

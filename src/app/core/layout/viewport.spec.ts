@@ -22,9 +22,6 @@ describe('injectIsMobileViewport', () => {
     });
   });
 
-  // The load-bearing assertion: widening this query (to tablet-down, say)
-  // would silently re-open the gap against the bottom nav, which binds to the
-  // mobile query alone.
   it("observes the app scale's mobile query and nothing else", () => {
     TestBed.runInInjectionContext(() => injectIsMobileViewport());
 

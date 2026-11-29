@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { INSIGHT_WINDOW_MONTHS, InsightsService, insightWindow } from './insights.service';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
@@ -139,8 +139,6 @@ describe('InsightsService', () => {
       service.load(selection(new Date(2026, 0, 1), new Date(2026, 5, 30)));
 
       expect(transactionService.getTransactionsInRange).toHaveBeenCalledTimes(1);
-      // These two both overwrite the shared transactions signal that the other
-      // three report tabs render from, so the insights tab must never call them.
       expect(transactionService.getByDateRange).not.toHaveBeenCalled();
       expect(transactionService.getTransactions).not.toHaveBeenCalled();
     });
@@ -202,6 +200,54 @@ describe('InsightsService', () => {
       isOnline.set(false);
       expect(service.isOfflineWithoutData()).toBeFalse();
     });
+
+    describe('a window read that stops', () => {
+      const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
+      const now = new Date(2026, 6, 15);
+      const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+
+      it('keeps the patterns it showed when its window read stops on a shutdown or a refusal, and fails only a read that never answered', () => {
+        for (const code of ['aborted', 'permission-denied']) {
+          const read = new Subject<Transaction[]>();
+          transactionService.getTransactionsInRange.and.returnValue(read);
+          service.load(period, now);
+          read.next(history());
+          const shown = service.cards();
+          expect(shown.length).withContext('the patterns the read found').toBeGreaterThan(0);
+
+          read.error(failure(code));
+
+          expect(service.hasFailed()).withContext(`a read that answered, then stopped with ${code}`).toBeFalse();
+          expect(service.isLoading()).toBeFalse();
+          expect(service.cards()).withContext(`the patterns shown before the read stopped with ${code}`).toEqual(shown);
+          expect(service.windowTransactionCount()).withContext('the rows the read answered with').toBe(66);
+
+          const next = new Subject<Transaction[]>();
+          transactionService.getTransactionsInRange.and.returnValue(next);
+          service.load(period, now);
+          next.error(failure(code));
+
+          expect(service.hasFailed()).withContext(`a read that stopped with ${code} before it answered`).toBeTrue();
+          expect(service.isLoading()).toBeFalse();
+          expect(service.cards()).toEqual([]);
+          expect(service.windowTransactionCount()).toBe(0);
+        }
+      });
+
+      it('fails a read that answered when it then fails in a way other than a shutdown or a refusal', () => {
+        const read = new Subject<Transaction[]>();
+        transactionService.getTransactionsInRange.and.returnValue(read);
+        service.load(period, now);
+        read.next(history());
+        expect(service.cards().length).toBeGreaterThan(0);
+
+        read.error(failure('unavailable'));
+
+        expect(service.hasFailed()).toBeTrue();
+        expect(service.isLoading()).toBeFalse();
+        expect(service.cards()).toEqual([]);
+      });
+    });
   });
 
   describe('caching', () => {
@@ -216,7 +262,6 @@ describe('InsightsService', () => {
 
       service.load(period, now);
       expect(service.fingerprint()).toBe(first);
-      // A cache hit skips the detectors entirely, so no conversion happens.
       expect(currencyService.amountInBase).not.toHaveBeenCalled();
     });
 
@@ -236,8 +281,6 @@ describe('InsightsService', () => {
     });
 
     it('keys the cached computation on the active rule set', () => {
-      // The cache has no TTL, so a rule change outside the key would be served
-      // the pre-conversion figures for the rest of the session.
       const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
       const now = new Date(2026, 6, 15);
       transactionService.getTransactionsInRange.and.returnValue(of(history()));
@@ -271,13 +314,10 @@ describe('InsightsService', () => {
       TestBed.tick();
 
       expect(service.facts()?.recurring.totalMonthlyEquivalent).toBeLessThan(before);
-      // Recomputed from the rows already in memory, not by re-opening the
-      // six-month listener.
       expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
     });
 
     it('recomputes when the base currency changes', () => {
-      // The transactions are untouched, but every money figure would differ.
       const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
       const now = new Date(2026, 6, 15);
       transactionService.getTransactionsInRange.and.returnValue(of(history()));

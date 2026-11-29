@@ -39,9 +39,6 @@ export class NoteTranslationService {
   readonly available = computed(() => this.cloudLLM.hasAnyCloudProvider());
 
   constructor() {
-    // Notes are the most personal text in the app, so this cache is emptied on
-    // any account change and not only on sign-out: a shared device must never
-    // show one account's note under another's session.
     effect(() => {
       const userId = this.auth.userId();
       if (userId !== this.cachedFor) {
@@ -61,9 +58,6 @@ export class NoteTranslationService {
    */
   async translate(note: string): Promise<NoteTranslation> {
     if (!note.trim()) {
-      // A model handed nothing to translate answers with prose rather than the
-      // JSON the prompt asked for, which parseAIError classes as a cut-short
-      // answer: a spent call, reported as a failure the note never caused.
       return { text: '', sourceLanguage: '' };
     }
 
@@ -73,8 +67,6 @@ export class NoteTranslationService {
       return cached;
     }
 
-    // After the cache check, before the call: the event exists to weigh what
-    // the cloud costs, and a hit costs nothing.
     this.analytics.trackAiAssistUsed({ feature: 'translation' });
 
     const translated = await this.cloudLLM.translateText(note);

@@ -1,16 +1,15 @@
-// Route-level smoke test for #488: the Reports page's Categories tab lists two
-// categories with equal totals in category id order, in both its panels and
-// its donut's legend, on each side of the toggle. Proven against the real
-// router configuration and the Firestore emulator, where rows arrive
-// date-descending, rather than the component's stubbed doubles
-// (category-breakdown.component.spec.ts).
-//
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages), for the compatibility reason app.smoke.spec.ts documents.
-//
-// Runs only under the emulators:
-//   npm run smoke
-// (CI wraps `npm run test:smoke` with `firebase emulators:exec --only auth,storage,firestore`.)
+/**
+ * The Reports page's Categories tab through the real router configuration and
+ * the Firestore emulator (#488): two categories with equal totals are listed in
+ * category id order, in both panels and the donut's legend, on each side of the
+ * toggle. Unlike the stubbed doubles of category-breakdown.component.spec.ts,
+ * the emulator hands the window back date-descending, so an order by first-seen
+ * row would show here.
+ *
+ * No module is torn down after a case, since a Firestore timer firing into a
+ * torn-down injector fails with NG0205; each case destroys its routed page by
+ * hand instead.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -34,7 +33,7 @@ import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/stora
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
 import { startOfDay } from '../../core/utils/transaction-date.utils';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -42,6 +41,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('reports Categories tab (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';
@@ -58,9 +59,6 @@ describe('reports Categories tab (emulator smoke test)', () => {
   let mockAuth: MockAuthService;
   let harness: RouterTestingHarness;
 
-  // Polls until the rendered DOM satisfies the predicate; flushes change
-  // detection between polls because Firestore listener callbacks arrive
-  // outside the harness's knowledge (app.smoke.spec.ts's idiom).
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
@@ -74,8 +72,6 @@ describe('reports Categories tab (emulator smoke test)', () => {
   }
 
   beforeAll(async () => {
-    // A fresh cache keeps CurrencyService, constructed as soon as the
-    // page is, off the network entirely.
     localStorage.setItem(
       RATES_CACHE_KEY,
       JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
@@ -118,18 +114,11 @@ describe('reports Categories tab (emulator smoke test)', () => {
         { provide: Storage, useValue: storage },
         { provide: AuthService, useValue: mockAuth }
       ],
-      // Kept alive after the case (destroyed by hand below instead): a
-      // Firestore timer that fires into a torn-down injector crashes with
-      // NG0205.
       teardown: { destroyAfterEach: false }
     });
     harness = await RouterTestingHarness.create();
   });
 
-  // Each side seeds its higher id's row later today, so the window, which
-  // arrives date-descending, holds it first: first-seen order would list it
-  // first. The income names run against their ids, so a sort by name would
-  // fail too. Two categories a side keeps the legend's six-row cut out of it.
   it(
     'lists two categories with equal totals in category id order, on each side of the toggle',
     async () => {
@@ -179,9 +168,6 @@ describe('reports Categories tab (emulator smoke test)', () => {
           preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
         }));
 
-        // The tab is read from ?tab= once, at construction, and the tab group
-        // renders only once the window has loaded. Material attaches only the
-        // active tab's body, so these queries see the Categories tab alone.
         await harness.navigateByUrl('/reports?tab=categories');
         const page = harness.routeNativeElement!.ownerDocument;
         const tied = (names: string[]): string[] => names.filter(name => name.startsWith('Tie '));
@@ -226,10 +212,6 @@ describe('reports Categories tab (emulator smoke test)', () => {
     CASE_TIMEOUT
   );
 
-  // A panel lists its rows in each row's own currency, formatted in the
-  // account's language: a yen amount carries no decimals. The category's
-  // figures beside it stay in the base currency, with cents. The name keeps
-  // it out of the tie case's filter should a row outlive its case.
   it(
     "reads a yen row without decimals while the category's figures keep the base currency's cents",
     async () => {

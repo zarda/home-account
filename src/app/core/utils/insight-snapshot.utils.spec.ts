@@ -82,8 +82,6 @@ describe('insight-snapshot.utils', () => {
     });
 
     it('refuses a schema newer than this build understands', () => {
-      // Half-rendering a document whose fields may have changed meaning is
-      // worse than saying it came from a newer version.
       const future = snapshot({ schemaVersion: INSIGHT_SNAPSHOT_SCHEMA_VERSION + 1 });
       expect(readSnapshot(future)).toBeNull();
       expect(isFromNewerApp(future)).toBeTrue();
@@ -142,8 +140,6 @@ describe('insight-snapshot.utils', () => {
     });
 
     it('does NOT mark a detector-version gap as stale', () => {
-      // "Your data changed" and "our code changed" are different statements.
-      // Tuning a threshold must not light up every month in the timeline.
       const result = compareSnapshotFingerprint(
         snapshot({ detectorVersion: INSIGHT_DETECTOR_VERSION - 1 }), current);
       expect(result.reasons).toEqual(['detectorUpdated']);
@@ -203,12 +199,9 @@ describe('insight-snapshot.utils', () => {
     });
 
     it('marks a small move as unchanged rather than dropping it', () => {
-      // Reported with unchanged:true so "subscriptions unchanged" can be said
-      // out loud, instead of being an absence the user has to notice.
       const result = compareSnapshots(from, to);
       if (isComparison(result)) {
         const transport = result.categories.find(c => c.categoryId === 'transport')!;
-        // 400 -> 405 is 1.25%, under the 2% threshold.
         expect(transport.unchanged).toBeTrue();
         expect(transport.change).toBe(5);
       }
@@ -233,7 +226,6 @@ describe('insight-snapshot.utils', () => {
         const pets = result.categories.find(c => c.categoryId === 'pets')!;
         expect(pets.previous).toBe(0);
         expect(pets.current).toBe(67);
-        // No comparable base, so a ratio would be Infinity — null instead.
         expect(pets.changeRatio).toBeNull();
       }
     });
@@ -253,8 +245,6 @@ describe('insight-snapshot.utils', () => {
     });
 
     it('refuses to compare across base currencies', () => {
-      // The money fields are in different units and the historical rates that
-      // produced each figure are not stored, so there is no honest conversion.
       const other = snapshot({
         monthKey: '2026-08',
         fingerprint: { ...from.fingerprint, baseCurrency: 'JPY' },

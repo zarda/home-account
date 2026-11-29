@@ -191,8 +191,6 @@ function resolvePayday(
 
   const inferredMode = modeDayOfMonth(incomes.map(entry => entry.date));
   if (inferredMode && incomes.length >= options.minInferredIncomeSamples) {
-    // One mode among scattered income dates means nothing; most of the income
-    // has to land near it before it can be called a payday.
     const nearby = incomes.filter(
       entry => Math.abs(entry.date.getDate() - inferredMode.day)
         <= options.paydayAgreementDays).length;
@@ -248,14 +246,12 @@ export function computeHabitRhythms(
   const expenseEntries = inWindow(expenses, 'expense');
   const incomeEntries = inWindow(incomes, 'income');
 
-  // The gate lives here rather than in a template so it is unit-tested.
   if (expenseEntries.length < settings.minTransactions) {
     return emptyRhythms(expenseEntries.length, settings);
   }
 
   const days = countDaysByKind(window.start, window.end, settings.weekendDays);
 
-  // Weekday against weekend, normalised by the count of each kind of day.
   const weekendEntries = expenseEntries.filter(
     entry => isWeekend(entry.date, settings.weekendDays));
   const weekdayEntries = expenseEntries.filter(
@@ -271,9 +267,6 @@ export function computeHabitRhythms(
     lean = weekendRatio > 1 ? 'weekend' : 'weekday';
   }
 
-  // Month-end tail. The divisors are the tail days actually present in the
-  // window, summed per month, since February's tail is as long as January's but
-  // the window may not cover whole months at either edge.
   const tailEntries = expenseEntries.filter(
     entry => isLastDaysOfMonth(entry.date, settings.tailDays));
   const restEntries = expenseEntries.filter(
@@ -294,7 +287,6 @@ export function computeHabitRhythms(
   const restDailyAverage = average(restTotal, restDayCount);
   const tailRatio = ratioOf(tailDailyAverage, restDailyAverage);
 
-  // Payday effect over the payday and the following days.
   const payday = resolvePayday(incomeEntries, settings);
   const isPostPayday = (date: Date): boolean => {
     if (payday.day === null) {

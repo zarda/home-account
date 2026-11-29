@@ -37,9 +37,6 @@ const PRIVATE_FIELDS: readonly string[] = [
 
 describe('household-ledger.model', () => {
   describe('the copy fields', () => {
-    // Typed as every key of a copy, the optional one included: the compiler
-    // refuses a key missing from this literal and one the interface lacks, so
-    // comparing its keys with the list ties the list to the interface both ways.
     const everyField: Required<LedgerCopy> = {
       memberUid: 'u1',
       sourceId: 'tx1',
@@ -128,8 +125,6 @@ describe('household-ledger.model', () => {
       ]);
     });
 
-    // A member may list only the live generation's documents, and the rules
-    // prove that of a list only from an equality filter on gen.
     for (const { name, fields } of table) {
       it(`leads ${name} with the generation`, () => {
         expect(fields[0]).toBe('gen ASCENDING');
@@ -260,9 +255,6 @@ describe('household-ledger.model', () => {
       expect(ledgerCopyId('u1', 'tx1')).toBe('u1_tx1');
     });
 
-    // The rules name a copy's author as the id's first underscore-separated
-    // segment (a missing copy has no memberUid to read), so the author is
-    // recovered that way whatever the row id holds.
     for (const txId of ['tx1', 'tx_with_underscores', '_leading', 'trailing_']) {
       it(`hands the rules its author back for row ${txId}`, () => {
         const id = ledgerCopyId('AbC123xyz', txId);
@@ -272,9 +264,6 @@ describe('household-ledger.model', () => {
       });
     }
 
-    // A pin: a row named by opaqueRowId (a recurring posting, a queued scan's
-    // row) is 32 lower-case hex, so it holds no slash, the one character a
-    // copy id refuses in a row id.
     it('takes an opaque row id whole', async () => {
       const txId = await opaqueRowId('scan', '0123456789abcdef0123456789abcdef', 0);
 

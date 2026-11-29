@@ -6,9 +6,6 @@
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 
-  // The search dropdown is absolutely positioned inside this container;
-  // while it is open the corner clipping has to yield or the panel gets cut
-  // off at the container's bottom edge on short layouts.
   &.suggestions-open {
     overflow: visible;
   }
@@ -31,6 +28,7 @@
   border-radius: var(--radius-sm);
   padding: 8px 12px;
   min-width: 0;
+  min-height: 40px;
 }
 
 .save-search-button {
@@ -91,16 +89,11 @@
   height: 1em;
 }
 
-// A saved search is the user's own words and can be any length; wrapping the
-// suggestion is better than offering half of one.
 .suggestion-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-// 40px, the touch target included: Material's own is 48, which would reach
-// past the panel's end, scrolling it sideways, over the end of the row's
-// apply, and into the rows above and below.
 .suggestion-remove {
   --mat-icon-button-touch-target-size: 40px;
   flex-shrink: 0;
@@ -117,8 +110,6 @@
   padding-inline: 12px 4px;
 }
 
-// The caption over the box, one column beside Save and Cancel. A tap on the
-// caption lands in the box, as its label's does.
 .save-name {
   flex: 1;
   min-width: 0;
@@ -127,7 +118,6 @@
   gap: 2px;
 }
 
-// The caption wraps rather than be cut: a narrow pill keeps all its words.
 .save-name-label {
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -165,23 +155,9 @@
   color: var(--text-muted);
 }
 
-// Each text box is a borderless input inside a pill, and its outline: none
-// outranks styles.scss's ring, so a focused box would show its caret alone.
-// The pill is what a reader sees as the box, so the ring goes round it while
-// its box matches :focus-visible, which a text box does on a click as well as
-// from the keyboard; the save box's caption sits inside its pill, so the ring
-// takes the caption in too. The ring is inset, as a transaction row's is:
-// the suggestions open 4px under the search pill, and the filter grid's
-// floated labels stand above the grid into the room the pill leaves it.
-// Save search, Save and Cancel inside the pills are Material buttons, which
-// show the focus indicator styles.scss draws inside every one, in its colour.
 @include a11y.frame-ring('.search-wrapper', '.search-input', -2px);
 @include a11y.frame-ring('.save-search-row', '.save-label-input', -2px);
 
-// The scrollbar stays. It is the only thing telling the reader that there
-// are more filters off to the right — hidden, the row looks like the whole
-// set. insight-chips and period-selector are the same kind of strip and
-// both keep theirs, so hiding it here was the outlier.
 .quick-filters {
   display: flex;
   flex: 1;
@@ -190,12 +166,10 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  // Gutter under the buttons so the kept scrollbar draws below them, not over.
   padding-block-end: 12px;
 }
 
 .quick-btn {
-  // 40px min touch target (was ~28px).
   min-height: 40px;
   padding: 8px 14px;
   border: 1px solid var(--border-primary);
@@ -210,7 +184,6 @@
   white-space: nowrap;
 }
 
-// Labeled custom-range control: icon + text.
 .quick-btn.custom-btn {
   display: inline-flex;
   align-items: center;
@@ -285,31 +258,16 @@
   border-block-start: 1px solid var(--border-primary);
   background: var(--surface-sunken);
 
-  // The grid's outlined fields float a filled field's label onto their top
-  // border, half of it above the grid's own box, so whichever pill sits last
-  // over the grid leaves it room: flush on it, the pill's fill and its ring
-  // would run through the labels' tops.
   .search-wrapper,
   .save-search-row {
     margin-bottom: 12px;
   }
 }
 
-// A track is never narrower than a date needs. The From and To fields are the
-// grid's tightest: their input gets what is left of the field after its 12 px
-// start padding and the 44 px calendar button (a 40 px icon button and the
-// 4 px Material sets before a suffix), so a field shows a whole date only from
-// 56 px plus the date's own width. The longest date any of the app's
-// languages and date formats prints is ten characters, eight digits and two
-// separators, and 10ch, ten digit widths, covers it: the two separators
-// together are narrower than two digits by more than the letter spacing adds
-// across all ten characters. The grid takes the form field's own face and
-// size so that ch is a digit of the input's font, at every font scale.
-// auto-fit fits as many tracks as the panel has room for and stretches them
-// across it; min() keeps one track inside a panel narrower than the floor.
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(56px + 10ch)), 1fr));
+  align-items: start;
   gap: 8px;
   font-family: var(--mat-form-field-container-text-font, var(--mat-sys-body-large-font));
   font-size: var(--mat-form-field-container-text-size, var(--mat-sys-body-large-size));
@@ -317,21 +275,14 @@
 
 .compact-field {
   width: 100%;
-  // On the form field itself, not its infix: an outlined field's label sits
-  // in the notched outline, a sibling of the infix, and Material rests and
-  // floats it by this same height. The infix takes its 40 px and 8 px
-  // paddings from these two tokens as well.
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
 }
 
-::ng-deep .compact-field .mat-mdc-form-field-subscript-wrapper {
+::ng-deep .compact-field:not(.tags-field) .mat-mdc-form-field-subscript-wrapper {
   display: none;
 }
 
-// Why a From or To date is refused, for the reader the outline alone tells
-// nothing: the field's description, kept off the screen because the hidden
-// subscript above is where Material would have put it.
 .date-error {
   @include a11y.visually-hidden;
 }
@@ -340,15 +291,10 @@
   padding: 0 12px !important;
 }
 
-// Material drops a field's end padding beside an icon suffix, where the button
-// brings its own room; the compact padding above would put it back and take
-// 12 px from the date.
 ::ng-deep .compact-field.mat-mdc-form-field-has-icon-suffix .mat-mdc-text-field-wrapper {
   padding-inline-end: 0 !important;
 }
 
-// Its words and padding made a 33px box: the floor keeps it a 40px target,
-// the words centred in it. The panel's 12px padding holds the focus outline.
 .clear-btn {
   display: flex;
   align-items: center;
@@ -381,10 +327,6 @@
   }
 }
 
-// Calendar date highlighting (must use ::ng-deep as datepicker renders in overlay).
-// The marker is an absolute overlay pinned to the bottom of the cell circle:
-// stacking it under the date in a flex column relied on spare row height the
-// datepicker popup doesn't have, which pushed the dot out of view.
 ::ng-deep .mat-calendar-body-cell {
   &.has-income,
   &.has-expense,
@@ -409,7 +351,6 @@
     background-color: var(--color-expense);
   }
 
-  // Two separate dots for both income and expense
   &.has-both .mat-calendar-body-cell-content::after {
     width: 10px;
     height: 4px;

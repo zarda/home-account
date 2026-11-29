@@ -9,17 +9,17 @@ import { MapPreferenceKey, PreferenceFieldWrites, withPreferenceFields } from '.
  */
 @Injectable()
 export class MockAuthService {
-  // Signals matching the real AuthService
+  /** Signals matching the real AuthService */
   currentUser = signal<User | null>(null);
   firebaseUser = signal<unknown | null>(null);
   isLoading = signal<boolean>(false);
   profileDegraded = signal<boolean>(false);
 
-  // Computed signals
+  /** True while `currentUser` holds a user, as in AuthService, so `setMockUser` signs the double in. */
   isAuthenticated = computed(() => !!this.currentUser());
   userId = computed(() => this.currentUser()?.id ?? null);
 
-  // Spies for verifying calls
+  /** Records each `signInWithGoogle` call; `clearMocks` resets it with the other five spies. */
   signInWithGoogleSpy = jasmine.createSpy('signInWithGoogle');
   signOutSpy = jasmine.createSpy('signOut');
   updateUserPreferencesSpy = jasmine.createSpy('updateUserPreferences');
@@ -27,12 +27,21 @@ export class MockAuthService {
   updatePreferenceFieldsSpy = jasmine.createSpy('updatePreferenceFields');
   updateUserProfileSpy = jasmine.createSpy('updateUserProfile');
 
-  // Set a mock user for testing
+  /**
+   * AuthService.stillSignedInAs, which asks the SDK's session: this double
+   * has none, so the account its signal names stands in for it. A spec that
+   * moves the session apart from the signal spies on this method.
+   */
+  stillSignedInAs(uid: string): boolean {
+    return this.userId() === uid;
+  }
+
+  /** Set a mock user for testing */
   setMockUser(user: User | null): void {
     this.currentUser.set(user);
   }
 
-  // Set authenticated state with default test user
+  /** Set authenticated state with default test user */
   setAuthenticated(authenticated: boolean, userId = 'test-user-123'): void {
     if (authenticated) {
       this.currentUser.set(createMockUser(userId));
@@ -41,7 +50,7 @@ export class MockAuthService {
     }
   }
 
-  // Clear mocks
+  /** Empties both user signals, sets `isLoading` and `profileDegraded` back to false and resets all six spies. */
   clearMocks(): void {
     this.currentUser.set(null);
     this.firebaseUser.set(null);
@@ -90,7 +99,11 @@ export class MockAuthService {
     }
   }
 
-  /** The real service's rules, through its own merge: no user rejects, an empty set changes nothing. */
+  /**
+   * The real service's rules, through its own merge: no user rejects, an empty set changes nothing.
+   * The dashboard layout specs lean on it, so it must move the signal as the real write does, or a
+   * spec passes on a state no real write produces.
+   */
   async updatePreferenceFields<K extends MapPreferenceKey>(
     key: K,
     fields: PreferenceFieldWrites<K>

@@ -141,12 +141,12 @@ export interface ImportError {
 }
 
 export interface ImagePositionMetadata {
-  imageIndex: number;              // Which image this item came from (0-based)
-  imageId: string;                 // Unique identifier for the source image
-  confidenceScore: number;         // OCR/extraction confidence (0-1)
-  wasMerged?: boolean;             // True if this item was deduplicated from multiple images
-  mergedFromImages?: number[];     // Source image indices this item was merged from
-  receiptId?: number;              // AI-assigned receipt group across the processed photos
+  imageIndex: number;
+  imageId: string;
+  confidenceScore: number;
+  wasMerged?: boolean;
+  mergedFromImages?: number[];
+  receiptId?: number;
   /**
    * Receipt groups a reviewer merge folded into this row, other than the
    * row's own; the planner treats each as already carrying its photo.
@@ -205,10 +205,12 @@ export function gradeNeedsVerification(grade: number | undefined): boolean {
  * - `reader`: named by a cloud reader while it read the receipt or statement.
  * - `device`: named on the device; its grade measures the text, not the category.
  * - `reported`: a categorizer's answer that carried its own number.
+ * - `model`: a categorizer's answer that carried none; its grade is the
+ *   default `applyCategorizations` gives it, not a figure the categorizer said.
  *
  * Absent on a floor or a fallback: nothing named the category the row shows.
  */
-export type CategorySource = 'memory' | 'reviewer' | 'backup' | 'file' | 'reader' | 'device' | 'reported';
+export type CategorySource = 'memory' | 'reviewer' | 'backup' | 'file' | 'reader' | 'device' | 'reported' | 'model';
 
 /**
  * Why a field's grade is under the bar where no reader measured it. The
@@ -246,7 +248,7 @@ export interface CurrencySuggestion {
 }
 
 export interface CategorizedImportTransaction {
-  id: string;                      // Temporary ID for UI selection
+  id: string;
   description: string;
   amount: number;
   currency: string;
@@ -295,8 +297,11 @@ export interface CategorizedImportTransaction {
   /**
    * A review-step mark, never written: why an amount or date grade is under
    * the bar where the app stamped it and no reader measured it. Travels like
-   * `readOnDevice`. A flag an edit has answered drops its grade and leaves
-   * this behind, where nothing reads it. See {@link FieldDoubt}.
+   * `readOnDevice`, except that an edit answering a field's flag takes that
+   * field's reason with its grade (`withoutFieldDoubt`): a typed amount, a
+   * split and a merge's target lose the amount's, a date answer the date's.
+   * A row doubted on both keeps the reason for the field nobody touched, and
+   * a row with none left reads `undefined`. See {@link FieldDoubt}.
    */
   fieldDoubt?: FieldDoubt;
   /**
@@ -372,7 +377,7 @@ export interface CategorizedImportTransaction {
    */
   typeFlaggedAs?: 'income' | 'expense';
   merchant?: string;
-  notes?: string;                  // Optional notes/details (e.g., items list from receipt)
+  notes?: string;
   isDuplicate: boolean;
   /**
    * The stored transaction the row matched, from the check's
@@ -381,10 +386,8 @@ export interface CategorizedImportTransaction {
    * batch row id, not a document.
    */
   duplicateOf?: string;
-  selected: boolean;               // For UI checkbox
-  imageMetadata?: ImagePositionMetadata;  // Multi-image position data
-  // Optional transaction fields the source answered; absent means nobody
-  // looked. The confirm step forwards whatever is present and invents nothing.
+  selected: boolean;
+  imageMetadata?: ImagePositionMetadata;
   tags?: string[];
   /** What the suggester offered, so the confirm step can record what was removed. Never written. */
   suggestedTags?: string[];
@@ -472,7 +475,7 @@ export interface CSVColumnMapping {
 }
 
 export interface MultiImageMetadata {
-  totalImages: number;             // Total number of images processed
+  totalImages: number;
 }
 
 /**
@@ -505,8 +508,8 @@ export interface ImportResult {
   confidence: number;
   warnings: ImportWarning[];
   duplicates: DuplicateCheck[];
-  sourceFiles?: File[];            // Support multiple source files
-  multiImageMetadata?: MultiImageMetadata;  // Multi-image processing info
+  sourceFiles?: File[];
+  multiImageMetadata?: MultiImageMetadata;
   /** How the receipt engine ran, when one did. Absent for CSV, PDF and JSON. */
   diagnostics?: ReceiptAttemptDiagnostics;
 }

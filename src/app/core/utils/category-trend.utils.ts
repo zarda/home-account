@@ -122,8 +122,6 @@ export function computeCategoryTrends(
 
     const activeMonths = values.filter(value => value > 0).length;
     const middle = Math.floor(values.length / 2);
-    // Odd month counts drop the middle month from both halves rather than
-    // letting it weight one side, so the comparison stays symmetric.
     const firstHalf = values.slice(0, middle);
     const secondHalf = values.slice(values.length - middle);
 
@@ -163,7 +161,6 @@ export function computeCategoryTrends(
     });
   }
 
-  // Only categories that actually moved are worth a card.
   return trends
     .filter(trend => trend.direction !== 'steady')
     .sort((a, b) => Math.abs(b.relativeSlope ?? 0) - Math.abs(a.relativeSlope ?? 0)

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AmountDisplayComponent } from './amount-display.component';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { tokenValue, withTheme } from '../../../core/services/testing';
+import { expectPainted, textLines, withTheme } from '../../../core/services/testing';
 
 describe('AmountDisplayComponent', () => {
   let mockCurrencyService: jasmine.SpyObj<CurrencyService>;
@@ -55,8 +55,6 @@ describe('AmountDisplayComponent', () => {
   });
 
   describe('input reactivity (regression)', () => {
-    // With plain @Input fields the computeds captured no signal dependencies,
-    // memoized their first value and never updated again.
     it('recomputes the formatted amount when amount or currency change', () => {
       const fixture = createComponent({ amount: 100, currency: 'USD' });
       expect(fixture.componentInstance.formattedAmount()).toBe('USD 100.00');
@@ -107,6 +105,46 @@ describe('AmountDisplayComponent', () => {
     });
   });
 
+  describe("a signed amount, written as the rows, the totals and Monthly write theirs", () => {
+    const CASES = [
+      { locale: 'en-US', currency: 'USD', amount: -15.99 },
+      { locale: 'en-US', currency: 'USD', amount: 4549.01 },
+      { locale: 'ja-JP', currency: 'JPY', amount: -3000 },
+      { locale: 'zh-TW', currency: 'TWD', amount: 2200 },
+    ] as const;
+
+    /** The amount as the app's currency service writes it, in `locale`. */
+    function formatIn(locale: string): (amount: number, currency: string) => string {
+      return (amount, currency) => new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
+    }
+
+    for (const { locale, currency, amount } of CASES) {
+      const signed = new Intl.NumberFormat(locale, { style: 'currency', currency, signDisplay: 'exceptZero' }).format(amount);
+
+      it(`writes ${amount} in ${currency} as ${signed}, the sign against its figure, in ${locale}`, () => {
+        mockCurrencyService.formatCurrency.and.callFake(formatIn(locale));
+        const el = createComponent({ amount, currency, showSign: true }).nativeElement as HTMLElement;
+
+        expect(el.textContent?.trim()).toBe(signed);
+      });
+
+      it(`keeps the sign of ${signed} on its figure's line in a box too narrow for either, in ${locale}`, () => {
+        mockCurrencyService.formatCurrency.and.callFake(formatIn(locale));
+        const fixture = createComponent({ amount, currency, showSign: true });
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = '1px';
+        document.body.appendChild(host);
+        try {
+          expect(textLines(host.querySelector('span') as HTMLElement)).withContext('lines').toBe(1);
+        } finally {
+          host.remove();
+          fixture.destroy();
+        }
+      });
+    }
+  });
+
   describe('the painted colour', () => {
     /**
      * A colour no token holds. A utility Tailwind never generated leaves the
@@ -131,9 +169,7 @@ describe('AmountDisplayComponent', () => {
           const amount = host.querySelector('span') as HTMLElement;
           for (const theme of ['light', 'dark'] as const) {
             withTheme(theme, () => {
-              expect(getComputedStyle(amount).color)
-                .withContext(`${theme} ${type} amount`)
-                .toBe(tokenValue(token));
+              expectPainted(amount, token, `${theme} ${type} amount`);
             });
           }
         } finally {

@@ -201,8 +201,6 @@ describe('ShareDialogComponent', () => {
       expect(shareNote()).toBeNull();
     });
 
-    // A pin. Mutation: the line reading the row's rule in every mode, so a
-    // blank count sentence would read as an untitled row.
     it("keeps the caller's words for many rows, never the untitled stand-in (pin)", () => {
       render({ description: '', shared: [], mode: 'share' });
 
@@ -210,9 +208,6 @@ describe('ShareDialogComponent', () => {
     });
   });
 
-  // The line above the households names one row as the list's rows do, from
-  // the description it is handed as stored, so an untitled row reads the
-  // catalog's words for one.
   describe("its row line, read in the catalog's words", () => {
     let locale: ReturnType<typeof signal<'en' | 'ja'>>;
     let translation: TranslationStub;
@@ -222,7 +217,6 @@ describe('ShareDialogComponent', () => {
 
     beforeEach(() => {
       locale = signal<'en' | 'ja'>('en');
-      // This stub's t reads a locale signal as the service's reads its catalog.
       translation = createTranslationStub({ t: (key, params) => catalogTranslator(locale())(key, params) });
       TestBed.overrideProvider(TranslationService, { useValue: translation });
     });
@@ -243,18 +237,12 @@ describe('ShareDialogComponent', () => {
       });
     }
 
-    // A pin. Mutation: the line reading the untitled words whatever the
-    // description (a titled row would read them too).
     it('still names a titled row by its description (pin)', () => {
       render({ description: 'Dinner' });
 
       expect(rowLine()).toBe('Dinner');
     });
 
-    // The template calls transactionName(), and the service's t reads its
-    // catalog signal, so a language switch made while the dialog is open
-    // redraws the line under the header the pipe redraws. A pin. Mutation:
-    // the name read once, into a field, when the dialog opens.
     for (const blank of ['', '   ']) {
       it(`follows a language switch made while the dialog is open, for ${JSON.stringify(blank)} (pin)`, () => {
         render({ description: blank });

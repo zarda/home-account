@@ -1,10 +1,5 @@
 import XCTest
 
-// The contract between the web layer that composes the snapshot and the
-// widget that paints it. Neither end can run here — the writer is a
-// Capacitor plugin and the reader a WidgetKit extension — so the decoder,
-// the validated write and the month rule are the seam these pin down.
-
 final class WidgetSnapshotTests: XCTestCase {
     private var folder: URL!
 
@@ -81,8 +76,6 @@ final class WidgetSnapshotTests: XCTestCase {
         ISO8601DateFormatter().date(from: iso)!
     }
 
-    // MARK: Decoding
-
     func testDecodesAVersionOneFiguresPayload() throws {
         let snapshot = try XCTUnwrap(WidgetSnapshot.decode(payload()))
 
@@ -97,7 +90,6 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(figures.topBudget, .init(name: "Groceries", percent: 87, detail: "NT$8,700 of NT$10,000"))
         XCTAssertEqual(figures.nextScheduled, .init(name: "Rent", date: "1 Oct 2026", amount: "NT$25,000"))
 
-        // No budgets and nothing scheduled are still figures, not a failure.
         let bare = try XCTUnwrap(WidgetSnapshot.decode(payload(
             figures: #"{ "spent": "NT$0", "net": "NT$0", "topBudget": null, "nextScheduled": null }"#)))
         XCTAssertNil(bare.figures?.topBudget)
@@ -133,13 +125,10 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertNil(WidgetSnapshot.decode(Data("not json".utf8)))
         XCTAssertNil(WidgetSnapshot.decode(payload().prefix(60)))
         XCTAssertNil(WidgetSnapshot.decode(payload(state: "hidden")))
-        // Not exactly four digits, a hyphen, two digits, month 01-12.
         XCTAssertNil(WidgetSnapshot.decode(payload(monthKey: "2026-9")))
         XCTAssertNil(WidgetSnapshot.decode(payload(monthKey: "2026-13")))
         XCTAssertNil(WidgetSnapshot.decode(payload(monthKey: "26-09")))
     }
-
-    // MARK: Hidden cards
 
     /// The figures the web writes for an account that hid `hidden` (a JSON
     /// value, spliced as given): a hidden card's field is null.
@@ -178,7 +167,6 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertNil(WidgetSnapshot.decode(payload(figures: Self.hiddenFigures(#"["budgets", "chart"]"#))))
         XCTAssertNil(WidgetSnapshot.decode(payload(figures: Self.hiddenFigures(#""budgets""#))))
 
-        // The positive proof: the same payload with known ids decodes.
         XCTAssertNotNil(WidgetSnapshot.decode(payload(figures: Self.hiddenFigures(#"["budgets", "upcoming"]"#))))
     }
 
@@ -200,8 +188,6 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(upcoming.shows(.budgets))
         XCTAssertFalse(upcoming.shows(.upcoming))
     }
-
-    // MARK: Writing
 
     func testWriteRefusesUndecodableDataAndLeavesThePreviousFileIntact() throws {
         let file = folder.appendingPathComponent(WidgetSnapshot.fileName)
@@ -235,22 +221,15 @@ final class WidgetSnapshotTests: XCTestCase {
         let locked = try WidgetSnapshot.write(payload(state: "locked", figures: nil), to: folder)
         XCTAssertNotEqual(locked, figures)
         XCTAssertEqual(WidgetSnapshot.load(from: folder), locked)
-        // The replace leaves one file behind, not a temp sibling beside it.
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [WidgetSnapshot.fileName])
     }
-
-    // MARK: Display state
 
     func testDisplayIsStaleInTheMonthAfterMonthKey() throws {
         let august = try XCTUnwrap(WidgetSnapshot.decode(payload(monthKey: "2026-08")))
 
-        // 16:30 UTC on 31 August is already 00:30 on 1 September in Taipei:
-        // the month is the calendar's, not UTC's.
         XCTAssertEqual(august.display(now: instant("2026-08-31T16:30:00Z"), calendar: taipei), .stale)
         XCTAssertEqual(august.display(now: instant("2026-10-15T04:00:00Z"), calendar: taipei), .stale)
 
-        // Same zone, a Republic of China or Buddhist calendar: `monthKey`
-        // is always Gregorian, so the answer must not change.
         XCTAssertEqual(august.display(now: instant("2026-08-31T16:30:00Z"), calendar: taipeiROC), .stale)
         XCTAssertEqual(august.display(now: instant("2026-08-31T16:30:00Z"), calendar: taipeiBuddhist), .stale)
 
@@ -262,18 +241,13 @@ final class WidgetSnapshotTests: XCTestCase {
         let august = try XCTUnwrap(WidgetSnapshot.decode(payload(monthKey: "2026-08")))
         let figures = try XCTUnwrap(august.figures)
 
-        // 15:30 UTC on 31 August is still 23:30 on the 31st in Taipei.
         XCTAssertEqual(august.display(now: instant("2026-08-31T15:30:00Z"), calendar: taipei), .figures(figures))
         XCTAssertEqual(august.display(now: instant("2026-07-31T16:30:00Z"), calendar: taipei), .figures(figures))
 
-        // Same instant, a Republic of China or Buddhist calendar in the
-        // same zone: still within the month.
         XCTAssertEqual(august.display(now: instant("2026-08-31T15:30:00Z"), calendar: taipeiROC), .figures(figures))
         XCTAssertEqual(august.display(now: instant("2026-08-31T15:30:00Z"), calendar: taipeiBuddhist), .figures(figures))
-        // A month key ahead of the device's clock is not stale.
         XCTAssertEqual(august.display(now: instant("2026-07-31T15:30:00Z"), calendar: taipei), .figures(figures))
 
-        // Figures a locked snapshot happens to carry are never shown.
         let locked = try XCTUnwrap(WidgetSnapshot.decode(payload(state: "locked", monthKey: "2026-08")))
         XCTAssertEqual(locked.display(now: instant("2026-08-15T04:00:00Z"), calendar: taipei), .locked)
         XCTAssertEqual(locked.display(now: instant("2026-10-15T04:00:00Z"), calendar: taipei), .locked)
@@ -281,8 +255,6 @@ final class WidgetSnapshotTests: XCTestCase {
         let signedOut = try XCTUnwrap(WidgetSnapshot.decode(payload(state: "signedOut", monthKey: "2026-08", figures: nil)))
         XCTAssertEqual(signedOut.display(now: instant("2026-10-15T04:00:00Z"), calendar: taipei), .signedOut)
     }
-
-    // MARK: Face
 
     /// 04:00 UTC on 14 September is noon in Taipei: inside the fixtures'
     /// `2026-09`.
@@ -307,7 +279,6 @@ final class WidgetSnapshotTests: XCTestCase {
         let drawn = face(of: sample, isPlaceholder: true)
 
         XCTAssertNotEqual(drawn, .name)
-        // The positive proof: the sample's own labels and figures.
         XCTAssertEqual(drawn, .figures(sample.labels, try XCTUnwrap(sample.figures), redacted: true))
     }
 
@@ -341,7 +312,6 @@ final class WidgetSnapshotTests: XCTestCase {
             face(of: figures),
             .figures(figures.labels, try XCTUnwrap(figures.figures), redacted: false))
 
-        // The month after `monthKey`.
         let stale = try XCTUnwrap(WidgetSnapshot.decode(payload(monthKey: "2026-08")))
         XCTAssertEqual(
             face(of: stale),
@@ -364,7 +334,6 @@ final class WidgetSnapshotTests: XCTestCase {
         let snapshot = try XCTUnwrap(WidgetSnapshot.decode(payload()))
         let figures = try XCTUnwrap(snapshot.figures)
 
-        // 15:59 UTC on 30 September is 23:59 in Taipei; 16:00 is 1 October.
         XCTAssertEqual(
             face(of: snapshot, now: instant("2026-09-30T15:59:00Z")),
             .figures(snapshot.labels, figures, redacted: false))
@@ -372,8 +341,6 @@ final class WidgetSnapshotTests: XCTestCase {
             face(of: snapshot, now: instant("2026-09-30T16:00:00Z")),
             .sentence(.stale, title: "This month", text: "Open the app to refresh this month"))
     }
-
-    // MARK: Tap
 
     /// The app is opened by other URLs too (Google sign-in's redirect among
     /// them), so only this one may read as a tap on the widget.
@@ -401,25 +368,21 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertFalse(WidgetSnapshot.isTap(try XCTUnwrap(URL(string: "https://widget"))))
     }
 
-    // MARK: Timeline dates
-
     /// The provider schedules two entries, not one: the second must land
     /// exactly on the month boundary in the caller's time zone, and that
     /// entry must itself read as stale so a late reload is never the only
     /// thing standing between the widget and last month's figures.
     func testTimelineDatesBracketsTheMonthBoundaryAndTheBoundaryEntryIsStale() throws {
-        let now = instant("2026-08-31T15:30:00Z") // 23:30 in Taipei
-        let boundary = instant("2026-08-31T16:00:00Z") // 2026-09-01 00:00 in Taipei
+        let now = instant("2026-08-31T15:30:00Z")
+        let boundary = instant("2026-08-31T16:00:00Z")
         let (dates, reloadAt) = WidgetSnapshot.timelineDates(now: now, timeZone: taipei.timeZone)
         XCTAssertEqual(dates, [now, boundary])
         XCTAssertEqual(reloadAt, boundary)
 
-        // A December instant rolls the boundary into the next year.
         let december = instant("2026-12-25T10:00:00Z")
         let (_, decemberReloadAt) = WidgetSnapshot.timelineDates(now: december, timeZone: taipei.timeZone)
-        XCTAssertEqual(decemberReloadAt, instant("2026-12-31T16:00:00Z")) // 2027-01-01 00:00 in Taipei
+        XCTAssertEqual(decemberReloadAt, instant("2026-12-31T16:00:00Z"))
 
-        // At the boundary itself, an August snapshot has already turned stale.
         let august = try XCTUnwrap(WidgetSnapshot.decode(payload(monthKey: "2026-08")))
         XCTAssertEqual(august.display(now: boundary, calendar: taipei), .stale)
     }

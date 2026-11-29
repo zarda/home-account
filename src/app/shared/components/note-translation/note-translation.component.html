@@ -19,9 +19,6 @@
       </div>
     } @else if (errorKey(); as key) {
       <p class="translation-error" role="alert">{{ key | translate }}</p>
-      <!-- disabledInteractive rather than disabled, here and on Translate:
-           a natively disabled button leaves the tab order, and the keyboard
-           never reaches it or the hint saying why it does nothing. -->
       <button
         mat-button
         type="button"

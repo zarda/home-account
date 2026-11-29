@@ -38,9 +38,6 @@
       }
     }
 
-    // Edit and Delete stand apart: the 8px is the two 4px edges of the
-    // 48px touch span Material lays round each 40px button, so a press meant
-    // for Edit never reaches Delete.
     .goal-actions {
       display: flex;
       flex-shrink: 0;
@@ -71,7 +68,6 @@
       }
     }
 
-    // Where the total comes from, shown only when transactions feed it.
     .linked-breakdown {
       margin: 0 0 6px;
       font-size: var(--text-xs);
@@ -83,8 +79,6 @@
       font-size: var(--text-sm);
       color: var(--text-muted);
 
-      // Reaching the goal is the card's news, so it reads in the card's own
-      // colour, not the muted one.
       &.reached-note {
         display: inline-flex;
         align-items: center;
@@ -100,10 +94,6 @@
     }
   }
 
-  // A reached goal's bar turns the colour of done. Material paints the
-  // indicator from this token alone; mat.theme() gives a [color] class no
-  // colour. The -text token, because the success fill measures under 3:1 on
-  // Material's track in light.
   &.reached mat-progress-bar {
     --mat-progress-bar-active-indicator-color: var(--color-success-text);
   }
@@ -122,8 +112,6 @@
     .item-label {
       overflow-wrap: anywhere;
 
-      // The line through marks it done; a token colour, not an opacity,
-      // keeps it readable, and lets the high-contrast theme reach it.
       &.done {
         text-decoration: line-through;
         color: var(--text-muted);
@@ -144,10 +132,6 @@
     overflow-wrap: anywhere;
   }
 
-  // The foot's two buttons share a row while it holds both, each label on
-  // one line, and take a row each, still at the end, when it does not: a
-  // row that cannot wrap squeezed View Transactions onto two lines and
-  // pushed Contribute past the card on a phone.
   .mat-mdc-card-actions {
     flex-wrap: wrap;
     gap: 8px;

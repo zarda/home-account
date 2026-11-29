@@ -6,7 +6,7 @@ import {
   verifyPin,
 } from './pin-hash.utils';
 
-// Production derivation is deliberately expensive; specs use a low cost.
+/** Production derivation is deliberately expensive; specs use a low cost. */
 const TEST_ITERATIONS = 1000;
 
 describe('pin-hash.utils', () => {
@@ -65,9 +65,7 @@ describe('pin-hash.utils', () => {
       await expectAsync(verifyPin('420025', record)).toBeResolvedTo(false);
     });
 
-    // The stored cost is what verification must use, so raising the default
-    // later cannot invalidate existing PINs.
-    it('verifies against the cost stored in the record', async () => {
+    it('verifies against the cost stored in the record, so raising the default leaves existing PINs valid', async () => {
       const record = await derivePinRecord('420024', 2000);
 
       await expectAsync(verifyPin('420024', record)).toBeResolvedTo(true);

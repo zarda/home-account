@@ -19,16 +19,18 @@ export class BudgetOverviewComponent {
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);
 
-  // Modern Angular 21: signal-based inputs/outputs
+  /** Modern Angular 21: signal-based inputs/outputs */
   budgets = input.required<Budget[]>();
   categories = input.required<Map<string, Category>>();
 
   edit = output<Budget>();
   delete = output<Budget>();
 
-  // Summary strip totals. Budgets in a period share a currency in practice,
-  // so the strip formats with the first budget's currency, falling back to the
-  // account's own rather than a hardcoded one when there are no budgets yet.
+  /**
+   * Summary strip totals. Budgets in a period share a currency in practice,
+   * so the strip formats with the first budget's currency, falling back to the
+   * account's own rather than a hardcoded one when there are no budgets yet.
+   */
   private displayCurrency = computed(() =>
     this.budgets()[0]?.currency || baseCurrencyOf(this.authService.currentUser())
   );

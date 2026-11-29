@@ -41,9 +41,9 @@
             <mat-icon mat-card-avatar [class]="getStatusClass(item.status)">
               {{ getStatusIcon(item.status) }}
             </mat-icon>
-            <mat-card-title>{{ item.fileName }}</mat-card-title>
+            <h2 mat-card-title>{{ item.fileName }}</h2>
             <mat-card-subtitle>
-              {{ formatDate(item.importedAt) }}
+              {{ formatDay(item.importedAt) }} <span class="imported-time">{{ formatTimeOfDay(item.importedAt) }}</span>
             </mat-card-subtitle>
           </mat-card-header>
 
@@ -51,19 +51,19 @@
             @if (!figuresUncounted(item)) {
               <div class="stats-grid">
                 <div class="stat">
-                  <span class="label">{{ 'common.transactions' | translate }}</span>
+                  <span class="label">{{ 'import.statTransactions' | translate: { count: labelCount(item) } }}</span>
                   <span class="value">{{ item.successCount }}</span>
                 </div>
                 <div class="stat income">
                   <span class="label">{{ 'common.income' | translate }}</span>
                   @for (line of totalLines(item, 'income'); track $index) {
-                    <span class="value">+{{ line }}</span>
+                    <span class="value">{{ line }}</span>
                   }
                 </div>
                 <div class="stat expense">
                   <span class="label">{{ 'common.expense' | translate }}</span>
                   @for (line of totalLines(item, 'expenses'); track $index) {
-                    <span class="value">-{{ line }}</span>
+                    <span class="value">{{ line }}</span>
                   }
                 </div>
                 @if (item.duplicatesSkipped > 0) {
@@ -143,10 +143,6 @@
             }
           </mat-card-content>
 
-          <!-- One card per record: View transaction, the View transactions menu
-               and Delete keep the words they show and add the record, by its
-               file and when it came in, since two photos can share a file name
-               and two records a count. -->
           <mat-card-actions align="end">
             @if (item.transactionIds?.length === 1) {
               <button
@@ -180,6 +176,7 @@
             <button
               mat-button
               color="warn"
+              class="record-delete"
               (click)="deleteHistory(item)"
               [attr.aria-label]="'import.deleteFromHistory' | translate: { name: item.fileName, date: formatDate(item.importedAt) }"
             >

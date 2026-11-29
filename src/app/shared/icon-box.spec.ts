@@ -14,9 +14,6 @@ import { MatIconModule } from '@angular/material/icon';
   standalone: true,
   imports: [MatIconModule],
   template: `
-    <!-- A long text sibling makes the flex line tight, which is what used to
-         squeeze the icon. The container is deliberately narrow so the pressure
-         does not depend on the size of the browser window running the test. -->
     <div class="probe-row" style="display: flex; align-items: flex-start; gap: 16px; width: 200px;">
       <mat-icon class="probe-icon">lock</mat-icon>
       <p style="margin: 0;">
@@ -42,7 +39,6 @@ describe('mat-icon box', () => {
     const fixture = TestBed.createComponent(IconBoxProbeComponent);
     fixture.detectChanges();
     host = fixture.nativeElement as HTMLElement;
-    // Only an attached element has a layout box.
     document.body.appendChild(host);
   });
 
@@ -57,20 +53,11 @@ describe('mat-icon box', () => {
   }
 
   it('does not shrink when a long text sibling tightens the flex line', () => {
-    // Material gives mat-icon overflow:hidden, and an overflow that is not
-    // visible collapses a flex item's automatic minimum size to zero — so
-    // without flex-shrink:0 the icon is squeezed and, because the overflow is
-    // hidden, the glyph is clipped to a sliver rather than scaled down. It was
-    // measured at 9.9px of a 24px glyph on the About page's privacy card.
     const { width, fontSize } = box('.probe-icon');
     expect(width).toBeCloseTo(fontSize, 0);
   });
 
   it('is the same size whether or not the line is tight', () => {
-    // The old behaviour depended on how much slack the neighbouring text left,
-    // which is why one card on a page could look right while the one below it
-    // was clipped — and why a longer translation could break a layout that had
-    // always looked fine.
     expect(box('.probe-icon').width).toBeCloseTo(box('.probe-icon-loose').width, 0);
   });
 

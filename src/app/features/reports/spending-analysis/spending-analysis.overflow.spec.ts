@@ -8,11 +8,6 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { provideNoMotion, styleRules } from '../../../core/services/testing';
 
-/**
- * The component spec blanks its own template (spending-analysis.component.
- * spec.ts:132-134), so it cannot host a layout assertion — #450's ninth site
- * lives in `.summary-cards`.
- */
 describe('overflow guard: spending-analysis grid tracks (#450)', () => {
   let fixture: ComponentFixture<SpendingAnalysisComponent>;
   let host: HTMLElement;
@@ -70,12 +65,6 @@ describe('overflow guard: spending-analysis grid tracks (#450)', () => {
   });
 
   it('keeps the summary cards single-column at the Karma window', () => {
-    // #450's fix here sits entirely inside a >=768px rule, which this
-    // window never reaches (see check-grid-tracks.mjs, the viewport-
-    // independent gate that actually proves that rule parses). Karma
-    // staying under 768px is what makes the unconditional base rule — one
-    // column — the rule this pins, not the >=768px 3-column override,
-    // which the CSSOM read below pins instead.
     expect(window.innerWidth)
       .withContext('Karma window stays under 768px, so the base single-column rule is what renders here')
       .toBeLessThan(768);

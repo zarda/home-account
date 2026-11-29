@@ -192,6 +192,10 @@ speed dial to be already exists, in the surface touch users actually reach for.
   the chord to see it.
 - **Neither shortcut is rebindable**, and `n` may collide with a future
   single-key affordance.
+  *Narrowed by
+  [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md):
+  `n` can be turned off with `?` in Accessibility settings; nothing is
+  rebound.*
 - **Nothing reaches these from a touch device.** Both are keyboard-only by
   nature; the bottom nav's Add menu is the touch path, and the palette has no
   touch entry point at all.

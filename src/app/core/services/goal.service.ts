@@ -1,8 +1,9 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { deleteField } from '@angular/fire/firestore';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import { roundMoney } from '../utils/transaction-aggregation.utils';
 import { CreateGoalDTO, Goal, Transaction } from '../../models';
 
@@ -28,8 +29,6 @@ export class GoalService {
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.goals.set([]);
@@ -45,17 +44,24 @@ export class GoalService {
     return `users/${userId}/goals`;
   }
 
-  // The ledger's path, addressed directly rather than through
-  // TransactionService: that service already reaches into goals for the
-  // linked counter, and injecting each into the other would close a cycle
-  // for the sake of a template literal.
+  /**
+   * The ledger's path, addressed directly rather than through
+   * TransactionService: that service already reaches into goals for the
+   * linked counter, and injecting each into the other would close a cycle
+   * for the sake of a template literal.
+   */
   private get userTransactionsPath(): string {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');
     return `users/${userId}/transactions`;
   }
 
-  /** Live list; publishes the signal. Callers own the subscription (ADR 0009). */
+  /**
+   * Live list; publishes the signal. Callers own the subscription (ADR 0009).
+   * A listener that stops ends the stream as a completion (listenerStopped),
+   * with the signal as it last stood and isLoading lowered; the next call
+   * opens a new listener.
+   */
   getGoals(): Observable<Goal[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -64,6 +70,11 @@ export class GoalService {
     return this.firestoreService
       .subscribeToCollection<Goal>(this.userGoalsPath, this.goalQueryOptions())
       .pipe(
+        catchError(error => {
+          listenerStopped('Goals', 'goals')(error);
+          this.isLoading.set(false);
+          return EMPTY;
+        }),
         map(goals => {
           this.goals.set(goals);
           this.isLoading.set(false);
@@ -127,9 +138,6 @@ export class GoalService {
         name: data.name,
         targetAmount: data.targetAmount,
         contributedAmount: options?.contributedAmount ?? 0,
-        // Always 0 at creation, including restore: the restore flow
-        // recomputes it from the ledger afterwards (the budget-`spent`
-        // precedent), so a backup's stored counter is never trusted.
         linkedAmount: 0,
         currency: data.currency,
         isActive: options?.isActive ?? true,
@@ -137,7 +145,6 @@ export class GoalService {
         updatedAt: this.firestoreService.getTimestamp()
       };
 
-      // Optionals are added only when present (Firestore rejects undefined).
       if (data.targetDate) {
         goal.targetDate = this.firestoreService.dateToTimestamp(data.targetDate);
       }
@@ -194,7 +201,6 @@ export class GoalService {
       if (data.note !== undefined) updateData['note'] = data.note;
 
       if (data.targetDate !== undefined) {
-        // null clears the stored date; a Date replaces it.
         updateData['targetDate'] = data.targetDate
           ? this.firestoreService.dateToTimestamp(data.targetDate)
           : deleteField();

@@ -40,8 +40,6 @@ describe('ReceiptImageService', () => {
   it('downloads through the Storage SDK and encodes the result as a data URL', async () => {
     const dataUrl = await service.loadAsDataUrl(transactionWithReceipt(), 0);
 
-    // Downloaded through the Storage SDK — a plain fetch of the download
-    // URL would hit the browser's CORS-header-less cached <img> response
     expect(storageMock.downloadReceipt).toHaveBeenCalledWith('test-user-123', 'txn-1', 0);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(dataUrl).toMatch(/^data:image\/jpeg;base64,/);

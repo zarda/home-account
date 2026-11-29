@@ -242,8 +242,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
     return options?.signal ? { signal: options.signal } : undefined;
   }
 
-  // ---------------------------------------------- running an operation
-
   /**
    * Run one operation: mark the service busy, and on failure record the
    * message, say so once, and rethrow.
@@ -316,8 +314,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
     return rows;
   }
 
-  // ---------------------------------------------- receipt scanning
-
   async parseReceipt(imageBase64: string, options?: AIRequestOptions): Promise<ParsedReceipt> {
     this.assertVisionTransport('receiptParse');
 
@@ -328,18 +324,10 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       const printed = readPrintedLocation(parsed.location, parsed.merchant);
       const country = readCountryCode(parsed.country);
       const parsedDate = parseDateInput(parsed.date);
-      // Which way the money moved is the model's call on the type it was asked
-      // for, read strictly and graded for review when it says income (ADR 0162).
-      // The total is a magnitude whatever the model printed, and its sign is
-      // never a witness for the direction (ADR 0147).
       const type = readTransactionType(parsed.type);
       const typeGrade = modelTypeGrade(type);
       const graded: FieldConfidence = {
         ...readFieldConfidence(parsed),
-        // A date the model claimed to read clearly is not a real claim once
-        // it turned out to be unreadable: `date` below is `now`, and a
-        // confidence copied straight from the model would let the fallback
-        // pass for a real reading downstream.
         ...(parsedDate === null ? { date: 0 } : {}),
         ...(typeGrade !== undefined ? { type: typeGrade } : {}),
       };
@@ -355,11 +343,7 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         suggestedCategory: this.mapCategoryNameToId(parsed.suggestedCategory),
         confidence: parsed.amount && parsed.merchant ? 0.85 : 0.5,
         receiptCount: Number(parsed.receiptCount) || 1,
-        // Undefined when nothing was graded, so a source that cannot know stays
-        // distinguishable from one that read the fields clearly.
         fieldConfidence: Object.keys(graded).length > 0 ? graded : undefined,
-        // The 0 above is this function's, of a date the answer gave and
-        // nothing could parse: the flag says so, and quotes no confidence.
         ...(parsedDate === null ? { fieldDoubt: { date: 'unread' as const } } : {}),
         ...(printed ? { location: printed } : {}),
         ...(country ? { receiptCountry: country } : {}),
@@ -375,6 +359,10 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
    * be passed through raw on OpenAI and Claude, and the import flow reads that
    * field as a category id — so a statement row the model labelled "Groceries"
    * arrived as a category that does not exist.
+   *
+   * A row the answer left undated is dated today's day-key, which parses like
+   * a date that was read, so it is marked dateUnread and its dateConfidence is
+   * 0 whatever the model claimed.
    */
   async extractStatementTransactions(
     imageBase64: string,
@@ -404,9 +392,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         merchant: t.merchant,
         details: t.details,
         amountConfidence: t.amountConfidence,
-        // A missing date is patched with today's day-key above, and that
-        // string parses just fine — so a claimed dateConfidence must not
-        // outlive the date it was claimed about.
         dateConfidence: t.date ? t.dateConfidence : 0,
         ...(t.date ? {} : { dateUnread: true as const }),
         ...this.countrySlots(t.country, readPrintedLocation(t.location, t.merchant)),
@@ -432,6 +417,9 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
   /**
    * Read several photos of the same receipt at once, grouped by receiptId and
    * deduplicated across the overlapping edges.
+   *
+   * An undated row is dated today, marked dateUnread and given a dateConfidence
+   * of 0, as in extractStatementTransactions.
    */
   async extractTransactionsFromMultipleImages(
     imageBase64Array: string[],
@@ -471,22 +459,14 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         receiptId: t.receiptId ?? 1,
         receiptDetails: t.receiptDetails,
         receiptTotal: readReceiptTotal(t.receiptTotal),
-        // Never the model's own claim: whether an item was deduplicated
-        // across photos is decided later, by consolidation and reviewer
-        // merges, which both write this mark themselves.
         wasMerged: false,
         mergedFromImages: t.mergedFromImages,
-        // A missing date is patched with today's day-key above, and that
-        // string parses just fine — so a claimed dateConfidence must not
-        // outlive the date it was claimed about.
         dateConfidence: t.date ? t.dateConfidence : 0,
         ...(t.date ? {} : { dateUnread: true as const }),
         ...this.countrySlots(t.country, readPrintedLocation(t.location, t.merchant)),
       }));
     });
   }
-
-  // ---------------------------------------------- categorization
 
   async suggestCategory(description: string, categories: Category[]): Promise<string> {
     this.assertTextTransport();
@@ -505,7 +485,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
           await this.sendText('categorySuggestion', rendered)
         );
 
-        // Validate the suggested ID exists
         const validCategory = categories.find(c => c.id === suggestedId);
         return validCategory?.id ?? 'other_expense';
       },
@@ -521,11 +500,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
     this.assertTextTransport();
 
     const categories = this.categoryService.categories();
-    // Every row typed and pointing the same way is the one case a single
-    // shared catalog can safely narrow; anything else — one row untyped, or
-    // rows pointing different ways — is offered every active category, and
-    // applyCategorizations then files each typed row's answer under its own
-    // side.
     const batchType = batchRowType(transactions);
     const categoryCatalog = buildCategoryPromptCatalog(
       categories,
@@ -533,9 +507,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       batchType
     );
 
-    // One request per chunk, sequentially: applyCategorizations matches
-    // answers by position within its chunk, so each request re-bases its
-    // indices from zero, and a failed chunk degrades only its own rows.
     const results: CategorizedTransaction[] = [];
     for (let start = 0; start < transactions.length; start += CATEGORIZE_CHUNK_SIZE) {
       const chunk = transactions.slice(start, start + CATEGORIZE_CHUNK_SIZE);
@@ -557,10 +528,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
 
           return applyCategorizations(chunk, categorizations, categories);
         },
-        // Every row of the failed chunk lands on its own fallback category —
-        // an income row on other_income, same as a resolved one would — at a
-        // confidence low enough that the review step flags all of them; the
-        // other chunks keep their real answers.
         () =>
           chunk.map(t => ({
             ...t,
@@ -603,7 +570,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
           const response = await this.sendText('suggestTags', rendered);
           return applyTagSuggestions(chunk.length, JSON.parse(this.extractJson(response.text)), vocabulary);
         },
-        // A failed chunk suggests nothing for its rows; the others keep their answers.
         () => chunk.map(() => [])
       );
       results.push(...answered);
@@ -621,8 +587,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         const response = await this.sendText('csvMapping', rendered);
         return JSON.parse(this.extractJson(response.text)) as CSVColumnMapping;
       },
-      // The conventional column order, which the user can correct in the
-      // mapping step either way.
       () => ({
         dateColumn: headers[0] || 'date',
         descriptionColumn: headers[1] || 'description',
@@ -632,8 +596,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       })
     );
   }
-
-  // ---------------------------------------------- search
 
   /**
    * Interpret a natural-language search query.
@@ -655,8 +617,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       this.isProcessing.set(false);
     }
   }
-
-  // ---------------------------------------------- insights
 
   /**
    * Describe an already-computed spending pattern in prose.
@@ -696,17 +656,9 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
     return this.run('summary generation', async () => {
       const categories = this.categoryService.categories();
 
-      // Reads the base-currency snapshot each transaction was written with
-      // (docs/money-snapshots.md), so a summary generated after the live
-      // rate moves still totals the same as the report PDF and every other
-      // screen over the same period.
       const toBaseCurrency = (t: Transaction) => this.currencyService.amountInBase(t, baseCurrency);
-      // Prompt amounts: plain digits, no sub-digits for zero-decimal currencies
       const fmt = (value: number) => this.currencyService.formatAmount(value, baseCurrency);
 
-      // The shared fold, read by the breakdown and the budget lines. It breaks
-      // an exact tie by category id, so a tie at rank five sends the same
-      // category on every run.
       const byCategory = groupExpensesByCategoryWithCounts(transactions, toBaseCurrency);
 
       const totalIncome = transactions
@@ -728,7 +680,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         baseCurrency
       );
 
-      // Build individual transactions list (recent + largest)
       const expenseTransactions = transactions.filter(t => t.type === 'expense');
       const largestExpenses = renderLargestExpenses(
         [...expenseTransactions]
@@ -744,7 +695,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         baseCurrency
       );
 
-      // Build historical comparison section
       let historicalSection = '';
       if (previousPeriodData && (previousPeriodData.income > 0 || previousPeriodData.expense > 0)) {
         historicalSection = renderPreviousPeriodSection({
@@ -760,13 +710,11 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
         });
       }
 
-      // Build budget section
       let budgetSection = '';
       if (budgets && budgets.length > 0) {
         budgetSection = renderBudgetSection(
           budgets.map(b => {
             const categorySpent = byCategory.find(row => row.categoryId === b.categoryId)?.total ?? 0;
-            // Convert budget amount to base currency for comparison
             const budgetAmountInBaseCurrency = this.currencyService.convert(
               b.amount,
               b.currency,
@@ -789,9 +737,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       if (goals && goals.length > 0) {
         goalSection = renderGoalSection(
           goals.map(g => {
-            // Goals convert like budgets: compare in the base currency.
-            // "Saved" is the full progress — manual contributions plus
-            // linked transactions — matching what the card shows.
             const targetInBase = this.currencyService.convert(g.targetAmount, g.currency, baseCurrency);
             const savedInBase = this.currencyService.convert(
               goalProgressAmount(g),
@@ -864,8 +809,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
       );
     });
   }
-
-  // ---------------------------------------------- translation
 
   /**
    * Read a note back in the app's own language.
@@ -943,8 +886,6 @@ export abstract class CloudLLMProviderBase implements CloudLLMProviderAdapter {
     }
     return {
       text: parsed.translation,
-      // The source language is what the answer is labelled with, so an
-      // absent one costs a label rather than the translation.
       sourceLanguage: typeof parsed.sourceLanguage === 'string' ? parsed.sourceLanguage : '',
     };
   }

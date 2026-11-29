@@ -36,13 +36,11 @@ describe('insight-facts.utils', () => {
   function richHistory(): Transaction[] {
     const transactions: Transaction[] = [];
 
-    // A monthly subscription.
     for (let month = 0; month < 6; month += 1) {
       transactions.push(expense(new Date(2026, month, 5), 15.99, {
         description: 'Netflix', categoryId: 'subscriptions_streaming_services',
       }));
     }
-    // A rising grocery bill, several transactions a month.
     for (let month = 0; month < 6; month += 1) {
       for (let i = 0; i < 4; i += 1) {
         transactions.push(expense(new Date(2026, month, 3 + i * 6), 40 + month * 12, {
@@ -50,7 +48,6 @@ describe('insight-facts.utils', () => {
         }));
       }
     }
-    // A drip of small coffees.
     for (let month = 0; month < 6; month += 1) {
       for (let day = 1; day <= 10; day += 1) {
         transactions.push(expense(new Date(2026, month, day * 2), 3.5, {
@@ -58,7 +55,6 @@ describe('insight-facts.utils', () => {
         }));
       }
     }
-    // Salary, so the payday detector has a basis.
     for (let month = 0; month < 6; month += 1) {
       transactions.push(createTransaction({
         type: 'income', amount: 4000, recurringId: 'salary',
@@ -77,9 +73,6 @@ describe('insight-facts.utils', () => {
 
   describe('serialization safety', () => {
     it('produces facts Firestore will accept', () => {
-      // The single most valuable assertion in this file: mocked unit tests
-      // elsewhere cannot see undefined, NaN or a nested array escaping a
-      // detector, and any one of them fails an entire snapshot write.
       expect(findSerializationIssues(compute(richHistory()).facts)).toEqual([]);
     });
 
@@ -109,7 +102,6 @@ describe('insight-facts.utils', () => {
     it('strips the drill-down ids out of the facts', () => {
       const { facts, drillDownIds } = compute(richHistory());
       expect(JSON.stringify(facts)).not.toContain('transactionIds');
-      // They are still available to the live tab.
       expect(Object.keys(drillDownIds).length).toBeGreaterThan(0);
     });
 
@@ -158,9 +150,6 @@ describe('insight-facts.utils', () => {
     });
   });
 
-  // The end-to-end shape of #255: the rules reach the detector through here, so
-  // every figure the facts carry — and every card built from them — describes
-  // the suppressed set.
   describe('recurring coverage', () => {
     /** The richHistory Netflix charges, plus a rule that covers them. */
     const netflixRule = () => createRecurring({
@@ -287,7 +276,6 @@ describe('insight-facts.utils', () => {
       const expense = deltas.find(delta => delta.path === 'totals.expense');
       expect(expense?.previous).toBe(0);
       expect(expense?.current).toBe(200);
-      // No comparable base at zero, so no ratio rather than Infinity.
       expect(expense?.changeRatio).toBeNull();
     });
 

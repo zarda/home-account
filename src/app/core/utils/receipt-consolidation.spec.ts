@@ -121,10 +121,6 @@ describe('consolidateReceiptItems', () => {
   });
 
   describe('currency', () => {
-    // The regression. A hardcoded default here made `currency` truthy, which
-    // switched off the caller's base-currency fallback AND its
-    // currencyFellBack flag — so a US receipt printing only "$" was committed
-    // silently as JPY, and a $42.50 dinner became ¥42.50.
     it('leaves the merged currency empty when no item carried one', () => {
       const result = consolidateReceiptItems([
         item({ description: 'Lunch', amount: 10, receiptId: 1, currency: '' }),
@@ -143,7 +139,6 @@ describe('consolidateReceiptItems', () => {
       expect(result[0].currency).toBe('THB');
     });
 
-    // The same receipt used to import as USD with one line and JPY with six.
     it('resolves the same currency whether the receipt had one line or six', () => {
       const single = consolidateReceiptItems([
         item({ description: 'Lunch', amount: 10, receiptId: 1, currency: '' }),
@@ -160,8 +155,6 @@ describe('consolidateReceiptItems', () => {
       expect(many[0].currency).toBe(single[0].currency);
     });
 
-    // The note is the one place a fallback belongs: it is prose, not a value
-    // anything converts against.
     it('labels the itemized note with the caller currency without adopting it', () => {
       const result = consolidateReceiptItems([
         item({ description: 'Lunch', amount: 10, receiptId: 1, currency: '' }),
@@ -222,8 +215,6 @@ describe('consolidateReceiptItems', () => {
       expect(only.amountConfidence).toBe(REVIEW_AMOUNT_CONFIDENCE);
     });
 
-    // The 0.5 is the app's, set so the flag fires. The basis beside it is
-    // what lets the flag say why without quoting the 0.5 as a confidence.
     describe('the basis of a review grade', () => {
       it('names the item sum on a merged group with no reported total', () => {
         const merged = consolidateReceiptItems([item({ amount: 10 }), item({ amount: 5 })])[0];
@@ -287,7 +278,7 @@ describe('consolidateReceiptItems', () => {
         item({ amount: 10 }),
         item({ amount: 5, receiptTotal: 100 }),
       ])[0];
-      expect(merged.amount).toBe(100);          // |100 − 15| = 85 > 50
+      expect(merged.amount).toBe(100);
       expect(merged.amountConfidence).toBe(REVIEW_AMOUNT_CONFIDENCE);
     });
 
@@ -296,7 +287,7 @@ describe('consolidateReceiptItems', () => {
         item({ amount: 30 }),
         item({ amount: 30, receiptTotal: 100 }),
       ])[0];
-      expect(merged.amount).toBe(100);          // |100 − 60| = 40 ≤ 50
+      expect(merged.amount).toBe(100);
       expect(merged.amountConfidence).toBeUndefined();
     });
 
@@ -311,9 +302,6 @@ describe('consolidateReceiptItems', () => {
 
   describe('printed location', () => {
     it('takes the location from whichever item in the group carried it', () => {
-      // Reported once per receipt, on whichever line the model chose — the
-      // same convention receiptDetails and receiptTotal already use. Reading
-      // only the first item would drop it on every receipt but the shortest.
       const merged = consolidateReceiptItems([
         item({ description: 'Lunch', receiptId: 1 }),
         item({ description: 'Snack', receiptId: 1, location: { name: 'Shibuya 1-2-3' } }),
@@ -347,10 +335,6 @@ describe('consolidateReceiptItems', () => {
   });
 
   describe('date confidence', () => {
-    // The merged row's `date` always comes from `first` (below); a claim
-    // about that date — including an honest 0 for a fabricated one — has to
-    // come from the same item, not from a scan across the group the way
-    // location and receiptCountry search.
     it("carries the first item's date confidence onto a merged row", () => {
       const merged = consolidateReceiptItems([
         item({ description: 'Lunch', receiptId: 1, dateConfidence: 0 }),
@@ -370,10 +354,6 @@ describe('consolidateReceiptItems', () => {
     });
   });
 
-  // The type grade is this function's verdict (ADR 0162): a lone line's own
-  // type, or a merged receipt's net. Neither is the model's claim about the
-  // receipt, and a purchase carries no grade at all, so absence still means
-  // "nothing said otherwise".
   describe('type grade', () => {
     it('grades a lone line the model read as income for review', () => {
       const [row] = consolidateReceiptItems([
@@ -403,8 +383,6 @@ describe('consolidateReceiptItems', () => {
       expect(row.typeConfidence).toBe(MODEL_INCOME_GRADE);
     });
 
-    // PIN: passes before the implementation. Mutation: grade the merged row
-    // when any of its lines is income.
     it('leaves a receipt whose lines net to a purchase ungraded, its refund line included', () => {
       const [row] = consolidateReceiptItems([
         item({ description: 'Purchase', amount: 10, type: 'expense', receiptId: 1 }),
@@ -415,9 +393,6 @@ describe('consolidateReceiptItems', () => {
       expect('typeConfidence' in row).toBeFalse();
     });
 
-    // PIN: passes before the implementation. Mutation: spread
-    // `typeConfidence: MODEL_INCOME_GRADE` whatever the verdict, on both
-    // branches.
     it('leaves a purchase ungraded', () => {
       const lone = consolidateReceiptItems([
         item({ description: 'Lunch', amount: 10, type: 'expense', receiptId: 1 }),

@@ -44,20 +44,9 @@ function attemptStub() {
   return { service, handle };
 }
 
-/**
- * The suggestion chips, rendered.
- *
- * The component's main spec overrides the template away, so nothing had ever
- * asserted what these two chips actually render — which is how a `mat-chip`
- * with a click handler survived: it looks interactive in the template and is
- * not one in the DOM. These tests render for real and assert the element type,
- * because that is what decides whether a keyboard can reach it.
- */
 describe('TransactionFormComponent suggestion chips', () => {
   const expense = createCategory({ id: 'food', type: 'expense', name: 'categoryNames.food' });
 
-  // The real PwaService registers window and service-worker listeners from
-  // its constructor; the split's offline hint only needs the signal.
   let isOnline: ReturnType<typeof signal<boolean>>;
   let activeGoals: ReturnType<typeof signal<Goal[]>>;
 
@@ -96,12 +85,8 @@ describe('TransactionFormComponent suggestion chips', () => {
     ]);
     currency.getSupportedCurrencies.and.returnValue([{ code: 'USD', name: 'US Dollar', symbol: '$' }]);
     currency.getCurrencyInfo.and.callFake((code: string) => ({ code, nameKey: code, symbol: code }));
-    // The split's remainder line is money; the real formatter resolves a
-    // locale off TranslationService, which is a spy here.
     currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
 
-    // Echoes the key and its params, so a test can tell an accessible name
-    // built from the right key apart from one that merely has text in it.
     const translation = jasmine.createSpyObj('TranslationService', ['t', 'currentLocale']);
     translation.t.and.callFake((key: string, params?: Record<string, string | number>) =>
       params ? `${key}:${Object.values(params).join(',')}` : key);
@@ -109,8 +94,6 @@ describe('TransactionFormComponent suggestion chips', () => {
     const dialogRef = jasmine.createSpyObj('MatDialogRef', ['close', 'afterClosed']);
     dialogRef.afterClosed.and.returnValue(of(undefined));
 
-    // The scan's tag ladder, kept inert: this suite renders chips, and the
-    // real services would pull the provider chain and Firestore in behind them.
     const tagSuggestions = jasmine.createSpyObj<TagSuggestionService>('TagSuggestionService', ['suggest']);
     tagSuggestions.suggest.and.resolveTo([[]]);
     const groundingHistory = jasmine.createSpyObj<GroundingHistoryService>('GroundingHistoryService', ['recent']);
@@ -118,9 +101,6 @@ describe('TransactionFormComponent suggestion chips', () => {
     const tagMemory = jasmine.createSpyObj<TagMemoryService>('TagMemoryService', ['remember']);
     tagMemory.remember.and.resolveTo(undefined);
 
-    // The component now constructs the real CurrencyChoiceSessionService,
-    // whose constructor effect reads authService.userId() — this stub needs
-    // to answer that too, derived the way the real service derives it.
     const currentUser = signal<User | null>(createUser());
 
     await TestBed.configureTestingModule({
@@ -145,9 +125,6 @@ describe('TransactionFormComponent suggestion chips', () => {
         { provide: ReceiptToNoteService, useValue: jasmine.createSpyObj('ReceiptToNoteService', ['convertReceiptToNote']) },
         { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackTransactionAdd', 'trackAiAssistUsed']) },
         { provide: TagSuggestionService, useValue: tagSuggestions },
-        // The lens under the note field is the real component; its service is
-        // not, because the real one builds the cloud-LLM graph and there is no
-        // Firestore here to build it from.
         {
           provide: NoteTranslationService,
           useValue: jasmine.createSpyObj<NoteTranslationService>(
@@ -158,7 +135,6 @@ describe('TransactionFormComponent suggestion chips', () => {
         },
         { provide: GroundingHistoryService, useValue: groundingHistory },
         { provide: TagMemoryService, useValue: tagMemory },
-        // The form door's attempt handle; the real service reaches Firestore.
         { provide: ReceiptAttemptService, useValue: attemptStub().service },
         { provide: GoalService, useValue: {
           goals: signal([]),
@@ -166,7 +142,6 @@ describe('TransactionFormComponent suggestion chips', () => {
           getGoals: jasmine.createSpy('getGoals').and.returnValue(of([])),
         } },
         { provide: PwaService, useValue: { isOnline } },
-        // An account in no household: the share control reads an empty index.
         { provide: FirestoreService, useValue: { subscribeToCollection: () => of([]) } },
         { provide: MAT_DIALOG_DATA, useValue: { mode: 'add' } },
       ],
@@ -192,8 +167,6 @@ describe('TransactionFormComponent suggestion chips', () => {
 
       const chip: HTMLElement = fixture.nativeElement.querySelector('.suggestion-chip');
 
-      // Its own text is the name — it already reads as an offer to accept.
-      // The form reads the same namespace the review card does (M7).
       expect(chip.getAttribute('aria-label')).toBeNull();
       expect(chip.textContent).toContain('import.currencyFromCountry:Thailand,THB');
       expect(chip.textContent).toContain('import.currencyReasonPosition');
@@ -216,8 +189,6 @@ describe('TransactionFormComponent suggestion chips', () => {
       fixture.componentInstance.suggestedCurrency.set({ code: 'THB', country: 'TH', reason: 'position' });
       fixture.detectChanges();
 
-      // The asymmetry this fixes: dismiss was always a real button, accept
-      // was not, so a keyboard user could decline but never accept.
       const accept: HTMLElement = fixture.nativeElement.querySelector('.suggestion-chip');
       const dismiss: HTMLElement = fixture.nativeElement.querySelector('.suggestion-dismiss');
 
@@ -245,8 +216,6 @@ describe('TransactionFormComponent suggestion chips', () => {
 
       const chip: HTMLElement = fixture.nativeElement.querySelector('.suggestion-chip');
 
-      // The visible label is only the category name, so the accessible name
-      // has to say what pressing it does — and still contain that name.
       expect(chip.getAttribute('aria-label'))
         .toBe('transactions.useSuggestedCategory:categoryNames.food');
     });
@@ -270,24 +239,14 @@ describe('TransactionFormComponent suggestion chips', () => {
 
       const chip: HTMLElement = fixture.nativeElement.querySelector('.suggestion-chip');
 
-      // Nothing to activate while it is thinking, so it must not be a focus
-      // stop; role=status is what announces it instead.
-      expect(chip.tagName).not.toBe('BUTTON');
+      expect(chip.tagName)
+        .withContext('nothing to activate while it thinks, so it is no focus stop; its role=status announces it')
+        .not.toBe('BUTTON');
       expect(chip.getAttribute('role')).toBe('status');
-      // The role=status text beside it already announces the state, so the
-      // spinner is hidden rather than doubly named.
       expect(chip.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
-  /**
-   * The translation lens under the note field. Same reason the chips are
-   * asserted here: this is the only spec that renders the real template, so
-   * nothing else can see whether the lens is mounted at all — or whether it
-   * is reading the note being typed rather than the one the dialog opened
-   * with, which is the difference between translating a receipt and
-   * translating whatever was there before the user replaced it.
-   */
   describe('the note translation lens', () => {
     function lens(fixture: ComponentFixture<TransactionFormComponent>) {
       return fixture.debugElement.query(By.directive(NoteTranslationComponent));
@@ -321,11 +280,6 @@ describe('TransactionFormComponent suggestion chips', () => {
       expect(mounted()).toBe('おにぎり 150');
     });
   });
-  /**
-   * The split section, rendered. The component's main spec overrides the
-   * template away, so only here can anything see whether the section, the
-   * goal field and the notice actually appear when they should.
-   */
   describe('the split section', () => {
     const section = (fixture: ComponentFixture<TransactionFormComponent>): Element | null =>
       fixture.nativeElement.querySelector('app-split-parts');
@@ -389,7 +343,6 @@ describe('TransactionFormComponent suggestion chips', () => {
       const notice: HTMLElement = fixture.nativeElement.querySelector('.split-part-notice');
       expect(notice).not.toBeNull();
       expect(notice.textContent).toContain('transactions.splitPartNotice');
-      // Splitting further joins the same group, so the section stays.
       expect(section(fixture)).not.toBeNull();
     });
 

@@ -237,9 +237,13 @@ Everything below was hit in sequence on the first production deploy
   and write a feedback doc; the mail lands in the Ethereal mailbox. Point the
   file back at `127.0.0.1` port `1` before running the household journeys,
   whose pre-flight stops on anything else.
-- The same file serves the invite callable, and the functions emulator
-  refuses to load either function while any secret it declares has no value.
-  The household journeys keep it pointed at `127.0.0.1` port `1`, where
-  nothing listens, so every send fails fast and no mail leaves
-  ([e2e.md](e2e.md), emulator journeys). `functions.ignore` lists `*.local`,
+- The same file serves the invite callable. The functions emulator loads
+  both whether their secrets have values or not: with no file at all it
+  loaded every function and ran the feedback trigger with empty values
+  ([emulator-blind-spots.md](emulator-blind-spots.md)). So the file is what
+  keeps a send from leaving: the household journeys, and journey 130's
+  second half, which runs the audit's seed and its two feedback entries,
+  keep it pointed at `127.0.0.1` port `1`, where nothing listens, so every
+  send fails fast and no mail leaves ([e2e.md](e2e.md)'s pre-flight check 2
+  says how the file is written). `functions.ignore` lists `*.local`,
   so the file never rides a deploy's upload.

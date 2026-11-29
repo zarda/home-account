@@ -14,11 +14,6 @@ import {
   merchantKeysMatch
 } from './merchant-match.utils';
 
-/**
- * Re-exported so the modules and specs that read it from here keep working.
- * The implementation moved to merchant-match.utils with the matcher it backs;
- * editing a pin in the same commit as the refactor is how a pin stops pinning.
- */
 export { bigramSimilarity };
 
 /**
@@ -244,8 +239,6 @@ function buildGroup(
     return null;
   }
 
-  // Regularity: a handful of charges that merely average out to a monthly gap
-  // is not a subscription, so most gaps have to sit near the median.
   const tolerance = Math.max(
     options.gapTolerance * medianGap, options.minGapToleranceDays);
   const regular = gaps.filter(gap => Math.abs(gap - medianGap) <= tolerance).length;
@@ -285,7 +278,9 @@ function buildGroup(
  *
  * `isCovered` drops detected groups an active rule already accounts for. It
  * defaults to covering nothing, so a caller with no rules to hand — a spec, or a
- * snapshot regenerated from stored facts — gets the raw populations.
+ * snapshot regenerated from stored facts — gets the raw populations. A declared
+ * group is never passed to it: a rule matches its own occurrences by cadence and
+ * merchant name, so it would suppress the very group it created.
  */
 export function computeRecurringGroups(
   expenses: Transaction[],
@@ -308,9 +303,6 @@ export function computeRecurringGroups(
 
   const groups: RecurringGroup[] = [];
 
-  // Declared: grouped by the rule that produced them. No similarity test, and
-  // no amount band either — occurrences of one rule belong together even if the
-  // user edited an amount.
   const byRule = new Map<string, Candidate[]>();
   for (const candidate of inWindow) {
     const ruleId = candidate.transaction.recurringId;
@@ -330,8 +322,6 @@ export function computeRecurringGroups(
     }
   }
 
-  // Detected: cluster the rest by merchant within a category. Category is a
-  // cheap, hard blocking key — a subscription does not change category.
   const byCategory = new Map<string, Candidate[]>();
   for (const candidate of inWindow) {
     if (candidate.transaction.recurringId || candidate.normalized.length === 0) {
@@ -342,8 +332,6 @@ export function computeRecurringGroups(
   }
 
   for (const categoryId of [...byCategory.keys()].sort(compareIds)) {
-    // The sort is load-bearing, not cosmetic: it puts the candidates in a total
-    // order, which is what makes the single greedy pass below deterministic.
     const candidates = [...byCategory.get(categoryId)!].sort(
       (a, b) => compareIds(a.normalized, b.normalized)
         || a.date.getTime() - b.date.getTime()
@@ -362,8 +350,6 @@ export function computeRecurringGroups(
     }
 
     for (const cluster of clusters) {
-      // Amount coherence: subscriptions hold a stable price, and the band is
-      // wide enough to tolerate a rise without splitting the group.
       const clusterMedian = median(cluster.members.map(member => member.value));
       const band = Math.max(
         settings.amountTolerance * clusterMedian, settings.minAmountTolerance);
@@ -380,15 +366,6 @@ export function computeRecurringGroups(
     }
   }
 
-  // Coverage is applied here — before ranking, before the cap, and before every
-  // count and total — so the portfolio figures describe exactly the rows the
-  // list renders. Filtering further downstream is what let one subscription be
-  // counted twice: once as its rule's declared occurrences, once as the
-  // unlabelled history the conversion left behind.
-  //
-  // Declared groups are never covered. `isGroupCovered` matches on cadence and
-  // merchant name, which a rule matches against its own occurrences, so passing
-  // one here would suppress the very group it created.
   const kept = groups.filter(
     group => group.source !== 'detected' || !isCovered(group));
 

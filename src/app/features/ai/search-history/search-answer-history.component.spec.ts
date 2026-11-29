@@ -3,8 +3,9 @@ import { WritableSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { BehaviorSubject, of, EMPTY, tap } from 'rxjs';
+import { BehaviorSubject, Subject, of, EMPTY, firstValueFrom, tap } from 'rxjs';
 import { SearchAnswerHistoryComponent } from './search-answer-history.component';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
@@ -19,14 +20,19 @@ import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { createCategory } from '../../../core/services/testing/test-data';
 import {
   accessibleName,
+  afterTwoFrames,
   catalogTranslator,
+  closeEveryDialog,
+  createTranslationStub,
   expectIndicatorInEveryPalette,
   headingOutline,
   holdsShownWords,
   paintedBackground,
   paintedColor,
+  pressKey,
+  provideNoMotion,
   ratio,
-  settleAnimations,
+  tokenValue,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -91,9 +97,6 @@ describe('SearchAnswerHistoryComponent', () => {
       afterClosed: () => of(true),
     } as MatDialogRef<unknown>);
 
-    // As the real service: the signal stays empty until a subscription to
-    // loadCategories delivers the catalog, which no other page has done on a
-    // direct load of this one.
     categories = signal<Category[]>([]);
     catalogFeed = new BehaviorSubject<Category[]>([
       createCategory({ id: 'food', name: 'Food & Drinks', type: 'expense' }),
@@ -155,6 +158,66 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(outline).toEqual(['h1 aiSearch.historyPageTitle', 'h2 aiSearch.historyEmpty']);
   });
 
+  describe('before the first read of the saved answers lands', () => {
+    let read: Subject<SearchAnswerRecord[]>;
+
+    const page = () => fixture.nativeElement as HTMLElement;
+    const shown = () => ({
+      spinner: !!page().querySelector('app-loading-spinner [role="progressbar"]'),
+      empty: !!page().querySelector('app-empty-state'),
+      rows: page().querySelectorAll('.history-row').length,
+    });
+
+    function openWithTheReadPending(): void {
+      read = new Subject<SearchAnswerRecord[]>();
+      answerHistory.loadAnswers.and.returnValue(read);
+      fixture.destroy();
+      fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+      fixture.detectChanges();
+    }
+
+    it('shows a spinner named as loading, not the empty state, then the empty state once the read finds nothing', () => {
+      openWithTheReadPending();
+
+      expect(shown()).withContext('the read still out').toEqual({ spinner: true, empty: false, rows: 0 });
+      expect(accessibleName(page().querySelector('app-loading-spinner [role="progressbar"]')!))
+        .withContext('the spinner says what it waits for')
+        .toBe('common.loading');
+
+      read.next([]);
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read landed, empty').toEqual({ spinner: false, empty: true, rows: 0 });
+    });
+
+    it('shows a spinner, not the empty state, then the rows the read brings', () => {
+      openWithTheReadPending();
+      expect(shown()).withContext('the read still out').toEqual({ spinner: true, empty: false, rows: 0 });
+
+      storedAnswers.set([rec('a-1', 2_000), rec('a-2', 1_000)]);
+      read.next(storedAnswers());
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read landed with two answers').toEqual({ spinner: false, empty: false, rows: 2 });
+    });
+
+    it('stops the spinner when the read ends with nothing, as a listener the service stops does', () => {
+      openWithTheReadPending();
+
+      read.complete();
+      fixture.detectChanges();
+
+      expect(shown()).withContext('the read ended without a list').toEqual({ spinner: false, empty: true, rows: 0 });
+    });
+
+    it('shows the answers the service already holds at once, with no spinner, on a visit after the first', () => {
+      storedAnswers.set([rec('a-1', 2_000)]);
+      openWithTheReadPending();
+
+      expect(shown()).withContext('the read out again, the rows kept').toEqual({ spinner: false, empty: false, rows: 1 });
+    });
+  });
+
   it('expanding a row shows the stored snapshot with its computed-at label and touches recency', () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -166,6 +229,36 @@ describe('SearchAnswerHistoryComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('aiSearch.historyComputedAt');
     expect(fixture.nativeElement.querySelector('app-nl-answer-card')).toBeTruthy();
+  });
+
+  it("says whether an answer's row is open and names what it opens, shut, open and shut again; a filter record's row, which leaves the page, says neither", () => {
+    storedAnswers.set([
+      rec('a-1', 2_000),
+      { ...rec('f-1', 1_000), kind: 'filter', query: 'coffee last month' } as never,
+    ]);
+    fixture.detectChanges();
+    const rows = () => Array.from(fixture.nativeElement.querySelectorAll('.history-row')) as HTMLElement[];
+    const opener = (r: number) => rows()[r].querySelector('.history-open') as HTMLButtonElement;
+    const state = (r: number) => [opener(r).getAttribute('aria-expanded'), opener(r).getAttribute('aria-controls')];
+
+    expect(state(0)).withContext('the answer, shut: not expanded, and nothing to point at').toEqual(['false', null]);
+    expect(state(1)).withContext('the filter record, which navigates').toEqual([null, null]);
+
+    opener(0).click();
+    fixture.detectChanges();
+    const detail = rows()[0].querySelector('.history-detail') as HTMLElement;
+    expect(detail).withContext('the open row holds its answer').not.toBeNull();
+    expect(opener(0).getAttribute('aria-expanded')).withContext('the answer, open').toBe('true');
+    const controls = opener(0).getAttribute('aria-controls');
+    expect(controls).withContext('the open row names the region it opened').toBeTruthy();
+    expect(document.getElementById(controls ?? ''))
+      .withContext('by the id of its answer, card, View and Refresh')
+      .toBe(detail);
+    expect(state(1)).withContext('the filter record, while the answer is open').toEqual([null, null]);
+
+    opener(0).click();
+    fixture.detectChanges();
+    expect(state(0)).withContext('the answer, shut again').toEqual(['false', null]);
   });
 
   it('refresh replays the stored intent locally and persists the fresh figures', async () => {
@@ -194,8 +287,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(answerHistory.refreshAnswer).toHaveBeenCalledWith('a-1', fresh);
   });
 
-  // A refresh whose figures happen to come back unchanged is otherwise
-  // indistinguishable from a button that did nothing at all.
   it('confirms a completed refresh', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -212,8 +303,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(notifications.error).not.toHaveBeenCalled();
   });
 
-  // Both legs used to reject into nothing: the spinner cleared and the user
-  // was told neither that it worked nor that it had not.
   it('reports a failed replay and releases the button', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -246,6 +335,42 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(notifications.success).not.toHaveBeenCalled();
   });
 
+  it('keeps focus on Refresh pressed by Enter while the answer refreshes and once it is updated, the button held and saying so', async () => {
+    storedAnswers.set([rec('a-1', 2_000)]);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.history-open') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const fresh = { operation: 'sum' as const, value: 500, currency: 'USD', transactionCount: 21, scope: {} };
+    let finish!: (answer: typeof fresh) => void;
+    nlSearch.replayAggregate.and.returnValue(new Promise(resolve => { finish = resolve; }));
+    const refresh = () => fixture.nativeElement.querySelector('.history-refresh') as HTMLButtonElement;
+    const pressed = refresh();
+    pressed.focus();
+    expect(document.activeElement).withContext('Refresh has focus before the press').toBe(pressed);
+
+    pressKey(pressed, 'Enter');
+    fixture.detectChanges();
+    await afterTwoFrames();
+
+    expect(fixture.componentInstance.isRefreshing()).withContext('the answer is refreshing').toBeTrue();
+    expect(document.activeElement).withContext('focus while the answer refreshes').toBe(pressed);
+    expect(pressed.getAttribute('aria-disabled')).withContext('Refresh says it is held').toBe('true');
+
+    pressKey(pressed, 'Enter');
+    expect(nlSearch.replayAggregate).withContext('a second Enter while held starts nothing').toHaveBeenCalledTimes(1);
+
+    finish(fresh);
+    await fixture.whenStable();
+    storedAnswers.set([rec('a-1', 3_000, { value: 500, transactionCount: 21 })]);
+    fixture.detectChanges();
+    await afterTwoFrames();
+
+    expect(notifications.success).withContext('Answer updated').toHaveBeenCalledWith('aiSearch.historyRefreshed');
+    expect(refresh()).withContext('the same Refresh stands under the updated answer').toBe(pressed);
+    expect(document.activeElement).withContext('focus once the answer is updated').toBe(pressed);
+    expect(pressed.getAttribute('aria-disabled')).withContext('Refresh is free again').toBeNull();
+  });
+
   it('deleting a record asks for confirmation first', async () => {
     storedAnswers.set([rec('a-1', 2_000)]);
     fixture.detectChanges();
@@ -257,11 +382,6 @@ describe('SearchAnswerHistoryComponent', () => {
     expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
   });
 
-  /**
-   * Each row's pin and delete name the question they act on and the day it
-   * was answered, the two things the row shows. The pin keeps one name
-   * whether it is pressed or not; aria-pressed says which.
-   */
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each row's pin and delete by its question and day in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
@@ -356,8 +476,6 @@ describe('SearchAnswerHistoryComponent', () => {
     const filterRec = (id: string, millis: number) =>
       ({ ...rec(id, millis), kind: 'filter', query: 'coffee last month' }) as never;
 
-    // No figures were stored, so there is nothing to expand into: applying the
-    // scope is what the interpretation meant in the first place.
     it('opening one applies its scope and leaves for the transactions list', () => {
       storedAnswers.set([filterRec('f-1', 1_000)]);
       fixture.detectChanges();
@@ -407,7 +525,6 @@ describe('SearchAnswerHistoryComponent', () => {
       expect(analytics.trackSearchHistoryUsed).toHaveBeenCalledWith({ action: 'reopen' });
     });
 
-    // Putting a record away is not a use of it.
     it('reports nothing when the row is collapsed again', () => {
       storedAnswers.set([rec('a-1', 2_000)]);
       fixture.detectChanges();
@@ -435,10 +552,6 @@ describe('SearchAnswerHistoryComponent', () => {
     });
   });
 
-  // A direct load of this page is the only reader of the catalog: the card
-  // names each group from it, and a Refresh rolls a child category up into
-  // its parent from it. Without it every group read "Other" and a Refresh
-  // stored the children apart from their parents.
   describe('the category catalog', () => {
     it('is subscribed when the page starts', () => {
       expect(catalogFeed.observed).toBeTrue();
@@ -469,8 +582,6 @@ describe('SearchAnswerHistoryComponent', () => {
     });
   });
 
-  // The meta line sits on the page under a closed row and on --surface-muted
-  // under an open one, the harder of the two in light.
   it('reads the meta line in --text-muted at AA on the page and on an open row, in both themes', () => {
     storedAnswers.set([rec('a-1', 2_000), rec('a-2', 1_000)]);
     fixture.detectChanges();
@@ -484,12 +595,7 @@ describe('SearchAnswerHistoryComponent', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--text-muted)';
-        document.body.appendChild(probe);
-        settleAnimations(document);
-        const muted = getComputedStyle(probe).color;
-        probe.remove();
+        const muted = tokenValue('--text-muted');
 
         for (const [row, where] of [[open, 'open'], [closed, 'closed']] as const) {
           const meta = row.querySelector('.history-meta') as HTMLElement;
@@ -502,10 +608,6 @@ describe('SearchAnswerHistoryComponent', () => {
     }
   });
 
-  // The focus indicator styles.scss has every Material button draw inside
-  // itself, in its own text colour: on an open row the pin stands on
-  // --surface-muted, and a pinned one is drawn in --color-primary, which in
-  // dark is the pair closest to 3:1 of any the indicator is drawn over.
   it("shows the focus indicator of an open row's pinned pin inside it, 3:1 or better on the row, in the four palettes", () => {
     storedAnswers.set([rec('a-1', 2_000, { pinned: true })]);
     fixture.detectChanges();
@@ -518,5 +620,172 @@ describe('SearchAnswerHistoryComponent', () => {
     const pin = row?.querySelector<HTMLElement>('.history-pin') ?? null;
     expect(pin?.classList).withContext('the pin is pinned').toContain('is-pinned');
     expectIndicatorInEveryPalette(pin, 'the pinned pin of an open history row');
+  });
+});
+
+describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, confirmed in the app's own confirm, takes its row and the delete focus went back to off the list (real template)", () => {
+  let fixture: ComponentFixture<SearchAnswerHistoryComponent>;
+  let stored: WritableSignal<SearchAnswerRecord[]>;
+  let feed: Subject<SearchAnswerRecord[]>;
+  let deleteAnswer: jasmine.Spy;
+
+  /** A saved sum whose question is `query`. */
+  function saved(id: string, query: string): SearchAnswerRecord {
+    return {
+      id,
+      userId: 'user123',
+      schemaVersion: SEARCH_ANSWER_SCHEMA_VERSION,
+      kind: 'aggregate',
+      query,
+      operation: 'sum',
+      limit: 3,
+      scope: { startDate: '2026-08-01', endDate: '2026-08-31' },
+      baseCurrency: 'USD',
+      value: 42,
+      currency: 'USD',
+      transactionCount: 3,
+      computedAt: Timestamp.fromMillis(1_000),
+      lastUsedAt: Timestamp.fromMillis(1_000),
+    };
+  }
+
+  const taxi = saved('a-1', 'taxi rides this month');
+  const coffee = saved('a-2', 'coffee in August');
+  const rent = saved('a-3', 'rent this year');
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  /** The page with these answers saved. */
+  function render(list: SearchAnswerRecord[]): void {
+    fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+    fixture.detectChanges();
+    answer(list);
+  }
+
+  /** The saved answers' listener answers with `list`, as Firestore's does at once for a delete made here. */
+  function answer(list: SearchAnswerRecord[]): void {
+    feed.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** The delete of the row whose question is `query`. */
+  function deleteOf(query: string): HTMLElement {
+    const row = Array.from(el().querySelectorAll<HTMLElement>('.history-row'))
+      .find(each => each.querySelector('.history-query')?.textContent?.trim() === query);
+    expect(row).withContext(`the row of "${query}"`).toBeDefined();
+    return row!.querySelector<HTMLElement>('.history-delete')!;
+  }
+
+  /**
+   * Presses the delete of the row whose question is `query` and then the
+   * confirm's Delete. A synthetic click moves no focus, so the delete is
+   * focused first, as a press focuses it; the confirm gives focus back to
+   * it while its row is still listed.
+   */
+  async function confirmDeleteOf(query: string, id: string): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const button = deleteOf(query);
+    button.focus();
+    button.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    expect(ref).withContext('the confirm').toBeDefined();
+    await firstValueFrom(ref.afterOpened());
+    expect(document.getElementById(ref.id)?.contains(document.activeElement))
+      .withContext('focus, in the confirm')
+      .toBeTrue();
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[1].click();
+    TestBed.tick();
+    expect(await closed).withContext('the delete, confirmed').toBeTrue();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(deleteAnswer).toHaveBeenCalledOnceWith(id);
+    expect(document.activeElement)
+      .withContext("focus, back on the row's delete while its row is listed")
+      .toBe(button);
+  }
+
+  beforeEach(async () => {
+    stored = signal<SearchAnswerRecord[]>([]);
+    feed = new Subject<SearchAnswerRecord[]>();
+    deleteAnswer = jasmine.createSpy('deleteAnswer').and.resolveTo();
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
+    currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    dateFormat.formatDate.and.callFake((d: Date) => dayKey(d));
+
+    await TestBed.configureTestingModule({
+      imports: [SearchAnswerHistoryComponent],
+      providers: [
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackSearchHistoryUsed']) },
+        {
+          provide: SearchAnswerHistoryService,
+          useValue: { answers: stored, loadAnswers: () => feed.pipe(tap(list => stored.set(list))), deleteAnswer },
+        },
+        { provide: NlSearchService, useValue: jasmine.createSpyObj('NlSearchService', ['replayAggregate']) },
+        { provide: PendingFiltersService, useValue: jasmine.createSpyObj('PendingFiltersService', ['apply']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CategoryService, useValue: { categories: signal([]), loadCategories: () => of([]) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'info', 'error']) },
+        provideAppDialogs(),
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(closeEveryDialog);
+
+  it('hands focus to the delete of the row now in its place', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('coffee in August', 'a-2');
+    answer([taxi, rent]);
+
+    expect(document.activeElement).withContext('the delete of the rent row').toBe(deleteOf('rent this year'));
+  });
+
+  it('hands focus to the delete of the row before it when the last row goes', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('rent this year', 'a-3');
+    answer([taxi, coffee]);
+
+    expect(document.activeElement).withContext('the delete of the coffee row').toBe(deleteOf('coffee in August'));
+  });
+
+  it('hands focus to the empty state, which names the list empty and holds no control, when the only row goes', async () => {
+    render([taxi]);
+
+    await confirmDeleteOf('taxi rides this month', 'a-1');
+    answer([]);
+
+    const empty = el().querySelector<HTMLElement>('app-empty-state');
+    expect(empty?.textContent).withContext('the empty state').toContain('aiSearch.historyEmpty');
+    expect(empty?.querySelector('button')).withContext('a control in the empty state').toBeNull();
+    expect(document.activeElement).withContext('the empty state').toBe(empty);
+    expect(empty?.getAttribute('role')).withContext('a region, as the landing a screen reader meets').toBe('region');
+    expect(accessibleName(empty!)).withContext('named by the title it shows').toBe('aiSearch.historyEmpty');
+    expect(empty?.getAttribute('tabindex')).withContext('focusable, and out of the Tab order').toBe('-1');
+    expect(getComputedStyle(empty!).display)
+      .withContext('a box round all it says, for the focus indicator to be drawn round')
+      .toBe('block');
+  });
+
+  it('leaves focus the reader has moved on before the row goes where they put it', async () => {
+    render([taxi, coffee, rent]);
+
+    await confirmDeleteOf('coffee in August', 'a-2');
+    const open = el().querySelector<HTMLElement>('.history-open')!;
+    open.focus();
+    answer([taxi, rent]);
+
+    expect(document.activeElement).withContext("the first row's question, where the reader put focus").toBe(open);
   });
 });

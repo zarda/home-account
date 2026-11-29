@@ -33,14 +33,12 @@
           <span>{{ 'errors.generic' | translate }}</span>
         </div>
       } @else {
-        <!-- Spending Summary -->
         @if (summary()) {
           <div class="insight-section">
             <div class="structured-content" [innerHTML]="formatMarkdown(summary())"></div>
           </div>
         }
 
-        <!-- Financial Advice -->
         @if (advice()) {
           <div class="advice-section">
             <div class="advice-header">

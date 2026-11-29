@@ -30,8 +30,6 @@ describe('roundToMinorUnit', () => {
   });
 
   it('folds a negative sub-half-yen figure to unsigned zero, not -0', () => {
-    // Math.round(-0.4) is -0, and a signed zero has no business surviving
-    // into a stored amount — `Object.is` is what would actually notice.
     const result = roundToMinorUnit(-0.4, 'JPY');
     expect(Object.is(result, 0)).toBe(true);
   });

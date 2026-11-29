@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, of, map } from 'rxjs';
+import { EMPTY, Observable, catchError, of, map } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { SavedSearch } from '../../models';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 
 export const MAX_RECENT_SEARCHES = 10;
 export const MIN_RECORDED_QUERY_LENGTH = 2;
@@ -19,13 +20,10 @@ export class SearchHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
 
-  // All entries, lastUsedAt desc (the query order).
+  /** All entries, lastUsedAt desc (the query order). */
   private allSearches = signal<SavedSearch[]>([]);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut(). Search
-    // history is per user and must not surface on a shared device.
     effect(() => {
       if (this.authService.userId() === null) {
         this.allSearches.set([]);
@@ -46,11 +44,14 @@ export class SearchHistoryService {
     return `users/${userId}/savedSearches`;
   }
 
+  /**
+   * Live list of the account's searches; publishes the signal. A listener
+   * that stops ends the stream as a completion (listenerStopped), with the
+   * signal as it last stood; the next call opens a new listener.
+   */
   loadSearches(): Observable<SavedSearch[]> {
     const userId = this.authService.userId();
     if (!userId) {
-      // Root-provided service: drop the previous account's entries so they
-      // can never flash for the next sign-in on a shared device.
       this.allSearches.set([]);
       return of([]);
     }
@@ -60,6 +61,10 @@ export class SearchHistoryService {
         orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
       })
       .pipe(
+        catchError(error => {
+          listenerStopped('SearchHistory', 'saved searches')(error);
+          return EMPTY;
+        }),
         map(searches => {
           this.allSearches.set(searches);
           return searches;
@@ -67,9 +72,15 @@ export class SearchHistoryService {
       );
   }
 
-  // Remember an executed query. Existing entries (pinned or recent) just get
-  // their lastUsedAt refreshed; new queries push out the oldest recents past
-  // the cap.
+  /**
+   * Remember an executed query. Existing entries (pinned or recent) just get
+   * their lastUsedAt refreshed; new queries push out the oldest recents past
+   * the cap.
+   *
+   * The new entry is left out of the count by its id: with a live
+   * subscription its local snapshot lands in the signal before `addDocument`
+   * resolves, and counting it again would prune one entry too many.
+   */
   async recordRecent(query: string): Promise<void> {
     const userId = this.authService.userId();
     if (!userId) return;
@@ -90,10 +101,6 @@ export class SearchHistoryService {
       lastUsedAt: this.firestoreService.getTimestamp()
     });
 
-    // The new entry occupies one recent slot; drop the oldest beyond the cap.
-    // Exclude the new doc explicitly: with a live subscription, the local
-    // write's snapshot lands in the signal before addDocument resolves, and
-    // counting it again here would prune one entry too many.
     const recents = this.allSearches().filter(s => !s.pinned && s.id !== newId);
     const overflow = recents.length + 1 - MAX_RECENT_SEARCHES;
     if (overflow > 0) {
@@ -105,8 +112,10 @@ export class SearchHistoryService {
     }
   }
 
-  // Pin a query as a labeled shortcut, reusing an existing entry for the
-  // same query when there is one.
+  /**
+   * Pin a query as a labeled shortcut, reusing an existing entry for the
+   * same query when there is one.
+   */
   async saveSearch(query: string, label: string): Promise<string> {
     const trimmed = query.trim();
     const existing = this.findByQuery(trimmed);
@@ -129,7 +138,7 @@ export class SearchHistoryService {
     });
   }
 
-  // Re-running a remembered search refreshes its recency.
+  /** Re-running a remembered search refreshes its recency. */
   async touch(id: string): Promise<void> {
     await this.firestoreService.updateDocument(`${this.userSearchesPath}/${id}`, {
       lastUsedAt: this.firestoreService.getTimestamp()

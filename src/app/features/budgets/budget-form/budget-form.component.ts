@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -12,7 +13,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle } from '@angular/material/datepicker';
 import { RelabelOpenCalendarDirective } from '../../../shared/directives/relabel-open-calendar.directive';
-import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { BudgetService } from '../../../core/services/budget.service';
 import { CategoryService } from '../../../core/services/category.service';
@@ -31,6 +31,16 @@ export interface BudgetFormDialogData {
   budget?: Budget;
 }
 
+/**
+ * The budget dialog. Its period and start date share a row on a `calc(9.5rem + 56px)` basis each,
+ * 9.5rem being en's *Start Date (Optional)* in the app's face and 56px the field's inset and
+ * calendar button (docs/ui-overflow.md G1), so a longer `budget.startDateOptional` in any catalog
+ * re-measures the 9.5.
+ *
+ * Its actions row's top edge is coloured from this component's stylesheet, not styles.scss:
+ * Material's dialog container draws it transparent from a sheet that loads after styles.scss, and
+ * the component's encapsulated rule outranks that one.
+ */
 @Component({
   selector: 'app-budget-form',
   standalone: true,
@@ -50,7 +60,6 @@ export interface BudgetFormDialogData {
     RelabelOpenCalendarDirective,
     MatDatepickerInput,
     MatDatepickerToggle,
-    MatTooltipModule,
     TranslatePipe,
     CategoryGlyphPipe
   ],
@@ -77,7 +86,7 @@ export class BudgetFormComponent implements OnInit {
   currencies = this.currencyService.getSupportedCurrencies();
   expenseCategories = this.categoryService.expenseCategories;
 
-  // Computed signal for selected category (used by mat-select-trigger)
+  /** Computed signal for selected category (used by mat-select-trigger) */
   selectedCategory = computed(() => {
     const categoryId = this.categoryIdSignal();
     if (!categoryId) return null;
@@ -92,11 +101,13 @@ export class BudgetFormComponent implements OnInit {
     ];
   }
 
+  /**
+   * Holds a categories read of its own for as long as it is open, even when a
+   * list is already cached, so the category picker follows a category another
+   * device adds while the form is up. The read ends with the form.
+   */
   constructor() {
-    // Load categories if not already loaded
-    if (this.categoryService.categories().length === 0) {
-      this.categoryService.loadCategories().subscribe();
-    }
+    this.categoryService.loadCategories().pipe(takeUntilDestroyed()).subscribe();
   }
 
   ngOnInit(): void {
@@ -107,7 +118,6 @@ export class BudgetFormComponent implements OnInit {
     const budget = this.data.budget;
     const defaultCurrency = baseCurrencyOf(this.authService.currentUser());
 
-    // Convert Firestore Timestamp to Date for the form
     const startDate = budget?.startDate?.toDate() || null;
 
     this.form = this.fb.group({
@@ -120,7 +130,6 @@ export class BudgetFormComponent implements OnInit {
       alertThreshold: [budget?.alertThreshold || 80]
     });
 
-    // Watch for category changes to update the trigger display
     this.categoryIdSignal.set(budget?.categoryId || '');
     this.form.get('categoryId')?.valueChanges.subscribe((categoryId) => {
       this.categoryIdSignal.set(categoryId || '');
@@ -131,6 +140,10 @@ export class BudgetFormComponent implements OnInit {
     return `${value}%`;
   }
 
+  /**
+   * Sends `budget_create` only once the new budget's write has resolved, so a budget that failed to
+   * save is not counted as one the user created.
+   */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
 
@@ -148,15 +161,12 @@ export class BudgetFormComponent implements OnInit {
         alertThreshold: formValue.alertThreshold
       };
 
-      // Only include startDate if user selected one
       if (formValue.startDate) {
         budgetData.startDate = formValue.startDate;
       }
 
       if (this.data.mode === 'add') {
         await this.budgetService.createBudget(budgetData);
-        // After the write, so a budget that failed to save is not counted as
-        // one the user created.
         this.analytics.trackBudgetCreate();
       } else if (this.data.budget) {
         await this.budgetService.updateBudget(this.data.budget.id, budgetData);
@@ -164,8 +174,6 @@ export class BudgetFormComponent implements OnInit {
 
       this.dialogRef.close(true);
     } catch (error) {
-      // The dialog stays open with a stopped spinner; without a message the
-      // save just looks ignored.
       console.error('[BudgetForm] Save failed:', error);
       this.notifications.error(this.translationService.t('common.error'));
     } finally {

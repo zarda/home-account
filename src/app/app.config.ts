@@ -48,6 +48,7 @@ import { AnalyticsService } from './core/services/analytics.service';
 import { AuthService } from './core/services/auth.service';
 import { PwaService } from './core/services/pwa.service';
 import { GlobalErrorHandler } from './core/services/global-error-handler';
+import { workerMessageRoute } from './core/utils/notification-route.utils';
 import {
   ANALYTICS_CONSENT_DEFAULTS,
   ANALYTICS_GTAG_CONFIG,
@@ -357,7 +358,6 @@ export function armLedgerSweep(
 function scheduleLedgerSweep(hooks: LedgerSweepHooks, uid: string, reason: 'start' | 'reconnect'): void {
   hooks.whenIdle(() => {
     try {
-      // The account or the connection may have changed while the task waited.
       if (hooks.userId() !== uid || !hooks.isOnline()) return;
       hooks.load()
         .then(sweeper => sweeper.reconcileAll(reason))
@@ -369,12 +369,85 @@ function scheduleLedgerSweep(hooks: LedgerSweepHooks, uid: string, reason: 'star
 }
 
 /**
+ * The finish of the deletes a device kept, as the arming below sees it:
+ * PendingDeleteResume (core/services/pending-delete-resume.ts) by shape, so
+ * nothing in this file names its module outside a dynamic import.
+ */
+export interface KeptDeleteFinisher {
+  finishKeptDeletes(uid: string): Promise<void>;
+}
+
+/** What armPendingDeleteResume reads and calls: the ledger sweep's hooks, with the finish as what `load` reaches. */
+export type PendingDeleteResumeHooks = Omit<LedgerSweepHooks, 'load'> & { load: () => Promise<KeptDeleteFinisher> };
+
+const PENDING_DELETE_RESUME_LOG = '[PendingDeleteResume]';
+
+/**
+ * The app's collaborators for armPendingDeleteResume: the ledger sweep's
+ * account, connection and idle scheduler, and a `load` that is the one
+ * place the finish's module is named, as a dynamic import, so it stays in a
+ * lazy chunk (the initial bundle sits at its budget, docs/performance.md).
+ */
+export function pendingDeleteResumeHooks(injector: Injector = inject(Injector)): PendingDeleteResumeHooks {
+  return {
+    ...ledgerSweepHooks(injector),
+    load: () => import('./core/services/pending-delete-resume')
+      .then(({ PendingDeleteResume }) => injector.get(PendingDeleteResume)),
+  };
+}
+
+/**
+ * Arms the finish of the deletes this device kept and never saw settle
+ * (PendingDeleteResume.finishKeptDeletes): each time the signed-in account
+ * changes to one, a sign-out and a sign-in again in the same tab included,
+ * and each time the device comes back online with one signed in. Online
+ * only: an account that arrives offline is finished at the reconnect, and a
+ * sign-out arms nothing. Each run waits for the browser to be idle and only
+ * then loads the module, and is dropped if the account or the connection
+ * changed meanwhile. Nothing here throws, and a finish that fails to load or
+ * run is logged, never handed to the ErrorHandler: what it leaves waits for
+ * the next start.
+ */
+export function armPendingDeleteResume(
+  hooks: PendingDeleteResumeHooks = pendingDeleteResumeHooks(),
+  injector: Injector = inject(Injector),
+): void {
+  let lastUid: string | null = null;
+  let wasOnline: boolean | null = null;
+  effect(() => {
+    try {
+      const uid = hooks.userId();
+      const online = hooks.isOnline();
+      const arrived = uid !== lastUid;
+      const reconnected = wasOnline === false && online;
+      lastUid = uid;
+      wasOnline = online;
+      if (uid && online && (arrived || reconnected)) untracked(() => scheduleKeptDeleteFinish(hooks, uid));
+    } catch (error) {
+      console.warn(`${PENDING_DELETE_RESUME_LOG} The finish was not armed`, error);
+    }
+  }, { injector });
+}
+
+function scheduleKeptDeleteFinish(hooks: PendingDeleteResumeHooks, uid: string): void {
+  const notRun = (error: unknown) => console.warn(`${PENDING_DELETE_RESUME_LOG} The finish did not run`, error);
+  hooks.whenIdle(() => {
+    try {
+      if (hooks.userId() !== uid || !hooks.isOnline()) return;
+      hooks.load().then(finisher => finisher.finishKeptDeletes(uid)).catch(notRun);
+    } catch (error) {
+      notRun(error);
+    }
+  });
+}
+
+/**
  * NotificationTapService (core/services/notification-tap.service.ts) as the
  * arming below sees it: by shape, as the ledger sweep is, so nothing in this
  * file names the service's module outside a dynamic import.
  */
 export interface NotificationTapArmer {
-  arm(): Promise<void>;
+  arm(route?: unknown): Promise<void>;
 }
 
 const NOTIFICATION_TAP_LOG = '[NotificationTapService]';
@@ -392,45 +465,68 @@ export function notificationTapLoader(injector: Injector = inject(Injector)): ()
 /**
  * Arms NotificationTapService, which opens what a tapped reminder names in a
  * page that is already running, and the dashboard for a tap on the iOS
- * widget. On the web it loads the service from an idle task, and a tab that
- * receives the worker's message before then is only focused. In the iOS app
- * it loads it at once: the notification plugin and the widget's each hold a
- * tap that started the app until a listener attaches, and attaching one
- * seconds later would open that tap over wherever the user had gone
- * meanwhile. The chunk comes from the app's own files there, so nothing is
- * downloaded early. Nothing here throws, and a service that fails to load or
- * arm is logged, never handed to the ErrorHandler: the tap still focused the
- * app.
+ * widget. On the web it loads the service from an idle task. Until the
+ * service is armed, a listener on `worker` (the page's
+ * `navigator.serviceWorker`) hears the worker's message for a tap: the first
+ * one loads and arms the service at once and hands it the route, the latest
+ * if several arrive while it loads, and the idle task then arms nothing a
+ * second time. Without it a tap in that first idle window would only focus
+ * the tab. The listener comes off once the service is armed, since the
+ * service listens from then on. In the iOS app it loads it at once: the
+ * notification plugin and the widget's each hold a tap that started the app
+ * until a listener attaches, and attaching one seconds later would open that
+ * tap over wherever the user had gone meanwhile. The chunk comes from the
+ * app's own files there, so nothing is downloaded early. Nothing here throws,
+ * and a service that fails to load or arm is logged, never handed to the
+ * ErrorHandler: the tap still focused the app. `worker` is read only on the
+ * web and inside that guard, since a frame sandboxed without
+ * allow-same-origin throws from the getter; the service would read the same
+ * getter, so such a page arms nothing and logs why.
  */
 export function armNotificationTaps(
   load: () => Promise<NotificationTapArmer> = notificationTapLoader(),
   whenIdle: (task: () => void) => void = task => whenBrowserIdle(task),
   isNative: () => boolean = () => Capacitor.isNativePlatform(),
+  worker: () => EventTarget | undefined = () => (typeof navigator === 'undefined' ? undefined : navigator.serviceWorker),
 ): void {
   const notArmed = (error: unknown) => console.warn(`${NOTIFICATION_TAP_LOG} Notification taps were not armed`, error);
+  let started = false;
+  let held: unknown;
+  let heard: EventTarget | undefined;
+  const hear = (event: Event) => {
+    const route = workerMessageRoute((event as MessageEvent<unknown>).data);
+    if (route === undefined) return;
+    held = route;
+    arm();
+  };
+  const stopHearing = () => heard?.removeEventListener('message', hear);
   const arm = () => {
+    if (started) return;
+    started = true;
     try {
-      load().then(taps => taps.arm()).catch(notArmed);
+      load()
+        .then(taps => taps.arm(held))
+        .then(stopHearing, error => {
+          stopHearing();
+          notArmed(error);
+        });
     } catch (error) {
       notArmed(error);
     }
   };
   try {
-    if (isNative()) arm();
-    else whenIdle(arm);
+    if (isNative()) {
+      arm();
+    } else {
+      heard = worker();
+      heard?.addEventListener('message', hear);
+      whenIdle(arm);
+    }
   } catch (error) {
     notArmed(error);
   }
 }
 
-/**
- * Locale data for the two non-English languages. Angular ships only `en` in
- * the bundle; without these, anything reading LOCALE_ID for `ja` or
- * `zh-Hant` throws "Missing locale data" at runtime rather than degrading.
- *
- * Registered at module scope so it has happened before the first injector is
- * built and before LOCALE_ID's factory can be asked for a value.
- */
 registerLocaleData(localeJa);
 registerLocaleData(localeZhHant);
 
@@ -443,6 +539,10 @@ registerLocaleData(localeZhHant);
  * through the adapter provideAppDatepicker() hands them, all of which follow
  * the locale signal and so survive a language switch without a reload. See
  * docs/locale-formatting.md.
+ *
+ * The data for `ja` and `zh-Hant` is registered at module scope, before the
+ * first injector is built, since Angular ships only `en` and anything reading
+ * LOCALE_ID for either would otherwise throw "Missing locale data".
  */
 export function appLocaleIdFactory(
   translation: TranslationService = inject(TranslationService),
@@ -450,97 +550,67 @@ export function appLocaleIdFactory(
   return translation.getIntlLocale();
 }
 
+/**
+ * The application's root providers.
+ *
+ * The Auth, Firestore and Storage factories are wrapped in arrows rather than
+ * passed, since a provider factory is handed the injector, which would land in
+ * its first defaulted parameter. No spec asserts those three lines, which
+ * would take a booted Firebase, so a change to one of them passes every spec.
+ *
+ * AccessibilityService is built by an initializer so the font-scale variable
+ * and the high-contrast and reduced-motion classes are on the document root
+ * before the first paint, the account's own preferences following once they
+ * load.
+ */
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    // Reports errors nothing else caught (unhandled rejections, template
-    // throws) instead of losing them; see GlobalErrorHandler.
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideAppDatepicker(),
     provideHttpClient(),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
-    // Each factory is wrapped rather than passed: a provider factory is
-    // handed the injector, which would land in the first defaulted parameter.
     provideAuth(() => appAuthFactory()),
     provideFirestore(() => appFirestoreFactory()),
     provideStorage(() => appStorageFactory()),
-    // Remote-tunable app parameters (e.g. receipt image limits). Fetch
-    // policy, in-app defaults, and typed accessors live in
-    // RemoteConfigService — see docs/remote-config.md. The emulators build
-    // gets no token and keeps the defaults (provideAppRemoteConfig).
     provideAppRemoteConfig(),
-    // Usage statistics, opt-in and lazy: the Analytics token is not resolved —
-    // no gtag, no cookie, no request — until AnalyticsService reads the
-    // account's stored preference and finds it switched on. See
-    // docs/analytics.md.
     provideAppAnalytics(),
     provideAppCharts(),
     provideAppDialogs(),
     { provide: LOCALE_ID, useFactory: appLocaleIdFactory },
-    // Everything in Material and the CDK asks for Directionality; handing them
-    // the app's own instance is what lets a locale switch reach components
-    // that were already built (see AppDirectionality).
     { provide: Directionality, useExisting: AppDirectionality },
     provideAppInitializer(() => inject(TranslationService).init()),
     provideAppInitializer(() => {
-      // Initialize theme service (will apply saved theme once user preferences load)
       inject(ThemeService);
     }),
     provideAppInitializer(() => {
-      // Construct the accessibility service so the font-scale variable and
-      // high-contrast/reduced-motion classes are on the document root before
-      // first paint (will apply saved preferences once user data loads).
       inject(AccessibilityService);
     }),
     provideAppInitializer(() => {
-      // Attach the offline-queue processing listeners at startup so queued
-      // images/transactions are handled as soon as connectivity returns.
       inject(OfflineQueueProcessorService);
     }),
     provideAppInitializer(() => {
-      // Register the share-target worker (web) or the App Group watcher
-      // (iOS) so files shared from other apps reach the import wizard.
       void inject(ShareIntakeService).init();
     }),
     provideAppInitializer(() => {
-      // Construct the lock service before the first guarded navigation so a
-      // cold start cannot slip past the lock while it is still initializing.
       inject(AppLockService).init();
     }),
     provideAppInitializer(() => {
-      // Construct the reminder service at startup so the app-open sweep and
-      // the visibilitychange handler exist without a page having to reach
-      // them. It stays inert — no listener, no notification — until an
-      // account whose preference is switched on has loaded.
       inject(ReminderService);
     }),
     provideAppInitializer(() => {
-      // Construct the widget snapshot service at startup so the lock and
-      // sign-out writes exist without a page having to reach them. It stays
-      // inert on the web, where the plugin token is null and nothing is
-      // composed or written.
       inject(WidgetSnapshotService);
     }),
     provideAppInitializer(() => {
-      // Construct the service at startup so screen views follow the stored
-      // preference even on a session where no feature code tags anything.
-      // Nothing else injects it, and a cold start deep-linked to a page that
-      // happens not to reach it would otherwise report nothing at all.
-      // Construction alone contacts nothing.
       inject(AnalyticsService);
     }),
     provideAppInitializer(() => {
-      // Repairs household copies a follow-up left behind, from an idle task
-      // that loads the service only then (armLedgerSweep).
       armLedgerSweep();
     }),
+    provideAppInitializer(() => armPendingDeleteResume()),
     provideAppInitializer(() => {
-      // Opens what a tapped reminder names, or the dashboard for a tap on the
-      // iOS widget, in a page already running, from a service loaded only
-      // then: after an idle task on the web, at once in the iOS app
-      // (armNotificationTaps).
       armNotificationTaps();
     })
   ]

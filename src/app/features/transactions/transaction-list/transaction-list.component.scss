@@ -2,17 +2,9 @@
 
 :host {
   display: block;
-  // The sliding window compensates scrollTop itself when rows are prepended
-  // or trimmed; the browser's native scroll anchoring must not also correct.
   overflow-anchor: none;
 }
 
-/* The select mode's bar. Outside the mode it is one line holding Select at
-   the trailing edge. In the mode it sticks to the top of the page's scroller
-   (whose padding already clears the app header) on the card surface, so the
-   rows pass under it rather than showing through, and it holds the count,
-   Done and the actions for the chosen rows. Named as a container so the
-   actions can fold to a phone's width wherever the list is laid out. */
 .select-bar {
   container: select-bar / inline-size;
   display: flex;
@@ -31,8 +23,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-// The count leads and takes what room is left; Done keeps the trailing edge,
-// and drops to a line of its own before either is squeezed.
 .select-head {
   display: flex;
   flex-wrap: wrap;
@@ -56,8 +46,6 @@
   gap: 8px;
 }
 
-// The 40px floor for every control on the bar. Material's buttons are 40px
-// at the default density; this keeps them there under any other.
 .select-toggle,
 .select-actions .mat-mdc-button-base {
   min-block-size: 40px;
@@ -70,11 +58,6 @@
   overflow-wrap: anywhere;
 }
 
-/* A phone's third of the bar cannot hold an icon and a label side by side,
-   so each action stacks its label under its icon and the three share the
-   width equally; a label wraps rather than being cut (G3). The height is let
-   go for the wrap and never falls under the 40px floor. The threshold is in
-   px because a rem one would grow with the very font size it answers. */
 @container select-bar (max-width: 480px) {
   .select-actions {
     display: grid;
@@ -97,7 +80,6 @@
   }
 }
 
-// Zero-impact probes for the IntersectionObserver that drives window paging.
 .window-sentinel {
   height: 1px;
   margin-top: -1px;
@@ -105,7 +87,6 @@
   visibility: hidden;
 }
 
-// Spinner / retry strip shown at the loading edge of the window.
 .edge-row {
   display: flex;
   align-items: center;
@@ -120,12 +101,6 @@
   color: var(--text-muted);
 }
 
-/* A chosen row, in the select mode: a bar of the primary colour along its
-   leading edge, beside the checked box. Not a tint: a tint is the background
-   of every text in the row, so each of those pairs would need its own AA
-   proof in both schemes, while the bar changes no text's background. Above
-   the row's own hover tone. On the table it rides the checkbox cell, the
-   row's leading edge in the mode. */
 app-transaction-row.row-selected,
 .row-selected > .col-select {
   position: relative;
@@ -143,7 +118,6 @@ app-transaction-row.row-selected::before,
   pointer-events: none;
 }
 
-// Brief flash marking the row a jump/refresh landed on.
 .row-highlight {
   animation: row-flash 2s ease-out;
 }
@@ -158,7 +132,16 @@ app-transaction-row.row-selected::before,
   }
 }
 
-/* Mobile List Styles */
+:host-context(.reduced-motion) .row-highlight {
+  background-color: var(--surface-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-highlight {
+    background-color: var(--surface-muted);
+  }
+}
+
 .mobile-list {
   background: var(--surface-card);
   border-radius: var(--radius-lg);
@@ -172,40 +155,18 @@ app-transaction-row.row-selected::before,
   margin: 0 16px;
 }
 
-/* Desktop Table Styles */
 .desktop-view {
   background: var(--surface-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  // Stays hidden: this is what clips the table's square corners to the card's
-  // radius. The horizontal scroller is a separate box inside it, because
-  // overflow-x here would force this element's overflow-y to auto as well and
-  // put a second vertical scroller inside the page's one.
   overflow: hidden;
 }
 
-/* Five columns whose fixed widths already come to 418px, plus a description
-   cell carrying text, a location, up to four tag chips and two icons. The
-   table view switches on at 768px, where the drawer layout leaves 720px of
-   content — and the amount and the overflow menu were simply cut off at the
-   card's edge with no way to reach them.
-
-   overscroll-behavior-x so a horizontal fling inside the table does not
-   trigger the browser's back-swipe. The scrollbar is deliberately left
-   visible: it is the only thing telling the reader there is more to the
-   right. */
 .table-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
 
-/* min-width is the floor the columns need, not a fixed size — width: 100%
-   still fills anything wider. 768px, the viewport that first shows this
-   view, less the shell's 24px padding on each side is 720px of content —
-   but wherever the vertical scrollbar on .main-container is classic rather
-   than overlaid it takes up to 16px more, so 720 is not itself a safe
-   floor. 704px leaves room for that scrollbar too; the table is never
-   narrower than the screen that introduced it can actually offer it. */
 .desktop-table {
   width: 100%;
   min-width: 704px;
@@ -216,8 +177,6 @@ app-transaction-row.row-selected::before,
   height: 40px;
 }
 
-// --text-muted rather than gray-500, which falls under AA on the sunken row
-// in the light scheme.
 ::ng-deep .desktop-table .mat-mdc-header-cell {
   font-size: var(--text-xs);
   font-weight: 600;
@@ -265,27 +224,15 @@ app-transaction-row.row-selected::before,
   padding: 4px 8px !important;
 }
 
-// The checkbox's own 40px state layer is the target.
 .col-select {
   inline-size: 56px;
   padding: 4px 8px !important;
 }
 
-// The header shows no words; these are its only name, so they are clipped in
-// place rather than taken out.
 .select-header-label {
   @include a11y.visually-hidden;
 }
 
-// nowrap, so the auto table layout widens .col-date to the whole date instead
-// of splitting it: CJK text breaks between any two characters, so 10月11日 kept
-// a small min-content and ran onto a second line once the font scale grew it
-// past the 66px the 90px box leaves. At Extra large (1.3), in the app's face,
-// it is about 78px, a 102px column; an English weekday, a word that never
-// broke, already takes the column to about 115px there (Wednesday is about
-// 91px of text), so the columns that do not yield come to about 443px (499
-// with the select column) and the description keeps the rest of the 704px
-// floor. The served app measured the two columns at 102px and 114px. G1.
 .date-text {
   font-size: var(--text-sm);
   color: var(--text-muted);
@@ -319,9 +266,6 @@ app-transaction-row.row-selected::before,
   color: var(--text-secondary);
 }
 
-// The box is the row's own .receipt-indicator (transaction-row.component.scss),
-// not this file's own .receipt-icon; the colour is this cell's own muted
-// text, so the two surfaces share a shape but not a token.
 .split-indicator {
   font-size: var(--text-sm);
   width: 1em;
@@ -331,9 +275,6 @@ app-transaction-row.row-selected::before,
   flex-shrink: 0;
 }
 
-// anywhere, not break-word: only `anywhere` lowers the element's min-content
-// size, and a pasted URL that refuses to shrink is what pushed the amount and
-// the menu past the card edge in the first place.
 .description-text {
   font-size: var(--text-sm);
   font-weight: 500;
@@ -341,11 +282,6 @@ app-transaction-row.row-selected::before,
   color: var(--text-primary);
 }
 
-// The note is a control now, not a decoration, so the gap belongs to the
-// button around the glyph — 32px like the row's own actions button, which is
-// as small as an inline target in a table cell gets without disappearing.
-// The visible box stays 32; the ::after overhang below carries the actual
-// tap target to the 40px floor without fattening the glyph.
 .note-button {
   width: 32px !important;
   height: 32px !important;
@@ -377,11 +313,6 @@ app-transaction-row.row-selected::before,
   color: var(--color-primary-text);
 }
 
-// Sized like .note-button: a 32px visible box (the glyph inside keeps its own
-// size from .receipt-icon) so its ::after overhang only needs -4px to clear the
-// 40px floor, the same reach as the note button's own overhang — the two
-// meet inside the 4px gap between them instead of crossing into either
-// button's visible box.
 .receipt-icon-button {
   width: 32px;
   height: 32px;
@@ -403,26 +334,16 @@ app-transaction-row.row-selected::before,
   }
 }
 
-// A plain button has no state layer of its own, so its hover is this fill.
-// It can only be hovered inside a hovered row, which is --surface-muted, so
-// the fill is the next step up, and round like the note button's state
-// layer beside it.
 .receipt-icon-button:hover {
   background-color: var(--surface-strong);
 }
 
-// Image count next to the icon, only shown past one image
 .receipt-count-badge {
   font-size: var(--text-xs);
   color: var(--text-muted);
   line-height: 1;
 }
 
-// Where the transaction happened; a link only when coordinates exist. The
-// 14em cap and its ellipsis are gone: text-overflow does nothing on an
-// inline-flex box, and the place name inside it was a bare text node no
-// selector could reach, so it clipped rather than ellipsised. A long name
-// wraps now, like every other piece of text in the app.
 .location-chip {
   display: inline-flex;
   align-items: center;
@@ -453,8 +374,6 @@ app-transaction-row.row-selected::before,
   flex-shrink: 0;
 }
 
-// Where the row is shared, in the tag chip's pill; the mobile row's chip on
-// line 3 is the same mark. The name wraps anywhere rather than being cut (G3).
 .shared-chip {
   display: inline-flex;
   align-items: center;
@@ -483,9 +402,9 @@ app-transaction-row.row-selected::before,
   min-width: 0;
 }
 
-// Tag chips in the description cell, capped at three plus "+N"
 .cell-tags {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-left: 6px;
@@ -515,15 +434,11 @@ app-transaction-row.row-selected::before,
   color: var(--color-primary-text);
 }
 
-// nowrap on both value lines is what appFitText needs: a number broken across
-// two lines reads worse than a smaller one, so the directive scales first and
-// only wraps once it has hit the 12px floor.
 .amount-text {
   display: inline-flex;
   white-space: nowrap;
 }
 
-// Converted secondary line under foreign-currency amounts (desktop table)
 .amount-converted {
   display: block;
   font-size: var(--text-xs);
@@ -532,10 +447,6 @@ app-transaction-row.row-selected::before,
   white-space: nowrap;
 }
 
-/* A row's checkbox in the select mode, on both sites: the phone row's menu
-   corner, whose 40px it takes so the row keeps the reserve the menu has, and
-   the desktop table's select column. Its empty label would add a few pixels
-   beside the box and push it past that reserve. */
 .row-select {
   display: block;
   inline-size: 40px;
@@ -546,15 +457,6 @@ app-transaction-row.row-selected::before,
   display: none;
 }
 
-/* The overflow menu projected into the shared row's leading column, stacked
-   under the category tile. Sized here rather than in the row's own stylesheet
-   because projected content carries this component's encapsulation attribute,
-   so the row cannot reach it — the row owns the promise that it is never
-   squeezed, the caller owns how big it is.
-
-   40px rather than Material's 48: the column is tile (32) + gap (4) + this,
-   and every pixel of it is added to every row in the list. Below 40 the target
-   stops being comfortable on a phone, so 40 is where this stopped. */
 .row-menu-btn {
   width: 40px !important;
   height: 40px !important;
@@ -562,9 +464,6 @@ app-transaction-row.row-selected::before,
   flex-shrink: 0;
 }
 
-// Glyph box stays 32, the desktop table's own inline-target floor (the row's
-// note and receipt buttons above match it); the ::after overhang carries the
-// tap target the rest of the way to 40, same idiom as those two.
 .action-btn {
   width: 32px !important;
   height: 32px !important;

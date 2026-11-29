@@ -103,57 +103,69 @@ const CURRENCY_WEIGHT = 0.15;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The marks a receipt prints to negate a figure: a minus in each form OCR hands
-// it back as (hyphen-minus, minus sign, en dash, small and fullwidth
-// hyphen-minus), and the triangles East Asian accounting prints for a negative.
+/**
+ * The marks a receipt prints to negate a figure: a minus in each form OCR hands
+ * it back as (hyphen-minus, minus sign, en dash, small and fullwidth
+ * hyphen-minus), and the triangles East Asian accounting prints for a negative.
+ */
 const MINUS = '[\\-\\u2212\\u2013\\uFE63\\uFF0D]';
 const TRIANGLE = '[\\u25B2\\u25B3]';
 
-// Anything that is neither a digit, a cased letter, a currency sign nor a line
-// break separates date parts, so 2026-01-15, 2026/01/15, 2026年1月15日 and
-// 2026년 1월 15일 all read on one pattern. Cased letters are excluded so that
-// "3 x 4 of 5" is not a date, a currency sign so that the 1 $10.00 of a priced
-// line is not one, and a line break because a date is printed on one line: the
-// cents that end one line and the figures that start the next are not a date.
+/**
+ * Anything that is neither a digit, a cased letter, a currency sign nor a line
+ * break separates date parts, so 2026-01-15, 2026/01/15, 2026年1月15日 and
+ * 2026년 1월 15일 all read on one pattern. Cased letters are excluded so that
+ * "3 x 4 of 5" is not a date, a currency sign so that the 1 $10.00 of a priced
+ * line is not one, and a line break because a date is printed on one line: the
+ * cents that end one line and the figures that start the next are not a date.
+ */
 const DATE_SEPARATOR = '[^\\d\\p{Lu}\\p{Ll}\\p{Sc}\\n]{1,3}';
 const YEAR_FIRST_DATE = new RegExp(
   `(?:^|\\D)((\\d{4})${DATE_SEPARATOR}(\\d{1,2})${DATE_SEPARATOR}(\\d{1,2}))(?!\\d)`,
   'gu',
 );
-// A date written whole: two short numbers and a year on one mark printed
-// twice, with no space in it (24.07.24, 1/13/24, 15-01-2026). Its shape says
-// date on its own, where a run of spaced numbers (13 24.07) only may be one.
-// OCR may wrap its year onto the next line, the second mark staying behind
-// (13.01. over 24) or going with the year (15/01 over /2026).
+/**
+ * A date written whole: two short numbers and a year on one mark printed
+ * twice, with no space in it (24.07.24, 1/13/24, 15-01-2026). Its shape says
+ * date on its own, where a run of spaced numbers (13 24.07) only may be one.
+ * OCR may wrap its year onto the next line, the second mark staying behind
+ * (13.01. over 24) or going with the year (15/01 over /2026).
+ */
 const DATE_MARK = '[^\\d\\p{L}\\p{Sc}\\s]';
 const WHOLE_DATE_RUN = new RegExp(
   `^\\d{1,2}(?<mark>${DATE_MARK})\\d{1,2}(?:\\k<mark>\\n?|\\n\\k<mark>)(?:\\d{4}|\\d{2})$`,
   'u',
 );
-// What a date may follow: the start of the text, anything but a digit, a
-// currency sign or a mark that joins digits into one figure, or such a mark
-// with no digit before it (No.15/01/26). So a date never starts inside a
-// figure, nor at a figure its sign is glued to: the cents of $145.01 are not
-// the day of $145.01 01 01 24, and the 27.01 of $27.01 12/5/24 is no date.
-// One date does follow a digit and a joining mark: a date written whole on a
-// mark of its own, which a number was glued to (Bon 4711.13/01/25). Cents
-// carry on in the mark that joined them or in a space, never in another.
+/**
+ * What a date may follow: the start of the text, anything but a digit, a
+ * currency sign or a mark that joins digits into one figure, or such a mark
+ * with no digit before it (No.15/01/26). So a date never starts inside a
+ * figure, nor at a figure its sign is glued to: the cents of $145.01 are not
+ * the day of $145.01 01 01 24, and the 27.01 of $27.01 12/5/24 is no date.
+ * One date does follow a digit and a joining mark: a date written whole on a
+ * mark of its own, which a number was glued to (Bon 4711.13/01/25). Cents
+ * carry on in the mark that joined them or in a space, never in another.
+ */
 const JOINING_MARK = "[.,'’\\u00A0\\u202F\\u2009]";
 const GLUED_TO_A_NUMBER =
   `\\d(?<join>${JOINING_MARK})` +
   `(?=\\d{1,2}(?!\\k<join>)(?<own>${DATE_MARK})\\d{1,2}\\k<own>(?:\\d{4}|\\d{2})(?!\\d))`;
 const BEFORE_DATE =
   `(?:^|[^\\d.,'’\\u00A0\\u202F\\u2009\\p{Sc}]|(?:^|\\D)${JOINING_MARK}|${GLUED_TO_A_NUMBER})`;
-// The mark before a year that wrapped: beside the line break, on either side
-// of it. A minus that starts the next line is the mark of a figure printed
-// negative there, not the date's.
+/**
+ * The mark before a year that wrapped: beside the line break, on either side
+ * of it. A minus that starts the next line is the mark of a figure printed
+ * negative there, not the date's.
+ */
 const WRAPPED_BEFORE_YEAR = `${DATE_MARK}\\n|\\n(?!${MINUS})${DATE_MARK}`;
 const YEAR_LAST_DATE = new RegExp(
   `${BEFORE_DATE}(?<run>(?<first>\\d{1,2})${DATE_SEPARATOR}(?<second>\\d{1,2})(?:${DATE_SEPARATOR}|${WRAPPED_BEFORE_YEAR})(?<year>\\d{4}|\\d{2}))(?!\\d)`,
   'gu',
 );
-// What makes the number after a line break a price and not a wrapped year:
-// a decimal mark and more digits (13.01. over 24.50).
+/**
+ * What makes the number after a line break a price and not a wrapped year:
+ * a decimal mark and more digits (13.01. over 24.50).
+ */
 const RUNS_ON_AS_A_FIGURE = /^[.,]\d/u;
 
 /** A two-digit-year date read year first because day first it would lie ahead. */
@@ -161,57 +173,69 @@ const YEAR_FIRST_GUESS_GRADE = 0.3;
 
 const CURRENCY_SIGN = /\p{Sc}/u;
 
-// A three-letter code only means a currency where it sits against the money.
-// Receipts are full of three-letter words that are not currencies, and the
-// platform's code list contains ALL, CUP and TOP — hence the two digits in the
-// trailing form, which is what keeps "2 CUP" from being read as Cuban pesos.
+/**
+ * A three-letter code only means a currency where it sits against the money.
+ * Receipts are full of three-letter words that are not currencies, and the
+ * platform's code list contains ALL, CUP and TOP — hence the two digits in the
+ * trailing form, which is what keeps "2 CUP" from being read as Cuban pesos.
+ */
 const ISO_CODE_BESIDE_AMOUNT = [
   /(?:^|[^\p{L}])(\p{Lu}{3})(?!\p{L})\s*[\d\p{Sc}]/gu,
   /\d{2}\s*(\p{Lu}{3})(?!\p{L})/gu,
 ];
 
-// Digits held together by the marks used for grouping and decimals. Plain
-// spaces are deliberately left out: "2 12 25" is three numbers, not one. No
-// sign either: a minus is read as a mark beside the figure, never as part of
-// it, so a refund's total stays a positive candidate instead of being skipped
-// as a negative number.
+/**
+ * Digits held together by the marks used for grouping and decimals. Plain
+ * spaces are deliberately left out: "2 12 25" is three numbers, not one. No
+ * sign either: a minus is read as a mark beside the figure, never as part of
+ * it, so a refund's total stays a positive candidate instead of being skipped
+ * as a negative number.
+ */
 const NUMBER_TOKEN = /\d+(?:[.,'’\u00A0\u202F\u2009]\d+)*/gu;
 const GROUPING_MARKS = /['’\u00A0\u202F\u2009]/g;
 const FIGURE_CHARACTER = /[\d.,'’\u00A0\u202F\u2009]/u;
-// One or two digits between two marks: the 01 of 13.01.31. Money has one
-// decimal mark, after groups of three, so this is a date or a code.
+/**
+ * One or two digits between two marks: the 01 of 13.01.31. Money has one
+ * decimal mark, after groups of three, so this is a date or a code.
+ */
 const SHORT_GROUP_INSIDE = /[.,'’\u00A0\u202F\u2009]\d{1,2}[.,'’\u00A0\u202F\u2009]/u;
 
 /** Longer runs of digits are phone numbers, receipt numbers and card fragments. */
 const MAX_PLAIN_DIGITS = 6;
 
-// The two forms of parenthesis a receipt prints, as class bodies without the
-// brackets so that one copy serves every pattern built from them.
+/**
+ * The two forms of parenthesis a receipt prints, as class bodies without the
+ * brackets so that one copy serves every pattern built from them.
+ */
 const OPEN_PARENS = '(\\uFF08';
 const CLOSE_PARENS = ')\\uFF09';
-// What a minus may follow and still be a mark on the figure: a space, a colon
-// or an equals sign (the last two also in their fullwidth forms), a Han or
-// Hangul letter, where a label and its figure print as one run (合計-1,280,
-// 합계-5,900), or an opening parenthesis ((-12.50)). Only the opening one:
-// after a closing one, the area code of TEL (03)-3461 would read its number as
-// a credit. Two scripts are named, not a class of letters:
-// \p{Lo} would take in kana, and OCR hands the katakana long-vowel mark back
-// as a hyphen (コーヒ-480). That is typography, not a word table (ADR 0008),
-// and it leaves a minus glued to kana, Thai, Arabic, Hebrew or Devanagari a
-// miss.
+/**
+ * What a minus may follow and still be a mark on the figure: a space, a colon
+ * or an equals sign (the last two also in their fullwidth forms), a Han or
+ * Hangul letter, where a label and its figure print as one run (合計-1,280,
+ * 합계-5,900), or an opening parenthesis ((-12.50)). Only the opening one:
+ * after a closing one, the area code of TEL (03)-3461 would read its number as
+ * a credit. Two scripts are named, not a class of letters:
+ * \p{Lo} would take in kana, and OCR hands the katakana long-vowel mark back
+ * as a hyphen (コーヒ-480). That is typography, not a word table (ADR 0008),
+ * and it leaves a minus glued to kana, Thai, Arabic, Hebrew or Devanagari a
+ * miss.
+ */
 const MINUS_FOLLOWS =
   `[\\s:\\uFF1A=\\uFF1D\\p{Script=Han}\\p{Script=Hangul}${OPEN_PARENS}]`;
-// What must sit right before the figure for it to be negative. A minus counts
-// after the start of the line or any of those, so one glued to a reference
-// (SKU-1234, 03-3461-8901, a row of dashes) does not; nor does a minus with a
-// gap before the price, which is a description's dash (Latte - $4.50). A minus
-// straight after the sign ($-12.50, US$-5.00) is the sign-first way of printing
-// the same negative. A triangle counts even glued to a label (合計▲1,280),
-// because that is how East Asian receipts print it, and a space may follow it,
-// since a triangle is never a description's dash; but not straight after a
-// digit, where a mark between two runs of digits joins them, as the dashes in
-// 03-3461-8901 do. A dash after the figure is the stop a Japanese receipt
-// prints against alteration (¥10,000-), so nothing after it is read.
+/**
+ * What must sit right before the figure for it to be negative. A minus counts
+ * after the start of the line or any of those, so one glued to a reference
+ * (SKU-1234, 03-3461-8901, a row of dashes) does not; nor does a minus with a
+ * gap before the price, which is a description's dash (Latte - $4.50). A minus
+ * straight after the sign ($-12.50, US$-5.00) is the sign-first way of printing
+ * the same negative. A triangle counts even glued to a label (合計▲1,280),
+ * because that is how East Asian receipts print it, and a space may follow it,
+ * since a triangle is never a description's dash; but not straight after a
+ * digit, where a mark between two runs of digits joins them, as the dashes in
+ * 03-3461-8901 do. A dash after the figure is the stop a Japanese receipt
+ * prints against alteration (¥10,000-), so nothing after it is read.
+ */
 const negativeBefore = (sign: string) =>
   new RegExp(
     `(?:(?:^|${MINUS_FOLLOWS})${MINUS}(?:${sign}\\s?)?` +
@@ -221,8 +245,10 @@ const negativeBefore = (sign: string) =>
   );
 const opensBefore = (sign: string) => new RegExp(`[${OPEN_PARENS}](${sign})?$`, 'u');
 const CLOSES_AFTER = new RegExp(`^(\\p{Sc})?[${CLOSE_PARENS}]`, 'u');
-// The parentheses a figure sits inside: the last opening one before it that
-// nothing closes, and the first closing one after it that nothing opens.
+/**
+ * The parentheses a figure sits inside: the last opening one before it that
+ * nothing closes, and the first closing one after it that nothing opens.
+ */
 const UNCLOSED_OPEN = new RegExp(`[${OPEN_PARENS}][^${OPEN_PARENS}${CLOSE_PARENS}]*$`, 'u');
 const UNOPENED_CLOSE = new RegExp(`^[^${OPEN_PARENS}${CLOSE_PARENS}]*[${CLOSE_PARENS}]`, 'u');
 const ANY_PARENS = new RegExp(`[${OPEN_PARENS}${CLOSE_PARENS}]`, 'u');
@@ -267,7 +293,6 @@ function signPatterns(): SignPatterns {
         }
       }
     }
-    // Longest first, so that USD$ is not read as US and a stray D.
     const known = [...capitals].sort((a, b) => b.length - a.length || a.localeCompare(b)).join('|');
     const sign = known === '' ? '\\p{Sc}' : `(?:${known})?\\p{Sc}`;
     cachedSignPatterns = {
@@ -280,24 +305,28 @@ function signPatterns(): SignPatterns {
   return cachedSignPatterns;
 }
 const CAPITALS_OF_A_SIGN = /^(\p{Lu}{1,3})\p{Sc}$/u;
-// A letter of any script, read as a class and never for what it says.
+/** A letter of any script, read as a class and never for what it says. */
 const LETTER = /\p{L}/u;
-// What may stand between a currency sign and its figure and leave the two
-// touching: a minus, a triangle or an opening parenthesis before the figure,
-// a closing one after it, and one space either way.
+/**
+ * What may stand between a currency sign and its figure and leave the two
+ * touching: a minus, a triangle or an opening parenthesis before the figure,
+ * a closing one after it, and one space either way.
+ */
 const MARK_BEFORE_FIGURE = new RegExp(`(?:${MINUS}|${TRIANGLE}|[${OPEN_PARENS}])?\\s?$`, 'u');
 const MARK_AFTER_FIGURE = new RegExp(`^[${CLOSE_PARENS}]?\\s?`, 'u');
 const SIGN_LAST = /\p{Sc}$/u;
 const SIGN_FIRST = /^\p{Sc}/u;
 const SPACE = /\s/u;
-// A word of its own after a figure: the Tax of Total 1280 Tax ¥116, past a
-// space, a run of marks or a percent figure, its sign plain or fullwidth
-// (Total 9, Tax $1.00; Total 12 ... Tax $0.96; Total 120 8% Tax $9.60; 合計
-// 1280 10％ 内税 ¥116), or past the letters of a currency printed after the
-// figure (合計 980円 内税 ¥72). A unit glued to the figure with only money
-// after it (500ml ¥151, 10m -$10.00) is no word of its own.
+/**
+ * A word of its own after a figure: the Tax of Total 1280 Tax ¥116, past a
+ * space, a run of marks or a percent figure, its sign plain or fullwidth
+ * (Total 9, Tax $1.00; Total 12 ... Tax $0.96; Total 120 8% Tax $9.60; 合計
+ * 1280 10％ 内税 ¥116), or past the letters of a currency printed after the
+ * figure (合計 980円 内税 ¥72). A unit glued to the figure with only money
+ * after it (500ml ¥151, 10m -$10.00) is no word of its own.
+ */
 const WORD_AFTER = /^(?:\p{L}*\s|[^\s\d\p{L}\p{Sc}])(?:[^\d\p{L}\p{Sc}]|\d+(?:[.,]\d+)?\s?[%％])*\p{L}/u;
-// One half of a time: the 14 and the 32 of 14:32.
+/** One half of a time: the 14 and the 32 of 14:32. */
 const CLOCK_BEFORE = /\d:$/u;
 const CLOCK_AFTER = /^:\d/u;
 
@@ -380,15 +409,17 @@ interface AmountReading {
   directionConfidence: number;
 }
 
+/**
+ * The date read, and every other date the receipt writes whole, come out of
+ * the text before the amounts are read: the 2026 of 15/01/2026 is larger than
+ * most totals, and a return-by date or the day a card was charged is no money
+ * either. A date read across a line break leaves the break where it was, so
+ * the line after it is not read as part of the line before.
+ */
 export function parseReceiptOcrText(text: string): ParsedReceiptText {
   const { currency, confidence: currencyConfidence, marker } = readCurrency(text);
   const { date, confidence: dateConfidence, matched, others } = readDate(text, marker);
 
-  // The date comes out of the text before the amounts are read: 15/01/2026 is
-  // three numbers, and 2026 is larger than any total the receipt carries. So
-  // does every other date the receipt writes whole, a return-by date or the
-  // day a card was charged: only one is the receipt's date, none is money.
-  // A date read across a line break leaves the break where it was.
   const withoutDate = [matched, ...others]
     .filter(printed => printed !== '')
     .reduce((rest, printed) => rest.split(printed).join(printed.includes('\n') ? '\n' : ' '), text);
@@ -402,8 +433,6 @@ export function parseReceiptOcrText(text: string): ParsedReceiptText {
     directionConfidence,
   } = readAmount(lines, marker);
 
-  // Merchant names sit at the top of receipts everywhere; read it from the
-  // original text so a date on the first line cannot take the name with it.
   const merchant =
     text.split('\n').map(line => line.trim()).find(line => line.length > 0) ?? 'Unknown Merchant';
 
@@ -450,6 +479,11 @@ interface DatedRun {
   end: number;
 }
 
+/**
+ * A run not written whole gives way to a date written whole that starts inside
+ * it: the 8 of 8円 27-07-2025 and the day and month after it make a date too,
+ * and the date is the one printed whole.
+ */
 function readDate(text: string, marker: string): DateReading {
   const yearFirst: Omit<DatedRun, 'whole' | 'start' | 'end'>[] = [];
   for (const match of text.matchAll(YEAR_FIRST_DATE)) {
@@ -466,9 +500,6 @@ function readDate(text: string, marker: string): DateReading {
     return { date, confidence, matched, others: [...rest.map(other => other.matched), ...writtenWhole()] };
   }
 
-  // A run that makes a date without being written whole waits for a whole
-  // date that starts inside it: the 8 of 8円 27-07-2025 and the day and month
-  // after it make a date too, and the date is the one printed whole.
   const first = runs.at(0);
   const read = first && !first.whole ? (runs.find(run => run.whole && run.start < first.end) ?? first) : first;
   if (!read) {
@@ -497,8 +528,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     const end = start + run.length;
     pattern.lastIndex = start + firstDigits.length;
     const whole = WHOLE_DATE_RUN.test(run);
-    // A date is printed on one line. Only one written whole is read across
-    // a line break, and only where the number on the next line ends there.
     if (run.includes('\n') && (!whole || RUNS_ON_AS_A_FIGURE.test(text.slice(end)))) {
       continue;
     }
@@ -508,9 +537,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     const first = Number(firstDigits);
     const second = Number(secondDigits);
 
-    // Only the receipt's own numbers can settle 03/04: where one of them cannot
-    // be a month, the other one is. Where both can, this falls back to how the
-    // device writes dates and marks the reading down for it.
     const ambiguous = first <= 12 && second <= 12;
     const readDayFirst = first > 12 || (ambiguous && dayFirst);
     const year = fullYear(yearDigits);
@@ -518,13 +544,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     let date = toDate(year, month, day);
     let confidence = (yearDigits.length === 4 ? 0.9 : 0.5) * (ambiguous ? 0.6 : 1);
     if (!date && liesAhead(year, month, day)) {
-      // Nothing is dated ahead, so a date that would be was not read the way
-      // it was written. Where both numbers could be a month, it is the other
-      // way round from how this device writes dates (11/08/26 on 30 October
-      // 2026 is 8 November to one device and 11 August to the receipt).
-      // Where the first cannot be a month and the year has two digits, the
-      // date written whole is printed year first (23.01.27, 26.10.30), which
-      // is one more guess than a date read in order, and graded so.
       if (ambiguous) {
         date = toDate(year, day, month);
       } else if (whole && yearDigits.length === 2 && first > 12) {
@@ -536,8 +555,6 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
       continue;
     }
 
-    // A number the date was glued to goes with it: the 4711 of 4711.13/01/25
-    // is a code, and left behind it would stand as money.
     const matched = join === undefined ? run : text.slice(figureStart(text, start), end);
     runs.push({ date, confidence, matched, whole, start, end });
   }
@@ -612,8 +629,6 @@ function toDate(year: number, month: number, day: number): Date | undefined {
   if (!date) {
     return undefined;
   }
-  // Nothing has been bought tomorrow yet. This is what keeps an item code or a
-  // phone number shaped like 03-12-34 from becoming the receipt's date.
   if (date.getTime() > Date.now() + DAY_MS) {
     return undefined;
   }
@@ -665,8 +680,6 @@ function readCurrency(text: string): { currency: string; confidence: number; mar
     }
   }
 
-  // The earliest sign in the text wins, which is also what settles CN¥ against
-  // the ¥ inside it.
   let found: { sign: string; code: string; at: number } | undefined;
   for (const [sign, code] of currencySigns()) {
     const at = text.indexOf(sign);
@@ -976,19 +989,13 @@ function unmarkedTotal(
 }
 
 function readAmount(lines: string[], marker: string): AmountReading {
-  // Every line is read before any figure is settled as money or as a count,
-  // so that what one line prints can be weighed against the others.
   const printedLines: { figures: PrintedFigure[]; sides: SignedSides }[] = [];
-  // The parenthesis the line before left open, for a figure Vision handed
-  // back on a line of its own: (Reg / $15.00).
   let opening = '';
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
     for (const match of line.matchAll(NUMBER_TOKEN)) {
       const value = toAmount(match[0]);
-      // A zero is never a candidate, which also keeps a "-0.00" change line
-      // from ever reading as a credit.
       if (value === undefined || value <= 0) {
         continue;
       }
@@ -996,11 +1003,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
       const before = line.slice(0, match.index);
       const after = line.slice(match.index + token.length);
       const credit = isCreditMarked(before, token, after);
-      // A figure printed negative is never an aside, whatever else its
-      // parentheses hold: (Refund -$64.79) is a refund's total.
       const aside = !credit && isAside(before, after, marker, opening);
-      // Half of a time (14:32) is neither money nor a count, though it is a
-      // copy of a total of its value, as any figure on a line with money is.
       const clock = CLOCK_BEFORE.test(before) || CLOCK_AFTER.test(after);
       figures.push({
         candidate: {
@@ -1027,13 +1030,6 @@ function readAmount(lines: string[], marker: string): AmountReading {
 
   const candidates: AmountCandidate[] = [];
   for (const { figures, sides } of printedLines) {
-    // A whole number printed bare, with no sign touching it and no cents,
-    // grouping or mark, on a line that prints another figure as money, is a
-    // count, a size or a code beside a price (Pack of 24 $5.00, SKU 1234
-    // $1.45, 緑茶 500ml ¥151), not the line's money, even where it repeats
-    // that money's value (TOTAL 14 Card -$14), though it is a copy of it
-    // there. It falls to the tier its own shape earns. An aside prices
-    // nothing: 合計 980 (内税 ¥72) keeps its 980.
     const signed = figures.map((_, index) => sides.before[index] || sides.after[index]);
     const money = figures.filter(
       ({ candidate }, index) =>
@@ -1052,19 +1048,12 @@ function readAmount(lines: string[], marker: string): AmountReading {
         ...candidate,
         besideCurrency: candidate.besideCurrency && !count,
         count,
-        // A count of what a price buys stands before the price; one followed
-        // by a word of its own, or printed after the line's money (Tax $1.00
-        // Total 9), stands where a total does.
         mayBeTotal: count && (candidate.mayBeTotal || money.some(m => m.start < start)),
         at: candidates.length,
       });
     }
   }
 
-  // Strongest evidence first: a number the receipt itself marked as money, then
-  // one written like money, then any plain number. Within a tier the largest
-  // wins — the total is the biggest figure on all but the odd receipt, and
-  // seeing that takes no vocabulary.
   const tiers = [
     { of: candidates.filter(c => c.besideCurrency), confidence: 0.8 },
     { of: candidates.filter(c => !c.besideCurrency && isMoneyShaped(c.token)), confidence: 0.5 },
@@ -1078,17 +1067,10 @@ function readAmount(lines: string[], marker: string): AmountReading {
     if (!largest) {
       continue;
     }
-    // A labelled aside (Reg $15.00) is never the total while its tier holds a
-    // figure printed on its own; where it holds nothing else, it is all the
-    // tier gave.
     const pick = largestOf(tier.of.filter(c => !c.aside)) ?? largest;
-    // A rule that reads a figure for where it is printed moves the reading
-    // only on a receipt that prints the pick unmarked every time.
     const movable = !candidates.some(
       c => c.credit && Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE,
     );
-    // Only the figures the receipt marks as money look past their own tier
-    // for the total or the change that makes them cash.
     const unmarked =
       index === 0
         ? candidates.filter(
@@ -1102,19 +1084,9 @@ function readAmount(lines: string[], marker: string): AmountReading {
         : [];
     const tendered = tenderedDemotion(pick, tier.of, counts, unmarked, movable);
     const discounted = tendered ? undefined : discountDemotion(pick, tier.of, movable);
-    // Only the strongest tier is outranked by print: a figure the receipt
-    // marks as money beats one it only writes like money.
     const bare = index === 0 ? unmarkedTotal(pick, tier.of, candidates, movable) : undefined;
     const winner = tendered ?? discounted ?? bare?.read ?? pick;
     const rivals = countsThatMayBeTotal(winner, tier.of, counts);
-    // Each of these moves the reading on a rule rather than on anything
-    // printed, so each lands under the review bar: passing an aside; keeping
-    // one only because its tier holds nothing else while a weaker tier holds
-    // a figure printed on its own (Total 12.50 / (Reg $15.00)); reading a
-    // figure a larger count might have been the total in place of (Total 1280
-    // Tax ¥116); reading past cash tendered; and reading the total a discount
-    // leaves under a larger figure; and reading, or passing over, a larger
-    // figure printed with no currency mark.
     const passedAside =
       pick.value < largest.value ||
       (winner.aside && tiers.slice(index + 1).some(weaker => weaker.of.some(c => !c.aside)));
@@ -1130,13 +1102,6 @@ function readAmount(lines: string[], marker: string): AmountReading {
               ? 'unmarked'
               : undefined;
     const { direction, directionConfidence } = readDirection(winner, candidates, rivals);
-    // Labelled parentheses around a refund's total and around a regular
-    // price are the same print: (Total $64.79) under REFUND, (Reg $15.00)
-    // under a purchase. An aside is never marked, so where the figure read is
-    // one, or the reading passed one, an unmarked purchase is no more than a
-    // guess, and its type is sent to the reviewer as a twinned total's is.
-    // The same holds where the figure read is printed again as an aside:
-    // one item, and (Total ¥4,493) repeating it.
     const besideAside =
       winner.aside ||
       pick.value < largest.value ||
@@ -1166,7 +1131,6 @@ function isCreditMarked(before: string, token: string, after: string): boolean {
   }
   const opens = signPatterns().opensBefore.exec(before);
   const closes = CLOSES_AFTER.exec(after);
-  // A bare (2) or (100) is a quantity or a count; parentheses negate money only.
   return !!opens && !!closes && (!!opens[1] || !!closes[1] || isMoneyShaped(token));
 }
 
@@ -1186,7 +1150,11 @@ function largestOf(candidates: AmountCandidate[]): AmountCandidate | undefined {
  * a sign (US$) and the code the receipt's currency was read from (USD) are
  * the figure's money, not a word. A figure whose own line holds no
  * parenthesis is read inside the one the line before left open. A
- * parenthesis nothing closes is closed by the end of its line.
+ * parenthesis nothing closes is closed by the end of its line, OCR having
+ * lost its last mark. One carried from the line before is closed by the end
+ * of the figure's line only where that line holds no word, as the second half
+ * of (Reg over $15.00 does: a line with a label of its own is a new line of
+ * the receipt.
  */
 function isAside(before: string, after: string, marker: string, opening: string): boolean {
   const { signs } = signPatterns();
@@ -1196,11 +1164,6 @@ function isAside(before: string, after: string, marker: string, opening: string)
     return false;
   }
   let closing = UNOPENED_CLOSE.exec(after)?.[0].slice(0, -1);
-  // A parenthesis OCR never closed ends with its line: (Reg $15.00 is the
-  // aside (Reg $15.00) with its last mark lost. One carried from the line
-  // before ends with the figure's line only where that line holds the figure
-  // and no word, as the second half of (Reg / $15.00 does; a line with a
-  // label of its own is a new line of the receipt.
   if (closing === undefined && !ANY_PARENS.test(after)) {
     const bare = !LETTER.test(`${before} ${after}`.replace(signs, ' '));
     if (onItsLine || bare) {

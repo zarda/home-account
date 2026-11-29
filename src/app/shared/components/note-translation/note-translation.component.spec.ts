@@ -47,9 +47,6 @@ describe('NoteTranslationComponent', () => {
     failureKey = jasmine.createSpy('failureKey').and.returnValue('noteTranslation.failed');
 
     const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
-    // Key, plus any parameters it was given: the marker's whole job is to name
-    // the source language, and a resolver that answered with the bare key
-    // would pass whether or not the language ever reached it.
     translation.t.and.callFake((key: string, params?: Record<string, string | number>) =>
       params ? `${key}|${JSON.stringify(params)}` : key
     );
@@ -88,8 +85,6 @@ describe('NoteTranslationComponent', () => {
     available.set(false);
     fixture.detectChanges();
 
-    // A natively disabled button leaves the tab order, so a keyboard reader
-    // never reaches it, nor the hint that says why it does nothing.
     const button = query('.translate-button') as HTMLButtonElement;
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.disabled).withContext('not natively disabled').toBeFalse();
@@ -119,9 +114,6 @@ describe('NoteTranslationComponent', () => {
   });
 
   it('gives every lens its own hint id', () => {
-    // The list, the detail dialog and the edit form can each hold a lens at
-    // once, and a description pointing at a shared id reads whichever hint
-    // the document finds first.
     available.set(false);
     fixture.detectChanges();
     const other = TestBed.createComponent(NoteTranslationComponent);
@@ -173,7 +165,6 @@ describe('NoteTranslationComponent', () => {
     expect(component.showingTranslation()).toBeFalse();
     expect(query('.translation-panel')).toBeNull();
 
-    // Kept, so asking again costs nothing.
     (query('.translate-button') as HTMLButtonElement).click();
     await settle();
     expect(translate).toHaveBeenCalledTimes(1);
@@ -188,9 +179,6 @@ describe('NoteTranslationComponent', () => {
     button.click();
     await settle();
 
-    // The button the click landed on is gone by the time the answer arrives,
-    // so without this focus is on <body> and the keyboard has to walk the
-    // whole surface again to reach the note.
     expect(document.activeElement).toBe(query('.show-original-button'));
   });
 
@@ -214,9 +202,6 @@ describe('NoteTranslationComponent', () => {
     button.click();
     await settle();
 
-    // The edit form's textarea, standing outside this component: the note goes
-    // on being typed while the request runs, and an answer that yanked the
-    // caret out of it would lose the keystrokes aimed at it next.
     const outside = document.createElement('input');
     document.body.appendChild(outside);
     outside.focus();
@@ -332,9 +317,9 @@ describe('NoteTranslationComponent', () => {
     landings[0](answer);
     await settle();
 
-    // The first answer is not this note's, and neither is its completion: it
-    // must not take the spinner down over a request that is still running.
-    expect(query('app-loading-spinner')).not.toBeNull();
+    expect(query('app-loading-spinner'))
+      .withContext("the abandoned request's completion leaves the running request's spinner up")
+      .not.toBeNull();
     expect(query('.translation-panel')).toBeNull();
   });
 
@@ -363,9 +348,6 @@ describe('NoteTranslationComponent', () => {
     (query('.translate-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // Edit away and back: the second click asks about the exact same text as
-    // the still-pending first request, so a value comparison could not tell
-    // the two apart.
     fixture.componentRef.setInput('note', 'お茶 120');
     fixture.detectChanges();
     fixture.componentRef.setInput('note', 'おにぎり 150');

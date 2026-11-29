@@ -1,6 +1,3 @@
-// Import the Firebase SDK through @angular/fire (not the root `firebase/*`
-// packages). @angular/fire bundles its own pinned Firebase major, and mixing
-// the two produces instances that do not interoperate.
 import { TestBed } from '@angular/core/testing';
 import { EnvironmentInjector, ErrorHandler, Provider, ProviderToken, createEnvironmentInjector } from '@angular/core';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -41,30 +38,6 @@ import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
 silenceFirebaseWarnings();
 
-/**
- * HouseholdLedgerService against the emulators, with firestore.rules live:
- * two members of one household, each sharing rows through the app's own
- * write paths (TransactionService with sharedWith, and LedgerShareService's
- * share), and each reading the household's ledger through the real service,
- * with the one generation-filtered query the rules admit for a member.
- *
- * Two full service stacks, one per account: the owner's through the TestBed,
- * the peer's through a child EnvironmentInjector that provides every service
- * holding an account of its own. Two full clients is the most one file
- * holds: each keeps a listen stream and a write stream open, and Chrome
- * allows six connections per host, the admin REST calls included. The
- * household is formed and joined through HouseholdService; the invite, which
- * the callable writes, goes past the rules.
- *
- * The owner views in dollars and the peer in euros, from one cached rates
- * table, so each sees the other's rows in their own base at today's rate.
- * The period is a whole local month, and shared rows sit on either side of
- * each of its bounds, so this file runs in the zoned smoke:dates pass too.
- *
- * Runs only under the emulators:
- *   npm run test:smoke
- * (CI wraps it with `firebase emulators:exec --only auth,storage,firestore`.)
- */
 describe('HouseholdLedgerService (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
@@ -140,8 +113,6 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
         provide: HOUSEHOLD_INVITE_CALLABLE,
         useValue: () => Promise.reject(new Error('the functions emulator is not part of the smoke run'))
       },
-      // What TransactionService needs besides: no receipt or budget work,
-      // none of which a copy reveals.
       { provide: StorageService, useValue: {} },
       { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } },
       { provide: BudgetService, useValue: { recalculateBudgetsForCategory: async () => undefined } }
@@ -293,9 +264,6 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
   }
 
   beforeAll(async () => {
-    // A fresh cache is the table CurrencyService loads, with no live fetch:
-    // rates unlike the compiled-in ones (JPY 149.5, EUR 0.92), so a figure
-    // converted at a constant, or not converted at all, shows.
     localStorage.setItem(
       RATES_CACHE_KEY,
       JSON.stringify({ rates: { USD: 1, JPY: 150, EUR: 0.8 }, lastUpdatedMs: Date.now() })
@@ -342,8 +310,6 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
   it("shows each member the rows the other shared, in the viewer's own base, and never a private row", async () => {
     const householdId = await formWithPeer();
 
-    // The owner shares as its form does, with the row. Around August's
-    // bounds, both inside by a millisecond and both outside by one.
     await add(ownerStack, 'first-ms', AUGUST.start, householdId);
     await add(ownerStack, 'last-ms', AUGUST.end, householdId);
     await add(ownerStack, 'before', new Date(AUGUST.start.getTime() - 1), householdId);
@@ -351,35 +317,26 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
     await add(ownerStack, 'lunch', at(15), householdId, { amount: 50 });
     await add(ownerStack, 'ramen', at(20), householdId, { amount: 1500, currency: 'JPY' });
     const ownerPrivate = await add(ownerStack, 'owner-private', at(16), null, { amount: 999 });
-    // The peer adds privately, then shares one row from its menu.
     const rent = await add(peerStack, 'rent', at(18), null, { amount: 16, currency: 'EUR' });
     await peerStack.sharing.share([rent], householdId);
     const peerPrivate = await add(peerStack, 'peer-private', at(17), null, { amount: 777 });
 
     const august = ['last-ms', 'ramen', 'rent', 'lunch', 'first-ms'];
     await waitFor(() => shown(ownerStack).length === 5 && shown(peerStack).length === 5, "both views of August's rows");
-    // Each of the period's bounds is inside it, and a millisecond past
-    // either is not.
     expect(shown(ownerStack)).toEqual(august);
     expect(shown(peerStack)).toEqual(august);
 
-    // The owner, in dollars: 50 + 10 for the 1500 yen at the cached 150
-    // + 1 + 1, and the peer's 16 euros as 20.
     expect(lineOf(ownerStack, owner)).toEqual({ income: 0, expense: 62, balance: -62, count: 4, atTodaysRate: true });
     expect(lineOf(ownerStack, peer)).toEqual({ income: 0, expense: 20, balance: -20, count: 1, atTodaysRate: true });
     expect(ownerStack.ledger.combined()).toEqual({ income: 0, expense: 82, balance: -82, count: 5, atTodaysRate: true });
-    // The peer, in euros: its own 16 exactly, and the owner's 62 dollars as 49.60.
     expect(lineOf(peerStack, peer)).toEqual({ income: 0, expense: 16, balance: -16, count: 1, atTodaysRate: false });
     expect(lineOf(peerStack, owner)).toEqual({ income: 0, expense: 49.6, balance: -49.6, count: 4, atTodaysRate: true });
     expect(TestBed.inject(CurrencyService).rateSource()).toBe('cached');
 
-    // Each row keeps what its member entered.
     const ramen = peerStack.ledger.rows().find(row => row.description === 'ramen')!;
     expect([ramen.amount, ramen.currency, ramen.memberUid]).toEqual([1500, 'JPY', owner.uid]);
     expect(ramen.category.name).toBe('categoryNames.groceries');
 
-    // No private row reached the household, not even as a copy the view
-    // would hide.
     const ids = await copyIds(householdId);
     expect(ids.length).toBe(7);
     expect(ids).not.toContain(`${owner.uid}_${ownerPrivate}`);
@@ -414,7 +371,6 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
       "the removed peer's copies purged"
     );
     expect(await copyIds(householdId)).toEqual([jasmine.stringMatching(new RegExp(`^${owner.uid}_`))]);
-    // The peer's rows are its own, untouched.
     expect(await getDocumentAsOwner(`users/${peer.uid}/transactions/${first}`)).not.toBeNull();
     await waitFor(() => peerStack.household.lostAccess(), 'the peer to hear it lost access');
     expectQuiet();
@@ -429,8 +385,6 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
     await waitFor(() => shown(ownerStack).length === 3, "the owner's view of both members' rows");
     const purge = spyOn(ownerStack.sharing, 'purgeMember').and.callThrough();
 
-    // The member document goes past the service, as a removal cut off
-    // before its purge leaves it: nothing but the owner's ledger purges.
     await deleteDocumentAsOwner(`households/${householdId}/members/${peer.uid}`);
 
     await waitFor(

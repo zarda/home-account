@@ -19,7 +19,7 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { RateSource } from '../../../models';
-import { provideNoMotion } from '../../../core/services/testing';
+import { accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
@@ -57,7 +57,6 @@ describe('ProfileSettingsComponent', () => {
     mockAuthService = jasmine.createSpyObj('AuthService', ['updateUserPreferences', 'updateUserProfile'], {
       currentUser: signal(mockUser),
       userId: signal('user-1'),
-      // The security panel this page renders builds the real AppLockService.
       profileDegraded: signal(false)
     });
     mockAuthService.updateUserPreferences.and.returnValue(Promise.resolve());
@@ -68,8 +67,6 @@ describe('ProfileSettingsComponent', () => {
 
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['setLocale', 't'], {
       currentLocale: signal('en'),
-      // What the translate pipe keys its memo on beside the locale: a catalog
-      // switch with no locale change still reaches a translated binding.
       translationsVersion: signal(0),
       languages: [
         { code: 'en', name: 'English', nativeName: 'English' },
@@ -102,8 +99,6 @@ describe('ProfileSettingsComponent', () => {
 
     mockRecap = { enabled: signal(false) };
 
-    // Seeded on a rung rather than at null, which renders nothing: the mount
-    // test below needs the marker to actually draw a line.
     mockCurrencyService = {
       rateSource: signal<RateSource | null>('live'),
       lastUpdated: signal<Date | null>(new Date(2026, 11, 31)),
@@ -120,18 +115,9 @@ describe('ProfileSettingsComponent', () => {
         { provide: GeminiService, useValue: mockGeminiService },
         { provide: AnnouncerService, useValue: mockAnnouncer },
         { provide: TransactionService, useValue: mockTransactionService },
-        // Stubbed so the embedded activity list does not pull Firestore into
-        // this spec; SecurityActivityComponent has its own.
         { provide: SecurityLogService, useValue: mockSecurityLog },
-        // Same reason: the reminders toggle would otherwise drag
-        // BudgetService and Firestore in behind it.
         { provide: ReminderService, useValue: mockReminders },
-        // And the recap toggle its own two queries. The service is stubbed
-        // rather than the component, so the real switch still renders here.
         { provide: WeeklyRecapService, useValue: mockRecap },
-        // The rate marker under Base Currency reads CurrencyService, whose
-        // real constructor walks the rate ladder and reaches fetch. These two
-        // signals are its whole surface.
         { provide: CurrencyService, useValue: mockCurrencyService },
         provideNoMotion()
       ],
@@ -147,11 +133,38 @@ describe('ProfileSettingsComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('heads its section as an h2', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const label = root.querySelector('#theme-label') as HTMLElement;
+
+    expect(headingOutline(root.querySelector('.theme-section')!)).withContext('the theme section').toEqual(['h2 settings.theme']);
+    expect(label.tagName).withContext('the label the toggle group names itself by').toBe('H2');
+    expect(accessibleName(root.querySelector('.theme-toggle')!)).withContext("the toggle group's name").toBe('settings.theme');
+    expect(headingOutline(root))
+      .withContext('the Preferences panel: one h2 per section, in order, and the empty sign-in list under its own')
+      .toEqual([
+        'h2 settings.theme',
+        'h2 settings.accessibility',
+        'h2 appLock.settingsTitle',
+        'h2 settings.reminderNotifications',
+        'h2 settings.weeklyRecap',
+        'h2 analytics.settingsTitle',
+        'h2 settings.securityActivity',
+        'h3 settings.securityActivityEmpty',
+      ]);
+
+    const style = getComputedStyle(label);
+    const size = tokenValue('--text-sm', 'font-size');
+    expect(style.fontSize).withContext('size').toBe(size);
+    expect(style.fontWeight).withContext('weight').toBe('500');
+    expect(style.lineHeight).withContext('line height, inherited as the span it was').toBe(`${parseFloat(size) * 1.5}px`);
+    expect(style.margin).withContext('margin').toBe('0px');
+    expect(style.color).withContext('colour').toBe(tokenValue('--text-secondary'));
+  });
+
   it('should mount the weekly recap opt-in beside the reminders one', () => {
     const recap: HTMLElement = fixture.nativeElement.querySelector('app-weekly-recap-settings');
 
-    // NO_ERRORS_SCHEMA renders an unknown element as an empty tag, so the
-    // switch inside it is what says the component was actually imported.
     expect(recap.querySelector('button[role="switch"]')).toBeTruthy();
   });
 
@@ -159,12 +172,8 @@ describe('ProfileSettingsComponent', () => {
     const fields: HTMLElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('.setting-item')
     );
-    // Found by its own label rather than by position, so a reordered grid
-    // fails on the marker instead of quietly checking the wrong field.
     const currencyField = fields.find(field => field.textContent?.includes('settings.currency'));
 
-    // And as above: NO_ERRORS_SCHEMA renders an unknown element as an empty
-    // tag, so the rendered line is what says the panel is really there.
     expect(currencyField?.querySelector('app-rate-status .rate-line')).toBeTruthy();
   });
 
@@ -189,13 +198,8 @@ describe('ProfileSettingsComponent', () => {
       expect(component.language).toBe('en');
     });
 
-    // The same read every date reader follows, so what the select shows and
-    // what the app writes are one answer, and "auto when nothing is stored"
-    // is written once (#500).
     it('seeds the date format select from the shared preference', () => {
       const service = TestBed.inject(DateFormatService);
-      // The signed-in user stores MM/DD/YYYY; only a read through the
-      // service can answer anything else.
       spyOn(service, 'preference').and.returnValue('YYYY-MM-DD');
 
       const seeded = TestBed.createComponent(ProfileSettingsComponent).componentInstance;
@@ -210,16 +214,10 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should have date format options', () => {
-      // Automatic plus the three fixed patterns.
       expect(component.dateFormats.length).toBe(4);
       expect(component.dateFormats[0].value).toBe('auto');
     });
 
-    // Pin: the worked examples are what the table's own writers print for
-    // 31 December 2024, not a second list of strings kept beside it. Proved by
-    // making one writer in FIXED_FORMATS print another order, which fails this.
-    // Automatic carries its catalog key, translated where it is shown; a fixed
-    // pattern's label is the pattern.
     it('prints each fixed pattern\'s example from the table the service writes with', () => {
       expect(component.dateFormats.map(f => [f.value, f.labelKey, f.label, f.example])).toEqual([
         ['auto', 'settings.dateFormatAuto', undefined, ''],
@@ -229,16 +227,12 @@ describe('ProfileSettingsComponent', () => {
       ]);
     });
 
-    // ADR 0182: a language picked on this page relabelled Currency's options
-    // but left Automatic in the language the page opened in, translated once
-    // when the page was built.
     it('names the Automatic option in the language the page now shows', async () => {
       spyOn(TestBed.inject(DateFormatService), 'preference').and.returnValue('auto');
       let catalog = '';
       mockTranslationService.t.and.callFake((key: string) => `${catalog}${key}`);
       const page = TestBed.createComponent(ProfileSettingsComponent);
       page.detectChanges();
-      // ngModel writes the stored value to the select a microtask later.
       await page.whenStable();
       page.detectChanges();
 
@@ -262,10 +256,6 @@ describe('ProfileSettingsComponent', () => {
       expect(trigger()).toBe('ja:settings.dateFormatAuto');
     });
 
-    // Pin: `check-i18n.mjs` counts `option.labelKey | translate` as a dynamic
-    // lookup and skips it, and this spec's `t()` echoes keys, so a misspelt key
-    // would show itself in every language with nothing failing. Proved by
-    // misspelling Automatic's key in the component, which fails each locale.
     describe('every option key resolves in every catalog', () => {
       const CATALOGS: Record<string, unknown> = { en, ja, tc };
 
@@ -281,8 +271,6 @@ describe('ProfileSettingsComponent', () => {
       const keys = () => component.dateFormats.flatMap(f => (f.labelKey === undefined ? [] : [f.labelKey]));
 
       it('walks a real list of keys', () => {
-        // A guard against the walk going quiet: an empty list would pass every
-        // case below vacuously.
         expect(keys().length).toBeGreaterThan(0);
       });
 
@@ -310,8 +298,6 @@ describe('ProfileSettingsComponent', () => {
       expect(seen).toEqual(['12/31/2024', '31/12/2024', '2024-12-31']);
     });
 
-    // Automatic has no pattern to print, so the helper text shows the
-    // language's own rendering of the same worked date.
     it('shows a locale-rendered example for the automatic option', () => {
       component.dateFormat = 'auto';
 

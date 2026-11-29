@@ -29,6 +29,7 @@ import {
   FieldConfidence,
   gradeNeedsVerification,
   roundToMinorUnit,
+  signedAmountText,
 } from '../../../../models';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslationService } from '../../../../core/services/translation.service';
@@ -61,6 +62,7 @@ import {
   rowIsUnfilled,
   splitImportRow,
   withoutFieldConfidence,
+  withoutFieldDoubt,
 } from '../../../../core/utils/import-review.utils';
 import { nextImportRowId } from '../../../../core/utils/import-row-id.utils';
 import { isImeComposition } from '../../../../core/utils/keyboard.utils';
@@ -95,20 +97,19 @@ import { CurrencyCodeDialogComponent } from '../../../../shared/components/curre
  * Notes is the one field whose box also shows a filed value: its trigger
  * exists only while the row has no note, and Escape in a filed note's box
  * is a draft drop rather than an editor exit.
+ *
+ * Split's trigger can be gone when its edit ends too, though never by its own
+ * commit, which splitImportRow refuses when it would leave the row unfilled:
+ * some other path has emptied the amount, or a bulk currency switch under the
+ * open editor has left the row worth less than the two minor units canSplit
+ * asks for (USD 0.50 taken to JPY, ADR 0109). Escape then lands on the
+ * add-tag trigger, the strip's next control over.
  */
 const EDITORS = {
   amount: { input: '.inline-input', triggers: ['.amount-section .inline-edit'] },
   description: { input: '.inline-input', triggers: ['.description-section .inline-edit'] },
   tag: { input: '.inline-input', triggers: ['.tag-add'] },
   place: { input: '.inline-input', triggers: ['.place-name', '.location-add'] },
-  // The primary vanishes two ways, and its own commit is neither:
-  // splitImportRow refuses outright a split that would leave the row
-  // unfilled, so the trigger's !amountIsUnfilled half fails only if some
-  // other path emptied the amount while this editor was open. The second is
-  // canSplit, which hides the trigger on a row worth less than two minor
-  // units (ADR 0109) — a bulk re-denomination under an open editor is the
-  // way there, USD 0.50 taken to JPY. Escape needs a landing in both, and
-  // the add-tag trigger is the strip's next control over.
   split: { input: '.inline-input', triggers: ['.split-trigger', '.tag-add'] },
   notes: { input: '.notes-input', triggers: ['.add-notes-btn'] },
 } as const;
@@ -124,9 +125,41 @@ type EditField = keyof typeof EDITORS;
  */
 const EDITED_ON_CARD = { editedOnCard: true, importFailure: undefined } as const;
 
+/**
+ * Cancels the Enter a field on the card commits on, so no keypress follows
+ * it. The commit hands focus back to the trigger the field replaced
+ * (closeEdit), and a button presses itself on the keypress that follows
+ * Enter's keydown to whatever holds focus by then: an Enter left as it was
+ * opened the field it had just closed, or a second tag field after a tag.
+ * The transaction filters' save box cancels the Enter that saves for the
+ * same reason (onSaveLabelEnter). Each commit calls it past its composition
+ * guard, so an Enter that ends an IME composition is the IME's and stays as
+ * it is; the blur that also reaches a commit has nothing to cancel.
+ */
+function cancelCommittingEnter(event: Event): void {
+  if (event.type === 'keydown') event.preventDefault();
+}
+
 /** One datalist per card instance: two on a page must not answer to one id. */
 let vocabularyListSeq = 0;
 
+/**
+ * The import's review card: every row the import will write, each corrected
+ * in place before it is written.
+ *
+ * The description trigger keeps a line to itself, so the badges above it
+ * never run onto the name the reviewer checks each row by, and its box is
+ * fitted to that name, so the dotted rule marking it as a control ends where
+ * a short name does.
+ *
+ * The location chip's country button wears a class of its own beside the
+ * removal's, never `.extra-remove`: that class is how the chip's removal is
+ * found, and a second element wearing it would be found first.
+ *
+ * The currency and country menus mark what the row already holds with
+ * `.current`, not `.selected`, which the stylesheet spends on a checked card,
+ * so the two never read as one state.
+ */
 @Component({
   selector: 'app-transaction-preview-table',
   standalone: true,
@@ -154,18 +187,22 @@ let vocabularyListSeq = 0;
 })
 export class TransactionPreviewTableComponent implements AfterViewInit {
   private translationService = inject(TranslationService);
-  // Read at call time, not bound once, so a spec's spy on the service's `t`
-  // still reaches every sentence the card joins.
+  /**
+   * Read at call time, not bound once, so a spec's spy on the service's `t`
+   * still reaches every sentence the card joins.
+   */
   private readonly t = (key: string, params?: Record<string, string | number>) =>
     this.translationService.t(key, params);
   private currencyService = inject(CurrencyService);
   private currencySession = inject(CurrencyChoiceSessionService);
   private localeFormat = inject(LocaleFormatService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
-  // A swap's landing is a list of selectors because a control's usual place
-  // is not always on the card: the overrule's is absent while that row's
-  // description is being edited, and the header's bulk Keep may have no card
-  // left beneath it at all.
+  /**
+   * A swap's landing is a list of selectors because a control's usual place
+   * is not always on the card: the overrule's is absent while that row's
+   * description is being edited, and the header's bulk Keep may have no card
+   * left beneath it at all.
+   */
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: inject(Injector),
@@ -174,8 +211,10 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   private cdr = inject(ChangeDetectorRef);
   private notifications = inject(NotificationService);
   private announcer = inject(AnnouncerService);
-  // Root-provided, so no MatDialogModule: this template renders no dialog
-  // selector, and ADR 0128 keeps a module out of `imports` for that reason.
+  /**
+   * Root-provided, so no MatDialogModule: this template renders no dialog
+   * selector, and ADR 0128 keeps a module out of `imports` for that reason.
+   */
   private dialog = inject(MatDialog);
 
   @Input() transactions: CategorizedImportTransaction[] = [];
@@ -260,9 +299,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     this.viewInitialized = true;
   }
 
-  // Plain methods, not computed(): `transactions` is a regular @Input array,
-  // not a signal — a computed would evaluate once and
-  // cache stale selection state forever
+  /**
+   * Plain methods, not computed(): `transactions` is a regular `@Input` array,
+   * not a signal — a computed would evaluate once and
+   * cache stale selection state forever
+   */
   selectedCount(): number {
     return this.transactions.filter(t => t.selected).length;
   }
@@ -415,10 +456,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     return {
       suggestedCategoryId: fallbackCategoryFor(type),
       categoryConfidence: Math.min(row.categoryConfidence, UNRESOLVED_CATEGORY_CONFIDENCE),
-      // Nothing named the catch-all: the source leaves with the category it
-      // described, and comes back with it on a flip back. Written as
-      // undefined on purpose, since the caller's spread would otherwise keep
-      // the old one over a category it no longer describes.
       categorySource: undefined,
       movedCategory: {
         suggestedCategoryId: row.suggestedCategoryId,
@@ -498,7 +535,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     if (categoryId === transaction.suggestedCategoryId) return;
     this.replaceRow(transaction, {
       suggestedCategoryId: categoryId,
-      categoryConfidence: 1.0, // User confirmed
+      categoryConfidence: 1.0,
       categorySource: 'reviewer',
       movedCategory: undefined,
       ...EDITED_ON_CARD,
@@ -521,6 +558,25 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   /** Decimals follow the currency: ¥1,200, not ¥1,200.00. */
   formatAmount(row: CategorizedImportTransaction): string {
     return this.currencyService.formatCurrency(row.amount, row.currency);
+  }
+
+  /**
+   * The sign beside the amount field while it is open: what signedAmountText
+   * leads the row's figure with, the figure left out. The field and the
+   * button's figure read the one rule the transactions list reads, so the
+   * field keeps the sign its button showed.
+   */
+  amountSign(row: CategorizedImportTransaction): string {
+    return signedAmountText(row, () => '');
+  }
+
+  /**
+   * The figure the amount button shows, led by the sign the row's type gives
+   * it (signedAmountText). The button's text and its name both read it, so
+   * the name holds the words a voice user sees on the button (WCAG 2.5.3).
+   */
+  signedAmount(row: CategorizedImportTransaction): string {
+    return signedAmountText(row, () => this.formatAmount(row));
   }
 
   /**
@@ -554,16 +610,9 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   updateCurrency(transaction: CategorizedImportTransaction, code: string): void {
     if (code === transaction.currency) return;
-    // Chosen by the user, so whatever the source failed to read no longer
-    // applies — and a choice made for a fallen-back row is worth remembering
-    // for the next one this session, including a later hand-correction to
-    // this same row after an earlier one already cleared its marker.
     if (this.recordFellBackEligibility(transaction)) {
       this.currencySession.remember(code);
     }
-    // Read ahead of replaceRow: after it, the row's amount is already
-    // rounded and a row that was blank to start looks the same as one this
-    // edit just blanked.
     const blanked =
       !amountIsUnfilled(transaction) &&
       amountIsUnfilled({ ...transaction, amount: roundToMinorUnit(transaction.amount, code) });
@@ -601,23 +650,14 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * names itself, and the Continue gate holds until every one is filled.
    */
   applyCurrencyToSelected(code: string): void {
-    // A row already in the picked currency has nothing to switch — leaving
-    // it out of `changing` keeps it out of eligibility, the blanked count and
-    // the mark, the same as any other choice that changes nothing.
     const changing = this.transactions.filter(t => t.selected && t.currency !== code);
     let eligible = false;
-    // Not `changing.some(t => this.recordFellBackEligibility(t))`: `.some`
-    // stops at the first `true`, and every selected row needs its own
-    // membership in `fellBackEligible` recorded, not just the first one.
     for (const t of changing) {
       if (this.recordFellBackEligibility(t)) eligible = true;
     }
     if (eligible) {
       this.currencySession.remember(code);
     }
-    // Counted before the map below replaces `amount`: after it, every row
-    // has already been rounded and a row that was blank to start looks the
-    // same as one the switch just blanked.
     const blanked = changing.filter(
       t => !amountIsUnfilled(t) && amountIsUnfilled({ ...t, amount: roundToMinorUnit(t.amount, code) })
     ).length;
@@ -726,33 +766,26 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   clearDuplicate(transaction: CategorizedImportTransaction): void {
     this.replaceRow(transaction, { isDuplicate: false, duplicateOf: undefined, selected: true });
-    // The badge and its own visual state carry this for a sighted reviewer;
-    // a screen reader on a card of twenty rows has no equivalent unless the
-    // change is announced here (#430).
     this.announcer.announce(
       this.translationService.t('import.announceNotDuplicate', { description: this.announceDescription(transaction) })
     );
-    // The button goes with the badge, and a focused element that leaves the
-    // DOM drops focus at the document root; the description trigger beneath
-    // is the row's nearest control, the one the editors' exits hand back to.
-    // Unless that row's description is being edited, in which case the
-    // trigger is not on the card at all and the date button below it is the
-    // next control down.
     focusWhenRendered(this.focus, [
       this.inRow(transaction, '.description-text'),
       this.inRow(transaction, '.date-chip')
     ]);
   }
 
-  // `tags` is spread only when non-empty, so an emptied list is exactly "not
-  // written". The location is no longer that simple: since 0068 the mapper
-  // rebuilds one from `receiptCountry` when the row carries no location, so
-  // clearing the slot alone would let the country the user just dismissed
-  // walk back in. Both marks go, or removal does not mean removal.
-  //
-  // The chip leaves with its button, and the add trigger is what stands in
-  // its place — the same landing setCountry names — or the bare editor when
-  // the row's own place editor was open.
+  /**
+   * `tags` is spread only when non-empty, so an emptied list is exactly "not
+   * written". The location is no longer that simple: since 0068 the mapper
+   * rebuilds one from `receiptCountry` when the row carries no location, so
+   * clearing the slot alone would let the country the user just dismissed
+   * walk back in. Both marks go, or removal does not mean removal.
+   *
+   * The chip leaves with its button, and the add trigger is what stands in
+   * its place — the same landing setCountry names — or the bare editor when
+   * the row's own place editor was open.
+   */
   removeLocation(transaction: CategorizedImportTransaction): void {
     this.replaceRow(transaction, { location: undefined, receiptCountry: undefined, ...EDITED_ON_CARD });
     this.announcer.announce(
@@ -835,10 +868,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * moved on from already (#430).
    */
   setCountry(row: CategorizedImportTransaction, code: string | null): void {
-    // Compared against the chip's own displayed value, not the stored field
-    // alone: a country the reader concluded shows here through `receiptCountry`
-    // with no location country set at all, and re-picking or withdrawing that
-    // same country is exactly as inert as doing so on one set by hand.
     if (code === (this.effectiveCountry(row) ?? null)) return;
     const location = row.location;
     this.replaceRow(row, {
@@ -858,8 +887,10 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     focusWhenRendered(this.focus, [this.inRow(row, '.extra-country'), this.inRow(row, '.location-add')]);
   }
 
-  // The chip goes with the tag; the add trigger is the strip's unconditional
-  // control, or the bare input when that row's own tag editor was open.
+  /**
+   * The chip goes with the tag; the add trigger is the strip's unconditional
+   * control, or the bare input when that row's own tag editor was open.
+   */
   removeTag(transaction: CategorizedImportTransaction, tag: string): void {
     this.replaceRow(transaction, { tags: (transaction.tags ?? []).filter(t => t !== tag), ...EDITED_ON_CARD });
     this.announcer.announce(
@@ -873,9 +904,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     const offer = transaction.currencySuggestion;
     if (!offer) return;
     this.updateCurrency(transaction, offer.code);
-    // The offer's own chip goes with the accepted choice, and the currency
-    // chip is where the choice now shows — the same landing dismiss names,
-    // for the same unmount.
     focusWhenRendered(this.focus, this.inRow(transaction, '.currency-chip'));
   }
 
@@ -1089,11 +1117,13 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   /**
    * What every date answer settles, in one place so a picked day, Keep and
    * the bulk Keep cannot drift: the marks go, the date's grade goes (absent
-   * is the reading needsVerification already gives a row nobody doubts) and
-   * the row is marked answered. With the marks left standing,
-   * needsVerification and the assumed tooltip would keep a kept row amber
-   * after the reviewer had answered. An answer is the reviewer's own work,
-   * so it marks the row too.
+   * is the reading needsVerification already gives a row nobody doubts), the
+   * app's reason for doubting the date goes with it while the amount's stays
+   * (`withoutFieldDoubt`, written `undefined` when none is left so the
+   * spread clears it), and the row is marked answered. With the marks left
+   * standing, needsVerification and the assumed tooltip would keep a kept
+   * row amber after the reviewer had answered. An answer is the reviewer's
+   * own work, so it marks the row too.
    */
   private dateAnswered(row: CategorizedImportTransaction): Partial<CategorizedImportTransaction> {
     return {
@@ -1102,6 +1132,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       dateAssumed: undefined,
       dateImplausible: undefined,
       fieldConfidence: withoutFieldConfidence(row.fieldConfidence, 'date'),
+      fieldDoubt: withoutFieldDoubt(row.fieldDoubt, 'date'),
     };
   }
 
@@ -1156,10 +1187,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       needsDateAnswer(t, this.attention(t)) ? { ...t, ...this.dateAnswered(t) } : t
     );
     this.emitChanges();
-    // The button removes itself with the last question it answered, so it
-    // takes focus to the document root unless the answer puts it somewhere.
-    // The first row's date button is the top of what was just answered; an
-    // empty list has none, and the header's own checkbox outlives it.
     const first = this.transactions[0];
     focusWhenRendered(this.focus, [
       ...(first ? [this.inRow(first, '.date-chip')] : []),
@@ -1221,7 +1248,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   private editing = new Map<string, EditField>();
 
-  // A plain method rather than a computed, for the reason selectedCount gives.
+  /** A plain method rather than a computed, for the reason selectedCount gives. */
   isEditing(row: CategorizedImportTransaction, field: EditField): boolean {
     return this.editing.get(row.id) === field;
   }
@@ -1276,15 +1303,10 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
 
   commitDescription(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
-    // ja and tc type through an IME, where Enter confirms the conversion
-    // rather than finishing the line — the same guard the saved-search label
-    // carries. The amount takes it too: an IME left in Japanese mode composes
-    // digits as well, and that Enter would end the edit mid-figure.
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const description = (event.target as HTMLInputElement).value.trim();
     this.closeEdit(row, event.type === 'keydown');
-    // An emptied field is a reviewer starting over, not one asking for a row
-    // that reads as nothing in the list.
     if (!description || description === row.description) return;
     this.replaceRow(row, { description, ...EDITED_ON_CARD });
   }
@@ -1313,6 +1335,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitPlaceName(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const name = (event.target as HTMLInputElement).value.trim();
     this.closeEdit(row, event.type === 'keydown');
     if (name === (row.location?.name ?? '')) return;
@@ -1341,6 +1364,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitTag(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const tag = normalizeTag((event.target as HTMLInputElement).value);
     const tags = row.tags ?? [];
     this.closeEdit(row, event.type === 'keydown');
@@ -1363,9 +1387,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   }
 
   /**
-   * A hand-typed amount settles the figure: the grade goes with it, the same
-   * rule a date answer follows. The figure already shown closes the editor
-   * and changes nothing.
+   * A hand-typed amount settles the figure: the grade goes with it, and so
+   * does the app's reason for doubting the amount (`withoutFieldDoubt`), the
+   * same rule a date answer follows; the date's reason stays, since nobody
+   * answered it. The figure already shown closes the editor and changes
+   * nothing.
    *
    * The parsed figure is rounded to what the row's own currency stores
    * before it is compared against the old one or written — a JPY row
@@ -1398,6 +1424,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   commitAmount(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     const parsed = parseAmountInput((event.target as HTMLInputElement).value);
     const amount = parsed === null ? null : roundToMinorUnit(parsed, row.currency);
     if (amount === null || amount === 0) {
@@ -1410,6 +1437,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     this.replaceRow(row, {
       amount,
       fieldConfidence: withoutFieldConfidence(row.fieldConfidence, 'amount'),
+      fieldDoubt: withoutFieldDoubt(row.fieldDoubt, 'amount'),
       ...EDITED_ON_CARD,
     });
   }
@@ -1440,10 +1468,16 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * born holding the original's, which is rarely right for a line item
    * taken out on its own. Focus moves the way every other row-creating
    * control on this card moves it (addRow).
+   *
+   * The indexOf guard stands ahead of closeEdit and the part's editing entry:
+   * a row gone from the table by the time this commits leaves its editor as
+   * it was, and no entry in `editing` for a part never spliced in to render
+   * and clear it.
    */
   commitSplit(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
     if (isImeComposition(event)) return;
+    cancelCommittingEnter(event);
     if (!(event.target as HTMLInputElement).value.trim()) {
       this.closeEdit(row, event.type === 'keydown');
       return;
@@ -1455,10 +1489,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       this.cdr.markForCheck();
       return;
     }
-    // Ahead of closeEdit and the part's own editing entry: a row gone from
-    // the table by the time this commits must not leave the editor closed
-    // and an orphan entry in `editing` for a part that never gets spliced
-    // in to render and clear it.
     const index = this.transactions.indexOf(row);
     if (index === -1) return;
     const [kept, part] = split;
@@ -1466,11 +1496,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     this.editing.set(part.id, 'description');
     const before = this.transactions.slice(0, index);
     const after = this.transactions.slice(index + 1);
-    // The part is known by its splitFrom; the half left behind has only
-    // this mark to say the split happened to it. Neither half is the row
-    // that was refused, so neither keeps its reason or its count of failed
-    // attempts — carried, the count would set a half aside on its own first
-    // failure.
     this.transactions = [
       ...before,
       { ...kept, ...EDITED_ON_CARD, importAttempts: undefined },
@@ -1630,10 +1655,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     const folded = mergeImportRows(dest, source);
     if (!folded) return;
     const filed = this.categoryOnSide(folded, folded.type);
-    // mergedReceiptIds records a merge only between two receipts' rows; the
-    // mark records every one. The survivor is not the row that was refused,
-    // so it keeps neither the reason nor the count of failed attempts —
-    // carried, the count would set it aside on its own first failure.
     const merged: CategorizedImportTransaction = { ...folded, ...filed, ...EDITED_ON_CARD, importAttempts: undefined };
     this.forgetRow(source.id);
     this.transactions = this.transactions.filter(t => t !== source).map(t => t === dest ? merged : t);
@@ -1766,7 +1787,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   editAmountLabel(row: CategorizedImportTransaction): string {
     return amountIsUnfilled(row)
       ? this.translationService.t('import.addAmount')
-      : this.translationService.t('import.editAmount', { amount: this.formatAmount(row) });
+      : this.translationService.t('import.editAmount', { amount: this.signedAmount(row) });
   }
 
   /**
@@ -1784,7 +1805,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    */
   private draftNotes = new Map<string, string>();
 
-  // Plain methods, for the reason selectedCount gives.
+  /** Plain methods, for the reason selectedCount gives. */
   showsNotes(row: CategorizedImportTransaction): boolean {
     return !!row.notes || this.isEditing(row, 'notes');
   }
@@ -1864,8 +1885,6 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     const row = blankImportRow(
       nextImportRowId('manual'),
       this.transactions.at(-1),
-      // The picker's first code covers a card given no base currency at all,
-      // which is a test's shape rather than the wizard's.
       this.defaultCurrency || this.currencies[0]?.code || 'USD'
     );
     this.editing.set(row.id, 'description');

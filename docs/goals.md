@@ -82,6 +82,16 @@ progress without being typed in twice. Mechanics
   linked ones: whether a write is linked is decided by the *value* of
   `goalId` and of the row's stored link, so an edit to an unlinked row keeps
   the ordinary offline-capable path and one document read.
+- A linked row deleted from the transactions list offline therefore comes
+  back with its error once its Undo window ends, deleting nothing and backing
+  nothing out of its goal; the device keeps no record of it, so it is never
+  deleted later behind the reader's back
+  ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+  `transaction.service.spec.ts` holds it, *rejects a goal-linked delete
+  offline, deleting nothing and backing nothing out*, and so does
+  `goal-link.smoke.spec.ts` on the emulators, *brings a linked row deleted
+  offline back with the error, deleting nothing and backing nothing out of
+  its goal*.
 - Only a **new** link demands an existing, active goal
   (`GOAL_LINK_INVALID` otherwise). A link a row already carries keeps
   counting after the goal is deactivated; deleting a goal sweeps its links
@@ -117,7 +127,18 @@ goal-scoped smart-search answer's "view transactions" — see
 
 - **Budgets → Goals tab**: progress cards ([below](#the-goal-card)). The
   bar clamps at 100% while the printed percentage keeps counting —
-  overshooting a savings target is success, not overflow.
+  overshooting a savings target is success, not overflow. `getGoals()` is
+  the goals' live read, which the tab and other pages subscribe. A listener
+  that stops ends it as a completion for each of them, the list as it last
+  stood and
+  `isLoading` lowered, quietly on a shutdown (`aborted`) or a refusal and with
+  one `[Goals]` warning otherwise, so the tab's spinner comes down even when
+  the read ends before its first list, and the next call opens a new
+  listener
+  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md);
+  `goals.component.spec.ts`, *lowers the spinner when the goals read ends
+  before its first list*; `goal.service.smoke.spec.ts`, *completes the goals
+  read and keeps the list it showed, with nothing logged*).
 - **The AI summary** on the dashboard receives active goals as a prompt
   section (names, saved/target in the base currency, percent saved — no
   raw transactions), so insights can speak to pacing. "Saved" is the full

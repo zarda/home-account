@@ -190,6 +190,12 @@ a file stamped in another base currency, converts at today's rate instead.
 
 A mixed wizard batch is recorded as its dominant kind by row count (ties keep
 the first processed), sized by every file still selected when the write runs.
+It is named after the first file the upload area lists, and the area lists
+photos first, so a CSV picked before a photo is recorded under the photo's
+name while its kind still follows the CSV's rows ("names the history record
+of a CSV picked before a photo after the photo, the first file listed, while
+its kind still follows the CSV's rows", `import-wizard.component.spec.ts`;
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
 Photos the wizard stored for the offline queue have left the picker by then,
 so they count towards neither the record's name nor its size — they produced
 no rows here, and the transactions they become are the drain's to record. See
@@ -228,7 +234,11 @@ the component through an unchecked cast. Every in-app writer seeds both, so
 this is a shape the rules let through rather than one this app produces. The
 history card guards the legacy read at the call site and renders a zero in
 the account's own currency, never the word `NaN`
-([ADR 0127](ADR/0127-a-figure-the-app-cannot-vouch-for-says-so.md)).
+([ADR 0127](ADR/0127-a-figure-the-app-cannot-vouch-for-says-so.md)). Each
+line carries its own sign, on a side that holds money only, so a failed
+record with no rows reads *$0.00* on both sides rather than *+$0.00* and
+*-$0.00* (the audit's row A46 in
+[ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
 See [receipt-import.md](receipt-import.md#failure-surfacing).
 
 ## What a row's grades claim, door by door
@@ -320,6 +330,17 @@ Two review-step marks say which, and neither is ever written
 - `fieldDoubt`, beside `fieldConfidence`: why an amount or date grade is under
   the bar where the app stamped it and no reader measured it
   ([receipt-import.md](receipt-import.md), *Where the amount comes from*).
+  It is kept per field, and an edit takes its field's reason with the grade:
+  `withoutFieldDoubt(doubt, field)`, beside `withoutFieldConfidence`, drops
+  one field's reason and gives `undefined` once none is left, never an empty
+  object. The card's `commitAmount` drops the amount's, and `dateAnswered`,
+  under `updateDate`, `keepDate` and `keepAllDates`, the date's, each writing
+  the key as `undefined` when none is left, since `replaceRow`'s spread would
+  otherwise keep the old reason; `splitImportRow` and `mergeImportRows` drop
+  the amount's and delete the key. A row doubted on both fields keeps the
+  reason of the field nobody touched, and the type has no doubt, so its edits
+  clear none
+  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
 | `categorySource` | Set by | Grade | The dot's name |
 |---|---|---|---|
@@ -329,12 +350,46 @@ Two review-step marks say which, and neither is ever written
 | `file` | a CSV's Category cell, matched exactly | 1.0 | *This category is the one the file names* |
 | `reader` | a category a cloud reader named while it read | 0.8, or the row's own | *Suggested when the receipt or statement was read — check that it fits* |
 | `device` | a category named on the device | the row's own, which measures the text | *Suggested by the scan on this device — check that it fits* |
-| `reported` | a categorizer answer that carried its own number | that number | *High*, *Medium* or *Low confidence*, with the percentage |
-| none | a floor, a fallback, an answer graded at the default | 0.8, 0.3, 0.1 or 0 | *Suggested category — check that it fits* at 0.5 and above, *No category could be suggested — please pick one* below |
+| `reported` | a categorizer answer that carried its own number | that number | by its band: *Suggested by the AI, which was {{percent}}% sure of it*; *Suggested by the AI, which was only {{percent}}% sure — check that it fits*; *The AI was only {{percent}}% sure of this category — check it, or pick another* |
+| `model` | a categorizer answer it placed with no number of its own | 0.8 | *Suggested by the AI — check that it fits* (`import.categoryFromModel`) |
+| none | a floor, a fallback | 0.3, 0.1 or 0 | *Suggested category — check that it fits* at 0.5 and above, *No category could be suggested — please pick one* below |
 
 Only `reported` quotes a percentage: it is the one figure a model reported
-about the category itself. The dot's colour, the needs-review counts and
-every written field follow the grade as before.
+about the category itself. Its three sentences name the AI and quote its
+number, and claim no confidence of it: in every catalog a word that claims
+confidence stands only inside the quote of the AI's own number (*72% sure*,
+確信度72%, 信心僅有 72%), and the low band asks the reader to check the
+category the chip still shows. `applyCategorizations` marks every answer it
+places, `reported` or `model`; an unplaced answer, a missing entry and the
+provider's failure fallback stay unmarked. With every builder marking its
+rows, *Suggested category* at 0.5 and above is left for a row whose builder
+forgot its mark, and `SOURCE_SENTENCE_KEYS`, the one map over the type,
+fails the build for a source that has no sentence. The dot's colour, the
+needs-review counts and every written field follow the grade as before.
+
+Each door files its rows under its own sources only, and
+`ai-import.service.spec.ts`'s "files each door's rows only under its own
+lane's sources" holds every door of `AIImportService` to its lane both ways,
+no row outside it and the lane reached whole; a pick on the card adds
+`reviewer` to any of them:
+
+| Door | Sources its rows can carry |
+|---|---|
+| CSV | `file`, `memory`, `model`, `reported`, none |
+| JSON backup | `backup`, none |
+| statement screenshots, a bank PDF | `reader`, none |
+| cloud receipt photos | `memory`, `model`, `reader`, `reported`, none |
+| a photo read on the device | `device`, none |
+| a photo read in the cloud, and the single-image fallback | `reader`, none |
+| the camera's conversion | `device`, `reader`, none |
+
+The offline drain files no source. The sentences are pinned per locale by
+`category-suggestion.component.spec.ts`'s `` `names the AI in every sentence
+of a categorizer's answer, and claims no confidence of it, in ${locale}` ``
+and "names each source with its own sentence, whatever the grade", and the
+mark by `categorization.utils.spec.ts`'s "marks a placed answer with no number
+of its own as the model's"
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
 ## Photos
 
@@ -366,17 +421,21 @@ own `imageMetadata`:
   the `sourceFiles` its capture result handed over via router state.
 
 **The order the photos are read in is the upload area's.** The upload area
-lists the files in the order they were picked and numbers the photos among
-themselves, and the image subset is the photos in that order. A photo moves
-only among the photos' rows: its arrows swap it with the photo before or
-after it, past any file between, and its handle drags it to another photo's
-place. A row that is no photo keeps its row. It is no drag item at all, so a
-photo dragged past a CSV leaves the CSV where it stands, and a drop's
+lists the photos together above every other file, each kind in the order it
+came, so a pick of `[a.png, rows.csv, b.png]` reads `[a.png, b.png,
+rows.csv]` and a later pick's photos join the photos above an earlier pick's
+CSV. It numbers the photos among themselves, and the image subset is the
+photos in that order. A photo moves only among the photos: its arrows swap
+it with the photo beside it, and at either end of the photos nothing moves;
+its handle drags it to another photo's place. A row that is no photo is no
+drag item at all, so it stays below the photos under any drag, and a drop's
 indices count the photos alone
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md),
 which amends how
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md)
-kept such a row in its place). While a photo is held, an empty outline dashed
+kept such a row in its place, and
+[ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
+which lists the photos together). While a photo is held, an empty outline dashed
 in `--color-primary-text` stands where it will land; the handle is a 40px
 target, and each arrow's touch target is held to the arrow's own 28px, so
 neither reaches over the other. The names, the focus after a move and the
@@ -423,8 +482,8 @@ runs again, and whether anything is remembered past the wizard.
 
 | Field | Control | What a correction clears | Detection re-runs | Remembered |
 |---|---|---|---|---|
-| Date | the date button, and the question chip's change button beside **Keep**, open a modal picker seeded on the row's own day, and both say so with `aria-haspopup="dialog"`; **Keep** accepts the date as read | `dateAssumed`, `dateImplausible` and `fieldConfidence.date`; sets `dateReviewed` | yes | no |
-| Amount | inline editor — Enter or blur commits, Escape cancels. The figure is rounded to the currency's minor unit before it is compared or written (¥179 for 179.33 on a JPY row), and one that rounds to nothing is refused: the editor is held open, marked invalid, and says the minimum the row's currency can hold. The doors already round what they read to the same unit, so this is the same rule applied to a figure the reviewer typed rather than a different one ([ADR 0117](ADR/0117-every-doors-figure-is-whole-in-its-currency.md)) | `fieldConfidence.amount` | yes | no |
+| Date | the date button, and the question chip's change button beside **Keep**, open a modal picker seeded on the row's own day, and both say so with `aria-haspopup="dialog"`; **Keep** accepts the date as read | `dateAssumed`, `dateImplausible`, `fieldConfidence.date` and the date's `fieldDoubt` reason; sets `dateReviewed` | yes | no |
+| Amount | inline editor — Enter or blur commits, Escape cancels. The figure is rounded to the currency's minor unit before it is compared or written (¥179 for 179.33 on a JPY row), and one that rounds to nothing is refused: the editor is held open, marked invalid, and says the minimum the row's currency can hold. The doors already round what they read to the same unit, so this is the same rule applied to a figure the reviewer typed rather than a different one ([ADR 0117](ADR/0117-every-doors-figure-is-whole-in-its-currency.md)). The trigger shows the signed figure, `-` for an expense and `+` for income, and its name holds it as shown: *Edit amount (currently -$5.50)* (`signedAmount`, through the house's `signedAmountText`) | `fieldConfidence.amount` and the amount's `fieldDoubt` reason | yes | no |
 | Type | the income/expense toggle; a type the reader doubted swaps the toggle's icon for the verification flag, and its sentence leads the button's name | `fieldConfidence.type`, filing the type the reader flagged as `typeFlaggedAs`, so the batch can count it; a category the new side cannot hold moves to that side's catch-all at no more than 0.3 and is kept as `movedCategory`, which a flip back restores at its old grade; either move is announced | yes | no |
 | Description | inline editor, same commit rules; an emptied field is a cancel | nothing | yes | it becomes the key the category is remembered under |
 | Currency | the chip's menu, and the header's **Currency for selected** for the whole selection; each ends with **Other currency…**, a dialog that takes a three-letter code the curated list does not carry, refuses one that is not a currency or that no loaded rate can convert, and applies the answer the way a listed pick is applied | `currencyFellBack` and the standing `currencySuggestion`; the amount is re-rounded to the new currency's minor unit, and one that rounds to nothing leaves the row unfilled — there is no editor to hold open — and raises *1 amount rounds to nothing in …*, the notice the bulk switch raises with its own count | only when the re-rounding moved the amount, on the rule every amount edit follows | no |
@@ -433,8 +492,8 @@ runs again, and whether anything is remembered past the wizard.
 | Tags | a remove control on each chip, and **Add tag** over the account's own vocabulary — a native datalist, so what is typed is filed whether or not it is on the list | the tag | no | yes, kept and removed both, per merchant |
 | Location / country | one chip with three controls: the name is an inline editor, the country a menu over the bundled table with **No country** on it, and the removal clears both | a picked country clears `receiptCountry` and writes `location.country`; the removal clears `location` and `receiptCountry` together | no | no |
 | Row (added by hand) | **Add a row** under the list appends a blank row with its description editor open; Continue and Import wait until it has an amount and a description | nothing — it is born with no grade and no mark to clear | not on arrival while blank (a blank row has nothing to compare; a filled row that appears is checked, as the split row below is), but on every edit to a detection input — date, amount, type or description — so a filled row has been checked | no |
-| Row (split) | **Split** in the extras opens an inline amount field; Enter takes that amount into a new row directly under the original, which keeps the purchase's identity — description, date and its marks, currency, type, category, location, tags, photo — and drops notes, the rule link and the verdict, and opens with its description editor focused. The figure taken and the remainder are each rounded to the row's own currency, and the refusal is judged on the rounded remainder; the trigger is hidden altogether on a row worth less than two minor units, since no figure would clear the floor on both halves | `fieldConfidence.amount` on both halves; the type's grade, `movedCategory` and `typeFlaggedAs` ride onto both, since a split does not touch the type, so each half counts as flagged | yes — the original by its amount, the part on arrival; the two are never each other's within-batch twins | no |
-| Row (merged) | **Merge…** lists the other rows in the same currency that have an amount, a description and no standing verdict; the target keeps its id, the amounts net with the type following the sign, tags and photos union, notes join, and the source leaves the batch with everything keyed on its id | `fieldConfidence.amount` on the survivor, whose verdict is written clear, and `fieldConfidence.type`, `movedCategory` and `typeFlaggedAs` too when the two rows sat on opposite sides, since the net then decides the type, so the survivor counts as neither flagged nor flipped; on one side the target's ride through, and the source's never do. Whichever side the net lands on, the survivor's category is held to it as a flip holds it, announced | yes, the target — the row that merged away owes none | no |
+| Row (split) | **Split** in the extras opens an inline amount field; Enter takes that amount into a new row directly under the original, which keeps the purchase's identity — description, date and its marks, currency, type, category, location, tags, photo — and drops notes, the rule link and the verdict, and opens with its description editor focused. The figure taken and the remainder are each rounded to the row's own currency, and the refusal is judged on the rounded remainder; the trigger is hidden altogether on a row worth less than two minor units, since no figure would clear the floor on both halves | `fieldConfidence.amount` and the amount's `fieldDoubt` reason on both halves; the type's grade, `movedCategory` and `typeFlaggedAs` ride onto both, since a split does not touch the type, so each half counts as flagged | yes — the original by its amount, the part on arrival; the two are never each other's within-batch twins | no |
+| Row (merged) | **Merge…** lists the other rows in the same currency that have an amount, a description and no standing verdict; the target keeps its id, the amounts net with the type following the sign, tags and photos union, notes join, and the source leaves the batch with everything keyed on its id | `fieldConfidence.amount` and the amount's `fieldDoubt` reason on the survivor, whose verdict is written clear, and `fieldConfidence.type`, `movedCategory` and `typeFlaggedAs` too when the two rows sat on opposite sides, since the net then decides the type, so the survivor counts as neither flagged nor flipped; on one side the target's ride through, and the source's never do. Whichever side the net lands on, the survivor's category is held to it as a flip holds it, announced | yes, the target — the row that merged away owes none | no |
 | Row (removed) | **Remove** in the extras takes the row off the batch, on any row — in one press for a row as it arrived, and after *Remove this row?* for one carrying work made on the card (`editedOnCard`, a split part, or a merge survivor); focus lands on the neighbour's Remove or Add a row | everything keyed on its id — the card's editing state, the wizard's overrule, stamp and verdict, and its entry in the receipt-row set | not for the removed row — nothing left to check — but yes for a survivor whose within-batch verdict named it, since that verdict is now about a row that has gone | no |
 | Recurring rule | the offer's checkbox | sets or restores `recurringId` and `isRecurring` | no | no |
 | Duplicate verdict | the badge's close button, named and tooltipped *Not a duplicate — import {description}* | `isDuplicate` and `duplicateOf`, reselects the row, and marks it overruled for the rest of the batch | it *is* the overrule | no |
@@ -542,7 +601,14 @@ are forgotten as soon as the wizard closes.
    the value came from. A value a source **read** gets an editor that changes
    it in place — a chip that opens a picker or a menu, or an inline trigger
    that swaps for an input — and, if the value is graded, the edit clears its
-   `fieldConfidence` entry through `withoutFieldConfidence`. A value the import
+   `fieldConfidence` entry through `withoutFieldConfidence`, and its
+   `fieldDoubt` reason, if it has one, through `withoutFieldDoubt`. A control
+   whose name is built in TypeScript, as the amount button's is (*Edit amount
+   (currently -$5.50)*, `import.editAmount` filled with the signed figure the
+   button shows), is read by no gate: give it a case in the card's spec that
+   holds the name to the words the control shows with `holdsShownWords`, in
+   en, ja and tc
+   ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)). A value the import
    **suggested** gets a remove control in the card's extras area, and an
    editor of its own as well wherever the reviewer can know the value better
    than the source did — which is both suggested fields today — and you decide

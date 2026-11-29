@@ -36,7 +36,6 @@ export function toMembership(entry: HouseholdIndexData): HouseholdMembership {
     role: entry.role === 'owner' ? 'owner' : 'member',
     since: isStamp(entry.since) ? entry.since : null,
     joinedAt: isStamp(entry.joinedAt) ? entry.joinedAt : null,
-    // Present at all, a stamp still on its way included, the ending is under way.
     ended: entry.endedAt !== undefined
   };
 }

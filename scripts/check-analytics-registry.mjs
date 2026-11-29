@@ -3,9 +3,18 @@
  * Keeps docs/analytics.md honest about what the app actually reports to GA4.
  *
  * Three sets have to agree:
- *   1. the taxonomy in src/app/core/config/analytics-events.json,
- *   2. the AnalyticsService call sites under src/app,
+ *   1. the taxonomy, the typed object src/app/core/config/analytics-events.ts
+ *      exports, which the script transpiles and loads alone (`loadTaxonomy`),
+ *   2. the AnalyticsService call sites in the app's own code under src/app,
  *   3. the registry table in docs/analytics.md.
+ * The app's own code is every non-spec `.ts` under src/app but a testing
+ * helper: a file in a `testing/` directory or named `*.testing.ts`, which only
+ * specs import (`isAppSource`). A helper is neither a call site nor a place a
+ * value is written.
+ * A tracking call belongs in a class. One made from a template, an `.html`
+ * file or a component's inline `template:`, fails (`templateCallProblems`),
+ * and a template is read neither for call sites nor for written values: its
+ * attribute values (`mode="none"`) would pass a common word.
  * Two further pairs are checked the same way. The routed paths in
  * app.routes.ts against the automatic screen_view table, because the iOS
  * transport builds screen names by hand and the table is the only place the
@@ -16,46 +25,70 @@
  * report, and GA4 does not backfill, so the days before it is registered stay
  * unreported. A name in either place that no event declares fails too. Both
  * are read between markers (`analytics-params`, `analytics-dimensions`), the
- * way the registry and screen tables are.
+ * way the registry and screen tables are. Each row of the Parameter values
+ * table also lists exactly the values the taxonomy declares for its
+ * parameter, across every event that declares it (`valueCellProblems`).
  *
- * And every value the taxonomy declares has to be written somewhere under
- * src/app as a quoted literal, or the taxonomy (and with it the GA4
- * dimension) advertises a value no sender can produce (`valueProblems`).
+ * And every value the taxonomy declares has to be written as a quoted literal
+ * by something its event's senders import: a file that calls the event's
+ * wrapper, or a file such a file reaches by relative imports, re-exports and
+ * `import()`, never a testing helper or a skipped file (`senderGraphs`,
+ * `valueProblems`). Otherwise the taxonomy (and with it the GA4 dimension)
+ * advertises a value no sender can produce.
  *
  * Without this, "where does this event come from" and "is this screen tagged"
  * are answerable only by grepping, and a renamed route or a deleted call site
  * leaves a row that documents something the app no longer does.
  *
- * `--self-test` runs the parameter comparison over synthetic documents — each
- * way the two lists can drift, and the pair that must stay quiet — and exits
- * before anything reads the repository.
+ * `--self-test` runs each comparison above over synthetic files and documents
+ * (the parameter lists, the value cells, the senders' graph, the testing
+ * helpers, the template rule and the loader) and exits before anything reads
+ * the repository. It holds the pure checks only. The
+ * main section that turns what each returns into failures, and the event and
+ * screen checks written inline there, are held by a live run alone: a loop
+ * deleted from it, such as the one over valueCellProblems, still passes the
+ * self-test.
  *
  * What it deliberately cannot see:
- *   - Which values the doc's table lists. Its second column is prose around
- *     the backticked values (`0`–`5` is a range, the `action` row is per
- *     event), so only the names are held there.
- *   - Whether the event's own sender can produce a declared value. A value
- *     is looked for anywhere under src/app, so a common word some other file
- *     writes passes.
+ *   - Which event a value cell's word belongs to. A cell is held to its
+ *     parameter's values across every event, so a word the `action` cell
+ *     files under the wrong event passes.
+ *   - Whether the event's own sender can produce a declared value. Its
+ *     senders' import graph is a floor: it runs to any depth and through
+ *     type-only imports, so a common word (`none`) that some file in it
+ *     writes passes for every sender that reaches the file.
+ *   - Whether a parameter the wrapper fills from a boolean or a number
+ *     (`has_tags`, `receipt_image_count`) can take each declared value: such a
+ *     list is never looked for (`isCoerced`).
  *   - Whether the console has the dimensions. The list is what the doc says to
  *     register; the registering is done by hand.
  *   - Which parameters a call site actually passes. The payload is an object
  *     literal spanning lines, carrying conditionals and values computed from
  *     signals; a regex over it would fail more often than it would catch. The
- *     compiler holds the names (AnalyticsEventParams is derived from the
- *     taxonomy), not the values, which are plain strings to it; and
+ *     compiler holds the names, and each value a wrapper types from the
+ *     taxonomy (AnalyticsEventParams is derived from its typed object); and
  *     AnalyticsService drops anything outside the allowlist at runtime.
+ *   - A value a call site builds at run time and casts past its type: only
+ *     AnalyticsService's runtime drop holds it.
  *   - A tracking call whose method name is computed rather than written out.
  *     There are none today; the typed API makes them awkward to write.
+ *   - A template that no `template:` of a decorator written as `Component`
+ *     holds as written, such as one kept in a constant or under an aliased
+ *     decorator (`Component as C`, `core.Component`), and a component's `host`
+ *     bindings: a tracking call in either reads as a call from the class.
  *   - Direct SDK use that bypasses AnalyticsService — the no-restricted-imports
  *     rule in eslint.config.js covers that, and scripts/check-lint-guards.mjs
  *     fails the build if that rule ever stops resolving (#262).
  */
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { createRequire } from 'node:module';
+import { join, posix, relative } from 'node:path';
 
-const TAXONOMY = 'src/app/core/config/analytics-events.json';
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+
+const TAXONOMY = 'src/app/core/config/analytics-events.ts';
 const ROUTES = 'src/app/app.routes.ts';
 const DOC = 'docs/analytics.md';
 const SOURCE_DIR = 'src/app';
@@ -84,8 +117,52 @@ const ROUTE_PATH = /path:\s*'([^']*)'/g;
 
 const failures = [];
 
-function fail(message, sites = []) {
-  failures.push({ message, sites });
+/**
+ * Records a failure to print. One marked `template` is a tracking call made from a template; it
+ * is fixed in the component's class, so it alone asks for no change to the doc or the taxonomy.
+ */
+function fail(message, sites = [], { template = false } = {}) {
+  failures.push({ message, sites, template });
+}
+
+/**
+ * The `ANALYTICS_EVENTS` object the taxonomy file exports, from its source. The file is
+ * transpiled alone and imported from a `data:` URL, as measure-receipt-parser.mjs loads the
+ * parser: importing the `.ts` itself makes Node warn that package.json names no module type. A
+ * module loaded from a `data:` URL resolves no relative specifier, so the file must import
+ * nothing, and one that imports anything, a type included, is refused by name. A file that does
+ * not parse is refused at its first syntax error, because transpileModule repairs what it can
+ * and would hand the check an object the compiler rejects. A file that throws as it loads, or
+ * that exports no `ANALYTICS_EVENTS` object, is refused by name too.
+ */
+async function loadTaxonomy(source) {
+  const imported = ts.preProcessFile(source, true, false).importedFiles.map(({ fileName }) => fileName);
+  if (imported.length > 0) {
+    throw new Error(`${TAXONOMY} imports ${imported.join(', ')}; it is loaded alone, so it must import nothing`);
+  }
+  const { outputText, diagnostics = [] } = ts.transpileModule(source, {
+    fileName: TAXONOMY,
+    reportDiagnostics: true,
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  const syntax = diagnostics.find(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error);
+  if (syntax) {
+    const line =
+      syntax.file && syntax.start !== undefined
+        ? `:${syntax.file.getLineAndCharacterOfPosition(syntax.start).line + 1}`
+        : '';
+    throw new Error(`${TAXONOMY}${line} does not parse: ${ts.flattenDiagnosticMessageText(syntax.messageText, ' ')}`);
+  }
+  const module = await import(
+    `data:text/javascript;base64,${Buffer.from(outputText, 'utf8').toString('base64')}`
+  ).catch(error => {
+    throw new Error(`${TAXONOMY} does not load: ${error.message}`);
+  });
+  const events = module.ANALYTICS_EVENTS;
+  if (typeof events !== 'object' || events === null || Array.isArray(events)) {
+    throw new Error(`${TAXONOMY} exports no ANALYTICS_EVENTS object`);
+  }
+  return events;
 }
 
 function walk(dir) {
@@ -94,7 +171,7 @@ function walk(dir) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) {
       out.push(...walk(path));
-    } else if (/\.ts$/.test(entry) && !/\.spec\.ts$/.test(entry)) {
+    } else if ((/\.ts$/.test(entry) && !/\.spec\.ts$/.test(entry)) || /\.html$/.test(entry)) {
       out.push(path);
     }
   }
@@ -134,7 +211,146 @@ function sliceBetween(text, marker) {
   return { body: text.slice(start, end), offset: start };
 }
 
-// -------------------------------------------- parameter table and dimensions
+/**
+ * Whether a file is the app's own code rather than a testing helper: a helper sits in a
+ * `testing/` directory or is named `*.testing.ts`, and only specs import it. A literal a helper
+ * writes is no value the app can send, and a wrapper a helper called would be no call site.
+ */
+function isAppSource(path) {
+  return !path.split(/[\\/]/).slice(0, -1).includes('testing') && !/\.testing\.ts$/.test(path);
+}
+
+/** `text` with each `{ start, end }` span blanked, newlines kept, so an index still maps to its line. */
+function blankSpans(text, spans) {
+  let out = text;
+  for (const { start, end } of spans) {
+    out = out.slice(0, start) + out.slice(start, end).replace(/[^\n]/g, ' ') + out.slice(end);
+  }
+  return out;
+}
+
+/** A template with its `<!-- -->` comments blanked, newlines kept. */
+function blankTemplateComments(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ' '));
+}
+
+/**
+ * The inline templates of a `.ts` file, as `{ start, end }` offsets into `text`: the value of each
+ * `template:` in the metadata of a decorator written as `Component`, read whole whatever is written
+ * there. The file is parsed, so a `template:` in a comment or a string is none. A template kept in
+ * a constant or imported is not followed: only the expression written as the value is read. A
+ * decorator written any other way (`Component as C`, `core.Component`) is not matched.
+ */
+function inlineTemplates(path, text) {
+  if (!/\btemplate\b/.test(text)) return [];
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const spans = [];
+  const visit = node => {
+    if (
+      ts.isDecorator(node) &&
+      ts.isCallExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'Component'
+    ) {
+      const [metadata] = node.expression.arguments;
+      for (const property of metadata && ts.isObjectLiteralExpression(metadata) ? metadata.properties : []) {
+        const { name } = property;
+        if (
+          ts.isPropertyAssignment(property) &&
+          (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === 'template'
+        ) {
+          spans.push({ start: property.initializer.getStart(file), end: property.initializer.end });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return spans;
+}
+
+/**
+ * Every template the app's own files hold, as `{ path, text }`: each `.html` file whole, and each
+ * inline template of a `.ts` with the rest of its file blanked, so an index into `text` is one
+ * into the file. A template's `<!-- -->` comments are blanked.
+ */
+function templatesOf(files) {
+  const templates = [];
+  for (const { path, text } of files) {
+    if (!isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
+    if (path.endsWith('.html')) {
+      templates.push({ path, text: blankTemplateComments(text) });
+    } else if (path.endsWith('.ts')) {
+      for (const { start, end } of inlineTemplates(path, text)) {
+        const outside = [
+          { start: 0, end: start },
+          { start: end, end: text.length },
+        ];
+        templates.push({ path, text: blankTemplateComments(blankSpans(text, outside)) });
+      }
+    }
+  }
+  return templates;
+}
+
+/**
+ * Pure: every tracking call made from a template, as `{ message, sites }`. Call sites are read
+ * from the classes only, so a call made from a template would leave its event looking unsent and
+ * its Source cell stale. Reading templates as call sites instead would also read their attribute
+ * values (`mode="none"`) as written values and thin the value check further, so a call there
+ * fails, at its line, whether the template is an `.html` file or a component's inline
+ * `template:`. Only a call naming a taxonomy event counts: a `[trackBy]` binding, or a function
+ * an `@for`'s `track` calls, is no wrapper's call. `templates` is what templatesOf returns, read
+ * once by the caller, since finding an inline template parses its file.
+ */
+function templateCallProblems(templates, events) {
+  const problems = [];
+  for (const { path, text } of templates) {
+    for (const match of text.matchAll(CALL_SITE)) {
+      if (!events.includes(eventNameOf(match[1]))) continue;
+      problems.push({
+        message: `${path}:${lineOf(text, match.index)} calls ${match[1]} from a template; call it from the class`,
+        sites: [],
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Pure: what the app's own files hold for the checks. `files` is `{ path, text }` for each file
+ * the walk found, `path` relative to the repository, and `events` the taxonomy's event names.
+ * Returns each event's call sites (`event -> Set of file:line`), the number of `track*()` calls
+ * that name no event, and every file a declared value could be written in, its inline templates
+ * blanked. A `track*()` call naming no event is some other method on some other object; it is
+ * counted so that the summary cannot quietly hide a renamed wrapper. A testing helper
+ * (isAppSource), the files SKIP_PREFIXES names and a template (an `.html` file, or a `.ts`
+ * file's inline template) are neither call sites nor sources: templateCallProblems reads the
+ * templates.
+ */
+function appCode(files, events) {
+  const callSites = new Map();
+  const sources = [];
+  let unknownMethods = 0;
+  for (const { path, text: raw } of files) {
+    if (!path.endsWith('.ts') || !isAppSource(path) || SKIP_PREFIXES.includes(path)) continue;
+    const code = blankSpans(raw, inlineTemplates(path, raw));
+    sources.push({ path, text: code });
+    const text = blankComments(code);
+    for (const match of text.matchAll(CALL_SITE)) {
+      const event = eventNameOf(match[1]);
+      if (!events.includes(event)) {
+        unknownMethods++;
+        continue;
+      }
+      const seen = callSites.get(event) ?? new Set();
+      seen.add(`${path}:${lineOf(text, match.index)}`);
+      callSites.set(event, seen);
+    }
+  }
+  return { callSites, unknownMethods, sources };
+}
 
 /** A Parameter values row: | `name` | values | — only the first cell names one. */
 const PARAM_ROW = /^\|\s*`([^`]+)`\s*\|/;
@@ -231,6 +447,66 @@ function parameterProblems(taxonomy, docText) {
   return problems;
 }
 
+/** A value cell's digit range, `0`–`5`: it stands for each whole number from one end to the other. */
+const DIGIT_RANGE = /`(\d+)`–`(\d+)`/g;
+
+/** A value cell with each digit range written out as its backticked numbers. */
+function expandDigitRanges(cell) {
+  return cell.replace(DIGIT_RANGE, (_, from, to) => {
+    const numbers = [];
+    for (let number = Number(from); number <= Number(to); number++) numbers.push(`\`${number}\``);
+    return numbers.join(', ');
+  });
+}
+
+/**
+ * Pure: the problems between the Parameter values table's value cells and the values the taxonomy
+ * declares, as `{ message, sites }`, each sited at its row's line. A row's second cell is prose
+ * around its values, so its values are its backticked words, less any word that names an event
+ * (the `action` cell is split by event, and an aside says which event it is about) and is not
+ * itself one of that parameter's values, with each digit range written out. They are compared both ways with the union of every value any event
+ * declares for that parameter, not event by event: a word no event declares fails, and so does a
+ * declared value the cell leaves out. The table's markers and its names are parameterProblems'.
+ */
+function valueCellProblems(taxonomy, docText) {
+  const region = sliceBetween(docText, 'analytics-params');
+  if (!region) return [];
+  const declared = new Map();
+  for (const { params } of Object.values(taxonomy)) {
+    for (const [parameter, values] of Object.entries(params ?? {})) {
+      declared.set(parameter, new Set([...(declared.get(parameter) ?? []), ...values]));
+    }
+  }
+  const problems = [];
+  let offset = 0;
+  for (const line of region.body.split('\n')) {
+    const start = offset;
+    offset += line.length + 1;
+    const row = PARAM_ROW.exec(line);
+    if (!row) continue;
+    const parameter = row[1];
+    const cell = expandDigitRanges(line.split('|')[2] ?? '');
+    const values = declared.get(parameter) ?? new Set();
+    const listed = new Set(
+      [...cell.matchAll(BACKTICKED)]
+        .map(match => match[1])
+        .filter(word => !Object.hasOwn(taxonomy, word) || values.has(word))
+    );
+    const sites = [`${DOC}:${lineOf(docText, region.offset + start)}`];
+    for (const word of listed) {
+      if (!values.has(word)) {
+        problems.push({ message: `\`${parameter}\` lists \`${word}\`, which no event declares`, sites });
+      }
+    }
+    for (const value of values) {
+      if (!listed.has(value)) {
+        problems.push({ message: `\`${parameter}\` omits declared \`${value}\``, sites });
+      }
+    }
+  }
+  return problems;
+}
+
 /**
  * Whether a parameter's values are filled in by the wrapper from a boolean or
  * a number (`has_tags`, `receipt_image_count`), so that no code writes them
@@ -247,31 +523,104 @@ function isCoerced(values) {
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Every value the taxonomy declares that no source writes as a quoted
- * literal. `sources` is `{ path, text }` for each file a value could be
- * written in; comments are blanked first, so a value named in one is not
- * written.
- *
- * A value is looked for anywhere under the source directory, not only in the
- * files that call its wrapper: `receipt_import`, `receipt_confirm` and
- * `budget_exceeded_viewed` are handed values a helper or a model file wrote,
- * and holding them to their senders' files would fail every one. The price
- * is that the check is thin for a common word, which some file always
- * writes. It catches what it was built for: a value declared for a sender
- * that was never written, as `ai_import` and `mixed` were (#517).
+ * The files a file reaches by a relative specifier, among `files` (`path -> text`): each `import`,
+ * `export … from` and `import()` naming `./x` or `../x` lands on `x.ts`, else `x/index.ts`, else
+ * nowhere. TypeScript's own scan reads the specifiers, so one in a comment or a string is none. A
+ * package specifier is never followed: the app names its own files only relatively, as tsconfig
+ * declares no `paths`.
  */
-function valueProblems(taxonomy, sources) {
-  const texts = sources.map(source => blankComments(source.text));
+function importsOf(path, files) {
+  const reached = [];
+  for (const { fileName } of ts.preProcessFile(files.get(path), true, false).importedFiles) {
+    if (!/^\.\.?\//.test(fileName)) continue;
+    const base = posix.normalize(posix.join(posix.dirname(path), fileName));
+    const file = [`${base}.ts`, `${base}/index.ts`].find(candidate => files.has(candidate));
+    if (file) reached.push(file);
+  }
+  return reached;
+}
+
+/**
+ * Pure: each event's senders and their import graph, as `event -> { senders, graph }`, each a Set
+ * of paths. An event's senders are the files that call its wrapper (CALL_SITE, comments blanked);
+ * its graph is those files and every file they import, re-export or load with `import()`,
+ * followed to any depth (importsOf). Only the app's own files are entered: never a testing helper
+ * (isAppSource), and never a file SKIP_PREFIXES names, since the taxonomy quotes every value and
+ * the service declares every wrapper, so either would pass every value. An event no file sends
+ * has no graph. Each file's imports are read once, however many graphs reach it.
+ */
+function senderGraphs(sources) {
+  const files = new Map(
+    sources
+      .filter(({ path }) => isAppSource(path) && !SKIP_PREFIXES.includes(path))
+      .map(({ path, text }) => [path, text])
+  );
+  const senders = new Map();
+  for (const [path, text] of files) {
+    for (const match of blankComments(text).matchAll(CALL_SITE)) {
+      const event = eventNameOf(match[1]);
+      senders.set(event, (senders.get(event) ?? new Set()).add(path));
+    }
+  }
+  const edges = new Map();
+  const reach = path => {
+    if (!edges.has(path)) edges.set(path, importsOf(path, files));
+    return edges.get(path);
+  };
+  const graphs = new Map();
+  for (const [event, sent] of senders) {
+    const graph = new Set(sent);
+    const queue = [...graph];
+    while (queue.length > 0) {
+      for (const next of reach(queue.pop())) {
+        if (graph.has(next)) continue;
+        graph.add(next);
+        queue.push(next);
+      }
+    }
+    graphs.set(event, { senders: sent, graph });
+  }
+  return graphs;
+}
+
+/**
+ * Every value the taxonomy declares that nothing its event's senders import writes as a quoted
+ * literal. `sources` is `{ path, text }` for each file a value could be written in; comments are
+ * blanked first, so a value named in one is not written. A value counts only when a file in its
+ * event's senders' import graph (senderGraphs) quotes it, wherever the quote stands, a type
+ * included: `receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or a model
+ * file wrote, and their senders import those files. The graph runs down from a sender, never up
+ * to its callers, so the values `receipt_import`'s callers hand in (`path`'s `camera`, `wizard`
+ * and `form`, and `failure`'s `nothing_extracted` and `queue_write`) pass only because types in
+ * its sender's graph spell them out (`ReceiptDoor`, `ReceiptFailureReason`, `ReceiptFailureClass`);
+ * typing those from AnalyticsEventParams would fail all five. An event no file sends is left to the
+ * dead-event check. A value is reported at the taxonomy and at each of its event's senders, the
+ * files a developer can write it in or have import it. `graphs` is senderGraphs(sources), passed
+ * in by a caller that also reads it.
+ *
+ * It is a floor, not a proof that the sender can produce the value: a graph runs to any depth
+ * and through type-only imports, and a common word (`none`) has several writers in one graph.
+ * It catches what it was built for: a value declared for a sender that was never written, as
+ * `ai_import` and `mixed` were (#517), now even when some file the sender never reaches writes
+ * the same word.
+ */
+function valueProblems(taxonomy, sources, graphs = senderGraphs(sources)) {
+  const texts = new Map(sources.map(source => [source.path, blankComments(source.text)]));
   const problems = [];
   for (const [event, { params }] of Object.entries(taxonomy)) {
+    if (!graphs.has(event)) continue;
+    const { senders, graph } = graphs.get(event);
+    const written = [...graph].map(path => texts.get(path));
     for (const [parameter, values] of Object.entries(params ?? {})) {
       if (!Array.isArray(values) || isCoerced(values)) continue;
       for (const value of values) {
         const quoted = new RegExp(`(['"\`])${escapeRegExp(value)}\\1`);
-        if (!texts.some(text => quoted.test(text))) {
+        if (!written.some(text => quoted.test(text))) {
           problems.push({
-            message: `${event}.${parameter} declares \`${value}\`, which no code under ${SOURCE_DIR} writes`,
-            sites: [TAXONOMY],
+            message:
+              `${event}.${parameter} declares \`${value}\`, which nothing its senders import writes; ` +
+              'write it in a sender below or a file one imports, or drop it from the taxonomy',
+            sites: [TAXONOMY, ...senders],
           });
         }
       }
@@ -280,16 +629,12 @@ function valueProblems(taxonomy, sources) {
   return problems;
 }
 
-// ---------------------------------------------------------------- self-test
-
-function selfTest() {
+async function selfTest() {
   const results = [];
   const check = (name, actual, expected) => {
     results.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   };
 
-  // `action` is shared by two events and `method` is declared once; an event
-  // with no parameters declares none.
   const taxonomy = {
     first: { since: '1.0.0', params: { method: ['a', 'b'], setting: ['x'] } },
     second: { since: '1.0.0', params: { action: ['x', 'y'] } },
@@ -298,8 +643,6 @@ function selfTest() {
   };
   const names = ['method', 'setting', 'action'];
 
-  // Lines: the table's rows start on 6, its end marker follows them, and the
-  // dimension list's start marker sits two lines under the step.
   const page = (rows, dimensions, { table = true, list = true } = {}) =>
     [
       '### Parameter values',
@@ -377,7 +720,69 @@ function selfTest() {
     'the custom-dimension list under Console setup has its markers but names no parameter',
   ]);
 
-  // ---- declared values against the code that could send them
+  const celled = {
+    add: { since: '1.0.0', params: { method: ['manual', 'scan'], count: ['0', '1', '2', '3'] } },
+    confirm: { since: '1.0.0', params: { method: ['manual'], action: ['keep'] } },
+    household: { since: '1.0.0', params: { action: ['share', 'unshare'] } },
+  };
+  const cellPage = rows =>
+    [
+      '### Parameter values',
+      '',
+      '<!-- analytics-params:start -->',
+      '| Parameter | Values |',
+      '|---|---|',
+      ...rows.map(([name, cell]) => `| \`${name}\` | ${cell} |`),
+      '<!-- analytics-params:end -->',
+    ].join('\n');
+  const cellMessages = rows => valueCellProblems(celled, cellPage(rows)).map(problem => problem.message);
+
+  check(
+    'a value the doc lists and the taxonomy does not is reported',
+    valueCellProblems(
+      celled,
+      cellPage([
+        ['method', '`manual`, `scan`, `import` — the form was filled by hand, by a scan, or by an import'],
+        ['count', '`0`, `1`, `2`, `3`'],
+      ])
+    ).map(({ message, sites }) => [message, ...sites]),
+    [['`method` lists `import`, which no event declares', 'docs/analytics.md:6']]
+  );
+  check(
+    'a declared value missing from its cell is reported',
+    cellMessages([
+      ['method', '`manual` — the form was filled by hand'],
+      ['count', '`0`, `1`, `2`, `3`'],
+    ]),
+    ['`method` omits declared `scan`']
+  );
+  check(
+    'an event name in a cell is not a value',
+    cellMessages([
+      ['method', '`manual`, `scan` — a confirmed import sends `confirm`, not this'],
+      ['action', 'Per event. `confirm`: `keep`. `household`: `share`, `unshare`'],
+    ]),
+    []
+  );
+  check(
+    'a declared value that is also an event name can be listed',
+    valueCellProblems(
+      { ...celled, scan: { since: '1.0.0', params: {} } },
+      cellPage([
+        ['method', '`manual`, `scan`'],
+        ['action', '`keep`, `share`, `unshare`; a scan also sends `scan`'],
+      ])
+    ).map(problem => problem.message),
+    []
+  );
+  check(
+    'a digit range stands for each digit',
+    cellMessages([
+      ['method', '`manual`, `scan`'],
+      ['count', '`0`–`3` — how many were attached'],
+    ]),
+    []
+  );
 
   const valued = {
     add: { since: '1.0.0', params: { method: ['manual', 'scan'], has_tags: ['true', 'false'], count: ['0', '1', '2'] } },
@@ -385,50 +790,330 @@ function selfTest() {
   };
   const source = (path, text) => ({ path, text });
   const values = sources => valueProblems(valued, sources).map(problem => problem.message);
+  const sends = 'analytics.trackAdd(added); analytics.trackView(viewed);\n';
+  const notWritten = (name, value) =>
+    `${name} declares \`${value}\`, which nothing its senders import writes; ` +
+    'write it in a sender below or a file one imports, or drop it from the taxonomy';
 
   check(
-    'every value written somewhere, in any quote, reports nothing',
+    "every value its senders' graph writes, in any quote, reports nothing",
     values([
-      source('a.ts', "track({ method: scanned ? 'scan' : \"manual\" });"),
-      source('b.ts', 'const KIND = `list`;'),
+      source('a.ts', `${sends}import { KIND } from './b';\ntrack({ method: scanned ? 'scan' : "manual" });`),
+      source('b.ts', 'export const KIND = `list`;'),
     ]),
     []
   );
   check(
     'a value no code writes is reported once for each event and parameter that declares it',
-    values([source('a.ts', "track({ method: 'scan', kind: 'list' });")]),
+    values([source('a.ts', `${sends}track({ method: 'scan', kind: 'list' });`)]),
     [
-      'add.method declares `manual`, which no code under src/app writes',
-      'view.method declares `manual`, which no code under src/app writes',
+      notWritten('add.method', 'manual'),
+      notWritten('view.method', 'manual'),
     ]
   );
   check(
     'a value named only in a comment is not written',
     values([
-      source('a.ts', "/* 'manual' and 'list' were sent once */\n// method: 'scan'\ntrack({ method: 'manual', kind: 'list' });"),
+      source('a.ts', `${sends}/* 'manual' and 'list' were sent once */\n// method: 'scan'\ntrack({ method: 'manual', kind: 'list' });`),
     ]),
-    ['add.method declares `scan`, which no code under src/app writes']
+    [notWritten('add.method', 'scan')]
   );
   check(
     'a value that is only part of a longer word is not written',
-    values([source('a.ts', "track({ method: 'manual_entry', other: 'rescan', kind: 'list' }); const m = 'manual';")]),
-    ['add.method declares `scan`, which no code under src/app writes']
+    values([source('a.ts', `${sends}track({ method: 'manual_entry', other: 'rescan', kind: 'list' }); const m = 'manual';`)]),
+    [notWritten('add.method', 'scan')]
   );
   check(
     'a parameter the wrapper fills from a boolean or a number is not looked for',
-    values([source('a.ts', "track({ method: 'manual', other: 'scan', kind: 'list', has_tags: tags.length > 0, count });")]),
+    values([source('a.ts', `${sends}track({ method: 'manual', other: 'scan', kind: 'list', has_tags: tags.length > 0, count });`)]),
     []
   );
   check(
     'a value list that mixes words with digits is looked for whole',
-    valueProblems({ mixed: { since: '1.0.0', params: { step: ['1', 'done'] } } }, [source('a.ts', "go('done')")])
-      .map(problem => problem.message),
-    ['mixed.step declares `1`, which no code under src/app writes']
+    valueProblems({ mixed: { since: '1.0.0', params: { step: ['1', 'done'] } } }, [
+      source('a.ts', "analytics.trackMixed(step);\ngo('done')"),
+    ]).map(problem => problem.message),
+    [notWritten('mixed.step', '1')]
   );
   check(
-    'no sources at all reports every value, which is how an emptied walk would show',
-    valueProblems({ only: { since: '1.0.0', params: { kind: ['list'] } } }, []).map(problem => problem.message),
-    ['only.kind declares `list`, which no code under src/app writes']
+    'an event nothing sends is left to the dead-event check',
+    valueProblems({ only: { since: '1.0.0', params: { kind: ['list'] } } }, [
+      source('a.ts', "export const KIND = 'other';"),
+    ]).map(problem => problem.message),
+    []
+  );
+
+  const graphed = { add: { since: '1.0.0', params: { method: ['manual', 'scan'] } } };
+  const graphValues = (sources, taxonomy = graphed) =>
+    valueProblems(taxonomy, sources).map(problem => problem.message);
+  const addForm = lines =>
+    source(
+      'src/app/features/add/add-form.component.ts',
+      [...lines, "analytics.trackAdd({ method: scanned ? SCANNED : 'manual' });"].join('\n')
+    );
+  const scanned = path => source(path, "export const SCANNED = 'scan';");
+
+  check(
+    "a value written only outside its sender's import graph is reported",
+    graphValues([
+      addForm([]),
+      source(
+        'src/app/features/scan/scan.utils.ts',
+        "// analytics.trackAdd({ method: SCANNED });\nexport const SCANNED = 'scan';"
+      ),
+    ]),
+    [notWritten('add.method', 'scan')]
+  );
+  check(
+    'a value nothing its senders import writes is reported at the taxonomy and at each sender',
+    valueProblems(graphed, [
+      addForm([]),
+      source('src/app/features/add/quick-add.component.ts', "analytics.trackAdd({ method: 'manual' });"),
+      scanned('src/app/features/scan/scan.utils.ts'),
+    ]).map(({ message, sites }) => [message, ...sites]),
+    [
+      [
+        'add.method declares `scan`, which nothing its senders import writes; ' +
+          'write it in a sender below or a file one imports, or drop it from the taxonomy',
+        TAXONOMY,
+        'src/app/features/add/add-form.component.ts',
+        'src/app/features/add/quick-add.component.ts',
+      ],
+    ]
+  );
+  check(
+    'a value an imported helper writes passes',
+    graphValues([
+      addForm(["import { methodOf } from '../../core/utils/method.utils';"]),
+      source(
+        'src/app/core/utils/method.utils.ts',
+        "import { SCANNED } from '../../models/method.model';\nexport const methodOf = () => SCANNED;"
+      ),
+      scanned('src/app/models/method.model.ts'),
+    ]),
+    []
+  );
+  check(
+    'an index barrel is followed',
+    graphValues([
+      addForm(["import { SCANNED } from '../../shared';"]),
+      source('src/app/shared/index.ts', "export * from './method';"),
+      scanned('src/app/shared/method.ts'),
+    ]),
+    []
+  );
+  check(
+    'a skipped file is never entered',
+    graphValues(
+      [
+        addForm([
+          "import { ANALYTICS_EVENTS } from '../../core/config/analytics-events';",
+          "import { fakeCamera } from '../../core/services/testing/camera-fake';",
+        ]),
+        source(
+          'src/app/core/config/analytics-events.ts',
+          "import { SCANNED } from '../../models/method.model';\nexport const ANALYTICS_EVENTS = { add: ['manual', 'scan', 'camera'] };"
+        ),
+        scanned('src/app/models/method.model.ts'),
+        source('src/app/core/services/testing/camera-fake.ts', "export const fakeCamera = 'camera';"),
+      ],
+      { add: { since: '1.0.0', params: { method: ['manual', 'scan', 'camera'] } } }
+    ),
+    [
+      notWritten('add.method', 'scan'),
+      notWritten('add.method', 'camera'),
+    ]
+  );
+  check(
+    'a dynamic import() is followed',
+    graphValues([
+      addForm(["const scanStep = () => import('./scan-step').then(step => step.SCANNED);"]),
+      scanned('src/app/features/add/scan-step.ts'),
+    ]),
+    []
+  );
+  check(
+    'an import cycle ends',
+    graphValues([
+      addForm(["import { SCANNED } from './add-form.values';"]),
+      source(
+        'src/app/features/add/add-form.values.ts',
+        "import { AddFormComponent } from './add-form.component';\nexport const SCANNED = 'scan';"
+      ),
+    ]),
+    []
+  );
+
+  const helperCall = "analytics.trackReportView({ report_type: 'list' }); fake.trackOther();";
+  const read = appCode(
+    [
+      source('src/app/core/services/testing/report-fake.ts', helperCall),
+      source('src/app/features/reports/reports.testing.ts', helperCall),
+      source('src/app/features/reports/reports.component.ts', `\n${helperCall}`),
+    ],
+    ['report_view']
+  );
+  check(
+    'a testing helper is neither a source nor a call site',
+    {
+      sources: read.sources.map(file => file.path),
+      calls: [...(read.callSites.get('report_view') ?? [])],
+      unrelated: read.unknownMethods,
+    },
+    {
+      sources: ['src/app/features/reports/reports.component.ts'],
+      calls: ['src/app/features/reports/reports.component.ts:2'],
+      unrelated: 1,
+    }
+  );
+
+  const templateCalls = (files, events = ['report_view']) =>
+    templateCallProblems(templatesOf(files), events).map(problem => problem.message);
+  check(
+    'a tracking call in a template is reported',
+    templateCalls([
+      source(
+        'src/app/features/reports/reports.component.html',
+        [
+          '<!--',
+          '  <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+          '-->',
+          '<section>',
+          '  <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+          '</section>',
+        ].join('\n')
+      ),
+    ]),
+    ['src/app/features/reports/reports.component.html:5 calls trackReportView from a template; call it from the class']
+  );
+  check(
+    'a trackBy binding is not a call',
+    templateCalls(
+      [
+        source(
+          'src/app/features/transactions/transaction-list/transaction-list.component.html',
+          [
+            '<table mat-table [dataSource]="rows" [trackBy]="trackById">',
+            '  @for (row of rows; track trackById($index, row)) {',
+            '    <tr>{{ row.name }}</tr>',
+            '  }',
+            '  @for (cell of cells; track grid.trackCell($index, cell)) {',
+            '    <td>{{ cell }}</td>',
+            '  }',
+            '</table>',
+          ].join('\n')
+        ),
+      ],
+      ['report_view', eventNameOf('trackById')]
+    ),
+    []
+  );
+
+  const inlineComponent = source(
+    'src/app/features/reports/report-card.component.ts',
+    [
+      '@Component({',
+      "  selector: 'app-report-card',",
+      '  template: `',
+      '    <button type="button" (click)="analytics.trackReportView({ report_type: \'list\' })">Show</button>',
+      '  `,',
+      '})',
+      'export class ReportCardComponent {',
+      '  protected readonly analytics = inject(AnalyticsService);',
+      '  show(tab: string) { this.analytics.trackReportView({ report_type: tab }); }',
+      '}',
+    ].join('\n')
+  );
+  const quotedKey = source(
+    'src/app/features/reports/report-chip.component.ts',
+    [
+      '@Component({',
+      "  selector: 'app-report-chip',",
+      `  "template": "<a (click)='analytics.trackReportView({ report_type: tab })'>Show</a>",`,
+      '})',
+      'export class ReportChipComponent {',
+      '  protected readonly analytics = inject(AnalyticsService);',
+      '}',
+    ].join('\n')
+  );
+  const inline = appCode([inlineComponent, quotedKey], ['report_view']);
+  check(
+    'a tracking call in an inline template is reported, and the template is neither a call site nor a source',
+    {
+      problems: templateCalls([inlineComponent, quotedKey]),
+      calls: [...(inline.callSites.get('report_view') ?? [])],
+      unwritten: valueProblems({ report_view: { since: '1.0.0', params: { report_type: ['list'] } } }, [
+        ...inline.sources,
+        source(
+          'src/app/features/reports/reports.component.ts',
+          [
+            "import { ReportCardComponent } from './report-card.component';",
+            "import { ReportChipComponent } from './report-chip.component';",
+            'analytics.trackReportView({ report_type: tab });',
+          ].join('\n')
+        ),
+      ]).map(problem => problem.message),
+    },
+    {
+      problems: [
+        'src/app/features/reports/report-card.component.ts:4 calls trackReportView from a template; call it from the class',
+        'src/app/features/reports/report-chip.component.ts:3 calls trackReportView from a template; call it from the class',
+      ],
+      calls: ['src/app/features/reports/report-card.component.ts:9'],
+      unwritten: [notWritten('report_view.report_type', 'list')],
+    }
+  );
+
+  const taxonomyFile = [
+    '/** The events, their parameters and the values each may take. */',
+    'export const ANALYTICS_EVENTS = {',
+    "  add: { since: '1.0.0', params: { method: ['manual', 'scan'] } },",
+    "  create: { since: '1.0.0', params: {} },",
+    '} as const satisfies Record<string, { since: string; params: Record<string, readonly string[]> }>;',
+    '',
+    'export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS;',
+    '',
+    'export const ANALYTICS_EVENT_NAMES = Object.keys(ANALYTICS_EVENTS) as AnalyticsEventName[];',
+    '',
+    'export function validateAnalyticsParams(event: string, params: Record<string, unknown>): Record<string, string> | null {',
+    '  return event in ANALYTICS_EVENTS ? (params as Record<string, string>) : null;',
+    '}',
+  ].join('\n');
+  check('the loader reads the events the taxonomy file exports', await loadTaxonomy(taxonomyFile), {
+    add: { since: '1.0.0', params: { method: ['manual', 'scan'] } },
+    create: { since: '1.0.0', params: {} },
+  });
+  check(
+    'a taxonomy file that imports anything is refused',
+    await loadTaxonomy(`import type { Method } from './method';\n${taxonomyFile}`).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} imports ./method; it is loaded alone, so it must import nothing`
+  );
+  check(
+    'a taxonomy file that does not parse is refused',
+    await loadTaxonomy(taxonomyFile.replace("'manual', 'scan'", "'manual' 'scan'")).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY}:3 does not parse: ',' expected.`
+  );
+  check(
+    'a taxonomy file that exports no ANALYTICS_EVENTS is refused',
+    await loadTaxonomy(taxonomyFile.replaceAll('ANALYTICS_EVENTS', 'EVENTS')).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} exports no ANALYTICS_EVENTS object`
+  );
+  check(
+    'a taxonomy file that throws as it loads is refused by name',
+    await loadTaxonomy(`${taxonomyFile}\nexport const ORDER = ANALYTICS_EVENTS.add.params.missing.length;`).then(
+      () => 'loaded',
+      error => error.message
+    ),
+    `${TAXONOMY} does not load: Cannot read properties of undefined (reading 'length')`
   );
 
   let failed = 0;
@@ -450,15 +1135,15 @@ function selfTest() {
   console.log(`check-analytics-registry self-test: ${results.length} passed`);
 }
 
-// Before anything reads the repository: the fixtures above are all it needs.
 if (process.argv.includes('--self-test')) {
-  selfTest();
+  await selfTest();
   process.exit(0);
 }
 
-// ---------------------------------------------------------------- taxonomy
-
-const taxonomy = JSON.parse(readFileSync(TAXONOMY, 'utf8'));
+const taxonomy = await loadTaxonomy(readFileSync(TAXONOMY, 'utf8')).catch(error => {
+  console.error(error.message);
+  process.exit(1);
+});
 const taxonomyEvents = Object.keys(taxonomy);
 
 if (taxonomyEvents.length === 0) {
@@ -476,41 +1161,14 @@ for (const prefix of SKIP_PREFIXES) {
   }
 }
 
-// -------------------------------------------------------------- call sites
+const appFiles = walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') }));
+const { callSites, unknownMethods, sources } = appCode(appFiles, taxonomyEvents);
+const templates = templatesOf(appFiles);
+const templateCount = templates.length;
 
-/** event -> Set of `file:line` */
-const callSites = new Map();
-let unknownMethods = 0;
-/** Every file a declared value could be written in, for the value check. */
-const sources = [];
-
-for (const file of walk(SOURCE_DIR)) {
-  const normalized = relative('.', file);
-  if (SKIP_PREFIXES.some(prefix => normalized === prefix)) {
-    continue;
-  }
-
-  const raw = readFileSync(file, 'utf8');
-  sources.push({ path: normalized, text: raw });
-  const text = blankComments(raw);
-  CALL_SITE.lastIndex = 0;
-  let match;
-  while ((match = CALL_SITE.exec(text)) !== null) {
-    const event = eventNameOf(match[1]);
-    if (!taxonomyEvents.includes(event)) {
-      // Some other track*() method on some other object. Counted so the
-      // summary cannot quietly hide a renamed wrapper.
-      unknownMethods++;
-      continue;
-    }
-    const where = `${normalized}:${lineOf(text, match.index)}`;
-    const seen = callSites.get(event) ?? new Set();
-    seen.add(where);
-    callSites.set(event, seen);
-  }
+for (const { message, sites } of templateCallProblems(templates, taxonomyEvents)) {
+  fail(message, sites, { template: true });
 }
-
-// ------------------------------------------------------------------ tables
 
 const doc = readFileSync(DOC, 'utf8');
 
@@ -546,8 +1204,6 @@ if (rows.size === 0) {
   process.exit(1);
 }
 
-// -------------------------------------------------------------- event checks
-
 for (const event of taxonomyEvents) {
   const sites = callSites.get(event);
   const row = rows.get(event);
@@ -578,9 +1234,6 @@ for (const event of taxonomyEvents) {
     );
   }
 
-  // Both directions: every listed file must contain a call site, and every
-  // file containing one must be listed. One-directional checking lets a row
-  // keep pointing at a file the tagging moved out of.
   const actual = new Set([...sites].map(site => site.split(':')[0]));
   const listed = new Set(row.source);
   const missing = [...actual].filter(file => !listed.has(file));
@@ -602,8 +1255,6 @@ for (const event of rows.keys()) {
   }
 }
 
-// ------------------------------------------------------------- screen table
-
 const screens = sliceBetween(doc, 'analytics-screens');
 if (!screens) {
   console.error(`${DOC} is missing the <!-- analytics-screens:start/end --> markers.`);
@@ -617,8 +1268,6 @@ for (const line of routesText.split('\n')) {
   ROUTE_PATH.lastIndex = 0;
   let match;
   while ((match = ROUTE_PATH.exec(line)) !== null) {
-    // The layout route's empty path drops out of the screen name join, and the
-    // wildcard only ever redirects, so neither is a reportable screen.
     if (match[1] === '' || match[1] === '**') continue;
     routedPaths.add(match[1]);
   }
@@ -641,19 +1290,28 @@ for (const path of documentedScreens) {
   }
 }
 
-// ------------------------------------------------ parameter names in the doc
-
 for (const { message, sites } of parameterProblems(taxonomy, doc)) {
   fail(message, sites);
 }
 
-// ------------------------------------------- declared values in the code
-
-for (const { message, sites } of valueProblems(taxonomy, sources)) {
+for (const { message, sites } of valueCellProblems(taxonomy, doc)) {
   fail(message, sites);
 }
 
-// ------------------------------------------------------------------- report
+const eventGraphs = senderGraphs(sources);
+
+for (const { message, sites } of valueProblems(taxonomy, sources, eventGraphs)) {
+  fail(message, sites);
+}
+
+const graphSizes = [...eventGraphs]
+  .filter(([event]) => taxonomyEvents.includes(event))
+  .map(([, { graph }]) => graph.size);
+const graphRange =
+  graphSizes.length > 0
+    ? ` (${Math.min(...graphSizes)} to ${Math.max(...graphSizes)} of ${sources.length} source files)`
+    : '';
+const valueCells = tableNames(sliceBetween(doc, 'analytics-params')?.body ?? '').length;
 
 console.log(
   `Checked ${taxonomyEvents.length} events ` +
@@ -662,7 +1320,9 @@ console.log(
     `and ${routedPaths.size} routed paths against ${documentedScreens.size} documented screens, ` +
     `and ${declaredParameters(taxonomy).size} parameters against the Parameter values table ` +
     `and the custom-dimension list, ` +
-    `and every declared value against ${sources.length} source files`
+    `and ${valueCells} value cells against the values their parameters declare, ` +
+    `and every declared value against its senders' import graph${graphRange}, ` +
+    `and ${templateCount} templates for a tracking call`
 );
 
 if (failures.length > 0) {
@@ -673,10 +1333,14 @@ if (failures.length > 0) {
       console.error(`      ${site}`);
     }
   }
-  console.error(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
+  if (failures.some(failure => !failure.template)) {
+    console.error(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
+  }
   process.exit(1);
 }
 
 console.log(
-  `Every analytics call site and parameter is registered in ${DOC}, and every declared value is written in ${SOURCE_DIR}.`
+  `Every analytics call site and parameter is registered in ${DOC}, each value cell lists what its ` +
+    `parameter declares, no template makes a tracking call, ` +
+    `and every declared value is written by something its event's senders import.`
 );

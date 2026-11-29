@@ -28,8 +28,6 @@ describe('categorization.utils', () => {
     createCategory({ id: 'employment_salary', name: 'Salary', type: 'income' }),
   ];
 
-  // Default catalog entries as CategoryService writes them: the name is the
-  // i18n key, so the display name depends entirely on the reader's locale.
   const defaultCategories: Category[] = [
     createCategory({ id: 'food', name: 'categoryNames.food', type: 'expense' }),
     createCategory({
@@ -38,7 +36,6 @@ describe('categorization.utils', () => {
     createCategory({ id: 'transport', name: 'categoryNames.transport', type: 'expense' }),
     createCategory({ id: 'other_expense', name: 'categoryNames.otherExpense', type: 'expense' }),
   ];
-  // The active locale is not loaded, so t() echoes the key back.
   const untranslated = (name: string) => name;
 
   /**
@@ -135,14 +132,11 @@ describe('categorization.utils', () => {
       expect(catalog).toBe('food: Translated');
     });
 
-    /**
-     * A row's own direction, when the caller knows it, narrows the catalog it
-     * is offered: a model cannot answer wrong from a menu that never showed
-     * the other side. `defaultCatalog()` plus one explicit both-type entry —
-     * the shipped defaults carry none — is the realistic shape this actually
-     * runs over, expense and income groups alike.
-     */
     describe('a row type is given', () => {
+      /**
+       * The shipped defaults, which hold no both-type entry, plus one: the
+       * catalog a typed row is offered from, expense and income groups alike.
+       */
       const wholeCatalog = (): Category[] => [
         ...defaultCatalog(),
         createCategory({ id: 'other', name: 'categoryNames.other', type: 'both' }),
@@ -158,9 +152,6 @@ describe('categorization.utils', () => {
       });
 
       it('drops a child whose parent the type excludes', () => {
-        // The child's own type would fit; only the parent's does not. Proves
-        // the filter runs on the parent alone, the way a real default's child
-        // never can — every shipped child shares its parent's type.
         const mismatched: Category[] = [
           createCategory({ id: 'employment', name: 'Employment', type: 'income' }),
           createCategory({
@@ -168,12 +159,12 @@ describe('categorization.utils', () => {
           }),
         ];
 
-        expect(buildCategoryPromptCatalog(mismatched, identity, 'expense')).toBe('');
+        expect(buildCategoryPromptCatalog(mismatched, identity, 'expense'))
+          .withContext('an expense child under an income parent, a pair no shipped default holds')
+          .toBe('');
       });
 
       it('renders every active category when no type is given', () => {
-        // Today's behaviour, pinned: an untyped caller must still see the
-        // whole catalog, income and expense alike.
         const lines = buildCategoryPromptCatalog(wholeCatalog(), identity).split('\n');
 
         expect(lines).toContain('food: categoryNames.food');
@@ -212,8 +203,6 @@ describe('categorization.utils', () => {
       expect(result[1].confidence).toBe(0.8);
     });
 
-    // The chip quotes a percentage for `reported` alone, so the mark has to
-    // follow the number the answer carried and never the grade's value.
     describe('the source of the grade', () => {
       it('marks an answer that carried its own number as reported', () => {
         const result = applyCategorizations(
@@ -225,9 +214,24 @@ describe('categorization.utils', () => {
           categories
         );
         expect(result.map(r => r.categorySource)).toEqual(['reported', 'reported']);
+
+        const edges = applyCategorizations(
+          txns,
+          [
+            { index: 0, categoryId: 'food', confidence: 0 },
+            { index: 1, categoryId: 'transport', confidence: 1.7 },
+          ],
+          categories
+        );
+        expect([edges[0].confidence, edges[0].categorySource])
+          .withContext('a zero is a number the categorizer gave')
+          .toEqual([0, 'reported']);
+        expect([edges[1].confidence, edges[1].categorySource])
+          .withContext('a figure off the 0 to 1 scale is clamped, and still counts as the answer\'s own')
+          .toEqual([1, 'reported']);
       });
 
-      it('leaves the default grade unmarked, though it equals a grade a model could report', () => {
+      it('marks a placed answer with no number of its own as the model\'s', () => {
         const result = applyCategorizations(
           txns,
           [
@@ -236,8 +240,8 @@ describe('categorization.utils', () => {
           ],
           categories
         );
-        expect(result.map(r => r.confidence)).toEqual([0.8, 0.8]);
-        expect(result.every(r => !('categorySource' in r))).toBeTrue();
+        expect(result.map(r => r.confidence)).withContext('the default grade, the same 0.8 a model could report').toEqual([0.8, 0.8]);
+        expect(result.map(r => r.categorySource)).toEqual(['model', 'model']);
       });
 
       it('leaves an answer the catalogue could not place unmarked, whatever number came with it', () => {
@@ -247,7 +251,6 @@ describe('categorization.utils', () => {
           categories
         );
         expect('categorySource' in result[0]).toBeFalse();
-        // No entry at all for the second row.
         expect('categorySource' in result[1]).toBeFalse();
       });
 
@@ -301,11 +304,6 @@ describe('categorization.utils', () => {
       expect(result[1].confidence).toBe(0.7);
     });
 
-    /**
-     * A typed row's answer has to be its own type's category — otherwise the
-     * chip would show a salary line filed as an expense category, or the
-     * reverse. An untyped row (the cases above) is never checked at all.
-     */
     describe('a row carries its own type', () => {
       it('refuses an answer whose category is the other type', () => {
         const expenseRow: RawTransaction[] = [
@@ -351,14 +349,6 @@ describe('categorization.utils', () => {
     });
   });
 
-  /**
-   * The same grading ladder as applyCategorizations, entered from the other
-   * door: the import seams, where an extracted row's category is coerced to
-   * the catch-all for display. The distinction this exists to keep is between
-   * an answer that resolved to nothing and a row nobody ever categorized —
-   * the regex reader produces the second on every scan it handles, and
-   * grading it as the first would flag every one of those rows for review.
-   */
   describe('gradeCategorySuggestion', () => {
     it('keeps the extraction confidence when a category resolved', () => {
       expect(gradeCategorySuggestion({
@@ -387,7 +377,6 @@ describe('categorization.utils', () => {
 
       expect(graded.suggestedCategoryId).toBe(FALLBACK_CATEGORY_ID);
       expect(graded.categoryConfidence).toBe(UNRESOLVED_CATEGORY_CONFIDENCE);
-      // The band the review table reads; Vision's ~0.9 would have shown green.
       expect(graded.categoryConfidence).toBeLessThan(0.5);
     });
 
@@ -412,8 +401,6 @@ describe('categorization.utils', () => {
     });
 
     it('grades a resolved category on a never-attempted row by the id it carries', () => {
-      // categoryAttempted only decides how an ABSENT id is read; an id that is
-      // present was resolved by someone and keeps its own number.
       expect(gradeCategorySuggestion({
         suggestedCategoryId: 'transport',
         confidence: 0.64,
@@ -421,12 +408,6 @@ describe('categorization.utils', () => {
       })).toEqual({ suggestedCategoryId: 'transport', categoryConfidence: 0.64 });
     });
 
-    /**
-     * A typed row — the camera's cloud read knows each row's side — is filed
-     * only under its own side of the ledger, the way every other door files
-     * one: a refund line the reader named a grocery category is an answer
-     * the catalog cannot take for it.
-     */
     describe('for a typed row', () => {
       const both = createCategory({ id: 'gifts', name: 'Gifts', type: 'both' });
       const catalog = [...categories, both];
@@ -511,10 +492,6 @@ describe('categorization.utils', () => {
     });
 
     it('maps keywords to catalog IDs that actually exist by default', () => {
-      // The map is compiled in and names ids by hand, so the guard is that
-      // each one is a real default. Asserted against ids built the way
-      // CategoryService builds them rather than against an empty catalog,
-      // which could only ever restate the map back to itself.
       const catalog = defaultCatalog();
       const has = (id: string) => catalog.some(c => c.id === id);
       expect(has('food_coffeeAndDrinks')).toBeTrue();
@@ -548,10 +525,6 @@ describe('categorization.utils', () => {
     });
 
     it('reports an absent or non-string answer as unmatched', () => {
-      // Every caller reads this off a JSON.parse of a model answer, so an
-      // omitted field arrives as undefined and a model answering a
-      // single-value question with a list arrives as an array. Both are
-      // names nothing matched, not grounds for a TypeError.
       expect(matchCategoryName(undefined, categories, identity))
         .toEqual({ id: FALLBACK_CATEGORY_ID, matched: false });
       expect(matchCategoryName(null, categories, identity))
@@ -568,14 +541,6 @@ describe('categorization.utils', () => {
       ], identity)).toEqual({ id: 'transport_fuelAndGas', matched: true });
     });
 
-    /**
-     * A deleted built-in stays in the merged catalog as a stored override with
-     * isActive false, and the prompt never offers it — so a name that reaches
-     * the resolver matching one came from the model's own knowledge. Filing a
-     * receipt under it would resurrect a category the user removed, and the
-     * review chip reads the unfiltered catalog, so it would render under its
-     * real name and look like an ordinary suggestion.
-     */
     describe('a category the user deleted', () => {
       const withDeletedRestaurants = [
         createCategory({ id: 'food_groceries', name: 'categoryNames.groceries' }),
@@ -588,8 +553,6 @@ describe('categorization.utils', () => {
       });
 
       it('does not resolve by a display name in another shipped locale', () => {
-        // The locale pass is the reason the id check alone was not enough: it
-        // exists to catch an answer given in the receipt's language.
         expect(matchCategoryName('レストラン', withDeletedRestaurants, untranslated).matched)
           .toBeFalse();
       });
@@ -611,20 +574,10 @@ describe('categorization.utils', () => {
     });
 
     it('does not answer with a keyword id the catalog does not carry', () => {
-      // The map is compiled in and names defaults an account need not have.
-      // An id nothing can render is not a resolution; the chip shows
-      // "Unknown" for it, and the row is not flagged for review.
       expect(matchCategoryName('gas station', defaultCategories, untranslated))
         .toEqual({ id: FALLBACK_CATEGORY_ID, matched: false });
     });
 
-    /**
-     * The exact- and partial-name passes already read every shipped locale
-     * (they compare against `shippedNamesFor`, not the active bundle alone);
-     * only the keyword pass below them was English-only, so this section is
-     * scoped to what that pass alone can resolve: free text carrying no
-     * catalog name at all.
-     */
     describe('locales', () => {
       const catalog = defaultCatalog();
 
@@ -644,9 +597,6 @@ describe('categorization.utils', () => {
       });
 
       it('every keyword targets a category the default catalogue ships', () => {
-        // Built from the shipped groups, not written out, so a renamed or
-        // dropped default shows up here instead of the test only restating
-        // the table back to itself.
         const expenseIds = new Set(
           DEFAULT_EXPENSE_GROUPS.flatMap(group => [
             group.id,
@@ -660,13 +610,6 @@ describe('categorization.utils', () => {
     });
   });
 
-  /**
-   * The importer's own probe: an app reading back a Category column it wrote
-   * itself is checking a name against the account's own catalog, not guessing
-   * at free text — so this never runs the partial-name or keyword passes
-   * {@link matchCategoryName} falls through to, and refuses rather than
-   * guesses when a name lands on more than one active entry.
-   */
   describe('resolveExactCategoryName', () => {
     it('resolves an exported English name', () => {
       expect(resolveExactCategoryName('Food & Drinks', 'expense', categories, identity))
@@ -682,23 +625,15 @@ describe('categorization.utils', () => {
     it("resolves a custom category's own name", () => {
       const custom = [createCategory({ id: 'gym', name: 'Gym Membership', type: 'expense' })];
       expect(resolveExactCategoryName('Gym Membership', 'expense', custom, identity)).toBe('gym');
-      // Matched the same as every other pass: case folds, surrounding space does not.
       expect(resolveExactCategoryName('  gym membership  ', 'expense', custom, identity))
         .toBe('gym');
     });
 
     it('refuses a name nothing in the catalog carries', () => {
-      // The word an export writes for a category it could not find —
-      // refusing it here is what keeps that placeholder from ever resolving
-      // to a real category on the way back in.
       expect(resolveExactCategoryName('Unknown', 'expense', categories, identity)).toBeUndefined();
     });
 
     it('refuses the unknown-category word of every shipped language, over the built-in catalog, both ways', () => {
-      // An export names a category it cannot find in the reader's language,
-      // so any of these three can come back in the Category column. No
-      // shipped category may carry one of them, or an unknown row would
-      // re-import onto a real category.
       const catalog = defaultCatalog();
 
       for (const type of ['expense', 'income'] as const) {
@@ -742,9 +677,7 @@ describe('categorization.utils', () => {
         createCategory({ id: 'gifts', name: 'Gifts', type: 'both' }),
         createCategory({ id: 'gifts_expense', name: 'Gifts', type: 'expense' }),
       ];
-      // Both entries fit 'expense' — ambiguous.
       expect(resolveExactCategoryName('Gifts', 'expense', shared, identity)).toBeUndefined();
-      // Only the 'both' entry fits 'income' — resolves cleanly.
       expect(resolveExactCategoryName('Gifts', 'income', shared, identity)).toBe('gifts');
     });
   });

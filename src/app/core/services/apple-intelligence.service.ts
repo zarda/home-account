@@ -17,8 +17,6 @@ export class AppleIntelligenceService {
   detectAvailability(): void {
     AppleIntelligence.isAvailable()
       .then(({ available }) => this._available.set(available === true))
-      // The plugin is absent from every web build, so a rejection here is the
-      // ordinary path rather than a failure: report no model and say nothing.
       .catch(() => this._available.set(false));
   }
 

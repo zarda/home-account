@@ -1,0 +1,186 @@
+/**
+ * P3, targets under 40px and under 24px. For every shown control: its box,
+ * Material's touch-target span (a `*touch-target*` element inside it, or
+ * beside a native input), an absolutely placed `::after` that reaches past
+ * it, and, for a text field, a text area or a select inside a form field, the
+ * field's `.mat-mdc-text-field-wrapper`, whose press Material hands to the
+ * control, all joined into the area a press can land in. A span and an
+ * `::after` are first cut to every ancestor whose overflow clips them, since
+ * a press outside that clip never reaches them. A control whose joined area
+ * is under 40px on a side fails the house floor, and under 24px WCAG 2.5.8's
+ * as well; one whose own box is under 40px but whose span or `::after` holds
+ * the area to it reads as information, with both sizes. Five points of the
+ * area (its centre and 1px inside each edge's middle) are then asked
+ * `elementFromPoint`: a point that lands on another control of the same
+ * layer is a press the control does not get, and fails it whatever its size;
+ * a point that lands on another layer (an overlay pane or its backdrop over
+ * the page, or the page under a pane) is counted as under an overlay, a point
+ * on another control inside the same form field as in the field, and a point
+ * outside the window as unseen. A link inside a line of text is WCAG's inline
+ * exception and reads as information, counted apart from the floor's. A dialog still opening or closing is
+ * refused, and running animations are finished first. Rows { probe, route,
+ * selector, reading, verdict }, the last one the summary.
+ */
+(() => {
+  const route = location.pathname + location.search;
+  const opening = document.querySelector('mat-dialog-container:not(.mdc-dialog--open)');
+  if (opening) {
+    return [{ probe: 'P3', route, selector: 'mat-dialog-container', reading: 'a dialog is still opening or closing (no mdc-dialog--open): read again in a later evaluation', verdict: 'error' }];
+  }
+  const sel = (el) => {
+    const parts = [];
+    for (let n = el; n && n.nodeType === 1 && n !== document.body && parts.length < 5; n = n.parentElement) {
+      if (n.id && !/^(mat-|cdk-)/.test(n.id)) { parts.unshift(`#${CSS.escape(n.id)}`); break; }
+      let part = n.tagName.toLowerCase();
+      const classes = [...n.classList].filter((c) => !/^(ng-|cdk-|mdc-|mat-mdc-|mat-focus)/.test(c)).slice(0, 2);
+      if (classes.length) part += `.${classes.map((c) => CSS.escape(c)).join('.')}`;
+      const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [];
+      if (same.length > 1) part += `:nth-of-type(${same.indexOf(n) + 1})`;
+      parts.unshift(part);
+    }
+    return parts.join(' > ') || el.tagName.toLowerCase();
+  };
+  const rows = [];
+  const add = (selector, reading, verdict) => rows.push({ probe: 'P3', route, selector, reading, verdict });
+
+  document.getAnimations().forEach(a => { try { a.finish(); } catch {} });
+
+  const CONTROLS = [
+    'a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea', 'summary',
+    '[role="button"]', '[role="link"]', '[role="tab"]', '[role="menuitem"]', '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]', '[role="option"]', '[role="checkbox"]', '[role="radio"]', '[role="switch"]',
+    '[role="slider"]', '[role="combobox"]', '[tabindex]:not([tabindex="-1"])',
+  ].join(', ');
+  const FIELD_CONTROLS = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [role="combobox"]';
+  const px = (v) => (/^-?[\d.]+px$/.test(v) ? parseFloat(v) : null);
+  const box = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  const join = (a, b) => (b ? {
+    left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
+  } : a);
+  const meet = (a, b) => {
+    const m = {
+      left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
+      right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom),
+    };
+    return m.right > m.left && m.bottom > m.top ? m : null;
+  };
+  const clipped = (b, from) => {
+    for (let a = from; a && b && a !== document.documentElement; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.display === 'inline' || s.display === 'contents') continue;
+      const onX = s.overflowX !== 'visible';
+      const onY = s.overflowY !== 'visible';
+      if (!onX && !onY) continue;
+      const r = a.getBoundingClientRect();
+      const left = r.left + a.clientLeft;
+      const top = r.top + a.clientTop;
+      b = meet(b, {
+        left: onX ? left : -Infinity, right: onX ? left + a.clientWidth : Infinity,
+        top: onY ? top : -Infinity, bottom: onY ? top + a.clientHeight : Infinity,
+      });
+    }
+    return b;
+  };
+  const size = (b) => (b ? `${Math.round(b.right - b.left)}×${Math.round(b.bottom - b.top)}` : null);
+  const afterBox = (el, r) => {
+    const host = getComputedStyle(el);
+    const s = getComputedStyle(el, '::after');
+    if (s.content === 'none' || s.content === 'normal' || s.display === 'none' || s.position !== 'absolute') return null;
+    if (host.position === 'static') return null;
+    const pad = {
+      left: r.left + parseFloat(host.borderLeftWidth), right: r.right - parseFloat(host.borderRightWidth),
+      top: r.top + parseFloat(host.borderTopWidth), bottom: r.bottom - parseFloat(host.borderBottomWidth),
+    };
+    const [l, t, ri, bo, w, h] = [s.left, s.top, s.right, s.bottom, s.width, s.height].map(px);
+    const left = l !== null ? pad.left + l : (ri !== null && w !== null ? pad.right - ri - w : null);
+    const right = ri !== null ? pad.right - ri : (left !== null && w !== null ? left + w : null);
+    const top = t !== null ? pad.top + t : (bo !== null && h !== null ? pad.bottom - bo - h : null);
+    const bottom = bo !== null ? pad.bottom - bo : (top !== null && h !== null ? top + h : null);
+    if ([left, right, top, bottom].some((v) => v === null) || right <= left || bottom <= top) return null;
+    return clipped({ left, top, right, bottom }, el);
+  };
+  const touchSpans = (el) => {
+    const spans = [...el.querySelectorAll('[class*="touch-target"]')];
+    if (el.matches('input') && el.parentElement) spans.push(...el.parentElement.querySelectorAll(':scope > [class*="touch-target"]'));
+    return spans
+      .filter((s) => getComputedStyle(s).display !== 'none')
+      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement))
+      .filter((b) => b && b.right > b.left && b.bottom > b.top)
+      .reduce((all, b) => join(b, all), null);
+  };
+  const fieldWrapper = (el) => (el.matches(FIELD_CONTROLS)
+    ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
+    : null);
+  const layer = (n) => n.closest('.cdk-overlay-pane, .cdk-overlay-backdrop') ?? document.body;
+  const reaches = (el, hit, wrapper) => {
+    if (!hit) return false;
+    if (el === hit || el.contains(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit))) return true;
+    if (!wrapper?.contains(hit)) return false;
+    const control = hit.closest(CONTROLS);
+    return !control || !wrapper.contains(control);
+  };
+  const inline = (el) => el.matches('a') && getComputedStyle(el).display === 'inline'
+    && [...(el.parentElement?.childNodes ?? [])].some((n) => n !== el && n.nodeType === 3 && n.textContent.trim());
+
+  let targets = 0;
+  let under40 = 0;
+  let under24 = 0;
+  let covered = 0;
+  let heldBySpan = 0;
+  let underOverlay = 0;
+  let inlineLinks = 0;
+  for (const el of document.querySelectorAll(CONTROLS)) {
+    if (el.closest('[aria-hidden="true"], [inert]')) continue;
+    if (!el.checkVisibility({ visibilityProperty: true })) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    targets++;
+    const span = touchSpans(el);
+    const after = afterBox(el, r);
+    const wrapper = fieldWrapper(el);
+    const field = wrapper ? box(wrapper.getBoundingClientRect()) : null;
+    const area = join(join(join(box(r), span), after), field);
+    const w = area.right - area.left;
+    const h = area.bottom - area.top;
+    const cx = (area.left + area.right) / 2;
+    const cy = (area.top + area.bottom) / 2;
+    const points = [[cx, cy], [area.left + 1, cy], [area.right - 1, cy], [cx, area.top + 1], [cx, area.bottom - 1]];
+    let hits = 0;
+    let unseen = 0;
+    let overlaid = 0;
+    let inField = 0;
+    const others = [];
+    for (const [x, y] of points) {
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) { unseen++; continue; }
+      const hit = document.elementFromPoint(x, y);
+      if (reaches(el, hit, wrapper)) { hits++; continue; }
+      if (hit && layer(hit) !== layer(el)) { overlaid++; continue; }
+      const control = hit?.closest(CONTROLS);
+      if (!control || control === el) continue;
+      if (wrapper?.contains(control)) { inField++; continue; }
+      others.push(sel(control));
+    }
+    if (overlaid) underOverlay++;
+    const small = Math.min(w, h);
+    const floor = small < 24 ? 24 : small < 40 ? 40 : null;
+    const held = !floor && !wrapper && Math.min(r.width, r.height) < 40;
+    if (!floor && !others.length && !held) continue;
+    const exempt = inline(el) && !others.length;
+    if (floor === 24 && !exempt) under24++;
+    if (floor && !exempt) under40++;
+    if (floor && exempt) inlineLinks++;
+    if (others.length) covered++;
+    if (held) heldBySpan++;
+    add(sel(el), {
+      name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
+      box: size(box(r)), span: size(span), after: size(after), field: size(field), area: size(area),
+      under: floor, ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
+      hits: `${hits}/${points.length - unseen}`, unseen, underOverlay: overlaid, inField, takenBy: [...new Set(others)],
+      disabled: el.matches(':disabled, [aria-disabled="true"]'),
+    }, (floor || others.length) && !exempt ? 'fail' : 'info');
+  }
+
+  add('(summary)', { targets, under40, under24, covered, heldBySpan, inlineLinks, underOverlay, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
+  return rows;
+})()

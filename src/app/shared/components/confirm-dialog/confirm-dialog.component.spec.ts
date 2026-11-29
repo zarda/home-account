@@ -65,8 +65,6 @@ describe('ConfirmDialogComponent', () => {
     expect(buttons[1].textContent).toContain('Delete');
   });
 
-  // A glyph fills its box only when its line box is its font size, so the
-  // circle that centres the box centres the glyph.
   it('sizes its icon at --text-2xl, its box and line box the same', () => {
     const icon = fixture.nativeElement.querySelector('mat-icon') as HTMLElement;
     expect(icon?.textContent?.trim()).toBe('delete');
@@ -74,10 +72,6 @@ describe('ConfirmDialogComponent', () => {
   });
 
   describe('label fallbacks', () => {
-    // Regression: the fallbacks were hardcoded English 'Cancel'/'Confirm',
-    // which leaked into ja/tc locales whenever a caller omitted a label.
-    // They now go through the translation pipe (raw keys render under Karma
-    // because i18n assets are not served in tests).
     it('falls back to translated common.cancel / common.confirm keys', async () => {
       TestBed.resetTestingModule();
       const bareData: ConfirmDialogData = { title: 'T', message: 'M' };
@@ -212,16 +206,11 @@ describe('ConfirmDialogComponent', () => {
         const circle = icon.parentElement as HTMLElement;
         for (const theme of THEMES) {
           withTheme(theme, () => {
-            // A 24px glyph: a graphic, and large text to axe while Karma
-            // serves no icon font, so 3:1 either way.
             expect(ratio(paintedColor(icon), paintedBackground(circle)))
               .withContext(`${theme} ${variant.name} icon on its circle`)
               .toBeGreaterThanOrEqual(3);
-            // Not a contrast bar: the floor a tint must clear to show as a
-            // circle at all. --color-primary-light measures 1.06 on the
-            // light dialog, which is why the default circle mixes its own.
             expect(ratio(paintedBackground(circle), paintedBackground(host)))
-              .withContext(`${theme} ${variant.name} circle on the dialog`)
+              .withContext(`${theme} ${variant.name} circle on the dialog, past the floor a tint must clear to show as a circle at all, not a contrast bar (--color-primary-light measures 1.06 on the light dialog)`)
               .toBeGreaterThanOrEqual(1.1);
           });
         }

@@ -18,11 +18,7 @@ export const AI_PREFERENCES_SCHEMA_VERSION = 1;
  * map means "moved forward once", not "not offered".
  */
 const MODEL_ID_REPLACEMENTS: Record<string, string> = {
-  // Shut down upstream — listed under "Previous models" on ai.google.dev. It
-  // was the default for both text and vision, so most stored blobs name it.
   'gemini-3.1-flash-lite-preview': DEFAULT_TEXT_MODEL,
-  // Dropped from the catalog in favour of 3.7 Flash. A stored id the catalog
-  // no longer lists leaves the settings dropdown showing nothing at all.
   'gemini-3.1-pro-preview': 'gemini-3.7-flash',
 };
 
@@ -56,6 +52,10 @@ const MODEL_FIELDS = ['textModel', 'visionModel', 'openaiModel', 'claudeModel'] 
  * defaults. The defaults carry the current stamp, so merging first hands a
  * legacy blob a version it never had and the migration silently declines to
  * run.
+ *
+ * A field the blob lacks stays absent, never set to undefined: the caller
+ * spreads the result over the defaults, and an explicit undefined would blank
+ * the default it lands on.
  */
 export function migrateModelPreferences<T extends VersionedModelPreferences>(
   stored: T,
@@ -65,15 +65,10 @@ export function migrateModelPreferences<T extends VersionedModelPreferences>(
   }
 
   const prefs = { ...stored, schemaVersion: AI_PREFERENCES_SCHEMA_VERSION };
-  // One mutable view over the four fields, rather than a cast per assignment:
-  // the ids are strings whatever the caller's blob is typed as.
   const fields = prefs as unknown as Record<string, unknown>;
 
   for (const field of MODEL_FIELDS) {
     const current = fields[field];
-    // `in` rather than a truthiness check on the lookup: a blob without the
-    // field must not gain it as undefined, and a replacement is only ever
-    // applied to an id the map actually names.
     if (typeof current === 'string' && current in MODEL_ID_REPLACEMENTS) {
       fields[field] = MODEL_ID_REPLACEMENTS[current];
     }

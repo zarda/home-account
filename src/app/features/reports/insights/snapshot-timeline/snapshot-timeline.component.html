@@ -26,8 +26,6 @@
       </div>
 
       @if (staleReasons().length > 0) {
-        <!-- Inline and persistent, not a snackbar: this has to stay visible
-             until the user decides what to do about it. -->
         <div class="stale-strip" role="status">
           <mat-icon>warning</mat-icon>
           <div class="stale-text">
@@ -48,7 +46,6 @@
           </button>
         </div>
       } @else if (showsDetectorNote()) {
-        <!-- Only our code changed, not their data: a footnote, not a warning. -->
         <p class="detector-note">
           {{ 'insights.detectorUpdatedNote' | translate }}
           <button

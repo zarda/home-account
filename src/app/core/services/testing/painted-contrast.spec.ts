@@ -1,12 +1,18 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NgModuleRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Rgb, contrastRatio } from '../../utils/color-contrast.utils';
+import { ThemeService } from '../theme.service';
+import { AccessibilityService } from '../accessibility.service';
+import { PageSnapshot, pageSnapshot, putPageBack } from './page-state';
 import {
   PALETTES,
   channels,
+  computedAs,
   expectPainted,
+  expectToken,
   hoverValue,
   inPalette,
+  keepTheThemeWhereFound,
   paintedBackground,
   paintedColor,
   paintedVerdict,
@@ -93,8 +99,6 @@ describe('painted-contrast', () => {
       const parent = box('background-color: #ffffff');
       const child = box('background-color: color-mix(in srgb, #3f51b5 6%, transparent)', parent);
 
-      // Chrome keeps the mix in its own space: the computed value is not an
-      // rgba() a naive parser would read.
       expect(getComputedStyle(child).backgroundColor.startsWith('color(srgb')).toBeTrue();
       expect(paintedBackground(child)).toEqual([243, 245, 251]);
     });
@@ -110,7 +114,6 @@ describe('painted-contrast', () => {
       const faded = box('background-color: #3f51b5; opacity: 0.7', outer);
       const child = box('', faded);
 
-      // 0.7 × #3f51b5 + 0.3 × #fafafa, whole channels.
       expect(paintedBackground(child)).toEqual([119, 132, 202]);
     });
 
@@ -248,6 +251,124 @@ describe('painted-contrast', () => {
     });
   });
 
+  describe('keepTheThemeWhereFound', () => {
+    const root = document.documentElement;
+    const THEME_CLASSES = ['light-theme', 'dark-theme'];
+    const themeClasses = () => THEME_CLASSES.filter(name => root.classList.contains(name));
+    /**
+     * What `<html>` carries as each case starts: light, high contrast on, reduced motion off and a scale of
+     * 1.15, so a case can move each of them either way.
+     */
+    const START: Pick<PageSnapshot, 'classes' | 'fontScale'> = { classes: ['light-theme', 'high-contrast'], fontScale: '1.15' };
+    const appState = (): Pick<PageSnapshot, 'classes' | 'fontScale'> => {
+      const { classes, fontScale } = pageSnapshot();
+      return { classes, fontScale };
+    };
+    /** The page this describe found, put back by hand: the helper is what is under test. */
+    let outside: PageSnapshot;
+    /**
+     * The module a case kept, which TestBed never takes down: destroyed once the page is read after the case, so
+     * the effects of the services it built stop, and AccessibilityService takes its listener off, instead of
+     * living on for the rest of the run.
+     */
+    let kept: NgModuleRef<unknown> | undefined;
+    /**
+     * A case that scrolled: the tall filler it added so the page could, and the scroll it left, which the helper
+     * leaves where it is. The filler goes, and the scroll is put back, once the page is read after the case.
+     */
+    let scrolled: { filler: HTMLElement; top: number } | undefined;
+    /**
+     * Stands in for the machine's system preference while a kept module builds a service, so the case reads no
+     * setting of the machine and the service listens on nothing the machine can fire.
+     */
+    const quietSystem = (media: string): void => {
+      spyOn(window, 'matchMedia').and.returnValue(
+        Object.assign(new EventTarget(), { matches: false, media }) as unknown as MediaQueryList
+      );
+    };
+
+    beforeEach(() => {
+      outside = pageSnapshot();
+      putPageBack({ ...outside, classes: [...START.classes], fontScale: START.fontScale });
+    });
+
+    afterEach(() => {
+      expect(appState())
+        .withContext(
+          "the app classes and the font scale the case found, read after the helper's own afterEach, which an inner describe's comes before"
+        )
+        .toEqual(START);
+      if (scrolled) {
+        expect((document.scrollingElement ?? root).scrollTop)
+          .withContext("the scroll the case left, read after the helper's own afterEach")
+          .toBe(scrolled.top);
+      }
+      try {
+        kept?.destroy();
+      } finally {
+        kept = undefined;
+        scrolled?.filler.remove();
+        scrolled = undefined;
+        putPageBack(outside);
+      }
+    });
+
+    describe('called in a describe', () => {
+      keepTheThemeWhereFound();
+
+      it('puts back a theme a case swapped by hand', () => {
+        root.classList.replace('light-theme', 'dark-theme');
+        expect(themeClasses()).withContext('the case swapped the theme').toEqual(['dark-theme']);
+      });
+
+      it('puts back a theme class a case took off', () => {
+        root.classList.remove('light-theme');
+        expect(themeClasses()).withContext('the case took the theme off').toEqual([]);
+      });
+
+      it('puts back the theme a ThemeService stamped on a module the case kept, whose injector never goes', () => {
+        quietSystem('(prefers-color-scheme: dark)');
+        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+        kept = TestBed.inject(NgModuleRef);
+        TestBed.inject(ThemeService).setTheme('dark');
+        TestBed.tick();
+        expect(themeClasses()).withContext("the kept module's ThemeService, forced dark").toEqual(['dark-theme']);
+      });
+
+      it('puts back high contrast, reduced motion and the font scale a case changed by hand', () => {
+        root.classList.remove('high-contrast');
+        root.classList.add('reduced-motion');
+        root.style.setProperty('--app-font-scale', '1.3');
+        expect(appState())
+          .withContext('the case changed each of them by hand')
+          .toEqual({ classes: ['light-theme', 'reduced-motion'], fontScale: '1.3' });
+      });
+
+      it('puts back what an AccessibilityService stamped on a module the case kept, whose injector never goes', () => {
+        quietSystem('(prefers-reduced-motion: reduce)');
+        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+        kept = TestBed.inject(NgModuleRef);
+        const accessibility = TestBed.inject(AccessibilityService);
+        accessibility.setHighContrast(false);
+        accessibility.setReducedMotion(true);
+        accessibility.setFontScale(1.3);
+        TestBed.tick();
+        expect(appState())
+          .withContext("the kept module's AccessibilityService, high contrast off, reduced motion on, at 1.3")
+          .toEqual({ classes: ['light-theme', 'reduced-motion'], fontScale: '1.3' });
+      });
+
+      it('leaves the scroll where the case left it', () => {
+        const page = document.scrollingElement ?? root;
+        const filler = document.body.appendChild(document.createElement('div'));
+        filler.style.height = '4000px';
+        scrolled = { filler, top: page.scrollTop + 120 };
+        page.scrollTo({ top: scrolled.top, behavior: 'instant' });
+        expect(page.scrollTop).withContext('the case scrolled the page 120px down').toBe(scrolled.top);
+      });
+    });
+  });
+
   describe('the palettes', () => {
     const root = document.documentElement;
     const PALETTE_CLASSES = ['light-theme', 'dark-theme', 'high-contrast'];
@@ -347,8 +468,6 @@ describe('painted-contrast', () => {
       });
     });
 
-    // A node the page does not draw still computes a colour and a background,
-    // so its words would read as painted in the token, at AA.
     it('refuses a node the page does not draw, rather than giving it a verdict', () => {
       const card = box('background-color: #ffffff');
       const unrendered = box('color: var(--text-primary); display: none', card);
@@ -382,6 +501,133 @@ describe('painted-contrast', () => {
         expect(verdict.colourMatches).withContext('the colour it reads').toBeTrue();
         expect(verdict.ratio).withContext('the token on white').toBeGreaterThanOrEqual(4.5);
       });
+    });
+
+    it('expectToken resolves the token as the property it compares, so a size is held to a size', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const words = box('font-size: var(--text-lg)');
+          words.textContent = 'Words';
+          expect(tokenValue('--text-lg', 'font-size')).withContext(`${theme}: the token, read as a size`).toMatch(/^[\d.]+px$/);
+          expectToken(words, '--text-lg', `${theme} size`, 'font-size');
+        });
+      }
+    });
+
+    it('expectToken refuses a node the page does not draw, and one not in the document, rather than comparing it', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const card = box('background-color: #ffffff');
+          const edges: [string, HTMLElement][] = [
+            ['display: none', box('border-top: 2px solid var(--border-primary); display: none', card)],
+            ['visibility: hidden', box('border-top: 2px solid var(--border-primary); visibility: hidden', card)],
+            ['no size', box('border-top: 2px solid var(--border-primary); width: 0; height: 0; overflow: hidden', card)],
+            ['drawn', box('border-top: 2px solid var(--border-primary)', card)],
+          ];
+          for (const [, edge] of edges) edge.textContent = 'Words';
+
+          for (const [label, edge] of edges.slice(0, 3)) {
+            expect(() => expectToken(edge, '--border-primary', `${theme} ${label}`, 'border-top-color'))
+              .withContext(`${theme}: ${label}`)
+              .toThrowError(/not drawn/);
+          }
+          expectToken(edges[3][1], '--border-primary', `${theme} drawn`, 'border-top-color');
+          expect(() => expectToken(document.createElement('div'), '--border-primary', `${theme} detached`, 'border-top-color'))
+            .withContext(`${theme}: detached`)
+            .toThrowError(/not in the document/);
+        });
+      }
+    });
+
+    it('expectToken refuses a name that is not a hyphenated longhand, and a token the palette does not define, rather than comparing what they read', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const card = box('background-color: #ffffff');
+          const edge = box('border-top: 2px solid #ffffff', card);
+          const words = box('', card);
+          edge.textContent = 'Words';
+          words.textContent = 'Words';
+
+          for (const property of ['borderTopColor', 'border-top', 'border-top-colour']) {
+            expect(() => expectToken(edge, '--border-primary', `${theme} edge`, property))
+              .withContext(`${theme}: ${property}`)
+              .toThrowError(/is not a longhand/);
+          }
+          expect(() => expectToken(words, '--no-such-token', `${theme} words`))
+            .withContext(`${theme}: a token no palette defines`)
+            .toThrowError(/--no-such-token is not defined/);
+        });
+      }
+    });
+
+    it('expectToken reads a border caught mid-transition at the colour it rests on', () => {
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const rest = tokenValue('--border-primary', 'border-top-color');
+          expect(rest).withContext(`${theme}: the token against the colour the edge starts from`).not.toBe('rgb(255, 255, 255)');
+          const card = box('background-color: #ffffff');
+          const edge = box('border-top: 2px solid #ffffff; transition: border-top-color 60s linear', card);
+          edge.textContent = 'Words';
+          expect(getComputedStyle(edge).borderTopColor)
+            .withContext(`${theme}: the colour the transition starts from`)
+            .toBe('rgb(255, 255, 255)');
+          edge.style.borderTopColor = 'var(--border-primary)';
+
+          expect(edge.getAnimations().length).withContext(`${theme}: the transition is running`).toBe(1);
+          expect(getComputedStyle(edge).borderTopColor)
+            .withContext(`${theme}: a plain read, caught mid-transition`)
+            .not.toBe(rest);
+          expectToken(edge, '--border-primary', `${theme} edge`, 'border-top-color');
+          expect(edge.getAnimations().length).withContext(`${theme}: the transition, once the edge is read`).toBe(0);
+        });
+      }
+    });
+
+    it('computedAs reads a raw colour as the browser computes it, once motion settles', () => {
+      const mix = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
+      const body = document.body;
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const edge = box(`border-top: 2px solid ${mix}`);
+          const read = computedAs(mix, 'border-top-color');
+          expect(read).withContext(`${theme}: a mix with transparent, kept in its own space`).toMatch(/^color\(srgb /);
+          expect(read).withContext(`${theme}: the mix, as an edge drawn in it computes`).toBe(getComputedStyle(edge).borderTopColor);
+
+          body.style.setProperty('transition', 'color 60s linear');
+          try {
+            expect(getComputedStyle(body).color).withContext(`${theme}: the page's colour before it moves`).not.toBe('rgb(255, 0, 0)');
+            body.style.setProperty('color', '#ff0000');
+            expect(body.getAnimations().length).withContext(`${theme}: the page's colour is in transition`).toBe(1);
+            expect(getComputedStyle(body).color)
+              .withContext(`${theme}: a plain read of the page's colour, caught mid-transition`)
+              .not.toBe('rgb(255, 0, 0)');
+            expect(computedAs('currentcolor'))
+              .withContext(`${theme}: the colour a probe takes from the page, once the page's transition has settled`)
+              .toBe('rgb(255, 0, 0)');
+          } finally {
+            body.style.removeProperty('transition');
+            body.style.removeProperty('color');
+          }
+        });
+      }
+    });
+
+    it('tokenValue reads a background and a size as computedAs reads var() of the token, and as a box set in it computes', () => {
+      const fill = box('background-color: var(--surface-card)');
+      const words = box('font-size: var(--text-lg)');
+      words.textContent = 'Words';
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          const background = tokenValue('--surface-card', 'background-color');
+          expect(background)
+            .withContext(`${theme}: a background, as computedAs reads var() of it`)
+            .toBe(computedAs('var(--surface-card)', 'background-color'));
+          expect(background).withContext(`${theme}: a background, as a box filled with it computes`).toBe(getComputedStyle(fill).backgroundColor);
+          const size = tokenValue('--text-lg', 'font-size');
+          expect(size).withContext(`${theme}: a size, as computedAs reads var() of it`).toBe(computedAs('var(--text-lg)', 'font-size'));
+          expect(size).withContext(`${theme}: a size, as words set in it compute`).toBe(getComputedStyle(words).fontSize);
+        });
+      }
     });
   });
 
@@ -428,11 +674,6 @@ describe('painted-contrast', () => {
     });
   });
 
-  /**
-   * Global and Material stylesheets are not rewritten by encapsulation, so a
-   * `:hover` can stand alone as a compound, and a state layer is a rule on a
-   * pseudo-element.
-   */
   describe('hoverValue on unencapsulated selectors', () => {
     let sheet: HTMLStyleElement;
 
@@ -461,7 +702,6 @@ describe('painted-contrast', () => {
       const item = classed('', list);
 
       expect(hoverValue(item, '.pc-list', 'color')).toBe('rgb(4, 5, 6)');
-      // The rule styles what is hovered inside the list, not the list itself.
       expect(() => hoverValue(list, '.pc-list', 'color')).toThrowError(/no :hover rule/);
     });
 
@@ -480,8 +720,9 @@ describe('painted-contrast', () => {
     it('reads a rule that paints a pseudo-element when asked for that pseudo-element', () => {
       const ripple = classed('pc-ripple', classed('pc-button'));
       expect(hoverValue(ripple, '.pc-button', 'opacity', '::before')).toBe('0.08');
-      // Written `:after`, the legacy form, which the CSSOM serialises as `::after`.
-      expect(hoverValue(ripple, '.pc-button', 'opacity', '::after')).toBe('0.12');
+      expect(hoverValue(ripple, '.pc-button', 'opacity', '::after'))
+        .withContext('the rule written :after, the legacy form, which the CSSOM serialises as ::after')
+        .toBe('0.12');
 
       const item = classed('', classed('pc-list'));
       expect(() => hoverValue(item, '.pc-list', 'color', '::before')).toThrowError(

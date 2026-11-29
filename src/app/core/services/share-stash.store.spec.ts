@@ -11,16 +11,6 @@ import {
 } from './share-stash.store';
 import { AuthService } from './auth.service';
 
-/**
- * Runs against the browser's real IndexedDB: the store's whole job is to
- * read rows the share-target service worker wrote with the raw IDB API, so
- * a mocked database would prove nothing about the shared schema.
- *
- * Nothing here calls deleteDB: it blocks on any connection a suite still
- * holds open, which is a documented source of flakiness in the offline
- * queue's spec. What is asserted is the shape the app opens and the
- * behavior over seeded rows, not a migration replay.
- */
 describe('ShareStashStore', () => {
   let store: ShareStashStore;
   let userId: ReturnType<typeof signal<string | null>>;
@@ -31,7 +21,6 @@ describe('ShareStashStore', () => {
       providers: [ShareStashStore, { provide: AuthService, useValue: { userId } }]
     });
     store = TestBed.inject(ShareStashStore);
-    // Also creates the database and stores on the first run.
     await store.clearAll();
   });
 
@@ -44,8 +33,14 @@ describe('ShareStashStore', () => {
   }
 
   /**
-   * Seeds the way the service worker writes: raw rows keyed by id. Opened
-   * versionless so the seed rides whatever version the app created.
+   * Seeds the way the service worker writes: raw rows keyed by id, into the
+   * browser's real IndexedDB, since a mocked one would prove nothing about the
+   * schema the two share. Opened versionless so the seed rides whatever
+   * version the app created.
+   *
+   * No case deletes the database: deleteDB blocks on any connection a suite
+   * still holds open, so each case starts from `clearAll()` instead, and the
+   * upgrade from version 1 is never replayed.
    */
   async function seed(id: string, overrides: Partial<StashedShare> = {}): Promise<void> {
     const db = await openDB(SHARE_STASH_DB);
@@ -88,9 +83,6 @@ describe('ShareStashStore', () => {
   });
 
   describe('account isolation', () => {
-    // The regression #253 reports: the stash is one device-global IndexedDB,
-    // and without an owner recorded a receipt shared by one account was
-    // surfaced to — and consumed by — whoever signed in next.
     it('hides one account\'s stashed shares from another', async () => {
       await seed('a1', { userId: 'user-a' });
       userId.set('user-b');
@@ -129,7 +121,6 @@ describe('ShareStashStore', () => {
 
   describe('the claim window', () => {
     it('lets the next session claim a fresh ownerless share', async () => {
-      // A share made while nobody was signed in: no owner recorded.
       await seed('fresh', { userId: undefined });
 
       const consumed = await store.consume();
@@ -144,7 +135,6 @@ describe('ShareStashStore', () => {
       });
 
       expect(await store.readAll()).toEqual([]);
-      // Janitored, not merely hidden: the bytes are gone.
       expect(await rawIds()).toEqual([]);
     });
 

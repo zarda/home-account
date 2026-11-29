@@ -12,9 +12,13 @@ because the security rules grant only the owner, and no server code runs a
 step of it (see [ADR 0018](ADR/0018-account-deletion-is-a-client-side-cascade.md)).
 Neither the feedback mail sender nor the household invite callable takes
 part. The two household clean-up triggers fire on the member and household
-deletes the cascade makes and sweep what those leave behind, but only as a
-backstop: the cascade is complete without them
-([ADR 0161](ADR/0161-a-deleted-membership-or-household-is-swept-by-server-triggers-as-a-backstop.md)).
+deletes the cascade makes and sweep what those leave behind, and the
+receipt sweep's `onTransactionDeleted` fires on each transaction it deletes,
+one invocation and one listing of the row's id per row, and deletes any
+receipt object still named for it. All three are backstops: the cascade is
+complete without them
+([ADR 0161](ADR/0161-a-deleted-membership-or-household-is-swept-by-server-triggers-as-a-backstop.md),
+[ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 The household step follows
 [ADR 0158](ADR/0158-an-account-holds-up-to-ten-memberships-each-named-by-an-index-it-owns.md),
 which lists memberships in an index the account owns, and
@@ -66,7 +70,7 @@ object's delete reaches it after the user document is gone
 | shareStash | Files shared into the app, still awaiting import (IndexedDB on web, the App Group container on iOS) | `ShareIntakeService.clearAll()` |
 | reminders | The log of which reminders this device has already raised (`localStorage`) | `clearReminderDeviceState(uid)` |
 | weeklyRecap | The recap week this device dismissed, and the narrative cached for it (`localStorage`) | `clearWeeklyRecapDeviceState(uid)` |
-| household | Every entry in the membership index (`users/{uid}/households`, up to ten live) — a live household the account owns is dissolved for every member, a live membership has the account's own contributions to that household's goals deleted and is then left, and what is left of an ended one is closed; each ending takes the account's copies out of that household's ledger and its key off the account's rows before the entry goes — then every invite addressed to or sent by the account, this device's household selection (`household.selected.{uid}`), and its ledger journal and sweep stamps (`ledger.journal.{uid}`, `ledger.sweep.{uid}.*`). Swept again just before the auth user | `HouseholdService.deleteAll()` |
+| household | Every entry in the membership index (`users/{uid}/households`, up to ten live) — a live household the account owns is dissolved for every member, a live membership has the account's own contributions to that household's goals deleted and is then left, and what is left of an ended one is closed; each ending takes the account's copies out of that household's ledger and its key off the account's rows before the entry goes — then every invite addressed to or sent by the account, this device's household selection (`household.selected.{uid}`), its ledger journal and sweep stamps (`ledger.journal.{uid}`, `ledger.sweep.{uid}.*`), and the deletes it keeps for the account until they settle (`transactions.pendingDeletes.{uid}`, [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)). Swept again just before the auth user | `HouseholdService.deleteAll()` |
 | transactions | `users/{uid}/transactions` **and every receipt object in Storage** (swept per row), then the account's copies in every household its index still lists, ended memberships included | `TransactionService.deleteAllTransactions()`, then `LedgerShareService.purgeOwn` per household |
 | categories | `users/{uid}/categories` | `CategoryService.deleteAll()` |
 | budgets | `users/{uid}/budgets` | `BudgetService.deleteAll()` |

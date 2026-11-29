@@ -2,8 +2,6 @@
   border-radius: var(--radius-lg);
 }
 
-// Material's own class, so the rule holds whichever tag carries the title and
-// still outranks Material's larger, lighter card title.
 .mat-mdc-card-title {
   font-size: var(--text-lg);
   font-weight: 600;
@@ -47,6 +45,7 @@ mat-card-content {
   padding: 10px 12px;
   background: var(--surface-subtle);
   border-radius: var(--radius-sm);
+  container: recurring-row / inline-size;
 }
 
 .row-main {
@@ -110,4 +109,16 @@ mat-card-content {
 
 .row-toggle {
   flex-shrink: 0;
+}
+
+@container recurring-row (max-width: 399.98px) {
+  .row-main {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+
+  .row-text {
+    flex-basis: calc(100% - 32px - 12px);
+  }
 }

@@ -32,6 +32,7 @@ import { ShareDialogComponent, ShareDialogData } from '../sharing/share-dialog.c
 import { MAX_BULK_SHARE, Transaction } from '../../../models';
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
+  PALETTES,
   accessibleName,
   catalogTranslator,
   closeEveryDialog,
@@ -39,15 +40,23 @@ import {
   createTranslationStub,
   createUser,
   echoTranslation,
+  expectPainted,
+  expectTapsWithin,
+  expectToken,
   headingOutline,
+  holdsShownWords,
   hoverValue,
+  inPalette,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
+  pressKey,
   pressMenuEntry,
   provideNoMotion,
   ratio,
   runAxe,
   settleAnimations,
+  styleRules,
   summarizeViolations,
   textLines,
   tokenValue,
@@ -60,7 +69,7 @@ const NO_HOUSEHOLDS = { subscribeToCollection: () => of([]) };
 /** Quotation marks a sentence puts round a name: straight, curly and corner. */
 const QUOTES = /["“”「」『』]/;
 
-// Signal-based stand-in for the page-provided window source.
+/** Signal-based stand-in for the page-provided window source. */
 function createMockWindowSource() {
   const fetchingEdge = signal<'next' | 'prev' | null>(null);
   const scrollTarget = signal<{ id: string; seq: number } | null>(null);
@@ -77,7 +86,6 @@ function createMockWindowSource() {
     loadError: signal<'initial' | 'prev' | 'next' | null>(null),
     scrollTarget,
     resetSeq: signal(0),
-    // As the window does it: the list scrolls to the row and flashes it.
     requestScrollTo: jasmine
       .createSpy('requestScrollTo')
       .and.callFake((id: string) => scrollTarget.set({ id, seq: ++scrollSeq })),
@@ -174,9 +182,6 @@ describe('TransactionListComponent', () => {
     });
 
     it('sorts descriptions as the account\'s language orders them, and again when the language changes', () => {
-      // The collator is the account's, read through LocaleFormatService, and
-      // the sort is a computed: a switch of language re-orders the list
-      // without a second click on the header.
       const locale = signal('ja-JP');
       (translation as unknown as { getIntlLocale: () => string }).getIntlLocale = () => locale();
       fixture.componentRef.setInput('transactions', [
@@ -245,6 +250,37 @@ describe('TransactionListComponent', () => {
     });
   });
 
+  describe("the list's Retry, in the words a reader sees", () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names Retry by the list it loads again, holding the word it shows, apart from the totals' Retry, in ${locale}`, () => {
+        const say = catalogTranslator(locale);
+        const words = (key: string): string => {
+          const text = say(key);
+          expect(text).withContext(`${locale} holds ${key}`).not.toBe(key);
+          return text;
+        };
+        translation.t.and.callFake(say);
+        windowSource.loadError.set('initial');
+        fixture.detectChanges();
+
+        const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").toBeTruthy();
+        if (!retry) return;
+        const shown = retry.querySelector('.mdc-button__label')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        const name = accessibleName(retry);
+        expect(shown).withContext("Retry shows the catalog's word").toBe(words('common.retry'));
+        expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+        if (locale !== 'ja') {
+          expect(name.startsWith(shown)).withContext(`"${name}" opens with "${shown}", as ${locale} lets the verb lead`).toBeTrue();
+        }
+        expect(name).withContext("the catalog's words for transactions.retryList").toBe(words('transactions.retryList'));
+        expect(name)
+          .withContext("the period totals' Retry, which can stand on the page beside it, reads transactions.retryTotals")
+          .not.toBe(words('transactions.retryTotals'));
+      });
+    }
+  });
+
   describe('empty state CTA', () => {
     it('renders an add-transaction action and routes it through the quick-add seam', () => {
       fixture.componentRef.setInput('transactions', []);
@@ -262,8 +298,6 @@ describe('TransactionListComponent', () => {
       expect(quickAdd.openAddTransaction).toHaveBeenCalled();
     });
 
-    // The list sits directly under the Transactions page's h1, with no
-    // heading between.
     it("heads the empty state one level under the page's own heading", () => {
       fixture.componentRef.setInput('transactions', []);
       fixture.detectChanges();
@@ -307,9 +341,6 @@ describe('TransactionListComponent', () => {
     });
 
     it('renders a country-only location without a maps link', () => {
-      // 0068 lets a location exist with nothing but a country. It has no
-      // coordinate to point at, so it takes the plain-text branch rather
-      // than sending a country code to a maps search.
       const txn = createTransaction({ location: { country: 'KR' } });
       expect(component.mapsUrl(txn)).toBeNull();
     });
@@ -377,13 +408,6 @@ describe('TransactionListComponent', () => {
     });
   });
 
-  /**
-   * Both scroll corrections register an afterNextRender AFTER an await or an
-   * effect hop, so the component can be gone by the time they run. A
-   * registration on a destroyed injector throws NG0911 (registrations made
-   * while the view is alive are safe — Angular cancels those with it), which
-   * surfaced as intermittent teardown noise in the suite.
-   */
   describe('post-destroy render guards', () => {
     interface Internals {
       maybeFetch(): Promise<void>;
@@ -391,23 +415,27 @@ describe('TransactionListComponent', () => {
       isNearEdge(edge: 'top' | 'bottom'): boolean;
     }
     const internals = (c: TransactionListComponent) => c as unknown as Internals;
+    keepThePageWhereFound();
 
-    it('lands a page fetch quietly when the view was destroyed mid-flight', async () => {
+    /**
+     * Starts a page fetch with the first row measured as its anchor, destroys
+     * the view while the page is in flight, then lands the page, which must
+     * resolve quietly. The row is scrolled to the middle of the viewport before
+     * it is measured: an earlier spec can leave the page scrolled past the
+     * fixture, where the row's bottom sits above the viewport's top and the
+     * precondition fails before the guard is reached. The describe puts the
+     * page back where each case found it.
+     */
+    async function landsQuietlyOnceDestroyed(): Promise<void> {
       windowSource.reachedEnd.set(false);
 
-      // The anchor is measured before the fetch, so the correction path is
-      // only entered when a row was measurable at that moment.
       const rows = fixture.nativeElement.querySelectorAll('[data-tx-id]');
       expect(rows.length).withContext('rows carry the anchor attribute').toBeGreaterThan(0);
+      (rows[0] as HTMLElement).scrollIntoView({ block: 'center', behavior: 'instant' });
       expect(rows[0].getBoundingClientRect().bottom)
         .withContext('the anchor row is measurable, so runAnchored keeps an anchorId')
         .toBeGreaterThan(0);
 
-      // The real edge check reads sentinel geometry, which shifts with the
-      // runner's viewport and fonts — near on one machine, out of margin on
-      // another. The guard under test sits past that check, so the check is
-      // pinned: the bottom edge stays "near" and the loop ends on its own
-      // added === 0 break below.
       spyOn(internals(component), 'isNearEdge').and.callFake(
         (edge: 'top' | 'bottom') => edge === 'bottom'
       );
@@ -415,8 +443,6 @@ describe('TransactionListComponent', () => {
       let landFetch!: (added: number) => void;
       windowSource.fetchNext.and.returnValues(
         new Promise<number>((resolve) => { landFetch = resolve; }),
-        // Consumed by the loop's post-destroy iteration: the pinned edge
-        // check keeps it asking, the empty page ends it.
         Promise.resolve(0)
       );
 
@@ -425,13 +451,32 @@ describe('TransactionListComponent', () => {
         .withContext('the near-edge check started a page fetch')
         .toHaveBeenCalled();
 
-      // The user navigates away while the page is still in flight.
       fixture.destroy();
       landFetch(1);
 
       await expectAsync(pending)
         .withContext('the late fetch must not throw NG0911 out of its own promise chain')
         .toBeResolved();
+    }
+
+    it('lands a page fetch quietly when the view was destroyed mid-flight', () => landsQuietlyOnceDestroyed());
+
+    it('lands a page fetch quietly when the view was destroyed mid-flight, with the page scrolled past the fixture', async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const spacer = document.createElement('div');
+      spacer.style.height = '3000px';
+      host.after(spacer);
+      try {
+        const page = document.scrollingElement ?? document.documentElement;
+        page.scrollTo({ top: page.scrollHeight, behavior: 'instant' });
+        expect(host.getBoundingClientRect().bottom)
+          .withContext('the page is scrolled to its foot, past the fixture')
+          .toBeLessThan(0);
+
+        await landsQuietlyOnceDestroyed();
+      } finally {
+        spacer.remove();
+      }
     });
 
     it('skips the scroll-into-view correction once the view is destroyed', () => {
@@ -442,32 +487,25 @@ describe('TransactionListComponent', () => {
         .not.toThrow();
     });
 
-    // The correction is an afterNextRender hook, and render hooks run on an
-    // application tick. Under zone change detection fixture.detectChanges()
-    // checks the view without one; the tick that zone stability would bring
-    // lands after a synchronous assertion whenever a microtask is still
-    // pending, as it is on CI. TestBed.tick() runs it here.
     it('still runs the scroll-into-view correction while the view is alive', () => {
       internals(component).scrollToTarget(txns[0].id);
       TestBed.tick();
 
       expect(windowSource.clearScrollTarget)
-        .withContext('the guard must not short-circuit the live path')
+        .withContext('the guard must not short-circuit the live path; the correction is a render hook, run by TestBed.tick, since zone-mode detectChanges runs none and the tick zone stability brings can land after this assertion')
         .toHaveBeenCalled();
     });
 
     it('clears the scroll target when the row has not rendered yet', () => {
-      // The `if (el)` false arm: the target is a real id the window has not
-      // paged in, so there is nothing to scroll to and nothing to highlight —
-      // but the target still has to be cleared, or every later page keeps
-      // trying to reach a row that will never arrive.
       internals(component).scrollToTarget('not-in-the-dom');
       TestBed.tick();
 
       expect(fixture.nativeElement.querySelector('[data-tx-id="not-in-the-dom"]'))
         .withContext('the premise: that row really is not rendered')
         .toBeNull();
-      expect(windowSource.clearScrollTarget).toHaveBeenCalled();
+      expect(windowSource.clearScrollTarget)
+        .withContext('the target is cleared, or every later page keeps reaching for a row that never arrives')
+        .toHaveBeenCalled();
       expect(component.highlightedId())
         .withContext('nothing was scrolled to, so nothing may be highlighted')
         .toBeNull();
@@ -475,12 +513,6 @@ describe('TransactionListComponent', () => {
   });
 });
 
-/**
- * The mobile branch renders only below the table breakpoint, so this suite
- * pins the BreakpointObserver to "not desktop" and asserts the template
- * wiring between the list and its rows — the part the logic suite above
- * cannot see.
- */
 describe('TransactionListComponent mobile row wiring', () => {
   let component: TransactionListComponent;
   let fixture: ComponentFixture<TransactionListComponent>;
@@ -579,10 +611,6 @@ describe('TransactionListComponent mobile row wiring', () => {
     expect(deleteSpy).toHaveBeenCalledWith(txns[0]);
   });
 
-  // No positive tabindex anywhere in a row, so Tab follows document order;
-  // a synthetic Tab key moves nothing, so the order is read off the DOM.
-  // .row-actions is the surface's first child because the reserve rules
-  // select forward from it with ~, which puts the menu ahead of the row.
   it("puts a row's menu and then the row itself in the tab order, and nothing else", () => {
     const row = fixture.nativeElement.querySelector('app-transaction-row') as HTMLElement;
     const stops = Array.from(
@@ -598,8 +626,6 @@ describe('TransactionListComponent mobile row wiring', () => {
   });
 
   it('names each row menu after the row it belongs to', () => {
-    // The menu sits beside the row button, not inside a named row, so "More
-    // actions" alone would leave a list of identical buttons.
     const menus: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.row-menu-btn'));
     expect(menus.map(menu => menu.getAttribute('aria-label')))
       .toEqual(['common.moreActionsFor', 'common.moreActionsFor']);
@@ -617,8 +643,6 @@ describe('TransactionListComponent mobile row wiring', () => {
     expect(editSpy).toHaveBeenCalledWith(txns[0]);
   });
 
-  // The tooltip the desktop table hangs the note on has no touch equivalent,
-  // so on a phone the trailing menu is the only way to the note at all.
   it('offers the note in the trailing menu of a row that has one', () => {
     openRowMenu(0);
 
@@ -645,8 +669,6 @@ describe('TransactionListComponent mobile row wiring', () => {
     );
   });
 
-  // The desktop table's icon door has no touch equivalent either, so the
-  // trailing menu is the receipt's only route on a phone too.
   it('offers the receipt in the trailing menu of a row that has one', () => {
     openRowMenu(0);
 
@@ -672,13 +694,6 @@ describe('TransactionListComponent mobile row wiring', () => {
   });
 });
 
-/**
- * The desktop table renders only above the breakpoint, and Karma's context
- * iframe sits just under it, so this suite pins the observer to "desktop" the
- * way the mobile suite above pins it the other way. What it covers is the
- * note's two desktop doors — the icon in the description cell and the actions
- * menu — and the one thing both must not do: open the editor instead.
- */
 describe('TransactionListComponent desktop note doors', () => {
   let component: TransactionListComponent;
   let fixture: ComponentFixture<TransactionListComponent>;
@@ -783,7 +798,6 @@ describe('TransactionListComponent desktop note doors', () => {
 
     expect(button).withContext('the note icon was a decoration nothing could open').not.toBeNull();
     expect(button!.tagName).toBe('BUTTON');
-    // Its visible content is one glyph, so the name has to come from the label.
     expect(button!.getAttribute('aria-label')).toBe('transactions.viewNoteFor:{"description":"Banana"}');
   });
 
@@ -808,8 +822,6 @@ describe('TransactionListComponent desktop note doors', () => {
     const editSpy = jasmine.createSpy('edit');
     component.edit.subscribe(editSpy);
 
-    // The button sits inside the row's own click target, so without
-    // stopPropagation the editor opens under the dialog every time.
     noteButton()!.click();
 
     expect(editSpy).not.toHaveBeenCalled();
@@ -858,9 +870,6 @@ describe('TransactionListComponent desktop note doors', () => {
     expect(menuItems().some(el => el.textContent!.includes('transactions.viewReceipt'))).toBeFalse();
   });
 
-  // A screen reader moving down the actions column hears each button's own
-  // name, so "More actions" alone repeats once per row with nothing to say
-  // which row the menu edits or deletes.
   it('names each row menu after the row it belongs to', () => {
     const triggers: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.action-btn'));
 
@@ -870,9 +879,6 @@ describe('TransactionListComponent desktop note doors', () => {
     ]);
   });
 
-  // tc quotes a row's description in 「」 in its note and receipt buttons'
-  // names, and the catalog's words for an untitled row would read, in
-  // quotes, as its name: an untitled row is named by those words bare.
   for (const blank of ['', '   ']) {
     it(`names a row whose description is ${JSON.stringify(blank)} by the catalog's words, unquoted, in its note and receipt buttons in tc, and a titled row in quotes`, () => {
       const t = catalogTranslator('tc', { strict: true });
@@ -903,9 +909,6 @@ describe('TransactionListComponent desktop note doors', () => {
     });
   }
 
-  // The note and receipt icons repeat down the description column as well,
-  // so each names the row it opens, and an untitled row by the catalog's
-  // words for one rather than by nothing.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`names each row's note and receipt button by the row's description in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
@@ -937,8 +940,6 @@ describe('TransactionListComponent desktop note doors', () => {
     });
   }
 
-  // A row with a description is quoted by its delete confirm, trimmed, in
-  // every locale: a split part by the part's own description.
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`quotes a titled row's description in its delete confirm in ${locale}`, () => {
       const say = catalogTranslator(locale, { strict: true });
@@ -954,12 +955,6 @@ describe('TransactionListComponent desktop note doors', () => {
     });
   }
 
-  // The note a row opens is handed the description as stored and names the
-  // row itself, as its buttons do, so the name follows a language switch
-  // made while the note is open (note-dialog.component.spec.ts). Its delete
-  // confirm, a sentence that quotes a titled row's description, asks about
-  // this untitled transaction instead, since the catalog's words in quotes
-  // would read as the row's own name.
   for (const blank of ['', '   ']) {
     describe(`a row whose description is ${JSON.stringify(blank)}`, () => {
       const untitled = createTransaction({ id: 'c', amount: 5, description: blank, note: 'no idea what this was' });
@@ -982,8 +977,6 @@ describe('TransactionListComponent desktop note doors', () => {
         );
       });
 
-      // The menu was rendered in en; the confirm is read in the locale when
-      // Delete is clicked, and Delete is found by its class, not its words.
       for (const locale of ['en', 'ja', 'tc'] as const) {
         it(`asks in its delete confirm in ${locale} about this untitled transaction, quoting nothing`, () => {
           const say = catalogTranslator(locale, { strict: true });
@@ -1001,11 +994,6 @@ describe('TransactionListComponent desktop note doors', () => {
   }
 });
 
-/**
- * The description cell's receipt icon — the desktop table's only route to a
- * stored photo, and the one door proved against the real template rather
- * than at method level (the form and manager specs blank theirs).
- */
 describe('TransactionListComponent desktop receipt doors', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let dialog: jasmine.SpyObj<MatDialog>;
@@ -1085,8 +1073,6 @@ describe('TransactionListComponent desktop receipt doors', () => {
   });
 
   it('shows no receipt control on a row with nothing stored', () => {
-    // Two of the three rows carry a receipt; a count past that would mean
-    // the row with nothing stored grew a button of its own.
     expect(receiptButtons().length).toBe(2);
   });
 
@@ -1110,37 +1096,19 @@ describe('TransactionListComponent desktop receipt doors', () => {
     const editSpy = jasmine.createSpy('edit');
     component.edit.subscribe(editSpy);
 
-    // Same hazard as the note button: it sits inside the row's own click
-    // target, so without stopPropagation the editor opens under the viewer.
     receiptButtons()[0].click();
 
     expect(editSpy).not.toHaveBeenCalled();
   });
 });
 
-/**
- * Where focus goes once a dialog a row's menu opened has closed: back to that
- * row's menu trigger, never to the document. The real MatDialog renders the
- * confirm under the app's own dialog providers, so the container's restore
- * runs as it does in the app, and the menu's entry has left the page by the
- * time the confirm is cancelled. Three rows, so the trigger focus lands on is
- * the one whose menu was opened, not merely the first on the page, and a row
- * that leaves has one row after it and one before it.
- *
- * A confirmed delete gives focus back to the row's menu button too. The page
- * hides the row as the confirm closes, in the same task (the cases under
- * 'when the page hides the row the moment its delete is confirmed'); the
- * cases before those hand the list its rows a render or more later
- * (setInput), which the list allows for though the page never does it, so
- * each step of the hand-off can be seen on its own. Once the row has gone,
- * taking that button with it, focus goes to the menu button of the row now
- * in its place, else the row before it, else the empty state's button. The swipe drawer's Delete is the third door: the drawer shuts on
- * the press, which hides that button, so the confirm, cancelled or not, gives
- * focus to the row's menu button instead, as from the menus.
- */
 describe('TransactionListComponent focus after a dialog a row menu opened (real template)', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
 
+  /**
+   * Three rows, so the menu button focus lands on is the opened row's and not merely the first on the
+   * page, and a row that leaves has one row after it and one before it.
+   */
   const txns: Transaction[] = [
     createTransaction({ id: 'a', amount: 30, description: 'Banana' }),
     createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
@@ -1169,7 +1137,12 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         return TestBed.inject(TransactionWindowService) as unknown as ReturnType<typeof createMockWindowSource>;
       }
 
-      /** Hands the list its rows and lets every render hook run, as the page's refresh would. */
+      /**
+       * Hands the list its rows and lets every render hook run, as the page's refresh would. A case
+       * outside 'when the page hides the row the moment its delete is confirmed' calls it a render or
+       * more after a confirm has closed, which the list allows for though the page never does, so each
+       * step of the hand-off shows on its own.
+       */
       function show(rows: readonly Transaction[]): void {
         fixture.componentRef.setInput('transactions', rows);
         fixture.detectChanges();
@@ -1301,8 +1274,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .withContext("focus, on the menu button of the row that followed, now second")
           .toBe(menuButton('c'));
 
-        // Handed on once: the row is no longer followed, so a later change of
-        // the list leaves focus where it is, even on the document.
         (document.activeElement as HTMLElement).blur();
         show([cherry]);
 
@@ -1342,9 +1313,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         expect(document.activeElement).withContext("focus, on the empty state's button").toBe(add);
       });
 
-      // A filter only the loaded rows are matched against (search, tags, an
-      // amount) can leave a page with no row while older ones are still to
-      // load: the list shows neither a row nor its empty state until they do.
       it("waits for the empty state when the only row leaves a list still loading", async () => {
         show([banana]);
         await confirmDeleteOf('a');
@@ -1379,11 +1347,266 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(menuButton('c'));
       });
 
+      it('hands focus to Retry when the only row leaves a list whose next page failed', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the next page's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+
+        windowSource().loadError.set(null);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(host.querySelector('.edge-row button'))
+          .withContext('Retry, gone as the refresh the delete starts at the end of its Undo window begins')
+          .toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while that refresh loads').toBe(document.body);
+
+        windowSource().reachedEnd.set(true);
+        show([cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the first row that refresh lists')
+          .toBe(menuButton('c'));
+
+        (document.activeElement as HTMLElement).blur();
+        show([apple]);
+
+        expect(document.activeElement)
+          .withContext('focus, left on the document by a later list change: handed on to a row once, the row is followed no more')
+          .toBe(document.body);
+      });
+
+      it('follows a press of that Retry to the next Retry when the page fails again, and to the first row once it loads', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+        show([]);
+        const host = fixture.nativeElement as HTMLElement;
+
+        /** Presses the Retry holding focus, and lets the window start loading the page again. */
+        function pressRetry(): void {
+          const retry = host.querySelector<HTMLElement>('.edge-row button');
+          expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+          retry!.click();
+          windowSource().loadError.set(null);
+          windowSource().fetchingEdge.set('next');
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(host.querySelector('.edge-row mat-spinner')).withContext("the next page's spinner, in Retry's place").not.toBeNull();
+          expect(document.activeElement).withContext('focus, on the document while the page loads').toBe(document.body);
+        }
+
+        pressRetry();
+        windowSource().fetchingEdge.set(null);
+        windowSource().loadError.set('next');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const again = host.querySelector<HTMLElement>('.edge-row button');
+        expect(again).withContext("the next page's Retry, back once the page failed again").not.toBeNull();
+        expect(document.activeElement).withContext('focus, on the Retry of the page that failed again').toBe(again);
+
+        pressRetry();
+        windowSource().fetchingEdge.set(null);
+        windowSource().reachedEnd.set(true);
+        show([cherry]);
+
+        expect(windowSource().retry).withContext('the window, asked to load the page again on each press').toHaveBeenCalledTimes(2);
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the first row the page loaded')
+          .toBe(menuButton('c'));
+      });
+
+      it('hands focus to Retry when the row leaves as a refresh fails', async () => {
+        const ref = await openConfirmOf('b');
+        windowSource().loadError.set('initial');
+        show([banana, cherry]);
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-tx-id]')).withContext('a row, while the failed load hides them all').toBeNull();
+        expect(document.getElementById(ref.id)?.contains(document.activeElement))
+          .withContext('focus, in the confirm as the refresh fails, not in the list')
+          .toBeTrue();
+
+        await answerConfirm(ref, 'delete');
+
+        expect(deleted).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'b' }));
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement)
+          .withContext("focus, on the list's Retry once the confirm has closed, not on the page")
+          .toBe(retry);
+
+        windowSource().loadError.set(null);
+        show([banana, cherry]);
+
+        expect(host.querySelector('.initial-error')).withContext("the list's Retry, gone as a load starts").toBeNull();
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed once the rows show again')
+          .toBe(menuButton('c'));
+      });
+
+      it('moves focus from the row it was handed to onto Retry when the refresh after the delete fails', async () => {
+        await confirmDeleteOf('b');
+        show([banana, cherry]);
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed')
+          .toBe(menuButton('c'));
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-tx-id]')).withContext('a row, while the failed load hides them all').toBeNull();
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement)
+          .withContext("focus, on the list's Retry once the refresh the delete starts at the end of its Undo window failed")
+          .toBe(retry);
+      });
+
+      for (const [edge, page] of [['prev', 'previous'], ['next', 'next']] as const) {
+        it(`lands on the row now in its place, ahead of Retry, when the ${page} page failed and rows remain`, async () => {
+          await confirmDeleteOf('b');
+          windowSource()[edge === 'prev' ? 'reachedStart' : 'reachedEnd'].set(false);
+          windowSource().loadError.set(edge);
+
+          show([banana, cherry]);
+
+          const host = fixture.nativeElement as HTMLElement;
+          expect(host.querySelector('.edge-row button')).withContext(`the ${page} page's Retry`).not.toBeNull();
+          expect(document.activeElement)
+            .withContext('focus, on the menu button of the row that followed, not on Retry')
+            .toBe(menuButton('c'));
+        });
+      }
+
+      it('hands focus to the Retry above when the only row leaves a list whose previous page failed', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedStart.set(false);
+        windowSource().loadError.set('prev');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the previous page's Retry").not.toBeNull();
+        expect(host.querySelector('.window-sentinel + .edge-row button'))
+          .withContext('the Retry right below the top edge')
+          .toBe(retry);
+        expect(document.activeElement).withContext("focus, on the previous page's Retry").toBe(retry);
+      });
+
+      it('waits under the spinner of a next page still loading, and hands focus to its Retry once that page fails', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().fetchingEdge.set('next');
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('.edge-row mat-spinner')).withContext("the next page's spinner").not.toBeNull();
+        expect(host.querySelector('.edge-row button')).withContext('a button in an edge row while the page loads').toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while the page loads').toBe(document.body);
+
+        windowSource().fetchingEdge.set(null);
+        windowSource().loadError.set('next');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const retry = host.querySelector<HTMLElement>('.edge-row button');
+        expect(retry).withContext("the next page's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the next page's Retry once that page failed").toBe(retry);
+      });
+
+      it("hands focus to the list's Retry when the only row leaves a list still loading and its load fails", async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+
+        show([]);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('app-empty-state')).withContext('the empty state, while rows are still to load').toBeNull();
+        expect(document.activeElement).withContext('focus, on the document while nothing is listed').toBe(document.body);
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const retry = host.querySelector<HTMLElement>('.initial-error button');
+        expect(retry).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the list's Retry once the list's load failed").toBe(retry);
+      });
+
+      it("cancels a held Enter's repeats on the Retry it handed focus to", async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+
+        show([]);
+
+        const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.edge-row button');
+        expect(document.activeElement).withContext("focus, on the next page's Retry").toBe(retry);
+        expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext("a held Enter's repeat")
+          .toBeTrue();
+        expect(windowSource().retry).withContext('Retry, pressed by the repeat').not.toHaveBeenCalled();
+      });
+
+      it('leaves focus the reader took off Retry where it is when the rows load in its place', async () => {
+        show([banana]);
+        await confirmDeleteOf('a');
+        windowSource().reachedEnd.set(false);
+        windowSource().loadError.set('next');
+        show([]);
+        expect(document.activeElement)
+          .withContext("focus, on the next page's Retry")
+          .toBe((fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.edge-row button'));
+        const elsewhere = document.createElement('button');
+        elsewhere.type = 'button';
+        elsewhere.textContent = 'Search';
+        document.body.append(elsewhere);
+        try {
+          elsewhere.focus();
+
+          windowSource().loadError.set(null);
+          fixture.detectChanges();
+          TestBed.tick();
+          windowSource().reachedEnd.set(true);
+          show([cherry]);
+
+          expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
+      it('leaves focus on the document when a load fails with focus nowhere in the list, as a first load can', () => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('focus, on the document as the list shows').toBe(document.body);
+
+        windowSource().loadError.set('initial');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('.initial-error button')).withContext("the list's Retry").not.toBeNull();
+        expect(document.activeElement).withContext('focus, left on the document').toBe(document.body);
+      });
+
       it('follows a row still listed once its confirm has closed as rows load above it', async () => {
-        // The page never leaves a confirmed row listed (the rows loaded while
-        // the confirm is open are held below), but the list follows one that
-        // stays: the row in its place is the one that followed it, not the
-        // one now at the index it was confirmed at.
         const own = await confirmDeleteOf('b');
         const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
         show([earlier, ...txns]);
@@ -1396,6 +1619,85 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         expect(document.activeElement)
           .withContext('focus, on the menu button of the row that followed, now third')
           .toBe(menuButton('c'));
+      });
+
+      it('lands on the row that followed when rows load above it in the change the row leaves', async () => {
+        await confirmDeleteOf('b');
+        const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([earlier, banana, cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row that followed, now third, not the row now second')
+          .toBe(menuButton('c'));
+      });
+
+      it('lands on the row before when the row that followed goes too in the change the row leaves', async () => {
+        await confirmDeleteOf('b');
+        const fig = createTransaction({ id: 'y', amount: 6, description: 'Fig' });
+        const date = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([fig, date, banana]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row before, now third, not the row now second')
+          .toBe(menuButton('a'));
+      });
+
+      it('lands on the row now at its place when neither row beside it is listed any more', async () => {
+        await confirmDeleteOf('b');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        const grape = createTransaction({ id: 'e', amount: 50, description: 'Grape' });
+
+        show([elderberry, grape]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row now second, where the row stood')
+          .toBe(menuButton('e'));
+      });
+
+      it('takes a row loaded below the last row while it is listed for the row that followed it', async () => {
+        const own = await confirmDeleteOf('c');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        show([...txns, elderberry]);
+        expect(document.activeElement)
+          .withContext("focus, still on the row's menu button while its row is listed")
+          .toBe(own);
+
+        show([banana, apple, elderberry]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row loaded below it, the row that followed it as it left')
+          .toBe(menuButton('d'));
+      });
+
+      it('lands on the row before the last row, not on rows loaded below it in the change it leaves', async () => {
+        await confirmDeleteOf('c');
+        const elderberry = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
+        const grape = createTransaction({ id: 'e', amount: 50, description: 'Grape' });
+
+        show([banana, apple, elderberry, grape]);
+
+        expect(document.activeElement)
+          .withContext('focus, on the menu button of the row before, as with no page loaded below, not the row now third')
+          .toBe(menuButton('b'));
+      });
+
+      it('follows a row its Undo brought back no more, though rows load above it as it leaves again', async () => {
+        const own = await confirmDeleteOf('b');
+        fixture.componentInstance.deleteUndone('b');
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(document.activeElement).withContext('focus, still on the menu button of the row brought back').toBe(own);
+        expect(windowSource().requestScrollTo).toHaveBeenCalledOnceWith('b');
+        own.blur();
+        const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        show([earlier, banana, cherry]);
+
+        expect(document.activeElement)
+          .withContext('focus, left on the document: the row its Undo brought back is followed no more, nor are its neighbours')
+          .toBe(document.body);
       });
 
       it('keeps the place a row had as its confirm opened, when the row leaves while it is open', async () => {
@@ -1424,8 +1726,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         await confirmDeleteOf('b');
         fixture.componentInstance.deleteFailed('b');
 
-        // The row stays, and leaves later for a reason of its own: a filter,
-        // or the window trimming it as the reader scrolls.
         show([banana, cherry]);
 
         expect(document.activeElement)
@@ -1444,8 +1744,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           .toBe(menuButton('c'));
       });
 
-      // The page hides a confirmed row at once, while its delete waits out
-      // the Undo window, so the row leaves as the confirm closes.
       describe('when the page hides the row the moment its delete is confirmed', () => {
         let scrolledTo: jasmine.Spy;
 
@@ -1479,8 +1777,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
         it('lands on the row that followed when rows loaded above it while its confirm was open', async () => {
           const earlier = createTransaction({ id: 'z', amount: 5, description: 'Date' });
           const ref = await openConfirmOf('b');
-          // A scroll prefetch lands while the confirm is open: the row moves
-          // down a place.
           show([earlier, ...txns]);
           deleted.and.callFake(() => fixture.componentRef.setInput('transactions', [earlier, banana, cherry]));
 
@@ -1497,8 +1793,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           const later = createTransaction({ id: 'd', amount: 40, description: 'Elderberry' });
           show([earlier, ...txns, later]);
           const ref = await openConfirmOf('b');
-          // A scroll down trims the window's top while the confirm is open:
-          // the row moves up a place.
           show([...txns, later]);
           deleted.and.callFake(() => fixture.componentRef.setInput('transactions', [banana, cherry, later]));
 
@@ -1538,9 +1832,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
 
         it('after Undo pressed in the notice, moves focus off the notice as it leaves', async () => {
           await confirmAndHide('b');
-          // The notice lives outside the list, in the overlay, and its Undo
-          // keeps focus while the notice plays its way out, which Material
-          // marks on the container as the notice starts to leave.
           const notice = document.createElement('div');
           notice.className = 'mat-mdc-snack-bar-container';
           notice.setAttribute('mat-exit', '');
@@ -1571,9 +1862,6 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
 
         it("after a failed delete, leaves focus in the next row's Undo notice, which is still up", async () => {
           await confirmAndHide('b');
-          // The row's own notice went as its delete began; the one up now is
-          // the next row's, whose opening began that delete, and the reader
-          // is in it to press its Undo.
           const notice = document.createElement('div');
           notice.className = 'mat-mdc-snack-bar-container';
           const undo = document.createElement('button');
@@ -1596,11 +1884,216 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
   }
 });
 
-/**
- * The category cell — the desktop table's stand-in for the mobile row's
- * description badge — since no query backs the group, the badge is driven
- * purely by the field the row already carries.
- */
+describe("TransactionListComponent a first load that failed: its words said at once, and focus after its Retry (real template)", () => {
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+  let windowSource: ReturnType<typeof createMockWindowSource>;
+
+  const banana = createTransaction({ id: 'a', amount: 30, description: 'Banana' });
+  const apple = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
+  const cherry = createTransaction({ id: 'c', amount: 20, description: 'Cherry' });
+
+  async function render(desktop: boolean, rows: readonly Transaction[] = []): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: windowSource },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: desktop, breakpoints: {} }) } },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}`, amountInBase: (t: { amount: number }) => t.amount },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: { formatDate: () => 'date', formatRelativeDate: () => 'rel' } },
+        {
+          provide: CategoryHelperService,
+          useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    show(rows);
+  }
+
+  /** Hands the list its rows and lets every render hook run, as the page does once the window publishes. */
+  function show(rows: readonly Transaction[]): void {
+    fixture.componentRef.setInput('transactions', rows);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** Focuses the list's Retry and presses it; the window clears its failure as the load starts, as the real one does. */
+  function pressRetry(): void {
+    const retry = host.querySelector<HTMLElement>('.initial-error button');
+    expect(retry).withContext("the list's Retry").not.toBeNull();
+    retry!.focus();
+    retry!.click();
+    expect(windowSource.retry).withContext('the window, asked to load again').toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(host.querySelector('.initial-error')).withContext("the list's Retry, gone as the load starts").toBeNull();
+    expect(document.activeElement).withContext('focus, on the document while the load runs').toBe(document.body);
+  }
+
+  /** The load Retry started has landed: the window counts one more reset and publishes its rows. */
+  function landWith(rows: readonly Transaction[]): void {
+    windowSource.reachedEnd.set(true);
+    windowSource.resetSeq.update(seq => seq + 1);
+    show(rows);
+  }
+
+  /**
+   * The load Retry started has landed a full first page that a search, tag
+   * or amount leaves with no row: the window counts one more reset, lists
+   * nothing and fills on, its next page loading under a spinner.
+   */
+  function landStillFilling(): void {
+    windowSource.reachedEnd.set(false);
+    windowSource.fetchingEdge.set('next');
+    windowSource.resetSeq.update(seq => seq + 1);
+    show([]);
+    expect(host.querySelector('app-empty-state')).withContext('the empty state, while the list fills').toBeNull();
+    expect(host.querySelector('.edge-row button')).withContext('a button in an edge row while the list fills').toBeNull();
+    expect(document.activeElement).withContext('focus, on the document while the list fills').toBe(document.body);
+  }
+
+  beforeEach(() => {
+    windowSource = createMockWindowSource();
+    windowSource.reachedEnd.set(false);
+    windowSource.loadError.set('initial');
+    windowSource.retry.and.callFake(async () => windowSource.loadError.set(null));
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  for (const [view, desktop, menu] of [['phone', false, '.row-menu-btn'], ['desktop', true, '.action-btn']] as const) {
+    it(`says the load failed in an alert, its Retry outside it, on the ${view} view`, async () => {
+      await render(desktop);
+      const alert = host.querySelector('.initial-error [role="alert"]');
+      expect(alert?.textContent?.trim()).withContext('the words in the alert').toBe('transactions.loadMoreError');
+      expect(alert?.querySelector('button')).withContext('Retry, inside the alert').toBeNull();
+      expect(host.querySelector('.initial-error button')).withContext("the list's Retry").not.toBeNull();
+    });
+
+    it(`hands focus to the first row's menu button once the load its Retry started lands, on the ${view} view`, async () => {
+      await render(desktop);
+      pressRetry();
+
+      landWith([cherry, apple]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the load listed')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+
+    it(`waits past the rows a failed reset left in the window for the load its Retry started, on the ${view} view`, async () => {
+      await render(desktop, [banana, apple]);
+      pressRetry();
+      expect(host.querySelector('[data-tx-id="a"]')).withContext('a row the window still held, shown while the load runs').not.toBeNull();
+
+      landWith([cherry]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the load listed, not one it replaced')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+
+    it(`waits while the load its Retry started fills past a search, tag or amount, then hands focus to the first row it lists, on the ${view} view`, async () => {
+      await render(desktop);
+      pressRetry();
+      landStillFilling();
+
+      windowSource.fetchingEdge.set(null);
+      windowSource.reachedEnd.set(true);
+      show([cherry]);
+
+      expect(document.activeElement)
+        .withContext('focus, on the menu button of the first row the fill listed')
+        .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+  }
+
+  it("hands focus to the empty state's button when the load its Retry started fills to the end with no row", async () => {
+    await render(false);
+    pressRetry();
+    landStillFilling();
+
+    windowSource.fetchingEdge.set(null);
+    windowSource.reachedEnd.set(true);
+    show([]);
+
+    const add = host.querySelector<HTMLElement>('app-empty-state button');
+    expect(add).withContext("the empty state's button").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the empty state's button once the fill ended").toBe(add);
+  });
+
+  it("hands focus to the next page's Retry when a page fails while the load its Retry started fills", async () => {
+    await render(false);
+    pressRetry();
+    landStillFilling();
+
+    windowSource.fetchingEdge.set(null);
+    windowSource.loadError.set('next');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const retry = host.querySelector<HTMLElement>('.edge-row button');
+    expect(retry).withContext("the next page's Retry").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the next page's Retry once that page failed").toBe(retry);
+  });
+
+  it("hands focus to the empty state's button when the load its Retry started lands with no row", async () => {
+    await render(false);
+    pressRetry();
+
+    landWith([]);
+
+    const add = host.querySelector<HTMLElement>('app-empty-state button');
+    expect(add).withContext("the empty state's button").not.toBeNull();
+    expect(document.activeElement).withContext("focus, on the empty state's button").toBe(add);
+  });
+
+  it('hands focus to the Retry that shows again when the load its Retry started fails again', async () => {
+    await render(false);
+    pressRetry();
+
+    windowSource.loadError.set('initial');
+    show([]);
+
+    const again = host.querySelector<HTMLElement>('.initial-error button');
+    expect(again).withContext("the list's Retry, back").not.toBeNull();
+    expect(document.activeElement).withContext('focus, on the Retry of the load that failed again').toBe(again);
+  });
+
+  it('leaves focus the reader put elsewhere while the load ran where it is', async () => {
+    await render(false);
+    pressRetry();
+    const elsewhere = document.createElement('button');
+    elsewhere.type = 'button';
+    elsewhere.textContent = 'Search';
+    document.body.append(elsewhere);
+    try {
+      elsewhere.focus();
+
+      landWith([cherry]);
+
+      expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+});
+
 describe('TransactionListComponent desktop category cell', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
 
@@ -1656,20 +2149,12 @@ describe('TransactionListComponent desktop category cell', () => {
     expect(indicator).not.toBeNull();
     expect(indicator!.getAttribute('role')).toBe('img');
     expect(indicator!.getAttribute('aria-label')).toBe('transactions.splitPart');
-    // MatIcon hides itself from assistive technology unless the template
-    // says otherwise; without a literal override the label above is never read.
     expect(indicator!.getAttribute('aria-hidden')).toBe('false');
 
     expect(cells[1].querySelector('.split-indicator')).toBeNull();
   });
 });
 
-/**
- * Each sortable column header describes its action to a screen reader as the
- * CDK's AriaDescriber does: a hidden message the header's button names in
- * `aria-describedby`. Material's own text is the English word "Sort", read to
- * a reader of any language unless the template binds the account's words.
- */
 describe('TransactionListComponent desktop sort headers', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
 
@@ -1732,15 +2217,6 @@ describe('TransactionListComponent desktop sort headers', () => {
   });
 });
 
-/**
- * The three inline controls a table cell can carry are all glyph-sized (32,
- * 32, 18), too small on their own for the 40px floor. Each carries a
- * clamped `::after` overhang instead of fattening the glyph box itself — the
- * same idiom as transaction-preview-table.overflow.spec.ts, reconstructed
- * the same way, since a pseudo-element has no rect of its own to measure.
- * The fixture is attached to the document so the pseudo box has geometry;
- * detached elements never get layout.
- */
 describe('TransactionListComponent desktop hit boxes', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
@@ -1755,6 +2231,10 @@ describe('TransactionListComponent desktop hit boxes', () => {
   const withoutNote = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
   const txns: Transaction[] = [withNote, withoutNote];
 
+  /**
+   * The button's target, read as its rect less its `::after` insets: a pseudo-element has no rect of
+   * its own, and the host is attached to the document since a detached element gets no layout.
+   */
   function hitBox(el: HTMLElement): { width: number; height: number } {
     const rect = el.getBoundingClientRect();
     const after = getComputedStyle(el, '::after');
@@ -1857,14 +2337,23 @@ describe('TransactionListComponent desktop hit boxes', () => {
     expect(hit.width).withContext('action button hit area width').toBeGreaterThanOrEqual(40);
     expect(hit.height).withContext('action button hit area height').toBeGreaterThanOrEqual(40);
   });
+
+  describe('where a tap on the row actions trigger lands', () => {
+    keepThePageWhereFound();
+
+    it("takes a tap 20px from the row actions trigger's centre each way, its box 32, in the page's 24px gutter", () => {
+      host.style.padding = '24px';
+      const button = host.querySelector<HTMLElement>('.action-btn');
+      expect(button).withContext('the first row actions trigger').not.toBeNull();
+      if (!button) return;
+      const box = button.getBoundingClientRect();
+      expect(box.width).withContext("the trigger's box's width").toBeCloseTo(32, 0);
+      expect(box.height).withContext("the trigger's box's height").toBeCloseTo(32, 0);
+      expectTapsWithin(button, 40);
+    });
+  });
 });
 
-/**
- * 704px is the floor .desktop-table's own comment derives: 720 (the content
- * width at the 768px breakpoint) less up to 16px a classic scrollbar takes
- * from .main-container. Below that floor the table would need its own
- * horizontal scrollbar just to clear a scrollbar one level up.
- */
 describe('TransactionListComponent desktop table width floor', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
@@ -1887,10 +2376,6 @@ describe('TransactionListComponent desktop table width floor', () => {
     categoryHelper.getCategoryName.and.returnValue('Cat');
     categoryHelper.getCategoryIcon.and.returnValue('icon');
     categoryHelper.getCategoryColor.and.returnValue('#000');
-    // Real header text, not the raw keys the other suites in this file get
-    // away with: table-layout is auto, so an unrealistically long header
-    // string (the key itself) stretches a column past what real English
-    // ever asks of it, and the floor this measures would come out wrong.
     const HEADER_LABELS: Record<string, string> = {
       'transactions.date': 'Date',
       'transactions.category': 'Category',
@@ -1937,23 +2422,12 @@ describe('TransactionListComponent desktop table width floor', () => {
       .toBeLessThanOrEqual(scroll.clientWidth + 1);
   });
 
-  /**
-   * A row older than a week shows a short localized date: 10月11日 in ja, and
-   * the same string in tc. The date column's 90 px box leaves 66 px of text,
-   * which holds it at the default font scale, but the text grows with the
-   * account's font scale and the box did not: at Large (1.15) a four-digit
-   * date ran onto a second line, and at Extra large (1.3) a three-digit one
-   * too. CJK text breaks between any two characters, so the cell's min-content
-   * stayed small and the auto table layout never widened the column for it.
-   *
-   * Karma serves none of the app's fonts, so the host is pinned to Verdana,
-   * whose digits the Linux runner's DejaVu Sans matches; the table's cells
-   * take their face from the --mat-sys tokens rather than from the host. CJK
-   * glyphs fall back to whatever face the machine has, and to a narrower
-   * missing-glyph box where there is none, so the four-digit date at Extra
-   * large is the one wide enough to wrap in either.
-   */
   describe('a Japanese date at the larger font scales', () => {
+    /**
+     * The runner's face, pinned on the host and on the tokens the cells take their face from. A CJK
+     * glyph still falls back to whatever face the machine has, or to a narrower missing-glyph box where
+     * there is none, so the four-digit date at Extra large is the one wide enough to wrap on either.
+     */
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
@@ -1997,6 +2471,209 @@ describe('TransactionListComponent desktop table width floor', () => {
   });
 });
 
+describe('TransactionListComponent the row a save lands on, marked still where motion is reduced', () => {
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+
+  const txns: Transaction[] = [
+    createTransaction({ id: 'a', amount: 30, description: 'Banana' }),
+    createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
+  ];
+
+  async function render(desktop: boolean): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: createMockWindowSource() },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: desktop, breakpoints: {} }) } },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}`, amountInBase: (t: { amount: number }) => t.amount },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: { formatDate: () => 'date', formatRelativeDate: () => 'rel' } },
+        {
+          provide: CategoryHelperService,
+          useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
+        },
+        { provide: TranslationService, useValue: { t: (k: string) => k } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('transactions', txns);
+    fixture.detectChanges();
+  }
+
+  /** Marks row `id` as the one a save landed on, as the list does once it has scrolled to it, and lets its flash run out. */
+  function landOn(id: string | null): HTMLElement | null {
+    fixture.componentInstance.highlightedId.set(id);
+    fixture.detectChanges();
+    settleAnimations(document);
+    return host.querySelector<HTMLElement>('[data-tx-id="a"]');
+  }
+
+  /** The background of row b, which no save lands on in these cases. */
+  const unmarked = (): string => getComputedStyle(host.querySelector('[data-tx-id="b"]')!).backgroundColor;
+
+  afterEach(() => {
+    document.documentElement.classList.remove('reduced-motion');
+    host?.remove();
+  });
+
+  for (const [view, desktop] of [['phone', false], ['desktop', true]] as const) {
+    it(`keeps the ${view} row a save lands on in --surface-muted while it is marked, under the in-app reduced motion, and lets it go with the mark`, async () => {
+      await render(desktop);
+      document.documentElement.classList.add('reduced-motion');
+
+      const row = landOn('a');
+      expect(row?.classList.contains('row-highlight')).withContext('the row the save landed on, marked').toBeTrue();
+      expectToken(row, '--surface-muted', `the ${view} row, its flash collapsed to a frame`, 'background-color');
+
+      landOn(null);
+      expect(row ? getComputedStyle(row).backgroundColor : null)
+        .withContext(`the ${view} row once the mark is let go, against a row never marked`)
+        .toBe(unmarked());
+    });
+
+    it(`flashes the ${view} row for two seconds where motion is not reduced, and holds no mark past the flash`, async () => {
+      await render(desktop);
+      fixture.componentInstance.highlightedId.set('a');
+      fixture.detectChanges();
+      const row = host.querySelector<HTMLElement>('[data-tx-id="a"]');
+      const flash = row?.getAnimations().find(animation => /(^|_)row-flash$/.test((animation as CSSAnimation).animationName));
+      expect(flash?.effect?.getComputedTiming().duration).withContext('the flash, ms').toBe(2000);
+
+      settleAnimations(document);
+      expect(row ? getComputedStyle(row).backgroundColor : null)
+        .withContext(`the ${view} row once its flash has run, against a row never marked`)
+        .toBe(unmarked());
+    });
+  }
+
+  it("keeps the mark still under the system's reduced motion too, as the stylesheet's own query says", async () => {
+    await render(false);
+    const still = styleRules().filter(
+      ({ media, rule }) =>
+        media?.includes('prefers-reduced-motion: reduce') &&
+        /\.row-highlight\[_ngcontent-[^\]]+\]/.test(rule.selectorText) &&
+        rule.style.backgroundColor === 'var(--surface-muted)'
+    );
+    expect(still.length).withContext("the list's still mark under prefers-reduced-motion").toBe(1);
+  });
+});
+
+describe("TransactionListComponent desktop tag chips, three and a +N after the description cell's words, each a typed word kept whole", () => {
+  /** The face the cases measure in, since Karma serves none of the app's fonts; the Linux runner's DejaVu Sans matches Verdana. */
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+
+  const tagged = createTransaction({
+    id: 'tagged',
+    amount: 123,
+    description: 'Weekly grocery run',
+    tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable'],
+  });
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+    currency.formatCurrency.and.callFake((a: number, c: string) => `${c} ${a}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    dateFormat.formatRelativeDate.and.returnValue('Today');
+    const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
+      'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
+    ]);
+    categoryHelper.getCategoryName.and.returnValue('Groceries');
+    categoryHelper.getCategoryIcon.and.returnValue('icon');
+    categoryHelper.getCategoryColor.and.returnValue('#000');
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: createMockWindowSource() },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: CategoryHelperService, useValue: categoryHelper },
+        { provide: TranslationService, useValue: createTranslationStub({ t: catalogTranslator('en') }) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = FACE;
+    for (const token of ['--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, FACE);
+    }
+    document.body.appendChild(host);
+    fixture.componentRef.setInput('transactions', [tagged]);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    host?.remove();
+  });
+
+  /** Sets the table's width and reads each chip there: its word on one line, inside its box and inside the cell's content; returns the chips. */
+  function chipsAt(width: number): HTMLElement[] {
+    host.style.width = `${width}px`;
+    const cell = host.querySelector<HTMLElement>('td.col-description');
+    const chips = Array.from(host.querySelectorAll<HTMLElement>('.cell-tags .tag-chip'));
+    expect(chips.map(chip => chip.textContent?.trim()))
+      .withContext('the chips shown')
+      .toEqual(['weekly-grocery-run', 'organic-produce', 'household-supplies', '+2']);
+    expect(cell).withContext('the description cell').not.toBeNull();
+    if (!cell) return chips;
+    const end = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingInlineEnd);
+    for (const chip of chips) {
+      const word = chip.textContent?.trim();
+      expect(textLines(chip)).withContext(`${word}: its lines`).toBe(1);
+      expect(chip.scrollWidth).withContext(`${word}: its words, px, against its box`).toBeLessThanOrEqual(chip.clientWidth);
+      expect(chip.getBoundingClientRect().right).withContext(`${word}: its end, px, against the cell's content end`).toBeLessThanOrEqual(end + 0.5);
+    }
+    return chips;
+  }
+
+  /**
+   * How many lines the chips stand on, in their order: a chip that starts
+   * below the bottom of every chip before it opens a new line. Tops alone
+   * cannot tell, since the row centres chips of unequal height on one line.
+   */
+  function linesOf(chips: readonly HTMLElement[]): number {
+    let lines = 0;
+    let bottom = -Infinity;
+    for (const box of chips.map(chip => chip.getBoundingClientRect())) {
+      if (box.top >= bottom - 0.5) lines++;
+      bottom = Math.max(bottom, box.bottom);
+    }
+    return lines;
+  }
+
+  it("wraps a tag chip with no room left onto the next line whole, each chip's word on one line, in a 704 px table", () => {
+    const chips = chipsAt(704);
+    expect(linesOf(chips)).withContext('the lines the chips stand on').toBeGreaterThan(1);
+  });
+
+  it('keeps the tag chips side by side on one line, each word whole, in a 1024 px table', () => {
+    const chips = chipsAt(1024);
+    expect(linesOf(chips)).withContext('the lines the chips stand on').toBe(1);
+  });
+});
+
 /** How long a case waits for the sharing code before it fails on that rather than on its own timeout. */
 const SHARING_LOAD_BOUND_MS = 2_000;
 
@@ -2010,7 +2687,6 @@ const SHARING_LOAD_BOUND_MS = 2_000;
  * fails an expectation that says so. Call it once the component is created.
  */
 function recordSharingLoads(): () => Promise<void> {
-  // The loader is private; the spy only records what it returns.
   const sharing = TestBed.inject(RowSharingService) as unknown as {
     loadLedger: (failed: () => string) => Promise<unknown>;
   };
@@ -2027,12 +2703,6 @@ function recordSharingLoads(): () => Promise<void> {
   };
 }
 
-/**
- * The row menu's door to sharing, on both views. The memberships come from
- * the account's own index (FirestoreService stands in for it); the shares
- * change through the sharing code, reached lazily, which LedgerShareService
- * stands in for.
- */
 describe('TransactionListComponent sharing', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let dialog: jasmine.SpyObj<MatDialog>;
@@ -2052,7 +2722,6 @@ describe('TransactionListComponent sharing', () => {
   const txns: Transaction[] = [
     createTransaction({ id: 'a', amount: 30, description: 'Banana', sharedWith: ['households/h1'] }),
     createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
-    // Its only key is for a household the account has left: nothing to stop.
     createTransaction({ id: 'c', amount: 20, description: 'Cherry', sharedWith: ['households/h9'] }),
     createTransaction({
       id: 'd', amount: 40, description: 'Dates', sharedWith: ['households/h2', 'households/h9', 'households/h1'],
@@ -2192,7 +2861,6 @@ describe('TransactionListComponent sharing', () => {
 
       expect(ledger.share).toHaveBeenCalledOnceWith(['a'], 'h2');
       expect(ledger.unshare).toHaveBeenCalledOnceWith(['a'], 'h1');
-      // The window reads the row again, so its chip shows the new shares.
       expect(windowSource.refresh).toHaveBeenCalled();
     });
 
@@ -2266,7 +2934,6 @@ describe('TransactionListComponent sharing', () => {
       expect(ledger.unshare).toHaveBeenCalledWith(['d'], 'h1');
       expect(ledger.unshare).toHaveBeenCalledWith(['d'], 'h2');
       expect(ledger.share).not.toHaveBeenCalled();
-      // The window reads the row again, so its chip goes.
       expect(windowSource.refresh).toHaveBeenCalled();
     });
 
@@ -2320,12 +2987,6 @@ describe('TransactionListComponent sharing', () => {
       return stopConfirm().message;
     }
 
-    // The share dialog is handed the row's description as stored and names it
-    // itself, by the rule its menu reads, so the name follows a language
-    // switch made while the dialog is open (share-dialog.component.spec.ts).
-    // Its stop-sharing confirms, sentences that quote a titled row's
-    // description, say this untitled transaction instead, unquoted, since
-    // the catalog's words in quotes would read as the row's own name.
     for (const blank of ['', '   ']) {
       for (const locale of ['en', 'ja', 'tc'] as const) {
         it(`hands its share dialog the description ${JSON.stringify(blank)} as stored, and asks about this untitled transaction in its stop-sharing confirms in ${locale}`, async () => {
@@ -2358,7 +3019,6 @@ describe('TransactionListComponent sharing', () => {
       }
     }
 
-    // A row with a description is quoted by both confirms, trimmed.
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`quotes a titled row's description in its stop-sharing confirms in ${locale}`, async () => {
         const say = catalogTranslator(locale, { strict: true });
@@ -2375,11 +3035,6 @@ describe('TransactionListComponent sharing', () => {
       });
     }
 
-    /**
-     * One event per kind the menu's change went through for, however many
-     * households it touched: a household id or a count would say more
-     * than the action.
-     */
     describe('household_action', () => {
       it('reports one share and one unshare for a row moved between households', async () => {
         dialog.open.and.returnValue({ afterClosed: () => of(['h2']) } as never);
@@ -2523,13 +3178,6 @@ describe('TransactionListComponent sharing', () => {
   });
 });
 
-/**
- * The select mode: many rows chosen at once, then shared into or taken out
- * of the account's households together. The memberships come from the
- * account's own index (FirestoreService stands in for it); the shares change
- * through the sharing code, reached lazily, which LedgerShareService stands
- * in for.
- */
 describe('TransactionListComponent select mode', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
@@ -2652,7 +3300,6 @@ describe('TransactionListComponent select mode', () => {
     rows = [
       createTransaction({ id: 'a', amount: 30, description: 'Banana', sharedWith: ['households/h1'] }),
       createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
-      // Its other key is for a household the account has left.
       createTransaction({ id: 'c', amount: 20, description: 'Cherry', sharedWith: ['households/h2', 'households/h9'] }),
     ];
   });
@@ -2719,9 +3366,6 @@ describe('TransactionListComponent select mode', () => {
       }
     });
 
-    // An untitled row is named by the catalog's words for one on every
-    // control that names it, so its menu never reads "More actions for "
-    // and its checkbox and row button never open on a bare comma.
     it("names an untitled row's menu, checkbox and row button by the catalog's words for one", async () => {
       const t = catalogTranslator('en', { strict: true });
       TestBed.overrideProvider(TranslationService, { useValue: { t: catalogTranslator('en') } });
@@ -2759,7 +3403,6 @@ describe('TransactionListComponent select mode', () => {
       expect(getComputedStyle(rowOf('b'), '::before').width).withContext('the leading bar').toBe('3px');
       expect(count()).toBe('transactions.select.count:{"count":1}');
 
-      // Enter on the row's button arrives as the button's click.
       rowOf('b').querySelector<HTMLButtonElement>('.row-activate')!.click();
       fixture.detectChanges();
       expect(boxOf('b').checked).toBeFalse();
@@ -2893,8 +3536,6 @@ describe('TransactionListComponent select mode', () => {
       expect(boxes().filter(box => box.checked).length).toBe(MAX_BULK_SHARE);
       expect(boxOf(`t${MAX_BULK_SHARE}`).checked).withContext('the first rows shown are the ones taken').toBeFalse();
       expect(capped()).toBe(`transactions.select.capped:{"max":${MAX_BULK_SHARE},"count":3}`);
-      // The count and the note are one message, so a later state replaces
-      // both rather than a note per refused choice piling up behind it.
       expect(announcer.announce.calls.allArgs()).toEqual([[
         `transactions.select.count:{"count":${MAX_BULK_SHARE}}` +
           ` transactions.select.capped:{"max":${MAX_BULK_SHARE},"count":3}`,
@@ -2902,7 +3543,6 @@ describe('TransactionListComponent select mode', () => {
         'replace',
       ]]);
 
-      // One more past the cap is refused the same way, and says why again.
       announcer.announce.calls.reset();
       boxOf(`t${MAX_BULK_SHARE + 1}`).click();
       fixture.detectChanges();
@@ -2982,7 +3622,6 @@ describe('TransactionListComponent select mode', () => {
       expect(dialogData()).toEqual({
         description: 'transactions.select.dialogRows:{"count":2}',
         targets: [{ householdId: 'h1', name: 'Home' }, { householdId: 'h2', name: 'Office' }],
-        // The live households the rows name, never a key for one the account has left.
         shared: ['h1', 'h2'],
         mode: 'unshare',
       });
@@ -3039,9 +3678,7 @@ describe('TransactionListComponent select mode', () => {
       expect(toggleText()).withContext('still selecting').toBe('transactions.select.done');
       expect(meter.isConnected).toBeFalse();
       expect(bar()!.contains(document.activeElement)).withContext('focus stays in the bar').toBeTrue();
-      // The window reads the rows again, so their chips show the shares as changed.
       expect(windowSource.refresh).toHaveBeenCalled();
-      // The result is announced once, by the notification alone.
       expect(notifications.success).toHaveBeenCalledTimes(1);
       expect(announcer.announce).not.toHaveBeenCalledWith(jasmine.stringMatching('transactions.select.shared'), jasmine.anything(), jasmine.anything());
       expect(announcer.announce).not.toHaveBeenCalledWith(jasmine.stringMatching('transactions.select.shared'));
@@ -3071,6 +3708,26 @@ describe('TransactionListComponent select mode', () => {
       expect(document.activeElement).toBe(boxOf('c'));
     });
 
+    it("cancels a held Enter's repeats on the toggle a run handed focus to", async () => {
+      let finish!: () => void;
+      ledger.share.and.callFake(() => new Promise<void>(resolve => (finish = resolve)));
+      closesWith(['h1']);
+      await render();
+      enter();
+      pick('a');
+      barButton('select-share').click();
+      await settle();
+
+      (document.activeElement as HTMLElement | null)?.blur();
+      finish();
+      await settle();
+
+      expect(document.activeElement).withContext('focus, on the toggle').toBe(toggle());
+      expect(pressKey(document.activeElement!, 'Enter', { repeat: true }).defaultPrevented)
+        .withContext("a held Enter's repeat")
+        .toBeTrue();
+    });
+
     it('leaves a selection made after leaving and re-entering the mode alone when an earlier run finishes', async () => {
       let finish!: () => void;
       ledger.share.and.callFake(() => new Promise<void>(resolve => (finish = resolve)));
@@ -3082,7 +3739,6 @@ describe('TransactionListComponent select mode', () => {
       await settle();
       expect(progress()).withContext('a run under way').not.toBeNull();
 
-      // Done, then Select again: a fresh selection, one of the run's rows among it.
       toggle()!.click();
       fixture.detectChanges();
       enter();
@@ -3158,11 +3814,6 @@ describe('TransactionListComponent select mode', () => {
       );
     });
 
-    /**
-     * A run of the bar is one action however many rows and households it
-     * covers, and is reported only once it went through for at least one
-     * household: a count or a household id would say more than the action.
-     */
     describe('household_action', () => {
       it('reports one share for rows shared into two households', async () => {
         closesWith(['h1', 'h2']);
@@ -3231,12 +3882,8 @@ describe('TransactionListComponent select mode', () => {
       });
     });
 
-    // Choosing hides the row's menu button behind its checkbox, so a row
-    // its Undo brings back while the reader chooses has no menu button for
-    // focus to land on.
     it("puts focus that dropped on the checkbox of a row its Undo brings back while choosing", async () => {
       await render();
-      // Deleted, and hidden by the page while its Undo is offered.
       fixture.componentRef.setInput('transactions', rows.filter(row => row.id !== 'b'));
       fixture.detectChanges();
       enter();
@@ -3273,10 +3920,31 @@ describe('TransactionListComponent select mode', () => {
       expect(progress()).withContext('a run under way').not.toBeNull();
     }
 
+    /**
+     * A phone row's date. The phone pass leaves a picked row's date undecided
+     * (pseudoContent): axe cannot tell whether the row's bar, a pseudo-element,
+     * sits under the words. So the date is read as painted, on a picked row
+     * and on one that is not.
+     */
+    const dateOf = (id: string) => rowOf(id).querySelector('.row-date');
+
     it('finds nothing on a phone', async () => {
       await busyMode();
 
       expect(summarizeViolations(await runAxe(host))).toEqual([]);
+    });
+
+    it("paints a phone row's date at AA, picked or not, in the four palettes", async () => {
+      await busyMode();
+      expect(rowOf('a').classList).withContext('row a is picked').toContain('row-selected');
+      expect(rowOf('b').classList).withContext('row b is not').not.toContain('row-selected');
+
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          expectPainted(dateOf('a'), '--text-muted', `${name}: date of the picked row`);
+          expectPainted(dateOf('b'), '--text-muted', `${name}: date of a row not picked`);
+        });
+      }
     });
 
     it("finds nothing on a desktop, the select column's header included", async () => {
@@ -3301,8 +3969,6 @@ describe('TransactionListComponent select mode', () => {
       expect(progress()).withContext('a run under way').not.toBeNull();
       expect(capped()).withContext('the note still shows').toBeDefined();
 
-      // The bar alone: the rows are swept above, and five hundred of them
-      // would only slow the pass.
       expect(summarizeViolations(await runAxe(bar()!))).toEqual([]);
     });
   });
@@ -3335,8 +4001,6 @@ describe('TransactionListComponent select mode', () => {
       expect(edited).toHaveBeenCalledOnceWith(rows[1]);
     });
 
-    // As on a phone: the actions column's menu and the select column's
-    // checkbox name an untitled row by the catalog's words for one.
     it("names an untitled row's menu and checkbox by the catalog's words for one", async () => {
       const t = catalogTranslator('en', { strict: true });
       TestBed.overrideProvider(TranslationService, { useValue: { t: catalogTranslator('en') } });
@@ -3353,16 +4017,6 @@ describe('TransactionListComponent select mode', () => {
         .toBe(t('transactions.rowLabel', { description: nameless, amount: '-USD 5', date: 'rel' }));
     });
 
-    // The select column's header shows no words, and the hidden ones are its
-    // only name. They are clipped by the a11y mixin's inset(50%), not by
-    // Tailwind's screen-reader utility, whose clip: rect() leaves clip-path at
-    // none, and clipped in place they still name the header. The pin reads
-    // the clip's computed shape, not where it is declared, so a hand-written
-    // copy of the mixin's rules would read the same here.
-    // A pin. Mutations: the class dropped (clip none, a box wider than 1px),
-    // the mixin swapped for Tailwind's screen-reader utility (clip none, the
-    // box still 1px), the mixin swapped for display: none (clip none, the
-    // name empty).
     it("clips the select column header's words as every visually hidden label is, and keeps them its name", async () => {
       await render();
       enter();
@@ -3401,7 +4055,6 @@ describe('TransactionListComponent select mode', () => {
       expect(toggleText()).toBe('transactions.select.done');
       expect(count()).toBe('transactions.select.count:{"count":2}');
 
-      // With no tooltip showing, Escape leaves the mode as it does anywhere in the list.
       note.dispatchEvent(escape());
       fixture.detectChanges();
       expect(toggleText()).toBe('transactions.select.start');
@@ -3447,13 +4100,8 @@ describe('TransactionListComponent select mode', () => {
 
     async function renderNarrow(): Promise<void> {
       await render();
-      // 375px less the app shell's 16px gutters and the page's 16px gutters.
       host.style.display = 'block';
       host.style.width = '311px';
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels. Material's buttons take their face from the
-      // --mat-sys tokens rather than from the host.
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
         host.style.setProperty(token, face);
@@ -3493,10 +4141,6 @@ describe('TransactionListComponent select mode', () => {
   });
 });
 
-/**
- * The colours the list paints itself, read where Chrome paints them, in both
- * themes. Not the category tile: it paints the category's own colour.
- */
 describe('TransactionListComponent colours', () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
@@ -3572,8 +4216,6 @@ describe('TransactionListComponent colours', () => {
     ['phone', false, '.row-menu-btn'],
     ['desktop', true, '.action-btn'],
   ] as const) {
-    // Material colours a menu item's label and icon in rules that outrank a
-    // utility on the item, so both are read where they are painted.
     it(`paints Delete's label and icon on the ${view} menu in --color-error-text, at AA, in both themes`, async () => {
       await render(desktop);
       (host.querySelector(trigger) as HTMLElement).click();
@@ -3586,20 +4228,13 @@ describe('TransactionListComponent colours', () => {
 
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          const expected = tokenValue('--color-error-text');
-          expect(getComputedStyle(label).color).withContext(`${theme} label`).toBe(expected);
-          expect(getComputedStyle(icon).color).withContext(`${theme} icon`).toBe(expected);
-          expect(ratio(paintedColor(label), paintedBackground(label)))
-            .withContext(`${theme} label on the menu`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(label, '--color-error-text', `${theme} label`);
+          expectToken(icon, '--color-error-text', `${theme} icon`);
         });
       }
     });
   }
 
-  // A plain button has no state layer, so its hover needs a fill of its own;
-  // and it can only be hovered inside a hovered row, so that fill has to
-  // differ from the row's.
   it('paints the receipt icon at AA at rest, and gives its button a hover fill of its own, in both themes', async () => {
     await render(true);
     const button = host.querySelector('.receipt-icon-button') as HTMLElement;
@@ -3649,12 +4284,7 @@ describe('TransactionListComponent colours', () => {
       withTheme(theme, () => {
         settleAnimations(document);
         for (const [label, selector, token] of lines) {
-          const el = host.querySelector(selector) as HTMLElement;
-          expect(el).withContext(label).toBeTruthy();
-          expect(getComputedStyle(el).color).withContext(`${theme} ${label}`).toBe(tokenValue(token));
-          expect(ratio(paintedColor(el), paintedBackground(el)))
-            .withContext(`${theme} ${label} on the table`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(host.querySelector(selector), token, `${theme} ${label}`);
         }
         const border = tokenValue('--border-primary');
         for (const [label, selector] of rules) {
@@ -3674,11 +4304,7 @@ describe('TransactionListComponent colours', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        settleAnimations(document);
-        expect(getComputedStyle(line).color).withContext(theme).toBe(tokenValue('--text-muted'));
-        expect(ratio(paintedColor(line), paintedBackground(line)))
-          .withContext(`${theme} on the page`)
-          .toBeGreaterThanOrEqual(4.5);
+        expectPainted(line, '--text-muted', `${theme} failed-load line`);
       });
     }
   });

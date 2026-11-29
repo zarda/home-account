@@ -1,8 +1,6 @@
 <div class="budgets-page p-4 md:p-6">
   <app-page-header titleKey="budget.title" class="block mb-6" />
 
-  <!-- Tabs: natural width, left-aligned (three tabs no longer stretch across
-       the full page). -->
   <mat-tab-group
     appTabStripScroll
     class="budget-tabs"
@@ -11,7 +9,6 @@
     [selectedIndex]="selectedTabIndex"
     (selectedIndexChange)="selectedTabIndex = $event"
   >
-    <!-- Budgets Tab -->
     <mat-tab>
       <ng-template mat-tab-label>
         <mat-icon class="tab-icon">savings</mat-icon>
@@ -22,7 +19,6 @@
       </ng-template>
 
       <div class="tab-content">
-        <!-- Add Budget Button -->
         <div class="tab-header">
           <p class="tab-description">{{ 'budget.budgetsDescription' | translate }}</p>
           <button mat-flat-button color="primary" (click)="openAddDialog()">
@@ -31,7 +27,6 @@
           </button>
         </div>
 
-        <!-- Budget Content -->
         @if (isLoading()) {
           <app-loading-spinner />
         } @else if (budgets().length === 0) {
@@ -57,7 +52,6 @@
       </div>
     </mat-tab>
 
-    <!-- Recurring Transactions Tab -->
     <mat-tab>
       <ng-template mat-tab-label>
         <mat-icon class="tab-icon">repeat</mat-icon>
@@ -69,7 +63,6 @@
       </div>
     </mat-tab>
 
-    <!-- Goals Tab -->
     <mat-tab>
       <ng-template mat-tab-label>
         <mat-icon class="tab-icon">flag</mat-icon>

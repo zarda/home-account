@@ -2,9 +2,11 @@ import { consoleLines, expectEveryHeldLineRead, quietConsole, unreadLines } from
 
 for (const method of ['warn', 'error'] as const) {
   describe(`quietConsole('${method}')`, () => {
-    // Karma's own method, put back once the describe is done. Jasmine puts
-    // the method the console had before the spy back only after the
-    // afterEach hooks have run, so an afterEach could not restore it.
+    /**
+     * Karma's own method, put back once the describe is done: jasmine puts
+     * the method the console had before the spy back only after the afterEach
+     * hooks have run, so an afterEach could not restore it.
+     */
     let real: typeof console.warn;
     let passedOn: unknown[][];
 
@@ -17,9 +19,6 @@ for (const method of ['warn', 'error'] as const) {
     });
 
     beforeEach(() => {
-      // A plain recorder, not a jasmine spy, stands in for the console the
-      // spy passes lines on to: spyOn would refuse a method already spied
-      // upon, and a line passed on prints nothing into the run.
       passedOn = [];
       console[method] = (...args: unknown[]) => {
         passedOn.push(args);
@@ -76,11 +75,6 @@ describe('unreadLines', () => {
   });
 });
 
-/**
- * A held line prints nothing, so a case that stops expecting the line it
- * causes is caught only by expectEveryHeldLineRead. The global `expect` is
- * stood in for while it runs, so its expectation is read rather than made.
- */
 describe('expectEveryHeldLineRead', () => {
   interface Asked {
     readonly actual: unknown;

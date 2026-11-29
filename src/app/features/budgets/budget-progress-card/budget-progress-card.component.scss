@@ -6,11 +6,9 @@
   .card-header {
     @apply flex items-center gap-2 sm:gap-3 mb-3;
 
-    // Nothing here is cut (G3, docs/ui-overflow.md).
     .header-content {
       @apply flex-1 min-w-0;
 
-      // The name is its owner's own words and may be one unbreakable run.
       .budget-name {
         @apply text-sm sm:text-base font-medium m-0 leading-tight;
         color: var(--text-primary);
@@ -27,9 +25,6 @@
       @apply w-10 h-10 flex-shrink-0;
       color: var(--text-muted);
 
-      // Font size alone, the box and line box tracking it: a type utility
-      // ships a line height taller than its font size, which drops the
-      // glyph below the middle of its box. 640px is the card's sm step.
       mat-icon {
         font-size: var(--text-base);
         width: 1em;
@@ -47,9 +42,6 @@
     .amount-row {
       @apply flex items-baseline justify-between gap-2 mb-1.5;
 
-      // A figure is never cut, nor broken between its digits: each scales
-      // to fit (appFitText, which needs the nowrap), and the limit takes a
-      // line of its own when the two do not share one.
       .amount-text {
         @apply flex items-baseline min-w-0;
         flex-wrap: wrap;
@@ -77,10 +69,6 @@
       }
     }
 
-    // The indicator reads in the colour of the percentage. Material paints it
-    // from this token alone: [color] only adds a .mat-accent or .mat-warn
-    // class, and mat.theme() gives those no colours. The -text tokens,
-    // because the fills measure under 3:1 on Material's track in light.
     mat-progress-bar {
       @apply rounded-full;
       height: 6px;
@@ -103,8 +91,6 @@
     .status-row {
       @apply flex items-center justify-between gap-2 mt-1.5 text-xs sm:text-sm;
 
-      // A sentence around a figure: it breaks between words, and inside one
-      // only when that word alone is wider than the line (G3's prose case).
       .remaining {
         @apply min-w-0;
         color: var(--text-muted);
@@ -119,7 +105,6 @@
       .alert {
         @apply flex items-center gap-0.5 font-medium flex-shrink-0;
 
-        // Sized like the menu's glyph, for the same reason.
         mat-icon {
           @apply flex-shrink-0;
           font-size: var(--text-sm);
@@ -132,9 +117,6 @@
           @apply hidden sm:inline;
         }
 
-        // Critical shares the warning colour, as the percentage and the bar
-        // do: the theme has no orange text token, and the alert's own words
-        // name the severity.
         &.alert-warning,
         &.alert-critical {
           color: var(--color-warning-text);

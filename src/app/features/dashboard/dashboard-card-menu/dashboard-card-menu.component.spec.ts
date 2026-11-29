@@ -8,7 +8,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { DASHBOARD_CARD_IDS, DashboardCardId, DashboardLayout } from '../../../models';
 import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
 
-// The cards' own titles, so a name or an announcement reads as the card.
+/** The cards' own titles, so a name or an announcement reads as the card. */
 const TITLES: Record<string, string> = {
   'dashboard.recentTransactions': 'Recent Transactions',
   'dashboard.upcomingBills': 'Upcoming Bills',
@@ -75,7 +75,6 @@ describe('DashboardCardMenuComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardCardMenuComponent);
-    // Attached, so the trigger has a box to measure.
     document.body.appendChild(fixture.nativeElement);
   });
 
@@ -92,9 +91,6 @@ describe('DashboardCardMenuComponent', () => {
     expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
   });
 
-  // At density 0 every icon button is 40 px already. A denser theme shrinks
-  // them all through this token, set on an ancestor the way the theme sets it
-  // on <html> (density -3 emits 28 px); the trigger keeps its 40 px.
   it('keeps the trigger a 40 px target under a denser theme', () => {
     fixture.nativeElement.style.setProperty('--mat-icon-button-state-layer-size', '28px');
     render('chart', ['chart']);
@@ -108,7 +104,6 @@ describe('DashboardCardMenuComponent', () => {
     render('upcoming', ['recent', 'upcoming', 'chart']);
     openMenu();
 
-    // The label alone: the item's icon sits beside it, and its ligature is text.
     const labels = Array.from(document.querySelectorAll('.mat-mdc-menu-panel .mat-mdc-menu-item-text'))
       .map(label => label.textContent?.trim());
     expect(labels).toEqual(['dashboard.cardMenuHide', 'dashboard.cardMenuMoveUp', 'dashboard.cardMenuMoveDown']);
@@ -127,8 +122,6 @@ describe('DashboardCardMenuComponent', () => {
     expect(hidden).toBe(1);
   });
 
-  // Recent and upcoming come before chart in the stored order, but neither
-  // is shown here, so chart is first.
   it('disables Move up on the first of the visible cards, not of the stored order', () => {
     render('chart', ['chart', 'budgets']);
     openMenu();
@@ -146,8 +139,6 @@ describe('DashboardCardMenuComponent', () => {
   });
 
   it('moves over the visible cards and announces the position among them', () => {
-    // Upcoming and insights stand between chart and budgets in the order,
-    // and render nothing.
     render('chart', ['recent', 'chart', 'budgets']);
     openMenu();
 
@@ -161,11 +152,6 @@ describe('DashboardCardMenuComponent', () => {
     );
   });
 
-  // Both announcements go out before the save settles. A failed save puts
-  // the layout back, and a screen-reader user who heard the first one is told
-  // what is true now (accessibility.md, "Announcements"). The move's
-  // correction waits for the fallback to render, so `visible` is the cards
-  // back on the page.
   it('announces where the card is back when its move fails, once for the failed save', async () => {
     layout.moveVisible.and.returnValue(failedSave());
     render('chart', ['recent', 'chart', 'budgets']);
@@ -189,7 +175,6 @@ describe('DashboardCardMenuComponent', () => {
     item('down')!.click();
     await settle();
 
-    // The fallback still holds the move: it landed before a later write failed.
     fixture.componentRef.setInput('visible', ['recent', 'budgets', 'chart']);
     TestBed.tick();
 
@@ -210,7 +195,6 @@ describe('DashboardCardMenuComponent', () => {
 
   it('says nothing more of a failed hide that left the card hidden', async () => {
     layout.hide.and.returnValue(failedSave());
-    // The hide's own write landed before a later one in the save failed.
     accountLayout.set({ order: [...DASHBOARD_CARD_IDS], hidden: ['upcoming'] });
     render('upcoming', ['recent', 'upcoming', 'chart']);
     openMenu();

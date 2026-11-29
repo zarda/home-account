@@ -41,8 +41,6 @@ describe('provideNoMotion', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(panes()).toBe(1);
-    // In zone mode the exit fallback timer is a task the app waits for, so settling alone cannot tell the two
-    // apart; the container's own class is what Material reads the token into.
     const container = document.querySelector('.mat-mdc-snack-bar-container');
     expect(container).not.toBeNull();
     expect(container?.classList.contains('mat-snack-bar-container-animations-enabled')).toBe(false);

@@ -3,7 +3,11 @@ import { computed, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
-import type { LocalNotificationsPlugin } from '@capacitor/local-notifications';
+import type {
+  LocalNotificationsPlugin,
+  PendingLocalNotificationSchema,
+  PendingResult,
+} from '@capacitor/local-notifications';
 import { Subject, of } from 'rxjs';
 
 import {
@@ -16,7 +20,7 @@ import { AuthService } from './auth.service';
 import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { RecurringService } from './recurring.service';
-import { TransactionService } from './transaction.service';
+import { TransactionService, type TransactionMutation } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { createMockUser } from './testing/mock-auth.service';
 import {
@@ -215,8 +219,6 @@ describe('ReminderService', () => {
 
     const auth = jasmine.createSpyObj<AuthService>('AuthService', ['updateUserPreferences'], {
       currentUser,
-      // Derived from currentUser the way the real computed is, so a test that
-      // signs an account in cannot leave the two disagreeing.
       userId: computed(() => currentUser()?.id ?? null),
     });
 
@@ -470,8 +472,6 @@ describe('ReminderService', () => {
 
       await sweep();
 
-      // NOW is Tuesday 1 September; the nudge on Monday the 7th announces
-      // the week that opened on 31 August.
       const [request] = service.plugin.schedule.calls.mostRecent().args;
       expect(request.notifications.map(n => n.extra)).toEqual([
         { route: '/dashboard?recap=2026-08-31' },
@@ -552,9 +552,6 @@ describe('ReminderService', () => {
       await sweep();
       expect(recurring.getNextOccurrences).toHaveBeenCalledTimes(1);
 
-      // The settings toggle, seconds after the sweep at app open. Debouncing
-      // an explicit user action would leave reminders silent until the next
-      // visibility flap, five minutes away at the earliest.
       jasmine.clock().tick(1_000);
       await service.sweep();
 
@@ -565,7 +562,6 @@ describe('ReminderService', () => {
       occurrences = [occurrence({ date: daysOut(3), remindDaysBefore: 3 })];
       const service = createService();
 
-      // No settle(): the caller awaits delivery, not just the subscription.
       await service.sweep();
 
       expect(service.webNotifications.length).toBe(1);
@@ -579,8 +575,6 @@ describe('ReminderService', () => {
       await sweep();
       expect(waiting.observed).toBeTrue();
 
-      // Cancelling pending notifications never touches a listener a previous
-      // pass opened; only a late snapshot proves whether it was closed too.
       setPreferences({ enableReminders: false, enableWeeklyRecap: false });
       await service.sweep();
       waiting.next([occurrence({ date: daysOut(0), remindDaysBefore: 0 })]);
@@ -601,7 +595,6 @@ describe('ReminderService', () => {
       await settle();
       expect(first.observed).withContext('the first pass waits on its listener').toBeTrue();
 
-      // The toggle's next pass closes that listener before anything reaches it.
       void service.sweep();
       await settle();
       expect(first.observed).withContext('closed by the pass that took over').toBeFalse();
@@ -669,8 +662,6 @@ describe('ReminderService', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       await settle();
 
-      // Produced, not queued: the key is already delivered, so it is not
-      // scheduled a second time — but the stale-cancel still has to see it.
       expect(service.plugin.schedule).toHaveBeenCalledTimes(1);
       expect(service.plugin.cancel).not.toHaveBeenCalled();
     });
@@ -712,8 +703,6 @@ describe('ReminderService', () => {
       await sweep();
 
       expect(service.plugin.schedule).not.toHaveBeenCalled();
-      // Dismissing after the nudge was booked has to retire it too, or it
-      // announces a card the user has already put away.
       expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 4242 }] });
     });
 
@@ -726,8 +715,6 @@ describe('ReminderService', () => {
       const [beforeNine] = early.plugin.schedule.calls.mostRecent().args;
       expect(beforeNine.notifications[0].schedule?.at as Date).toEqual(NEXT_MONDAY_NINE);
 
-      // A second device-day, past the moment: the week that Monday opened is
-      // still running, so there is nothing to recap until the one after it.
       localStorage.removeItem(reminderSentStorageKey(USER_ID));
       jasmine.clock().mockDate(new Date(2026, 8, 7, 9, 1, 0));
       const late = createService();
@@ -759,8 +746,6 @@ describe('ReminderService', () => {
       await sweep();
       expect(waiting.observed).toBeTrue();
 
-      // Reminders off while that first snapshot is still on its way: a pass
-      // that produces no bills must not leave one able to deliver them.
       jasmine.clock().tick(5 * 60_000);
       setPreferences({ enableReminders: false, enableWeeklyRecap: true });
       await sweep();
@@ -788,6 +773,9 @@ describe('ReminderService', () => {
       const WEEK_BEFORE = '2026-08-24';
 
       let transactions: jasmine.SpyObj<TransactionService>;
+
+      /** This device's last write, as TransactionService publishes it once the write has landed. */
+      let lastMutation: ReturnType<typeof signal<TransactionMutation | null>>;
 
       /** Rows each window read answers with, keyed by the day it opens on. */
       let rowsByWeek: Map<string, Transaction[]>;
@@ -847,17 +835,29 @@ describe('ReminderService', () => {
         return service;
       }
 
+      /** This device saves a row, in the announced week unless dated otherwise, and the service says so. */
+      function save(kind: TransactionMutation['kind'], date = new Date(2026, 7, 31, 12)): void {
+        lastMutation.set({
+          kind,
+          id: 'tx-saved',
+          date: Timestamp.fromDate(date),
+          seq: (lastMutation()?.seq ?? 0) + 1,
+        });
+      }
+
       beforeEach(() => {
         rowsByWeek = new Map();
-        transactions = jasmine.createSpyObj<TransactionService>('TransactionService', [
-          'getTransactionsInRangeFromServer',
-        ]);
+        lastMutation = signal<TransactionMutation | null>(null);
+        transactions = jasmine.createSpyObj<TransactionService>(
+          'TransactionService',
+          ['getTransactionsInRangeFromServer'],
+          { lastMutation }
+        );
         answerReads();
 
         TestBed.configureTestingModule({
           providers: [
             { provide: TransactionService, useValue: transactions },
-            // Answers from the row's own snapshot, as the recap's smoke does.
             {
               provide: CurrencyService,
               useValue: {
@@ -868,7 +868,6 @@ describe('ReminderService', () => {
           ],
         });
 
-        // Recap only, so the nudge is the whole of what a pass books.
         setPreferences({ enableWeeklyRecap: true });
       });
 
@@ -880,8 +879,9 @@ describe('ReminderService', () => {
 
         await sweep();
 
-        // The week Monday's nudge announces, so far, and the one before it.
-        expect(readWindows()).toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
+        expect(readWindows())
+          .withContext('the week Monday\'s nudge announces, so far, and the one before it')
+          .toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
         expect(service.plugin.schedule).not.toHaveBeenCalled();
         expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: 4242 }] });
         expect(readSentLog()).toEqual({});
@@ -899,7 +899,6 @@ describe('ReminderService', () => {
       });
 
       it('books it for spending in the week before alone', async () => {
-        // An empty week after a week of spending is the story the card tells.
         rowsByWeek.set(WEEK_BEFORE, [expense(new Date(2026, 7, 25, 12))]);
         const service = createReadingService();
 
@@ -949,8 +948,6 @@ describe('ReminderService', () => {
         const release = holdReads();
         const service = createReadingService();
 
-        // The effect's pass is waiting on the read when the settings toggle
-        // asks for its own.
         TestBed.tick();
         const swept = service.sweep();
         release();
@@ -958,7 +955,6 @@ describe('ReminderService', () => {
         await settle();
 
         expect(bookedNudges(service)).toBe(1);
-        // One read of each week, shared by both passes.
         expect(transactions.getTransactionsInRangeFromServer).toHaveBeenCalledTimes(2);
       });
 
@@ -973,15 +969,12 @@ describe('ReminderService', () => {
           return { display: 'granted' as const };
         });
 
-        // The toggle's pass first, then the effect's first run: meeting the
-        // account resets the debounce, so it starts a pass of its own.
         let resolved = false;
         const swept = service.sweep().then(() => (resolved = true));
         TestBed.tick();
         release();
         await settle();
 
-        // The effect's pass is the one booking, and it is still asking.
         expect(resolved).toBeFalse();
 
         grant();
@@ -1015,9 +1008,6 @@ describe('ReminderService', () => {
         await sweep();
         expect(transactions.getTransactionsInRangeFromServer).toHaveBeenCalled();
 
-        // The switch cancels before it writes the preference, and the account
-        // document moves only once the server acknowledges that write, so the
-        // pass wakes with reminders still on.
         await service.cancelScheduled();
         expect(service.enabled()).toBeTrue();
         release();
@@ -1042,10 +1032,203 @@ describe('ReminderService', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await settle();
 
-        // Three passes, and only the first two read: a week found to have news
-        // is not asked about again.
         expect(service.plugin.getPending.calls.count()).toBe(3);
         expect(transactions.getTransactionsInRangeFromServer).toHaveBeenCalledTimes(4);
+      });
+
+      it('books the nudge when an expense lands in a week the gate called quiet', async () => {
+        save('add');
+        const service = createReadingService();
+        await sweep();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+        save('delete');
+        await sweep();
+        expect(readWindows().length)
+          .withContext('a write saved before the gate answered, and a delete, ask nothing again')
+          .toBe(2);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        save('add');
+        await sweep();
+
+        expect(bookedNudges(service))
+          .withContext('booked by the add, inside the debounce and with no return to the foreground')
+          .toBe(1);
+        expect(readWindows().length).toBe(4);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('books the nudge when an update moves an expense into a week the gate called quiet', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        save('update');
+        await sweep();
+
+        expect(bookedNudges(service))
+          .withContext('booked by the update, inside the debounce and with no return to the foreground')
+          .toBe(1);
+        expect(readWindows().length).toBe(4);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('drops the quiet answer with the write that asks again', async () => {
+        const service = createReadingService();
+        await sweep();
+        writeDismissedRecapWeek(USER_ID, ANNOUNCED_WEEK);
+        const before = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+        expect(passes).withContext('the first write after the quiet answer starts a pass').toBeGreaterThan(before);
+
+        save('add');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('the answer went with the first write, and a week dismissed here asks the gate nothing to arm it again')
+          .toBe(passes);
+        expect(readWindows().length).withContext('only the first pass read the fortnight').toBe(2);
+      });
+
+      it('asks nothing again for a write dated outside the fortnight it reads, and books on the first one inside it', async () => {
+        const service = createReadingService();
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+        const outside = [
+          new Date(2026, 7, 1, 12),
+          new Date(2026, 7, 23),
+          new Date(2026, 8, 7),
+          new Date(2026, 8, 30, 12),
+        ];
+
+        for (let row = 0; row < 50; row += 1) {
+          save('add', outside[row % outside.length]);
+          await sweep();
+        }
+
+        expect(readWindows().length)
+          .withContext('fifty rows dated before the week before or after the announced week, as an import saves them')
+          .toBe(2);
+        expect(service.plugin.getPending.calls.count()).withContext('and no pass for any of them').toBe(passes);
+
+        rowsByWeek.set(WEEK_BEFORE, [expense(new Date(2026, 7, 24))]);
+        save('add', new Date(2026, 7, 24));
+        await sweep();
+
+        expect(readWindows().length).withContext('the first instant of the week before is inside').toBe(4);
+        expect(bookedNudges(service)).toBe(1);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-07']);
+      });
+
+      it('reads the fortnight from the clock at the write, once Monday 09:00 has moved the announced week on', async () => {
+        jasmine.clock().mockDate(new Date(2026, 8, 6, 20, 0, 0));
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows()).toEqual(['2026-08-31..2026-09-06', '2026-08-24..2026-08-30']);
+
+        jasmine.clock().mockDate(new Date(2026, 8, 7, 10, 0, 0));
+        rowsByWeek.set('2026-09-07', [expense(new Date(2026, 8, 7, 9, 30))]);
+        save('add', new Date(2026, 7, 25, 12));
+        await sweep();
+        expect(readWindows().length)
+          .withContext('a row in the week the gate read on Sunday, which Monday has left behind')
+          .toBe(2);
+
+        save('add', new Date(2026, 8, 7, 9, 30));
+        await sweep();
+
+        expect(readWindows().slice(2))
+          .withContext('a row in the week Monday opened asks about that week and the one before it')
+          .toEqual(['2026-09-07..2026-09-13', '2026-08-31..2026-09-06']);
+        expect(bookedNudges(service)).toBe(1);
+        expect(Object.keys(readSentLog())).toEqual(['recap|2026-09-14']);
+      });
+
+      it('starts no pass for a write saved under another account than the one it called quiet', async () => {
+        createReadingService();
+        await sweep();
+        expect(readWindows().length).toBe(2);
+
+        currentUser.set(
+          createMockUser('user-2', {
+            preferences: { ...DEFAULT_USER_PREFERENCES, enableReminders: true, enableWeeklyRecap: false },
+          })
+        );
+        await sweep();
+        const passes = recurring.getNextOccurrences.calls.count();
+        expect(passes).withContext('the account that came in has had a pass of its own').toBeGreaterThan(0);
+
+        save('add');
+        await sweep();
+
+        expect(recurring.getNextOccurrences.calls.count()).toBe(passes);
+        expect(readWindows().length).toBe(2);
+      });
+
+      it('starts no pass for a write once the account has turned both reminders and the recap off', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows().length).withContext('precondition: the gate called the week quiet').toBe(2);
+
+        setPreferences({ enableReminders: false, enableWeeklyRecap: false });
+        await service.sweep();
+        await sweep();
+        const passes = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('no pass, and no permission check or prune, for an account that asked for neither')
+          .toBe(passes);
+        expect(readWindows().length).toBe(2);
+      });
+
+      it('starts no bills pass for a write once the recap alone is off', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(readWindows().length).withContext('precondition: the gate called the week quiet').toBe(2);
+
+        setPreferences({ enableReminders: true, enableWeeklyRecap: false });
+        await service.sweep();
+        await sweep();
+        const passes = recurring.getNextOccurrences.calls.count();
+        expect(passes).withContext('the switch has had its bills pass').toBeGreaterThan(0);
+
+        save('update');
+        await sweep();
+
+        expect(recurring.getNextOccurrences.calls.count())
+          .withContext('the watch is the recap\'s, and a write moves no bill')
+          .toBe(passes);
+      });
+
+      it('stops watching once the week has news', async () => {
+        const service = createReadingService();
+        await sweep();
+        expect(bookedNudges(service)).toBe(0);
+
+        rowsByWeek.set(ANNOUNCED_WEEK, [expense(new Date(2026, 7, 31, 12))]);
+        jasmine.clock().tick(5 * 60_000);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(bookedNudges(service)).withContext('news found by a return to the foreground').toBe(1);
+        const passes = service.plugin.getPending.calls.count();
+
+        save('add');
+        await sweep();
+        save('update');
+        await sweep();
+
+        expect(service.plugin.getPending.calls.count())
+          .withContext('no pass for a week whose nudge is booked')
+          .toBe(passes);
+        expect(readWindows().length).toBe(4);
       });
     });
   });
@@ -1070,8 +1253,6 @@ describe('ReminderService', () => {
     });
 
     it('prunes on a sweep that delivers nothing', async () => {
-      // A device that never delivers again — permission refused, or every rule
-      // long gone — never writes, so pruning cannot hang off the write.
       const stale = now.getTime() - 61 * 24 * 60 * 60 * 1000;
       localStorage.setItem(
         reminderSentStorageKey(USER_ID),
@@ -1135,8 +1316,6 @@ describe('ReminderService', () => {
 
       await sweep();
 
-      // Once per batch, not once per reminder: the read happens exactly once
-      // even though two bills are due.
       expect(denied.webPermissionReads).toBe(1);
       expect(denied.webNotifications).toEqual([]);
       expect(readSentLog()).toEqual({});
@@ -1190,21 +1369,17 @@ describe('ReminderService', () => {
       const getRegistrationSpy = spyOn(navigator.serviceWorker, 'getRegistration').and.resolveTo(fakeRegistration);
       const notificationSpy = spyOn(window, 'Notification');
 
-      // Not awaited yet: a `.ready`-based implementation would hang here
-      // forever (nothing controls this origin), and this must fail fast on
-      // that rather than ride out Jasmine's async timeout. Two microtask
-      // turns are enough for the real seam's `getRegistration()` call.
       const pending = service.raiseWebNotification('title', 'b', 't', ROUTE);
       await Promise.resolve();
       await Promise.resolve();
-      expect(getRegistrationSpy).toHaveBeenCalledTimes(1);
+      expect(getRegistrationSpy)
+        .withContext('asked within two microtask turns, before the result is awaited: a seam waiting on .ready would hang, since nothing controls this origin')
+        .toHaveBeenCalledTimes(1);
 
       const result = await pending;
 
       expect(result).toBeTrue();
       expect(getRegistrationSpy).toHaveBeenCalledTimes(1);
-      // The route rides in `data`, which is all the worker's click handler
-      // can read back.
       expect(fakeRegistration.showNotification).toHaveBeenCalledWith('title', {
         body: 'b',
         tag: 't',
@@ -1226,8 +1401,6 @@ describe('ReminderService', () => {
     });
 
     it('falls back to the constructor while the registration has no active worker', async () => {
-      // A worker still installing: showNotification rejects until one is
-      // active, so the first visit after a deploy would raise nothing.
       const fakeRegistration = {
         active: null,
         showNotification: jasmine.createSpy().and.rejectWith(new TypeError('No active registration')),
@@ -1357,8 +1530,6 @@ describe('ReminderService', () => {
     it('does not repeat an ahead-of-time reminder as an immediate one', async () => {
       occurrences = [occurrence({ date: daysOut(3), remindDaysBefore: 3 })];
       const scheduled = createService();
-      // A day earlier the reminder was scheduled for 09:00 today, which marks
-      // it sent; today's sweep must leave it to the operating system.
       localStorage.setItem(
         reminderSentStorageKey(USER_ID),
         JSON.stringify({ 'bill|rule-1|2026-09-04|3': now.getTime() - 86_400_000 })
@@ -1407,8 +1578,6 @@ describe('ReminderService', () => {
       const staleId = booked.notifications[0].id;
       expect(booked.notifications[0].schedule?.at as Date).toEqual(new Date(2026, 8, 8, 9, 0, 0));
 
-      // The rule keeps its date and its already-delivered occurrence; only the
-      // lead moves, which must still move the notification.
       service.plugin.getPending.and.resolveTo({
         notifications: [{ id: staleId, title: 'app.title', body: 'reminders.billDueIn' }],
       });
@@ -1430,8 +1599,6 @@ describe('ReminderService', () => {
       const [booked] = service.plugin.schedule.calls.mostRecent().args;
       const id = booked.notifications[0].id;
 
-      // The rule is edited away, so the sweep stops producing its key and the
-      // pending notification is retired.
       service.plugin.getPending.and.resolveTo({
         notifications: [{ id, title: 'app.title', body: 'reminders.billDueIn' }],
       });
@@ -1441,8 +1608,6 @@ describe('ReminderService', () => {
       await settle();
       expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
 
-      // Restored: scheduling marked the key delivered, so a cancel that left
-      // the entry behind would let the reminder day pass in silence.
       service.plugin.getPending.and.resolveTo({ notifications: [] });
       occurrences = [occurrence({ date: daysOut(10), remindDaysBefore: 3 })];
       jasmine.clock().tick(5 * 60_000);
@@ -1467,9 +1632,6 @@ describe('ReminderService', () => {
       const pendingId = booked.notifications.find(n => n.schedule)?.id as number;
       const firedId = booked.notifications.find(n => !n.schedule)?.id as number;
 
-      // Only the ahead-of-time one is still pending: the immediate reminder was
-      // handed to the user the moment it was raised, so the prune cannot reach
-      // it and the entry that stops it repeating has to survive.
       service.plugin.getPending.and.resolveTo({
         notifications: [{ id: pendingId, title: 'app.title', body: 'reminders.billDueIn' }],
       });
@@ -1537,9 +1699,6 @@ describe('ReminderService', () => {
     });
   });
 
-  // A reminder is booked with the words of the moment, and its key does not
-  // name the language, so one booked in English stayed English after the
-  // account turned to Japanese, until the day it fired (#505).
   describe('a change of the account\'s language', () => {
     let locale: ReturnType<typeof signal<string>>;
     let version: ReturnType<typeof signal<number>>;
@@ -1606,8 +1765,6 @@ describe('ReminderService', () => {
     });
 
     it('raises nothing a second time: a bill due today and a budget alert already shown stay shown once', async () => {
-      // Neither has a moment ahead of it to be booked for; raising them again
-      // would be a second notification, not a translated one.
       occurrences = [occurrence({ date: daysOut(0), remindDaysBefore: 0 })];
       budgetAlerts.set([alert()]);
       const service = createService();
@@ -1622,9 +1779,238 @@ describe('ReminderService', () => {
       expect(service.plugin.schedule.calls.count()).toBe(before);
     });
 
+    /**
+     * 09:00 on 2 September, built from its local parts so it holds in every
+     * zone: when the reminder for a bill due on the 5th with a three-day lead
+     * is booked for on the 1st.
+     */
+    const PENDING_AT = new Date(2026, 8, 2, 9, 0, 0);
+
+    /** 08:00 on the reminder's own day, an hour before it is due. */
+    const THAT_MORNING = new Date(2026, 8, 2, 8, 0, 0);
+
+    /**
+     * `at` the way iOS writes a pending request's moment into getPending's
+     * answer: ISO 8601 in UTC, whole seconds. The plugin's typings say Date.
+     */
+    function asIosWritesIt(at: Date): Date {
+      return at.toISOString().replace('.000Z', 'Z') as unknown as Date;
+    }
+
+    function pendingRequest(id: number, at: Date): PendingLocalNotificationSchema {
+      return { id, title: 'en:app.title', body: 'en:reminders.billDueIn', schedule: { at } };
+    }
+
+    /**
+     * On 1 September at 10:00, books the reminder for Rent, due on the 5th
+     * with a three-day lead, for 09:00 on the 2nd, beside `others`; answers
+     * with the service and that booking's id.
+     */
+    async function bookTheDayBefore(
+      others: RecurringOccurrence[] = []
+    ): Promise<{ service: TestReminderService; id: number }> {
+      occurrences = [occurrence({ date: daysOut(4), remindDaysBefore: 3 }), ...others];
+      const service = createService();
+      await sweep();
+      const [booked] = service.plugin.schedule.calls.mostRecent().args;
+      const rent = booked.notifications.find(n => n.extra?.route === '/dashboard?bill=rule-1');
+      expect(rent?.schedule?.at).withContext('precondition: Rent is booked for 09:00 on the 2nd').toEqual(PENDING_AT);
+      return { service, id: rent?.id ?? -1 };
+    }
+
+    /** The clock moves to `moment` on the 2nd, and there the account turns to Japanese. */
+    async function switchToJapaneseAt(moment: Date): Promise<void> {
+      jasmine.clock().mockDate(moment);
+      setPreferences({ enableReminders: true, language: 'ja' });
+      load('ja');
+      await sweep();
+    }
+
+    it('books a reminder pending for 09:00 today again, at 09:00, after a switch made at 08:00', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).withContext('booked again by the switch\'s sweep').toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.id, n.title, n.body, n.extra, n.schedule?.at])).toEqual([
+        [id, 'ja:app.title', 'ja:reminders.billDueIn', { route: '/dashboard?bill=rule-1' }, PENDING_AT],
+      ]);
+      expect(service.plugin.cancel).withContext('replaced by its id, never cancelled').not.toHaveBeenCalled();
+      expect(bookedLanguage()).toBe('ja');
+    });
+
+    it('books it at that moment as well when the pending list hands the moment back as a Date', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, new Date(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.id, n.body, n.schedule?.at])).toEqual([
+        [id, 'ja:reminders.billDueIn', PENDING_AT],
+      ]);
+    });
+
+    it('leaves a logged reminder that is not pending', async () => {
+      const { service } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({ notifications: [] });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule)
+        .withContext('it fired, or was retired: there is no request left to put into other words')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves one whose moment has passed (09:01)', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(new Date(2026, 8, 2, 9, 1, 0));
+
+      expect(service.plugin.schedule)
+        .withContext('iOS raises a request whose moment has passed at once: a second banner')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves one whose moment is now (09:00:00.000)', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+
+      await switchToJapaneseAt(PENDING_AT);
+
+      expect(service.plugin.schedule)
+        .withContext('iOS raises a moment that is not ahead at once')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('books no reminder with a moment of its own from the pending list, though its moment passed while the sweep waited', async () => {
+      setPreferences({ enableReminders: true, enableWeeklyRecap: true, language: 'en' });
+      occurrences = [];
+      const service = createService();
+      await sweep();
+      const [booked] = service.plugin.schedule.calls.mostRecent().args;
+      const nudge = booked.notifications[0];
+      expect([nudge.body, nudge.schedule?.at]).withContext('precondition: the Monday nudge is booked')
+        .toEqual(['en:reminders.recapReady', new Date(2026, 8, 7, 9, 0, 0)]);
+
+      jasmine.clock().mockDate(new Date(2026, 8, 7, 8, 59, 59));
+      const snapshot = new Subject<RecurringOccurrence[]>();
+      recurring.getNextOccurrences.and.returnValue(snapshot);
+      setPreferences({ enableReminders: true, enableWeeklyRecap: true, language: 'ja' });
+      load('ja');
+      await sweep();
+      jasmine.clock().tick(2_000);
+      service.plugin.getPending.and.resolveTo({
+        notifications: [{
+          id: nudge.id,
+          title: 'en:app.title',
+          body: 'en:reminders.recapReady',
+          schedule: { at: asIosWritesIt(new Date(2026, 8, 7, 22, 0, 0)) },
+        }],
+      });
+      const read = service.plugin.getPending.calls.count();
+      snapshot.next([]);
+      await settle();
+
+      expect(service.plugin.getPending.calls.count() - read)
+        .withContext('a re-booking sweep: the pending list read for it, and by the prune')
+        .toBe(2);
+      expect(bookedLanguage()).toBe('ja');
+      expect(service.plugin.schedule)
+        .withContext('the nudge, produced for 09:00 and delivered at 09:00:01, is not booked again at the 22:00 a zone change left pending')
+        .toHaveBeenCalledTimes(1);
+    });
+
+    it('books no pending id again that the sweep did not produce; the prune retires it', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [
+          pendingRequest(id, asIosWritesIt(PENDING_AT)),
+          pendingRequest(4242, asIosWritesIt(PENDING_AT)),
+        ],
+      });
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => n.id)).withContext('only the key this sweep produced').toEqual([id]);
+      expect(service.plugin.cancel)
+        .withContext('the prune retires what this sweep did not produce, as it always has')
+        .toHaveBeenCalledWith({ notifications: [{ id: 4242 }] });
+    });
+
+    it('still books what it would have when the pending list cannot be read, and says nothing', async () => {
+      const { service } = await bookTheDayBefore([
+        occurrence({ recurringId: 'rule-2', name: 'Gym', date: daysOut(10), remindDaysBefore: 3 }),
+      ]);
+      service.plugin.getPending.and.rejectWith(new Error('not implemented'));
+      const said = [spyOn(console, 'log'), spyOn(console, 'warn'), spyOn(console, 'error')].map(spy =>
+        spy.and.callThrough()
+      );
+      jasmine.clock().mockDate(THAT_MORNING);
+      setPreferences({ enableReminders: true, language: 'ja' });
+      load('ja');
+
+      await expectAsync(service.sweep()).toBeResolved();
+
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.extra, n.body]))
+        .withContext('Gym, still ahead, booked again in the new words')
+        .toEqual([[{ route: '/dashboard?bill=rule-2' }, 'ja:reminders.billDueIn']]);
+      expect(bookedLanguage())
+        .withContext('recorded all the same: the 09:00 request keeps the words it was booked in until it fires')
+        .toBe('ja');
+      expect(said.map(spy => spy.calls.count())).withContext('console lines: log, warn, error').toEqual([0, 0, 0]);
+    });
+
+    it('still books what it would have when the pending list comes back with no list in it', async () => {
+      const { service } = await bookTheDayBefore([
+        occurrence({ recurringId: 'rule-2', name: 'Gym', date: daysOut(10), remindDaysBefore: 3 }),
+      ]);
+      service.plugin.getPending.and.resolveTo({} as PendingResult);
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.schedule).withContext('booked again by the switch\'s sweep').toHaveBeenCalledTimes(2);
+      const [again] = service.plugin.schedule.calls.mostRecent().args;
+      expect(again.notifications.map(n => [n.extra, n.body]))
+        .withContext('Gym, still ahead, booked again in the new words')
+        .toEqual([[{ route: '/dashboard?bill=rule-2' }, 'ja:reminders.billDueIn']]);
+      expect(bookedLanguage())
+        .withContext('recorded all the same: the 09:00 request keeps the words it was booked in until it fires')
+        .toBe('ja');
+    });
+
+    it('reads no pending list for a booking where the operating system has not granted permission', async () => {
+      const { service, id } = await bookTheDayBefore();
+      service.plugin.getPending.and.resolveTo({
+        notifications: [pendingRequest(id, asIosWritesIt(PENDING_AT))],
+      });
+      service.plugin.checkPermissions.and.resolveTo({ display: 'denied' });
+      const read = service.plugin.getPending.calls.count();
+
+      await switchToJapaneseAt(THAT_MORNING);
+
+      expect(service.plugin.getPending.calls.count() - read)
+        .withContext('the prune\'s own read, and no other')
+        .toBe(1);
+      expect(service.plugin.schedule).toHaveBeenCalledTimes(1);
+    });
+
     it('books nothing again on a start in the language the reminders were booked in', async () => {
-      // A second session on the same device finds the sent log and the
-      // booked language the first one left.
       const first = createService();
       await sweep();
       expect(first.plugin.schedule).toHaveBeenCalledTimes(1);
@@ -1637,8 +2023,6 @@ describe('ReminderService', () => {
     });
 
     it('waits for the account\'s own catalog: the device\'s language at start is no change of language', async () => {
-      // A phone set to English, an account that reads Japanese. Every cold
-      // start loads the device's catalog first and the account's second.
       localStorage.setItem(reminderLanguageStorageKey(USER_ID), 'ja');
       setPreferences({ enableReminders: true, language: 'ja' });
       const service = createService();
@@ -1657,7 +2041,6 @@ describe('ReminderService', () => {
     });
 
     it('books nothing again while the catalog in use is not the account\'s', async () => {
-      // Pin. Mutation: re-book whenever the stored language differs.
       const service = createService();
       await sweep();
       localStorage.setItem(reminderLanguageStorageKey(USER_ID), 'ja');
@@ -1713,7 +2096,6 @@ describe('ReminderService', () => {
     });
 
     it('leaves a service whose translations name no language as it was', async () => {
-      // Plenty of specs stub the translation service with `t` alone.
       Object.assign(translation, { currentLocale: undefined, translationsVersion: undefined });
       const service = createService();
 
@@ -1765,8 +2147,6 @@ describe('ReminderService', () => {
       const service = createService();
       await sweep();
 
-      // The reminder booked above, still pending: on a signed-out device it
-      // would fire naming a bill nobody there has an account for.
       const [request] = service.plugin.schedule.calls.mostRecent().args;
       const id = request.notifications[0].id;
       service.plugin.getPending.and.resolveTo({
@@ -1809,15 +2189,12 @@ describe('ReminderService', () => {
       const [booked] = service.plugin.schedule.calls.mostRecent().args;
       const id = booked.notifications[0].id;
 
-      // Off. Scheduling marked the key delivered, so retiring the notification
-      // without retiring the log entry would make the cancel one-way.
       service.plugin.getPending.and.resolveTo({
         notifications: [{ id, title: 'app.title', body: 'reminders.billDueIn' }],
       });
       await service.cancelScheduled();
       expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
 
-      // On again, the toggle's own sweep.
       service.plugin.getPending.and.resolveTo({ notifications: [] });
       await service.sweep();
 
@@ -1841,9 +2218,6 @@ describe('ReminderService', () => {
       expect(pendingId).toBeDefined();
       expect(firedId).toBeDefined();
 
-      // Only the ahead-of-time one is still pending: the immediate reminder was
-      // handed to the user the moment it was raised, and the log entry that
-      // stops it being raised again has to survive the cancel.
       service.plugin.getPending.and.resolveTo({
         notifications: [{ id: pendingId as number, title: 'app.title', body: 'reminders.billDueIn' }],
       });
@@ -1869,8 +2243,6 @@ describe('ReminderService', () => {
         notifications: [{ id, title: 'app.title', body: 'reminders.billDueIn' }],
       });
 
-      // The sign-out cancels under the departing account, which the auth signal
-      // has already moved off; its keys are the ones that have to go.
       currentUser.set(null);
       await sweep();
 
@@ -1897,8 +2269,6 @@ describe('ReminderService', () => {
 
       await expectAsync(service.cancelScheduled()).toBeResolved();
 
-      // The cancel is what the user asked for, and the log is touched only
-      // once the operating system has accepted it.
       expect(service.plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
       expect(service.plugin.cancel).toHaveBeenCalledBefore(setItem);
     });
@@ -1911,9 +2281,6 @@ describe('ReminderService', () => {
       const [request] = booked.plugin.schedule.calls.mostRecent().args;
       const id = request.notifications[0].id;
 
-      // The relaunch. The sent log spares an already-booked key from being
-      // scheduled again, so treating the first account of a session as a
-      // change would drop what the previous session scheduled for good.
       const reopened = createService();
       reopened.plugin.getPending.and.resolveTo({
         notifications: [{ id, title: 'app.title', body: 'reminders.billDueIn' }],

@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -43,6 +46,19 @@ import { LocationLabelPipe } from '../../pipes/location-label.pipe';
  * shared by the dashboard recent-transactions card, the transactions mobile
  * list and, read-only with the member named on line 3, the household list —
  * previously duplicated and drifting.
+ *
+ * The pointer and Escape are answered on the host, not in the template: a
+ * template listener on an element with no tabindex fails
+ * interactive-supports-focus, and the row's wrapper is no tab stop, since it
+ * holds tab stops of its own. On a row that opens, line 1's content renders
+ * inside the row button, so it is spans alone: a button holds phrasing
+ * content only.
+ *
+ * The actions slot is pinned here and the projected menu sized by its caller,
+ * 40×40 in transaction-list.component.scss, since projected content carries
+ * the host's encapsulation attribute and no rule here reaches it. An empty
+ * slot is not drawn, so no pinned box lies over the amount as a dead hover
+ * target.
  */
 @Component({
   selector: 'app-transaction-row',
@@ -60,9 +76,6 @@ import { LocationLabelPipe } from '../../pipes/location-label.pipe';
   templateUrl: './transaction-row.component.html',
   styleUrl: './transaction-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // On the host rather than the template: a template click or keydown on an
-  // element with no tabindex fails interactive-supports-focus, and the row's
-  // wrapper must not be a tab stop — it holds tab stops of its own.
   host: {
     '(click)': 'onActivate($event)',
     '(keydown.escape)': 'closeSwipe()',
@@ -114,12 +127,47 @@ export class TransactionRowComponent {
   delete = output<Transaction>();
 
   protected swipeOpen = signal(false);
-  // The drawer lives inside @if, so a template reference variable cannot
-  // reach the surface's binding from outside that embedded view — the
-  // element crosses over through this query instead.
+  /**
+   * The drawer lives inside `@if`, so a template reference variable cannot
+   * reach the surface's binding from outside that embedded view — the
+   * element crosses over through this query instead.
+   */
   protected swipeDrawer = viewChild<ElementRef<HTMLElement>>('swipeDrawer');
   private swipeReveal = viewChild(SwipeRevealDirective);
   private host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /** Line 2, the category strip, which scrolls sideways once its chips outrun the row. */
+  private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+
+  /**
+   * Whether the strip holds more than its width shows. Such a strip is a Tab
+   * stop, a group named for its transaction, so the arrow keys can bring
+   * what lies past its edge into view: Chrome makes a scroller a Tab stop of
+   * itself, WebKit does not. A strip that shows all it holds stays out of the
+   * Tab order. Read after a render that changes what the strip holds, and
+   * whenever the strip's box changes size.
+   */
+  protected readonly stripScrolls = signal(false);
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.transaction();
+      this.categoryName();
+      this.measureStrip();
+    });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (typeof ResizeObserver !== 'function') return;
+      const observer = new ResizeObserver(() => this.measureStrip());
+      observer.observe(this.strip().nativeElement);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  private measureStrip(): void {
+    const strip = this.strip().nativeElement;
+    this.stripScrolls.set(strip.scrollWidth > strip.clientWidth + 1);
+  }
 
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);
@@ -156,14 +204,18 @@ export class TransactionRowComponent {
     );
   }
 
-  // Templates cannot call module functions, so the model helper is exposed
-  // through the component.
+  /**
+   * Templates cannot call module functions, so the model helper is exposed
+   * through the component.
+   */
   receiptCount(): number {
     return receiptImageCount(this.transaction());
   }
 
-  // At most three tag chips on the category line; the rest fold into "+N".
-  // The row is shared with the dashboard card, so tags must not add a line.
+  /**
+   * At most three tag chips on the category line; the rest fold into "+N".
+   * The row is shared with the dashboard card, so tags must not add a line.
+   */
   visibleTags(): string[] {
     return this.transaction().tags?.slice(0, 3) ?? [];
   }
@@ -186,8 +238,10 @@ export class TransactionRowComponent {
     return `https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}`;
   }
 
-  // The transaction the row button's name says, or the catalog's words for an
-  // untitled one; the list's select checkbox reads the same rule.
+  /**
+   * The transaction the row button's name says, or the catalog's words for an
+   * untitled one; the list's select checkbox reads the same rule.
+   */
   protected transactionName(): string {
     return transactionDisplayName(this.transaction().description, key => this.translationService.t(key));
   }
@@ -201,21 +255,25 @@ export class TransactionRowComponent {
     return quotedTransactionName(this.transaction().description, (key, params) => this.translationService.t(key, params));
   }
 
-  // One string for the amount on screen and the amount in the row button's
-  // name, so the two cannot disagree; the transactions list's select
-  // checkbox builds its name from the same helper.
+  /**
+   * One string for the amount on screen and the amount in the row button's
+   * name, so the two cannot disagree; the transactions list's select
+   * checkbox builds its name from the same helper.
+   */
   signedAmount(): string {
     return signedAmountText(this.transaction(), (amount, currency) => this.currencyService.formatCurrency(amount, currency));
   }
 
-  // Unique per page: a transaction appears in at most one list on a route.
+  /** Unique per page: a transaction appears in at most one list on a route. */
   splitIndicatorId(): string {
     return `transaction-split-${this.transaction().id}`;
   }
 
-  // Secondary line for foreign-currency rows: what the row counts as in the
-  // user's base currency (write-time snapshot; live conversion for legacy
-  // rows). Null for rows already in the base currency.
+  /**
+   * Secondary line for foreign-currency rows: what the row counts as in the
+   * user's base currency (write-time snapshot; live conversion for legacy
+   * rows). Null for rows already in the base currency.
+   */
   convertedAmount(): string | null {
     const transaction = this.transaction();
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
@@ -274,8 +332,6 @@ export class TransactionRowComponent {
   }
 
   onSwipeEdit(event: Event): void {
-    // stopPropagation, because the drawer sits inside the row's click target
-    // and an action tap must never double as opening the editor.
     event.stopPropagation();
     this.closeSwipe();
     this.edit.emit(this.transaction());

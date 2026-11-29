@@ -14,18 +14,25 @@ import { sumByType, TypeTotals } from '../utils/transaction-aggregation.utils';
 
 /** Server count above which a sweep waits for an explicit ask. */
 export const AUTO_SWEEP_LIMIT = 1000;
-// 1000-row auto cap = at most 5 round trips.
+/** 1000-row auto cap = at most 5 round trips. */
 const SWEEP_PAGE = 200;
 const MAX_FETCH_ATTEMPTS = 3;
 
 type PageCursor = QueryDocumentSnapshot<DocumentData>;
 
+/**
+ * What the totals line shows for each state: nothing before the first reset,
+ * a placeholder and never a zero while a count or sweep runs, and figures only
+ * once `ready`, when they are exact. `unavailable` follows a count or sweep
+ * that failed after its retries, and `over-cap` is a set larger than
+ * `AUTO_SWEEP_LIMIT`, swept to its exact figure only once asked for.
+ */
 export type PeriodTotalsStatus =
-  | { kind: 'idle' } // before the first reset — render nothing
-  | { kind: 'computing' } // count or sweep in flight — placeholder, never a zero
-  | { kind: 'ready' } // sweep complete; totals() is exact
-  | { kind: 'unavailable' } // count or sweep failed after retries
-  | { kind: 'over-cap'; serverCount: number }; // exact figure exists but must be asked for
+  | { kind: 'idle' }
+  | { kind: 'computing' }
+  | { kind: 'ready' }
+  | { kind: 'unavailable' }
+  | { kind: 'over-cap'; serverCount: number };
 
 /**
  * Exact money totals for the transactions page's active filter set.
@@ -57,26 +64,34 @@ export class PeriodTotalsService {
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
 
-  // Backoff base for fetch retries; tests shrink this to keep specs fast.
+  /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
-  // Page size for the sweep; tests shrink it to exercise real paging.
+  /** Page size for the sweep; tests shrink it to exercise real paging. */
   sweepPageSize = SWEEP_PAGE;
 
-  // Supersedes in-flight work: every async op captures the generation at
-  // start and discards its result if a reset/refresh/calculate/retry bumped it.
+  /**
+   * Supersedes in-flight work: every async op captures the generation at
+   * start and discards its result if a reset/refresh/calculate/retry bumped it.
+   */
   private generation = 0;
 
   private filters = signal<TransactionFilters>({});
-  // Raw server rows of the completed sweep, in query order. null = no
-  // completed sweep for the current server-side constraints.
+  /**
+   * Raw server rows of the completed sweep, in query order. null = no
+   * completed sweep for the current server-side constraints.
+   */
   private sweptRows = signal<Transaction[] | null>(null);
-  // Identity of the server-side constraints sweptRows was fetched under. A
-  // reset that changes only client-side filters keeps the rows and refolds.
+  /**
+   * Identity of the server-side constraints sweptRows was fetched under. A
+   * reset that changes only client-side filters keeps the rows and refolds.
+   */
   private sweptWhereKey: string | null = null;
   private inFlightWhereKey: string | null = null;
-  // calculate() consent: survives refresh() so an over-cap set stays exact
-  // through mutations once the user asked; dies on reset() — new filters,
-  // new consent.
+  /**
+   * calculate() consent: survives refresh() so an over-cap set stays exact
+   * through mutations once the user asked; dies on reset() — new filters,
+   * new consent.
+   */
   private manualSweepArmed = false;
 
   readonly status = signal<PeriodTotalsStatus>({ kind: 'idle' });
@@ -91,8 +106,10 @@ export class PeriodTotalsService {
 
   private baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
-  // categoryId -> display name as rendered, so search matches what the user
-  // sees. Tracks late category loads and locale switches, same as the window.
+  /**
+   * categoryId -> display name as rendered, so search matches what the user
+   * sees. Tracks late category loads and locale switches, same as the window.
+   */
   private categoryNames = computed(() => {
     const names = new Map<string, string>();
     for (const category of this.categoryService.categories()) {
@@ -101,9 +118,11 @@ export class PeriodTotalsService {
     return names;
   });
 
-  // The single fold: the excluded rows out, client-only filters once over
-  // the rest of the swept set, then sumByType through amountInBase — the
-  // dashboard's own chokepoint, so the two surfaces cannot disagree.
+  /**
+   * The single fold: the excluded rows out, client-only filters once over
+   * the rest of the swept set, then sumByType through amountInBase — the
+   * dashboard's own chokepoint, so the two surfaces cannot disagree.
+   */
   readonly totals = computed<TypeTotals | null>(() => {
     const swept = this.sweptRows();
     if (swept === null) return null;
@@ -127,8 +146,6 @@ export class PeriodTotalsService {
     this.filters.set(filters);
     this.manualSweepArmed = false;
     const whereKey = this.whereKeyOf();
-    // Only client-side filters moved: the swept rows (or the sweep already
-    // in flight) stay valid; the fold recomputes on its own. Zero reads.
     if (whereKey === this.sweptWhereKey && this.sweptRows() !== null) return;
     if (whereKey === this.inFlightWhereKey && this.status().kind === 'computing') return;
     await this.recompute(++this.generation, whereKey, true);
@@ -173,9 +190,6 @@ export class PeriodTotalsService {
 
     let count: number;
     try {
-      // Our own count, not the window's totalCount(): that signal is stale
-      // between a reset and its aggregation resolving, and its null means
-      // the count FAILED, not zero.
       count = await this.firestoreService.countDocuments(this.userTransactionsPath, {
         where: buildTransactionWhere(this.filters())
       });
@@ -189,7 +203,6 @@ export class PeriodTotalsService {
     if (gen !== this.generation) return;
 
     if (count === 0) {
-      // Genuinely empty set: zero is the exact answer, no reads needed.
       this.sweptRows.set([]);
       this.sweptWhereKey = whereKey;
       this.inFlightWhereKey = null;
@@ -208,8 +221,6 @@ export class PeriodTotalsService {
 
   private async sweep(gen: number, whereKey: string): Promise<void> {
     try {
-      // getExchangeRate answers 1 for any pair before the table loads; no
-      // row is folded until rates have settled.
       await this.currencyService.ensureRatesLoaded();
       if (gen !== this.generation) return;
 
@@ -233,9 +244,6 @@ export class PeriodTotalsService {
   }
 
   private async fetchPage(cursor: PageCursor | undefined, gen: number): Promise<PageResult<Transaction>> {
-    // Sort direction is fixed: sums are order-independent, and a constant
-    // descending order keeps the sweep on the same composite indexes the
-    // list already requires, whichever way the list is sorted.
     const options: PageQueryOptions = {
       where: buildTransactionWhere(this.filters()),
       orderBy: [{ field: 'date', direction: 'desc' }],
@@ -250,8 +258,6 @@ export class PeriodTotalsService {
         return await this.firestoreService.getPage<Transaction>(this.userTransactionsPath, options);
       } catch (error) {
         lastError = error;
-        // A missing composite index is a deploy defect, not a transient
-        // fault: every retry returns the same failed-precondition.
         if ((error as { code?: string }).code === 'failed-precondition') break;
         if (attempt < MAX_FETCH_ATTEMPTS - 1) {
           await this.delay(this.retryBaseDelayMs * 2 ** attempt);

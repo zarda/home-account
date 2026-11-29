@@ -9,7 +9,6 @@ import { channels, provideNoMotion, withTheme } from '../../../core/services/tes
 
 const LABELS: Record<string, string> = {
   'nav.dashboard': 'Dashboard',
-  // A word distinct from `Dashboard`, so a case can tell the two keys apart.
   'nav.dashboardShort': 'Dash',
   'nav.transactions': 'Transactions',
   'nav.add': 'Add',
@@ -67,11 +66,6 @@ describe('BottomNavComponent', () => {
     expect(addItem?.label).toBe('Add');
   });
 
-  // The four real destinations resolve through navItemFor rather than
-  // carrying their own labelKey/icon — the whole point of the shared list
-  // is that the bottom nav's icon and labelKey can no longer drift from the
-  // sidebar's for the same route (the old nav.budget/nav.budgets drift); the
-  // one allowed difference is a shortLabelKey (nav-items.ts).
   it('resolves its real destinations through the shared nav-items list', () => {
     const items = component.navItems();
     for (const route of ['/dashboard', '/transactions', '/budgets', '/reports']) {
@@ -95,9 +89,6 @@ describe('BottomNavComponent', () => {
     expect(labels).toEqual(['Dash', 'Transactions', 'Budgets', 'Reports']);
   });
 
-  // The bar's room is the exception to one name per destination: the dashboard
-  // reads its short word here, in the visible label and in the accessible name
-  // alike, and no other slot carries one.
   it('names the dashboard link by its short word, in its text and its aria-label', () => {
     const link = fixture.nativeElement.querySelector(
       'a.nav-item[href="/dashboard"]',
@@ -112,8 +103,6 @@ describe('BottomNavComponent', () => {
     expect(others).toEqual(['Transactions', 'Budgets', 'Reports']);
   });
 
-  // The drawer renders the sidebar's nav beside this one, and two unnamed
-  // navigation landmarks announce identically in a landmark list.
   it('names its landmark, apart from the sidebar', () => {
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
     expect(nav.getAttribute('aria-label')).toBe('Quick access');
@@ -126,10 +115,6 @@ describe('BottomNavComponent', () => {
     expect(unlabeled).toEqual([]);
   });
 
-  /**
-   * The active route reached assistive tech as a CSS class and nothing else,
-   * so every link announced identically (#274, ADR 0055).
-   */
   describe('the current route', () => {
     async function goTo(url: string): Promise<void> {
       await TestBed.inject(Router).navigateByUrl(url);
@@ -147,7 +132,6 @@ describe('BottomNavComponent', () => {
       await goTo('/budgets');
       expect(marked()).toEqual(['Budgets']);
 
-      // Moving the mark is the part a static attribute would fail.
       await goTo('/reports');
       expect(marked()).toEqual(['Reports']);
     });
@@ -158,7 +142,6 @@ describe('BottomNavComponent', () => {
     });
 
     it('still marks a parent link on its own child route', async () => {
-      // Only /dashboard matches exactly; the rest mark their subtrees.
       await goTo('/transactions/abc');
       expect(marked()).toEqual(['Transactions']);
     });
@@ -172,8 +155,6 @@ describe('BottomNavComponent', () => {
     });
 
     it('keeps the accessible name to the label alone', async () => {
-      // The state belongs in aria-current, not folded into the name — the
-      // accessible name has to keep matching the visible text.
       await goTo('/budgets');
       const active = fixture.nativeElement.querySelector(
         'a.nav-item[aria-current="page"]',

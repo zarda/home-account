@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
+import { DOWN_ARROW, END } from '@angular/cdk/keycodes';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
@@ -70,12 +71,18 @@ import {
   createTranslationStub,
   eachOptionState,
   echoKey,
+  expectPainted,
+  expectTapsWithin,
+  expectToken,
+  holdsShownWords,
   hoverValue,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   placeholderWidthPx,
   ratio,
   settleAnimations,
+  shownRuns,
   tokenValue,
   withScheme,
   withTheme,
@@ -146,11 +153,7 @@ describe('TransactionFormComponent', () => {
     getGoals: jasmine.Spy;
   };
   let attempts: ReturnType<typeof attemptStub>;
-  // The real root service registers window and service-worker listeners in
-  // its constructor; the split's offline refusal only needs the signal.
   let isOnline: ReturnType<typeof signal<boolean>>;
-  // The account's household index as the share control reads it, and the
-  // sharing code it reaches lazily.
   let householdIndex: Record<string, unknown>[];
   let ledger: jasmine.SpyObj<Pick<LedgerShareService, 'share' | 'unshare'>>;
 
@@ -305,6 +308,30 @@ describe('TransactionFormComponent', () => {
     expect(categoryService.loadCategories).toHaveBeenCalled();
   });
 
+  it('closes the categories read it opened once it is destroyed', () => {
+    const live = new Subject<Category[]>();
+    categoryService.categories.set([]);
+    categoryService.loadCategories.and.returnValue(live);
+    const fixture = build();
+    expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+    fixture.destroy();
+
+    expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+  });
+
+  it('opens and closes its own categories read when the list is already cached', () => {
+    const live = new Subject<Category[]>();
+    categoryService.categories.set([expense, income]);
+    categoryService.loadCategories.and.returnValue(live);
+    const fixture = build();
+    expect(live.observed).withContext('the read while the form is open').toBeTrue();
+
+    fixture.destroy();
+
+    expect(live.observed).withContext('the read once the form is destroyed').toBeFalse();
+  });
+
   it('populates the form in edit mode', () => {
     const txn = createTransaction({
       type: 'income', amount: 200, categoryId: 'salary', description: 'Pay',
@@ -344,7 +371,6 @@ describe('TransactionFormComponent', () => {
       component.form.get('type')?.setValue('income');
 
       expect(component.form.get('categoryId')?.value).toBe('');
-      // The name the field showed, not the id behind it.
       expect(translation.t).toHaveBeenCalledWith('transactions.categoryClearedForType', { category: expense.name });
       expect(announcer.announce).toHaveBeenCalledOnceWith('transactions.categoryClearedForType');
     });
@@ -373,10 +399,6 @@ describe('TransactionFormComponent', () => {
       expect(announcer.announce).toHaveBeenCalledOnceWith('transactions.categoryRestoredForType');
     });
 
-    // A pin: a category chosen after the blank ends the hold, so a field that
-    // is emptied again some other way is not handed the older category on the
-    // next type change. Mutation: leave the hold standing when a category is
-    // chosen, which this case sees as 'food' coming back.
     it('forgets the category a type change blanked once another is chosen', () => {
       const both = createCategory({ id: 'refunds', type: 'both', name: 'Refunds' });
       categoryService.incomeCategories.set([income, both]);
@@ -393,10 +415,6 @@ describe('TransactionFormComponent', () => {
       expect(announcer.announce).not.toHaveBeenCalled();
     });
 
-    // A pin: of the category's branches, only the reset and the restore
-    // speak. The reset speaks for a category the new side cannot hold, and
-    // the restore for the blanked one it gives back. Mutation: announce on
-    // every type change, which this case sees as a call it did not expect.
     it('says nothing about the category when a type change leaves it in place', () => {
       const both = createCategory({ id: 'refunds', type: 'both', name: 'Refunds' });
       categoryService.expenseCategories.set([expense, both]);
@@ -417,13 +435,9 @@ describe('TransactionFormComponent', () => {
 
       component.form.get('type')?.setValue('income');
 
-      // The rows would render as blank selects while still naming an expense
-      // category, and nothing holds the submit — the parts would be written.
       expect(component.splitParts()).toEqual([]);
     });
 
-    // Like the category reset above, which says what it cleared, a dropped
-    // row is said out loud: it leaves nothing on screen to notice.
     it('announces the parts a type change drops', () => {
       const component = build().componentInstance;
       component.splitParts.set([
@@ -436,7 +450,6 @@ describe('TransactionFormComponent', () => {
       expect(announcer.announce).toHaveBeenCalledOnceWith(
         'transactions.splitPartsDropped'
       );
-      // The key pluralises on count alone, so the number has to reach t().
       expect(translation.t).toHaveBeenCalledWith('transactions.splitPartsDropped', { count: 2 });
     });
 
@@ -486,12 +499,11 @@ describe('TransactionFormComponent', () => {
 
       const component = build({ mode: 'edit', transaction: txn }).componentInstance;
 
-      // The stored value must render and stay clearable.
       expect(component.goalOptions().map(goal => goal.id)).toEqual(['g9']);
     });
 
     it('labels a goal with its currency only when it differs from the form', () => {
-      const component = build().componentInstance; // form currency USD
+      const component = build().componentInstance;
       expect(component.goalLabel(goalOf())).toBe('Emergency fund');
       expect(component.goalLabel(goalOf({ currency: 'EUR' })))
         .toBe('Emergency fund (EUR)');
@@ -529,7 +541,6 @@ describe('TransactionFormComponent', () => {
       expect(dto.amount).toBe(15.5);
       expect(dto.note).toBe('tasty');
       expect(dto.period).toBe('monthly');
-      // No tags typed and add mode: the field is omitted entirely.
       expect(dto.tags).toBeUndefined();
       expect(dialogRef.close).toHaveBeenCalledWith(true);
       expect(analytics.trackTransactionAdd).toHaveBeenCalledWith({
@@ -542,8 +553,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('reports a generic save failure instead of swallowing it', async () => {
-      // Anything outside the two receipt-specific cases used to fall through
-      // a bare comment: dialog open, spinner stopped, no message, no log.
       transactionService.addTransaction.and.rejectWith(new Error('permission-denied'));
       spyOn(console, 'error');
       const component = build().componentInstance;
@@ -603,8 +612,6 @@ describe('TransactionFormComponent', () => {
       }
 
       it('reports a scanned save whose reader flagged the type and the user kept it', async () => {
-        // A purchase the device could not tell from a refund: read as expense,
-        // its type doubted. The save leaves it where the scan put it.
         strategy.processReceipt.and.resolveTo(
           scanResult({ source: 'native', fieldConfidence: { type: 0.3 } }, { diagnostics: nativeRead }),
         );
@@ -623,9 +630,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('reports a flip when a flagged scan is saved on the other side', async () => {
-        // A refund read as income and doubted; the user files it as the
-        // purchase it was. The scan's own grade went with the type change, so
-        // the reading the scan kept is the only record of the doubt.
         strategy.processReceipt.and.resolveTo(
           scanResult(
             { type: 'income', source: 'native', suggestedCategoryId: 'salary', fieldConfidence: { type: 0.5 } },
@@ -666,7 +670,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('sends no receipt_confirm for a manual save', async () => {
-        // A pin: nobody read the type, so there is no flag to have answered.
         const component = build().componentInstance;
         validForm(component);
 
@@ -677,8 +680,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('sends no receipt_confirm once the scanned photo is discarded', async () => {
-        // A pin: the discard withdraws the scan's claim on the form, the
-        // reader's doubt included. What is typed afterwards is manual entry.
         strategy.processReceipt.and.resolveTo(
           scanResult({ source: 'native', fieldConfidence: { type: 0.3 } }, { diagnostics: nativeRead }),
         );
@@ -694,8 +695,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('sends no receipt_confirm when editing', async () => {
-        // A pin: the event is about a new row's scan. A photo scanned into an
-        // edit holds a reading too, and the edit still reports nothing.
         strategy.processReceipt.and.resolveTo(
           scanResult({ source: 'native', fieldConfidence: { type: 0.3 } }, { diagnostics: nativeRead }),
         );
@@ -719,8 +718,6 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.updateTransaction.calls.mostRecent().args[1];
-      // Present-and-undefined, not absent: the service reads the key to tell
-      // "cleared" from "not part of this update".
       expect('period' in dto).toBeTrue();
       expect(dto.period).toBeUndefined();
     });
@@ -744,8 +741,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('sends a newly attached receipt when editing', async () => {
-      // updateTransaction has always accepted a receipt file; only the UI
-      // withheld the scanner in edit mode, so it could never be set.
       const txn = createTransaction({ id: 'e1' });
       const component = build({ mode: 'edit', transaction: txn }).componentInstance;
       validForm(component);
@@ -759,8 +754,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('appends a queued receipt alongside a stored one when editing', async () => {
-      // Since images became a list, a queued image adds to the strip rather
-      // than replacing the stored one; replacing is remove-then-attach.
       const stored = createTransaction({ id: 'e2', receiptUrl: 'https://example.test/old.jpg' });
       const component = build({ mode: 'edit', transaction: stored }).componentInstance;
       validForm(component);
@@ -771,7 +764,6 @@ describe('TransactionFormComponent', () => {
 
       const dto = transactionService.updateTransaction.calls.mostRecent().args[1];
       expect(dto.receiptFiles).toEqual([file]);
-      // The stored image stays visible next to the queued one.
       expect(component.storedReceipts()).toEqual([
         { url: 'https://example.test/old.jpg', slot: 0 },
       ]);
@@ -821,7 +813,6 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.updateTransaction.calls.mostRecent().args[1];
-      // Omitting the field would leave the stored tags in place.
       expect(dto.tags).toEqual([]);
     });
 
@@ -851,7 +842,6 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.updateTransaction.calls.mostRecent().args[1];
-      // Present-and-undefined, the period contract: absent would keep the link.
       expect('goalId' in dto).toBeTrue();
       expect(dto.goalId).toBeUndefined();
     });
@@ -909,8 +899,6 @@ describe('TransactionFormComponent', () => {
     it('omits the location entirely when the name is blank', async () => {
       const component = build().componentInstance;
       validForm(component);
-      // Coordinates without a name are meaningless to render; they hang off
-      // the name.
       component.locationCoords.set({ lat: 35.66, lng: 139.71 });
 
       await component.onSubmit();
@@ -931,16 +919,10 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.updateTransaction.calls.mostRecent().args[1];
-      // Key present, value undefined: the service reads that as "clear".
       expect('location' in dto).toBeTrue();
       expect(dto.location).toBeUndefined();
     });
 
-    // 0068: a receipt can name the country it was issued in through a tax
-    // number, a phone format or its own script while printing no address at
-    // all. 0064 kept that country as a review mark because nothing rendered
-    // it; these pin that it now reaches the document, and the two places it
-    // still must not.
     describe('the country a scan concluded', () => {
       const scan = (component: TransactionFormComponent) =>
         (component as unknown as { scanReceipt: (f: File) => Promise<void> })
@@ -975,8 +957,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('does not attach the paper country to a place the user typed instead', async () => {
-        // The name-equality gate 0064 set: a typed name is the user's own
-        // answer to "where", and the paper's country is not attached to it.
         strategy.processReceipt.and.resolveTo(scanResult({
           receiptCountry: 'KR',
           location: { name: 'Myeongdong', country: 'KR' },
@@ -993,14 +973,12 @@ describe('TransactionFormComponent', () => {
       });
 
       it('lets an attached coordinate overrule the scanned country', async () => {
-        // 0064's one exception, unchanged: a coordinate lands on the row only
-        // by a deliberate user action, so it outranks the paper.
         strategy.processReceipt.and.resolveTo(scanResult({ receiptCountry: 'KR' }));
         const component = build().componentInstance;
         await scan(component);
         validForm(component);
         component.form.patchValue({ locationName: 'Aoyama Market' });
-        component.locationCoords.set({ lat: 35.66, lng: 139.71 }); // Tokyo
+        component.locationCoords.set({ lat: 35.66, lng: 139.71 });
 
         await component.onSubmit();
 
@@ -1326,7 +1304,6 @@ describe('TransactionFormComponent', () => {
         transactionService.updateTransaction.and.callFake((_id, _dto, options) => {
           order.push('edit issued');
           options?.onIssued?.();
-          // Offline, the server's answer waits for the connection.
           return new Promise<void>(() => undefined);
         });
         ledger.unshare.and.callFake(async () => {
@@ -1445,11 +1422,6 @@ describe('TransactionFormComponent', () => {
         expect(component.offlineUnshare()).withContext('online, the unshare lands at once').toBeFalse();
       });
 
-      /**
-       * One event per kind a save changed, however many households it
-       * touched, and only for what went through: a household id or a count
-       * would say more about the household than the action.
-       */
       describe('household_action', () => {
         it('reports one share for a new entry written into two households', async () => {
           const component = build().componentInstance;
@@ -1556,8 +1528,6 @@ describe('TransactionFormComponent', () => {
         expect(dialogRef.close).toHaveBeenCalledWith(true);
       });
 
-      // The analytics façade has no split event; a split add still reports
-      // the one add the form has always sent, exactly once.
       it('still reports one transaction_add', async () => {
         const component = build().componentInstance;
         validForm(component);
@@ -1629,8 +1599,6 @@ describe('TransactionFormComponent', () => {
         expect(notifications.error).not.toHaveBeenCalledWith('common.error');
       });
 
-      // runTransaction rejects offline, and the entry is still in the form:
-      // nothing is attempted, so nothing half-lands.
       it('refuses to submit while offline and writes nothing', async () => {
         isOnline.set(false);
         const component = build().componentInstance;
@@ -1719,7 +1687,6 @@ describe('TransactionFormComponent', () => {
       await component.removeStoredReceipt({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
 
       expect(transactionService.removeReceiptAt).toHaveBeenCalledWith('e1', 1);
-      // Only the removed image leaves the strip.
       expect(component.storedReceipts()).toEqual([
         { url: 'https://storage.example.com/r0.jpg', slot: 0 },
       ]);
@@ -1744,7 +1711,6 @@ describe('TransactionFormComponent', () => {
 
       expect(receiptToNote.convertReceiptToNote).toHaveBeenCalledWith(jasmine.any(Object), 1);
       expect(component.form.get('note')?.value).toBe('Latte — 5.00\nTotal 5.00');
-      // The converted image leaves the strip; the other stays.
       expect(component.storedReceipts()).toEqual([
         { url: 'https://storage.example.com/r0.jpg', slot: 0 },
       ]);
@@ -1761,8 +1727,6 @@ describe('TransactionFormComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('receiptImages.convertFailedNoDetails');
     });
 
-    // Template is blanked in this suite (no thumbnail to click), so the door
-    // is proved at method level — the DOM click is the list spec's job.
     it('opens the receipt viewer on the image the thumbnail belongs to', () => {
       const transaction = multiImageTxn();
       const component = build({ mode: 'edit', transaction }).componentInstance;
@@ -1783,9 +1747,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('keeps a transaction in an uncurated currency selectable when editing it', () => {
-      // Extraction can now read any currency the rates endpoint knows, which
-      // is far more than the picker lists. With no matching option the select
-      // shows nothing selected, and saving would rewrite the currency.
       const component = build({
         mode: 'edit',
         transaction: { ...createTransaction(), currency: 'MXN' },
@@ -1815,7 +1776,7 @@ describe('TransactionFormComponent', () => {
     beforeEach(() => {
       getCurrentPosition = jasmine.createSpy('getCurrentPosition')
         .and.callFake((ok: (p: GeolocationPosition) => void) =>
-          ok({ coords: { latitude: 37.5665, longitude: 126.978 } } as GeolocationPosition)); // Seoul
+          ok({ coords: { latitude: 37.5665, longitude: 126.978 } } as GeolocationPosition));
       spyOnProperty(navigator, 'geolocation', 'get').and.returnValue({ getCurrentPosition } as never);
       spyOnProperty(navigator, 'language', 'get').and.returnValue('en-US');
     });
@@ -1823,13 +1784,12 @@ describe('TransactionFormComponent', () => {
     it('offers the currency of the country read off the receipt, over where the phone is', async () => {
       strategy.processReceipt.and.resolveTo(fellBack({ receiptCountry: 'JP' }));
       const component = build().componentInstance;
-      component.locationCoords.set({ lat: 37.5665, lng: 126.978 }); // Seoul
+      component.locationCoords.set({ lat: 37.5665, lng: 126.978 });
 
       await scan(component);
 
       expect(component.suggestedCurrency()).toEqual({ code: 'JPY', country: 'JP', reason: 'receipt' });
       expect(getCurrentPosition).not.toHaveBeenCalled();
-      // Offered, not applied.
       expect(component.form.get('currency')?.value).toBe('USD');
     });
 
@@ -1844,7 +1804,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('never asks for a position for a receipt that is not from today', async () => {
-      // 2026-01-01 is never today; a fix taken now says nothing about it.
       strategy.processReceipt.and.resolveTo(fellBack({ date: new Date(2026, 0, 1) }));
       const component = build().componentInstance;
 
@@ -1852,7 +1811,6 @@ describe('TransactionFormComponent', () => {
 
       expect(getCurrentPosition).not.toHaveBeenCalled();
       expect(component.suggestedCoordinates()).toBeNull();
-      // en-US locale → USD, which is already in the field, so nothing speaks.
       expect(component.suggestedCurrency()).toBeNull();
     });
 
@@ -1895,16 +1853,15 @@ describe('TransactionFormComponent', () => {
     });
 
     it('says nothing when the platform refuses a position', async () => {
-      // Dated today, no receipt country and nothing attached: the one shape
-      // that actually reaches getCurrentPosition. scanResult's default date
-      // (2026-01-01) would be gated out before the platform was ever asked.
       getCurrentPosition.and.callFake((_ok: unknown, fail: () => void) => fail());
       strategy.processReceipt.and.resolveTo(fellBack({ date: new Date() }));
       const component = build().componentInstance;
 
       await scan(component);
 
-      expect(getCurrentPosition).toHaveBeenCalled();
+      expect(getCurrentPosition)
+        .withContext('only a receipt dated today, naming no country and with nothing attached, asks the platform')
+        .toHaveBeenCalled();
       expect(component.suggestedCurrency()).toBeNull();
       expect(notifications.error).not.toHaveBeenCalledWith(jasmine.stringMatching(/location/i));
     });
@@ -1915,8 +1872,6 @@ describe('TransactionFormComponent', () => {
       await scan(component);
 
       component.suggestionLabel(component.suggestedCurrency()!);
-      // The form and the review card share one namespace for these strings
-      // (M7), the review card's own.
       expect(TestBed.inject(TranslationService).t)
         .toHaveBeenCalledWith('import.currencyFromCountry', { country: 'South Korea', currency: 'KRW' });
       expect(component.reasonLabel('receipt')).toBe('import.currencyReasonReceipt');
@@ -1983,17 +1938,11 @@ describe('TransactionFormComponent', () => {
     });
 
     it('does not credit a second scan\'s own read currency to a fallback the first scan left unsettled', async () => {
-      // Two scans in sequence, unlike spec:913's single patchValue — that
-      // test cannot distinguish a user's hand edit from the scan's own
-      // currency patch, because both go through the same form.patchValue.
-      // Driving a real second scan is the only way to see the stale flag.
       strategy.processReceipt.and.resolveTo(fellBack({ receiptCountry: 'KR' }));
       const component = build().componentInstance;
       await scan(component);
       expect(component.suggestedCurrency()).not.toBeNull();
 
-      // The user never touched the chip or the field by hand — they just
-      // ran a second scan, whose own currency was read rather than guessed.
       strategy.processReceipt.and.resolveTo(scanResult({ currency: 'JPY', currencyFellBack: false }));
       await scan(component);
 
@@ -2005,8 +1954,8 @@ describe('TransactionFormComponent', () => {
       const component = build().componentInstance;
       await scan(component);
 
-      component.acceptCurrencySuggestion(); // accepts KRW
-      component.form.patchValue({ currency: 'JPY' }); // then corrected by hand
+      component.acceptCurrencySuggestion();
+      component.form.patchValue({ currency: 'JPY' });
 
       expect(currencySession.remember.calls.allArgs()).toEqual([['KRW'], ['JPY']]);
     });
@@ -2039,13 +1988,13 @@ describe('TransactionFormComponent', () => {
     });
 
     it('treats a Location holding only whitespace as empty', async () => {
-      // Nothing the user can see is in the field, so nothing of theirs is
-      // being overwritten — the guard trims before it decides.
       strategy.processReceipt.and.resolveTo(scanResult({ location: { name: '渋谷店' } }));
       const component = build().componentInstance;
       component.form.patchValue({ locationName: '   ' });
       await scan(component);
-      expect(component.form.get('locationName')?.value).toBe('渋谷店');
+      expect(component.form.get('locationName')?.value)
+        .withContext('whitespace is nothing the user can see, so the prefill overwrites nothing of theirs')
+        .toBe('渋谷店');
     });
 
     it('carries the country the reader read off the address to the saved transaction, when the prefill is kept', async () => {
@@ -2072,10 +2021,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('drops the printed country on a second scan, even though the field still shows the earlier prefill', async () => {
-      // Conservative and deliberate, not an accident: the field is non-empty
-      // once the first scan prefills it, so the second scan's own prefill
-      // guard treats it the same as a name the user typed by hand and never
-      // re-derives a country for it.
       strategy.processReceipt.and.resolveTo(scanResult({ location: { name: '渋谷店', country: 'JP' } }));
       const component = build().componentInstance;
       await scan(component);
@@ -2087,7 +2032,9 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.addTransaction.calls.mostRecent().args[0];
-      expect(dto.location).toEqual({ name: '渋谷店' });
+      expect(dto.location)
+        .withContext('the second scan treats the earlier prefill as a name the user typed, and derives no country for it')
+        .toEqual({ name: '渋谷店' });
     });
   });
 
@@ -2150,8 +2097,6 @@ describe('TransactionFormComponent', () => {
       const file = new File(['x'], 'r.jpg', { type: 'image/jpeg' });
       await component.onReceiptSelected({ target: { files: [file], value: '' } } as unknown as Event);
       expect(dialog.open).toHaveBeenCalledWith(ReceiptLimitDialogComponent, jasmine.any(Object));
-      // Nothing is queued: a partial queue would save a different set of
-      // images than the user picked.
       expect(component.pendingReceipts()).toEqual([]);
     });
 
@@ -2186,8 +2131,6 @@ describe('TransactionFormComponent', () => {
       expect(component.form.get('note')?.value).toBe('Latte — 5.00\nBagel — 7.00\nTotal 12.00');
     });
 
-    // Assembling the itemized fallback is AIStrategyService's job (see its
-    // spec); the form's job is only to surface whatever came back.
     it('scanReceipt records the itemized fallback the strategy assembled', async () => {
       strategy.processReceipt.and.resolveTo(
         scanResult({ notes: 'Latte — USD 5.00\nBagel — USD 7.00' }),
@@ -2206,7 +2149,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt flags a field the model was unsure of', async () => {
-      // Dated today, so the date's flag is the grade's alone.
       strategy.processReceipt.and.resolveTo(
         scanResult({ fieldConfidence: { amount: 0.4, date: 0.95 }, date: new Date() }),
       );
@@ -2217,10 +2159,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt flags a date that is not today, with the not-today wording alone when the reader was sure', async () => {
-      // This form has no review step to hold, so the field is flagged where
-      // it stands: an August receipt scanned in September is usually right,
-      // and a glance settles it. The stub echoes the key, so the tooltip is
-      // the key the field would render.
       strategy.processReceipt.and.resolveTo(
         scanResult({ date: new Date(2026, 7, 14), fieldConfidence: { date: 0.9 } }),
       );
@@ -2241,8 +2179,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt joins the ja doubt and not-today sentences of a scanned date with 。, not the Latin stop', async () => {
-      // ja ends a sentence with 。 and puts no space after it: the flag's one
-      // string, its tooltip and its name alike, joins in the reader's stop.
       const ja = catalogTranslator('ja');
       translation.t.and.callFake(ja);
       const scanned = new Date(2026, 7, 14);
@@ -2259,9 +2195,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('names a doubted type with its own sentence and no percentage', () => {
-      // The type's grade is the device reader's policy, not a measurement, so
-      // a percentage would report a reading nothing took — as on the review
-      // card.
       const component = build().componentInstance;
       component.scanFieldConfidence.set({ type: 0.5 });
       translation.t.calls.reset();
@@ -2271,10 +2204,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt names the doubted amount and date of a device reading by the scan, with no percentage', async () => {
-      // The device grades an amount and a date by policy, not with a figure a
-      // model reported (on the regex lane no model ran at all), so the flags
-      // name the scan, as the type's always has. Dated today, so the date's
-      // flag is the grade's alone.
       strategy.processReceipt.and.resolveTo(scanResult(
         { source: 'native', fieldConfidence: { amount: 0.6, date: 0.45 }, date: new Date() },
         { source: 'native' },
@@ -2289,8 +2218,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt keeps the percentage a cloud reader reported for its doubt', async () => {
-      // A pin. Mutation: name the scan whoever read it. The cloud readers
-      // report amountConfidence and dateConfidence themselves.
       strategy.processReceipt.and.resolveTo(
         scanResult({ fieldConfidence: { amount: 0.4 }, date: new Date() }),
       );
@@ -2303,9 +2230,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt says a cloud date nothing could read is today\'s, and quotes no percentage', async () => {
-      // The provider grades a date it could not parse 0 and dates the form
-      // today. "The AI was only 0% sure" was a confidence in a date nothing
-      // read; the grade still flags the field, and the sentence says why.
       strategy.processReceipt.and.resolveTo(scanResult({
         fieldConfidence: { amount: 0.9, date: 0 }, fieldDoubt: { date: 'unread' }, date: new Date(),
       }));
@@ -2318,7 +2242,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt keeps the percentage a cloud reader reported for a date it gave', async () => {
-      // A pin. Mutation: read the doubt for every cloud date under the bar.
       strategy.processReceipt.and.resolveTo(scanResult({ fieldConfidence: { date: 0.4 }, date: new Date() }));
       const component = build().componentInstance;
       await (component as unknown as { scanReceipt: (f: File) => Promise<void> }).scanReceipt(receiptFile());
@@ -2339,7 +2262,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt takes the doubt of each scan afresh, and a failed scan leaves none', async () => {
-      // A pin. Mutation: set the doubt on one scan and never reset it.
       strategy.processReceipt.and.resolveTo(scanResult({
         fieldConfidence: { date: 0 }, fieldDoubt: { date: 'unread' }, date: new Date(),
       }));
@@ -2358,8 +2280,6 @@ describe('TransactionFormComponent', () => {
         fieldConfidence: { date: 0 }, fieldDoubt: { date: 'unread' }, date: new Date(),
       }));
       await scan(receiptFile());
-      // The failure is this case's own doing; its report stays off the
-      // suite's console, whose floor counts every such line.
       const reported = spyOn(console, 'error');
       strategy.processReceipt.and.rejectWith(new Error('scan failed'));
       await scan(receiptFile());
@@ -2368,8 +2288,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('scanReceipt takes the reader of each scan afresh, so a cloud scan after a device one quotes its percentage', async () => {
-      // A pin. Mutation: set the device mark on a device scan and never reset
-      // it on the next one.
       strategy.processReceipt.and.resolveTo(scanResult(
         { source: 'native', fieldConfidence: { amount: 0.6 }, date: new Date() },
         { source: 'native' },
@@ -2402,7 +2320,6 @@ describe('TransactionFormComponent', () => {
       await (component as unknown as { scanReceipt: (f: File) => Promise<void> }).scanReceipt(receiptFile());
       expect(component.shouldVerifyField('date')).toBeTrue();
 
-      // The same day again, re-picked or re-typed, is not a change of mind.
       component.form.get('date')!.setValue(new Date(2026, 7, 14, 9, 30));
       expect(component.shouldVerifyField('date')).withContext('same day').toBeTrue();
 
@@ -2467,15 +2384,11 @@ describe('TransactionFormComponent', () => {
 
         await scan(component);
 
-        // Never queued: this form already holds the rows the scan patched in,
-        // so a stored copy would reach the ledger again from the drain.
         expect(aiImport.importFromMultipleImages).toHaveBeenCalledWith(
           [component.pendingReceipts()[0].file],
           { queueWhenOffline: false }
         );
         expect(dialogRef.close).toHaveBeenCalledWith(false);
-        // Named as the form's own door, not the camera's — this extraction
-        // began at the form, from an image the user chose there (#151).
         expect(router.navigate).toHaveBeenCalledWith(['/import/file'], {
           state: { importResult, fromCamera: true, door: 'form', multiImage: false },
         });
@@ -2489,7 +2402,6 @@ describe('TransactionFormComponent', () => {
 
         await scan(component);
 
-        // Once for the primary scan, once for this second extraction.
         expect(attempts.service.begin.calls.count()).toBe(2);
         const [door, kind, files] = attempts.service.begin.calls.mostRecent().args;
         expect(door).toBe('form');
@@ -2549,7 +2461,6 @@ describe('TransactionFormComponent', () => {
       component.useMyLocation();
 
       expect(component.locationCoords()).toBeNull();
-      // The typed name survives; only the coordinates are refused.
       expect(component.form.get('locationName')?.value).toBe('Aoyama Market');
       expect(notifications.error).toHaveBeenCalledWith('transactions.locationDenied');
       expect(component.isLocating()).toBeFalse();
@@ -2567,8 +2478,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('clearCoordinates detaches them and drops the scan\'s offer with them', () => {
-      // Clearing is a refusal. Leaving the offer up would re-present the very
-      // coordinate the user just took off the form.
       const component = build().componentInstance;
       component.locationCoords.set({ lat: 1, lng: 2 });
       component.suggestedCoordinates.set({ lat: 3, lng: 4 });
@@ -2584,7 +2493,6 @@ describe('TransactionFormComponent', () => {
 
       const chipInput = { clear: jasmine.createSpy('clear') };
       component.addTag({ value: '  Coffee ', chipInput } as never);
-      // "Coffee" is already there once lowercased.
       expect(component.tags()).toEqual(['coffee']);
 
       component.addTag({ value: 'Reimbursable', chipInput } as never);
@@ -2610,10 +2518,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('withdraws the scan\'s country claim when its receipt is removed', async () => {
-      // The scan prefilled Location from the printed address and remembered
-      // the country that address implied. Discarding the receipt image must
-      // withdraw that claim too — otherwise a save with the field still
-      // reading the prefill writes a country the user never confirmed.
       strategy.processReceipt.and.resolveTo(scanResult({ location: { name: 'Bakery St', country: 'JP' } }));
       const component = build().componentInstance;
       const file = new File(['x'], 'r.jpg', { type: 'image/jpeg' });
@@ -2629,7 +2533,9 @@ describe('TransactionFormComponent', () => {
       await component.onSubmit();
 
       const dto = transactionService.addTransaction.calls.mostRecent().args[0];
-      expect(dto.location).toEqual({ name: 'Bakery St' });
+      expect(dto.location)
+        .withContext('the field still reads the prefill, and the save writes no country the user never confirmed')
+        .toEqual({ name: 'Bakery St' });
     });
 
     describe('the type a scan read', () => {
@@ -2658,15 +2564,10 @@ describe('TransactionFormComponent', () => {
 
         expect(component.form.get('type')?.value).toBe('income');
         expect(component.transactionType()).toBe('income');
-        // Looked for among the expense categories, salary would not be found
-        // and the field would stay blank.
         expect(component.form.get('categoryId')?.value).toBe('salary');
       });
 
       it('scanReceipt leaves the category empty when an income reading named one from the other side', async () => {
-        // The device's model is offered the expense catalogue alone, so a
-        // refund comes back naming the category of the goods going back. The
-        // required field asks instead; nothing is prefilled on the income side.
         strategy.processReceipt.and.resolveTo(refund());
         const component = build().componentInstance;
 
@@ -2677,10 +2578,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('brings back the purchase category a scanned refund cleared once the user moves the type back', async () => {
-        // The refund moves the type under a purchase category the form already
-        // held, which the income side cannot show. Said when it goes, and said
-        // again when the way back returns it. A refund scanned into an empty
-        // form clears nothing, which the case above pins.
         strategy.processReceipt.and.resolveTo(refund());
         const component = build().componentInstance;
         component.form.patchValue({ categoryId: 'food' });
@@ -2700,8 +2597,6 @@ describe('TransactionFormComponent', () => {
       });
 
       describe('over a category held for the way back', () => {
-        // The user's own pick, on the purchase side, beside the one the scan's
-        // purchase will suggest ('food', the helper's default).
         const dining = createCategory({ id: 'dining', type: 'expense', name: 'Dining' });
 
         /**
@@ -2728,10 +2623,6 @@ describe('TransactionFormComponent', () => {
         }
 
         it('fills the purchase\'s own category, and says nothing set back, when a scan moves the type back', async () => {
-          // The scan's reading is the newer answer: it names a category for
-          // the side it lands on and fills it. Announcing the held pick as
-          // set back first told a screen-reader user a category the field
-          // never kept.
           const component = await afterDiscardedRefund();
           strategy.processReceipt.and.resolveTo(scanResult({ source: 'native', suggestedCategoryId: 'food' }));
 
@@ -2743,10 +2634,6 @@ describe('TransactionFormComponent', () => {
           expect(translation.t).not.toHaveBeenCalledWith('transactions.categoryRestoredForType', jasmine.anything());
         });
 
-        // A pin: with no category of the scan's own to fill, the held pick is
-        // the best answer left and the way back still returns it. Mutation:
-        // drop the hold on every type move the scan makes, which this case
-        // sees as an empty field.
         it('brings the held category back, and says so, when the scan that moves the type back names none for that side', async () => {
           const component = await afterDiscardedRefund();
           strategy.processReceipt.and.resolveTo(scanResult({ source: 'native', suggestedCategoryId: undefined }));
@@ -2759,10 +2646,6 @@ describe('TransactionFormComponent', () => {
           expect(translation.t).toHaveBeenCalledWith('transactions.categoryRestoredForType', { category: dining.name });
         });
 
-        // A pin: a category of the other side is no answer for the side the
-        // scan lands on, so the held pick still comes back. Mutation: treat any
-        // suggested id as the scan's answer when deciding to drop the hold,
-        // which this case sees as an empty field.
         it('brings the held category back when the scan names one only the other side offers', async () => {
           const component = await afterDiscardedRefund();
           strategy.processReceipt.and.resolveTo(scanResult({ source: 'native', suggestedCategoryId: 'salary' }));
@@ -2776,8 +2659,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('scanReceipt flags a type the reader doubted, and stops once the user changes the type, the amount\'s flag staying', async () => {
-        // A purchase the device could not tell from a refund, its amount
-        // doubted too. Dated today, so no flag is the date's.
         strategy.processReceipt.and.resolveTo(
           scanResult({ source: 'native', date: new Date(), fieldConfidence: { amount: 0.4, type: 0.3 } }),
         );
@@ -2788,8 +2669,6 @@ describe('TransactionFormComponent', () => {
         expect(component.shouldVerifyField('type')).withContext('the scan').toBeTrue();
         expect(component.shouldVerifyField('amount')).withContext('the scan').toBeTrue();
 
-        // Any type change is the user's answer about the type, as a flip is on
-        // the review card. The amount is still the scan's reading.
         component.form.get('type')!.setValue('income');
 
         expect(component.shouldVerifyField('type')).withContext('after the change').toBeFalse();
@@ -2798,9 +2677,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('a purchase scanned after a discarded refund takes back the income the refund filed', async () => {
-        // Discarding the photo leaves the refund's amount and description in
-        // the fields, and its type with them. Left there, the purchase scanned
-        // next would be saved as income. The discard withdraws the flag alone.
         strategy.processReceipt.and.returnValues(
           Promise.resolve(refund()),
           Promise.resolve(scanResult({ source: 'native' })),
@@ -2822,9 +2698,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('a purchase scanned after two discarded refunds still takes back the income they filed', async () => {
-        // The second refund finds income already standing, filed by the first.
-        // It agrees with the field but the income is still a scan's, so the
-        // purchase after it may take it back.
         strategy.processReceipt.and.returnValues(
           Promise.resolve(refund()),
           Promise.resolve(refund()),
@@ -2846,8 +2719,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('a scan that fails between a discarded refund and a purchase leaves the refund\'s income for the purchase to take back', async () => {
-        // A pin: the failed scan never wrote the type, so the income standing
-        // after it is still the refund's.
         spyOn(console, 'error');
         strategy.processReceipt.and.resolveTo(refund());
         const component = build().componentInstance;
@@ -2860,26 +2731,23 @@ describe('TransactionFormComponent', () => {
         strategy.processReceipt.and.resolveTo(scanResult({ source: 'native' }));
         await pickAndScan(component, 'purchase');
 
-        expect(component.form.get('type')?.value).toBe('expense');
+        expect(component.form.get('type')?.value)
+          .withContext("the failed scan never wrote the type, so the income standing after it was still the refund's, for the purchase to take back")
+          .toBe('expense');
         expect(component.form.get('categoryId')?.value).toBe('food');
       });
 
       it('scanReceipt never lets an expense reading override a type the user picked', async () => {
-        // A pin: the form has never moved the type on a scan, and an expense
-        // reading still leaves a chosen income where it is.
         const component = build().componentInstance;
         component.form.get('type')!.setValue('income');
 
         await scan(component);
 
         expect(component.form.get('type')?.value).toBe('income');
-        // The purchase's category is not on the income side; the field asks.
         expect(component.form.get('categoryId')?.value).toBe('');
       });
 
       it('a refund read over an income the user picked leaves the type theirs, so a purchase scanned next does not move it', async () => {
-        // A pin: the refund agreed with the user and changed nothing, so the
-        // scan has no income of its own to take back.
         strategy.processReceipt.and.returnValues(
           Promise.resolve(refund()),
           Promise.resolve(scanResult({ source: 'native' })),
@@ -2895,8 +2763,6 @@ describe('TransactionFormComponent', () => {
       });
 
       it('a type the user sets after a scan is theirs, so a purchase scanned after the refund is discarded does not move it', async () => {
-        // A pin: the user went to expense and back, which makes the income
-        // their answer rather than the refund's.
         strategy.processReceipt.and.returnValues(
           Promise.resolve(refund()),
           Promise.resolve(scanResult({ source: 'native' })),
@@ -2919,7 +2785,6 @@ describe('TransactionFormComponent', () => {
       (component as unknown as { scanReceipt: (f: File) => Promise<void> }).scanReceipt(receiptFile());
 
     it('puts the offered tags in the chip input, beside what was typed', async () => {
-      // Chips, not a silent write: each one can be taken off before saving.
       tagSuggestions.suggest.and.resolveTo([['coffee', 'work']]);
       const component = build().componentInstance;
       component.tags.set(['work', 'lunch']);
@@ -2944,7 +2809,6 @@ describe('TransactionFormComponent', () => {
     });
 
     it('reports the scan as succeeded even when no tag could be offered', async () => {
-      // A second round-trip must not delay or undo the first one's answer.
       const warn = spyOn(console, 'warn');
       tagSuggestions.suggest.and.rejectWith(new Error('rate limited'));
       const component = build().componentInstance;
@@ -3041,8 +2905,6 @@ describe('TransactionFormComponent', () => {
         expect(component.form.get('type')?.value).withContext('the refund').toBe('income');
         expect(component.suggestedCategory()).withContext('offered on the income side').toEqual(income);
 
-        // The user answers the type flag by moving the row to expense. Taken
-        // there, the income category would be written on an expense.
         component.form.get('type')!.setValue('expense');
 
         expect(component.suggestedCategory()).toBeNull();
@@ -3059,7 +2921,6 @@ describe('TransactionFormComponent', () => {
         tick(500);
         expect(strategy.suggestCategory).withContext('asked on the income side').toHaveBeenCalledOnceWith('Refund', [income]);
 
-        // The type moves while the request is out; the answer is for income.
         component.form.get('type')!.setValue('expense');
         answer('salary');
         flushMicrotasks();
@@ -3082,9 +2943,7 @@ describe('TransactionFormComponent', () => {
         of(new Map([['2026-0-5', 'income' as const]])),
       );
       const component = build().componentInstance;
-      // First call triggers a load and returns empty.
       expect(component.dateClass(new Date(2026, 0, 5))).toBe('');
-      // Now cached -> resolves the class.
       expect(component.dateClass(new Date(2026, 0, 5))).toBe('has-income');
     });
 
@@ -3141,20 +3000,7 @@ describe('TransactionFormComponent', () => {
   });
 });
 
-/**
- * The app's central form. Every case above compiles it with
- * `{ imports: [], template: '' }`, and so does `transaction-form.smoke.spec.ts`
- * — so until here nothing in the repo had ever rendered a single field of it.
- * The form group being right is not the same statement as the form being
- * usable: the type toggle swapping the category list, the submit gate, the
- * validation messages, the AI-scan affordances and the verify flags beside a
- * doubted reading are all template facts.
- *
- * Partial render: only `app-note-translation` and `app-split-parts` are left
- * unresolved — both have their own specs, and neither is asserted about here
- * beyond the gate that decides whether it exists at all.
- */
-describe('TransactionFormComponent, through its own template', () => {
+describe('TransactionFormComponent, through its own template, its note lens and split parts left unrendered', () => {
   let fixture: ComponentFixture<TransactionFormComponent>;
   let component: TransactionFormComponent;
   let dialogRefSpy: jasmine.SpyObj<MatDialogRef<TransactionFormComponent>>;
@@ -3165,8 +3011,6 @@ describe('TransactionFormComponent, through its own template', () => {
   let transactionsSpy: jasmine.SpyObj<TransactionService>;
   let sessionSpy: jasmine.SpyObj<CurrencyChoiceSessionService>;
 
-  // A real data URI: the strips render an <img> for each receipt, and an
-  // invalid URL would log a resource error.
   const ONE_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -3192,7 +3036,6 @@ describe('TransactionFormComponent, through its own template', () => {
    * icon's ligature, so the panel's text is not the name.
    */
   function categoryOptions(): string[] {
-    // By control name, not by position: the currency select is rendered first.
     const select = fixture.debugElement.queryAll(By.directive(MatSelect))
       .find(node => (node.nativeElement as HTMLElement).getAttribute('formControlName') === 'categoryId')!;
     return select.injector.get(MatSelect).options.map(option => option.viewValue);
@@ -3331,10 +3174,6 @@ describe('TransactionFormComponent, through its own template', () => {
             CategoryGlyphPipe,
             CdkTextareaAutosize,
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's. `app-note-translation` and `app-split-parts`
-          // are deliberately not rendered — each has its own spec, and here
-          // only the gate that decides whether they exist is asserted.
           schemas: [NO_ERRORS_SCHEMA],
         },
       })
@@ -3401,9 +3240,6 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(errors()).toContain('transactions.mustBePositive');
   });
 
-  // Typed text no reader's format names a day by is a parse error on the
-  // control; the control then holds null, so the required error is there too
-  // and the parse error has to take precedence over it.
   it('says a date it cannot read is not one, in the date field alone', () => {
     render();
     expect(errors()).toEqual([]);
@@ -3433,16 +3269,11 @@ describe('TransactionFormComponent, through its own template', () => {
   });
 
   it('sizes each category option icon at --text-xl, a square of it', () => {
-    // A pin: `mat-option > mat-icon` keeps the size the icon had inside its old wrapper.
     render();
 
     const icons = Array.from(openCategoryPanel().querySelectorAll<HTMLElement>('mat-option mat-icon'));
     expect(icons.length).toBe(1);
-    const probe = document.createElement('span');
-    probe.style.fontSize = 'var(--text-xl)';
-    document.body.appendChild(probe);
-    const expected = getComputedStyle(probe).fontSize;
-    probe.remove();
+    const expected = tokenValue('--text-xl', 'font-size');
     const style = getComputedStyle(icons[0]);
     expect(style.fontSize).toBe(expected);
     expect(style.width).toBe(expected);
@@ -3474,7 +3305,6 @@ describe('TransactionFormComponent, through its own template', () => {
 
     const flag = el().querySelector('.verify-flag') as HTMLElement;
     expect(flag).not.toBeNull();
-    // The flag is inside the amount field, not the date one.
     expect(flag.closest('.amount-field')).not.toBeNull();
     expect(flag.getAttribute('aria-label')).toBe(component.verifyFieldTooltip('amount'));
   });
@@ -3488,11 +3318,6 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(el().querySelector('.verify-flag')).toBeNull();
   });
 
-  /**
-   * A flag's sentence is the whole reason the figure is marked, and an icon
-   * takes focus from nothing: the sentence opens for keyboard focus only when
-   * the icon is a tab stop.
-   */
   it("opens the amount flag's sentence when the keyboard reaches it", async () => {
     render();
     component.scanFieldConfidence.set({ amount: 0.2 });
@@ -3500,7 +3325,9 @@ describe('TransactionFormComponent, through its own template', () => {
 
     const flag = el().querySelector('.amount-field .verify-flag') as HTMLElement | null;
     expect(flag).withContext('the amount flag renders for a doubted amount').not.toBeNull();
-    expect(flag!.tabIndex).withContext('the flag is in the tab order').toBe(0);
+    expect(flag!.tabIndex)
+      .withContext('the flag is in the tab order: an icon takes no focus of its own, and its sentence is why the figure is marked')
+      .toBe(0);
     const tip = fixture.debugElement.query(By.css('.amount-field .verify-flag')).injector.get(MatTooltip);
     expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
 
@@ -3533,8 +3360,6 @@ describe('TransactionFormComponent, through its own template', () => {
   });
 
   it("flags a doubted type in the checked segment, whose name leads with the flag's sentence", async () => {
-    // A purchase the device could not tell from a refund: the form stays on
-    // its default expense, and the type is graded under the bar.
     strategySpy.processReceipt.and.resolveTo({
       transactions: [{
         date: new Date(),
@@ -3551,8 +3376,6 @@ describe('TransactionFormComponent, through its own template', () => {
       processingTimeMs: 1,
     });
     render();
-    // Anywhere in the type control: a flag left on either segment, or beside
-    // the group, would be found.
     const anyTypeFlag = () => el().querySelector('.type-toggle-container .verify-flag') as HTMLElement | null;
     expect(anyTypeFlag()).toBeNull();
 
@@ -3564,14 +3387,9 @@ describe('TransactionFormComponent, through its own template', () => {
     const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement | null;
     expect(flag).withContext('the flag stands where the checked segment shows its trend icon').not.toBeNull();
     expect(component.form.get('type')?.value).toBe('expense');
-    // The segment's button carries the sentence, so the icon is decoration.
-    // Its role is the one every icon in the toggle has from Material; the
-    // template adds none, and no name of its own.
     expect(flag?.getAttribute('aria-hidden')).toBe('true');
     expect(flag?.getAttribute('role')).toBe(toggle('income').querySelector('mat-icon')?.getAttribute('role') ?? null);
     expect(flag?.hasAttribute('aria-label')).toBeFalse();
-    // MatButtonToggle forwards its aria-label input to the inner button; its
-    // host attribute is always null.
     expect(toggle('expense').getAttribute('aria-label')).toBe('import.verifyType. common.expense');
     expect(toggle('income').getAttribute('aria-label')).toBe('common.income');
     expect(toggle('income').querySelector('mat-icon')?.textContent?.trim()).toBe('trending_up');
@@ -3585,16 +3403,44 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(toggle('expense').querySelector('mat-icon')?.textContent?.trim()).toBe('trending_down');
   });
 
-  // A radio group is entered by its name, so a reader hears that the two
-  // segments are the transaction's type before the first of them; each
-  // segment keeps its own name, the flag's sentence included.
   it('names its Expense / Income group', () => {
     render();
 
     const group = el().querySelector('.type-toggle-container mat-button-toggle-group') as HTMLElement;
     expect(group.getAttribute('role')).toBe('radiogroup');
-    expect(accessibleName(group)).toBe('transactions.type');
+    expect(accessibleName(group))
+      .withContext("a reader entering the group hears that its segments are the transaction's type before the first of them")
+      .toBe('transactions.type');
   });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`names each type toggle by the type it shows, its trend or flag glyph no words, at rest and with the scan doubting the type, in ${locale}`, () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      render();
+      const t = catalogTranslator(locale, { strict: true });
+
+      const holdEach = (state: string) => {
+        for (const [value, key] of [['expense', 'common.expense'], ['income', 'common.income']] as const) {
+          const name = accessibleName(toggle(value));
+          const runs = shownRuns(toggle(value));
+          expect(runs).withContext(`${state}, the ${value} toggle shows one run, its type`).toEqual([t(key)]);
+          for (const run of runs) {
+            expect(holdsShownWords(name, run, locale)).withContext(`${state}: "${name}" holds "${run}" whole`).toBeTrue();
+            expect(name.endsWith(run))
+              .withContext(`${state}: "${name}" ends with "${run}", which the flag's sentence before it, naming both types, cannot stand in for`)
+              .toBeTrue();
+          }
+        }
+      };
+      holdEach('at rest');
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag'))
+        .withContext('the doubted type flags the checked toggle')
+        .not.toBeNull();
+      holdEach('with the type doubted');
+    });
+  }
 
   it('tells a part it is one', () => {
     render({
@@ -3632,7 +3478,6 @@ describe('TransactionFormComponent, through its own template', () => {
   });
 
   it('takes the split control away once a goal is linked', () => {
-    // A goal link is a whole-purchase notion, so the two exclude each other.
     render({
       mode: 'edit',
       transaction: createTransaction({ description: 'Coffee', goalId: 'g1' }),
@@ -3672,12 +3517,6 @@ describe('TransactionFormComponent, through its own template', () => {
     expect(el().querySelector('.suggestion-chip')).toBeNull();
   });
 
-  /**
-   * The scan can offer a currency and a position at once, and each offer has
-   * a dismiss beside it, under the dialog's own close: three buttons of one
-   * glyph each, shown together. So each names what it closes, and no two read
-   * the same name.
-   */
   describe('the two offers and the dialog close, shown together', () => {
     const pinned = {
       en: ['Dismiss the currency suggestion', 'Dismiss the location suggestion', 'Close'],
@@ -3708,6 +3547,27 @@ describe('TransactionFormComponent, through its own template', () => {
     }
   });
 
+  describe("where a tap on an offer's dismiss lands", () => {
+    keepThePageWhereFound();
+
+    it('takes a tap 20px from the centre of each 32px suggestion dismiss, both offers shown', () => {
+      render();
+      component.suggestedCurrency.set({ code: 'EUR', reason: 'receipt' } as never);
+      component.suggestedCoordinates.set({ lat: 3, lng: 4 });
+      fixture.detectChanges();
+
+      const dismissals = Array.from(el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss'));
+      expect(dismissals.length).withContext('both offers shown').toBe(2);
+      for (const dismiss of dismissals) {
+        const box = dismiss.getBoundingClientRect();
+        const label = dismiss.getAttribute('aria-label');
+        expect(box.width).withContext(`${label}: its box's width`).toBeCloseTo(32, 0);
+        expect(box.height).withContext(`${label}: its box's height`).toBeCloseTo(32, 0);
+        expectTapsWithin(dismiss, 40);
+      }
+    });
+  });
+
   it('withdraws the category chip when the type moves to a side its category does not fit', () => {
     render();
     toggle('income').click();
@@ -3729,9 +3589,6 @@ describe('TransactionFormComponent, through its own template', () => {
     const button = submit();
     expect(button.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
-    // The visible label is replaced by the spinner while submitting, so the
-    // button's own name has to come from aria-label instead of content —
-    // this mode's idle key ('add'), same as what shows once idle again.
     expect(button.getAttribute('aria-label')).toBe('transactions.addTransaction');
   });
 
@@ -3929,16 +3786,6 @@ describe('TransactionFormComponent, through its own template', () => {
     });
   });
 
-  // #430 (P7): the select's last option opens the code dialog rather than
-  // standing for a value of its own. Its open is spied; the dialog's
-  // refusals are its own suite's. The spy goes on the form's own MatDialog,
-  // not the one this TestBed provides: rendered, the form imports
-  // MatDialogModule, whose MatDialog provider is the one it injects. The
-  // answer is a Subject, held open past the click, so a case can tell the
-  // previous value being restored (synchronous, before any answer) apart
-  // from the dialog's own answer (later, on `reply`) — a same-tick `of()`
-  // answer would hide that ordering, and production dialogs are never
-  // same-tick.
   describe('a currency outside the curated list', () => {
     let open: jasmine.Spy;
     let answer: Subject<string | undefined>;
@@ -3950,6 +3797,13 @@ describe('TransactionFormComponent, through its own template', () => {
       (component as unknown as { scanCurrencyFellBack: boolean }).scanCurrencyFellBack = true;
     };
 
+    /**
+     * Renders the form with the open of its own MatDialog spied: rendered, the
+     * form imports MatDialogModule and injects that module's MatDialog, not the
+     * one this TestBed provides. The answer is a Subject held open past the
+     * click, so a case can tell the previous value put back at once from the
+     * dialog's later answer, an order a same-tick `of()` would hide.
+     */
     function renderWithDialogAnswer(data?: { mode: 'add' | 'edit'; transaction?: Transaction }): void {
       render(data);
       answer = new Subject<string | undefined>();
@@ -3994,8 +3848,6 @@ describe('TransactionFormComponent, through its own template', () => {
 
     it('ends the select with an entry that opens the code dialog, and leaves the pick alone on a dismissal', () => {
       renderWithDialogAnswer();
-      // A scan that fell back is when a hand pick is remembered, so the
-      // entry passing through the control would be caught here.
       fellBack();
 
       const options = openCurrencyOptions();
@@ -4007,8 +3859,9 @@ describe('TransactionFormComponent, through its own template', () => {
       expect(restoreFocus())
         .withContext('the option leaves with its panel, so focus goes back to the select')
         .toBe(currencySelect());
-      // The previous value is already back, before the dialog (still open) answers.
-      expect(component.form.get('currency')?.value).toBe('USD');
+      expect(component.form.get('currency')?.value)
+        .withContext('the previous value is back before the dialog, still open, answers')
+        .toBe('USD');
       expect(component.formCurrency()).toBe('USD');
       expect(shown()).toBe('USD');
 
@@ -4025,7 +3878,6 @@ describe('TransactionFormComponent, through its own template', () => {
       fellBack();
 
       chooseOther();
-      // Still the field's previous value: the dialog has not answered yet.
       expect(component.form.get('currency')?.value).toBe('USD');
 
       reply('ISK');
@@ -4054,23 +3906,17 @@ describe('TransactionFormComponent, through its own template', () => {
       expect(transactionsSpy.addTransaction.calls.mostRecent().args[0].currency).toBe('ISK');
     });
 
-    // WCAG 3.2.2: reaching the placeholder by keyboard on a closed select
-    // must not itself pop a modal. `renderWithDialogAnswer`'s spy proves
-    // that directly — a real dialog opening at all would call it.
     it('keeps the previous currency and opens nothing when ArrowDown reaches the placeholder on a closed select', async () => {
-      // Starts on EUR, the option right before the placeholder: one ArrowDown
-      // reaches it directly, with no real currency picked along the way to
-      // confuse "the previous value" with (USD would cross EUR first, and
-      // landing on a real option mid-flight is its own legitimate pick).
       renderWithDialogAnswer({ mode: 'edit', transaction: createTransaction({ currency: 'EUR' }) });
       fellBack();
-      // The select syncs its active item to the current value on a microtask
-      // (`_initializeSelection`); awaited first so the single press below
-      // starts from EUR rather than racing that sync.
       await fixture.whenStable();
+      const picked = spyOn(component, 'onCurrencySelected').and.callThrough();
 
-      pressOnClosedSelect(40 /* DOWN_ARROW */, 1);
+      pressOnClosedSelect(DOWN_ARROW, 1);
 
+      expect(picked)
+        .withContext('one ArrowDown from EUR, the option right before it, reached the placeholder with no real currency picked on the way')
+        .toHaveBeenCalledOnceWith(jasmine.objectContaining({ value: component.otherCurrency }));
       expect(open).not.toHaveBeenCalled();
       expect(component.form.get('currency')?.value).toBe('EUR');
       expect(component.formCurrency()).toBe('EUR');
@@ -4082,9 +3928,13 @@ describe('TransactionFormComponent, through its own template', () => {
       renderWithDialogAnswer();
       fellBack();
       await fixture.whenStable();
+      const picked = spyOn(component, 'onCurrencySelected').and.callThrough();
 
-      pressOnClosedSelect(35 /* END */);
+      pressOnClosedSelect(END);
 
+      expect(picked)
+        .withContext('the key reached the placeholder')
+        .toHaveBeenCalledOnceWith(jasmine.objectContaining({ value: component.otherCurrency }));
       expect(open).not.toHaveBeenCalled();
       expect(component.form.get('currency')?.value).toBe('USD');
       expect(component.formCurrency()).toBe('USD');
@@ -4093,10 +3943,6 @@ describe('TransactionFormComponent, through its own template', () => {
     });
   });
 
-  // Material treats an option whose value is null as a reset option unless the
-  // select sets `canSelectNullableOptions`: a control holding null then shows
-  // nothing, whatever the option is labelled. The period and the goal each
-  // carry a null that is a real choice, "None".
   describe("a select's empty option", () => {
     const goal: Goal = {
       id: 'g1', userId: 'u1', kind: 'saving', name: 'Emergency fund', targetAmount: 1000, contributedAmount: 0,
@@ -4162,15 +4008,6 @@ describe('TransactionFormComponent, through its own template', () => {
     });
   });
 
-  // The Tags field's hint shows once the field has focus, on its input's one
-  // line, so it cannot wrap: it has to fit the input's content box. The field
-  // takes its whole row of the dialog's content. QuickAddService and the
-  // transactions page open the form 500 px wide with a 95vw cap, which the
-  // dialog sets on its pane and so outranks Material's small-screen cap of
-  // 100vw less 32 px: 356.25 px on a 375 px phone. Under 480 px the content
-  // pads 16 px a side, which leaves the field 324.25 px. Karma's window is
-  // wider than that, so the host is laid out to give the field its phone
-  // width. The face is pinned as docs/testing.md *Karma serves no fonts* says.
   describe("the Tags field's hint", () => {
     const PHONE_FIELD_PX = 375 * 0.95 - 2 * 16;
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
@@ -4191,8 +4028,6 @@ describe('TransactionFormComponent, through its own template', () => {
         const input = field?.querySelector<HTMLInputElement>('input.mat-mdc-chip-input') ?? null;
         expect(input).withContext('the Tags input').not.toBeNull();
         if (!field || !input) return;
-        // Whatever Karma's window leaves around the field, the field gets the
-        // width the phone's dialog gives it.
         const chrome = el().getBoundingClientRect().width - field.getBoundingClientRect().width;
         el().style.width = `${PHONE_FIELD_PX + chrome}px`;
         expect(field.getBoundingClientRect().width).withContext('the field, px').toBeCloseTo(PHONE_FIELD_PX, 1);
@@ -4202,7 +4037,6 @@ describe('TransactionFormComponent, through its own template', () => {
           .toBe(words('transactions.tagsPlaceholderShort'));
         const hint = placeholderWidthPx(input);
         expect(hint).withContext('the hint, px').toBeGreaterThan(0);
-        // Where the hint is drawn: the input's content box.
         const room = contentWidthPx(input);
         expect(room).withContext('the room, px').toBeGreaterThan(0);
         expect(hint).withContext(`"${input.placeholder}", px, against its room`).toBeLessThanOrEqual(room);
@@ -4210,29 +4044,18 @@ describe('TransactionFormComponent, through its own template', () => {
     }
   });
 
-  /**
-   * In edit mode the queued strip and the stored strip show at once, each
-   * stamping its controls once per image, so each names its image by the
-   * number its thumbnail's alt reads, and by which strip it sits in.
-   */
   describe('every receipt image control names its image', () => {
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`in ${locale}`, () => {
         TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
         const t = catalogTranslator(locale, { strict: true });
         render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
-        // One preview for both: the queued strip keys its rows by the entry.
         component.pendingReceipts.set(['a.jpg', 'b.jpg'].map(name => ({
           file: new File(['x'], name, { type: 'image/jpeg' }), preview: ONE_PIXEL,
         })));
-        // A transaction whose first images were removed: the two left keep
-        // their storage slots, 2 and 5, and are numbered by their place in the
-        // strip, as their alts are, never by their slots.
         component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }, { url: ONE_PIXEL, slot: 5 }]);
         fixture.detectChanges();
 
-        // Each tile as a reader meets it: the thumbnail's alt, then the names
-        // of its controls, so a name's number sits beside the alt's.
         const tileNames = (tiles: string, controls: string) =>
           Array.from(el().querySelectorAll(tiles)).map(tile => [
             (tile.querySelector('img') as HTMLImageElement).alt,
@@ -4242,7 +4065,7 @@ describe('TransactionFormComponent, through its own template', () => {
         expect(tileNames('div.receipt-preview', '.clear-receipt-btn')).withContext('the queued strip').toEqual(
           [1, 2].map(index => [alt(index), t('receiptImages.removeNewImage', { index })]),
         );
-        expect(tileNames('.stored-receipt', '.existing-receipt-actions button')).withContext('the stored strip').toEqual(
+        expect(tileNames('.stored-receipt', '.existing-receipt-actions button')).withContext('the stored strip, its slots 2 and 5 numbered by their place, never by their slots').toEqual(
           [1, 2].map(index => [
             alt(index),
             t('receiptImages.convertStoredImage', { index }),
@@ -4253,17 +4076,10 @@ describe('TransactionFormComponent, through its own template', () => {
     }
   });
 
-  /**
-   * The file input is cleared after each pick so the same photo can be picked
-   * again, and a photo's preview is read from its bytes: two picks of one
-   * picture queue two receipts with one preview, so each row is keyed by its
-   * own receipt and never by what it shows.
-   */
   describe('two queued photos of one picture', () => {
     it('keep a row each, and a remove takes the row it was asked to', async () => {
       TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub('en') });
       const t = catalogTranslator('en', { strict: true });
-      // No scan: the strip is the subject, and a scan's reading is not.
       strategySpy.canProcessNow.and.returnValue(false);
       const warn = spyOn(console, 'warn');
       const error = spyOn(console, 'error');
@@ -4279,7 +4095,6 @@ describe('TransactionFormComponent, through its own template', () => {
       await pick(picture);
       const [first, second] = component.pendingReceipts();
       expect(second.preview).withContext('one picture reads to one preview').toBe(first.preview);
-      // A third pick reconciles the strip against the two already shown.
       await pick(new File(['another picture'], 'other.jpg', { type: 'image/jpeg' }));
       const before = tiles();
       expect(before.length).withContext('a row for each pick').toBe(3);
@@ -4287,13 +4102,10 @@ describe('TransactionFormComponent, through its own template', () => {
       (before[0].querySelector('.clear-receipt-btn') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      // Each row left is the element it was before the remove, so focus and a
-      // reader's place stay with the photo they were on: the first row goes,
-      // and the second, now first, takes the first's number.
       expect(tiles().map(tile => [
         before.indexOf(tile),
         accessibleName(tile.querySelector('.clear-receipt-btn') as HTMLElement),
-      ])).toEqual([
+      ])).withContext("each row left is the element it was, so focus and a reader's place stay with their photo").toEqual([
         [1, t('receiptImages.removeNewImage', { index: 1 })],
         [2, t('receiptImages.removeNewImage', { index: 2 })],
       ]);
@@ -4301,6 +4113,86 @@ describe('TransactionFormComponent, through its own template', () => {
       expect(warn.calls.allArgs().map(args => args.join(' '))).withContext('no duplicated track keys').toEqual([]);
       expect(error).not.toHaveBeenCalled();
     });
+  });
+
+  describe("the queued strip's remove and its add tile, in the 500px dialog, as the text size grows (real template)", () => {
+    keepThePageWhereFound();
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+    /**
+     * One queued receipt beside the add tile, in the 500px dialog's column.
+     * Karma never loads the dialog container's stylesheet, so the content's
+     * block display and 24px padding are set here, and the face is pinned as
+     * docs/testing.md *Karma serves no fonts* says.
+     */
+    function renderStrip(scale: string, locale: 'en' | 'ja' | 'tc' = 'en'): void {
+      document.documentElement.style.setProperty('--app-font-scale', scale);
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      render();
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = '500px';
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      const content = host.querySelector('.dialog-content') as HTMLElement;
+      content.style.display = 'block';
+      content.style.padding = '24px';
+      component.pendingReceipts.set([{ file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), preview: ONE_PIXEL }]);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    const tileLabel = () => el().querySelector<HTMLElement>('.receipt-strip .add-receipt-tile .mdc-button__label > span');
+
+    for (const scale of ['1', '1.3'] as const) {
+      it(`keeps a queued receipt's remove a whole 40px button that takes a tap across its 40px, at text size ${scale}`, () => {
+        renderStrip(scale);
+        const remove = el().querySelector<HTMLElement>('.receipt-strip .clear-receipt-btn');
+        expect(remove).withContext('the queued receipt\'s remove').not.toBeNull();
+        if (!remove) return;
+        const box = remove.getBoundingClientRect();
+        expect(box.width).withContext('its width vs the 40px floor').toBeGreaterThanOrEqual(40);
+        expect(box.height).withContext('its height vs the 40px floor').toBeGreaterThanOrEqual(40);
+        expectTapsWithin(remove, 40);
+      });
+    }
+
+    it("sets the add tile's words in the text size, 1.3 times as large at 1.3 as at 1, as the form's other words grow", () => {
+      renderStrip('1');
+      const label = tileLabel();
+      expect(label).withContext("the add tile's words").not.toBeNull();
+      if (!label) return;
+      const sizes = ['1', '1.3'].map(scale => {
+        document.documentElement.style.setProperty('--app-font-scale', scale);
+        return parseFloat(getComputedStyle(label).fontSize);
+      });
+      expect(sizes[1] / sizes[0]).withContext(`the words at 1 and at 1.3, px: ${sizes.join(' and ')}`).toBeCloseTo(1.3, 2);
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps the add tile's words whole inside its 132px tile at text size 1.3, in ${locale}`, () => {
+        renderStrip('1.3', locale);
+        const tile = el().querySelector<HTMLElement>('.receipt-strip .add-receipt-tile');
+        const label = tileLabel();
+        expect(tile).withContext('the add tile').not.toBeNull();
+        expect(label).withContext("the add tile's words").not.toBeNull();
+        if (!tile || !label) return;
+        const room = tile.getBoundingClientRect();
+        const words = label.getBoundingClientRect();
+        expect(room.width).withContext("the tile's width, px").toBeCloseTo(132, 0);
+        expect(room.height).withContext("the tile's height, px").toBeCloseTo(132, 0);
+        expect(words.left).withContext('the words start inside the tile').toBeGreaterThanOrEqual(room.left);
+        expect(words.right).withContext('the words end inside the tile').toBeLessThanOrEqual(room.right);
+        expect(words.top).withContext('the words begin inside the tile').toBeGreaterThanOrEqual(room.top);
+        expect(words.bottom).withContext('the words end above its foot').toBeLessThanOrEqual(room.bottom);
+        expect(label.scrollWidth).withContext('no word runs past the line it sits on').toBeLessThanOrEqual(label.clientWidth);
+      });
+    }
   });
 
   describe('colours', () => {
@@ -4400,9 +4292,6 @@ describe('TransactionFormComponent, through its own template', () => {
       return probes;
     }
 
-    // A category's glyph is drawn on the dialog in the closed select, and in
-    // the panel on an option at rest, active and selected; it is corrected
-    // for each. Each probe is chosen in turn, so each is seen selected.
     it('draws each category glyph at AA or better in the closed select and on its panel at rest, active and selected, in both themes', () => {
       const probes = renderWithProbes();
       const select = fixture.debugElement.queryAll(By.directive(MatSelect))
@@ -4470,16 +4359,12 @@ describe('TransactionFormComponent, through its own template', () => {
           expect(getComputedStyle(chip).backgroundColor)
             .withContext(`${theme} chip at rest`)
             .toBe(tokenValue('--surface-suggestion', 'background-color'));
-          expect(getComputedStyle(icon).color).withContext(`${theme} AI icon`).toBe(tokenValue('--color-primary-text'));
-          expect(getComputedStyle(offer).color).withContext(`${theme} offer`).toBe(tokenValue('--text-secondary'));
-          for (const [label, node] of lines) {
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${label} at rest`)
-              .toBeGreaterThanOrEqual(4.5);
-          }
+          expectPainted(offer, '--text-secondary', `${theme} offer at rest`);
+          expectPainted(icon, '--color-primary-text', `${theme} AI icon at rest`);
+          expect(ratio(paintedColor(reason), paintedBackground(reason)))
+            .withContext(`${theme} reason at rest`)
+            .toBeGreaterThanOrEqual(4.5);
 
-          // A plain button: no state layer lies over it, so its own fill is
-          // all a pointer over it shows.
           const hovered = hoverValue(chip, '.suggestion-chip', 'background-color');
           expect(hovered).withContext(`${theme} chip hovered`).toBe('var(--surface-suggestion-hover)');
           withStyles([[chip, 'background-color', hovered]], () => {
@@ -4487,9 +4372,6 @@ describe('TransactionFormComponent, through its own template', () => {
               .withContext(`${theme} hover fill`)
               .toBe(tokenValue('--surface-suggestion-hover', 'background-color'));
             for (const [label, node] of lines) {
-              // The AI icon is a decorative glyph, so its bar is the 3:1 of
-              // a graphic. At rest it clears text's, which is what axe holds
-              // it to while Karma serves no icon font; axe never hovers.
               expect(ratio(paintedColor(node), paintedBackground(node)))
                 .withContext(`${theme} ${label} hovered`)
                 .toBeGreaterThanOrEqual(node === icon ? 3 : 4.5);
@@ -4516,13 +4398,8 @@ describe('TransactionFormComponent, through its own template', () => {
             .toBe(tokenValue('--surface-subtle', 'background-color'));
           expect(rest.borderTopStyle).withContext(`${theme} edge is dashed`).toBe('dashed');
           expect(rest.borderTopColor).withContext(`${theme} edge at rest`).toBe(tokenValue('--border-strong'));
-          expect(getComputedStyle(label).color).withContext(`${theme} label`).toBe(tokenValue('--text-secondary'));
-          expect(getComputedStyle(icon).color).withContext(`${theme} icon`).toBe(tokenValue('--text-muted'));
-          for (const [name, node] of parts) {
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} at rest`)
-              .toBeGreaterThanOrEqual(4.5);
-          }
+          expectPainted(label, '--text-secondary', `${theme} label at rest`);
+          expectPainted(icon, '--text-muted', `${theme} icon at rest`);
           const restFill = paintedBackground(button);
 
           const edge = hoverValue(button, '.scan-receipt-btn', 'border-color');
@@ -4580,11 +4457,7 @@ describe('TransactionFormComponent, through its own template', () => {
         withTheme(theme, () => {
           settleAnimations(document);
           for (const [name, node, token] of painted) {
-            expect(node).withContext(name).toBeTruthy();
-            expect(getComputedStyle(node).color).withContext(`${theme} ${name}`).toBe(tokenValue(token));
-            expect(ratio(paintedColor(node), paintedBackground(node)))
-              .withContext(`${theme} ${name} at AA`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(node, token, `${theme} ${name}`);
           }
           for (const [name, node, style, token] of edges) {
             const drawn = getComputedStyle(node);
@@ -4595,12 +4468,6 @@ describe('TransactionFormComponent, through its own template', () => {
       }
     });
 
-    // Material's dialog container draws a transparent top edge on every
-    // actions row, from a stylesheet that reaches the document only once a
-    // container exists, and that lands after styles.scss's app-wide rule. A
-    // container is created for its stylesheet, under the app's order. It is
-    // created off the page: a second TestBed fixture would take the form's
-    // off it.
     it("draws its actions rule in --border-primary over the transparent edge Material's dialog container draws, in the app's stylesheet order, in both themes", () => {
       renderOnDialog();
       const actions = el().querySelector('.dialog-actions') as HTMLElement;
@@ -4613,10 +4480,11 @@ describe('TransactionFormComponent, through its own template', () => {
           for (const theme of THEMES) {
             withTheme(theme, () => {
               const drawn = getComputedStyle(actions);
-              // Only Material's rule gives the row a minimum height.
-              expect(drawn.minHeight).withContext("Material's dialog stylesheet applies").toBe('52px');
+              expect(drawn.minHeight)
+                .withContext("Material's dialog stylesheet applies, from a container made off the page: a second TestBed fixture would take the form's root off it")
+                .toBe('52px');
               expect(drawn.borderTopStyle).withContext(`${theme} actions rule is solid`).toBe('solid');
-              expect(drawn.borderTopColor).withContext(`${theme} actions rule`).toBe(tokenValue('--border-primary'));
+              expectToken(actions, '--border-primary', `${theme} actions rule`, 'border-top-color');
             });
           }
         } finally {
@@ -4625,9 +4493,6 @@ describe('TransactionFormComponent, through its own template', () => {
       });
     });
 
-    // The amber the warning family is named for is a fill, under 2:1 on the
-    // light dialog, so a flag reads in its text step. A flag is a graphic,
-    // so its floor is 3:1 (WCAG 1.4.11).
     it("paints each doubted reading's flag in --color-warning-text at 3:1 or better on the dialog, in both themes", () => {
       renderOnDialog();
       component.scanFieldConfidence.set({ amount: 0.2, type: 0.2, date: 0.2 });
@@ -4637,17 +4502,9 @@ describe('TransactionFormComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
           for (const flag of flags) {
-            // The type flag stands in the checked segment, which names it, and
-            // is painted on that segment's fill rather than on the dialog.
             const field = flag.closest('mat-button-toggle') ? 'type' : flag.getAttribute('aria-label');
-            expect(getComputedStyle(flag).color)
-              .withContext(`${theme} ${field}`)
-              .toBe(tokenValue('--color-warning-text'));
-            expect(ratio(paintedColor(flag), paintedBackground(flag)))
-              .withContext(`${theme} ${field} on its ground`)
-              .toBeGreaterThanOrEqual(3);
+            expectPainted(flag, '--color-warning-text', `${theme} ${field}`, 3);
           }
         });
       }
@@ -4662,11 +4519,7 @@ describe('TransactionFormComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
-          expect(getComputedStyle(icon).color).withContext(theme).toBe(tokenValue('--color-error-text'));
-          expect(ratio(paintedColor(icon), paintedBackground(icon)))
-            .withContext(`${theme} on the dialog`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(icon, '--color-error-text', `${theme} remove action`);
         });
       }
     });

@@ -5,8 +5,11 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { ThemeService } from '../../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  type ContrastPart,
   GLYPH_PROBE_COLOURS,
   channels,
+  computedAs,
+  expectEachContrastScored,
   expectPainted,
   hoverValue,
   paintedBackground,
@@ -35,9 +38,6 @@ describe('CategoryFormDialogComponent', () => {
   let component: CategoryFormDialogComponent;
   let dialogRef: jasmine.SpyObj<MatDialogRef<CategoryFormDialogComponent>>;
 
-  // Sentinels rather than the English catalog text: if the template ever goes
-  // back to hard-coding "Category Name", asserting the sentinel fails, where
-  // asserting the English string would keep passing for the wrong reason.
   const translations: Record<string, string> = {
     'settings.categoryName': 'name-label-t',
     'settings.categoryNamePlaceholder': 'name-placeholder-t',
@@ -100,9 +100,6 @@ describe('CategoryFormDialogComponent', () => {
       expect(labels).toEqual(['icon-group-t', 'color-group-t']);
     });
 
-    // A grid of glyphs and swatches says nothing to a screen reader on its
-    // own: each button carries the name of what it picks, from the catalog,
-    // and says whether it is the one picked.
     for (const [grid, selector] of [['icon', '.icon-btn'], ['colour', '.color-btn']] as const) {
       it(`names every ${grid} button through the catalog, and says whether it is pressed`, async () => {
         await setup({ type: 'expense' });
@@ -118,8 +115,6 @@ describe('CategoryFormDialogComponent', () => {
         expect(english.every(name => typeof name === 'string' && name.length > 0))
           .withContext(`every name resolves in en.json: ${keys.join(', ')}`)
           .toBeTrue();
-        // A new category starts on an icon the grid does not offer, so none
-        // of the grid is pressed until one is picked.
         expect(buttons.filter(button => button.getAttribute('aria-pressed') === 'true').length)
           .withContext('at most one pressed')
           .toBeLessThanOrEqual(1);
@@ -148,6 +143,35 @@ describe('CategoryFormDialogComponent', () => {
 
       const violations = summarizeViolations(await runAxe(fixture.nativeElement));
       expect(violations.filter(line => line.startsWith('button-name'))).toEqual([]);
+    });
+
+    it('passes the axe sweep on its dialog surface, title, labels and Cancel scored, in both themes', async () => {
+      await setup({ type: 'expense' });
+      const host = fixture.nativeElement as HTMLElement;
+      const cancel = Array.from(host.querySelectorAll('mat-dialog-actions button')).find(
+        button => button.textContent?.trim() === 'cancel-t'
+      );
+      const words: [Element | null | undefined, string][] = [
+        [host.querySelector('.dialog-header-text'), 'title'],
+        [host.querySelector('mat-label'), 'name label'],
+        ...Array.from(host.querySelectorAll('.section-label'), (label, i): [Element, string] => [
+          label,
+          `${['icon', 'colour', 'preview'][i]} section label`,
+        ]),
+        [cancel?.querySelector('.mdc-button__label'), 'Cancel'],
+      ];
+      expect(words.filter(([part]) => !part).map(([, label]) => label)).withContext('the parts not rendered').toEqual([]);
+      expect(words.length).withContext('the title, the name label, three section labels and Cancel').toBe(6);
+      host.style.display = 'block';
+      host.style.backgroundColor = 'var(--mat-dialog-container-color, var(--mat-sys-surface))';
+
+      for (const scheme of AUDIT_SCHEMES) {
+        await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+          fixture.detectChanges();
+          expect(summarizeViolations(await runAxe(host))).withContext(`${scheme} scheme`).toEqual([]);
+          await expectEachContrastScored(words.map(([part, label]): ContrastPart => [part!, `${scheme} ${label}`]));
+        });
+      }
     });
 
     it('falls back to the translated name label in the preview when the name is empty', async () => {
@@ -218,11 +242,6 @@ describe('CategoryFormDialogComponent', () => {
         button => button.textContent?.trim() === icon
       ) as HTMLElement;
 
-    /**
-     * The form, painted with the surface Material gives the dialog container
-     * (`dialog-container-color` is `surface` in M3), which is what it sits on
-     * in the app.
-     */
     beforeEach(async () => {
       await setup({ type: 'expense' });
       el().style.display = 'block';
@@ -255,7 +274,6 @@ describe('CategoryFormDialogComponent', () => {
       }
     });
 
-    // A glyph is a graphic, so its floor is 3:1 (WCAG 1.4.11).
     it('draws each icon choice on --surface-card behind an edge in --border-primary, its glyph in --text-muted at 3:1 or better at rest and hovered, in both themes', () => {
       const button = iconButton('restaurant');
       const glyph = button.querySelector('mat-icon') as HTMLElement;
@@ -335,7 +353,6 @@ describe('CategoryFormDialogComponent', () => {
             fixture.detectChanges();
             const glyph = part('.preview-item mat-icon');
             const tile = paintedBackground(glyph.parentElement as HTMLElement);
-            // The tile is redrawn for the scheme, so the dark pass is not the light one again.
             expect(scheme === 'dark' ? Math.max(...tile) < 128 : Math.min(...tile) > 128)
               .withContext(`${scheme} ${color} tile drawn for the scheme`)
               .toBeTrue();
@@ -347,8 +364,6 @@ describe('CategoryFormDialogComponent', () => {
       }
     });
 
-    // The chosen icon is drawn in the chosen colour on its
-    // --surface-icon-selected fill, corrected for it.
     it('draws the chosen icon at AA or better on --surface-icon-selected for every colour a category can take, in both themes', async () => {
       const colours = everyCategoryColour();
       expect(colours).toContain(GLYPH_PROBE_COLOURS.light.toLowerCase());
@@ -373,19 +388,6 @@ describe('CategoryFormDialogComponent', () => {
       }
     });
 
-    /** `color` as the browser computes a background in it. */
-    function computedFill(color: string): string {
-      const probe = document.createElement('span');
-      probe.style.backgroundColor = color;
-      document.body.appendChild(probe);
-      try {
-        return getComputedStyle(probe).backgroundColor;
-      } finally {
-        probe.remove();
-      }
-    }
-
-    // The check sits on the colour its swatch offers, which no theme changes.
     it('draws the check on each chosen swatch at AA or better on the colour it offers, in both themes', () => {
       const swatches = Array.from(el().querySelectorAll('.color-btn')) as HTMLElement[];
       expect(swatches.length).withContext('one swatch per palette colour').toBe(CATEGORY_PALETTE.length);
@@ -403,7 +405,7 @@ describe('CategoryFormDialogComponent', () => {
             fixture.detectChanges();
             expect(paintedBackground(check))
               .withContext(`${scheme} ${color} swatch fill`)
-              .toEqual(rounded(computedFill(color)));
+              .toEqual(rounded(computedAs(color, 'background-color')));
             expect(ratio(paintedColor(check), paintedBackground(check)))
               .withContext(`${scheme} ${color} check on its swatch`)
               .toBeGreaterThanOrEqual(4.5);
@@ -412,13 +414,6 @@ describe('CategoryFormDialogComponent', () => {
       });
     });
 
-    /**
-     * The chosen swatch is marked by an edge, a gap and an outer halo. The
-     * halo and the edge are what tell the chosen colour from the others, so
-     * each is held to 3:1 against the dialog (WCAG 1.4.11); the gap is the
-     * dialog's own surface, so it reads as space rather than as a third
-     * colour.
-     */
     it('marks the chosen swatch with an edge and a halo in --text-primary at 3:1 or better on the dialog, with a gap of the dialog surface, in both themes', () => {
       const chosen = el().querySelector('.color-btn.selected') as HTMLElement;
       expect(chosen).withContext("a new category's colour is one of the swatches").toBeTruthy();
@@ -430,10 +425,12 @@ describe('CategoryFormDialogComponent', () => {
           const style = getComputedStyle(chosen);
           const [gap, halo] = shadowColours(style.boxShadow);
 
-          expect(gap).withContext(`${theme} gap`).toBe(tokenValue('--mat-sys-surface'));
+          expect(gap)
+            .withContext(`${theme} gap, the M3 dialog container's surface the form sits on, so it reads as space and not as a third colour`)
+            .toBe(tokenValue('--mat-sys-surface'));
           expect(halo).withContext(`${theme} halo`).toBe(tokenValue('--text-primary'));
           expect(ratio(channels(halo).rgb, dialog))
-            .withContext(`${theme} halo on the dialog`)
+            .withContext(`${theme} halo on the dialog, which with the edge tells the chosen colour from the others (WCAG 1.4.11)`)
             .toBeGreaterThanOrEqual(3);
           expect(style.borderTopColor).withContext(`${theme} edge`).toBe(tokenValue('--text-primary'));
           expect(ratio(channels(style.borderTopColor).rgb, dialog))

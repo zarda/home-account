@@ -102,9 +102,6 @@ export class GoalFormComponent implements OnInit {
       kind: [goal?.kind ?? 'saving', Validators.required],
       name: [goal?.name ?? '', Validators.required],
       targetAmount: [goal?.targetAmount ?? '', [Validators.required, Validators.min(0.01)]],
-      // Disabled rather than omitted: getRawValue() still reads the stored
-      // code, so onSubmit keeps sending the currency the goal already has
-      // and GoalService only ever sees a change it can refuse.
       currency: [
         {
           value: goal?.currency ?? baseCurrencyOf(this.authService.currentUser()),
@@ -174,14 +171,12 @@ export class GoalFormComponent implements OnInit {
     if (value.targetDate) {
       dto.targetDate = value.targetDate;
     } else if (this.data.mode === 'edit' && this.data.goal?.targetDate) {
-      // A stored date the user cleared: null tells the service to delete it.
       dto.targetDate = null;
     }
 
     if (value.items.length > 0) {
       dto.items = value.items;
     } else if (this.data.mode === 'edit' && (this.data.goal?.items?.length ?? 0) > 0) {
-      // Every row removed on edit: replace the stored list with nothing.
       dto.items = [];
     }
 

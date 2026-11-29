@@ -1,18 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { FONT_SCALES, reducedMotionRequested } from '../../../models';
+import {
+  FONT_SCALES,
+  UNDO_WINDOW_SECONDS,
+  effectiveUndoWindowMs,
+  reducedMotionRequested,
+  undoWindowLabel,
+} from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 /**
  * Font scale, high contrast, and reduced motion — the three preferences
- * AccessibilityService carries down to the document root.
+ * AccessibilityService carries down to the document root — the switch for
+ * the single-key shortcuts, which KeyboardShortcutService reads as each key
+ * is pressed (WCAG 2.1.4), and the time to undo a delete, which
+ * PendingDeleteService reads as each delete is asked for (WCAG 2.2.1).
  *
  * Font scale and high contrast are read straight off the service's signals,
  * so this control can never disagree with what is actually applied to the
@@ -20,12 +32,15 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
  * the *resolved* value (stored preference OR the OS's own
  * prefers-reduced-motion), but toggling the OS half is not this control's
  * job, so its display state reads the stored override directly off the
- * account.
+ * account. The single-key shortcuts' switch reads KeyboardShortcutService's
+ * own signal, as high contrast reads its service's, so it shows what the
+ * keys do on this device. The time to undo a delete is read off the account,
+ * resolved as the service that acts on it resolves it.
  */
 @Component({
   selector: 'app-accessibility-settings',
   standalone: true,
-  imports: [MatButtonToggleModule, MatSlideToggleModule, TranslatePipe],
+  imports: [MatButtonToggleModule, MatFormFieldModule, MatSelectModule, MatSlideToggleModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accessibility-settings.component.html',
   styleUrl: './accessibility-settings.component.scss',
@@ -36,6 +51,7 @@ export class AccessibilitySettingsComponent {
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
   private analytics = inject(AnalyticsService);
+  private keyboardShortcuts = inject(KeyboardShortcutService);
 
   readonly fontScales = FONT_SCALES;
 
@@ -44,6 +60,16 @@ export class AccessibilitySettingsComponent {
 
   readonly reducedMotion = computed(() =>
     reducedMotionRequested(this.authService.currentUser()?.preferences)
+  );
+
+  /** Whether n and ? act on this device, as KeyboardShortcutService holds it: what the account holds, or what this switch chose since. */
+  readonly characterShortcuts = this.keyboardShortcuts.characterShortcuts;
+
+  readonly undoWindowOptions = UNDO_WINDOW_SECONDS;
+
+  /** The account's time to undo a delete, in seconds: one never chosen, or off the list, reads as the default. */
+  readonly undoWindowSeconds = computed(() =>
+    effectiveUndoWindowMs(this.authService.currentUser()?.preferences) / 1000
   );
 
   async onFontScaleChange(scale: number): Promise<void> {
@@ -64,14 +90,55 @@ export class AccessibilitySettingsComponent {
     this.analytics.trackSettingsChange({ setting: 'reduced_motion' });
   }
 
-  private async persist(patch: Record<string, unknown>): Promise<void> {
+  /**
+   * Applied on this device first, as High contrast is, so the keys stop the
+   * moment the switch moves rather than once the account has saved it.
+   * Unlike High contrast, whose look shows at once whether it holds, a save
+   * that fails puts this switch back to what the account holds, so the
+   * switch and the keys never claim a change the account did not take.
+   *
+   * The switch itself is set back as well. A save that fails before the
+   * page has drawn the flip leaves `[checked]` where it began, so change
+   * detection finds it equal to the value it last wrote and skips the DOM,
+   * as `ReminderSettingsComponent.revert` explains.
+   */
+  async onCharacterShortcutsChange(event: MatSlideToggleChange): Promise<void> {
+    const enabled = event.checked;
+    this.keyboardShortcuts.setCharacterShortcuts(enabled);
+    if (!(await this.persist({ characterShortcuts: enabled }))) {
+      this.keyboardShortcuts.setCharacterShortcuts(!enabled);
+      event.source.checked = this.characterShortcuts();
+    }
+    this.analytics.trackSettingsChange({ setting: 'character_shortcuts' });
+  }
+
+  /**
+   * Nothing acts on the length until the account has saved it, since
+   * PendingDeleteService reads it off the account as each delete is asked
+   * for. A save that fails puts the select back to the length the account
+   * holds and reports no change, so the select never claims a length the
+   * account did not take.
+   *
+   * As with the single-key switch, `[value]` cannot set it back on its own:
+   * the pick moved the select without moving the bound length, so change
+   * detection finds it equal to the value it last wrote and skips the select.
+   */
+  async onUndoWindowChange(event: MatSelectChange): Promise<void> {
+    if (!(await this.persist({ undoWindowSeconds: event.value }))) {
+      event.source.value = this.undoWindowSeconds();
+      return;
+    }
+    this.analytics.trackSettingsChange({ setting: 'undo_window' });
+  }
+
+  /** Whether the account saved the patch; a failure has already been shown. */
+  private async persist(patch: Record<string, unknown>): Promise<boolean> {
     try {
-      // Only the touched keys: updateUserPreferences writes per-field, so
-      // spreading the whole map back in would re-send — and clobber — keys
-      // another device may have changed since this session read them.
       await this.authService.updateUserPreferences(patch);
+      return true;
     } catch {
       this.notifications.error(this.translation.t('common.error'));
+      return false;
     }
   }
 
@@ -79,5 +146,10 @@ export class AccessibilitySettingsComponent {
     if (scale === FONT_SCALES[2]) return 'settings.fontScaleExtraLarge';
     if (scale === FONT_SCALES[1]) return 'settings.fontScaleLarge';
     return 'settings.fontScaleDefault';
+  }
+
+  /** An offered time to undo a delete, in the words the heard sentence names it by. */
+  undoWindowOptionLabel(seconds: number): string {
+    return undoWindowLabel(seconds, (key, params) => this.translation.t(key, params));
   }
 }

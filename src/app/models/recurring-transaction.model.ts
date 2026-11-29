@@ -6,7 +6,7 @@ export type FrequencyType = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface RecurringTransaction {
   id: string;
   userId: string;
-  name: string;                  // e.g., 'Monthly Salary'
+  name: string;
   type: TransactionType;
   amount: number;
   currency: string;
@@ -14,12 +14,10 @@ export interface RecurringTransaction {
   description: string;
   frequency: RecurringFrequency;
   startDate: Timestamp;
-  endDate?: Timestamp;           // null = indefinite
+  endDate?: Timestamp;
   nextOccurrence: Timestamp;
   lastProcessed?: Timestamp;
-  remindDaysBefore?: number;     // absent = no reminder; 0 = on the day
-  // A 32-hex secret that keys the postings' ids; read only by the owner.
-  // Absent on a rule written before this field, until its next posting.
+  remindDaysBefore?: number;
   salt?: string;
   isActive: boolean;
   createdAt: Timestamp;
@@ -36,10 +34,10 @@ export const MAX_REMINDER_LEAD_DAYS = 30;
 
 export interface RecurringFrequency {
   type: FrequencyType;
-  interval: number;              // Every X days/weeks/months/years
-  dayOfWeek?: number;            // 0-6 for weekly (0 = Sunday)
-  dayOfMonth?: number;           // 1-31 for monthly
-  monthOfYear?: number;          // 1-12 for yearly
+  interval: number;
+  dayOfWeek?: number;
+  dayOfMonth?: number;
+  monthOfYear?: number;
 }
 
 export interface CreateRecurringDTO {
@@ -51,8 +49,8 @@ export interface CreateRecurringDTO {
   description: string;
   frequency: RecurringFrequency;
   startDate: Date;
-  endDate?: Date | null;         // null = explicitly remove the end date (updates)
-  remindDaysBefore?: number | null; // null = explicitly remove the reminder (updates)
+  endDate?: Date | null;
+  remindDaysBefore?: number | null;
 }
 
 export interface RecurringOccurrence {
@@ -63,8 +61,6 @@ export interface RecurringOccurrence {
   currency: string;
   categoryId: string;
   date: Date;
-  // Carried from the rule so a consumer deciding when to warn needs no join
-  // back to the recurring collection.
   remindDaysBefore?: number;
 }
 

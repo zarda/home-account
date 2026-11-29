@@ -123,15 +123,17 @@
  *     would pass it.
  *   - **A trigger rendered once may keep "More actions".** A single page
  *     menu has nothing to be told apart from, and failing it would teach the
- *     next person to invent an item for it.
+ *     next person to invent an item for it. Two of them that can show at once
+ *     share a name all the same, and the ninth rule, below, reads them.
  *   - **It errs toward "repeated".** An `@for` whose `@switch` or `@if`
  *     renders a given branch once still counts: the dashboard's arranged
  *     cards, and the bottom bar's add button among its links. A menu there
  *     that one day says "More actions" sits beside other cards' menus that
  *     would say the same.
  *
- * What it cannot see: a name built in TypeScript and bound as an expression;
- * a component stamped through `NgComponentOutlet`, a dialog or a router
+ * What it cannot see: a name built in TypeScript and bound as an expression,
+ * a limit the sixth rule states below; a component stamped through
+ * `NgComponentOutlet`, a dialog or a router
  * outlet rather than by its selector; and a repeat written as
  * `<ng-template ngFor>`. A trigger with no `aria-label` at all, whose name
  * comes from its text, is the sixth rule's, below, as is any other key that
@@ -171,40 +173,70 @@
  * from an iPhone are both image.jpg, so neither the buttons nor the rows could
  * be told apart by ear. The rule: a control stamped once per item, by its own
  * template or by another's, does not take its whole name from one key with no
- * parameters, or from a ternary between two such keys, piped once after it or
- * in each branch; bound (`[attr.aria-label]="'key' | translate"`) or
- * interpolated (`aria-label="{{ 'key' | translate }}"`), either is bare. A
- * ternary with parameters on either branch passes.
+ * parameters, or from a ternary of such keys, nested to any depth, piped once
+ * after it or in each branch; bound (`[attr.aria-label]="'key' | translate"`)
+ * or interpolated (`aria-label="{{ 'key' | translate }}"`), either is bare. A
+ * ternary with parameters on any branch passes.
  *
  *   - **Only a control.** A button, a link, a form field, a Material toggle,
- *     a datepicker's toggle (whose `aria-label` input names the button it
- *     renders) or an element with a control's literal `role`: what a user
- *     acts on, so what the name has to tell apart. A repeated status — the
- *     split indicator's icon, a row's spinner — says the same thing of every
- *     item and may say it in the same words.
+ *     a button toggle, a chip option or a chip row, a datepicker's toggle
+ *     (whose `aria-label` input names the button it renders) or an element
+ *     with a control's literal `role`: what a user acts on, so what the name
+ *     has to tell apart. A static `mat-chip` is no action. A repeated status
+ *     — the split indicator's icon, a row's spinner — says the same thing of
+ *     every item and may say it in the same words.
  *   - **Only a key with nothing beside it.** A key given parameters has a
  *     slot for the item, and a key computed from the item
- *     (`iconNameKeys[icon] | translate`) names it through the key. Whether a
- *     slot is filled with something that tells the items apart is a reading
- *     question: two photos named image.jpg need their place as well.
+ *     (`iconNameKeys[icon] | translate`) names it through the key.
+ *   - **What fills a slot is not judged, by design.** Whether a slot is
+ *     filled with something that tells the items apart is a reading
+ *     question, and a value that reads the item can still repeat: a count,
+ *     `{ count: item.ids.length }`, is the same for two imports of one size,
+ *     and two photos named image.jpg need their place as well. A key whose
+ *     slot is a count passes here; the component's spec answers the
+ *     question, rendering two items and reading their names apart, as the
+ *     import record's View transactions names its file and date now.
  *   - **A ternary between two such keys is one of them.**
  *     `(pinned ? 'a.unpin' : 'a.pin') | translate`, or the pipe in each
  *     branch, gives every copy one of two names, neither of which says which
  *     item it acts on: the search history's pin buttons had that shape. A
- *     ternary with parameters on either branch, or on the pipe after it, has
+ *     ternary with parameters on any branch, or on the pipe after it, has
  *     a slot.
+ *   - **One expression reader reads every label and every text.** It takes
+ *     off the parentheses that wrap the expression or a branch whole, doubled
+ *     or not (unwrapParentheses), and splits a ternary at its own top-level
+ *     `?` and the `:` that answers it, past `?.`, `??` and anything quoted
+ *     (splitTernary), so a ternary nested in either branch is read to its
+ *     last key: `a ? ('x.one' | translate) : b ? ('x.two' | translate) :
+ *     ('x.three' | translate)` is three keys and as bare as one, reported
+ *     `x.one : x.two : x.three` (bareKeyOf). A pipe binds to the branch it
+ *     follows, as Angular parses the conditional's branches: one after the
+ *     last `:` translates that branch only, so `c ? 'a' : 'b' | translate`
+ *     shows a raw key in one state and is not bare.
  *   - **A control's own text is read too (readOwnTexts).** A link, a button,
- *     a Material toggle or an element with a control's role takes its name
- *     from what it holds when no `aria-label` or `aria-labelledby` names it,
- *     in any spelling, and text that is one key with no parameters, or a
- *     ternary between two, names no item as such a label does: every
- *     transaction row's swipe drawer read "Edit" and "Delete". The text is
- *     every run the control holds, its descendants' included, outside a
- *     `mat-icon` (MatIcon hides its ligature) and outside an element with a
- *     literal `aria-hidden="true"`, with control-flow syntax taken out; it
- *     is bare when what is left is that one interpolation. An `<img>` whose
- *     alt is not empty and a component add to the name as the eighth rule
- *     reads them, so a key beside one is not bare. walkTemplate reads
+ *     a Material toggle, a button toggle, a chip option or a chip row, or an
+ *     element with a control's role takes its name from what it holds when
+ *     no `aria-label` or `aria-labelledby` names it,
+ *     in any spelling, in every state (a label null in one state leaves the
+ *     text the name there, unnamedState), and text that is one key with no
+ *     parameters, or a ternary of such keys, names no item as such a label
+ *     does: every transaction row's swipe drawer read "Edit" and "Delete".
+ *     The text is every run the control holds, its descendants' included,
+ *     outside a `mat-icon` (MatIcon hides its ligature) and outside an
+ *     element with a literal `aria-hidden="true"`, with control-flow syntax
+ *     taken out; it is bare when every interpolation left is such a key or
+ *     ternary, with literal words beside them or none, since those read
+ *     alike on every copy (ownTextKey): two keys side by side, or one in an
+ *     `@if` and one in its `@else`, name no item either, and are reported
+ *     together, `k1 : k2`. A component adds to the name, and so do an element
+ *     that a binding or a template outlet fills (FILLED_BY: `[textContent]`,
+ *     `[innerText]`, `[innerHTML]`, `*ngTemplateOutlet`, `[ngTemplateOutlet]`),
+ *     a `mat-icon` aside, and an `<img>` whose alt is bound or interpolated
+ *     to anything but a bare key (addsToName), so a key beside one is not
+ *     bare: an Edit beside a span its row's name fills names its row, as the
+ *     eighth rule reads such a span as words (heldBy); a literal alt and a
+ *     bare-key one read alike on every copy, as literal words do
+ *     (constantAlt). walkTemplate reads
  *     opening tags only, so the text pass keeps its own stack of open
  *     elements. Each control records where its name comes from, `via:
  *     'label'` or `via: 'text'`, and both kinds feed the same tally across
@@ -215,21 +247,20 @@
  *     several lines, and its fix has a hint of its own: keep the visible
  *     words, add the item, in an `aria-label` whose sentence holds them, so a
  *     speech user can say what they see (WCAG 2.5.3).
- *   - **Two text-named controls are exempt.** One inside a `<mat-menu>`: its
+ *   - **A text-named control inside a `<mat-menu>` is exempt.** Its
  *     panel is open only for the one trigger that opened it, and that trigger
  *     is already held to name its item, by the fourth rule and this one. That
  *     holds for a menu stamped once per item, and not for a control a repeat
  *     inside the menu stamps: its copies share the one open panel under one
  *     name, so it is read. A control named by its `aria-label` is read inside
  *     a menu as anywhere.
- *     And one with a bound `aria-describedby` (`[attr.aria-describedby]`,
- *     `[aria-describedby]`, or a literal that interpolates,
- *     `aria-describedby="{{ r.hintId }}"`): the household's six buttons are
- *     named by what they do and described by their item. That second
- *     exemption is a Known gap, not a pattern to copy: a description is read
- *     after the name, after a pause or not at all, and a name that holds the
- *     item is still the better fix. A literal `aria-describedby` with no
- *     interpolation points every copy at one element, so it exempts nothing.
+ *   - **A description names no item.** An `aria-describedby` exempts no
+ *     control, in any spelling, bound, interpolated or literal, whether each
+ *     copy points at its own element or every copy at one: a description is
+ *     read after the name, after a pause or not at all, so the item goes into
+ *     the name, beside the words the control shows. The household's six
+ *     buttons had the other shape, named by what they do and described by
+ *     their item.
  *   - **"Once per item" is read two ways, as the fourth rule reads it.**
  *     Inside the template, an `@for` block or an element under a repeating
  *     structural directive. Across templates, a component another template
@@ -243,18 +274,28 @@
  *     matches it, and the insights card's Refresh is one button on the page.
  *     An `@case` under an `@switch` whose subject is the nearest `@for`'s item
  *     lifts that `@for`, inside the template and across it. What two or
- *     more of the switch's cases reach still repeats, whether a component's
- *     selector or a control under one bare key, and whether a case writes it
+ *     more cases lifting one `@for` reach still repeats, in one switch on
+ *     its item or in two, whether a component's selector or a control under
+ *     one bare key, by its label or by its text, and whether a case writes it
  *     or reaches it through a component it stamps, at any depth: every card
  *     that reaches one of those cases renders a copy, so the page holds one
  *     copy per such card. The card menu is a selector the cases write, into
  *     all five cards; the empty state is one they reach, through four of the
- *     cards they stamp. The tally is per switch and per selector or key, a
- *     ternary's either branch counting as its key, so a card whose ternary
+ *     cards they stamp. The tally is per `@for` and per selector or key, a
+ *     ternary's every branch counting as its key, so a card whose ternary
  *     holds a key another card gives plainly reads that key too
- *     (heldApartAcross). An `@default`, an `@switch` on something the item
+ *     (heldApartAcross). Each control or stamp counts only its innermost case
+ *     that lifts a given `@for` (innermostCases): a case nested in another on
+ *     the same item renders for that one item too, and counting both would
+ *     read one copy as two. An `@default`, an `@switch` on something the item
  *     holds (`c.kind`) and an outer `@for` around the switch's own still
- *     repeat. The fourth rule reads every `@for` as repeating, as before.
+ *     repeat. Cases grouped with no body between them, `@case ('a') @case
+ *     ('b') { … }`, are read as Angular groups them, one body for every head
+ *     (readBlockHead's `grouped`): a group of cases on the item lifts the
+ *     `@for` and counts each of its cases in the tally, so what it holds
+ *     renders on two cards and stays repeated, and a group holding a bodiless
+ *     `@default`, before a case or after one, is that `@default` and lifts
+ *     nothing. The fourth rule reads every `@for` as repeating, as before.
  *   - **A menu trigger the fourth rule reports is reported there**, once.
  *   - **What it found and could not fix is frozen** in ITEMLESS_FROZEN, by
  *     file and key with how many controls carry that key there (ADR 0145's
@@ -263,22 +304,27 @@
  *     more control named by a frozen key, or one fixed and still on the
  *     books. An edit that only moves a frozen control leaves the list alone.
  *
- * What it cannot see: a name built in TypeScript; a ternary nested in
- * another, or with a branch that is not a quoted key; a label wrapped whole
- * in parentheses, or a branch in doubled parentheses; a component stamped
- * through an outlet or a dialog rather than by its selector, as the fourth
- * rule cannot; a selector or key that two switches on the same item each
- * reach in one case, since the tally counts the cases of one switch; an item
- * the list holds twice, whose `@case` then renders twice; a name that comes
- * from `aria-labelledby`; text that is more than one interpolation, such as a
- * bare key beside literal words or beside a second bare key, or whose one
- * bare key sits beside a component or an `<img>` that adds to the name; the
- * text a toggle projects when an `[attr.aria-label]` sits on its host, which
- * names nothing inside and keeps the text pass away; whether a bound
- * `aria-describedby` points each copy at its own element, so one bound to a
- * constant (`[attr.aria-describedby]="hintId"`) points every copy at one and
- * still exempts its control, as one that reads the item does; and an element
- * the rule does not count as a control, such as a chip or a button toggle.
+ * What it cannot see: a name built in TypeScript
+ * (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`), a
+ * limit by design: no source scan can evaluate what a method returns, so
+ * such a name is its component spec's, which renders it and reads two
+ * items' names apart (the eleventh rule's limits say which of those specs
+ * hold it to the words its control shows); a ternary with a branch
+ * that is not a quoted key; a field named by its `<mat-label>`, which the
+ * ninth rule reads among the fields rendered once and this one does not, so
+ * a field stamped once per item under a label of bare keys passes here
+ * (perItemReads), as the goal form's item rows and the split parts' rows
+ * do, a Known gap the run counts and does not fail (scanItemlessAcross's
+ * `unread`); a component stamped through an outlet or a
+ * dialog rather than by its selector, as the fourth rule cannot; an item the
+ * list holds twice, whose `@case` then renders twice; a name that comes
+ * from `aria-labelledby`; text whose bare keys sit beside a component or an
+ * element a binding or an outlet fills, whose words this template does not
+ * hold, or beside an `<img>` whose alt is bound to a constant that is no bare
+ * key, all read as adding to the name; and the
+ * text a toggle or a chip projects when an `[attr.aria-label]` sits on its
+ * host, which names nothing inside and keeps the text pass away, and a bare
+ * key in that `[attr.aria-label]`, read as its label.
  *
  * A seventh rule keeps a reference from pointing at nothing. `aria-labelledby`,
  * `aria-describedby`, `aria-controls`, `aria-owns` and a label's `for` name
@@ -335,6 +381,18 @@
  *     host, not on the control inside, which stays unnamed (Material's host
  *     bindings clear the host's own `aria-label` and `aria-labelledby`). The
  *     input binding is the spelling that reaches the control.
+ *   - **A button toggle is a toggle, and a chip is read like one.**
+ *     `mat-button-toggle` renders a button inside itself, projects what it
+ *     holds into it and hands it its `aria-label` and `aria-labelledby`
+ *     inputs (TOGGLE_NAMES), clearing its host's own. `mat-chip-option` and
+ *     `mat-chip-row`, and their `mat-basic-chip-option` and
+ *     `mat-basic-chip-row` spellings (CHIP_TAGS), render the control a user
+ *     acts on and project what they hold into it too, but take the
+ *     `aria-label` input alone (CHIP_NAMES):
+ *     a chip has no `aria-labelledby` input, and its host binding clears the
+ *     host's `aria-label`, so neither `[attr.aria-label]` nor any
+ *     `aria-labelledby` names one. A static `mat-chip` is no action and is
+ *     not read.
  *   - **What renders a name.** Text and interpolations; an `<img>` whose alt
  *     is not empty; and, read as words since what they render is not in this
  *     template, a component (a tag with a hyphen), an `<ng-content>`, and an
@@ -347,6 +405,45 @@
  *     different: its own ligature does not name it. Nor is anything inside an
  *     element with a literal `aria-hidden="true"`, or inside an
  *     `<ng-template>`, which is stamped elsewhere if at all.
+ *   - **A `title` is no name here.** A browser falls back on a `title` only
+ *     when nothing else names the control, and what it reaches then is a
+ *     tooltip a pointer opens: no touch user sees it, so a control named by
+ *     its `title` alone fails, by design, and one beside an `aria-label`,
+ *     as the camera's photo buttons and the AI summary's Refresh are, is
+ *     named by the label.
+ *   - **A bound `aria-hidden` hides what it holds in some states.** An
+ *     element with `[attr.aria-hidden]`, `[aria-hidden]`, their `bind-`
+ *     spellings or an `aria-hidden` that interpolates renders what it would
+ *     render unhidden, in some states only (hiddenWhenBound), whatever the
+ *     expression, a constant `"true"` included: a control whose only words
+ *     sit inside one is named only sometimes, and its hit says so
+ *     (`hiddenBound`) when its words would name it in every state unhidden,
+ *     since no `@else` mends that. Two such elements side by side whose
+ *     expressions cannot both hold, `[attr.aria-hidden]="x"` and
+ *     `[attr.aria-hidden]="!x"`, as two `@if` conditions are read
+ *     (conditionsExclude), are hidden in turn: one shows in every state, so
+ *     words in each name the control in every state (shownInTurn), as a Show
+ *     more and Show less pair does. A pair spelled
+ *     any other way, `x` and `x === false` say, is read as two hidden
+ *     sometimes. A binding on the control itself hides the control in those
+ *     states, words and all, so what it holds is read as usual: the
+ *     transaction row's swipe buttons carry one, and their `aria-label`.
+ *   - **A label that is null in one state is absent there.** A bound
+ *     `aria-label` or `aria-labelledby`, or a literal one that is a single
+ *     interpolation, whose top-level ternary has a branch that is `null`,
+ *     `undefined` or an empty string, `c ? (…) : null` or `c ? null : (…)`,
+ *     names the control in the other state only (absentWhen, unnamedState):
+ *     where it is null, what the control holds must render words. An `@if`
+ *     or an `@else if` the control holds on the label's own condition, or on
+ *     its negation (`@if (!c)`, read by negatedBy), is read there as Angular
+ *     renders it: a branch whose condition holds there renders and none after
+ *     it does, and one whose condition does not hold is passed over (readTree
+ *     keeps each branch's condition, branchesWhere). The camera's process
+ *     button and the form's submit
+ *     button take that shape: each names itself by its label while a spinner
+ *     stands under `@if (busy)`, and holds its words in the `@else`. A hit
+ *     says so (`labelAbsent`). A slider's thumb with such a label is nameless
+ *     where it is null, as a group is by the tenth rule.
  *   - **A control that holds nothing fails too.** It is the case of every
  *     branch with no block: an icon button with no `aria-label` is unnamed in
  *     every state. A hit says which it is (`sometimes`), since the fixes
@@ -355,9 +452,22 @@
  *     `@default never;`, which has no body and which the compiler checks
  *     against the subject's type, so that a value added later fails the
  *     build. Cases that cover every value without saying so are read as
- *     incomplete: the gate cannot read the type. **A `@defer` is read as an
+ *     incomplete, by design: the gate cannot read the subject's type, and
+ *     `@default never;` is how a template says its cases cover it, with the
+ *     compiler holding it to that. Cases grouped with no body
+ *     between them are one branch, as Angular groups them, and a group that
+ *     holds a bodiless `@default`, `@case ('a') @default { … }` or `@default
+ *     @case ('a') { … }`, is the switch's `@default` and completes it, where
+ *     reading the group as one `@case` would call the switch incomplete and
+ *     fail a control that is named in every state. **A `@defer` is read as an
  *     `@if` with no `@else`**, whatever follows it: its main block renders
  *     once loaded, and nothing says what shows when loading fails.
+ *   - **A structural `*ngIf` is lint's to refuse.** This reads the element
+ *     under one as rendering always, so a control whose only words sat under
+ *     one would pass, named in a state where it renders none. The reading
+ *     stays sound because no `*ngIf` lands: the template block's
+ *     `prefer-control-flow` is at error, for inline templates too, and
+ *     check-lint-guards.mjs pins it there.
  *   - **A slider is read by its thumbs.** `mat-slider` takes no name input
  *     and forwards no attribute to its thumbs, so a name on its host reaches
  *     nothing: a screen reader lands on each `<input matSliderThumb>`, which
@@ -371,18 +481,26 @@
  *     the same helper: a hit no row names fails, and so does a row whose
  *     count is not the tally.
  *
- * What it cannot see: a name set in TypeScript or by a directive's host
- * binding; a `title`, which names a control only when nothing else does and
- * is not read here, so a control named by one alone fails; a structural
- * `*ngIf`, whose element is read as rendering always (no template here uses
- * one); whether a component, a projection or a binding renders any words; an
- * element hidden by a bound `[attr.aria-hidden]`, read as rendering; an
- * `aria-label` bound to an expression that is null in some states, read as
- * naming the control in every state, so what the control holds is not read
- * at all (the camera's process button and the form's submit button take that
- * shape, and rely on their `@else` words while the label is null); an element
- * the rule does not count as a control, such as a chip or a button toggle;
- * and whether the text or the name says anything.
+ * What it cannot see: a name written imperatively (`setAttribute`, a
+ * `Renderer2`) or by a directive's host binding, a limit, since no source
+ * scan follows a write made at run time, and none is written so today;
+ * whether a component, a projection or a binding renders any
+ * words, a limit by design: what another template renders for an input is
+ * that template's to evaluate, which no source scan does soundly, so each is
+ * read as words, and axe's button-name, in every runAxe pass of a spec that
+ * renders the real child and in the smoke walkthrough, catches a control
+ * left with no name at run time; a
+ * label null in some state in any shape but a branch of its top-level
+ * ternary, such as `c ? (d ? x : null) : y`, read as naming the control in
+ * every state; an `@if` on the label's condition spelled any way but it or
+ * its negation, such as `@if (c && d)`, read in every state; a
+ * name that an `@for`, a `@let` or an `as` inside the control declares
+ * again, read as the label's; what a chip projects into its trailing slot,
+ * its remove button's included, read as its words although it sits beside
+ * the chip's control; a chip written as an attribute, `<span
+ * mat-chip-option>` or `<div mat-basic-chip-row>`, which none of these rules
+ * reads, and none is written so today; and whether the text or the name says
+ * anything.
  *
  * A ninth rule keeps two controls that can show together from sharing a
  * name. The sixth reads controls stamped once per item, but a control
@@ -392,44 +510,217 @@
  * "Close"; and each of the AI page's three provider cards held a remove for
  * its key, all three "Remove". A screen reader moving between them heard one
  * name again and nothing that said which offer it closed or which key it
- * removed. The rule: two controls of one template, each named by an
- * `aria-label` that is a bare key (bareKeyLabel, a ternary's either branch
- * being its key), do not share a key when both can render at once.
+ * removed. The rule: two controls of one template, or of two components one
+ * page stamps once, each named by an
+ * `aria-label` that is a bare key (bareKeyLabel, a ternary's every branch,
+ * nested or not, being its key) or by its own text of bare keys
+ * (readOwnTexts), do not share a key when both can render at once, and
+ * neither do two fields, each named by such a label or by a `<mat-label>`
+ * whose text is bare keys (readFieldLabels).
  *
  *   - **Two controls render at once unless their blocks keep them apart.**
  *     Each `@if`, `@else if` and `@else` is an arm of one chain, and each
- *     `@case` and `@default` an arm of its switch (readBlocks, armOf); an
- *     `@else` takes its chain from the arm the same run of text closed last,
- *     which Angular puts just before it. Two controls never render at once
- *     when, at the deepest chain both sit in, they sit in different arms
+ *     `@case` and `@default` an arm of its switch, a group of them one arm
+ *     (readBlocks, armOf); an `@else` takes its chain from the arm the same
+ *     run of text closed last, which Angular puts just before it. Two
+ *     controls never render at once when, at the deepest chain both sit in,
+ *     they sit in different arms
  *     (exclusiveArms), so the two arms of an `@if…@else` may share a name and
  *     two independent `@if`s may not. The cases of a switch on the nearest
  *     `@for`'s own item are no arms: each item renders its own case, so two
  *     cards show two of them at once. An `@defer` and the blocks after it,
  *     and an `@for` and its `@empty`, are read as rendering together.
+ *   - **Two `@if`s whose conditions cannot both hold are apart too.** An
+ *     `@if` keeps its condition, alias and wrapping parentheses taken off
+ *     (conditionOf), and one whose condition is `!x`, or holds `!x` as a
+ *     top-level `&&` conjunct, never renders beside one that is `x` or holds
+ *     it (conditionsExclude): the transaction page's totals headers sit
+ *     under `@if (!isMobileViewport())` and `@if (isMobileViewport() && …)`,
+ *     in two containers projected into different slots, where no `@else` can
+ *     join them. A `!` reads only the operand beside it, so `!a == b` is no
+ *     negation of `a == b`, and a condition with a `||`, a ternary or a pipe
+ *     at its top level is one conjunct, while a `??`, which Angular binds
+ *     tighter than `&&`, stops no split (conjunctsOf). Nor does one whose
+ *     condition holds `x === 'a'` render beside one that holds `x === 'b'`,
+ *     the string in either quote and on either side (equalsOf): the
+ *     transaction list's three load-error Retries sit under
+ *     `@if (windowSource.loadError() === 'prev')`, `'initial'` and `'next'`,
+ *     the signal holding one at a time. A comparison is read only when
+ *     nothing that binds looser stands beside it in its conjunct, a `??`
+ *     among them, so `u() ?? s() === 'a'` is not read. A
+ *     condition is read only outside every repeat and every `<ng-template>`:
+ *     inside a repeat it may read the item, which differs from card to card,
+ *     and inside a template its `let-` context, which differs from stamp to
+ *     stamp and may shadow a member of the component: the recurring list
+ *     stamps its rows template twice, for the declared groups and for the
+ *     detected ones, which alone are `convertible`. So two `@if`s in one
+ *     template on `!m()` and `m()` are read as rendering together, which errs
+ *     toward a hit; the tree has no such pair.
+ *   - **The steps of one stepper are apart.** A `<mat-step>` is an arm of
+ *     the innermost stepper of its template open around it, `<mat-stepper>`
+ *     or another spelling of MatStepper's selector (elementFrame): MatStepper
+ *     stamps each step's content into a container of its own and binds
+ *     `inert` to every one but the selected step's, which alone it shows, so
+ *     a control in one step never shows beside one in another, while a
+ *     control outside the stepper shows beside each. The import wizard's
+ *     steps each hold a Back. A step's label, an `<ng-template
+ *     matStepLabel>` or an element marked `*matStepLabel`, is drawn in the
+ *     step's header, beside every other step's, so what it holds takes no
+ *     arm of its step.
+ *   - **The tabs of one tab group are apart.** A `<mat-tab>` is an arm of
+ *     the innermost `<mat-tab-group>` of its template open around it, as a
+ *     step is of its stepper (elementFrame): MatTabGroup detaches every tab's
+ *     body but the selected one's unless `preserveContent` keeps it, and
+ *     binds `inert` and `aria-hidden` to every body it does not show, so a
+ *     control in one tab never shows beside one in another, while a control
+ *     outside the group shows beside each. The budgets and reports pages
+ *     hold their sections in tabs. A tab's label, an `<ng-template>` marked
+ *     `mat-tab-label` or `matTabLabel` or an element marked `*matTabLabel`,
+ *     is drawn in the group's header, beside every other tab's, so what it
+ *     holds takes no arm of its tab. A `<mat-tab>` with no tab group of its
+ *     own template open around it is read as in no arm, which errs toward a
+ *     hit, and none is written so today. A control a stepper or a tab group
+ *     holds outside every step or tab never shows in the browser, since
+ *     MatStepper and MatTabGroup project such content only when rendered on
+ *     the server, yet it is read as beside each step or tab, which errs
+ *     toward a hit, and the tree holds none.
  *   - **Only what the sixth rule leaves.** A control stamped once per item,
- *     in its template or by another, or reached by two cases of one
- *     held-apart switch, is the sixth rule's and is reported there, once;
+ *     in its template or by another, or reached by two held-apart cases
+ *     lifting one `@for`, in one switch or two, is the sixth rule's and is
+ *     reported there, once;
  *     so is every control of a repeated component (readPerItem). A control
  *     rendered once beside a repeated one under its key is not a hit here:
  *     the repeated one's fix, a slot for its item, sets the two apart.
- *   - **Only a control named by its `aria-label`.** Two controls named by
- *     their own text read the words a sighted user sees too, and no rule
- *     reads them: the AI page's Get API Key links and Test Key buttons had
- *     that shape, and carry their provider in an `aria-label` now.
- *   - **One template.** Which templates share a page is decided at run time,
- *     as the seventh rule says, so the shared dialog header's own *Close*,
- *     beside a dismiss in the form it heads, is not read.
+ *   - **A "More actions" trigger rendered once is read as any label is.** Two
+ *     page menus under `common.moreActions` that can show at once read one
+ *     name. A trigger the fourth rule reports is its and is reported there,
+ *     once: one under a repeat in that rule's reading, which holds no case
+ *     apart, so a trigger in a case of a switch on an `@for`'s item is its,
+ *     and every trigger of a component it reads as repeated (readOnce).
+ *   - **A control named by its own text is read as one named by its
+ *     label.** Its text of bare keys (readOwnTexts) is its name, and a
+ *     screen reader hears it twice beside another under one of its keys,
+ *     however that one comes by its name: the import wizard's header arrow,
+ *     labelled "Back", stood above every step's Back, and the AI page's Get
+ *     API Key links and Test Key buttons were all alike before each named
+ *     its provider in an `aria-label`. A hit named by its text has a hint of
+ *     its own (siblingTextHint): keep the words it shows inside the name
+ *     that says what it acts on, so a speech user can say what they see.
+ *     A control named by its text inside a `<mat-menu>` is not read, as the
+ *     sixth rule leaves it (readHeldApart), unless a repeat in the menu
+ *     stamps it, when the sixth rule reads it.
+ *   - **A field is read by its `<mat-label>`.** An input, a
+ *     textarea, a select or a mat-select that nothing on itself names takes
+ *     its name from its form field's `<mat-label>`, whose text is read as a
+ *     control's own text is (ownTextKey), so a label of bare keys names no
+ *     field, as the AI page's key fields and model selects did before each
+ *     card's named its provider. Only a form field holding one label and one
+ *     such control is read, at any depth, a chip grid's input among them
+ *     (readFieldLabels), and the hit is reported at the label. A field stands
+ *     beside the other fields of its template, however they are named, and
+ *     not beside a button: a Search field and the Search button beside it
+ *     share words and are told apart by their role (comparable).
+ *   - **One action offered twice is no pair.** Two controls under one name
+ *     that do one thing may share it: a dialog's ✕ in its header and the
+ *     Close in its footer both close it, and the four dialogs that offer both
+ *     name both "Close". Two are one action when each says what it does and
+ *     it reads alike (actionOf, oneAction): its handler, a `(click)` or
+ *     `on-click` read whole once a trailing `;`, the parentheses that wrap it
+ *     whole and runs of blanks are set aside, and whether it closes its
+ *     dialog through MatDialogClose (`mat-dialog-close` or `matDialogClose`,
+ *     literal or bound) and with what result, a literal's text and a bound
+ *     string reading alike. A handler on one side only, or a dialog closed
+ *     by one side only, is two actions. A handler or a result that reads a
+ *     name the template declares, an `@for`'s item or `$index`, an `@let`, a
+ *     `let-`, an `as` alias or a reference (`#x`, `ref-x`) that two elements
+ *     declare, acts on what that name holds in its own block,
+ *     which two blocks may hold apart, and is read as saying nothing
+ *     (localNames). So is a control that does anything on a press besides
+ *     its handler and its dialog result, since two that share a handler may
+ *     act apart there: one that follows a route or an address, opens a
+ *     menu, moves the stepper, copies a text, carries a `type` other than
+ *     `button`, which submits or resets its form, or binds two ways
+ *     (actsOtherwise); one bound to another event whose handler reads
+ *     otherwise than its press's; and every control but a button, a link
+ *     and an element a `role` makes one, each acting on a press by itself, a
+ *     field, a checkbox, a toggle, a radio button or a chip on its own state,
+ *     a datepicker's toggle on its picker and a component on what its host
+ *     listens for (actionOf). Two "More actions" triggers that each stop
+ *     the press from reaching their row and open two menus are a pair.
+ *   - **Components stamped once on one page are read together.** A
+ *     template that stamps a component by its selector, outside every
+ *     repeat, puts that component's controls on its own page, and so do the
+ *     components those stamp, to any depth (reachOnce). The dashboard had
+ *     that shape, its budget alert's dismissal and its weekly recap's both
+ *     reading "Close", and so had the transaction page, its totals' Retry
+ *     beside the Retry of the list it stamps. Each template is read as a
+ *     page with what it stamps so, each component bringing the controls its
+ *     own reading leaves it (readOnce), so a component the sixth rule reads
+ *     as repeated brings none. A component's arms are its own, named within
+ *     its place on the page and led by the arms its stamp sits in, so two
+ *     components in the two arms of an `@if…@else` are apart, and a
+ *     condition is read against its own component's only (armsIn). Only
+ *     two controls of two files are read so, two of one file being their
+ *     template's own reading's, and a pair is reported once, on the nearest
+ *     page that stamps both. A handler that only hands the press to its
+ *     stamp, `x.emit()`, runs what the stamp binds to `(x)` or `on-x`, in the
+ *     stamp's template (actionIn): the shared dialog header's close,
+ *     `closed.emit()`, stamped `(closed)="close()"`, is one action with the
+ *     footer Close that runs `close()`, in the note, receipt viewer and
+ *     receipt images dialogs and in the receipt limit dialog's inline
+ *     template. A stamp's handler that reads a name its template declares
+ *     says nothing, as a control's does (outputsOf).
  *
- * What it cannot see: a name built in TypeScript; a control named by its own
- * text, beside another or beside a label-named one; a field named by its
- * `<mat-label>`, as the AI page's key fields and model selects are, each
- * card's by its provider now; a ternary nested in another, and the other
- * spellings bareKeyLabel does not read; a menu trigger named by
- * `common.moreActions`, which the fourth rule reads and this one leaves out;
- * controls in two templates shown on one page; and two blocks that their
- * conditions keep apart without an `@else`, such as two `@if`s on one signal
- * and on its negation, read as rendering together.
+ * What it cannot see: a name built in TypeScript, a limit as the sixth rule
+ * states it; two items named by their own text in one menu's panel, which
+ * show together and are left out with every text-named control in a menu;
+ * a control whose text holds two keys side by side, read as named by each,
+ * so it shares a name with a control under either, which errs toward a hit;
+ * a form field holding two
+ * controls, as a date range does, or none; the spellings bareKeyLabel does not
+ * read, among them `common.moreActions` given parameters, which its sentence
+ * has no slot for; controls that a router outlet, a dialog or an
+ * `NgComponentOutlet` puts on one page, since none stamps a component by its
+ * selector, so each routed page and each dialog is read as a page of its
+ * own; a component whose selector is an attribute or a list of selectors,
+ * which templatesOf does not read, so no page stamps it and its controls are
+ * read in its own template alone, and none is written so today; one
+ * component stamped twice by one page, whose two copies' controls
+ * share a file and are read as one; a control or a component inside an
+ * `<ng-template>`, read once where the template is declared and under the
+ * blocks around the declaration, wherever and however often an outlet
+ * stamps it, which errs toward a hit when no outlet stamps it or one stamps
+ * it only in an arm apart from what stands beside the declaration, and away
+ * from one when two outlets stamp it, its two copies read as one; what a
+ * page projects into a component's
+ * `<ng-content>`, read under the page's blocks and not under the
+ * component's, which errs toward a hit; an emit with an argument, or an
+ * output bound under another name than the one emitted, read as the
+ * component's own handler, which errs toward a hit too; two
+ * blocks whose conditions keep them apart in any way but a negation and its
+ * operand or one operand strictly equal to two strings, such as `a > 0` and
+ * `a <= 0`, `a == 'x'` and `a == 'y'`, or `a === 1` and `a === 2`, or through
+ * an `@else if`'s condition, which is not read, both read as rendering
+ * together; a name
+ * that a `@let` or an `as` alias declares in two blocks apart, read as one
+ * name, so `@if (!v)` and `@if (v)` on two such names are read as apart; and
+ * an `@if` under an element whose structural directive repeats nothing, such
+ * as `*appRows="let v"`, which keeps its condition though that template's
+ * context differs from stamp to stamp, and none is written so today; a
+ * `<mat-step>` with no stepper of its own template open around it, read as
+ * in no arm, and none is written so today; two controls that do one
+ * thing in any way but one handler or one dialog result, two links to one
+ * route or two submits of one form, read as two actions, which errs toward
+ * a hit; a handler outside every `@for` that reads a member named as an
+ * `@for`'s item, as a name its `let` gives or as one it declares for each
+ * pass, read as saying nothing, which errs toward a hit too; and a control
+ * that acts through a directive ACTING_DIRECTIVE does
+ * not name, the app's own among them, a button with no `type` in a form,
+ * which submits it, a native element that acts on a press by itself and is
+ * a control by its `role` alone, a `<summary>` or a `<label>`, or a
+ * reference declared once and read outside its block, where a member of its
+ * name answers, each read by its handler alone, so two that act apart so and
+ * share one handler are read as one action.
  *
  * A tenth rule keeps a single-choice group from being entered with no name.
  * A `mat-button-toggle-group` that is not `multiple` renders
@@ -442,13 +733,359 @@
  * being chosen. The axe pass the specs run reads no radiogroup's name, so
  * nothing failed. The rule: each such group, and any element with a literal
  * `role="radiogroup"`, carries `aria-label` or `aria-labelledby` in any
- * spelling, with a value that is not blank (readGroups). A `multiple` group
- * renders `role="group"` and is not read.
+ * spelling, with a value that is not blank (readGroups), in every state: a
+ * label null in one state names the group in the other only, as the eighth
+ * rule reads one (unnamedState). A `multiple` group renders `role="group"`
+ * and is not read.
  *
- * What it cannot see: a name or a role set in TypeScript or by a directive's
- * host binding, or bound through `[attr.role]`; a `[multiple]` bound to an
- * expression, read as multiple whatever it holds; and whether the name says
- * what is chosen.
+ *   - **A `[multiple]` bound to an expression may be single.** Material binds
+ *     the group's role to its `multiple` input, so a group whose `[multiple]`
+ *     is bound to anything but `true`, or whose literal `multiple`
+ *     interpolates, renders `role="radiogroup"` whenever the value is false,
+ *     and is read as single (isMultiple): it needs a name, which is harmless
+ *     on a group that turns out multiple.
+ *   - **A role in host metadata is read.** A component's or directive's
+ *     `host: { role: 'radiogroup' }` puts the role on every element it
+ *     governs, so the same source names it there: an `aria-label` or
+ *     `aria-labelledby` host entry in any spelling, or an `@HostBinding` of
+ *     one, with a value that is not blank (scanHostRoles). Any other literal
+ *     role on a host is not read.
+ *   - **A role is written literally.** A role bound in a template
+ *     (`[attr.role]`, `[role]`, their `bind-` spellings, or `role="{{ … }}"`)
+ *     or on a host (`'[attr.role]'`, `'[role]'`, `@HostBinding('attr.role')`,
+ *     `@HostBinding('role')`, or a `role` given anything but a string
+ *     literal) is an expression this gate cannot evaluate, so a radiogroup
+ *     behind it would pass this rule unread, and a control's role the
+ *     eighth: it is refused (scanBoundRoles, scanHostRoles). Nothing binds a
+ *     role today.
+ *
+ * What it cannot see: a name or a role written imperatively
+ * (`setAttribute`, a `Renderer2`), a limit, since no source scan follows a
+ * write made at run time, and none is written so today; a name a directive's
+ * host gives a group in a template; a name each template that uses a
+ * component writes on its tag, where the component's own host is the
+ * radiogroup; a source that declares
+ * two components or directives, whose host entries are read as one host's;
+ * and whether the name says what is chosen.
+ *
+ * An eleventh rule keeps a name holding the words its control shows. A voice
+ * user reaches a control by saying what they see, and a name that does not
+ * hold those words whole, as words, does not answer (WCAG 2.5.3, Label in
+ * Name): "Retry" reaches a button named "Retry loading totals", and nothing
+ * reaches one named "Load the totals again". Each component's spec held its
+ * names so (holdsShownWords) in the languages it rendered, and nothing held
+ * the rest: a sentence written to name the item can split the shown words in
+ * one language and keep them whole in the others, as tc's 檢視「x」的交易
+ * splits 檢視交易. The rule: a control named by an `aria-label` in a spelling
+ * that reaches it, as the eighth rule reads one (THUMB_NAMES on a plain
+ * control, TOGGLE_NAMES on a toggle, CHIP_NAMES on a chip), whose value is
+ * catalog keys (keyStates, labelStates), or by a literal `aria-labelledby`
+ * that points at catalog keys in its own template (pointerStates, below), and
+ * that shows catalog keys of its own (readOwnTexts' `seen`, shownStates), a
+ * field's control showing its `<mat-label>`'s (readFields), holds the words
+ * of each key it shows, whole and as words, in the words of its name's keys,
+ * in en, ja and tc, each read on its own (readLabelInName). Both are read
+ * from the catalogs (catalogLeaf, check-i18n.mjs's, copied since that script
+ * runs its gate when imported) and compared by holdsShownWords, axe.ts's
+ * copied with INTL_LOCALES, which the self-test holds to axe.ts's source, to
+ * axe.spec.ts's table and to translation.service.ts's tags.
+ *
+ *   - **Placeholders stand as written.** `{{name}}` and `{{count}}` are words
+ *     of both sentences where they stand, and what fills them is not read: the
+ *     import record's View transactions, `View transactions ({{count}})`, is
+ *     held by `View transactions ({{count}}) from {{name}} ({{date}})`, and a
+ *     shown `Pay {{name}}` is not held by `Pay rent to {{name}}`. Each is read
+ *     as one word of letters (slotted), as the words that fill it read, so
+ *     one glued to a letter splits the word beside it, `Edit{{description}}`
+ *     not holding `Edit` as `EditCoffee` does not, and one beside a Han or
+ *     kana character stands apart from it. A key's parameters are read past,
+ *     so a name with a slot for its item is read as any other.
+ *   - **A plural is read by category.** Two plural values, as en's are, are
+ *     set beside each other member by member of one category, a category one
+ *     lacks read as its `other`, as TranslationService picks a member; a plural
+ *     beside a plain sentence, each of its members.
+ *   - **A label null in a state is not read there.** A branch of the label's
+ *     ternary that is `null`, `undefined` or an empty string names nothing,
+ *     and the control's own words name it there, as the eighth rule reads
+ *     them; a branch that is a method's or a member's value is a name built
+ *     in TypeScript, not read in that state (below), while the label's other
+ *     branches are read in theirs.
+ *   - **States are paired by their conditions.** Each key carries the
+ *     conditions it renders under: the branches of the ternaries it sits in
+ *     and, on the shown side, the `@if`, `@else if` and `@else` around it, an
+ *     `@else` reading the negation of each branch before it (blockState). A
+ *     label's key and a shown key are set beside each other unless a
+ *     condition of one excludes one of the other's, as two `@if`s are read
+ *     (conditionsExclude): `c` and `!c`, `!c` and `c && d`, `x === 'a'` and
+ *     `x === 'b'`. So the insight card's Show and Hide are each held by their
+ *     own name; the camera's process button and the form's submit, named only
+ *     while a spinner shows and showing their words in the `@else`, set no
+ *     key beside another; and two conditions that read apart set every pair
+ *     beside each other.
+ *   - **The marks at the edges are folded**, on both sides, since a voice
+ *     user does not say them (foldEdges): at the end, an ellipsis, `...` or
+ *     `…`, a colon, a semicolon, a comma, a stop, a question or an exclamation
+ *     mark, each in its full-width form too, and an arrow, `›`, `»` or `→`; at
+ *     the start, a plus or an arrow, `‹`, `«` or `←`. So a Search… is held by a
+ *     name that says Search and what it searches, and a Notes: by Notes for
+ *     {{description}}. Shown words with no letter or digit, a `×` or an
+ *     ellipsis alone, show no words to say and are not held to the name.
+ *   - **What the control shows.** The text it holds as a sighted user reads
+ *     it, which readOwnTexts keeps for every control, labelled or not
+ *     (`seen`): not a `mat-icon`'s ligature, which MatIcon draws as an icon,
+ *     nor what an element whose literal `class` lists `cdk-visually-hidden` or
+ *     `sr-only` holds, on itself or around it, which stands in the name and on
+ *     no screen (hiddenFromSight), nor what a chip projects into a cell of its
+ *     own, outside the action its name lands on: a remove button, a trailing
+ *     icon and a chip row's edit button written directly inside it
+ *     (inChipCell, as Material's chips select them); but what an element with
+ *     an `aria-hidden` holds, literal or bound, which stands on the screen
+ *     though a name read from the control's own text leaves it out. A control
+ *     a literal `aria-hidden="true"` hides, on itself or around it, has no name
+ *     to hold and is not read. A field shows its
+ *     `<mat-label>`, which MatFormField renders above its control as the
+ *     control's label, where the innermost `<mat-form-field>` holds one label
+ *     and one control (readFields), and an `aria-label` that names the control
+ *     is held to it; a placeholder is no words a field shows, so none is
+ *     held to its field's name: the transaction filters' search box holds
+ *     its placeholder in each language, but the import card's split field,
+ *     named Amount to split off {{description}} in en while the only words it
+ *     shows are its placeholder, Split amount, and its notes box, whose
+ *     Items, details, or notes... no language's name for it holds, are left
+ *     unheld. An `aria-labelledby` the eighth rule
+ *     reads on the control wins over an `aria-label` beside it, so that label
+ *     is not read, and a literal one is read where it points.
+ *   - **An `aria-labelledby` is read where it points.** Material hands a
+ *     toggle's `aria-labelledby` input to the control it renders (a slide
+ *     toggle's `role="switch"` button, a checkbox's or a radio button's
+ *     input, a button toggle's button) and projects what the toggle holds into
+ *     that control's label, or into the button itself for a button toggle,
+ *     so what the toggle holds is the words it shows,
+ *     and the elements its `aria-labelledby` points at are its name; a
+ *     button, a link and an element with a control's role carry the attribute
+ *     themselves. A literal one in a spelling that reaches the control
+ *     (TOGGLE_NAMES, THUMB_NAMES; a chip takes none), each of whose ids a
+ *     literal `id` in the same template declares, read as readIds reads them,
+ *     is read as the words of the elements it names, in the order its ids
+ *     stand, joined by a space as a browser joins them, so two ids together
+ *     may hold what the control shows (pointerStates, joinedValue). What each
+ *     element holds is read by its keys (shownStates), outside a `mat-icon`
+ *     and an element inside it that a literal `aria-hidden="true"` hides,
+ *     which a browser leaves out of a name it reads from an element it does
+ *     not hide, and with what a class hides from sight inside it, which a
+ *     browser reads into the name (readOwnTexts' `targets`), in each way of
+ *     holding the
+ *     conditions its keys sit under (renderedTogether, conditionsApart): its
+ *     keys that render together read together, a key under an `@if` with no
+ *     `@else` read with them and without, an `@if`'s keys and its `@else`'s
+ *     in turn, and two chains' in each combination. A state in which the
+ *     elements it points at show no key is not read, as a browser reads past
+ *     an `aria-labelledby` that gives no words and names the control by its
+ *     own words. The accessibility settings' switches point at a span inside
+ *     their own label, which holds what they show; pointed at the
+ *     hint beside it, "Increases the contrast between text and backgrounds",
+ *     the high contrast switch would be named without "High". A hit names the
+ *     ids it points at.
+ *   - **A hit says what the name lacks**: in each language, the shown words
+ *     its name does not hold (missingWords), and for a plural the category it
+ *     is read in. It asks for the name's keys in that language to hold the
+ *     shown words as the rule reads them, the marks at the edges folded, or,
+ *     for an `aria-labelledby` that fails in every language, to point at the
+ *     element that shows them (labelInNameLines).
+ *   - **What it found and could not fix is frozen** in LABEL_IN_NAME_FROZEN,
+ *     in ITEMLESS_FROZEN's rows with the name's keys as the key, a pointer's
+ *     joined ` + `, set against
+ *     the hits by the same helper (againstFrozen, labelInNameAcross), a row's
+ *     count being its hits: one for each language, shown key and plural
+ *     category its name fails in. A key a catalog lacks is
+ *     read in the others and not in that one, which check-i18n.mjs reports.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A name built in TypeScript or bound to a member**
+ *     (`[attr.aria-label]="splitLabel(row)"`, `typeButtonLabel('expense')`),
+ *     or a branch of a label's ternary that is one, is not read there, a
+ *     limit as the sixth rule states it. Its component spec holds it: the
+ *     preview table's Split, Merge and Remove, its amount button, named with
+ *     the signed figure it shows, its description, date, currency, type,
+ *     place and country buttons, the spending chart's legend, each of the
+ *     three runs it shows on its own, and the transaction form's two type
+ *     toggles to the words they show (holdsShownWords, in each language),
+ *     the preview table's keep-date and currency-offer chips by a name that
+ *     opens with their words, in each language, and the bottom nav's links
+ *     by name and words bound to one member, pinned equal. A new name built
+ *     so gets a case in its spec that holds it with holdsShownWords in each
+ *     language.
+ *   - **An `aria-labelledby` that is not read where it points**: one that is
+ *     bound or interpolated, as the dashboard layout's switches' is, one
+ *     beside another spelling of it, one naming an id the template does not
+ *     declare, which the seventh rule fails, one naming an id two elements
+ *     declare, an element with no content, as an `<input>`, among them, which
+ *     a browser resolves to the first, and one naming an element inside an
+ *     `<ng-template>`, or the template itself, which renders where an outlet
+ *     stamps it, if anywhere. Write it as one literal attribute whose ids a
+ *     literal `id` declares once in the same template, outside an
+ *     `<ng-template>`; where it must be bound, hold the name in the
+ *     component's spec (accessibleName, holdsShownWords).
+ *   - **A control that shows no catalog key of its own** is not read where
+ *     its `aria-labelledby` points: the AI page's auto-sync switch, whose
+ *     label stands beside it and is its whole name, and a single-choice group
+ *     or a slider's thumb, which show no words of their own. It shows no
+ *     words to hold; the eighth rule, and for a group the tenth, reads
+ *     whether it has a name at all.
+ *   - **An element an `aria-labelledby` points at that shows no catalog
+ *     key**, or that a literal `aria-hidden="true"` hides, on itself or
+ *     around it, which a browser reads all the same, is read as no words, so
+ *     its control is not read; words beside its keys that are none are read
+ *     past, as shown words are. Point it at the element that shows the key,
+ *     or hold the name in the component's spec.
+ *   - **The keys such an element shows are read joined by a space**,
+ *     whatever stands between them, where Angular renders two with no space
+ *     between them when nothing stands between them in the template, or only
+ *     tags and the white space between tags, which it drops, so a browser
+ *     reads them as one word: this errs toward a hit in ja and tc and toward
+ *     a pass in en. Before rewording a key for such a hit, read the rendered
+ *     name in the component's spec (accessibleName), and give two such keys
+ *     one run of text with white space between them where they must read
+ *     apart.
+ *   - **The blocks around an element it points at**, outside it, are read as
+ *     rendering whenever its control does. Keep the element under the blocks
+ *     its control sits under, or hold the name in the component's spec.
+ *   - **A literal `aria-label` with more than one interpolation**, or words
+ *     beside one, is not read. Write it as one interpolation of one key, or
+ *     bind it, `[attr.aria-label]="'key' | translate"`, the words in the key.
+ *   - **A placeholder that the name fills from another expression** than the
+ *     words its control shows do is read as the same words, which errs toward
+ *     a pass. Fill both from one expression, or hold the name in the
+ *     component's spec.
+ *   - **A field's `<mat-label>` beside a control an `aria-labelledby`
+ *     names**, which MatSelect joins after the label's own id, or in a
+ *     `<mat-form-field>` that holds more than one label or control, as a date
+ *     range's does, is not read. Hold such a field's name in the component's
+ *     spec.
+ *   - **Shown words that are no catalog key** are not read: an item's own
+ *     (`{{ row.description }}`), a key the item holds (`{{ category.name |
+ *     translate }}`), literal words, and what a component or a binding
+ *     renders inside the control; the shown keys beside them are read alone.
+ *     Quote a key in the template where the words are the catalog's, and
+ *     hold the rest in the component's spec.
+ *   - **A mark inside the shown words**, or one at an edge that foldEdges does
+ *     not list, is read as part of a word, and a letter that stands for a
+ *     symbol, an X for close, as words, each of which errs toward a hit. Add
+ *     a mark a voice user does not say to TRAILING_MARKS or LEADING_MARKS,
+ *     with a case, and draw a symbol as a `mat-icon`, whose ligature is not
+ *     read.
+ *   - **Words are compared as the catalogs write them**, past the marks at
+ *     the edges, as axe.ts's holdsShownWords compares them, to which the
+ *     self-test holds the copy: a full-width letter, a space between Latin
+ *     and kana or Han, another okurigana and a curly apostrophe read as other
+ *     words, which errs toward a hit. So ja AI で処理 does not hold AIで処理,
+ *     ＡＰＩキー does not hold APIキー and 取消す does not hold 取り消す, tc
+ *     取得API金鑰 does not hold 取得 API 金鑰, and en Don’t save changes does
+ *     not hold Don't save. A name repeats the shown key's spelling exactly.
+ *   - **A class that hides from sight bound to an expression**
+ *     (`[class.cdk-visually-hidden]`) or written as a variant (`md:sr-only`)
+ *     is read as showing, which errs toward a hit, and an `sr-only` that a
+ *     `focus:not-sr-only` beside it shows on focus is read as hidden, which
+ *     errs toward a pass. Write the class literally where it always hides,
+ *     and hold the name of a control whose words show at a width or on focus
+ *     in the component's spec.
+ *   - **The words of a control nested inside another**, outside a chip's own
+ *     cells, are read as the outer one's shown words as well as its own, as
+ *     they are where the outer one renders them in its label, a link inside a
+ *     checkbox's, which errs toward a hit where it does not, a button inside
+ *     an element with a button's role. Set such an inner control beside the
+ *     outer one, outside it.
+ *   - **The order of two keys a control shows** is not read: each is held on
+ *     its own, so the name may hold them in another order. Write the name's
+ *     sentence with them in the order they show, or hold the joined words in
+ *     the component's spec.
+ *   - **Two conditions that exclude each other in a way conditionsExclude
+ *     does not read** are read as rendering together, which errs toward a
+ *     hit; inside an element an `aria-labelledby` points at, such conditions
+ *     are read in turn as well, and those conditionsApart reads only in turn,
+ *     which errs toward a hit there too. Write them as conditionsExclude
+ *     reads them, `c` and `!c` or `x === 'a'` and `x === 'b'`, or teach it
+ *     the shape, with a case.
+ *   - **An `@case` and an `@for`.** An `@case` adds no condition, so the keys
+ *     of its cases are read as rendering together, which errs toward a hit,
+ *     though inside an element an `aria-labelledby` points at they are read
+ *     together in each state, which errs toward a pass; an `@if` under an
+ *     `@for` inside the control or the element is read on its condition as
+ *     written, though that may read the item. No control the rule reads, and
+ *     no element an `aria-labelledby` it reads points at, holds an `@case` or
+ *     an `@for` today; one that comes is held in its component's spec until
+ *     blockState reads the block, with a case.
+ *
+ * A twelfth rule keeps a file input out of the element whose click opens it.
+ * A file input's own click is the picker, and it bubbles out through every
+ * element around the input, so an element whose `(click)` clicks an input
+ * inside it is reached by the input's click too and asks for the picker a
+ * second time, on every press. The upload area's zone had that shape before
+ * ADR 0187, `(click)="browse(fileInput)"` around its input, and only the
+ * browser's click-in-progress flag left the second request unanswered; the
+ * Data page's import area sets its input beside the area for that reason.
+ * The rule: an `<input>` whose literal `type` is `file` and that declares a
+ * reference, `#ref` or `ref-ref`, stands inside no open element, at any
+ * depth, a component's tag among them, whose `(click)` or `on-click` reads
+ * that reference (readFileInputs, scanFileInputsInsideClick). The tags are
+ * walked over the masked template with ANY_TAG, as the third rule walks
+ * them, walkTemplate left to the rules that read blocks: a control-flow block
+ * is no element and is read through, inline templates are read as `.html`
+ * files are, and a commented-out tag is no tag.
+ *
+ *   - **Only the reference itself is read** (namesRead): a name after a `.`,
+ *     a longer name that holds it and a quoted string are other names, so
+ *     `picker.fileInput.click()`, `fileInputs.click()` and `log('fileInput')`
+ *     read no `#fileInput`, while `browse(fileInput)`, which hands the
+ *     reference to a method, reads it.
+ *   - **A reference with a value names a directive** the input exports,
+ *     `#f="ngModel"`, not the input, and is not read.
+ *   - **A closing tag closes the innermost open element of its name** and
+ *     every element opened inside it, and a void or self-closing element
+ *     holds nothing.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A reference read through a method** (`(click)="openPicker()"`, whose
+ *     method clicks a `viewChild` of the input) is not read. Hand the
+ *     reference to the method in the template, `(click)="openPicker(input)"`,
+ *     so the rule reads it, or set the input beside the element.
+ *   - **A reference read through an alias** (`@let picker = fileInput;`,
+ *     then `(click)="picker.click()"`) is not read. Read the reference
+ *     itself in the handler, `(click)="fileInput.click()"`.
+ *   - **A click bound by a host listener or in TypeScript**, a `host`
+ *     metadata `(click)` entry, an `@HostListener('click')` or a listener
+ *     added in code, is not read. The upload area's zone answers a click on
+ *     its host, so its input sits inside the element clicked, and onZoneClick
+ *     guards itself, opening nothing for a click from inside a control of the
+ *     zone's, the input's own among them, which its spec holds. Give such a
+ *     handler that guard, with a case that lets the input's click through and
+ *     counts the requests.
+ *   - **A `<label>` that wraps the input, or names it by `for`**, clicks the
+ *     input after the handlers of a click inside it have run, so an element
+ *     inside the label, beside the input, whose `(click)` reads the
+ *     reference asks twice, and no element around the input reads it. Make
+ *     that element a button, whose click a label leaves alone, or set it
+ *     outside the label.
+ *   - **A `type` that is bound** (`[type]="'file'"`) or interpolated is not
+ *     read. Write `type="file"` literally.
+ *   - **A click the input stops on itself**, a
+ *     `(click)="$event.stopPropagation()"` on the input, never reaches the
+ *     element around it, which then asks once, and is still a hit. Set the
+ *     input beside the element instead.
+ *   - **A handler that reads the reference but opens nothing**,
+ *     `(click)="f.value = null"`, or that guards on `$event.target`,
+ *     `(click)="$event.target === zone && f.click()"`, is still a hit: the
+ *     rule reads whether a handler reads the reference, not what it does with
+ *     it, so the guard the host-listener entry above asks for does not clear
+ *     a template's handler. Set the input beside the element.
+ *   - **An element HTML closes implicitly**, a `<p>` before a `<div>` or an
+ *     `<li>` before the next `<li>`, stays open here until an element around
+ *     it closes, and a `<` with a letter after it in a block's parameters or
+ *     an `@let`, `@if (a<b)`, reads as a tag that runs to the next `>`,
+ *     swallowing a closing tag on its way. Write the closing tag, and put
+ *     spaces around `<`.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -549,7 +1186,6 @@ export function maskComments(source) {
       if (two === '*/') { state = 'code'; out += '  '; i += 2; continue; }
       out += source[i] === '\n' ? '\n' : ' '; i += 1; continue;
     }
-    // html
     if (source.slice(i, i + 3) === '-->') { state = 'code'; out += '   '; i += 3; continue; }
     out += source[i] === '\n' ? '\n' : ' '; i += 1;
   }
@@ -622,8 +1258,6 @@ const VOID_ELEMENTS = new Set([
 export function scanOptionIcons(source) {
   const masked = maskComments(source);
   const hits = [];
-  // The elements open inside the current option, innermost last; null while
-  // outside any option.
   let open = null;
   ANY_TAG.lastIndex = 0;
   let match;
@@ -673,11 +1307,36 @@ const FOR_ITEM = /^\s*\(\s*([A-Za-z_$][\w$]*)\s+of\b/;
 const SWITCH_SUBJECT = /^\s*\(([\s\S]*)\)\s*$/;
 
 /**
+ * An `@if` header's condition, `(c; as v)` giving `c`, with the parentheses
+ * that wrap it whole taken off and each run of blanks read as one
+ * (normalCondition); undefined when the header is not one parenthesised
+ * expression.
+ */
+function conditionOf(header) {
+  const whole = header.trim();
+  if (!whole.startsWith('(') || unwrapParentheses(whole) === whole) return undefined;
+  const inner = whole.slice(1, -1);
+  const alias = topLevelIndex(inner, (i) => inner[i] === ';');
+  return normalCondition(alias < 0 ? inner : inner.slice(0, alias));
+}
+
+/** A condition or a conjunct as conditionsExclude compares it: unwrapped, its blanks read as one. */
+const normalCondition = (condition) => unwrapParentheses(condition).replace(/\s+/g, ' ');
+
+/**
  * The frame a block opens, from its keyword, its header, the frames open
  * around it and the block frame the same run of text closed last, as
- * readBlocks describes.
+ * readBlocks describes. An `@if` keeps its condition (conditionOf) when no
+ * `<ng-template>`, whose `let-` context differs from stamp to stamp and may
+ * shadow a member of the component, and no
+ * repeat is open around it, since inside one a condition may read the item,
+ * which differs from card to card. An `@case` or `@default` opens the body of
+ * its `group`, the bodiless heads before it (readBlockHead's `grouped`), each
+ * `{ keyword, at }`: a group holding an `@default` is the default, and one of
+ * cases only, on the item, lifts the `@for` with every member's `at` in
+ * `caseAts`, so the tally counts each of its cases.
  */
-function openBlock(keyword, header, frames, { casesApart, at, closed }) {
+function openBlock(keyword, header, frames, { casesApart, at, closed, group = [] }) {
   if (keyword === 'for') {
     return { element: null, repeat: true, at, item: FOR_ITEM.exec(header)?.[1] ?? null };
   }
@@ -687,19 +1346,21 @@ function openBlock(keyword, header, frames, { casesApart, at, closed }) {
     const onItem = nearest?.element === null && nearest.item !== null && nearest.item === subject;
     return { element: null, repeat: false, at, subject, on: onItem ? nearest : null };
   }
-  if (keyword === 'if') return { element: null, repeat: false, at, chainAt: at };
+  if (keyword === 'if') {
+    const condition = frames.some((frame) => frame.repeat || frame.element === 'ng-template') ? undefined : conditionOf(header);
+    return { element: null, repeat: false, at, chainAt: at, ...(condition === undefined ? {} : { condition }) };
+  }
   if (keyword === 'else') {
-    // `} @else {` and `} @else if (…) {` sit in the one run of text that
-    // closed the arm before them, since Angular allows nothing but blanks and
-    // comments between the two, so that arm's frame carries the chain on.
     return { element: null, repeat: false, at, chainAt: closed?.chainAt ?? at };
   }
   if (keyword === 'case' || keyword === 'default') {
     const parent = frames.at(-1);
     const switchAt = parent?.subject === undefined ? at : parent.at;
     const onItem = Boolean(parent?.on);
-    if (keyword === 'case' && casesApart && onItem) {
-      return { element: null, repeat: false, at, switchAt, onItem, lifts: parent.on };
+    const members = [...group, { keyword, at }];
+    if (casesApart && onItem && members.every((member) => member.keyword === 'case')) {
+      const caseAts = members.map((member) => member.at);
+      return { element: null, repeat: false, at, switchAt, onItem, lifts: parent.on, caseAts };
     }
     return { element: null, repeat: false, at, switchAt, onItem };
   }
@@ -707,15 +1368,22 @@ function openBlock(keyword, header, frames, { casesApart, at, closed }) {
 }
 
 /**
- * The arms a block frame puts an element in: `{ chainAt, armAt }`, `chainAt`
+ * The arms a frame puts an element in: `{ chainAt, armAt }`, `chainAt`
  * naming the `@if` or `@switch` by where its `@` sits and `armAt` the branch
  * by its own, for an `@if`, `@else if` or `@else` and for an `@case` or
- * `@default`. The cases of a switch on the nearest `@for`'s own item are no
- * arms: every item renders its own case, so two of them show at once on two
- * cards. Null for any other frame.
+ * `@default`; and for a `<mat-step>` of a stepper, `chainAt` naming the
+ * stepper and `armAt` the step, each by its tag's offset (elementFrame),
+ * and for a `<mat-tab>` of a tab group, the group and the tab so.
+ * An `@if`'s arm carries its `condition` too, when its frame kept
+ * one (openBlock). The cases of a switch on the nearest `@for`'s own item are
+ * no arms: every item renders its own case, so two of them show at once on
+ * two cards. Null for any other frame.
  */
 function armOf(frame) {
-  if (frame.chainAt !== undefined) return { chainAt: frame.chainAt, armAt: frame.at };
+  if (frame.chainAt !== undefined) {
+    const arm = { chainAt: frame.chainAt, armAt: frame.at };
+    return frame.condition === undefined ? arm : { ...arm, condition: frame.condition };
+  }
   if (frame.switchAt !== undefined && !frame.onItem) return { chainAt: frame.switchAt, armAt: frame.at };
   return null;
 }
@@ -727,6 +1395,59 @@ function armOf(frame) {
 const DEFAULT_NEVER = /^[^\S\r\n]+never\b/;
 
 /**
+ * The elements MatStepper renders as, its selector being `mat-stepper,
+ * mat-vertical-stepper, mat-horizontal-stepper, [matStepper]`: the three tags
+ * here, the attribute in STEPPER_ATTRIBUTE.
+ */
+const STEPPER_TAGS = new Set(['mat-stepper', 'mat-vertical-stepper', 'mat-horizontal-stepper']);
+
+/** MatStepper's attribute selector, `matStepper`, written as an attribute's name on an element. */
+const STEPPER_ATTRIBUTE = /(?:^|\s)matStepper(?=[\s=/]|$)/;
+
+/**
+ * MatStepLabel's selector, `matStepLabel`, and MatTabLabel's, `mat-tab-label`
+ * or `matTabLabel`, as an attribute's name on an `<ng-template>` or as a
+ * structural one, as `*matStepLabel`: what it marks is a step's label, which
+ * the stepper draws in the step's header, or a tab's, which the tab group
+ * draws in its header, the name it matches saying which.
+ */
+const HEADER_LABEL = /(?:^|\s)\*?(matStepLabel|mat-tab-label|matTabLabel)(?=[\s=/]|$)/;
+
+/**
+ * The frame an opening tag pushes onto walkTemplate's stack: `{ element,
+ * repeat }`, with what the stepper and tab group reading needs. A stepper
+ * (STEPPER_TAGS, STEPPER_ATTRIBUTE) records where it opens, `at`. A
+ * `<mat-step>` inside one of its template is an arm of it, `chainAt` the
+ * innermost stepper open around it and `at` its own offset (armOf):
+ * MatStepper stamps each step's content into a container of its own and
+ * binds `inert` to every container but the selected step's, which it also
+ * hides, so a control in one step never shows beside a control in another.
+ * A step's label (HEADER_LABEL) records the step it labels, `labels`: the
+ * stepper draws it in that step's header, beside every other step's header,
+ * so what it holds is in no arm of that step (walkTemplate). A
+ * `<mat-tab-group>`, its `<mat-tab>`s and a tab's label are read so too:
+ * MatTabGroup detaches the body of every tab but the selected one unless
+ * `preserveContent` keeps it, and binds `inert` and `aria-hidden` to every
+ * body it does not show, while its header draws each tab's label beside the
+ * others.
+ */
+function elementFrame(name, attrs, repeat, at, frames) {
+  const frame = { element: name, repeat };
+  if (STEPPER_TAGS.has(name) || STEPPER_ATTRIBUTE.test(attrs)) return { ...frame, at, stepper: true };
+  if (name === 'mat-tab-group') return { ...frame, at, tabs: true };
+  if (name === 'mat-step' || name === 'mat-tab') {
+    const holder = frames.findLast((open) => (name === 'mat-tab' ? open.tabs : open.stepper));
+    return holder ? { ...frame, at, chainAt: holder.at } : frame;
+  }
+  const label = HEADER_LABEL.exec(attrs)?.[1];
+  if (label) return { ...frame, labels: frames.findLast((open) => open.element === (label === 'matStepLabel' ? 'mat-step' : 'mat-tab')) };
+  return frame;
+}
+
+/** The head that makes the `@case` or `@default` before it bodiless: another `@case` or `@default`. */
+const GROUPED_HEAD = /^@(?:case|default)\b/;
+
+/**
  * The head of the block whose `@` sits at `i` in a run with its
  * interpolations set aside: `{ keyword, header, opens, next }`, `opens` being
  * whether a body follows and `next` where reading carries on, or null when no
@@ -734,8 +1455,13 @@ const DEFAULT_NEVER = /^[^\S\r\n]+never\b/;
  * parentheses, but two open nothing and end at their `;`: `@let name =
  * expression;`, which declares a value, and the exhaustive `@default never;`,
  * which has no body (the compiler proves that some `@case` matches), its
- * keyword read as the compiler names it, `'default never'`. readBlocks and
- * readTree both read heads through it.
+ * keyword read as the compiler names it, `'default never'`. And an `@case` or
+ * `@default` that another `@case` or `@default` follows before any `{`
+ * (GROUPED_HEAD) has no body either: Angular groups it with the next head
+ * that has one, `@case ('a') @case ('b') { … }` rendering the one body for
+ * both, so it ends where that head begins and is marked `grouped`. readBlocks
+ * and readTree both read heads through it, and carry a grouped head on to the
+ * head that opens the group's body.
  */
 function readBlockHead(plain, i) {
   const keyword = /^@(\w+)/.exec(plain.slice(i));
@@ -748,12 +1474,16 @@ function readBlockHead(plain, i) {
     const name = exhaustive ? 'default never' : keyword[1];
     return { keyword: name, header: plain.slice(from, to), opens: false, next: to + 1 };
   }
+  const groups = keyword[1] === 'case' || keyword[1] === 'default';
   let depth = 0;
   let j = from;
   for (; j < plain.length; j++) {
     if (plain[j] === '(') depth++;
     else if (plain[j] === ')') depth--;
     else if (plain[j] === '{' && depth === 0) break;
+    else if (groups && depth === 0 && plain[j] === '@' && GROUPED_HEAD.test(plain.slice(j))) {
+      return { keyword: keyword[1], header: plain.slice(from, j), opens: false, grouped: true, next: j };
+    }
   }
   return { keyword: keyword[1], header: plain.slice(from, j), opens: j < plain.length, next: j + 1 };
 }
@@ -763,33 +1493,44 @@ function readBlockHead(plain, i) {
  * a frame onto `frames` for each block it opens and removing one for each `}`.
  * `@for` opens a repeating block; any other `@name … {` (`@if`, `@else`,
  * `@empty`, `@switch`, `@case`, `@defer`, …) a plain one; an `@let` and an
- * `@default never;` open none (readBlockHead). Interpolations are blanked
- * first, because their braces are expressions; Angular rejects a bare `{`,
- * `}` or `@` in text, so what remains is block syntax.
+ * `@default never;` open none (readBlockHead), and a bodiless `@case` or
+ * `@default` (readBlockHead's `grouped`) opens none of its own but joins the
+ * group whose body the next head opens. Interpolations are blanked first,
+ * because their braces are expressions; Angular rejects a bare `{`, `}` or
+ * `@` in text, so what remains is block syntax.
  *
  * An `@for` frame records its item's name, and an `@switch` frame its
  * subject, with `on` set to the `@for` frame whose item it is when the
  * nearest repeat around the switch is that `@for`. With `casesApart`, an
  * `@case` under such a switch `lifts` that `@for`: it renders for the one
- * item that matches, so its contents are stamped once. `@default` lifts
- * nothing, since every other item lands in it. `base` is the run's offset in
- * the template, so `at` names each block by where its `@` sits.
+ * item that matches, so its contents are stamped once. A group of cases
+ * lifts it too, its frame listing each member in `caseAts`. `@default`, and
+ * a group holding one, lifts nothing, since every other item lands in it.
+ * `base` is the run's offset in the template, so `at` names each block by
+ * where its `@` sits.
  *
  * Each arm of a conditional records its chain, `chainAt`: an `@if` its own
  * `at`, and an `@else` or `@else if` the chain of the arm this run of text
- * closed last, which is the arm before it. Each `@case` and `@default`
+ * closed last, which is the arm before it. An `@if` outside every repeat
+ * and every `<ng-template>` records its `condition` too (conditionOf), for
+ * the reasons openBlock gives. Each `@case` and `@default`
  * records its switch's `at` as `switchAt`, and `onItem` when that switch is
  * on the nearest `@for`'s own item. armOf reads them.
  */
 function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
   const plain = text.replace(/\{\{[\s\S]*?\}\}/g, (body) => ' '.repeat(body.length));
   let closed = null;
+  let group = [];
   let i = 0;
   while (i < plain.length) {
     if (plain[i] === '@') {
       const head = readBlockHead(plain, i);
       if (!head) { i += 1; continue; }
-      if (head.opens) frames.push(openBlock(head.keyword, head.header, frames, { casesApart, at: base + i, closed }));
+      if (head.grouped) group.push({ keyword: head.keyword, at: base + i });
+      else {
+        if (head.opens) frames.push(openBlock(head.keyword, head.header, frames, { casesApart, at: base + i, closed, group }));
+        group = [];
+      }
       i = head.next;
       continue;
     }
@@ -816,14 +1557,20 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  *
  * With `casesApart`, an `@case` on the nearest `@for`'s own item holds that
  * `@for` apart (readBlocks), so an element under it is not repeated by it,
- * and `cases` lists each such `@case` around the element as
- * `{ switchAt, caseAt }`. Without it, `cases` is empty and every `@for`
- * repeats.
+ * and `cases` lists each such `@case` around the element, outermost first, as
+ * `{ switchAt, caseAt, forAt }`, `forAt` naming the `@for` it lifts by where
+ * its `@` sits, each case of a group listed on its own. Without it, `cases`
+ * is empty and every `@for` repeats.
  *
  * `arms` is the element's arm ancestry, outermost first: each branch of a
- * conditional or a switch around it, as `{ chainAt, armAt }` (armOf). Two
- * elements show at once only if, at the deepest chain both sit in, they sit
- * in the same arm (exclusiveArms).
+ * conditional or a switch around it, and each `<mat-step>` of a stepper
+ * and `<mat-tab>` of a tab group (elementFrame), as `{ chainAt, armAt }`,
+ * an `@if`'s with its `condition` when it kept one (armOf). An element in a
+ * step's or a tab's label, or one that is the label, takes no arm of the
+ * step or tab it labels, since the stepper or the group draws the label in
+ * its header, beside every other's. Two elements show at once
+ * only if no `@if` condition of one excludes one of the other's and, at the
+ * deepest chain both sit in, they sit in the same arm (exclusiveArms).
  *
  * `inMenu` is true when a `<mat-menu>` is open around the element, and
  * `repeatedInMenu` when a repeat inside the innermost such menu, or the
@@ -832,8 +1579,6 @@ function readBlocks(text, frames, { casesApart = false, base = 0 } = {}) {
  */
 export function walkTemplate(source, visit, { casesApart = false } = {}) {
   const masked = maskComments(source);
-  // Open elements and blocks, innermost last. An element frame carries its
-  // tag name; a block frame carries null.
   const frames = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let last = 0;
@@ -853,6 +1598,8 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
     const lifted = new Set(cases.map((frame) => frame.lifts));
     const menuAt = frames.findLastIndex((frame) => frame.element === 'mat-menu');
     const repeatAt = frames.findLastIndex((frame) => frame.repeat && !lifted.has(frame));
+    const own = elementFrame(name, attrs, repeat, match.index, frames);
+    const labelled = new Set([...frames, own].map((frame) => frame.labels));
     visit({
       name,
       attrs,
@@ -860,13 +1607,18 @@ export function walkTemplate(source, visit, { casesApart = false } = {}) {
       at: match.index,
       repeated: repeat || repeatAt >= 0,
       inTemplate: frames.some((frame) => frame.element === 'ng-template'),
-      cases: cases.map((frame) => ({ switchAt: frame.switchAt, caseAt: frame.at })),
-      arms: frames.map(armOf).filter((arm) => arm !== null),
+      cases: cases.flatMap((frame) =>
+        frame.caseAts.map((caseAt) => ({ switchAt: frame.switchAt, caseAt, forAt: frame.lifts.at }))
+      ),
+      arms: frames
+        .filter((frame) => !labelled.has(frame))
+        .map(armOf)
+        .filter((arm) => arm !== null),
       inMenu: menuAt >= 0,
       repeatedInMenu: menuAt >= 0 && (repeat || repeatAt > menuAt),
     });
     const selfClosing = /\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name);
-    if (!selfClosing) frames.push({ element: name, repeat });
+    if (!selfClosing) frames.push(own);
   }
 }
 
@@ -918,11 +1670,16 @@ export function scanMenuTriggers(source, componentRepeated = false) {
  * The elements the sixth and ninth rules count as controls by their tag alone.
  * A datepicker's toggle renders the button a screen reader lands on, and its
  * `aria-label` input names that button, so a bare key there is the button's
- * whole name; it takes no name from what it holds (TEXT_NAMED_TAGS).
+ * whole name; it takes no name from what it holds (TEXT_NAMED_TAGS). A button
+ * toggle, a chip option and a chip row, each chip in either of Material's tag
+ * spellings (CHIP_TAGS), render the control a user acts on too, each named by
+ * what it projects into it or by its inputs (TOGGLE_NAMES, CHIP_NAMES); a
+ * static `mat-chip` is no action and is not among them.
  */
 const CONTROL_TAGS = new Set([
   'a', 'button', 'input', 'select', 'textarea',
   'mat-select', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button', 'mat-datepicker-toggle',
+  'mat-button-toggle', 'mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row',
 ]);
 
 /** A literal `role` that makes any element a control, its value in either quote. */
@@ -934,56 +1691,150 @@ const CONTROL_ROLE = /(?<![\w.[-])role\s*=\s*(["'])(?:button|link|checkbox|switc
  */
 const LABEL_ATTR = /(\[(?:attr\.)?aria-label\]|(?<![\w.[-])aria-label)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
-/** A bound label that is one quoted key piped through translate, and nothing else. */
-const BARE_KEY_BOUND = /^\s*(['"])([\w.-]+)\1\s*\|\s*translate\s*$/;
-
-/**
- * A bound label that is a ternary between two quoted keys, piped through
- * translate once after it with no parameters, and nothing else:
- * `(pinned ? 'a.unpin' : 'a.pin') | translate`. The condition may read `?.`
- * and `??`.
- */
-const BARE_TERNARY_PIPED_ONCE =
-  /^\s*\(\s*(?:[^?{}]|\?\.|\?\?)+?\?\s*(['"])([\w.-]+)\1\s*:\s*(['"])([\w.-]+)\3\s*\)\s*\|\s*translate\s*$/;
-
-/**
- * The same ternary with the pipe in each branch, and no parameters on either:
- * `pinned ? ('a.unpin' | translate) : ('a.pin' | translate)`. The second
- * branch may go without its parentheses, `pinned ? ('a.unpin' | translate) :
- * 'a.pin' | translate`, since the conditional reads its last branch as a pipe;
- * the first may not, where a `:` after the pipe would be its parameter, and
- * Angular rejects that spelling. A label wrapped whole in parentheses,
- * `(pinned ? ('a.unpin' | translate) : ('a.pin' | translate))`, or a branch
- * in doubled parentheses is not read, as `('a.pin' | translate)` is not for
- * one key.
- */
-const BARE_TERNARY_PIPED_EACH =
-  /^\s*(?:[^?{}]|\?\.|\?\?)+?\?\s*\(\s*(['"])([\w.-]+)\1\s*\|\s*translate\s*\)\s*:\s*(?:\(\s*(['"])([\w.-]+)\3\s*\|\s*translate\s*\)|(['"])([\w.-]+)\5\s*\|\s*translate)\s*$/;
+/** A quoted catalog key and nothing else, in either quote. */
+const QUOTED_KEY = /^(['"])([\w.-]+)\1$/;
 
 /** A literal label's one interpolation, when the label is that and nothing else. */
 const ONE_INTERPOLATION = /^\s*\{\{([^{}]*)\}\}\s*$/;
 
 /**
- * The key a bound expression consists of when it names no item: one quoted
- * key piped with no parameters, or a ternary between two such keys, which
- * gives every copy one of two names and is no better. A ternary's two keys
- * are reported together, `whenTrue : whenFalse`. Null otherwise.
+ * The expression reader's one scan: hands `visit(i, depth)` each index of
+ * `expression` outside every quoted string, `depth` counting the brackets
+ * (`(`, `[`, `{`) open there, a closing bracket's own index read once it has
+ * closed. A quote is stepped over whole, escapes included, so a `?`, `:` or
+ * `|` inside a string literal is never read. Returns the first index `visit`
+ * accepts, or -1.
+ */
+function scanOutsideQuotes(expression, visit) {
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < expression.length; i++) {
+    const char = expression[i];
+    if (quote) {
+      if (char === '\\') i += 1;
+      else if (char === quote) quote = '';
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') depth += 1;
+    else if (char === ')' || char === ']' || char === '}') depth -= 1;
+    if (visit(i, depth)) return i;
+  }
+  return -1;
+}
+
+/** The first index outside every quote and bracket of `expression` that `found` accepts, or -1. */
+const topLevelIndex = (expression, found) => scanOutsideQuotes(expression, (i, depth) => depth === 0 && found(i));
+
+/**
+ * An expression with the parentheses that wrap it whole taken off, as often
+ * as they are doubled, and trimmed: `(('k' | translate))` gives `'k' |
+ * translate`. Parentheses that open and close apart, as in `(a) || (b)`, are
+ * no pair around the whole and stay.
+ */
+function unwrapParentheses(expression) {
+  let inner = expression.trim();
+  while (inner.startsWith('(') && topLevelIndex(inner, (i) => inner[i] === ')') === inner.length - 1) {
+    inner = inner.slice(1, -1).trim();
+  }
+  return inner;
+}
+
+/** Where an expression's first top-level pipe stands, a `||` being none, or -1. */
+const topLevelPipe = (expression) =>
+  topLevelIndex(expression, (i) => expression[i] === '|' && expression[i + 1] !== '|' && expression[i - 1] !== '|');
+
+/**
+ * An expression's top-level conditional, `{ condition, whenTrue, whenFalse }`,
+ * each trimmed, or null when it has none: the first `?` outside every quote
+ * and bracket that is no `?.` and no half of a `??`, and the `:` that answers
+ * it, a ternary nested in the first branch answering its own `:` first. A
+ * ternary nested in the last branch is that branch's (the conditional reads
+ * right to left), so a nested one is read by splitting each branch again.
+ */
+function splitTernary(expression) {
+  const isQuestion = (i) =>
+    expression[i] === '?' && expression[i + 1] !== '.' && expression[i + 1] !== '?' && expression[i - 1] !== '?';
+  const question = topLevelIndex(expression, isQuestion);
+  if (question < 0) return null;
+  let nested = 0;
+  const colon = topLevelIndex(expression, (i) => {
+    if (i <= question) return false;
+    if (isQuestion(i)) nested += 1;
+    else if (expression[i] === ':') {
+      if (nested === 0) return true;
+      nested -= 1;
+    }
+    return false;
+  });
+  if (colon < 0) return null;
+  return {
+    condition: expression.slice(0, question).trim(),
+    whenTrue: expression.slice(question + 1, colon).trim(),
+    whenFalse: expression.slice(colon + 1).trim(),
+  };
+}
+
+/**
+ * The keys an expression that a single pipe translates consists of: one
+ * quoted key, or a ternary of such keys nested to any depth, in any
+ * parentheses that wrap it or a branch whole (unwrapParentheses,
+ * splitTernary), its keys joined `k1 : k2 : …` in the order they stand. Null
+ * when any branch is something else.
+ */
+function quotedKeysOf(expression) {
+  const whole = unwrapParentheses(expression);
+  const key = QUOTED_KEY.exec(whole)?.[2];
+  if (key) return key;
+  const ternary = splitTernary(whole);
+  if (!ternary) return null;
+  const whenTrue = quotedKeysOf(ternary.whenTrue);
+  const whenFalse = quotedKeysOf(ternary.whenFalse);
+  return whenTrue && whenFalse ? `${whenTrue} : ${whenFalse}` : null;
+}
+
+/**
+ * The key a bound expression consists of when it names no item, read by one
+ * expression reader: parentheses that wrap the expression or a branch whole
+ * are taken off (unwrapParentheses), and a top-level ternary is split at its
+ * own `?` and `:` (splitTernary). Bare is one quoted key piped through
+ * translate with no parameters, `'k' | translate`; a ternary each of whose
+ * branches is bare, nested to any depth, `c ? ('a' | translate) : d ? ('b' |
+ * translate) : ('c' | translate)`; and a ternary of quoted keys, nested to any
+ * depth, piped once after it, `(c ? 'a' : 'b') | translate` (quotedKeysOf).
+ * Each gives every copy one of its names and is no better than one key. The
+ * keys are reported together in the order they stand, `k1 : k2 : …`. A pipe
+ * in the condition is a parse error in Angular and is read as not bare; one
+ * after the `:` pipes only the last branch: `c ? 'a' : 'b' | translate`
+ * leaves its first branch a raw key, which is not bare. A first
+ * branch piped without parentheses is not read, since Angular takes the `:`
+ * after its pipe for a parameter and rejects the spelling. A key or a pipe
+ * with parameters has a slot for the item, so is not bare. Null otherwise.
  */
 function bareKeyOf(expression) {
-  const key = BARE_KEY_BOUND.exec(expression)?.[2];
-  if (key) return key;
-  const once = BARE_TERNARY_PIPED_ONCE.exec(expression);
-  if (once) return `${once[2]} : ${once[4]}`;
-  const each = BARE_TERNARY_PIPED_EACH.exec(expression);
-  return each ? `${each[2]} : ${each[4] ?? each[6]}` : null;
+  const whole = unwrapParentheses(expression);
+  const ternary = splitTernary(whole);
+  if (ternary && topLevelPipe(ternary.condition) < 0) {
+    if (topLevelPipe(ternary.whenTrue) >= 0) return null;
+    const whenTrue = bareKeyOf(ternary.whenTrue);
+    const whenFalse = bareKeyOf(ternary.whenFalse);
+    return whenTrue && whenFalse ? `${whenTrue} : ${whenFalse}` : null;
+  }
+  const pipe = topLevelPipe(whole);
+  if (pipe < 0 || !/^\s*translate\s*$/.test(whole.slice(pipe + 1))) return null;
+  return quotedKeysOf(whole.slice(0, pipe));
 }
 
 /**
  * The key a tag's `aria-label` consists of when it names no item, with the
  * label's offset in `attrs`; null otherwise. Bare is one quoted key piped
- * with no parameters, or a ternary between two such keys, piped once after it
- * or in each branch (bareKeyOf), either bound or as a literal that is one
- * interpolation. A ternary with parameters on either branch, or on the pipe
+ * with no parameters, or a ternary of such keys, nested to any depth, piped
+ * once after it or in each branch, in any parentheses that wrap it or a
+ * branch whole (bareKeyOf), either bound or as a literal that is one
+ * interpolation. A ternary with parameters on any branch, or on the pipe
  * after it, is not bare.
  */
 function bareKeyLabel(attrs) {
@@ -1001,56 +1852,135 @@ function bareKeyLabel(attrs) {
  * and a textarea are named by a label or an attribute, never by their content;
  * an element with a control's literal `role` (CONTROL_ROLE) is read too.
  */
-const TEXT_NAMED_TAGS = new Set(['a', 'button', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button']);
-
-/** An `aria-describedby` bound to an expression, which can name each copy's own item. */
-const BOUND_DESCRIBEDBY = new Set(['[attr.aria-describedby]', '[aria-describedby]']);
-
-/**
- * True when a tag's `aria-describedby` is bound: in brackets, or a literal
- * that interpolates (`aria-describedby="{{ r.hintId }}"`), which Angular binds
- * the same way, as bareKeyLabel reads an interpolated `aria-label`. Whether
- * the expression gives each copy its own element is not read.
- */
-const describedByBound = (attrs) =>
-  attributesOf(attrs).some(
-    ({ name, value }) =>
-      value !== undefined && (BOUND_DESCRIBEDBY.has(name) || (name === 'aria-describedby' && value.includes('{{')))
-  );
+const TEXT_NAMED_TAGS = new Set([
+  'a', 'button', 'mat-checkbox', 'mat-slide-toggle', 'mat-radio-button',
+  'mat-button-toggle', 'mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row',
+]);
 
 /** A literal `aria-hidden="true"` among a tag's attributes, read as an attribute and never inside another's value. */
 const literallyHidden = (attrs) =>
   attributesOf(attrs).some(({ name, value }) => name === 'aria-hidden' && value === 'true');
 
+/**
+ * An `aria-hidden` bound to an expression, in brackets or with `bind-`, which
+ * hides the element in some states and not in others.
+ */
+const BOUND_HIDDEN = new Set(['[attr.aria-hidden]', '[aria-hidden]', 'bind-attr.aria-hidden', 'bind-aria-hidden']);
+
+/**
+ * True when a tag's `aria-hidden` is bound: in brackets or with `bind-`
+ * (BOUND_HIDDEN), or a literal that interpolates
+ * (`aria-hidden="{{ hidden() }}"`), which Angular binds the same way, as
+ * bareKeyLabel reads an interpolated `aria-label`. Which states the expression
+ * hides the element in is not read, a constant `"true"` included.
+ */
+const hiddenWhenBound = (attrs) =>
+  attributesOf(attrs).some(
+    ({ name, value }) =>
+      value !== undefined && (BOUND_HIDDEN.has(name) || (name === 'aria-hidden' && value.includes('{{')))
+  );
+
+/**
+ * The expression a tag's one bound `aria-hidden` (hiddenWhenBound) hides it
+ * on: the binding's value, or a literal's one interpolation. Null when the tag
+ * carries none, or more than one, or a literal with more than that in it.
+ */
+const hiddenOn = (attrs) => {
+  const bound = attributesOf(attrs).filter(
+    ({ name, value }) =>
+      value !== undefined && (BOUND_HIDDEN.has(name) || (name === 'aria-hidden' && value.includes('{{')))
+  );
+  if (bound.length !== 1) return null;
+  const [{ name, value }] = bound;
+  return BOUND_HIDDEN.has(name) ? value : (ONE_INTERPOLATION.exec(value)?.[1] ?? null);
+};
+
 /** Elements with a hyphen that are no component: what they hold is read, or nothing is. */
 const NOT_COMPONENTS = new Set(['ng-container', 'ng-template', 'mat-icon']);
 
 /**
+ * True when an `<img>`'s alt, `name` being how it is spelled, reads alike on
+ * every copy of its control: a literal with no interpolation, or one bare key
+ * (bareKeyOf), bound or as a literal that is one interpolation. Such an alt
+ * is no more than literal words beside the control's text.
+ */
+const constantAlt = (name, value) => {
+  const expression = name.startsWith('[') ? value : value.includes('{{') ? ONE_INTERPOLATION.exec(value)?.[1] : null;
+  return expression === null || (expression !== undefined && bareKeyOf(expression) !== null);
+};
+
+/**
  * True when an element adds to the name of the control it sits in, beside any
- * text: an `<img>` whose alt is not empty, and a component, any tag with a
- * hyphen but those NOT_COMPONENTS lists, an `<ng-content>` among them, as
- * spokenBy reads them; neither when it carries a literal `aria-hidden="true"`.
+ * text, with something that may tell one copy from another: an `<img>` whose
+ * alt is not empty and not constant (constantAlt); an element that a binding
+ * or a template outlet fills (filledBy), an `<ng-container>` among them, as
+ * the eighth rule reads one (heldBy), but a `mat-icon`, which MatIcon hides
+ * with what fills it; and a component, any tag with a hyphen but those
+ * NOT_COMPONENTS lists, an `<ng-content>` among them. Each holds words this
+ * template does not. None adds when it carries a literal `aria-hidden="true"`.
  */
 const addsToName = (name, attrs) =>
   !literallyHidden(attrs) &&
   (name === 'img'
-    ? attributesOf(attrs).some(({ name: attr, value }) => ALT_NAMES.has(attr) && value)
-    : name.includes('-') && !NOT_COMPONENTS.has(name));
+    ? attributesOf(attrs).some(({ name: attr, value }) => ALT_NAMES.has(attr) && value && !constantAlt(attr, value))
+    : (filledBy(attrs) && name !== 'mat-icon') || (name.includes('-') && !NOT_COMPONENTS.has(name)));
 
 /**
  * What readOwnTexts adds to a control's runs where an element adds to its
- * name (addsToName): not blank and no interpolation, so a bare key beside it
- * is not the control's whole text (ownTextKey).
+ * name (addsToName): a mark no template text holds, so ownTextKey reads the
+ * keys beside it as not the control's whole text.
  */
 const BESIDE_THE_TEXT = ' \u0001 ';
 
 /**
- * The key a control's own text consists of when it names no item, or null.
+ * The classes that hide an element from sight and leave its words in the
+ * name, the CDK's and Tailwind's: what such an element holds stands in a name
+ * read from it and on no screen.
+ */
+const SIGHT_HIDING_CLASSES = new Set(['cdk-visually-hidden', 'sr-only']);
+
+/**
+ * True when a tag's literal `class` lists one of SIGHT_HIDING_CLASSES. A
+ * class bound to an expression, or written as a variant (`md:sr-only`), is
+ * not read.
+ */
+const hiddenFromSight = (attrs) =>
+  attributesOf(attrs).some(
+    ({ name, value }) =>
+      name === 'class' && value !== undefined && value.split(/\s+/).some((token) => SIGHT_HIDING_CLASSES.has(token))
+  );
+
+/** The chips Material renders as a row, with a leading cell for an edit button. */
+const CHIP_ROW_TAGS = new Set(['mat-chip-row', 'mat-basic-chip-row']);
+
+/**
+ * True when an element written directly inside a chip (CHIP_TAGS), `parent`
+ * being the chip's tag, is one the chip projects into a cell of its own,
+ * outside the action its name lands on, as Material's chips select them
+ * (chips.mjs): a `<mat-chip-trailing-icon>`, a `matChipRemove` or a
+ * `matChipTrailingIcon` into its trailing cell, and a `matChipEdit` into a
+ * chip row's leading cell. One written deeper is projected with the chip's
+ * own words, and is not.
+ */
+const inChipCell = (parent, name, attrs) =>
+  CHIP_TAGS.has(parent) &&
+  (name === 'mat-chip-trailing-icon' ||
+    attributesOf(attrs).some(
+      ({ name: attr }) =>
+        attr === 'matChipRemove' || attr === 'matChipTrailingIcon' || (attr === 'matChipEdit' && CHIP_ROW_TAGS.has(parent))
+    ));
+
+/**
+ * The keys a control's own text consists of when it names no item, or null.
  * `runs` are the runs of template text the control holds. Control-flow syntax
  * is taken out, with each interpolation set aside first, since its braces
- * are an expression's, as readTree sets them aside; the text is bare when
- * what is left is one interpolation and that is one key with no parameters, or
- * a ternary between two, piped through translate (bareKeyOf).
+ * are an expression's, as readTree sets them aside; the text is bare when it
+ * holds at least one interpolation, every one is a key with no parameters or
+ * a ternary of such keys, piped through translate (bareKeyOf), and nothing
+ * beside them adds to the name (BESIDE_THE_TEXT). Literal words may stand
+ * beside them, alike on every copy. The keys of every interpolation, in any
+ * branch, are reported together in the order they stand, each once,
+ * `k1 : k2 : …`, as a ternary's are (keysOf).
  */
 function ownTextKey(runs) {
   const interpolations = [];
@@ -1060,47 +1990,88 @@ function ownTextKey(runs) {
       interpolations.push(body);
       return ` \u0000${interpolations.length - 1}\u0000 `;
     })
-    // The two heads that end at a `;` (readBlockHead), then the rest.
     .replace(/@(?:let\b|default[^\S\r\n]+never\b)[^;]*;/g, ' ')
     .replace(/@\w+[^{]*\{/g, ' ')
     .replace(/[{}]/g, ' ')
     .trim();
-  const only = /^\u0000(\d+)\u0000$/.exec(plain);
-  return only ? bareKeyOf(interpolations[Number(only[1])]) : null;
+  if (interpolations.length === 0 || plain.includes(BESIDE_THE_TEXT.trim())) return null;
+  const keys = [];
+  for (const [, index] of plain.matchAll(/\u0000(\d+)\u0000/g)) {
+    const key = bareKeyOf(interpolations[Number(index)]);
+    if (!key) return null;
+    keys.push(...keysOf(key));
+  }
+  return [...new Set(keys)].join(' : ');
 }
 
 /**
  * The sixth rule's text pass: each control in a template that takes its name
- * from its own text, and whose text is one key with no parameters (or a
- * ternary between two), by its opening tag's offset, mapped to that key.
- * walkTemplate reads opening tags only, so this pass keeps its own stack of
- * open elements.
+ * from its own text, and whose text is keys with no parameters, or ternaries
+ * of such keys, with literal words beside them or none (ownTextKey), by its
+ * opening tag's offset, mapped to those keys. walkTemplate reads opening tags
+ * only, so this pass keeps its own stack of open elements.
  *
  * A control takes its name from its text when no `aria-label` or
- * `aria-labelledby` names it, in any spelling (THUMB_NAMES). Its text is every
- * run of text it holds, its descendants' included, outside a `mat-icon` (whose
- * ligature MatIcon hides) and outside an element with a literal
- * `aria-hidden="true"`, with BESIDE_THE_TEXT where an `<img>` with an alt or a
- * component adds to the name (addsToName), so that a bare key beside one is
- * not read as bare. A control with a bound `aria-describedby`
- * (describedByBound) is left out, the household's "named by what it does,
- * described by its item" (a Known gap, see the header). The other exemption,
+ * `aria-labelledby` names it in every state, in any spelling (THUMB_NAMES,
+ * thumbNamed): one null in some state leaves the text the name there. Its
+ * text is every run of text it holds, its descendants' included, outside a
+ * `mat-icon` (whose ligature MatIcon hides) and outside an element with a
+ * literal `aria-hidden="true"`, with BESIDE_THE_TEXT where a component, an
+ * element a binding or an outlet fills, or an `<img>` whose alt is not
+ * constant adds to the name (addsToName), so that a bare key beside one is
+ * not read as bare. An `aria-describedby`, bound or literal, exempts
+ * nothing, since a description is no part of the name. The one exemption,
  * a control inside a `<mat-menu>`, is readHeldApart's, which knows from
  * walkTemplate whether a repeat inside the menu stamps it.
+ *
+ * Each `<mat-label>` is read the same way, by its own offset, since its text
+ * names the field it labels (readFieldLabels).
+ *
+ * Given a Map as `shown`, it also keeps, by its opening tag's offset, what
+ * every control that can take its name from its text shows (TEXT_NAMED_TAGS,
+ * CONTROL_ROLE), whether or not a label names it, and what every
+ * `<mat-label>` shows: its `seen`, the runs a sighted user reads, outside a
+ * `mat-icon`, whose ligature MatIcon draws as an icon, and outside an element
+ * a class hides from sight (hiddenFromSight), whose words stand in the name
+ * and on no screen, but inside an element a literal `aria-hidden="true"`
+ * takes out of the name, whose words stand on the screen all the same; a
+ * chip's `seen` leaves out what it projects into a cell of its own
+ * (inChipCell), which that cell's own control still reads. These are the
+ * words the eleventh rule holds a name to (readLabelInName). One such an
+ * `aria-hidden` hides, on itself or around it, has no name and is not kept.
+ * Given a Map as `targets`, it keeps the runs of every element that declares
+ * a literal `id` (literalId) by that id, as a name read from it holds them,
+ * none for an element with no content, or null for an id two elements
+ * declare and for one declared on or inside an `<ng-template>`, which
+ * renders where an outlet stamps it, if anywhere: the words an
+ * `aria-labelledby` that points there names its control with
+ * (pointerStates). What the sixth and ninth rules read is the same either
+ * way. The pass keeps its open elements
+ * innermost last, each `{ name, hidden, unseen, cell, control }`, `unseen`
+ * when a class hides it from sight, `cell` when a chip projects it into a
+ * cell of its own, and `control` being what a control, a `<mat-label>` or an
+ * element with such an id has gathered (`{ at, runs, seen, textNamed, kept,
+ * exposed, id, stamped }`, `kept` when `shown` keeps it, `exposed` when no
+ * literal `aria-hidden="true"` hides it and `stamped` when an
+ * `<ng-template>` holds it) or null.
  */
-function readOwnTexts(source) {
+function readOwnTexts(source, shown = null, targets = null) {
   const masked = maskComments(source);
   const found = new Map();
-  // Open elements, innermost last: `{ name, hidden, control }`, `control`
-  // being the runs a text-named control has gathered, or null.
   const open = [];
   const tag = new RegExp(ANY_TAG.source, 'g');
   let last = 0;
   let match;
+  const declare = (id, runs) => targets.set(id, targets.has(id) ? null : runs);
   while ((match = tag.exec(masked)) !== null) {
     const run = masked.slice(last, match.index);
     if (!open.some((frame) => frame.hidden)) {
       for (const frame of open) frame.control?.runs.push(run);
+    }
+    if (!open.some((frame) => frame.name === 'mat-icon' || frame.unseen)) {
+      for (const frame of open.slice(Math.max(open.findLastIndex((frame) => frame.cell), 0))) {
+        frame.control?.seen.push(run);
+      }
     }
     last = tag.lastIndex;
     const [, closing, rawName, attrs] = match;
@@ -1108,11 +2079,13 @@ function readOwnTexts(source) {
     if (closing) {
       const at = open.map((frame) => frame.name).lastIndexOf(name);
       if (at >= 0) {
-        for (const frame of open.slice(at)) {
-          if (frame.control) {
-            const key = ownTextKey(frame.control.runs);
-            if (key) found.set(frame.control.at, key);
+        for (const { control } of open.slice(at)) {
+          if (control?.textNamed) {
+            const key = ownTextKey(control.runs);
+            if (key) found.set(control.at, key);
           }
+          if (control?.kept && control.exposed) shown?.set(control.at, control.seen);
+          if (control?.id !== undefined) declare(control.id, control.stamped ? null : control.runs);
         }
         open.length = at;
       }
@@ -1122,14 +2095,91 @@ function readOwnTexts(source) {
     if (addsToName(name, attrs) && !open.some((frame) => frame.hidden)) {
       for (const frame of open) frame.control?.runs.push(BESIDE_THE_TEXT);
     }
-    if (selfClosing) continue;
-    const textNamed =
-      (TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs)) && !thumbNamed(attrs) && !describedByBound(attrs);
+    const id = targets ? literalId(attrs) : undefined;
+    const stamped = name === 'ng-template' || open.some((frame) => frame.name === 'ng-template');
+    if (selfClosing) {
+      if (id !== undefined) declare(id, stamped ? null : []);
+      continue;
+    }
+    const shows = TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs);
+    const textNamed = name === 'mat-label' || (shows && !thumbNamed(attrs));
+    const kept = shows || name === 'mat-label';
+    const hidden = name === 'mat-icon' || literallyHidden(attrs);
+    const exposed = !hidden && !open.some((frame) => frame.hidden);
     open.push({
       name,
-      hidden: name === 'mat-icon' || literallyHidden(attrs),
-      control: textNamed ? { at: match.index, runs: [] } : null,
+      hidden,
+      unseen: hiddenFromSight(attrs),
+      cell: open.length > 0 && inChipCell(open.at(-1).name, name, attrs),
+      control:
+        textNamed || shows || id !== undefined
+          ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed, id, stamped }
+          : null,
     });
+  }
+  return found;
+}
+
+/**
+ * The controls a `<mat-form-field>` names by its `<mat-label>`: an input, a
+ * textarea, a select and a mat-select, at any depth under it, as a chip grid's
+ * input is (the grid hands the input's id to the label's `for`).
+ */
+const FORM_FIELD_CONTROLS = new Set(['input', 'textarea', 'select', 'mat-select']);
+
+/**
+ * Each field in a template whose innermost `<mat-form-field>` holds one
+ * `<mat-label>` and one control (FORM_FIELD_CONTROLS), a date range's two
+ * inputs being no such field: `{ label, line, control: { at, attrs } }`,
+ * `label` the label's opening-tag offset, `line` its line and `at` the
+ * control's offset. MatFormField renders such a label as the control's
+ * `<label for>`, above it, so it names the control unless a name of the
+ * control's own wins, and it is the words the field shows.
+ */
+function readFields(source) {
+  const masked = maskComments(source);
+  const fields = [];
+  const open = [];
+  const tag = new RegExp(ANY_TAG.source, 'g');
+  let match;
+  while ((match = tag.exec(masked)) !== null) {
+    const [, closing, rawName, attrs] = match;
+    const name = rawName.toLowerCase();
+    if (closing) {
+      const at = open.map((frame) => frame.name).lastIndexOf(name);
+      if (at < 0) continue;
+      for (const { field } of open.slice(at)) {
+        if (field?.labels.length !== 1 || field.controls.length !== 1) continue;
+        const [label] = field.labels;
+        fields.push({ label, line: lineOf(masked, label), control: field.controls[0] });
+      }
+      open.length = at;
+      continue;
+    }
+    const field = open.findLast((frame) => frame.field)?.field;
+    if (name === 'mat-label') field?.labels.push(match.index);
+    if (FORM_FIELD_CONTROLS.has(name)) field?.controls.push({ at: match.index, attrs });
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    open.push(name === 'mat-form-field' ? { name, field: { labels: [], controls: [] } } : { name });
+  }
+  return fields;
+}
+
+/**
+ * Each field in a template named by its `<mat-label>` alone, by the control's
+ * opening-tag offset, mapped to `{ key, line }`: the keys the label's text
+ * consists of when it names no item (readOwnTexts' `texts`, ownTextKey) and
+ * the label's own line. Read only where the innermost `<mat-form-field>`
+ * holds one label and one control (readFields) and the control carries no
+ * `aria-label` or `aria-labelledby` that names it in every state, in any
+ * spelling (thumbNamed): such a name is the control's, and the label's text
+ * is not.
+ */
+function readFieldLabels(source, texts) {
+  const found = new Map();
+  for (const { label, line, control } of readFields(source)) {
+    const key = texts.get(label);
+    if (key && !thumbNamed(control.attrs)) found.set(control.at, { key, line });
   }
   return found;
 }
@@ -1137,29 +2187,41 @@ function readOwnTexts(source) {
 /**
  * One template read for the sixth rule, an `@case` on the `@for`'s own item
  * held apart: each control named by a bare key (`{ line, tag, key, via,
- * repeated, cases, arms }`), and, when `selectors` is given, each use of one
- * of them (`{ name, repeated, cases }`). `via` says where the name comes
- * from: `'label'`, its `aria-label`, `line` being the label's own; or
- * `'text'`, its own text (readOwnTexts), `line` being the opening tag's. Both
- * kinds feed the same tally across templates (heldApartAcross): a key is one
- * name, however a control comes by it. `arms` is walkTemplate's, which the
- * ninth rule reads.
+ * repeated, cases, arms, action }`), and, when `selectors` is given, each use
+ * of one of them (`{ name, at, repeated, cases, arms, outputs }`, `outputs`
+ * the handlers it binds to the component's outputs, outputsOf). `via` says
+ * where the name comes from: `'label'`, its `aria-label`, `line` being the
+ * label's own; or `'text'`, its own text (readOwnTexts), `line` being the
+ * opening tag's. Both kinds feed the same tally across templates
+ * (heldApartAcross): a key is one name, however a control comes by it.
+ * `arms` is walkTemplate's, and `action` what the control does when pressed
+ * (actionOf), read against the names the template declares (localNames); the
+ * ninth rule reads both, and a stamp's `arms` and `outputs` too (reachOnce).
  *
  * A control named by its text inside a `<mat-menu>` is left out, since the
  * menu's panel opens for the one trigger that names the item, unless a repeat
  * inside the menu stamps it (walkTemplate's `repeatedInMenu`): its copies then
  * share the one panel, and the trigger's name tells none of them apart.
+ *
+ * A menu trigger named by `common.moreActions` is read as any label is and
+ * marked `menuItemless`: the fourth rule reports the ones stamped per item,
+ * so the sixth leaves them all to it, and the ninth reads the ones rendered
+ * once. A field named by its `<mat-label>` alone (readFieldLabels) is read
+ * `via: 'field'`, `line` being the label's: the ninth rule sets it beside the
+ * other fields of its template, and the sixth does not read it.
  */
 function readHeldApart(source, selectors = null) {
   const controls = [];
   const stamps = [];
   const texts = readOwnTexts(source);
+  const fields = readFieldLabels(source, texts);
+  const locals = localNames(source);
   walkTemplate(
     source,
     ({ name, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
-      if (selectors?.has(name)) stamps.push({ name, repeated, cases });
+      if (selectors?.has(name)) stamps.push({ name, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
       if (!CONTROL_TAGS.has(name) && !CONTROL_ROLE.test(attrs)) return;
-      if (MENU_TRIGGER.test(attrs) && itemlessName(attrs)) return;
+      const action = actionOf(name, attrs, locals);
       const label = bareKeyLabel(attrs);
       if (label) {
         const before = attrs.slice(0, label.index);
@@ -1168,14 +2230,21 @@ function readHeldApart(source, selectors = null) {
           tag: name,
           key: label.key,
           via: 'label',
+          ...(MENU_TRIGGER.test(attrs) && itemlessName(attrs) ? { menuItemless: true } : {}),
           repeated,
           cases,
           arms,
+          action,
         });
         return;
       }
+      const field = fields.get(at);
+      if (field) {
+        controls.push({ line: field.line, tag: name, key: field.key, via: 'field', repeated, cases, arms, action });
+        return;
+      }
       const key = texts.get(at);
-      if (key && (!inMenu || repeatedInMenu)) controls.push({ line, tag: name, key, via: 'text', repeated, cases, arms });
+      if (key && (!inMenu || repeatedInMenu)) controls.push({ line, tag: name, key, via: 'text', repeated, cases, arms, action });
     },
     { casesApart: true }
   );
@@ -1194,31 +2263,44 @@ function selectorIndex(templates) {
 }
 
 /**
+ * Of the held-apart cases around a control or a stamp (walkTemplate's
+ * `cases`), the ones heldApartAcross counts: the innermost per `@for` they
+ * lift. A case nested in another on the same item renders for that one item
+ * too, so counting both would read one copy as two. The cases of one switch
+ * never nest in each other, so the innermost for a `@for` are those of the
+ * switch named last for it.
+ */
+function innermostCases(cases) {
+  const innermost = new Map(cases.map(({ forAt, switchAt }) => [forAt, switchAt]));
+  return cases.filter(({ forAt, switchAt }) => innermost.get(forAt) === switchAt);
+}
+
+/** The controls of readHeldApart's that the sixth rule reads: all but a field named by its `<mat-label>`. */
+const perItemReads = (controls) => controls.filter((control) => control.via !== 'field');
+
+/**
  * The one exception to the hold-apart. A held-apart `@case` reaches what it
  * writes and what every component it stamps reaches, to any depth: their
  * selectors, and the bare keys their controls are named by. A selector or key
- * that two or more cases of one switch reach renders once per item reaching
- * any of them, whichever template holds it, so it stays repeated. The tally is
- * per switch and per selector or key, a ternary's two keys tallied each on its
- * own (keysOf), so a plain key in one case and a ternary holding it in another
+ * that two or more cases lifting one `@for` reach, in one switch on its item
+ * or in two, renders once per item reaching any of them, whichever template
+ * holds it, so it stays repeated. The tally is per `@for` and per selector or
+ * key, each control or stamp counting only its innermost case that lifts that
+ * `@for` (innermostCases), and a ternary's keys tallied each on its own
+ * (keysOf), so a plain key in one case and a ternary holding it in another
  * are one key reached twice. `templates` is a list of
  * `{ key, selector, source }`. Returns `{ selectors, keys, slots }`: the
  * selectors so reached; by template, the keys so reached that its own
- * controls carry; and, by the template holding the switch, each
- * `switchAt key` so reached, written in its cases or below them.
+ * controls carry; and, by the template holding the `@for`, each
+ * `forAt key` so reached, written in its cases or below them.
  */
 export function heldApartAcross(templates) {
   const bySelector = selectorIndex(templates);
   const reads = new Map(templates.map(({ key, source }) => [key, readHeldApart(source, bySelector)]));
-  // What a template reaches: the selectors it and the components under it
-  // use, and each bare key their controls carry, with the templates holding
-  // it. Read to a fixed point, as repeatedTemplates reads repetition, so
-  // components that stamp each other, or one that stamps itself, reach the
-  // same whichever of them a switch's cases read first.
   const reachOf = new Map();
   for (const { key } of templates) {
     const found = { selectors: new Set(), keys: new Map() };
-    for (const control of reads.get(key).controls) {
+    for (const control of perItemReads(reads.get(key).controls)) {
       for (const label of keysOf(control.key)) {
         if (!found.keys.has(label)) found.keys.set(label, new Set());
         found.keys.get(label).add(key);
@@ -1256,37 +2338,35 @@ export function heldApartAcross(templates) {
   };
   for (const { key } of templates) {
     const { controls, stamps } = reads.get(key);
-    // Per switch and per selector or key: the cases that reach it, and the
-    // templates below the cases whose controls carry the key.
     const tally = new Map();
-    const reached = (switchAt, caseAt, kind, id, holders = []) => {
-      const slot = `${switchAt} ${kind} ${id}`;
-      if (!tally.has(slot)) tally.set(slot, { switchAt, kind, id, cases: new Set(), holders: new Set() });
+    const reached = (forAt, caseAt, kind, id, holders = []) => {
+      const slot = `${forAt} ${kind} ${id}`;
+      if (!tally.has(slot)) tally.set(slot, { forAt, kind, id, cases: new Set(), holders: new Set() });
       tally.get(slot).cases.add(caseAt);
       for (const holder of holders) tally.get(slot).holders.add(holder);
     };
-    for (const control of controls) {
-      for (const { switchAt, caseAt } of control.cases) {
-        for (const label of keysOf(control.key)) reached(switchAt, caseAt, 'key', label);
+    for (const control of perItemReads(controls)) {
+      for (const { forAt, caseAt } of innermostCases(control.cases)) {
+        for (const label of keysOf(control.key)) reached(forAt, caseAt, 'key', label);
       }
     }
     for (const stamp of stamps) {
-      for (const { switchAt, caseAt } of stamp.cases) {
-        reached(switchAt, caseAt, 'selector', stamp.name);
+      for (const { forAt, caseAt } of innermostCases(stamp.cases)) {
+        reached(forAt, caseAt, 'selector', stamp.name);
         for (const target of bySelector.get(stamp.name)) {
           const below = reachOf.get(target);
-          for (const selector of below.selectors) reached(switchAt, caseAt, 'selector', selector);
-          for (const [label, holders] of below.keys) reached(switchAt, caseAt, 'key', label, holders);
+          for (const selector of below.selectors) reached(forAt, caseAt, 'selector', selector);
+          for (const [label, holders] of below.keys) reached(forAt, caseAt, 'key', label, holders);
         }
       }
     }
-    for (const { switchAt, kind, id, cases, holders } of tally.values()) {
+    for (const { forAt, kind, id, cases, holders } of tally.values()) {
       if (cases.size < 2) continue;
       if (kind === 'selector') {
         selectors.add(id);
         continue;
       }
-      add(slots, key, `${switchAt} ${id}`);
+      add(slots, key, `${forAt} ${id}`);
       for (const holder of holders) add(keys, holder, id);
     }
   }
@@ -1295,26 +2375,27 @@ export function heldApartAcross(templates) {
 
 /**
  * Every control stamped once per item whose `aria-label` is one catalog key
- * with no parameters, or a ternary between two (see bareKeyLabel): inside a
+ * with no parameters, or a ternary of such keys (see bareKeyLabel): inside a
  * repeat in this template, an `@case` on the `@for`'s own item held apart
- * (walkTemplate's `casesApart`) unless two or more cases of that switch reach
- * one of its keys, a ternary's either branch (heldApartAcross, keysOf), or
- * anywhere in it when `componentRepeated`
+ * (walkTemplate's `casesApart`) unless two or more cases lifting that `@for`,
+ * in one switch or two, reach one of its keys, a ternary's every branch
+ * (heldApartAcross, keysOf), or anywhere in it when `componentRepeated`
  * says another template stamps the component it belongs to once per item.
  * `across` is heldApartAcross's verdict for this template, read over every
- * template by the run: `keys`, the keys of its controls that two cases of a
- * switch elsewhere reach through what they stamp, and `slots`, each
- * `switchAt key` its own switches reach in two cases. Without it, this
- * template is read alone. A control with no `aria-label` is read by its own
- * text (readOwnTexts) and judged the same way. `line` is where a finding is
+ * template by the run: `keys`, the keys of its controls that two held-apart
+ * cases elsewhere reach through what they stamp, and `slots`, each
+ * `forAt key` that two cases lifting one of its own `@for`s reach. Without
+ * it, this template is read alone. A control with no `aria-label` is read by
+ * its own text (readOwnTexts) and judged the same way. `line` is where a finding is
  * reported: the label's own line for a control named by its label, the
- * opening tag's for one named by its text. A menu trigger the fourth rule
- * reports is left to it. Returns `{ line, tag, key, via }` for each, `via`
- * being `'label'` or `'text'`.
+ * opening tag's for one named by its text. A menu trigger named by
+ * `common.moreActions` is left to the fourth rule, and a field named by its
+ * `<mat-label>` is not read (perItemReads). Returns `{ line, tag, key, via }`
+ * for each, `via` being `'label'` or `'text'`.
  */
 export function scanItemlessLabels(source, componentRepeated = false, across = null) {
-  return readPerItem(source, componentRepeated, across)
-    .filter((control) => control.perItem)
+  return perItemReads(readPerItem(source, componentRepeated, across))
+    .filter((control) => control.perItem && !control.menuItemless)
     .map(({ line, tag, key, via }) => ({ line, tag, key, via }));
 }
 
@@ -1331,7 +2412,7 @@ function readPerItem(source, componentRepeated, across) {
   };
   const reachedApart = (control) =>
     keysOf(control.key).some(
-      (key) => apart.keys.has(key) || control.cases.some(({ switchAt }) => apart.slots.has(`${switchAt} ${key}`))
+      (key) => apart.keys.has(key) || control.cases.some(({ forAt }) => apart.slots.has(`${forAt} ${key}`))
     );
   return controls.map((control) => ({
     ...control,
@@ -1340,11 +2421,101 @@ function readPerItem(source, componentRepeated, across) {
 }
 
 /**
+ * A condition's top-level `&&` conjuncts, each as normalCondition reads it.
+ * A condition that holds an operator looser than `&&` at its top level, a
+ * `||`, a ternary's `?` or a pipe, is one conjunct, read whole. A `??` is
+ * not one: Angular binds it tighter than `&&`, so `!a && b ?? c` is `!a`
+ * and `b ?? c`.
+ */
+function conjunctsOf(condition) {
+  const whole = normalCondition(condition);
+  const ternary = (i) => whole[i] === '?' && !['.', '?'].includes(whole[i + 1]) && whole[i - 1] !== '?';
+  const looser = topLevelIndex(whole, (i) => whole[i] === '|' || ternary(i));
+  if (looser >= 0) return [whole];
+  const parts = [];
+  let from = 0;
+  topLevelIndex(whole, (i) => {
+    if (whole[i] === '&' && whole[i + 1] === '&') {
+      parts.push(whole.slice(from, i));
+      from = i + 2;
+    }
+    return false;
+  });
+  parts.push(whole.slice(from));
+  return parts.map(normalCondition);
+}
+
+/**
+ * What a conjunct negates, `!x` or `!(x)` giving `x` as normalCondition
+ * reads it, or null. A `!` reads only the operand beside it, so `!a == b`
+ * negates `a` and is read as no negation: its operand must be wrapped whole
+ * in parentheses or hold no binary operator at its top level.
+ */
+function negatedBy(conjunct) {
+  if (!conjunct.startsWith('!') || conjunct.startsWith('!=')) return null;
+  const operand = conjunct.slice(1).trim();
+  if (unwrapParentheses(operand) !== operand) return normalCondition(operand);
+  const binary = topLevelIndex(
+    operand,
+    (i) => i > 0 && (/[=<>+\-*/%&|^,:]/.test(operand[i]) || (operand[i] === '?' && operand[i + 1] !== '.'))
+  );
+  return binary < 0 ? normalCondition(operand) : null;
+}
+
+/**
+ * What a conjunct holds strictly equal to a string, `x === 'a'` or
+ * `'a' === x` giving `{ operand: 'x', value: 'a' }`, the operand as
+ * normalCondition reads it and the string in either quote, or null. Only a
+ * `===` beside a string literal (STRING_LITERAL) is read, with nothing at
+ * either side's top level that binds looser than it or compares again: a
+ * `??`, a ternary, a `||`, an `&&`, a pipe, another `==`, `!=` or `===`. An
+ * optional `?.` is no such operator. A loose `==`, a `!==` and a number are
+ * not read.
+ */
+function equalsOf(conjunct) {
+  const at = topLevelIndex(conjunct, (i) => conjunct.startsWith('===', i));
+  if (at < 0) return null;
+  const sides = [conjunct.slice(0, at), conjunct.slice(at + 3)].map(unwrapParentheses);
+  const looser = (side) =>
+    topLevelIndex(side, (i) => /[=|&]/.test(side[i]) || (side[i] === '?' && side[i + 1] !== '.')) >= 0;
+  if (sides.some(looser)) return null;
+  const literals = sides.map((side) => STRING_LITERAL.exec(side));
+  const literalAt = literals.findIndex((literal) => literal !== null);
+  if (literalAt < 0 || literals[1 - literalAt] !== null) return null;
+  const [, single, double, backtick] = literals[literalAt];
+  return { operand: normalCondition(sides[1 - literalAt]), value: single ?? double ?? backtick };
+}
+
+/**
+ * True when two `@if` conditions cannot hold at once: a conjunct of one is
+ * `!x` (negatedBy) and a conjunct of the other is `x` (conjunctsOf), so
+ * `!m()` and `m() && x()` exclude each other and `!m()` and `n()` do not; or
+ * a conjunct of each holds one operand strictly equal to two different
+ * strings (equalsOf), so `s() === 'prev'` and `s() === 'next'` exclude each
+ * other and `s() === 'prev'` and `t() === 'next'` do not.
+ */
+function conditionsExclude(x, y) {
+  if (x === undefined || y === undefined) return false;
+  const xs = conjunctsOf(x);
+  const ys = conjunctsOf(y);
+  const equals = (parts) => parts.map(equalsOf).filter((equal) => equal !== null);
+  const differ = equals(xs).some(({ operand, value }) =>
+    equals(ys).some((other) => other.operand === operand && other.value !== value)
+  );
+  return differ || xs.some((part) => ys.includes(negatedBy(part))) || ys.some((part) => xs.includes(negatedBy(part)));
+}
+
+/**
  * Whether two arm ancestries (walkTemplate's `arms`) never render at once:
- * at the deepest chain both sit in, they sit in different arms. Below a
- * chain where they part, nothing is shared, so that chain is the deepest.
+ * an `@if` arm of one and an `@if` arm of the other whose conditions exclude
+ * each other (conditionsExclude), both read in one `scope`, or, at the
+ * deepest chain both sit in, different arms. Below a chain where they part,
+ * nothing is shared, so that chain is the deepest. An arm of one template
+ * carries no scope; reachOnce gives each component it reads a scope of its
+ * own, since two components' conditions read two components' members.
  */
 function exclusiveArms(a, b) {
+  if (a.some((x) => b.some((y) => x.scope === y.scope && conditionsExclude(x.condition, y.condition)))) return true;
   const armIn = new Map(b.map(({ chainAt, armAt }) => [chainAt, armAt]));
   for (let i = a.length - 1; i >= 0; i--) {
     const { chainAt, armAt } = a[i];
@@ -1353,35 +2524,277 @@ function exclusiveArms(a, b) {
   return false;
 }
 
-/** The keys a bare key names its control by: one, or a ternary's two (bareKeyOf). */
+/** The keys a bare key names its control by: one, or each of a ternary's, nested or not (bareKeyOf). */
 const keysOf = (key) => key.split(' : ');
 
 /**
- * The ninth rule over one template: each control named by its `aria-label`
- * with a bare key (bareKeyLabel) that shares one of its keys, a ternary's
- * either branch, with another such control of the template that can render
- * beside it, so the two read one name side by side. Two controls render
- * beside each other unless they sit in different arms of one `@if` chain or
- * one switch (exclusiveArms). A control the sixth rule reads as stamped once
- * per item is its, not this rule's (readPerItem, with `componentRepeated`
- * and `across` as scanItemlessLabels takes them), and a control named by its
- * own text is not read. Returns `{ line, tag, key, beside }` for each, `line`
- * the label's own and `beside` the lines of the controls it shares a key
- * with.
+ * The controls of one template the ninth rule reads (readPerItem): each one
+ * named by a bare `aria-label` or by its own text, or a field by its
+ * `<mat-label>`, that the sixth rule leaves as rendered once. A control
+ * named by its text inside a `<mat-menu>` is not among them, as readHeldApart
+ * leaves it out. Of the menu triggers named by
+ * `common.moreActions` (readHeldApart's `menuItemless`), only those the
+ * fourth rule does not report: none in a case of a switch on an `@for`'s
+ * item, which that rule reads as repeated (walkTemplate's `cases`), and none
+ * at all when `menuRepeated` says that rule reads the component as repeated.
  */
-export function scanSiblingLabels(source, componentRepeated = false, across = null) {
-  const once = readPerItem(source, componentRepeated, across).filter(
-    (control) => !control.perItem && control.via === 'label'
+function readOnce(source, componentRepeated, across, menuRepeated) {
+  return readPerItem(source, componentRepeated, across).filter(
+    (control) => !control.perItem && !(control.menuItemless && (menuRepeated || control.cases.length > 0))
   );
+}
+
+/**
+ * Whether the ninth rule sets two controls beside each other by their kind: a
+ * field named by its `<mat-label>` stands beside another field only, however
+ * that one is named, since a field and a button that share words, a Search
+ * field and the Search button beside it, are told apart by their role.
+ */
+const comparable = (a, b) =>
+  (a.via !== 'field' && b.via !== 'field') || (FORM_FIELD_CONTROLS.has(a.tag) && FORM_FIELD_CONTROLS.has(b.tag));
+
+/** The bindings that run when a control is pressed: `(click)` and its `on-click` spelling. */
+const CLICK_BINDINGS = new Set(['(click)', 'on-click']);
+
+/** An event's binding, `(x)` or `on-x`, giving `x`: a control's beside its press (actionOf), a stamp's output (outputsOf). */
+const EVENT_BINDING = /^(?:\(([\w.-]+)\)|on-([\w.-]+))$/;
+
+/**
+ * The directives that act when their control is pressed, beside its handler
+ * (CLICK_BINDINGS) and its dialog result (DIALOG_CLOSE), by the name each is
+ * set or bound under (actsOtherwise): a route or an address followed
+ * (`routerLink`, `href`), a menu opened (`matMenuTriggerFor` and
+ * `mat-menu-trigger-for`, the two spellings of MatMenuTrigger's selector, and
+ * `cdkMenuTriggerFor`), the stepper moved (`matStepperNext`,
+ * `matStepperPrevious`, `cdkStepperNext`, `cdkStepperPrevious`), and a text
+ * copied (`cdkCopyToClipboard`).
+ */
+const ACTING_DIRECTIVE =
+  /^(?:routerLink|href|matMenuTriggerFor|mat-menu-trigger-for|cdkMenuTriggerFor|matStepperNext|matStepperPrevious|cdkStepperNext|cdkStepperPrevious|cdkCopyToClipboard)$/;
+
+/**
+ * MatDialogClose in each spelling of its selector, `[mat-dialog-close],
+ * [matDialogClose]`, and of its inputs: a literal closes the dialog with the
+ * attribute's text as its result, the empty text when none is written, and a
+ * binding with its expression's value.
+ */
+const DIALOG_CLOSE = new Set(['mat-dialog-close', 'matDialogClose', '[mat-dialog-close]', '[matDialogClose]']);
+
+/**
+ * The names an `@for` declares for each pass beside its item, which differ
+ * from item to item: `$index`, `$first`, `$last`, `$even`, `$odd`, `$count`,
+ * and a template context's `$implicit`. `$event`, the event itself, and
+ * `$any`, a cast, are none of them.
+ */
+const IMPLICIT_NAMES = new Set(['$index', '$first', '$last', '$even', '$odd', '$count', '$implicit']);
+
+/**
+ * The names a template declares for what a block, a pass or a stamp holds:
+ * an `@for`'s item and the names its `let` gives (`let i = $index, e =
+ * $even`), an `@let`, a `let-` on an `<ng-template>` or a structural
+ * directive's `let`, an `as` alias, and a reference, `#x` or `ref-x`, that
+ * two elements declare. Each may hold one thing in one block and another in
+ * the next. A reference declared once names its one element wherever it can
+ * be read, so two handlers that read it act on one thing. Read by pattern
+ * over the whole template, words of its text included, which can only add
+ * names and so errs toward a pair. For the ninth rule an `@for`'s names,
+ * its item, what its `let` gives and IMPLICIT_NAMES, only err so: only a
+ * control or a stamp under the `@for` can read them, and each such control
+ * is the sixth rule's (readPerItem) and each such stamp left out
+ * (reachOnce), so a handler outside it that reads a member of one of their
+ * names is read as saying nothing.
+ */
+function localNames(source) {
+  const masked = maskComments(source);
+  const names = new Set();
+  const patterns = [
+    /@for\s*\(\s*([A-Za-z_$][\w$]*)/g,
+    /\blet[-\s]+([A-Za-z_$][\w$]*)/g,
+    /,\s*([A-Za-z_$][\w$]*)\s*=\s*\$\w+/g,
+    /\bas\s+([A-Za-z_$][\w$]*)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of masked.matchAll(pattern)) names.add(match[1]);
+  }
+  const references = Array.from(masked.matchAll(/(?:^|\s)(?:#|ref-)([A-Za-z_$][\w$]*)/g), (match) => match[1]);
+  for (const name of references) if (references.indexOf(name) !== references.lastIndexOf(name)) names.add(name);
+  return names;
+}
+
+/**
+ * The names an expression reads outside its quoted strings: each identifier
+ * that no `.` or `?.` puts after another, so `remove(v)` reads `remove` and
+ * `v`, and `row.id` reads `row`.
+ */
+function namesRead(expression) {
+  let unquoted = '';
+  scanOutsideQuotes(expression, (i) => {
+    unquoted = unquoted.padEnd(i) + expression[i];
+    return false;
+  });
+  return Array.from(unquoted.matchAll(/(?<![\w$.])(?<!\.\s+)[A-Za-z_$][\w$]*/g), (match) => match[0]);
+}
+
+/**
+ * Whether an expression reads a name the template declares (`locals`,
+ * localNames) or one an `@for` declares for each pass (IMPLICIT_NAMES), and
+ * so acts on what that name holds in its own block.
+ */
+const readsDeclared = (expression, locals) =>
+  namesRead(expression).some((name) => locals.has(name) || IMPLICIT_NAMES.has(name));
+
+/**
+ * An expression as actionOf compares it: a trailing `;` dropped, then
+ * unwrapped and its blanks read as one (normalCondition).
+ */
+const normalHandler = (expression) => normalCondition(expression.trim().replace(/;\s*$/, ''));
+
+/**
+ * Whether an attribute makes its control act on a press some other way than
+ * its handler and its dialog result do (actionOf): a directive that acts
+ * (ACTING_DIRECTIVE), set, or bound under its brackets, a `bind-` or an
+ * `attr.`, so `href`, `[attr.href]` and `bind-href` are one; or a `type`
+ * other than `button`, in any case, which submits or resets its form. A
+ * bound `type` is read by its string (STRING_LITERAL), and one that is no
+ * string acts, since what it holds is not read. A two-way binding, `[(x)]`
+ * or `bindon-x`, acts too: it sets what it binds when its control says so.
+ */
+function actsOtherwise(name, value) {
+  const bound = /^\[([^\]]+)\]$/.exec(name)?.[1] ?? /^bind-(.+)$/.exec(name)?.[1];
+  if (/^\(.+\)$/.test(bound ?? '') || name.startsWith('bindon-')) return true;
+  const set = (bound ?? name).replace(/^attr\./, '');
+  if (set !== 'type') return ACTING_DIRECTIVE.test(set);
+  const type =
+    bound === undefined ? (value ?? '') : STRING_LITERAL.exec((value ?? '').trim())?.slice(1).find((text) => text !== undefined);
+  return type === undefined || !/^button$/i.test(type.trim());
+}
+
+/**
+ * What a control does when it is pressed, as far as its own attributes say:
+ * `{ click, close, closeBound }`, `click` its handler (CLICK_BINDINGS) as
+ * normalHandler reads it, and `close` the result it closes its dialog with
+ * through MatDialogClose (DIALOG_CLOSE), each null when it has none. A result
+ * is a literal's text, quoted, or a bound expression, `closeBound` saying
+ * which, a bound string reading as the literal of its text, so
+ * `mat-dialog-close` and `[mat-dialog-close]="''"` close with one result.
+ * Null when it has neither, or when what it does is not read: a handler or a
+ * result that reads a name the template declares (readsDeclared), which acts
+ * on what that name holds in its own block, an interpolated result, or a
+ * binding written twice. Null too when it acts some other way as well, so
+ * that two which share a handler and act apart are not read as one: a
+ * directive, a `type` or a two-way binding that acts (actsOtherwise), or
+ * another event (EVENT_BINDING) whose handler reads otherwise than its
+ * press's, a `(keydown.enter)` that runs its `(click)`'s handler doing what
+ * a press does. Null for every control but a `button`, an `a` and a native
+ * element that a `role` alone makes one (CONTROL_ROLE), since each other
+ * acts on a press by itself (`tag`, CONTROL_TAGS): a field on its value, a
+ * checkbox, a toggle, a radio button or a chip on its own state, a
+ * datepicker's toggle on its picker, and a component, a tag with a hyphen,
+ * on what its host listens for.
+ */
+function actionOf(tag, attrs, locals) {
+  if (tag !== 'a' && tag !== 'button' && (CONTROL_TAGS.has(tag) || tag.includes('-'))) return null;
+  let click = null;
+  let close = null;
+  let closeBound = false;
+  const events = [];
+  for (const { name, value } of attributesOf(attrs)) {
+    if (CLICK_BINDINGS.has(name)) {
+      if (click !== null || value === undefined || readsDeclared(value, locals)) return null;
+      click = normalHandler(value);
+    } else if (DIALOG_CLOSE.has(name)) {
+      if (close !== null) return null;
+      if (!name.startsWith('[')) {
+        if (value?.includes('{{')) return null;
+        close = JSON.stringify(value ?? '');
+        continue;
+      }
+      if (value === undefined || readsDeclared(value, locals)) return null;
+      const literal = STRING_LITERAL.exec(value.trim());
+      closeBound = !literal;
+      close = literal ? JSON.stringify(literal[1] ?? literal[2] ?? literal[3]) : normalCondition(value);
+    } else if (EVENT_BINDING.test(name)) {
+      if (value === undefined || readsDeclared(value, locals)) return null;
+      events.push(normalHandler(value));
+    } else if (actsOtherwise(name, value)) {
+      return null;
+    }
+  }
+  if (events.some((handler) => handler !== click)) return null;
+  return click === null && close === null ? null : { click, close, closeBound };
+}
+
+/** A handler that only hands the press to its stamp: `x.emit()`, with no argument, giving the output `x`. */
+const EMIT = /^([A-Za-z_$][\w$]*)\.emit\(\s*\)$/;
+
+/**
+ * The handlers a stamp binds to its component's outputs (EVENT_BINDING), as
+ * a Map from each output's name to its handler as normalHandler reads it, or
+ * to null when the handler reads a name the template declares
+ * (readsDeclared), as actionOf reads a control's.
+ */
+function outputsOf(attrs, locals) {
+  const outputs = new Map();
+  for (const { name, value } of attributesOf(attrs)) {
+    const output = EVENT_BINDING.exec(name);
+    if (!output || value === undefined) continue;
+    outputs.set(output[1] ?? output[2], readsDeclared(value, locals) ? null : normalHandler(value));
+  }
+  return outputs;
+}
+
+/**
+ * Whether two controls are one action offered twice (actionOf): both say
+ * what they do, and it reads alike, handler and dialog result. A handler on
+ * one side only, or a dialog closed by one side only, is two actions.
+ */
+function oneAction(a, b) {
+  if (!a.action || !b.action) return false;
+  return a.action.click === b.action.click && a.action.close === b.action.close;
+}
+
+/**
+ * The ninth rule over one template: each control named by its `aria-label`
+ * with a bare key (bareKeyLabel) or by its own text of bare keys
+ * (readOwnTexts), or a field by its `<mat-label>`, that shares one of its
+ * keys, a ternary's every branch, with another such control of the template
+ * that can render beside it (readOnce, comparable), so the two read one name
+ * side by side, however each comes by it. Two controls render
+ * beside each other unless they sit in different arms of one `@if` chain,
+ * one switch or one stepper, or under two `@if`s whose conditions exclude
+ * each other (exclusiveArms); and two that are one action offered twice,
+ * ending in one handler or closing their dialog with one result, are no
+ * pair (oneAction). A control the sixth rule reads as stamped once
+ * per item is its, not this rule's (readPerItem, with `componentRepeated`
+ * and `across` as scanItemlessLabels takes them), and a "More actions"
+ * trigger the fourth rule reports is its (`menuRepeated` being that rule's
+ * verdict on the component, its own by default). Returns `{ line, tag, key,
+ * via, beside }` for each, `line` the label's own, or the opening tag's for a
+ * control named by its text, `via` where its name comes from (`'label'`,
+ * `'text'` or `'field'`, as readHeldApart reads it) and `beside` the lines of
+ * the controls it shares a key with.
+ */
+export function scanSiblingLabels(source, componentRepeated = false, across = null, menuRepeated = componentRepeated) {
+  const once = readOnce(source, componentRepeated, across, menuRepeated);
   const hits = [];
   for (const control of once) {
     const keys = new Set(keysOf(control.key));
     const beside = once.filter(
       (other) =>
-        other !== control && keysOf(other.key).some((key) => keys.has(key)) && !exclusiveArms(control.arms, other.arms)
+        other !== control &&
+        keysOf(other.key).some((key) => keys.has(key)) &&
+        comparable(control, other) &&
+        !exclusiveArms(control.arms, other.arms) &&
+        !oneAction(control, other)
     );
     if (beside.length > 0) {
-      hits.push({ line: control.line, tag: control.tag, key: control.key, beside: beside.map((other) => other.line) });
+      hits.push({
+        line: control.line,
+        tag: control.tag,
+        key: control.key,
+        via: control.via,
+        beside: beside.map((other) => other.line),
+      });
     }
   }
   return hits;
@@ -1428,9 +2841,30 @@ export function itemlessTextHint() {
  */
 export const SIBLING_MODEL = "'settings.removeApiKey' | translate: { provider: providerName('gemini') }";
 
-/** The fix the ninth rule prints under each hit, SIBLING_MODEL its example. */
+/** The fix the ninth rule prints under a hit named by its `aria-label`, or a field's, SIBLING_MODEL its example. */
 export function siblingHint() {
   return `name each by what it acts on, with a key of its own or a slot for it filled, as ${SIBLING_MODEL}`;
+}
+
+/**
+ * The binding the ninth rule's hint for a control named by its own text
+ * gives as its model: the AI page's Test Key, which shows "Test Key" and is
+ * named "Test Key for" its provider. The self-test holds it to the AI page's
+ * template, as it holds SIBLING_MODEL.
+ */
+export const SIBLING_TEXT_MODEL = "'settings.testApiKeyFor' | translate: { provider: providerName('gemini') }";
+
+/**
+ * The fix the ninth rule prints under a hit named by its own text,
+ * SIBLING_TEXT_MODEL its example. The name a screen reader hears has to hold
+ * the words a sighted user sees, so a speech user can say them (WCAG 2.5.3),
+ * as itemlessTextHint asks of a control stamped once per item.
+ */
+export function siblingTextHint() {
+  return (
+    'keep the words it shows, add what it acts on: bind [attr.aria-label] to a key whose sentence holds ' +
+    `the control's own text and says what it acts on, as ${SIBLING_TEXT_MODEL}`
+  );
 }
 
 /**
@@ -1502,6 +2936,15 @@ export function readIds(source) {
 }
 
 /**
+ * The id a tag declares as readIds reads one, a literal `id` holding no
+ * interpolation, or undefined.
+ */
+const literalId = (attrs) =>
+  attributesOf(attrs).find(
+    ({ name, value }) => name.toLowerCase() === 'id' && value !== undefined && !value.includes('{{')
+  )?.value;
+
+/**
  * Every id a literal reference names that no literal `id` in the same
  * template declares, before or after it. Returns `{ line, tag, attr, id }`
  * for each.
@@ -1511,8 +2954,22 @@ export function scanDanglingIds(source) {
   return references.filter((reference) => !declared.has(reference.id));
 }
 
-/** The Material toggles that render their own control and name it from their label or their inputs. */
-const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-button']);
+/**
+ * The Material toggles that render their own control and name it from their
+ * label or their inputs: a button toggle renders a button, projects what it
+ * holds into it and hands it its `aria-label` and `aria-labelledby` inputs.
+ */
+const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-button', 'mat-button-toggle']);
+
+/**
+ * The Material chips a user acts on, each rendering the control it lands on
+ * inside itself and projecting what it holds into it, in both tag spellings
+ * Material's selectors give each: `mat-chip-option` or
+ * `mat-basic-chip-option`, `mat-chip-row` or `mat-basic-chip-row`. A static
+ * `mat-chip` is no action and is not read, and neither is a chip written as
+ * an attribute (`<span mat-chip-option>`).
+ */
+const CHIP_TAGS = new Set(['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row']);
 
 /**
  * The attributes of a tag as ATTRIBUTE reads them, `{ name, value }`, the
@@ -1526,15 +2983,54 @@ function attributesOf(attrs) {
   }));
 }
 
+/** A label's branch that leaves no name: `null`, `undefined` or an empty string, in any quote. */
+const NO_NAME = /^(?:null|undefined|''|""|``)$/;
+
 /**
- * True when a tag carries one of `names` with a value that is not blank. An
- * empty or blank `aria-label` or `aria-labelledby` names nothing: the name is
- * then computed from what the control holds, as though the attribute were not
- * written, so it is read as not written. An `<img>` with an empty alt is
- * silent the same way (spokenBy).
+ * The state in which a label's expression names nothing: its top-level
+ * ternary (splitTernary), in any parentheses that wrap it whole, with one
+ * branch that leaves no name (NO_NAME), as `{ condition, holds }`, the
+ * condition as normalCondition reads it and `holds` its value in that state:
+ * false for `c ? x : null`, true for `c ? null : x`. Null when the expression
+ * names something in every state as far as this reads it: a branch that
+ * leaves no name nested deeper, and a condition with a pipe at its top level,
+ * are not read.
  */
-const namedBy = (names) => (attrs) =>
-  attributesOf(attrs).some(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+function absentWhen(expression) {
+  const ternary = splitTernary(unwrapParentheses(expression));
+  if (!ternary || topLevelPipe(ternary.condition) >= 0) return null;
+  const whenTrue = NO_NAME.test(unwrapParentheses(ternary.whenTrue));
+  const whenFalse = NO_NAME.test(unwrapParentheses(ternary.whenFalse));
+  return whenTrue === whenFalse ? null : { condition: normalCondition(ternary.condition), holds: whenTrue };
+}
+
+/**
+ * Where none of a tag's attributes among `names` names it: null when one
+ * names it in every state, or else a Map from each condition known in that
+ * state to the value it holds there, empty when nothing names the tag at all.
+ * An empty or blank value names nothing: the name is then computed from what
+ * the control holds, as though the attribute were not written, so it is read
+ * as not written; an `<img>` with an empty alt is silent the same way
+ * (shownBy). A value that is not blank names the tag in every state, unless
+ * it is bound, or a literal that is one interpolation, and its expression
+ * leaves no name in one state (absentWhen): it names the tag in the other
+ * state only. Two such labels, one null while a condition holds and one while
+ * it does not, name the tag in every state.
+ */
+function unnamedState(attrs, names) {
+  const state = new Map();
+  for (const { name, value } of attributesOf(attrs)) {
+    if (!names.has(name) || value === undefined || value.trim() === '') continue;
+    const expression = name.startsWith('[') ? value : ONE_INTERPOLATION.exec(value)?.[1];
+    const absent = expression === undefined ? null : absentWhen(expression);
+    if (!absent || state.get(absent.condition) === !absent.holds) return null;
+    state.set(absent.condition, absent.holds);
+  }
+  return state;
+}
+
+/** True when one of a tag's attributes among `names` names it in every state (unnamedState). */
+const namedBy = (names) => (attrs) => unnamedState(attrs, names) === null;
 
 /**
  * The names a toggle hands to the control inside it: `aria-label` or
@@ -1546,7 +3042,13 @@ const namedBy = (names) => (attrs) =>
  */
 const TOGGLE_NAMES = new Set(['aria-label', 'aria-labelledby', '[aria-label]', '[aria-labelledby]']);
 
-const toggleNamed = namedBy(TOGGLE_NAMES);
+/**
+ * The names a chip hands to the control inside it: its `aria-label` input
+ * alone, literal, interpolated or bound (`[aria-label]`). A chip takes no
+ * `aria-labelledby`, and its host binding clears the host's own `aria-label`,
+ * so `[attr.aria-label]` names nothing.
+ */
+const CHIP_NAMES = new Set(['aria-label', '[aria-label]']);
 
 /** MatSlider's thumb input, in each of its three spellings. */
 const SLIDER_THUMBS = new Set(['matSliderThumb', 'matSliderStartThumb', 'matSliderEndThumb']);
@@ -1573,19 +3075,24 @@ const CHAIN_CONTINUES = new Set(['else', 'empty', 'placeholder', 'loading', 'err
  * Opens one block in the tree readTree builds: a new chain, a further branch
  * of the chain just closed, or a case of the open switch. `open` is the stack
  * of open frames, innermost last; the branch opened goes on top of it.
+ * `group` holds the keywords of the bodiless heads grouped with this one
+ * (readBlockHead): the group is one branch, and one holding an `@default`
+ * completes its switch as the `@default` alone does. The branch of an `@if`
+ * and of an `@else if` keeps its condition (conditionOf).
  */
-function openTreeBlock(keyword, header, open) {
+function openTreeBlock(keyword, header, open, group = []) {
   const parent = open.at(-1);
-  const branch = { type: 'branch', children: [] };
+  const elseIf = keyword === 'else' && /^\s*if\b/.test(header);
+  const condition = keyword === 'if' || elseIf ? conditionOf(header.replace(/^\s*if\b/, '')) : undefined;
+  const branch = { type: 'branch', children: [], ...(condition === undefined ? {} : { condition }) };
   const previous = parent.children.at(-1);
   if (CHAIN_CONTINUES.has(keyword) && previous?.type === 'chain') {
     previous.branches.push(branch);
     if (keyword === 'empty' || (keyword === 'else' && !/^\s*if\b/.test(header))) previous.complete = true;
   } else if ((keyword === 'case' || keyword === 'default') && parent.type === 'chain') {
     parent.branches.push(branch);
-    if (keyword === 'default') parent.complete = true;
+    if (keyword === 'default' || group.includes('default')) parent.complete = true;
   } else if (keyword === 'switch') {
-    // A switch's own body holds its cases and nothing that renders.
     const chain = { type: 'chain', kind: keyword, branches: [], complete: false, children: [] };
     parent.children.push(chain);
     open.push(chain);
@@ -1602,11 +3109,13 @@ function openTreeBlock(keyword, header, open) {
  * renders something, an interpolation or anything left once block syntax is
  * taken out, is `{ type: 'text' }`; a block is a chain of its branches,
  * `{ type: 'chain', kind, branches, complete }`, `kind` being the keyword
- * that opened it and each branch `{ type: 'branch', children }`. A chain is
+ * that opened it and each branch `{ type: 'branch', children }`, an `@if`'s
+ * and an `@else if`'s carrying its `condition` too (conditionOf). A chain is
  * complete when, whatever its condition, one of its branches renders: an `@if`
- * that ends in a plain `@else`, an `@switch` with an `@default` or closed by
- * the exhaustive `@default never;`, which the compiler holds to a `@case` for
- * every value its subject's type takes, an `@for` with an `@empty`. A `@defer`
+ * that ends in a plain `@else`, an `@switch` with an `@default`, alone or in
+ * a group of bodiless heads (readBlockHead), or closed by the exhaustive
+ * `@default never;`, which the compiler holds to a `@case` for every value
+ * its subject's type takes, an `@for` with an `@empty`. A `@defer`
  * never is, whatever follows it. Returns the root, a branch holding the
  * template's top level.
  *
@@ -1617,7 +3126,6 @@ function openTreeBlock(keyword, header, open) {
 function readTree(source) {
   const masked = maskComments(source);
   const root = { type: 'branch', children: [] };
-  // Open elements, branches and switches, innermost last.
   const open = [root];
   const readRun = (run) => {
     const plain = run.replace(/\{\{[\s\S]*?\}\}/g, (body) => 'x'.padEnd(body.length));
@@ -1625,6 +3133,7 @@ function readTree(source) {
     const text = (to) => {
       if (/\S/.test(plain.slice(from, to))) open.at(-1).children.push({ type: 'text' });
     };
+    let group = [];
     let i = 0;
     while (i < plain.length) {
       if (plain[i] === '}') {
@@ -1641,8 +3150,12 @@ function readTree(source) {
         continue;
       }
       text(i);
-      if (head.opens) openTreeBlock(head.keyword, head.header, open);
-      else if (head.keyword === 'default never' && open.at(-1).type === 'chain') open.at(-1).complete = true;
+      if (head.grouped) group.push(head.keyword);
+      else {
+        if (head.opens) openTreeBlock(head.keyword, head.header, open, group);
+        else if (head.keyword === 'default never' && open.at(-1).type === 'chain') open.at(-1).complete = true;
+        group = [];
+      }
       i = head.next;
       from = i;
     }
@@ -1669,9 +3182,13 @@ function readTree(source) {
   return root;
 }
 
-/** What renders nothing that names a control, and what names it in every state. */
-const SILENT = { ever: false, always: false };
-const SPOKEN = { ever: true, always: true };
+/**
+ * What renders nothing that names a control, and what names it in every
+ * state. Each reading below also says what `always` would be were no bound
+ * `aria-hidden` to hide anything (`unhidden`).
+ */
+const SILENT = { ever: false, always: false, unhidden: false };
+const SPOKEN = { ever: true, always: true, unhidden: true };
 
 /** The spellings of an image's alternative text. */
 const ALT_NAMES = new Set(['alt', '[alt]', '[attr.alt]']);
@@ -1682,46 +3199,139 @@ const ALT_NAMES = new Set(['alt', '[alt]', '[attr.alt]']);
  */
 const FILLED_BY = new Set(['[textContent]', '[innerText]', '[innerHTML]', '*ngTemplateOutlet', '[ngTemplateOutlet]']);
 
+/** True when one of FILLED_BY fills an element, so what it renders is not its children. */
+const filledBy = (attrs) => attributesOf(attrs).some(({ name }) => FILLED_BY.has(name));
+
+/** The state the readers below read a control in when no condition is known: every state. */
+const EVERY_STATE = new Map();
+
 /**
  * What a list of nodes renders that can name the control holding them:
  * `ever`, in at least one state of their blocks; `always`, in every state.
- * One node that renders in every state is enough.
+ * One node that renders in every state is enough, and so are two hidden in
+ * turn (shownInTurn); with nothing hidden, one node that would is enough
+ * (`unhidden`). `given` narrows the states read to those where each
+ * condition it holds has the value it maps to, as unnamedState gives them:
+ * an `@if` on one of them is read as it renders there (spokenBy).
  */
-function spokenIn(nodes) {
-  const parts = nodes.map(spokenBy);
-  return { ever: parts.some((part) => part.ever), always: parts.some((part) => part.always) };
+function spokenIn(nodes, given = EVERY_STATE) {
+  const parts = nodes.map((node) => spokenBy(node, given));
+  return {
+    ever: parts.some((part) => part.ever),
+    always: parts.some((part) => part.always) || shownInTurn(nodes, given),
+    unhidden: parts.some((part) => part.unhidden),
+  };
+}
+
+/**
+ * True when two of the nodes are hidden in turn: elements with one bound
+ * `aria-hidden` each (hiddenOn) whose expressions cannot both hold, read as
+ * two `@if` conditions are (conditionsExclude), `x` and `!x` say. Only a value
+ * that is true hides, so one of the two shows in every state, and when each
+ * renders words wherever it shows (shownBy), words render in every state. A
+ * `mat-icon`, an `<ng-template>` and an element with a literal
+ * `aria-hidden="true"` take no turn, as spokenBy reads them.
+ */
+function shownInTurn(nodes, given = EVERY_STATE) {
+  const inTurn = nodes.filter(
+    (node) =>
+      node.type === 'element' &&
+      node.name !== 'mat-icon' &&
+      node.name !== 'ng-template' &&
+      !literallyHidden(node.attrs) &&
+      hiddenOn(node.attrs) !== null &&
+      shownBy(node, given).always
+  );
+  return inTurn.some((a, i) => inTurn.slice(i + 1).some((b) => conditionsExclude(hiddenOn(a.attrs), hiddenOn(b.attrs))));
 }
 
 /** What an element renders inside itself (spokenIn), or SPOKEN when FILLED_BY fills it. */
-function heldBy(element) {
-  return attributesOf(element.attrs).some(({ name }) => FILLED_BY.has(name)) ? SPOKEN : spokenIn(element.children);
+function heldBy(element, given = EVERY_STATE) {
+  return filledBy(element.attrs) ? SPOKEN : spokenIn(element.children, given);
+}
+
+/**
+ * The value a condition takes in every state `given` narrows to: the value
+ * given for it, or the opposite of the one given for its negation, either way
+ * round (negatedBy), so `!c` is false where `c` holds and `c` where `!c` does;
+ * undefined when neither is given.
+ */
+function holdsIn(given, condition) {
+  if (given.has(condition)) return given.get(condition);
+  const negated = negatedBy(condition);
+  if (negated !== null && given.has(negated)) return !given.get(negated);
+  for (const [known, holds] of given) {
+    if (negatedBy(known) === condition) return !holds;
+  }
+  return undefined;
+}
+
+/**
+ * The branches of a chain that render in some state `given` narrows to, and
+ * whether one of them renders in every such state, read as Angular renders an
+ * `@if` chain: a branch whose condition does not hold there (holdsIn) is
+ * passed over, and one whose condition holds renders wherever no branch before
+ * it does, so no branch after it is read and the chain is complete there. A
+ * branch whose condition `given` does not decide, and every branch of any
+ * other chain, is read as before, complete as the chain is.
+ */
+function branchesWhere(chain, given) {
+  const branches = [];
+  for (const branch of chain.branches) {
+    const holds = branch.condition === undefined ? undefined : holdsIn(given, branch.condition);
+    if (holds === false) continue;
+    branches.push(branch);
+    if (holds === true) return { branches, complete: true };
+  }
+  return { branches, complete: chain.complete };
 }
 
 /**
  * What one node renders that can name its control (spokenIn). Text does. A
  * chain renders in every state when it is complete and each of its branches
- * does. Of the elements, a `mat-icon` renders its name only when it is written
- * to be read, named with a literal `aria-hidden="false"` (the first rule's
- * shape), since MatIcon hides it and its ligature otherwise; one with a
- * literal `aria-hidden="true"` and an `<ng-template>`, stamped elsewhere if at
- * all, render nothing; an `<img>` renders its alt when that is not empty; an
- * `<ng-content>` and a component, any other tag with a hyphen but an
- * `<ng-container>`, are read as words, since what they render is not in this
- * template; any other element renders what it holds (heldBy).
+ * does, an `@if` chain read as it renders where `given` decides a branch's
+ * condition, or its negation (branchesWhere). Of the elements, a
+ * `mat-icon` renders its name only when it is written to be read, named with a
+ * literal `aria-hidden="false"` (the first rule's shape), since MatIcon hides
+ * it and its ligature otherwise; one with a literal `aria-hidden="true"` and
+ * an `<ng-template>`, stamped elsewhere if at all, render nothing; one with a
+ * bound `aria-hidden` (hiddenWhenBound) renders what it would render unhidden
+ * (shownBy) in some states only, so never in every state on its own, though
+ * two hidden in turn do (shownInTurn), and its `unhidden` is shownBy's; any
+ * other element renders what shownBy says.
  */
-function spokenBy(node) {
+function spokenBy(node, given = EVERY_STATE) {
   if (node.type === 'text') return SPOKEN;
   if (node.type === 'chain') {
-    const parts = node.branches.map((branch) => spokenIn(branch.children));
-    return { ever: parts.some((part) => part.ever), always: node.complete && parts.every((part) => part.always) };
+    const { branches, complete } = branchesWhere(node, given);
+    const parts = branches.map((branch) => spokenIn(branch.children, given));
+    return {
+      ever: parts.some((part) => part.ever),
+      always: complete && parts.every((part) => part.always),
+      unhidden: complete && parts.every((part) => part.unhidden),
+    };
   }
   if (node.name === 'mat-icon') return NAMED.test(node.attrs) && LITERAL_VISIBLE.test(node.attrs) ? SPOKEN : SILENT;
   if (node.name === 'ng-template' || literallyHidden(node.attrs)) return SILENT;
+  if (hiddenWhenBound(node.attrs)) {
+    const shown = shownBy(node, given);
+    return { ever: shown.ever, always: false, unhidden: shown.unhidden };
+  }
+  return shownBy(node, given);
+}
+
+/**
+ * What an element that nothing hides renders that can name its control: an
+ * `<img>` its alt when that is not empty; an `<ng-content>` and a component,
+ * any other tag with a hyphen but an `<ng-container>`, words, since what they
+ * render is not in this template; any other element what it holds (heldBy).
+ */
+function shownBy(node, given = EVERY_STATE) {
   if (node.name === 'img') {
     return attributesOf(node.attrs).some(({ name, value }) => ALT_NAMES.has(name) && value) ? SPOKEN : SILENT;
   }
   if (node.name === 'ng-content' || (node.name.includes('-') && node.name !== 'ng-container')) return SPOKEN;
-  return heldBy(node);
+  return heldBy(node, given);
 }
 
 /** True when a list of nodes holds a control-flow block, at any depth. */
@@ -1734,17 +3344,22 @@ const FIELD_TAGS = new Set(['select', 'textarea', 'mat-select']);
 
 /**
  * Every control in a template the eighth rule reads, in the order its opening
- * tags come: `{ line, tag, kind, named, ever, always, blocks }`. `kind` is
- * `'toggle'` for a checkbox, a slide toggle or a radio button, `'slider'` for
- * a slider, and `'plain'` for a button, a link or an element with a control's
- * literal role (CONTROL_ROLE), a void element or a field (FIELD_TAGS) aside.
- * `named` is true when an attribute names it: for a toggle one of
- * TOGGLE_NAMES (toggleNamed); for a plain control any spelling of
- * `aria-label` or `aria-labelledby` with a value that is not blank, since each
- * lands on a plain element, as on a slider's thumb (thumbNamed); for a slider,
- * every thumb carrying one. `ever` and `always` say what it holds (heldBy),
- * and `blocks` whether it holds a control-flow block at any depth, whether or
- * not words outside every block already name it.
+ * tags come: `{ line, tag, kind, named, ever, always, unhidden, blocks }`. `kind` is
+ * `'toggle'` for a checkbox, a slide toggle, a radio button or a button
+ * toggle (TOGGLE_TAGS), `'chip'` for a chip option or a chip row
+ * (CHIP_TAGS), `'slider'` for a slider, and `'plain'` for a button, a link or
+ * an element with a control's literal role (CONTROL_ROLE), a void element or
+ * a field (FIELD_TAGS) aside. `named` is true when an attribute names it in
+ * every state (unnamedState): for a toggle one of TOGGLE_NAMES; for a chip
+ * one of CHIP_NAMES; for a plain control any spelling of `aria-label` or
+ * `aria-labelledby` with a value that is not blank, since each lands on a
+ * plain element, as on a slider's thumb (THUMB_NAMES); for a slider, every
+ * thumb carrying one (thumbNamed). `ever`, `always` and `unhidden` say what
+ * it holds (heldBy), read only in the state where no attribute names it, and
+ * `labelAbsent` is set when an attribute names it in the other: its label is
+ * null in one state, and absent there. `blocks` says whether it holds a
+ * control-flow block at any depth, whether or not words outside every block
+ * already name it.
  */
 function readControls(source) {
   const found = [];
@@ -1770,15 +3385,16 @@ function readControls(source) {
         !VOID_ELEMENTS.has(name) &&
         !FIELD_TAGS.has(name)
       ) {
-        const toggle = TOGGLE_TAGS.has(name);
+        const kind = TOGGLE_TAGS.has(name) ? 'toggle' : CHIP_TAGS.has(name) ? 'chip' : 'plain';
+        const state = unnamedState(attrs, { toggle: TOGGLE_NAMES, chip: CHIP_NAMES, plain: THUMB_NAMES }[kind]);
+        const given = state ?? EVERY_STATE;
         found.push({
           line,
           tag: name,
-          kind: toggle ? 'toggle' : 'plain',
-          named: toggle ? toggleNamed(attrs) : thumbNamed(attrs),
-          // An icon that is itself the control is read as spokenBy reads one
-          // inside a control: MatIcon hides it, ligature and all.
-          ...(name === 'mat-icon' ? spokenBy(node) : heldBy(node)),
+          kind,
+          named: state === null,
+          ...(state?.size > 0 ? { labelAbsent: true } : {}),
+          ...(name === 'mat-icon' ? spokenBy(node, given) : heldBy(node, given)),
           blocks: holdsBlock(node.children),
         });
       }
@@ -1797,7 +3413,13 @@ function readControls(source) {
  * `{ line, tag, sometimes }` for each, `line` being the opening tag's and
  * `sometimes` true when what the control holds renders in some states and
  * not in others: words inside an `@if` with no `@else`, an `@switch` with no
- * `@default` or an `@for` with no `@empty`.
+ * `@default` or an `@for` with no `@empty`, or inside an element with a
+ * bound `aria-hidden`. A hit whose words would render in every state were
+ * nothing hidden (readControls' `unhidden`) carries `hiddenBound: true`,
+ * since a binding hides them and no block is to blame. A control whose label
+ * is null in one state (readControls' `labelAbsent`) is named in the other,
+ * so it is named sometimes whatever it holds, and its hit carries
+ * `labelAbsent: true`.
  */
 export function scanUnnamedControls(source) {
   return unnamedAmong(readControls(source));
@@ -1807,7 +3429,11 @@ export function scanUnnamedControls(source) {
 function unnamedAmong(controls) {
   return controls
     .filter((control) => !control.named && !control.always)
-    .map(({ line, tag, ever }) => ({ line, tag, sometimes: ever }));
+    .map(({ line, tag, ever, unhidden, labelAbsent }) =>
+      labelAbsent
+        ? { line, tag, sometimes: true, labelAbsent }
+        : { line, tag, sometimes: ever, ...(unhidden ? { hiddenBound: true } : {}) }
+    );
 }
 
 /**
@@ -1826,24 +3452,31 @@ const GROUP_TAGS = new Set(['mat-button-toggle-group', 'mat-radio-group']);
 const RADIOGROUP_ROLE = /(?<![\w.[-])role\s*=\s*(["'])radiogroup\1/;
 
 /**
- * True when a toggle group lets more than one choice stand: a literal
- * `multiple`, or `[multiple]` bound to anything but `false`. Such a group
- * renders `role="group"`, which a reader enters without needing its name.
- * A literal `multiple="false"` is read as Material's boolean input reads it.
+ * True when a toggle group surely lets more than one choice stand: a literal
+ * `multiple` that is not `"false"` and does not interpolate, read as
+ * Material's boolean input reads it, or `[multiple]` bound to `true`. Such a
+ * group renders `role="group"`, which a reader enters without needing its
+ * name. A `[multiple]` bound to anything else, or a literal one that
+ * interpolates, may hold false, and the group then renders
+ * `role="radiogroup"` (Material binds the role to `multiple`), so it is read
+ * as possibly single and needs a name, which is harmless on a group that
+ * turns out multiple.
  */
 function isMultiple(attrs) {
   return attributesOf(attrs).some(
     ({ name, value }) =>
-      (name === 'multiple' && value?.trim() !== 'false') || (name === '[multiple]' && value?.trim() !== 'false')
+      (name === 'multiple' && value?.trim() !== 'false' && !value?.includes('{{')) ||
+      (name === '[multiple]' && value?.trim() === 'true')
   );
 }
 
 /**
- * Every single-choice group in a template: a `mat-button-toggle-group` that is
- * not `multiple` (isMultiple), a `mat-radio-group`, and any element with a
+ * Every single-choice group in a template: a `mat-button-toggle-group` that
+ * may be single (isMultiple), a `mat-radio-group`, and any element with a
  * literal `role="radiogroup"`. Each carries its role on its own host, so every
  * spelling of `aria-label` or `aria-labelledby` lands where the role is, as on
- * a slider's thumb (THUMB_NAMES), each with a value that is not blank.
+ * a slider's thumb (THUMB_NAMES), each with a value that is not blank, and
+ * `named` holds when one names the group in every state (thumbNamed).
  * Returns `{ line, tag, named }` for each, `line` being the opening tag's.
  */
 function readGroups(source) {
@@ -1864,6 +3497,119 @@ export function scanUnnamedGroups(source) {
 }
 
 /**
+ * The spellings that bind an element's role in a template: the attribute and
+ * the property binding, in brackets or with `bind-`. A literal `role` that
+ * interpolates binds it too.
+ */
+const BOUND_ROLE = new Set(['[attr.role]', '[role]', 'bind-attr.role', 'bind-role']);
+
+/**
+ * Every role a template binds rather than writes (BOUND_ROLE, or a literal
+ * `role="{{ … }}"`), as `{ line, tag, attr }`, `line` the binding's own. A
+ * bound role is an expression this gate cannot evaluate, so a radiogroup or
+ * a control behind one would be read as neither and pass unread: it is
+ * refused, and written literally instead.
+ */
+export function scanBoundRoles(source) {
+  const hits = [];
+  walkTemplate(source, ({ name, attrs, line }) => {
+    for (const attribute of attrs.matchAll(ATTRIBUTE)) {
+      const attr = attribute[1];
+      const value = attribute[2] ?? attribute[3] ?? attribute[4];
+      if (value === undefined || !(BOUND_ROLE.has(attr) || (attr === 'role' && value.includes('{{')))) continue;
+      hits.push({ line: line + attrs.slice(0, attribute.index).split('\n').length - 1, tag: name, attr });
+    }
+  });
+  return hits;
+}
+
+/** A class decorator whose metadata may carry a `host` object. */
+const DECORATED = /@(?:Component|Directive)\s*\(/;
+
+/** A `host:` property opening its object, the match ending at the `{`. */
+const HOST_METADATA = /\bhost\s*:\s*\{/g;
+
+/** An `@HostBinding('…')`, with what it binds. */
+const HOST_BINDING = /@HostBinding\(\s*(['"])([^'"]+)\1\s*\)/g;
+
+/** A string literal written whole, in any quote, with no escape and no substitution. */
+const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
+
+/**
+ * The entries of each `host:` object in a TypeScript source, and each
+ * `@HostBinding`, as `{ name, value, line }`. A `host` entry's `name` is its
+ * key, quotes taken off (`'[attr.role]'` giving `[attr.role]`), and `value`
+ * the string literal it is given, undefined when it is anything else. A
+ * `@HostBinding('attr.role')` is the key its binding would be in `host`,
+ * `[attr.role]`, with no value. Comments are masked first, so a
+ * commented-out entry is none; the object is read to its own closing brace,
+ * quoted strings stepped over (scanOutsideQuotes), and split at its top-level
+ * commas and each entry's first top-level colon.
+ */
+function hostEntries(source) {
+  const masked = maskComments(source);
+  const entries = [];
+  for (const match of masked.matchAll(HOST_METADATA)) {
+    const open = match.index + match[0].length - 1;
+    const body = masked.slice(open);
+    const close = scanOutsideQuotes(body, (i, depth) => body[i] === '}' && depth === 0);
+    if (close < 0) continue;
+    const inner = body.slice(1, close);
+    const bounds = [0];
+    topLevelIndex(inner, (i) => {
+      if (inner[i] === ',') bounds.push(i + 1);
+      return false;
+    });
+    bounds.forEach((start, index) => {
+      const entry = inner.slice(start, index + 1 < bounds.length ? bounds[index + 1] - 1 : inner.length);
+      const colon = topLevelIndex(entry, (i) => entry[i] === ':');
+      if (colon < 0) return;
+      const name = entry.slice(0, colon).trim().replace(/^(['"])(.*)\1$/, '$2');
+      const literal = STRING_LITERAL.exec(entry.slice(colon + 1).trim());
+      const at = open + 1 + start + entry.length - entry.trimStart().length;
+      entries.push({ name, value: literal ? (literal[1] ?? literal[2] ?? literal[3]) : undefined, line: lineOf(masked, at) });
+    });
+  }
+  for (const match of masked.matchAll(HOST_BINDING)) {
+    entries.push({ name: `[${match[2]}]`, value: undefined, line: lineOf(masked, match.index) });
+  }
+  return entries;
+}
+
+/** The `host` keys that bind a role, which this gate cannot evaluate. */
+const HOST_BOUND_ROLE = new Set(['[attr.role]', '[role]']);
+
+/** The `host` keys that name the host, whatever their value says. */
+const HOST_NAMES = new Set([
+  'aria-label', 'aria-labelledby', '[attr.aria-label]', '[attr.aria-labelledby]', '[aria-label]', '[aria-labelledby]',
+]);
+
+/**
+ * The tenth rule over a component's or directive's TypeScript source (DECORATED): each
+ * role its `host` metadata or an `@HostBinding` sets (hostEntries) that this
+ * gate cannot read or that leaves a group unnamed, as `{ line, attr, bound }`.
+ * A role bound in `host` (`'[attr.role]'`, `'[role]'`), by
+ * `@HostBinding('attr.role')` or `@HostBinding('role')`, or given anything but
+ * a string literal is `bound`, refused as a bound role in a template is
+ * (scanBoundRoles). A literal `role: 'radiogroup'` is a single-choice group on
+ * the host and needs a name there: an `aria-label` or `aria-labelledby` in
+ * any spelling among the same source's host entries and host bindings, with
+ * a value that is not blank, as readGroups asks of one in a template. Any
+ * other literal role is not read.
+ */
+export function scanHostRoles(source) {
+  if (!DECORATED.test(source)) return [];
+  const entries = hostEntries(source);
+  const named = entries.some(({ name, value }) => HOST_NAMES.has(name) && value?.trim() !== '');
+  const hits = [];
+  for (const { name, value, line } of entries) {
+    if (HOST_BOUND_ROLE.has(name) || (name === 'role' && value === undefined)) hits.push({ line, attr: name, bound: true });
+    else if (name === 'role' && value.trim() === 'radiogroup' && !named) hits.push({ line, attr: name, bound: false });
+  }
+  return hits;
+}
+
+/**
  * The binding the tenth rule's hint shows, as the category manager's type
  * group carries it. The self-test holds the hint to that template, so the
  * model cannot drift from the code it quotes.
@@ -1878,6 +3624,643 @@ export function groupHint() {
   );
 }
 
+/** Where the catalogs the eleventh rule reads stand, one `<locale>.json` for each of INTL_LOCALES. */
+const CATALOG_DIR = 'src/assets/i18n';
+
+/**
+ * Each catalog's BCP 47 tag, translation.service.ts's INTL_LOCALES copied,
+ * since a script cannot import the app's TypeScript. The self-test reads the
+ * service and holds the copy to it, locale for locale.
+ */
+const INTL_LOCALES = { en: 'en-US', tc: 'zh-Hant-TW', ja: 'ja-JP' };
+
+/** A letter or a digit, in any script. */
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+/** A script written without spaces between its words. */
+const UNSPACED_CHARACTER = /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u;
+
+/**
+ * Whether shown words ending in `edge` stand apart from the name's `beside`
+ * character: nothing is there, either is not a letter or digit, or either is
+ * from a script with no spaces between its words. axe.ts's, copied with
+ * holdsShownWords.
+ */
+function standsApart(edge, beside) {
+  return (
+    beside === undefined ||
+    !WORD_CHARACTER.test(edge) ||
+    !WORD_CHARACTER.test(beside) ||
+    UNSPACED_CHARACTER.test(edge) ||
+    UNSPACED_CHARACTER.test(beside)
+  );
+}
+
+/**
+ * Whether a control's `name` holds the words it `shows` whole, so a voice
+ * user can say what they see (WCAG 2.5.3, Label in Name): axe.ts's
+ * holdsShownWords, copied so that the gate reads a name as the specs do,
+ * since a script cannot import the app's TypeScript. Both are read without
+ * regard to case in the locale's own tag (INTL_LOCALES), a run of white space
+ * as one space, and the words must stand as words in the name (standsApart):
+ * "Edit" inside "Credit" is not held, and beside a Han or kana character the
+ * edge is not read. Shown words that are none throw, as the original's do.
+ * The self-test holds its source, standsApart's and the two character
+ * classes' to axe.ts's, with the types taken out, and runs axe.spec.ts's
+ * table through it.
+ */
+function holdsShownWords(name, shown, locale) {
+  const intl = INTL_LOCALES[locale];
+  const read = (text) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase(intl);
+  const words = read(shown);
+  if (!words) {
+    throw new Error(`holdsShownWords: the control shows no words, so "${name}" has nothing to hold`);
+  }
+  const whole = read(name);
+  const first = /^[\s\S]/u.exec(words)?.[0] ?? '';
+  const last = /[\s\S]$/u.exec(words)?.[0] ?? '';
+  for (let at = whole.indexOf(words); at !== -1; at = whole.indexOf(words, at + 1)) {
+    const before = /[\s\S]$/u.exec(whole.slice(0, at))?.[0];
+    const after = /^[\s\S]/u.exec(whole.slice(at + words.length))?.[0];
+    if (standsApart(first, before) && standsApart(last, after)) return true;
+  }
+  return false;
+}
+
+/**
+ * The catalog value at a dotted key: a string, an object (a plural or a
+ * namespace), or undefined. check-i18n.mjs's, copied, since that script runs
+ * its gate when it is imported.
+ */
+function catalogLeaf(catalog, key) {
+  let node = catalog;
+  for (const part of key.split('.')) {
+    if (node === null || typeof node !== 'object' || !Object.hasOwn(node, part)) return undefined;
+    node = node[part];
+  }
+  return node;
+}
+
+/** The CLDR cardinal categories that name a plural catalog value's members, as check-i18n.mjs reads them. */
+const PLURAL_CATEGORIES = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
+
+/** True when a catalog value is a plural: every key a category (PLURAL_CATEGORIES), every value a string. */
+const isPlural = (value) =>
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.keys(value).length > 0 &&
+  Object.entries(value).every(([category, member]) => PLURAL_CATEGORIES.has(category) && typeof member === 'string');
+
+/** The `aria-label` spellings among the names that reach a control; the others are `aria-labelledby`'s. */
+const LABEL_NAMES = new Set(['aria-label', '[aria-label]', '[attr.aria-label]']);
+
+/** A condition's negation as conditionsExclude reads one: the operand of `!x` (negatedBy), or `!(x)`. */
+const negation = (condition) => negatedBy(condition) ?? `!(${condition})`;
+
+/**
+ * The states of a ternary, `{ path, key }`, each branch read by `read` and
+ * its `path` led by the condition (normalCondition) in the first branch and by
+ * its negation (negation) in the second.
+ */
+const branchStates = ({ condition, whenTrue, whenFalse }, read) => {
+  const holds = normalCondition(condition);
+  return [
+    ...read(whenTrue).map(({ path, key }) => ({ path: [holds, ...path], key })),
+    ...read(whenFalse).map(({ path, key }) => ({ path: [negation(holds), ...path], key })),
+  ];
+};
+
+/**
+ * The quoted keys a single pipe translates, `{ path, key }` each: one quoted
+ * key, or a ternary of them nested to any depth, a branch that is no quoted
+ * key read as no state.
+ */
+function quotedStates(expression) {
+  const whole = unwrapParentheses(expression);
+  const key = QUOTED_KEY.exec(whole)?.[2];
+  if (key) return [{ path: [], key }];
+  const ternary = splitTernary(whole);
+  return ternary ? branchStates(ternary, quotedStates) : [];
+}
+
+/**
+ * The catalog keys an expression names or shows, each with the state it
+ * holds in: `{ path, key }`, `path` the conditions of the ternaries around it,
+ * outermost first, a second branch's as its negation. A key is one quoted key
+ * piped through translate, with parameters or none, or a ternary of quoted
+ * keys piped once, the expression reader's spellings (bareKeyOf) with
+ * parameters allowed, since what fills a placeholder is not read and the
+ * placeholder stands in the catalog's words as written. A branch that is
+ * `null`, `undefined`, an empty string, a method's or a member's value or
+ * anything else is no state: what it names is not read there. A first branch
+ * piped without parentheses gives none, as Angular rejects the spelling.
+ */
+function keyStates(expression) {
+  const whole = unwrapParentheses(expression);
+  const ternary = splitTernary(whole);
+  if (ternary && topLevelPipe(ternary.condition) < 0) {
+    return topLevelPipe(ternary.whenTrue) >= 0 ? [] : branchStates(ternary, keyStates);
+  }
+  const pipe = topLevelPipe(whole);
+  if (pipe < 0) return [];
+  const rest = whole.slice(pipe + 1);
+  if (!/^\s*translate\s*(?::|$)/.test(rest) || topLevelPipe(rest) >= 0) return [];
+  return quotedStates(whole.slice(0, pipe));
+}
+
+/**
+ * The state a block opened in a control's text renders in (shownStates):
+ * `{ path, chain }`. An `@if` adds its condition (conditionOf); an `@else if`
+ * or an `@else` adds the negation (negation) of each condition its chain held
+ * before it, read from the branch just closed, and an `@else if` its own; any
+ * other block adds nothing. `chain` is the conditions an `@if` chain has held
+ * so far.
+ */
+function blockState({ keyword, header }, parent, closed) {
+  if (keyword !== 'if' && keyword !== 'else') return { path: parent.path };
+  const elseIf = keyword === 'else' && /^\s*if\b/.test(header);
+  const before = keyword === 'else' ? (closed?.chain ?? []) : [];
+  const condition = keyword === 'if' || elseIf ? conditionOf(header.replace(/^\s*if\b/, '')) : undefined;
+  const passed = before.filter((held) => held !== undefined).map(negation);
+  return {
+    path: [...parent.path, ...passed, ...(condition === undefined ? [] : [condition])],
+    chain: [...before, condition],
+  };
+}
+
+/**
+ * The catalog keys a control shows, from the runs readOwnTexts keeps for it,
+ * each with the state it shows in: `{ path, key }` for each key an
+ * interpolation holds (keyStates), `path` the conditions of the blocks around
+ * it (blockState), outermost first, and then of the ternaries it sits in.
+ * Interpolations are set aside before block syntax is read, as readBlocks
+ * sets them aside; an interpolation that is no key shows words this rule does
+ * not read.
+ */
+function shownStates(runs) {
+  const interpolations = [];
+  const plain = runs.join(' ').replace(/\{\{([\s\S]*?)\}\}/g, (_, body) => {
+    interpolations.push(body);
+    return ` \u0000${interpolations.length - 1}\u0000 `;
+  });
+  const states = [];
+  const open = [{ path: [] }];
+  let closed = null;
+  let i = 0;
+  while (i < plain.length) {
+    if (plain[i] === '\u0000') {
+      const end = plain.indexOf('\u0000', i + 1);
+      const { path } = open.at(-1);
+      for (const state of keyStates(interpolations[Number(plain.slice(i + 1, end))])) {
+        states.push({ path: [...path, ...state.path], key: state.key });
+      }
+      i = end + 1;
+    } else if (plain[i] === '}') {
+      if (open.length > 1) closed = open.pop();
+      i += 1;
+    } else {
+      const head = plain[i] === '@' ? readBlockHead(plain, i) : null;
+      if (head?.opens) open.push(blockState(head, open.at(-1), closed));
+      i = head ? head.next : i + 1;
+    }
+  }
+  return states;
+}
+
+/**
+ * The attributes among `names` a tag carries with a value that is not blank,
+ * `{ name, value, index }`, `index` being where each stands in `attrs`.
+ */
+const namesWritten = (attrs, names) =>
+  Array.from(attrs.matchAll(ATTRIBUTE), (attribute) => ({
+    name: attribute[1],
+    value: attribute[2] ?? attribute[3] ?? attribute[4],
+    index: attribute.index,
+  })).filter(({ name, value }) => names.has(name) && value !== undefined && value.trim() !== '');
+
+/**
+ * The catalog keys an `aria-label` among `names` names a control by, the
+ * spellings that reach it (the eighth rule's TOGGLE_NAMES, CHIP_NAMES or
+ * THUMB_NAMES), bound or as a literal that is one interpolation: `{ path, key,
+ * line }` (keyStates), `line` the label's own. None when an `aria-labelledby`
+ * among `names` carries a value that is not blank, since its name wins over
+ * the label's.
+ */
+function labelStates(attrs, line, names) {
+  const written = namesWritten(attrs, names);
+  if (written.some(({ name }) => !LABEL_NAMES.has(name))) return [];
+  return written.flatMap(({ name, value, index }) => {
+    const expression = name.startsWith('[') ? value : ONE_INTERPOLATION.exec(value)?.[1];
+    if (expression === undefined) return [];
+    const at = line + attrs.slice(0, index).split('\n').length - 1;
+    return keyStates(expression).map((state) => ({ ...state, line: at }));
+  });
+}
+
+/**
+ * The sentences a name's catalog value and a shown key's are compared in,
+ * `[reads, shows, category]`: two plurals category by category, a category
+ * one lacks read as its `other`, as TranslationService picks a member; a
+ * plural beside a string member by member; two strings as they are.
+ * `category` is the plural category the pair is read in, undefined for two
+ * strings. None when either is a namespace or a key the catalog lacks.
+ */
+function memberPairs(name, shown) {
+  if (isPlural(name) && isPlural(shown)) {
+    return [...new Set([...Object.keys(name), ...Object.keys(shown)])]
+      .map((category) => [name[category] ?? name.other, shown[category] ?? shown.other, category])
+      .filter(([reads, shows]) => reads !== undefined && shows !== undefined);
+  }
+  const members = (value) =>
+    typeof value === 'string' ? [[value]] : isPlural(value) ? Object.entries(value).map(([category, member]) => [member, category]) : [];
+  return members(name).flatMap(([reads, of]) => members(shown).map(([shows, category]) => [reads, shows, of ?? category]));
+}
+
+/**
+ * The marks a voice user does not say at the end of shown words: an
+ * ellipsis, `...` or `…`, a colon, a semicolon, a comma, a stop, a question
+ * or an exclamation mark, each in its full-width form too, an ideographic
+ * comma, and the arrows `›`, `»` and `→`, any run of them, white space
+ * between them read past.
+ */
+const TRAILING_MARKS = /(?:\s*(?:\.\.\.|[…:;,.?!：；，。？！、›»→]))+$/u;
+
+/** The marks a voice user does not say at the start of shown words: a plus, in either width, and the arrows `‹`, `«` and `←`. */
+const LEADING_MARKS = /^(?:[+＋‹«←]\s*)+/u;
+
+/** Words with the marks at their edges (TRAILING_MARKS, LEADING_MARKS) folded away, trimmed. */
+const foldEdges = (words) => words.trim().replace(TRAILING_MARKS, '').replace(LEADING_MARKS, '').trim();
+
+/** A catalog placeholder, `{{name}}`, white space inside its braces allowed, its name captured. */
+const SLOT = /\{\{\s*(\w+)\s*\}\}/g;
+
+/**
+ * Words with each placeholder (SLOT) read as one word of letters, its name
+ * between two `ph`s, as the words that fill it read: so `Edit{{description}}`
+ * does not hold `Edit` as words, as `EditCoffee` does not, and a placeholder
+ * beside a Han or kana character stands apart from it, as that script's
+ * words do.
+ */
+const slotted = (words) => words.replace(SLOT, 'ph$1ph');
+
+/**
+ * The shown words a name lacks, for a hit to say: each word of `shows`
+ * between white space that `reads` does not hold as a word (holdsShownWords),
+ * or `shows` whole when each is there but not together and in order. The
+ * marks at the edges are folded on both sides (foldEdges) and each
+ * placeholder read as a word (slotted), as the hold reads them.
+ */
+function missingWords(reads, shows, locale) {
+  const name = slotted(foldEdges(reads));
+  const words = foldEdges(shows).replace(SLOT, '{{$1}}');
+  const lacking = words.split(/\s+/).filter((word) => word && !holdsShownWords(name, slotted(word), locale));
+  return lacking.length > 0 ? lacking : [words];
+}
+
+/**
+ * True when two states, `{ path }` each, never render at once: a condition of
+ * one excludes one of the other's, as two `@if`s are read (conditionsExclude).
+ */
+const statesApart = (a, b) => a.path.some((x) => b.path.some((y) => conditionsExclude(x, y)));
+
+/**
+ * The catalog value a name of several keys reads, from each key's `values`
+ * in the order they stand, joined by a space: as a browser joins the
+ * elements an `aria-labelledby` names, and the keys one of those elements
+ * shows as though white space stood between each two, which a browser joins
+ * as Angular renders them, with none where none renders, a limit the
+ * header states. One value as it is; strings joined; a plural
+ * among them read category by category, a category one lacks read as its
+ * `other` and a string the same in each, as memberPairs reads two plurals.
+ * Undefined when a value is a namespace or a key the catalog lacks.
+ */
+function joinedValue(values) {
+  if (values.length === 1) return values[0];
+  if (values.some((value) => typeof value !== 'string' && !isPlural(value))) return undefined;
+  if (values.every((value) => typeof value === 'string')) return values.join(' ');
+  const categories = new Set(values.flatMap((value) => (isPlural(value) ? Object.keys(value) : [])));
+  const member = (value, category) => (typeof value === 'string' ? value : (value[category] ?? value.other));
+  return Object.fromEntries(
+    [...categories]
+      .map((category) => [category, values.map((value) => member(value, category))])
+      .filter(([, members]) => members.every((value) => value !== undefined))
+      .map(([category, members]) => [category, members.join(' ')])
+  );
+}
+
+/**
+ * True when two conditions cannot hold at once, as renderedTogether reads
+ * them: conditionsExclude reads them so, or one is the other's negation whole
+ * (negatedBy), as the `!(a && b)` an `@else` holds is its `@if`'s `a && b`
+ * negated, which conditionsExclude, reading `a && b` by its conjuncts, does
+ * not set apart.
+ */
+const conditionsApart = (x, y) =>
+  conditionsExclude(x, y) ||
+  negatedBy(normalCondition(x)) === normalCondition(y) ||
+  negatedBy(normalCondition(y)) === normalCondition(x);
+
+/**
+ * The ways the keys one element shows (shownStates) render, each `{ path,
+ * keys }`: one for each way of holding the conditions they sit under, `path`
+ * holding each condition or its negation (negation), and `keys` the keys none
+ * of whose conditions that way sets apart (conditionsApart), in the order
+ * they stand. So a key under no condition is in every way, a key under an
+ * `@if` with no `@else` is in the ways its condition holds in and not in the
+ * others, an `@if`'s keys and its `@else`'s are in different ways, two
+ * chains' keys meet in each combination, and two `@if`s that exclude each
+ * other are in no way together. Conditions that exclude each other in a way
+ * conditionsApart does not read are read together as well as in turn. A way
+ * may hold no key; none when the element shows no key.
+ */
+function renderedTogether(states) {
+  if (states.length === 0) return [];
+  const atomOf = (condition) => negatedBy(normalCondition(condition)) ?? normalCondition(condition);
+  const atoms = [...new Set(states.flatMap(({ path }) => path.map(atomOf)))];
+  const ways = atoms.reduce(
+    (holdings, atom) => holdings.flatMap((holding) => [[...holding, atom], [...holding, negation(atom)]]),
+    [[]]
+  );
+  return ways.map((holding) => ({
+    path: holding,
+    keys: states
+      .filter(({ path }) => path.every((condition) => !holding.some((held) => conditionsApart(held, condition))))
+      .map(({ key }) => key),
+  }));
+}
+
+/**
+ * The name a literal `aria-labelledby` among `names` gives a control, read
+ * where it points: `{ ids, states }`, `ids` as it lists them and each state
+ * `{ path, keys, line }`, `keys` the catalog keys of the elements it names in
+ * that state, in the order its ids stand, and `line` the attribute's own. An
+ * element is read by what it holds as a control's own words are (readOwnTexts'
+ * `targets`, shownStates), in each way of holding the conditions its keys
+ * sit under (renderedTogether), and the states are every way of taking one
+ * from each element that no condition keeps apart (statesApart). A state in
+ * which the elements show no key is not read: a browser reads past an
+ * `aria-labelledby` that gives no words, and the control's own words name
+ * it there. Null when it is not read: no such `aria-labelledby`, or one
+ * beside another spelling of it among `names`, one that interpolates, one
+ * naming an id the template does not declare once with a literal `id`
+ * (readIds' `declared`, literalId), one naming an element that shows no
+ * catalog key, or one whose elements show none in any state.
+ */
+function pointerStates(attrs, line, names, declared, targets) {
+  const written = namesWritten(attrs, names).filter(({ name }) => !LABEL_NAMES.has(name));
+  if (written.length !== 1) return null;
+  const [{ name, value, index }] = written;
+  if (name !== 'aria-labelledby' || value.includes('{{')) return null;
+  const ids = value.trim().split(/\s+/);
+  if (!ids.every((id) => declared.has(id) && targets.get(id))) return null;
+  let states = [{ path: [], keys: [] }];
+  for (const id of ids) {
+    const ways = renderedTogether(shownStates(targets.get(id)));
+    states = states.flatMap((state) =>
+      ways
+        .filter((way) => !statesApart(state, way))
+        .map((way) => ({ path: [...state.path, ...way.path], keys: [...state.keys, ...way.keys] }))
+    );
+  }
+  const named = states.filter((state) => state.keys.length > 0);
+  const at = line + attrs.slice(0, index).split('\n').length - 1;
+  return named.length === 0 ? null : { ids, states: named.map((state) => ({ ...state, line: at })) };
+}
+
+/**
+ * The eleventh rule's reading of one template: each control named by an
+ * `aria-label` of catalog keys that reaches it (labelStates), or by a literal
+ * `aria-labelledby` read where it points (pointerStates), and showing catalog
+ * keys of its own (readOwnTexts' `seen`, shownStates), a `<mat-label>` not
+ * among them, and each field's control an `aria-label` of catalog keys names,
+ * showing its `<mat-label>`'s keys (readFields), as `{ line, tag, labels,
+ * shown, pairs, hits }`, `line` the opening tag's, and `ids`, the ids it
+ * points at, for one named by its `aria-labelledby`. `pairs` counts the
+ * name's keys and shown keys set beside each other: two whose states no
+ * condition keeps apart, a condition of one excluding one of the other's as
+ * two `@if`s are read (statesApart). Each pair is read in every locale
+ * `catalogs` holds that INTL_LOCALES knows (catalogLeaf, joinedValue,
+ * memberPairs), the marks at the edges folded on both sides (foldEdges),
+ * each placeholder read as a word (slotted) and shown words with no letter
+ * or digit not read (WORD_CHARACTER), and `hits` are those whose name does
+ * not hold the shown words (holdsShownWords): `{ line, tag, key, shown,
+ * locale, reads, shows, missing }`, `line` the label's or the pointer's own,
+ * `key` the name's keys joined ` + `, `shown` the shown key, `reads` and
+ * `shows` the sentences compared, `missing` the shown words the name lacks
+ * (missingWords), `category` beside them where a plural is read by its
+ * category, and for a pointer `ids`.
+ */
+function readLabelInName(source, catalogs) {
+  const kept = new Map();
+  const targets = new Map();
+  readOwnTexts(source, kept, targets);
+  const labelOf = new Map(readFields(source).map(({ label, control }) => [control.at, label]));
+  const { declared } = readIds(source);
+  const locales = Object.keys(catalogs).filter((locale) => Object.hasOwn(INTL_LOCALES, locale));
+  const reads = [];
+  walkTemplate(source, ({ name, attrs, line, at }) => {
+    const field = labelOf.get(at);
+    const seen = field !== undefined ? kept.get(field) : name === 'mat-label' ? undefined : kept.get(at);
+    if (seen === undefined) return;
+    const names = TOGGLE_TAGS.has(name) ? TOGGLE_NAMES : CHIP_TAGS.has(name) ? CHIP_NAMES : THUMB_NAMES;
+    const pointer = field === undefined ? pointerStates(attrs, line, names, declared, targets) : null;
+    const labels =
+      pointer?.states ?? labelStates(attrs, line, names).map(({ key, ...state }) => ({ ...state, keys: [key] }));
+    const shown = shownStates(seen);
+    if (labels.length === 0 || shown.length === 0) return;
+    const pairs = new Map();
+    for (const label of labels) {
+      for (const words of shown) {
+        if (statesApart(label, words)) continue;
+        pairs.set(`${label.line} ${label.keys.join(' + ')} ${words.key}`, { label, words });
+      }
+    }
+    const hits = new Map();
+    for (const { label, words } of pairs.values()) {
+      for (const locale of locales) {
+        const catalog = catalogs[locale];
+        const named = joinedValue(label.keys.map((key) => catalogLeaf(catalog, key)));
+        for (const [reads, shows, category] of memberPairs(named, catalogLeaf(catalog, words.key))) {
+          const held = foldEdges(shows);
+          if (!WORD_CHARACTER.test(held) || holdsShownWords(slotted(foldEdges(reads)), slotted(held), locale)) continue;
+          const key = label.keys.join(' + ');
+          const hit = { line: label.line, tag: name, key, shown: words.key, locale, ...(category ? { category } : {}), reads, shows };
+          hit.missing = missingWords(reads, shows, locale);
+          if (pointer) hit.ids = pointer.ids;
+          hits.set(JSON.stringify(hit), hit);
+        }
+      }
+    }
+    reads.push({
+      line,
+      tag: name,
+      labels: [...new Set(labels.flatMap(({ keys }) => keys))],
+      shown: [...new Set(shown.map(({ key }) => key))],
+      pairs: pairs.size,
+      hits: [...hits.values()],
+      ...(pointer ? { ids: pointer.ids } : {}),
+    });
+  });
+  return reads;
+}
+
+/**
+ * Every name that does not hold the words its control shows, in some locale
+ * of `catalogs`, a map from each of en, ja and tc to its parsed catalog, as
+ * readLabelInName reads them: `{ line, tag, key, shown, locale, reads, shows,
+ * missing }` for each, with `category` where a plural is read by its
+ * category, `line` being the label's own and `key` its key, or for a name an
+ * `aria-labelledby` gives, the pointer's line, the keys of the elements it
+ * names joined ` + `, and `ids` beside them.
+ */
+export function scanLabelInName(source, catalogs) {
+  return readLabelInName(source, catalogs).flatMap(({ hits }) => hits);
+}
+
+/**
+ * Names that do not hold the words their control shows, outside what the
+ * change that brought the eleventh rule fixed. Rows as ITEMLESS_FROZEN's,
+ * read by againstFrozen (labelInNameAcross), the key being the name's as its
+ * hits give it, and the count its hits, not its controls: one for each
+ * language, shown key and plural category the name fails in, so a name that
+ * splits one shown key in en, ja and tc counts 3, and the same name failing
+ * in one more language drifts its row. `why` says which control it is and
+ * why its name could not hold its words in that change. Empty is the goal,
+ * and the rule landed with it empty.
+ */
+export const LABEL_IN_NAME_FROZEN = [];
+
+/**
+ * The eleventh rule across the templates the run reads, `{ key, source,
+ * offset }` each, `key` its repo-relative file and `offset` the lines before
+ * its source in that file: `names` the names it reads (readLabelInName),
+ * `pointers` those an `aria-labelledby` gives, `pairs` their pairs of keys,
+ * `unheld` every hit with its `site`, `file:line`, and `fresh` and `drift`,
+ * the hits set against `frozen` (againstFrozen).
+ */
+function labelInNameAcross(sources, catalogs, frozen) {
+  let names = 0;
+  let pointers = 0;
+  let pairs = 0;
+  const unheld = [];
+  for (const template of sources) {
+    for (const read of readLabelInName(template.source, catalogs)) {
+      names++;
+      if (read.ids) pointers++;
+      pairs += read.pairs;
+      for (const hit of read.hits) unheld.push({ ...hit, site: `${template.key}:${hit.line + template.offset}` });
+    }
+  }
+  return { names, pointers, pairs, unheld, ...againstFrozen(unheld, frozen) };
+}
+
+/** Quoted keys as a sentence lists them: `'a'`, `'a' and 'b'`, `'a', 'b' and 'c'`. */
+const quotedKeys = (keys) =>
+  keys.length === 1 ? `'${keys[0]}'` : `${keys.slice(0, -1).map((key) => `'${key}'`).join(', ')} and '${keys.at(-1)}'`;
+
+/**
+ * The lines the run prints for the eleventh rule's `findings`, each a hit
+ * with its `site`, two for each: what the name reads in the hit's language,
+ * the plural category it is read in where a plural is, beside what its
+ * control shows, and the shown words it lacks (missingWords); then the fix.
+ * A name an `aria-label` gives, or an `aria-labelledby` that fails beside a
+ * shown key in some of `locales` and not in all, asks for its keys in that
+ * language's catalog to hold the shown words as the rule reads them, the
+ * marks at the edges folded (foldEdges): the element it points at holds
+ * them in another language, so that language's keys split them. An
+ * `aria-labelledby` that fails beside a shown key in every one of `locales`
+ * asks to point at the element that shows them, a hint left to
+ * `aria-describedby`.
+ */
+function labelInNameLines(findings, locales) {
+  const failsIn = (finding) =>
+    new Set(
+      findings
+        .filter(({ site, key, shown }) => site === finding.site && key === finding.key && shown === finding.shown)
+        .map(({ locale }) => locale)
+    );
+  return findings.flatMap((finding) => {
+    const { site, tag, key, shown, locale, category, reads, shows, missing, ids } = finding;
+    const read = `reads "${reads}" in ${locale}${category ? ` (${category})` : ''}`;
+    const lacks = `it lacks ${missing.map((word) => `"${word}"`).join(', ')}`;
+    const keys = key.split(' + ');
+    const hold = keys.length === 1 ? ' it holds' : ', joined by a space, they hold';
+    const reword = `    → reword ${quotedKeys(keys)} in ${locale}.json so that${hold} "${foldEdges(shows)}" whole, as words\n`;
+    if (!ids) return [`  ${site}  <${tag}> '${key}' ${read}, beside '${shown}' showing "${shows}": ${lacks}`, reword];
+    const everywhere = locales.every((each) => failsIn(finding).has(each));
+    return [
+      `  ${site}  <${tag}> aria-labelledby="${ids.join(' ')}" ${read} ('${key}'), beside '${shown}' showing "${shows}": ${lacks}`,
+      everywhere ? `    → point aria-labelledby at the element that shows "${shows}", and a hint at aria-describedby\n` : reword,
+    ];
+  });
+}
+
+/**
+ * The file inputs of one template as the twelfth rule reads them: each
+ * `<input>` whose literal `type` is `file`, in any case, as `{ line, refs,
+ * inside }`, `line` its opening tag's, `refs` the references it declares
+ * with no value, `#ref` or `ref-ref` (one with a value names a directive the
+ * input exports), and `inside` each open element around it whose `(click)`
+ * or `on-click` reads one of them (namesRead), `{ tag, line, ref, handler }`,
+ * outermost first. The tags are walked over the masked template with
+ * ANY_TAG, as scanOptionIcons walks them, walkTemplate left to the rules
+ * that read blocks: a control-flow block is no element and is read through,
+ * a closing tag closes the innermost open element of its name and every one
+ * opened inside it, and a void or self-closing element holds nothing.
+ */
+function readFileInputs(source) {
+  const masked = maskComments(source);
+  const inputs = [];
+  const open = [];
+  ANY_TAG.lastIndex = 0;
+  let match;
+  while ((match = ANY_TAG.exec(masked)) !== null) {
+    const [, closing, rawName, attrs] = match;
+    const name = rawName.toLowerCase();
+    if (closing) {
+      const at = open.map((element) => element.name).lastIndexOf(name);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const attributes = attributesOf(attrs);
+    const isFile = attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'type' && value?.toLowerCase() === 'file');
+    if (name === 'input' && isFile) {
+      const refs = attributes
+        .filter(({ value }) => value === undefined || value === '')
+        .map(({ name: attr }) => (attr.startsWith('#') ? attr.slice(1) : attr.startsWith('ref-') ? attr.slice(4) : ''))
+        .filter(Boolean);
+      const inside = [];
+      for (const element of open) {
+        for (const handler of element.clicks) {
+          const read = namesRead(handler);
+          const ref = refs.find((each) => read.includes(each));
+          if (ref !== undefined) inside.push({ tag: element.name, line: lineOf(masked, element.index), ref, handler });
+        }
+      }
+      inputs.push({ line: lineOf(masked, match.index), refs, inside });
+    }
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const clicks = attributes
+      .filter(({ name: attr, value }) => CLICK_BINDINGS.has(attr) && value !== undefined)
+      .map(({ value }) => value);
+    open.push({ name, index: match.index, clicks });
+  }
+  return inputs;
+}
+
+/**
+ * Every file input inside an element whose click reads its reference, one
+ * hit for each such element (readFileInputs): `{ line, ref, tag, at,
+ * handler }`, `line` the input's, `ref` the reference read, `tag` and `at`
+ * the element's tag and line, and `handler` its click's expression.
+ */
+export function scanFileInputsInsideClick(source) {
+  return readFileInputs(source).flatMap(({ line, inside }) =>
+    inside.map(({ tag, line: at, ref, handler }) => ({ line, ref, tag, at, handler }))
+  );
+}
+
 /**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
@@ -1888,11 +4271,11 @@ export function groupHint() {
  *
  * With `casesApart`, a selector under an `@case` on the `@for`'s own item is
  * stamped once (walkTemplate), as the dashboard stamps each of its cards,
- * unless two or more of that switch's cases reach it, written there or
- * stamped by what they stamp (heldApartAcross, or `apart` when the caller
- * has it): then it renders once per item that reaches any of them, as the
- * dashboard's card menu and empty state render once per card, and stays
- * repeated.
+ * unless two or more cases lifting that `@for` reach it, in one switch or in
+ * two, written there or stamped by what they stamp (heldApartAcross, or
+ * `apart` when the caller has it): then it renders once per item that
+ * reaches any of them, as the dashboard's card menu and empty state render
+ * once per card, and stays repeated.
  */
 export function repeatedTemplates(templates, { casesApart = false, apart = null } = {}) {
   const bySelector = selectorIndex(templates);
@@ -1907,8 +4290,6 @@ export function repeatedTemplates(templates, { casesApart = false, apart = null 
     );
     return { key, found };
   });
-  // A component two cases of one held-apart switch reach, written there or
-  // stamped by what they stamp, renders once per item reaching either.
   const reachedApart = casesApart ? (apart ?? heldApartAcross(templates)).selectors : new Set();
   const repeated = new Set(templates.filter(({ selector }) => reachedApart.has(selector)).map(({ key }) => key));
   let grew = true;
@@ -1934,13 +4315,16 @@ export function repeatedTemplates(templates, { casesApart = false, apart = null 
  * components another template stamps once per item, an `@case` on the
  * `@for`'s own item held apart (repeatedTemplates with `casesApart`), and
  * each template's controls scanned with its component's verdict and the keys
- * two cases of a held-apart switch reach in it (heldApartAcross,
+ * two held-apart cases lifting one `@for` reach in it (heldApartAcross,
  * scanItemlessLabels). `templates` is a list of
- * `{ key, selector, source, offset }`. Returns `{ hits, keys, apart }`: each
- * hit as `{ site, tag, key, via }`, `site` the template's key and the hit's
- * line in its file (the label's, or the opening tag's for a control named by
- * its text), `keys` the set of repeated templates, and `apart`
- * heldApartAcross's verdict, which scanSiblingsAcross reads too.
+ * `{ key, selector, source, offset }`. Returns `{ hits, keys, apart, unread }`:
+ * each hit as `{ site, tag, key, via }`, `site` the template's key and the
+ * hit's line in its file (the label's, or the opening tag's for a control
+ * named by its text), `keys` the set of repeated templates, `apart`
+ * heldApartAcross's verdict, which scanSiblingsAcross reads too, and `unread`
+ * the fields stamped once per item this rule leaves out (unreadFields), each
+ * as `{ site, tag, key }` at its label, so the run says how many it does not
+ * judge.
  */
 export function scanItemlessAcross(templates) {
   const apart = heldApartAcross(templates);
@@ -1951,7 +4335,28 @@ export function scanItemlessAcross(templates) {
       hits.push({ site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, key: hit.key, via: hit.via });
     }
   }
-  return { hits, keys, apart };
+  const unread = templates.flatMap((template) =>
+    unreadFields(template.source, keys.has(template.key), acrossOf(apart, template.key)).map((field) => ({
+      site: `${template.key}:${field.line + template.offset}`,
+      tag: field.tag,
+      key: field.key,
+    }))
+  );
+  return { hits, keys, apart, unread };
+}
+
+/**
+ * The fields of one template stamped once per item, each named by its
+ * `<mat-label>` alone with a label of bare keys (readHeldApart's
+ * `via: 'field'`), that the sixth rule does not read (perItemReads) and the
+ * ninth leaves to it as repeated. Each gives every copy one name, so it is
+ * counted rather than passed in silence. Returns `{ line, tag, key }` for
+ * each, `line` the label's.
+ */
+function unreadFields(source, componentRepeated, across) {
+  return readPerItem(source, componentRepeated, across)
+    .filter((control) => control.perItem && control.via === 'field')
+    .map(({ line, tag, key }) => ({ line, tag, key }));
 }
 
 /** heldApartAcross's verdict for one template, as scanItemlessLabels takes it. */
@@ -1963,30 +4368,179 @@ function acrossOf(apart, key) {
  * The ninth rule over every template, each read with what the sixth rule
  * decided of it (`keys`, the repeated templates, and `apart`, as
  * scanItemlessAcross returns them), so a control the sixth rule reports is
- * not reported twice. Returns `{ hits, read }`: each hit as
- * `{ site, tag, key, beside }`, `beside` the lines in its file of the
- * controls it shares a key with, and `read` how many controls rendered once
- * and named by a bare `aria-label` were read.
+ * not reported twice, and with what the fourth decided (`menuKeys`, the
+ * templates repeatedTemplates reads as repeated with no case held apart,
+ * read from `templates` when not given), so neither is a "More actions"
+ * trigger that rule reports. Each template is read alone first, and then
+ * with the components it stamps once (reachOnce). Returns `{ hits, read }`:
+ * each hit of one template as `{ site, tag, key, via, beside }`, `via` where
+ * its name comes from and `beside` the lines in its file of the controls it
+ * shares a key with; each hit across templates as `{ site, tag, key, via,
+ * beside, page }`, `beside` the sites in other files of the controls it
+ * shares a key with on `page`, the template that stamps them; and `read` how
+ * many controls rendered once and named by a bare `aria-label` or by their
+ * own text of bare keys, or fields by a bare `<mat-label>`, were read
+ * (readOnce).
  */
-export function scanSiblingsAcross(templates, { keys, apart }) {
+export function scanSiblingsAcross(templates, { keys, apart, menuKeys = repeatedTemplates(templates) }) {
   const hits = [];
   let read = 0;
   for (const template of templates) {
     const componentRepeated = keys.has(template.key);
     const across = acrossOf(apart, template.key);
-    read += readPerItem(template.source, componentRepeated, across).filter(
-      (control) => !control.perItem && control.via === 'label'
-    ).length;
-    for (const hit of scanSiblingLabels(template.source, componentRepeated, across)) {
+    const menuRepeated = menuKeys.has(template.key);
+    read += readOnce(template.source, componentRepeated, across, menuRepeated).length;
+    for (const hit of scanSiblingLabels(template.source, componentRepeated, across, menuRepeated)) {
       hits.push({
         site: `${template.key}:${hit.line + template.offset}`,
         tag: hit.tag,
         key: hit.key,
+        via: hit.via,
         beside: hit.beside.map((line) => line + template.offset),
       });
     }
   }
+  hits.push(...reachOnce(templates, { keys, apart, menuKeys }));
   return { hits, read };
+}
+
+/**
+ * How many controls the ninth rule's hits name (scanSiblingsAcross), `{
+ * controls, byText, onPage }`: all, those named by their own text, and those
+ * beside one of another component on their page. Each site is counted once,
+ * though a control has a hit for its own template and one for each page it
+ * stands on beside another's: the shared dialog header's close has one in
+ * each dialog that stamps it.
+ */
+function siblingCounts(hits) {
+  const sites = (kept) => new Set(kept.map((hit) => hit.site)).size;
+  return {
+    controls: sites(hits),
+    byText: sites(hits.filter((hit) => hit.via === 'text')),
+    onPage: sites(hits.filter((hit) => hit.page !== undefined)),
+  };
+}
+
+/**
+ * The arms of one component read on a page, each named within `scope`, the
+ * component's place among the stamps that lead to it, and carrying it, so an
+ * arm of one component never stands in a chain of another's and a condition
+ * is read against those of its own component only (exclusiveArms).
+ */
+const armsIn = (scope, arms) =>
+  arms.map((arm) => ({ ...arm, chainAt: `${scope} ${arm.chainAt}`, armAt: `${scope} ${arm.armAt}`, scope }));
+
+/**
+ * What a control does (actionOf) as a page reads it, its handler and a bound
+ * result named within the scope that runs them, so `close()` in a child and
+ * `close()` in its page are two handlers. A handler that is only `x.emit()`
+ * runs what its stamp binds to `x` (outputsOf), in the stamp's scope, and so
+ * on up `chain`, the stamps from the page down to the control's component,
+ * each `{ scope, outputs }`: a dialog header's close, `closed.emit()`, runs
+ * its dialog's `close()` when the dialog stamps it `(closed)="close()"`. An
+ * emit its stamp does not bind stays the child's own. Null when the control
+ * says nothing, or when a stamp's handler on the way reads a name its
+ * template declares.
+ */
+function actionIn(action, scope, chain) {
+  if (!action) return null;
+  let click = action.click;
+  let runs = scope;
+  for (let level = chain.length - 1; click !== null && level >= 0; level--) {
+    const output = EMIT.exec(click)?.[1];
+    if (output === undefined || !chain[level].outputs.has(output)) break;
+    click = chain[level].outputs.get(output);
+    if (click === null) return null;
+    runs = chain[level].scope;
+  }
+  return {
+    click: click === null ? null : `${runs} ${click}`,
+    close: action.closeBound ? `${scope} ${action.close}` : action.close,
+  };
+}
+
+/**
+ * The ninth rule across templates: each template read as a page, with the
+ * components it stamps outside every repeat, and those they stamp, to any
+ * depth (readHeldApart's `stamps`), a component that stamps itself or an
+ * ancestor read once around the loop. Each component's controls are those
+ * readOnce leaves it, read with its own verdicts as scanSiblingsAcross reads
+ * them, so a component the sixth rule reads as repeated adds none. A child's
+ * arms are named within its scope and led by the arms its stamp sits in
+ * (armsIn), and what it does is read in the scope that runs it (actionIn).
+ * Two controls of two different files on one page that share a key, can be
+ * set beside each other (comparable), can show at once (exclusiveArms) and
+ * are not one action (oneAction) are a pair; two of one file are that
+ * template's own reading's, and are not read here. A pair is reported once,
+ * on the nearest page that stamps both, as one hit at each of its two
+ * controls, `{ site, tag, key, via, beside, page }`, `beside` the sites it
+ * stands beside on `page`.
+ */
+function reachOnce(templates, { keys, apart, menuKeys }) {
+  const bySelector = selectorIndex(templates);
+  const byKey = new Map(templates.map((template) => [template.key, template]));
+  const reads = new Map();
+  const readOf = (key) => {
+    if (!reads.has(key)) {
+      const { source } = byKey.get(key);
+      reads.set(key, {
+        once: readOnce(source, keys.has(key), acrossOf(apart, key), menuKeys.has(key)),
+        stamps: readHeldApart(source, bySelector).stamps.filter((stamp) => !stamp.repeated),
+      });
+    }
+    return reads.get(key);
+  };
+  const gather = (key, scope, lead, chain) => {
+    const { once, stamps } = readOf(key);
+    const { offset } = byKey.get(key);
+    const found = once.map((control) => ({
+      ...control,
+      file: key,
+      site: `${key}:${control.line + offset}`,
+      depth: chain.length,
+      arms: [...lead, ...armsIn(scope, control.arms)],
+      action: actionIn(control.action, scope, chain),
+    }));
+    for (const stamp of stamps) {
+      for (const child of bySelector.get(stamp.name)) {
+        if (child === key || chain.some((link) => link.key === child)) continue;
+        const link = { key, scope, outputs: stamp.outputs };
+        found.push(...gather(child, `${scope}>${stamp.at}`, [...lead, ...armsIn(scope, stamp.arms)], [...chain, link]));
+      }
+    }
+    return found;
+  };
+  const pairs = new Map();
+  for (const { key } of templates) {
+    const found = gather(key, key, [], []);
+    for (const [i, a] of found.entries()) {
+      for (const b of found.slice(i + 1)) {
+        if (a.file === b.file || !keysOf(a.key).some((label) => keysOf(b.key).includes(label))) continue;
+        if (!comparable(a, b) || exclusiveArms(a.arms, b.arms) || oneAction(a, b)) continue;
+        const [first, second] = [a, b].sort((x, y) => x.site.localeCompare(y.site, 'en', { numeric: true }));
+        const id = `${first.site} ${second.site}`;
+        const depth = Math.max(a.depth, b.depth);
+        if (!pairs.has(id) || pairs.get(id).depth > depth) pairs.set(id, { first, second, page: key, depth });
+      }
+    }
+  }
+  const hits = new Map();
+  for (const { first, second, page } of pairs.values()) {
+    for (const [control, other] of [
+      [first, second],
+      [second, first],
+    ]) {
+      const id = `${control.site} ${page}`;
+      if (!hits.has(id)) {
+        hits.set(id, { site: control.site, tag: control.tag, key: control.key, via: control.via, beside: [], page });
+      }
+      hits.get(id).beside.push(other.site);
+    }
+  }
+  const bySite = (x, y) => x.localeCompare(y, 'en', { numeric: true });
+  return [...hits.values()]
+    .map((hit) => ({ ...hit, beside: hit.beside.sort(bySite) }))
+    .sort((x, y) => bySite(x.site, y.site) || bySite(x.page, y.page));
 }
 
 /**
@@ -1997,7 +4551,6 @@ export function scanSiblingsAcross(templates, { keys, apart }) {
 export function inlineTemplateOf(source) {
   const inline = /\btemplate:\s*`([\s\S]*?)`/.exec(source)?.[1];
   if (inline === undefined) return null;
-  // A hit's line counts from the template's first line, the backtick's.
   return { source: inline, offset: lineOf(source, source.indexOf(inline)) - 1 };
 }
 
@@ -2061,8 +4614,6 @@ function run() {
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
     const hasIcon = source.includes('<mat-icon');
-    // A file with a progress indicator and no mat-icon must still be read,
-    // for the progress rule below.
     const hasProgress = /<mat-(spinner|progress-bar|progress-spinner)\b/.test(source);
     if (!hasIcon && !hasProgress) continue;
     const masked = maskComments(source);
@@ -2098,8 +4649,6 @@ function run() {
     }
   }
 
-  // The menu rule needs every template at once: whether a component is
-  // repeated is decided by the templates that use it.
   const sources = templatesOf(files);
   const repeatedKeys = repeatedTemplates(sources);
   let triggers = 0;
@@ -2117,8 +4666,6 @@ function run() {
     }
   }
 
-  // The tooltip rule needs the same structure: an <ng-template> around an icon
-  // exempts it, and only a template's own tags say whether one is open.
   let tooltipFlags = 0;
   let reachableFlags = 0;
   for (const template of sources) {
@@ -2133,23 +4680,16 @@ function run() {
     }
   }
 
-  // The per-item rule reads each template's own repeats and the components
-  // other templates stamp per item, holding apart an @case on the @for's own
-  // item, and sets what it finds against the rows frozen when it landed.
-  const { hits: itemless, keys: itemlessKeys, apart } = scanItemlessAcross(sources);
+  const { hits: itemless, keys: itemlessKeys, apart, unread: unreadPerItem } = scanItemlessAcross(sources);
   const { fresh, drift } = againstFrozen(itemless, ITEMLESS_FROZEN);
   for (const hit of fresh) findings.push({ rule: 'itemless', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via });
   for (const row of drift) findings.push({ rule: 'itemless-drift', site: row.file, ...row });
 
-  // The sibling rule reads the controls rendered once, with what the per-item
-  // rule decided, so no control is reported by both.
-  const siblings = scanSiblingsAcross(sources, { keys: itemlessKeys, apart });
+  const siblings = scanSiblingsAcross(sources, { keys: itemlessKeys, apart, menuKeys: repeatedKeys });
   for (const hit of siblings.hits) {
-    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, beside: hit.beside });
+    findings.push({ rule: 'sibling', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via, beside: hit.beside, page: hit.page });
   }
 
-  // The id rule reads each template whole, since a reference may come before
-  // the element it names.
   let idReferences = 0;
   for (const template of sources) {
     idReferences += readIds(template.source).references.length;
@@ -2158,10 +4698,7 @@ function run() {
     }
   }
 
-  // The unnamed-control rule reads what each control holds across the
-  // branches of its blocks, and each slider's thumbs, and sets what it finds
-  // against the rows frozen when it landed.
-  const controlKinds = { toggle: 0, plain: 0, slider: 0 };
+  const controlKinds = { toggle: 0, chip: 0, plain: 0, slider: 0 };
   let byContent = 0;
   let holdingBlocks = 0;
   const unnamed = [];
@@ -2174,16 +4711,22 @@ function run() {
       if (control.blocks) holdingBlocks++;
     }
     for (const hit of unnamedAmong(controls)) {
-      unnamed.push({ site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, key: hit.tag, sometimes: hit.sometimes });
+      unnamed.push({ ...hit, site: `${template.key}:${hit.line + template.offset}`, key: hit.tag });
     }
   }
   const unnamedVerdict = againstFrozen(unnamed, UNNAMED_FROZEN);
   for (const hit of unnamedVerdict.fresh) {
-    findings.push({ rule: 'unnamed', site: hit.site, tag: hit.tag, sometimes: hit.sometimes });
+    findings.push({
+      rule: 'unnamed',
+      site: hit.site,
+      tag: hit.tag,
+      sometimes: hit.sometimes,
+      hiddenBound: hit.hiddenBound,
+      labelAbsent: hit.labelAbsent,
+    });
   }
   for (const row of unnamedVerdict.drift) findings.push({ rule: 'unnamed-drift', site: row.file, ...row });
 
-  // The group rule reads each single-choice group's own tag.
   let groups = 0;
   let unnamedGroups = 0;
   for (const template of sources) {
@@ -2191,6 +4734,57 @@ function run() {
     for (const hit of scanUnnamedGroups(template.source)) {
       unnamedGroups++;
       findings.push({ rule: 'group', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag });
+    }
+  }
+  let boundRoles = 0;
+  for (const template of sources) {
+    for (const hit of scanBoundRoles(template.source)) {
+      boundRoles++;
+      findings.push({ rule: 'role', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, attr: hit.attr });
+    }
+  }
+  let hostSources = 0;
+  for (const file of files.filter((path) => path.endsWith('.ts'))) {
+    const source = readFileSync(file, 'utf8');
+    if (!DECORATED.test(source)) continue;
+    hostSources++;
+    for (const hit of scanHostRoles(source)) {
+      const site = `${posix(file)}:${hit.line}`;
+      if (hit.bound) {
+        boundRoles++;
+        findings.push({ rule: 'role', site, tag: 'host', attr: hit.attr });
+      } else {
+        unnamedGroups++;
+        findings.push({ rule: 'group', site, tag: 'host' });
+      }
+    }
+  }
+
+  const catalogs = Object.fromEntries(
+    ['en', 'ja', 'tc'].map((locale) => [locale, JSON.parse(readFileSync(join(CATALOG_DIR, `${locale}.json`), 'utf8'))])
+  );
+  const labelInName = labelInNameAcross(sources, catalogs, LABEL_IN_NAME_FROZEN);
+  for (const { line, ...hit } of labelInName.fresh) findings.push({ rule: 'label-in-name', ...hit });
+  for (const row of labelInName.drift) findings.push({ rule: 'label-in-name-drift', site: row.file, ...row });
+
+  let fileInputs = 0;
+  let referencedInputs = 0;
+  let fileInputHits = 0;
+  for (const template of sources) {
+    for (const input of readFileInputs(template.source)) {
+      fileInputs++;
+      if (input.refs.length > 0) referencedInputs++;
+    }
+    for (const hit of scanFileInputsInsideClick(template.source)) {
+      fileInputHits++;
+      findings.push({
+        rule: 'file-input',
+        site: `${template.key}:${hit.line + template.offset}`,
+        ref: hit.ref,
+        area: hit.tag,
+        at: hit.at + template.offset,
+        handler: hit.handler,
+      });
     }
   }
 
@@ -2219,19 +4813,24 @@ function run() {
       `${itemless.length} take their name from a key with no parameters ` +
       `(${itemless.length - itemlessByText} by their aria-label, ${itemlessByText} by their own text), ` +
       `${ITEMLESS_FROZEN.reduce((sum, row) => sum + row.count, 0)} frozen by name; ` +
+      `${unreadPerItem.length} field(s) take theirs from a mat-label of bare keys and are not read (perItemReads); ` +
       `${itemlessKeys.size} template(s) belong to a component another template stamps once per item.`
   );
+  const siblingCount = siblingCounts(siblings.hits);
   console.log(
-    `Checked ${siblings.read} control(s) rendered once and named by an aria-label with a key with no ` +
-      `parameters across ${sources.length} template(s): ${siblings.hits.length} share a key with a ` +
-      `control of their template that can show beside them.`
+    `Checked ${siblings.read} control(s) rendered once and named by an aria-label or by their own text, or as ` +
+      `a field by its mat-label, with a key with no parameters across ${sources.length} template(s), each ` +
+      `template read alone and with the components it stamps once: ${siblingCount.controls} share a key with ` +
+      `a control that can show beside them (${siblingCount.byText} named by their own text, ${siblingCount.onPage} beside ` +
+      `one of another component on their page).`
   );
   console.log(
     `Checked ${idReferences} id(s) named by a literal aria-labelledby, aria-describedby, ` +
       `aria-controls, aria-owns or for across ${sources.length} template(s).`
   );
   console.log(
-    `Checked ${controlKinds.toggle} checkbox, slide toggle and radio button tag(s), ` +
+    `Checked ${controlKinds.toggle} checkbox, slide toggle, radio button and button toggle tag(s), ` +
+      `${controlKinds.chip} chip option(s) and chip row(s), ` +
       `${controlKinds.plain} button(s), link(s) and element(s) with a control's role, and ` +
       `${controlKinds.slider} slider(s) across ${sources.length} template(s): ${byContent} take their name ` +
       `from what they hold, ${holdingBlocks} of them hold a control-flow block; ${unnamed.length} name ` +
@@ -2239,8 +4838,23 @@ function run() {
       `${UNNAMED_FROZEN.reduce((sum, row) => sum + row.count, 0)} frozen by name.`
   );
   console.log(
-    `Checked ${groups} single-choice group(s), toggle groups that are not multiple, radio groups and ` +
-      `elements with role="radiogroup", across ${sources.length} template(s): ${unnamedGroups} carry no name.`
+    `Checked ${groups} single-choice group(s), toggle groups that may be single, radio groups and ` +
+      `elements with role="radiogroup", across ${sources.length} template(s), and the host metadata of ` +
+      `${hostSources} component and directive source(s): ${unnamedGroups} carry no name, and ${boundRoles} ` +
+      `role(s) are bound where the gate cannot read them.`
+  );
+  console.log(
+    `Checked ${labelInName.names} name(s) of catalog keys set beside the catalog keys their control shows, ` +
+      `${labelInName.pointers} of them given by a literal aria-labelledby and read where it points, across ` +
+      `${sources.length} template(s), ${labelInName.pairs} pair(s) of a name's key and a shown key that can show together, ` +
+      `each in ${Object.keys(catalogs).join(', ')}: ${new Set(labelInName.unheld.map(({ site }) => site)).size} name(s) do not hold the words their control shows ` +
+      `in some language, ${LABEL_IN_NAME_FROZEN.reduce((sum, row) => sum + row.count, 0)} hit(s) frozen by name, ` +
+      `one for each language, shown key and plural category a frozen name fails in.`
+  );
+  console.log(
+    `Checked ${fileInputs} input(s) with a literal type="file" across ${sources.length} template(s), ` +
+      `${referencedInputs} of them declaring a reference: ${fileInputHits} time(s) an element around one ` +
+      `reads its reference in a (click) or an on-click.`
   );
 
   if (findings.length > 0) {
@@ -2257,6 +4871,10 @@ function run() {
     const unnamedFindings = findings.filter((f) => f.rule === 'unnamed');
     const unnamedDriftFindings = findings.filter((f) => f.rule === 'unnamed-drift');
     const groupFindings = findings.filter((f) => f.rule === 'group');
+    const roleFindings = findings.filter((f) => f.rule === 'role');
+    const labelInNameFindings = findings.filter((f) => f.rule === 'label-in-name');
+    const labelInNameDriftFindings = findings.filter((f) => f.rule === 'label-in-name-drift');
+    const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -2270,9 +4888,10 @@ function run() {
           `[attr.aria-hidden] does not count, because HostAttributeToken reads the\n` +
           `static attribute. So role="img" and a bound aria-label are not enough on\n` +
           `their own, and the icon is announced to nobody. Write aria-hidden="false"\n` +
-          `beside the label, as transaction-list.component.html:135 does. An icon\n` +
-          `that is meant to stay silent inside an already-labelled control takes a\n` +
-          `literal aria-hidden="true" instead, which this check accepts.\n` +
+          `beside the label, as mat-icon.split-indicator does in\n` +
+          `transaction-list.component.html. An icon that is meant to stay silent\n` +
+          `inside an already-labelled control takes a literal aria-hidden="true"\n` +
+          `instead, which this check accepts.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -2395,22 +5014,38 @@ function run() {
     }
 
     if (siblingFindings.length > 0) {
-      console.error(`\n${siblingFindings.length} control(s) share a name with a control that can show beside them:\n`);
+      console.error(`\n${siblingCounts(siblingFindings).controls} control(s) share a name with a control that can show beside them:\n`);
       for (const finding of siblingFindings) {
-        const beside = finding.beside.map((line) => `:${line}`).join(', ');
-        console.error(`  ${finding.site}  <${finding.tag}> '${finding.key}' | translate, beside ${beside}`);
-        console.error(`    → ${siblingHint()}\n`);
+        const beside =
+          finding.page === undefined
+            ? finding.beside.map((line) => `:${line}`).join(', ')
+            : `${finding.beside.join(', ')}, read together on ${finding.page}`;
+        if (finding.via === 'text') {
+          console.error(`  ${finding.site}  <${finding.tag}> text {{ '${finding.key}' | translate }}, beside ${beside}`);
+          console.error(`    → ${siblingTextHint()}\n`);
+        } else {
+          console.error(`  ${finding.site}  <${finding.tag}> '${finding.key}' | translate, beside ${beside}`);
+          console.error(`    → ${siblingHint()}\n`);
+        }
       }
       console.error(
         `Two controls of one template named by one key with no parameters read one\n` +
-          `name, and when both can render at once a screen reader moving between\n` +
-          `them hears the same button twice and nothing that says which offer it\n` +
-          `closes or which key it removes. Name each by what it acts on: the\n` +
-          `transaction form's two dismissals have a key each, and the AI page's three\n` +
-          `removes name their provider. Two controls in different arms of one\n` +
-          `@if…@else, or in different cases of one @switch that is not on its @for's\n` +
-          `own item, never show together and may share a name; each item of an @for\n` +
+          `name, by their aria-label or by their own text, and so do two of two\n` +
+          `components one page stamps once, as the dashboard's budget alert and its\n` +
+          `weekly recap were. When both can render\n` +
+          `at once a screen reader moving between them hears the same button twice\n` +
+          `and nothing that says which offer it closes or which key it removes. Name\n` +
+          `each by what it acts on: the transaction form's two dismissals have a key\n` +
+          `each, and the AI page's three removes name their provider. A control named\n` +
+          `by its own text keeps those words inside the name that says what it acts\n` +
+          `on, so a speech user can say what they see: the AI page's Test Key reads\n` +
+          `"Test Key for" its provider. Two controls in different arms of one\n` +
+          `@if…@else, in different cases of one @switch that is not on its @for's\n` +
+          `own item, or in two steps of one stepper or two tabs of one tab group,\n` +
+          `never show together and may share a name; each item of an @for\n` +
           `renders its own case of a switch on it, so two cards show two cases at once.\n` +
+          `Two that do one thing, ending in one handler or closing the dialog with one\n` +
+          `result, as a dialog's header ✕ and its footer Close do, may share it too.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -2436,10 +5071,22 @@ function run() {
     if (unnamedFindings.length > 0) {
       console.error(`\n${unnamedFindings.length} control(s) name nothing in some state of their blocks, or in all:\n`);
       for (const finding of unnamedFindings) {
-        const toggle = TOGGLE_TAGS.has(finding.tag);
+        const toggle = TOGGLE_TAGS.has(finding.tag) || CHIP_TAGS.has(finding.tag);
         if (finding.tag === 'mat-slider') {
           console.error(`  ${finding.site}  <mat-slider> with a thumb named by nothing`);
           console.error(`    → put the aria-label or aria-labelledby on each <input matSliderThumb>\n`);
+        } else if (finding.labelAbsent) {
+          console.error(`  ${finding.site}  <${finding.tag}> whose label is null in a state where it holds no words`);
+          console.error(
+            `    → give it words in that state, as the camera's process button holds its own in the @else ` +
+              `of an @if on the label's condition, or name it in every state\n`
+          );
+        } else if (finding.hiddenBound) {
+          console.error(`  ${finding.site}  <${finding.tag}> whose words a bound aria-hidden hides in some states`);
+          console.error(
+            `    → keep words outside it, hide two in turn, on x and on !x, with words in each, or ` +
+              (toggle ? `bind the [aria-label] input\n` : `name it with an aria-label\n`)
+          );
         } else if (finding.sometimes) {
           console.error(`  ${finding.site}  <${finding.tag}> whose words sit only in a block that can render none`);
           console.error(
@@ -2461,12 +5108,15 @@ function run() {
           `they hold counts only where it renders in every state: words inside an @if\n` +
           `with no @else are gone while the condition is false, and so is the name.\n` +
           `The transaction filter toggle had that shape, its only words a badge's\n` +
-          `count inside an @if, and no name with no filter set. mat-checkbox,\n` +
-          `mat-slide-toggle and mat-radio-button render the control a screen reader\n` +
-          `lands on inside themselves, and name it from the text projected into their\n` +
-          `own label, held to the same reading, or from their aria-label and\n` +
-          `aria-labelledby inputs. With neither, it is announced as a checkbox or a\n` +
-          `switch and nothing more. [attr.aria-label] does not reach it: it is\n` +
+          `count inside an @if, and no name with no filter set. A label bound to\n` +
+          `null in one state is absent there, and what the control holds names it\n` +
+          `then or nothing does. mat-checkbox, mat-slide-toggle, mat-radio-button\n` +
+          `and mat-button-toggle render the control a screen reader lands on inside\n` +
+          `themselves, and name it from the text projected into their own label,\n` +
+          `held to the same reading, or from their aria-label and aria-labelledby\n` +
+          `inputs; mat-chip-option and mat-chip-row take the aria-label input alone.\n` +
+          `With neither, it is announced as a checkbox, a switch or an option and\n` +
+          `nothing more. [attr.aria-label] does not reach it: it is\n` +
           `written on the host, and the control inside stays unnamed. mat-slider has\n` +
           `no such input and forwards nothing to its thumbs, so a slider's name goes\n` +
           `on each thumb. A site that cannot be fixed in the same change is frozen\n` +
@@ -2499,7 +5149,8 @@ function run() {
     if (groupFindings.length > 0) {
       console.error(`\n${groupFindings.length} single-choice group(s) carry no name:\n`);
       for (const finding of groupFindings) {
-        console.error(`  ${finding.site}  <${finding.tag}> with no aria-label or aria-labelledby`);
+        const where = finding.tag === 'host' ? `host role: 'radiogroup'` : `<${finding.tag}>`;
+        console.error(`  ${finding.site}  ${where} with no aria-label or aria-labelledby`);
         console.error(`    → ${groupHint()}\n`);
       }
       console.error(
@@ -2508,7 +5159,90 @@ function run() {
           `says the group's name before its first choice. With none, it hears the\n` +
           `first choice and its place among the others, and nothing that says what\n` +
           `is being chosen. axe reads no radiogroup's name, so no spec fails for it.\n` +
-          `Name the group on its host, in any spelling: the role is there.\n` +
+          `Name the group on its host, in any spelling: the role is there. A role\n` +
+          `set in a component's host metadata is named in that metadata too.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (roleFindings.length > 0) {
+      console.error(`\n${roleFindings.length} role(s) are bound where the gate cannot read them:\n`);
+      for (const finding of roleFindings) {
+        console.error(`  ${finding.site}  ${finding.tag === 'host' ? 'host' : `<${finding.tag}>`} ${finding.attr}`);
+        console.error(`    → write the role literally so the gate can read it\n`);
+      }
+      console.error(
+        `A role decides what this gate asks of an element: role="radiogroup" needs a\n` +
+          `name, and a control's role a name in every state of its blocks. A role\n` +
+          `bound in a template ([attr.role], [role], role="{{ … }}") or on a host\n` +
+          `('[attr.role]', @HostBinding('attr.role')) is an expression the gate\n` +
+          `cannot evaluate, so a group or a control behind it would pass unread.\n` +
+          `Write the role literally; where it must change, render each element\n` +
+          `with its own literal role, in an @if and its @else.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (labelInNameFindings.length > 0) {
+      const names = new Set(labelInNameFindings.map(({ site }) => site)).size;
+      console.error(`\n${names} name(s) do not hold the words their control shows, in some language:\n`);
+      for (const line of labelInNameLines(labelInNameFindings, Object.keys(catalogs))) console.error(line);
+      console.error(
+        `A voice user reaches a control by saying the words it shows, and a name\n` +
+          `that does not hold them whole, as words, does not answer: "Retry" reaches\n` +
+          `a button named "Retry loading totals" and nothing reaches one named "Load\n` +
+          `the totals again" (WCAG 2.5.3, Label in Name). Each language is read on\n` +
+          `its own, so a sentence that splits the shown words round its item fails in\n` +
+          `that language only: tc's household Remove reads 移除 {{name}}, which keeps\n` +
+          `移除 whole. Placeholders stand in both sentences as written, and a trailing\n` +
+          `ellipsis is folded. An aria-labelledby names its control with the words\n` +
+          `of the elements it points at, joined by a space, so it points at the words\n` +
+          `the control shows, as the accessibility settings' switches point at the\n` +
+          `span in their own label; a hint describes, through aria-describedby. A\n` +
+          `site that cannot be fixed in the same change is frozen in\n` +
+          `LABEL_IN_NAME_FROZEN with its reason (ADR 0145).\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (labelInNameDriftFindings.length > 0) {
+      console.error(`\n${labelInNameDriftFindings.length} frozen label-in-name row(s) no longer match their count:\n`);
+      for (const finding of labelInNameDriftFindings) {
+        console.error(`  ${finding.file}  '${finding.key}'  frozen ${finding.count}, found ${finding.sites.length}`);
+        for (const site of finding.sites) console.error(`    at ${site}`);
+        console.error(
+          finding.sites.length > finding.count
+            ? `    → reword what fails beyond the count so that it holds its words, instead of freezing it\n`
+            : `    → lower the row's count to what is left, or drop the row if nothing is\n`
+        );
+      }
+      console.error(
+        `LABEL_IN_NAME_FROZEN counts the frozen hits per file and label key, one for\n` +
+          `each language, shown key and plural category a name fails in. A tally\n` +
+          `above the count is a new failure beside a frozen one; a tally below it is a\n` +
+          `fixed debt still on the books, and the list is edited in the same commit\n` +
+          `as the catalog. An edit that only moves a frozen control changes nothing.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
+    if (fileInputFindings.length > 0) {
+      const inputs = new Set(fileInputFindings.map(({ site }) => site)).size;
+      console.error(`\n${inputs} file input(s) sit inside an element whose (click) reads their reference, so the input's own click, the picker, reaches that handler as well:\n`);
+      for (const finding of fileInputFindings) {
+        console.error(`  ${finding.site}  <input type="file" #${finding.ref}> inside <${finding.area}> at :${finding.at}, (click)="${finding.handler}"`);
+        console.error(`    → set the input beside the <${finding.area}>, outside it, as the Data page's import area does\n`);
+      }
+      console.error(
+        `A file input's own click is the picker, and it bubbles out through every\n` +
+          `element around the input. An element whose (click) clicks an input inside\n` +
+          `it is reached by that click too and asks for the picker a second time, on\n` +
+          `every press: the upload area's zone did so before ADR 0187, and only the\n` +
+          `browser's click-in-progress flag left the second request unanswered. The\n` +
+          `rule reads the reference, not what the handler does with it, so a guard on\n` +
+          `$event.target, or an input that stops its own click, is still a hit. Set\n` +
+          `the input beside the element, as data-management.component.html's import\n` +
+          `area does, and the click it bubbles meets no handler that asks again.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -2521,13 +5255,18 @@ function run() {
       `carries a name or is hidden inside the control that already announces it, ` +
       `every option icon sits beside its option's name, every repeated menu ` +
       `button names its item, every tooltip icon takes focus, every control ` +
-      `stamped once per item names its item, by its aria-label or by its own ` +
-      `text, or is frozen by name, no two controls of one template that can ` +
-      `show together share a bare key as their aria-label, every id ` +
+      `stamped once per item and named by its aria-label or by its own text ` +
+      `names its item, or is frozen by name, no two controls of one template, or of two components ` +
+      `one page stamps once, that can show together and do two things share a bare key as their ` +
+      `aria-label or their own text, nor two fields as their mat-label, every id ` +
       `a literal reference names is declared in its own template, and every ` +
-      `button, link, control by role, checkbox, slide toggle and radio button ` +
-      `is named in every state of its blocks, and every slider on each of its ` +
-      `thumbs, or is frozen by name, and every single-choice group carries a name.`
+      `button, link, control by role, checkbox, slide toggle, radio button, ` +
+      `button toggle and chip is named in every state of its blocks, and every ` +
+      `slider on each of its thumbs, or is frozen by name, every single-choice ` +
+      `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
+      `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
+      `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
+      `whose click reads its reference.`
   );
 }
 
@@ -2538,7 +5277,6 @@ function selfTest() {
   }
   const lines = (source) => scan(source).map((hit) => hit.line);
 
-  // --- must hit ---
   check(
     'role=img with a bound label and no literal aria-hidden',
     lines('<mat-icon role="img" [attr.aria-label]="tip()">error_outline</mat-icon>'),
@@ -2565,7 +5303,6 @@ function selfTest() {
     [1, 3]
   );
 
-  // --- must not hit: the load-bearing half ---
   check(
     'the correct spelling, already shipping',
     lines('<mat-icon class="split-indicator" role="img" aria-hidden="false" [attr.aria-label]="k | translate">call_split</mat-icon>'),
@@ -2590,7 +5327,6 @@ function selfTest() {
   );
   check('aria-labelledby is not an aria-label', lines('<mat-icon aria-labelledby="x" aria-hidden="true">a</mat-icon>'), []);
 
-  // --- comments ---
   check(
     'a commented-out icon is not an icon (html comment)',
     lines('<!-- <mat-icon role="img" [attr.aria-label]="x">a</mat-icon> -->'),
@@ -2601,15 +5337,22 @@ function selfTest() {
     lines('// <mat-icon role="img" [attr.aria-label]="x">a</mat-icon>\n<mat-icon aria-label="b">y</mat-icon>'),
     [2]
   );
+  check(
+    'a new URL(`…${x()}`) stays code',
+    lines(
+      "const probe = new URL(`favicon.ico?_probe=${Date.now()}`, document.baseURI), a = '<mat-icon aria-label=\"a\">x</mat-icon>'; " +
+        '// <mat-icon aria-label="c">z</mat-icon>\n' +
+        "const b = '<mat-icon aria-label=\"b\">y</mat-icon>';"
+    ),
+    [1, 2]
+  );
 
-  // --- reporting ---
   check(
     'the reported attributes are collapsed to one line',
     scan('<mat-icon\n  role="img"\n  [attr.aria-label]="x"\n>a</mat-icon>').map((hit) => hit.attrs),
     ['role="img" [attr.aria-label]="x"']
   );
 
-  // --- the progress rule: must hit ---
   const progressLines = (source) => scanProgress(source).map((hit) => hit.line);
 
   check('a bare mat-progress-bar hits', progressLines('<mat-progress-bar mode="determinate"></mat-progress-bar>'), [1]);
@@ -2626,7 +5369,6 @@ function selfTest() {
     [1]
   );
 
-  // --- the progress rule: must not hit (the load-bearing half) ---
   check('a literal aria-label names it', progressLines('<mat-spinner aria-label="Loading"></mat-spinner>'), []);
   check(
     'a bound [attr.aria-label] names it',
@@ -2640,7 +5382,6 @@ function selfTest() {
     []
   );
 
-  // --- the progress rule: comments ---
   check(
     'a commented-out progress bar is not a progress bar (html comment)',
     progressLines('<!-- <mat-progress-bar></mat-progress-bar> -->'),
@@ -2652,7 +5393,6 @@ function selfTest() {
     [2]
   );
 
-  // --- the progress rule: reporting ---
   check(
     'the reported attributes are collapsed to one line',
     scanProgress('<mat-progress-bar\n  mode="determinate"\n  [value]="v"\n></mat-progress-bar>').map(
@@ -2661,7 +5401,6 @@ function selfTest() {
     ['mode="determinate" [value]="v"']
   );
 
-  // --- the option rule: must hit ---
   const optionLines = (source) => scanOptionIcons(source).map((hit) => hit.line);
 
   check(
@@ -2701,7 +5440,6 @@ function selfTest() {
     ['span']
   );
 
-  // --- the option rule: must not hit (the load-bearing half) ---
   check(
     'an icon that is the option\'s direct child',
     optionLines(
@@ -2742,7 +5480,6 @@ function selfTest() {
     []
   );
 
-  // --- the menu rule: must hit ---
   const menuLines = (source, componentRepeated = false) =>
     scanMenuTriggers(source, componentRepeated).map((hit) => hit.line);
   const BARE =
@@ -2791,7 +5528,6 @@ function selfTest() {
     [3]
   );
 
-  // --- the menu rule: must not hit (the load-bearing half) ---
   check(
     'a repeated trigger that names its item',
     menuLines(
@@ -2854,7 +5590,6 @@ function selfTest() {
     []
   );
 
-  // --- the menu rule: which components are repeated ---
   const repeatedKeys = (templates, options) =>
     [...repeatedTemplates(templates.map(([key, selector, source]) => ({ key, selector, source })), options)].sort();
 
@@ -2892,7 +5627,6 @@ function selfTest() {
     []
   );
 
-  // --- the tooltip rule: must hit ---
   const tooltipLines = (source) => scanTooltipIcons(source).map((hit) => hit.line);
   const FLAG =
     '<mat-icon class="verify-flag" [matTooltip]="tip()" matTooltipPosition="above" role="img" aria-hidden="false" [attr.aria-label]="tip()">error_outline</mat-icon>';
@@ -2945,7 +5679,6 @@ function selfTest() {
     ['[matTooltip]="t()" aria-label="x" aria-hidden="false"']
   );
 
-  // --- the tooltip rule: must not hit (the load-bearing half) ---
   check('a literal tabindex="0"', tooltipLines(FLAG.replace('<mat-icon ', '<mat-icon tabindex="0" ')), []);
   check(
     'the wizard\'s seal icon, stamped through an ng-template into a tab header',
@@ -2996,7 +5729,6 @@ function selfTest() {
   );
   check('a commented-out flag is not a flag', tooltipLines('<!-- ' + FLAG + ' -->'), []);
 
-  // --- the per-item rule: must hit ---
   const itemlessLines = (source, componentRepeated = false) =>
     scanItemlessLabels(source, componentRepeated).map((hit) => hit.line);
   const REMOVE = '<button mat-icon-button [attr.aria-label]="\'common.remove\' | translate">x</button>';
@@ -3072,8 +5804,61 @@ function selfTest() {
     ],
     [[{ line: 2, tag: 'button', key: 'a.turnOff : a.turnOn', via: 'label' }], [2]]
   );
+  const perRow = (label) => `@for (r of rows; track r.id) {\n  <button [attr.aria-label]="${label}">x</button>\n}`;
+  check(
+    'a label wrapped whole in parentheses',
+    [
+      "('common.remove' | translate)",
+      "(r.on ? ('a.turnOff' | translate) : ('a.turnOn' | translate))",
+      "((r.on ? 'a.turnOff' : 'a.turnOn') | translate)",
+    ].map((label) => itemlessLines(perRow(label))),
+    [[2], [2], [2]]
+  );
+  check(
+    'a branch in doubled parentheses',
+    itemlessLines(perRow("r.on ? (('a.turnOff' | translate)) : (('a.turnOn' | translate))")),
+    [2]
+  );
+  check(
+    'a nested ternary of three bare keys is bare, nested in either branch, piped in each or once, as a label or as text',
+    [
+      ...[
+        "r.a ? ('x.one' | translate) : r.b ? ('x.two' | translate) : ('x.three' | translate)",
+        "r.a ? (r.b ? ('x.one' | translate) : ('x.two' | translate)) : ('x.three' | translate)",
+        "(r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate",
+        "r.a ? ('x.one' | translate) : (r.b ? 'x.two' : 'x.three') | translate",
+      ].map((label) => scanItemlessLabels(perRow(label))),
+      scanItemlessLabels(
+        "@for (r of rows; track r.id) {\n  <button mat-button>{{ (r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate }}</button>\n}"
+      ),
+    ],
+    ['label', 'label', 'label', 'label', 'text'].map((via) => [{ line: 2, tag: 'button', key: 'x.one : x.two : x.three', via }])
+  );
+  check(
+    'a ternary whose condition quotes a ? or a : is read past them',
+    itemlessLines(perRow("(r.kind === 'a:b?' ? 'x.on' : 'x.off') | translate")),
+    [2]
+  );
+  check(
+    'the expression reader takes off only parentheses that wrap the whole, and splits a ternary at its own ? and :, past ?., ?? and quotes',
+    [
+      unwrapParentheses(' ((a ? b : c)) '),
+      unwrapParentheses('(a) || (b)'),
+      splitTernary("r?.x ?? y ? 'a:b?' : (c ? 'd' : 'e')"),
+      splitTernary("a ? b ? 'c' : 'd' : 'e'"),
+      splitTernary('f(a ? b : c)'),
+      splitTernary('a?.b ?? c'),
+    ],
+    [
+      'a ? b : c',
+      '(a) || (b)',
+      { condition: 'r?.x ?? y', whenTrue: "'a:b?'", whenFalse: "(c ? 'd' : 'e')" },
+      { condition: 'a', whenTrue: "b ? 'c' : 'd'", whenFalse: "'e'" },
+      null,
+      null,
+    ]
+  );
 
-  // --- the per-item rule: must not hit (the load-bearing half) ---
   check(
     'a parameterised key names its item, the upload area\'s photo arrows',
     itemlessLines(`@for (file of files(); track file) {\n  <button [attr.aria-label]="${ITEMLESS_MODEL}">x</button>\n}`),
@@ -3100,6 +5885,31 @@ function selfTest() {
   check(
     'a ternary piped once with parameters has a slot for the item',
     itemlessLines(`@for (r of rows; track r.id) {\n  <button [attr.aria-label]="(r.on ? 'a.turnOff' : 'a.turnOn') | translate: { name: r.name }">x</button>\n}`),
+    []
+  );
+  check(
+    'a nested ternary with parameters on one key, or with a branch that is no quoted key, is not bare',
+    [
+      "r.a ? ('x.one' | translate) : r.b ? ('x.two' | translate: { name: r.name }) : ('x.three' | translate)",
+      "(r.a ? 'x.one' : r.b ? 'x.two' : 'x.three') | translate: { name: r.name }",
+      "r.a ? ('x.one' | translate) : r.b ? r.label : ('x.three' | translate)",
+      "(r.a ? 'x.one' : r.b ? r.key : 'x.three') | translate",
+    ].map((label) => itemlessLines(perRow(label))),
+    [[], [], [], []]
+  );
+  check(
+    'a key with parameters wrapped whole in parentheses keeps its slot',
+    itemlessLines(perRow("('x.one' | translate: { name: r.name })")),
+    []
+  );
+  check(
+    'a ternary whose one pipe reads only its last branch is not bare, its first branch being the raw key',
+    itemlessLines(perRow("r.on ? 'a.turnOff' : 'a.turnOn' | translate")),
+    []
+  );
+  check(
+    'a first branch piped without parentheses is not read, Angular taking the : after its pipe for a parameter',
+    itemlessLines(perRow("r.on ? 'a.turnOff' | translate : 'a.turnOn' | translate")),
     []
   );
   check(
@@ -3154,7 +5964,6 @@ function selfTest() {
     []
   );
 
-  // --- the per-item rule: the fix hint ---
   const DROPZONE = join(SOURCE_DIR, 'features/ai/import/file-dropzone/file-dropzone.component.html');
   check(
     'the fix hint\'s model is a binding the upload area carries; if it left the upload area, update ITEMLESS_MODEL',
@@ -3163,7 +5972,6 @@ function selfTest() {
   );
   check('the fix hint quotes its model', itemlessHint().includes(ITEMLESS_MODEL), true);
 
-  // --- the per-item rule: the frozen list ---
   const row = { file: 'src/app/x.component.html', key: 'common.remove', count: 1, why: 'a fixture row' };
   const hitAt = (site, key = 'common.remove') => ({ site, tag: 'button', key });
   const driftOf = (sites, frozen = row) => ({ file: frozen.file, key: frozen.key, count: frozen.count, sites });
@@ -3223,7 +6031,6 @@ function selfTest() {
     []
   );
 
-  // --- the id rule: must hit ---
   const danglingIds = (source) => scanDanglingIds(source).map((hit) => `${hit.line} ${hit.attr} ${hit.id}`);
   const QUESTION = '<span class="image-kind-label">{{ \'import.imageKindQuestion\' | translate }}</span>';
 
@@ -3285,7 +6092,6 @@ function selfTest() {
     [7]
   );
 
-  // --- the id rule: must not hit (the load-bearing half) ---
   check(
     'the fixed wizard, the question carrying its id beside its class',
     danglingIds(
@@ -3342,7 +6148,6 @@ function selfTest() {
   );
   check('a component source with no inline template has none', inlineTemplateOf("@Component({ templateUrl: './x.html' })"), null);
 
-  // --- the toggle rule: must hit ---
   const unnamedTags = (source) => scanUnnamedControls(source).map((hit) => `${hit.line} ${hit.tag}`);
 
   check(
@@ -3413,6 +6218,35 @@ function selfTest() {
     ['1 mat-checkbox']
   );
   check(
+    'an icon-only button toggle is unnamed, and so is one named only by [attr.aria-label], which lands on its host',
+    [
+      scanUnnamedControls(
+        '<mat-button-toggle-group aria-label="View">\n  <mat-button-toggle value="grid">\n    <mat-icon>grid_view</mat-icon>\n' +
+          '  </mat-button-toggle>\n</mat-button-toggle-group>'
+      ),
+      unnamedTags('<mat-button-toggle value="grid" [attr.aria-label]="\'x.grid\' | translate">\n  <mat-icon>grid_view</mat-icon>\n</mat-button-toggle>'),
+    ],
+    [[{ line: 2, tag: 'mat-button-toggle', sometimes: false }], ['1 mat-button-toggle']]
+  );
+  check(
+    'a chip option named only by [attr.aria-label] is unnamed, as is a chip row so named or one named by aria-labelledby, which a chip does not take',
+    [
+      '<mat-chip-option value="a" [attr.aria-label]="\'x.star\' | translate">\n  <mat-icon>star</mat-icon>\n</mat-chip-option>',
+      '<mat-chip-row [attr.aria-label]="\'x.star\' | translate">\n  <mat-icon>star</mat-icon>\n</mat-chip-row>',
+      '<span id="t">Star</span>\n<mat-chip-option value="a" aria-labelledby="t">\n  <mat-icon>star</mat-icon>\n</mat-chip-option>',
+    ].map(unnamedTags),
+    [['1 mat-chip-option'], ['1 mat-chip-row'], ['2 mat-chip-option']]
+  );
+  check(
+    'a chip in Material\'s mat-basic- spelling is read as a chip: unnamed by [attr.aria-label] alone, named by its aria-label input',
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) =>
+      ['[attr.aria-label]', '[aria-label]'].map((name) =>
+        unnamedTags(`<${tag} ${name}="'x.star' | translate">\n  <mat-icon>star</mat-icon>\n</${tag}>`)
+      )
+    ),
+    [['1 mat-basic-chip-option'], [], ['1 mat-basic-chip-row'], []]
+  );
+  check(
     'a slider named on its host alone, by a literal aria-labelledby, leaves its thumb unnamed',
     unnamedTags(
       '<mat-slider min="50" max="100" step="5" aria-labelledby="threshold-label" discrete>\n' +
@@ -3462,7 +6296,6 @@ function selfTest() {
     [5]
   );
 
-  // --- the toggle rule: must not hit (the load-bearing half) ---
   check(
     'projected text, the review card\'s Select all',
     unnamedTags('<mat-checkbox\n  [checked]="allSelected()"\n>\n  {{ \'import.selectAll\' | translate }}\n</mat-checkbox>'),
@@ -3485,6 +6318,14 @@ function selfTest() {
   check(
     'text in both branches of an @if names the toggle in both states',
     unnamedTags('<mat-checkbox>\n  @if (name) {\n    <span>{{ name }}</span>\n  } @else {\n    {{ \'common.untitled\' | translate }}\n  }\n</mat-checkbox>'),
+    []
+  );
+  check(
+    'text in two elements hidden in turn names the toggle in every state',
+    unnamedTags(
+      '<mat-slide-toggle [checked]="on()">\n  <span [attr.aria-hidden]="on()">{{ \'x.off\' | translate }}</span>\n' +
+        '  <span [attr.aria-hidden]="!on()">{{ \'x.on\' | translate }}</span>\n</mat-slide-toggle>'
+    ),
     []
   );
   check('a literal aria-label', unnamedTags('<mat-checkbox aria-label="Choose"></mat-checkbox>'), []);
@@ -3537,9 +6378,49 @@ function selfTest() {
     ),
     [[], [], [], [], [], []]
   );
+  check(
+    'a button toggle named by its text, the category manager\'s type, or by its aria-label or aria-labelledby input in each spelling',
+    [
+      unnamedTags(
+        '<mat-button-toggle value="expense">\n  <mat-icon>trending_down</mat-icon>\n' +
+          "  {{ 'common.expense' | translate }}\n</mat-button-toggle>"
+      ),
+      ...['aria-label="Grid"', 'aria-labelledby="t"', '[aria-label]="label()"', '[aria-labelledby]="labelId"'].map((name) =>
+        unnamedTags(`<mat-button-toggle value="grid" ${name}>\n  <mat-icon>grid_view</mat-icon>\n</mat-button-toggle>`)
+      ),
+    ],
+    [[], [], [], [], []]
+  );
+  check(
+    'a chip named by its text, the form\'s share targets and tags, or by its aria-label input in each spelling',
+    [
+      unnamedTags(
+        '@for (target of shareTargets(); track target.householdId) {\n' +
+          '  <mat-chip-option [value]="target.householdId">{{ target.name }}</mat-chip-option>\n}'
+      ),
+      unnamedTags(
+        '@for (tag of tags(); track tag) {\n  <mat-chip-row (removed)="removeTag(tag)">\n    {{ tag }}\n' +
+          '    <button\n      matChipRemove\n      type="button"\n' +
+          "      [attr.aria-label]=\"'transactions.removeTag' | translate: { tag }\"\n    >\n" +
+          '      <mat-icon>cancel</mat-icon>\n    </button>\n  </mat-chip-row>\n}'
+      ),
+      ...['aria-label="Star"', '[aria-label]="label()"'].map((name) =>
+        unnamedTags(`<mat-chip-option value="a" ${name}>\n  <mat-icon>star</mat-icon>\n</mat-chip-option>`)
+      ),
+    ],
+    [[], [], [], []]
+  );
+  check(
+    'a static mat-chip is no action, and neither rule reads it, by its text or by its aria-label',
+    [
+      unnamedTags('<mat-chip>\n  <mat-icon>star</mat-icon>\n</mat-chip>'),
+      itemlessLines("@for (t of tags(); track t) {\n  <mat-chip>{{ 'common.tag' | translate }}</mat-chip>\n}"),
+      itemlessLines("@for (t of tags(); track t) {\n  <mat-chip [attr.aria-label]=\"'common.tag' | translate\">{{ t }}</mat-chip>\n}"),
+    ],
+    [[], [], []]
+  );
   check('a commented-out toggle is not a toggle', unnamedTags('<!-- <mat-checkbox></mat-checkbox> -->'), []);
 
-  // --- the toggle rule: the frozen list ---
   const switchRow = { file: 'src/app/x.component.html', key: 'mat-slide-toggle', count: 1, why: 'a fixture row' };
   const unnamedAt = (site, tag = 'mat-slide-toggle') => ({ site, tag, key: tag });
   const switchDrift = (sites) => ({ file: switchRow.file, key: switchRow.key, count: switchRow.count, sites });
@@ -3575,7 +6456,6 @@ function selfTest() {
     UNNAMED_FROZEN.filter(
       (r) =>
         !/^src\/app\/.+\.(html|ts)$/.test(r.file) ||
-        // A role makes any element a control, so the key is any lower-case tag.
         !/^[a-z][a-z0-9-]*$/.test(r.key ?? '') ||
         !(Number.isInteger(r.count) && r.count > 0) ||
         !r.why
@@ -3588,7 +6468,6 @@ function selfTest() {
     []
   );
 
-  // --- the branch rule: must hit ---
   check(
     'the filter toggle\'s old shape: its only words are its badge\'s, inside an @if with no @else',
     scanUnnamedControls(
@@ -3599,10 +6478,18 @@ function selfTest() {
     [{ line: 1, tag: 'button', sometimes: true }]
   );
   check(
-    'an @switch with no @default renders no words for any other value',
+    'an @switch with no @default renders no words for any other value, however many its cases cover, by design: @default never; says they cover every one',
     unnamedTags(
       '<button mat-button (click)="next()">\n  @switch (step()) {\n    @case (\'review\') {\n' +
         "      {{ 'import.review' | translate }}\n    }\n    @case ('save') {\n      {{ 'common.save' | translate }}\n    }\n  }\n</button>"
+    ),
+    ['1 button']
+  );
+  check(
+    'grouped cases with no @default leave the switch incomplete, as one case does',
+    unnamedTags(
+      "<button mat-button>\n  @switch (step()) {\n    @case ('review')\n    @case ('save') {\n" +
+        "      {{ 'common.next' | translate }}\n    }\n  }\n</button>"
     ),
     ['1 button']
   );
@@ -3641,6 +6528,131 @@ function selfTest() {
         "  @if (busy) {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'common.upload' | translate }}\n  }\n</div>"
     ),
     ['1 a', '6 div']
+  );
+  check(
+    'words inside an element with a bound aria-hidden name the control only in the states that show them, in each ' +
+      'spelling, bind- ones included, and the hit says a bound aria-hidden hides them',
+    [
+      '[attr.aria-hidden]="true"',
+      '[aria-hidden]="hidden()"',
+      'aria-hidden="{{ hidden() }}"',
+      'bind-attr.aria-hidden="hidden()"',
+      'bind-aria-hidden="hidden()"',
+    ].map((hidden) => scanUnnamedControls(`<button mat-button>\n  <span ${hidden}>{{ label }}</span>\n</button>`)),
+    [1, 2, 3, 4, 5].map(() => [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }])
+  );
+  check(
+    'a hit says a bound aria-hidden hides its words only when they would name the control in every state unhidden, ' +
+      'and not when a block can render none of them',
+    [
+      "<button>\n  @if (open()) {\n    <span [attr.aria-hidden]=\"busy()\">{{ 'x.save' | translate }}</span>\n  }\n</button>",
+      "<button>\n  @if (open()) {\n    <span [attr.aria-hidden]=\"busy()\">{{ 'x.save' | translate }}</span>\n" +
+        "  } @else {\n    {{ 'x.open' | translate }}\n  }\n</button>",
+    ].map(scanUnnamedControls),
+    [[{ line: 1, tag: 'button', sometimes: true }], [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }]]
+  );
+  check(
+    'a bound aria-hidden around an icon alone leaves the control nameless in every state',
+    scanUnnamedControls('<button mat-icon-button>\n  <span [attr.aria-hidden]="!open()">\n    <mat-icon>close</mat-icon>\n  </span>\n</button>'),
+    [{ line: 1, tag: 'button', sometimes: false }]
+  );
+  const SHOW_MORE = "{{ 'common.showMore' | translate }}";
+  const SHOW_LESS = "{{ 'common.showLess' | translate }}";
+  const inTurn = (inside) => scanUnnamedControls(`<button type="button" (click)="toggle()">\n  ${inside}\n</button>`);
+  check(
+    'two siblings hidden in turn, on x and on !x in any spelling, name the control in every state when each holds words, ' +
+      'and only sometimes when one holds an icon, when both may hide at once or when one sits inside the other',
+    [
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!expanded()">${SHOW_LESS}</span>`),
+      inTurn(`<span [aria-hidden]="!(open())">${SHOW_MORE}</span>\n  <span aria-hidden="{{ open() }}">${SHOW_LESS}</span>`),
+      inTurn(`<span [attr.aria-hidden]="busy() && ready()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!busy()">${SHOW_LESS}</span>`),
+      inTurn(`<span bind-attr.aria-hidden="expanded()">${SHOW_MORE}</span>\n  <span bind-aria-hidden="!expanded()">${SHOW_LESS}</span>`),
+      inTurn(
+        `<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n` +
+          '  <span [attr.aria-hidden]="!expanded()"><mat-icon>expand_less</mat-icon></span>'
+      ),
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}</span>\n  <span [attr.aria-hidden]="!shown()">${SHOW_LESS}</span>`),
+      inTurn(`<span [attr.aria-hidden]="expanded()">${SHOW_MORE}<span [attr.aria-hidden]="!expanded()">${SHOW_LESS}</span></span>`),
+    ],
+    [[], [], [], [], ...[1, 2, 3].map(() => [{ line: 1, tag: 'button', sometimes: true, hiddenBound: true }])]
+  );
+  check(
+    'an aria-label null while its condition is false is absent then, the camera\'s process button with its @else words gone',
+    scanUnnamedControls(
+      '<button mat-flat-button\n  [attr.aria-label]="processing() ? (\'import.processWithAI\' | translate) : null"\n>\n' +
+        '  @if (processing()) {\n    <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>\n  }\n</button>'
+    ),
+    [{ line: 1, tag: 'button', sometimes: true, labelAbsent: true }]
+  );
+  check(
+    'a label that is null, undefined or empty in either branch of its ternary, bound or interpolated, is absent in that state',
+    [
+      '[attr.aria-label]="busy() ? (\'x.busy\' | translate) : null"',
+      '[attr.aria-label]="busy() ? null : (\'x.start\' | translate)"',
+      '[aria-label]="busy() ? (\'x.busy\' | translate) : undefined"',
+      '[attr.aria-labelledby]="(busy() ? \'busy-label\' : \'\')"',
+      'aria-label="{{ busy() ? (\'x.busy\' | translate) : \'\' }}"',
+    ].map((label) => unnamedTags(`<button ${label}>\n  <mat-icon>sync</mat-icon>\n</button>`)),
+    [1, 2, 3, 4, 5].map(() => ['1 button'])
+  );
+  check(
+    'an @if on the label\'s condition renders only its later branches while the label is null, and only its first while the condition holds',
+    [
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy()) {\n    {{ 'x.busy' | translate }}\n" +
+          '  } @else {\n    <mat-icon>play_arrow</mat-icon>\n  }\n</button>'
+      ),
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? null : ('x.start' | translate)\">\n  @if (busy()) {\n" +
+          "    <mat-spinner diameter=\"18\" aria-hidden=\"true\"></mat-spinner>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+    ],
+    [['1 button'], ['1 button']]
+  );
+  check(
+    'an @if or an @else if on the label\'s condition or on its negation is read as Angular renders it while the label is ' +
+      'null: the camera\'s process button with its words under @if (!busy()) or @else if (!busy()), or in the @else ' +
+      'beside a label null on !busy(), an @else if (busy()) passed over, and neither an @if (!busy()) that holds an icon ' +
+      'nor an @else if on another condition naming it',
+    [
+      "<button\n  [attr.aria-busy]=\"busy()\"\n  [attr.aria-label]=\"busy() ? ('import.processWithAI' | translate) : null\"\n>\n" +
+        '  @if (busy()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  }\n' +
+        "  @if (!busy()) {\n    {{ 'import.processWithAI' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('import.processWithAI' | translate) : null\">\n" +
+        "  @if (busy()) { <mat-spinner aria-hidden=\"true\"></mat-spinner> } @else if (!busy()) { {{ 'import.processWithAI' | translate }} }\n</button>",
+      "<button [attr.aria-label]=\"!busy() ? null : ('import.processWithAI' | translate)\">\n" +
+        "  @if (busy()) { <mat-spinner aria-hidden=\"true\"></mat-spinner> } @else { {{ 'import.processWithAI' | translate }} }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (idle()) {\n    {{ 'x.start' | translate }}\n" +
+        "  } @else if (busy()) {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.resume' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (!busy()) {\n    <mat-icon>play_arrow</mat-icon>\n" +
+        "  } @else {\n    {{ 'x.busy' | translate }}\n  }\n</button>",
+      "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy()) {\n    <mat-icon>sync</mat-icon>\n" +
+        "  } @else if (ready()) {\n    {{ 'x.start' | translate }}\n  }\n</button>",
+    ].map(unnamedTags),
+    [[], [], [], [], ['1 button'], ['1 button']]
+  );
+  check(
+    'an @if on another condition is read in every state while the label is null, and so is one on the label\'s condition ' +
+      'with another conjunct beside it, whose value is not read: the header lists it',
+    [
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (saving()) {\n" +
+          "    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+      unnamedTags(
+        "<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  @if (busy() && ready()) {\n" +
+          "    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>"
+      ),
+    ],
+    [['1 button'], ['1 button']]
+  );
+  check(
+    'a thumb and a group whose label is null in one state are nameless then',
+    [
+      unnamedTags('<mat-slider>\n  <input matSliderThumb [attr.aria-label]="ready() ? (\'x.level\' | translate) : null">\n</mat-slider>'),
+      scanUnnamedGroups('<mat-radio-group [attr.aria-label]="ready() ? (\'x.pick\' | translate) : null"></mat-radio-group>'),
+    ],
+    [['1 mat-slider'], [{ line: 1, tag: 'mat-radio-group' }]]
   );
   check(
     'a button that holds nothing but an icon and carries no name names nothing in any state',
@@ -3728,8 +6740,32 @@ function selfTest() {
     ],
     [['1 div'], [2]]
   );
+  check(
+    'a title is no name here, by design: a control named by one alone fails, its tooltip out of a touch user\'s reach, literal or bound',
+    unnamedTags(
+      '<button mat-icon-button title="Close">\n  <mat-icon>close</mat-icon>\n</button>\n' +
+        "<button mat-icon-button [title]=\"'ai.refresh' | translate\">\n  <mat-icon>refresh</mat-icon>\n</button>"
+    ),
+    ['1 button', '4 button']
+  );
+  check(
+    'a name written imperatively is not read, a limit: a control its component names by a Renderer2 or setAttribute at run time hits, its template read alone',
+    unnamedTags(
+      inlineTemplateOf(
+        "@Component({\n  selector: 'app-banner',\n  template: `\n" +
+          '    <button mat-icon-button #dismiss (click)="close()">\n      <mat-icon>close</mat-icon>\n    </button>\n' +
+          '    <button mat-icon-button #more [matMenuTriggerFor]="menu">\n      <mat-icon>more_vert</mat-icon>\n    </button>\n' +
+          '  `,\n})\nexport class Banner implements AfterViewInit {\n  private readonly renderer = inject(Renderer2);\n' +
+          "  @ViewChild('dismiss', { read: ElementRef }) dismiss!: ElementRef<HTMLButtonElement>;\n" +
+          "  @ViewChild('more', { read: ElementRef }) more!: ElementRef<HTMLButtonElement>;\n" +
+          '  ngAfterViewInit() {\n' +
+          "    this.renderer.setAttribute(this.dismiss.nativeElement, 'aria-label', 'Dismiss');\n" +
+          "    this.more.nativeElement.setAttribute('aria-label', 'More actions');\n  }\n}"
+      ).source
+    ),
+    ['2 button', '5 button']
+  );
 
-  // --- the branch rule: must not hit (the load-bearing half) ---
   check(
     'an @if…@else with words in both, the transaction list\'s select toggle',
     unnamedTags(
@@ -3746,6 +6782,16 @@ function selfTest() {
         "    @default {\n      {{ 'common.next' | translate }}\n    }\n  }\n</button>"
     ),
     []
+  );
+  check(
+    'grouped cases ending in @default complete the switch, and so does a bodiless @default before a case',
+    ["@case ('save')\n    @default", "@default\n    @case ('save')"].map((group) =>
+      unnamedTags(
+        "<button mat-button>\n  @switch (step()) {\n    @case ('review') {\n      {{ 'import.review' | translate }}\n    }\n" +
+          `    ${group} {\n      {{ 'common.next' | translate }}\n    }\n  }\n</button>`
+      )
+    ),
+    [[], []]
   );
   check(
     'an exhaustive @switch, closed by @default never;, with words in every case, and one with words after it',
@@ -3853,6 +6899,19 @@ function selfTest() {
     [[], [], []]
   );
   check(
+    'a child component a control holds is read as words, whatever it renders, a limit: axe\'s button-name reads the rendered name at run time',
+    unnamedTags(
+      '<button mat-icon-button (click)="close()">\n  <app-close-label />\n</button>\n' +
+        '<a mat-button routerLink="/goals">\n  <app-badge [count]="n()"></app-badge>\n</a>'
+    ),
+    []
+  );
+  check(
+    'an element under a structural *ngIf is read as rendering always, which holds because lint refuses every *ngIf and lint-guards pins it',
+    unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
+    []
+  );
+  check(
     'an input, a select and a textarea are named by a label, not by what they hold, whatever role they carry',
     unnamedTags(
       '<input type="checkbox" role="switch">\n<select role="button">\n  @if (a) {\n    <option>A</option>\n  }\n</select>\n' +
@@ -3890,6 +6949,80 @@ function selfTest() {
     ],
     [[], ['1 button']]
   );
+  check(
+    'words outside an element with a bound aria-hidden name the control in every state',
+    unnamedTags(
+      "<button mat-button>\n  <span [attr.aria-hidden]=\"!open()\">{{ 'x.more' | translate }}</span>\n" +
+        "  {{ 'x.open' | translate }}\n</button>"
+    ),
+    []
+  );
+  check(
+    'a bound aria-hidden on the control itself hides the control, not its words, the swipe drawer\'s Edit with its label and without',
+    [
+      unnamedTags(
+        '<button\n  class="swipe-action"\n  [attr.aria-hidden]="!swipeOpen()"\n' +
+          "  [attr.aria-label]=\"'transactions.editNamed' | translate: { description: quotedName() }\"\n>\n" +
+          "  <mat-icon>edit</mat-icon>\n  <span>{{ 'common.edit' | translate }}</span>\n</button>"
+      ),
+      unnamedTags("<button [attr.aria-hidden]=\"!swipeOpen()\">\n  <span>{{ 'common.edit' | translate }}</span>\n</button>"),
+    ],
+    [[], []]
+  );
+  check(
+    'a label null while its condition is false beside an @if on that condition whose @else holds words, the camera\'s process button and the form\'s submit button',
+    [
+      unnamedTags(
+        '<button\n  mat-flat-button\n  color="primary"\n  (click)="processImage()"\n  [disabled]="isProcessing()"\n' +
+          '  [attr.aria-busy]="isProcessing()"\n' +
+          "  [attr.aria-label]=\"isProcessing() ? (imageCount() > 1 ? ('import.processMultipleWithAI' | translate) : " +
+          "('import.processWithAI' | translate)) : null\"\n>\n  @if (isProcessing()) {\n" +
+          '    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n    @if (imageCount() > 1) {\n' +
+          "      {{ 'import.processMultipleWithAI' | translate }}\n    } @else {\n      {{ 'import.processWithAI' | translate }}\n" +
+          '    }\n  }\n</button>'
+      ),
+      unnamedTags(
+        '<button\n  mat-flat-button\n  color="primary"\n  type="submit"\n  [disabled]="form.invalid || isSubmitting() || !canSubmit()"\n' +
+          '  [attr.aria-busy]="isSubmitting()"\n' +
+          "  [attr.aria-label]=\"isSubmitting() ? (data.mode === 'add' ? ('transactions.addTransaction' | translate) : " +
+          "('transactions.saveChanges' | translate)) : null\"\n  class=\"submit-button\"\n>\n  @if (isSubmitting()) {\n" +
+          '    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n    <ng-container>\n' +
+          "      <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>\n" +
+          "      {{ data.mode === 'add' ? ('transactions.addTransaction' | translate) : ('transactions.saveChanges' | translate) }}\n" +
+          '    </ng-container>\n  }\n</button>'
+      ),
+    ],
+    [[], []]
+  );
+  check(
+    'a label null while its condition holds beside an @if on that condition whose first branch holds words',
+    unnamedTags(
+      "<button [attr.aria-label]=\"busy() ? null : ('x.start' | translate)\">\n  <mat-icon>play_arrow</mat-icon>\n" +
+        "  @if (busy()) {\n    {{ 'x.busy' | translate }}\n  }\n</button>"
+    ),
+    []
+  );
+  check(
+    'the label\'s condition matches its @if in other parentheses, blanks or with an alias',
+    ['((busy()))', '(busy();  as b)', '( busy()\n  )'].map((header) =>
+      unnamedTags(
+        "<button [attr.aria-label]=\"(busy())  ? ('x.busy' | translate) : null\">\n" +
+          `  @if ${header} {\n    <mat-icon>sync</mat-icon>\n  } @else {\n    {{ 'x.start' | translate }}\n  }\n</button>`
+      )
+    ),
+    [[], [], []]
+  );
+  check(
+    'words outside every block name the control while its label is null, and two labels null in opposite states name it in both',
+    [
+      unnamedTags("<button [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\">\n  {{ 'x.start' | translate }}\n</button>"),
+      unnamedTags(
+        "<button\n  [attr.aria-label]=\"busy() ? ('x.busy' | translate) : null\"\n  [attr.aria-labelledby]=\"busy() ? null : 'start-label'\"\n>\n" +
+          '  <mat-icon>sync</mat-icon>\n</button>'
+      ),
+    ],
+    [[], []]
+  );
   check('a commented-out button is not a button', unnamedTags('<!-- <button><mat-icon>x</mat-icon></button> -->'), []);
 
   check(
@@ -3904,37 +7037,8 @@ function selfTest() {
     [[true], [true], [false], [false]]
   );
 
-  // --- the branch rule: what the header lists as unseen ---
-  check(
-    'a title is not read as a name, so a control named by one alone fails: the header lists it as unseen',
-    unnamedTags('<button mat-icon-button title="Close">\n  <mat-icon>close</mat-icon>\n</button>'),
-    ['1 button']
-  );
-  check(
-    'an element under a structural *ngIf is read as rendering always: the header lists it as unseen',
-    unnamedTags('<button mat-button>\n  <span *ngIf="label">{{ label }}</span>\n</button>'),
-    []
-  );
-  check(
-    'an element hidden by a bound [attr.aria-hidden] is read as rendering: the header lists it as unseen',
-    unnamedTags('<button mat-button>\n  <span [attr.aria-hidden]="true">{{ label }}</span>\n</button>'),
-    []
-  );
-  check(
-    'an aria-label bound to an expression that is null in some states names the control in all, the camera\'s ' +
-      'process button with its @else words gone: the header lists it as unseen',
-    unnamedTags(
-      '<button mat-flat-button\n  [attr.aria-label]="processing() ? (\'import.processWithAI\' | translate) : null"\n>\n' +
-        '  @if (processing()) {\n    <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>\n  }\n</button>'
-    ),
-    []
-  );
-
-  // --- the per-item rule across templates: a component another stamps per item ---
   const EDIT = '<button mat-icon-button [attr.aria-label]="\'common.edit\' | translate">x</button>';
   const REFRESH = '<button mat-icon-button [attr.aria-label]="\'ai.refresh\' | translate">x</button>';
-  // The dashboard's shape: one @for over the arranged cards, an @switch on
-  // the card itself, and each @case stamping its own card component.
   const arranged = (insights, chart) =>
     `@for (card of arrangedCards(); track card) {\n  @switch (card) {\n` +
     `    @case ('insights') {\n      <app-summary>${insights}</app-summary>\n    }\n` +
@@ -3943,7 +7047,6 @@ function selfTest() {
     ['summary', 'app-summary', `<mat-card>\n  ${REFRESH}\n  <ng-content />\n</mat-card>`],
     ['chart', 'app-chart', '<mat-card><ng-content /></mat-card>'],
   ];
-  // The goal card's shape: its Edit sits in no repeat of its own template.
   const GOAL_CARD = `<mat-card>\n  <div class="goal-actions">\n    ${EDIT}\n  </div>\n</mat-card>`;
 
   check(
@@ -3952,8 +7055,6 @@ function selfTest() {
     [[], [3]]
   );
 
-  // The run's own path: the verdict across templates and each template's scan
-  // with it, both through scanItemlessAcross.
   const itemlessSites = (templates) =>
     scanItemlessAcross(templates.map(([key, selector, source]) => ({ key, selector, source, offset: 0 }))).hits.map(
       (hit) => hit.site
@@ -4011,6 +7112,28 @@ function selfTest() {
     itemlessLines(`@for (card of cards(); track card) {\n  @switch (card) {\n    @default {\n      ${REFRESH}\n    }\n  }\n}`),
     [4]
   );
+  const groupOnItem = (heads, inside = REFRESH) =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    ${heads} {\n      ${inside}\n    }\n  }\n}`;
+  check(
+    'a group of two cases on the @for\'s own item renders on two cards, whether its heads share a line or not',
+    [
+      itemlessLines(groupOnItem("@case ('a') @case ('b')")),
+      itemlessLines(groupOnItem("@case ('a')\n    @case ('b')")),
+      repeatedKeys(
+        [
+          ['dashboard', 'app-dashboard', groupOnItem("@case ('a') @case ('b')", '<app-summary />')],
+          ['summary', 'app-summary', `<mat-card>\n  ${REFRESH}\n</mat-card>`],
+        ],
+        { casesApart: true }
+      ),
+    ],
+    [[4], [5], ['summary']]
+  );
+  check(
+    '@case (a) @default on the item still repeats, and so does a bodiless @default before a case',
+    ["@case ('a') @default", "@default @case ('a')"].map((heads) => itemlessLines(groupOnItem(heads))),
+    [[4], [4]]
+  );
   check(
     'a selector stamped in two cases of one lifted switch still repeats, the card menu\'s shape',
     repeatedKeys(
@@ -4036,8 +7159,42 @@ function selfTest() {
     itemlessLines(twoCases(DELETE, EDIT)),
     []
   );
+  const twoSwitches = (first, second) =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      ${first}\n    }\n  }\n` +
+    `  @switch (card) {\n    @case ('b') {\n      ${second}\n    }\n  }\n}`;
+  check(
+    'a bare key one case of each of two switches on the @for\'s own item writes still repeats, as two cases of one switch do',
+    itemlessLines(twoSwitches(DELETE, DELETE)),
+    [4, 9]
+  );
+  check(
+    'a selector one case of each of two switches on the @for\'s own item stamps still repeats',
+    repeatedKeys(
+      [
+        ['dashboard', 'app-dashboard', twoSwitches('<app-card-menu />', '<app-card-menu />')],
+        ['menu', 'app-card-menu', `<button [matMenuTriggerFor]="m" [attr.aria-label]="'dashboard.cardActions' | translate: { card: card() }">x</button>`],
+      ],
+      { casesApart: true }
+    ),
+    ['menu']
+  );
+  const nestedCases = (inside, outer = "@case ('a')") =>
+    `@for (card of cards(); track card) {\n  @switch (card) {\n    ${outer} {\n      @switch (card) {\n` +
+    `        @case ('a') {\n          ${inside}\n        }\n      }\n    }\n  }\n}`;
+  check(
+    'a bare key under two cases nested on the @for\'s own item renders once, its innermost case counted alone, an outer ' +
+      'group of two cases around it too',
+    [
+      itemlessLines(nestedCases(DELETE)),
+      itemlessSites([
+        ['dashboard', 'app-dashboard', nestedCases('<app-a />')],
+        ['a', 'app-a', `<mat-card>\n  ${DELETE}\n</mat-card>`],
+      ]),
+      itemlessLines(nestedCases(DELETE, "@case ('a') @case ('b')")),
+    ],
+    [[], [], []]
+  );
 
-  // --- the per-item rule across templates: what a held-apart case reaches through what it stamps ---
   const RETRY = '<button mat-icon-button [attr.aria-label]="\'common.retry\' | translate">x</button>';
   check(
     'a component every case reaches only through the card it stamps still repeats',
@@ -4090,8 +7247,6 @@ function selfTest() {
     ),
     ['tree']
   );
-  // A stamps B and B stamps A: each case reaches both, and through A the
-  // Retry that X holds, whichever case the switch reads first.
   const stampEachOther = [
     ['a', 'app-a', '<div><app-b /><app-x /></div>'],
     ['b', 'app-b', '@if (open) {<app-a />}'],
@@ -4162,7 +7317,6 @@ function selfTest() {
     [[], []]
   );
 
-  // --- the per-item rule, a control's own text: must hit ---
   check(
     'a repeated button named by one bare visible key is reported at its opening tag, the import history\'s View',
     scanItemlessLabels(
@@ -4217,6 +7371,28 @@ function selfTest() {
     ])
   );
   check(
+    'an @for of button toggles, chip options or chip rows, each showing one bare key, is reported at each opening tag',
+    ['mat-button-toggle', 'mat-chip-option', 'mat-chip-row'].map((tag) =>
+      scanItemlessLabels(`@for (o of options(); track o) {\n  <${tag} [value]="o">{{ 'common.option' | translate }}</${tag}>\n}`)
+    ),
+    ['mat-button-toggle', 'mat-chip-option', 'mat-chip-row'].map((tag) => [
+      { line: 2, tag, key: 'common.option', via: 'text' },
+    ])
+  );
+  check(
+    'an @for of chips in Material\'s mat-basic- spelling, each showing one bare key or named by one, is reported at each',
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) => [
+      scanItemlessLabels(`@for (o of options(); track o) {\n  <${tag} [value]="o">{{ 'common.option' | translate }}</${tag}>\n}`),
+      scanItemlessLabels(
+        `@for (o of options(); track o) {\n  <${tag} [value]="o" [aria-label]="'common.option' | translate">\n    <mat-icon>star</mat-icon>\n  </${tag}>\n}`
+      ),
+    ]),
+    ['mat-basic-chip-option', 'mat-basic-chip-row'].flatMap((tag) => [
+      [{ line: 2, tag, key: 'common.option', via: 'text' }],
+      [{ line: 2, tag, key: 'common.option', via: 'label' }],
+    ])
+  );
+  check(
     'a link and an element with a control\'s role are read by their text too',
     itemlessLines(
       "@for (r of rows; track r.id) {\n  <a [routerLink]=\"r.path\">{{ 'common.open' | translate }}</a>\n" +
@@ -4225,11 +7401,80 @@ function selfTest() {
     [2, 3]
   );
   check(
-    'a literal aria-describedby names one element for every copy, so it exempts nothing',
+    'two bare keys side by side',
+    scanItemlessLabels(
+      "@for (r of rows; track r.id) {\n  <button mat-button>{{ 'transactions.loadMoreError' | translate }} {{ 'common.retry' | translate }}</button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'transactions.loadMoreError : common.retry', via: 'text' }]
+  );
+  check(
+    'a bare key beside literal words',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button mat-button>\n    {{ 'common.retry' | translate }} now\n  </button>\n}"),
+    [2]
+  );
+  check(
+    'bare keys in an @if and its @else',
+    scanItemlessLabels(
+      "@for (r of rows; track r.id) {\n  <button mat-flat-button>\n    @if (sending()) {\n      {{ 'about.feedback.sending' | translate }}\n" +
+        "    } @else {\n      {{ 'about.feedback.send' | translate }}\n    }\n  </button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'about.feedback.sending : about.feedback.send', via: 'text' }]
+  );
+  check(
+    'one bare key in an @if and its @else, or twice side by side, is reported once',
+    [
+      "@if (r.busy) {\n      {{ 'common.retry' | translate }}\n    } @else {\n      {{ 'common.retry' | translate }}\n    }",
+      "{{ 'common.retry' | translate }} {{ 'common.retry' | translate }}",
+    ].map((text) => scanItemlessLabels(`@for (r of rows; track r.id) {\n  <button mat-button>\n    ${text}\n  </button>\n}`)),
+    [
+      [{ line: 2, tag: 'button', key: 'common.retry', via: 'text' }],
+      [{ line: 2, tag: 'button', key: 'common.retry', via: 'text' }],
+    ]
+  );
+  check(
+    'a bare key beside an <img> with a literal or bare-key alt',
+    ['alt="Logo"', 'alt="{{ \'app.logo\' | translate }}"', '[alt]="\'app.logo\' | translate"', '[attr.alt]="(\'app.logo\' | translate)"'].map(
+      (alt) =>
+        itemlessLines(`@for (r of rows; track r.id) {\n  <button>\n    <img ${alt} src="x.png">\n    {{ 'common.open' | translate }}\n  </button>\n}`)
+    ),
+    [[2], [2], [2], [2]]
+  );
+  check(
+    'a repeated control whose aria-label is null in one state is read by its text, which names it there',
+    scanItemlessLabels(
+      '@for (r of rows; track r.id) {\n' +
+        "  <button [attr.aria-label]=\"r.busy ? ('x.saving' | translate: { name: r.name }) : null\">{{ 'common.save' | translate }}</button>\n}"
+    ),
+    [{ line: 2, tag: 'button', key: 'common.save', via: 'text' }]
+  );
+  check(
+    'a literal aria-describedby exempts nothing, and points every copy at one element',
     itemlessLines(
       "@for (r of rows; track r.id) {\n  <button aria-describedby=\"row-hint\">{{ 'common.remove' | translate }}</button>\n}\n" +
         '<p id="row-hint">x</p>'
     ),
+    [2]
+  );
+  check(
+    'a bound aria-describedby exempts nothing, the household\'s Remove as it stood and the [aria-describedby] spelling: ' +
+      'a description is read after the name, after a pause or not at all',
+    [
+      itemlessLines(
+        '@for (view of members(); track view.uid) {\n  <span [id]="view.nameId">{{ view.name }}</span>\n' +
+          "  <button mat-stroked-button [attr.aria-describedby]=\"view.nameId\">\n    {{ 'household.members.remove' | translate }}\n  </button>\n}"
+      ),
+      itemlessLines("@for (r of rows; track r.id) {\n  <button [aria-describedby]=\"r.hintId\">{{ 'common.remove' | translate }}</button>\n}"),
+    ],
+    [[3], [2]]
+  );
+  check(
+    'an interpolated literal aria-describedby exempts nothing, though each copy points at its own element',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button aria-describedby=\"{{ r.hintId }}\">{{ 'common.remove' | translate }}</button>\n}"),
+    [2]
+  );
+  check(
+    'a bound aria-describedby that reads a constant exempts nothing, and points every copy at one element',
+    itemlessLines("@for (r of rows; track r.id) {\n  <button [attr.aria-describedby]=\"hintId\">{{ 'common.remove' | translate }}</button>\n}"),
     [2]
   );
   const CONTRIBUTE =
@@ -4270,8 +7515,22 @@ function selfTest() {
     itemlessLines(twoCases(RETRY_TEXT, RETRY_TEXT)),
     [4, 7]
   );
-  // A ternary holding the key a plain control in another case is named by:
-  // both cards read the key's words, one of them in one of two states.
+  check(
+    'a text-named pair across two switches on the @for\'s own item still repeats, one in a case of each',
+    itemlessLines(
+      twoSwitches("<button mat-button>{{ 'common.close' | translate }}</button>", "<button mat-button>{{ 'common.close' | translate }}</button>")
+    ),
+    [4, 9]
+  );
+  check(
+    'one bare key cases of two switches on the @for\'s own item reach through their cards is reported in each card, through the run\'s path',
+    itemlessSites([
+      ['dashboard', 'app-dashboard', twoSwitches('<app-a />', '<app-b />')],
+      ['a', 'app-a', `<mat-card>\n  ${RETRY}\n</mat-card>`],
+      ['b', 'app-b', `<mat-card>\n  ${RETRY_TEXT}\n</mat-card>`],
+    ]),
+    ['a:2', 'b:2']
+  );
   const RETRY_OR_LABEL = "<button [attr.aria-label]=\"(failed ? 'common.retry' : 'common.refresh') | translate\">x</button>";
   const RETRY_OR_TEXT = "<button mat-button>{{ (failed ? 'common.retry' : 'common.refresh') | translate }}</button>";
   check(
@@ -4300,22 +7559,34 @@ function selfTest() {
     ]
   );
 
-  // --- the per-item rule, a control's own text: must not hit (the load-bearing half) ---
   check(
-    'a visible key with parameters has a slot, and the rule does not judge what fills it',
-    itemlessLines(
-      '@for (item of history(); track item.id) {\n  <button mat-button [matMenuTriggerFor]="m">\n' +
-        "    {{ 'import.viewTransactions' | translate: { count: item.ids.length } }}\n  </button>\n}"
-    ),
-    []
+    'a key whose slot is a count passes, in its text or its label, by design: what fills a slot is the component spec\'s to read',
+    [
+      itemlessLines(
+        '@for (item of history(); track item.id) {\n  <button mat-button [matMenuTriggerFor]="m">\n' +
+          "    {{ 'import.viewTransactions' | translate: { count: item.ids.length } }}\n  </button>\n}"
+      ),
+      itemlessLines(
+        "@for (item of history(); track item.id) {\n  <button [attr.aria-label]=\"'import.viewTransactions' | translate: { count: item.ids.length }\">x</button>\n}"
+      ),
+    ],
+    [[], []]
   );
   check(
-    'a bare key beside the item\'s own value is more than one interpolation, a Remove that says its file',
+    'a bare key beside the item\'s own value, an interpolation that is no bare key, is not bare: a Remove that says its file',
     itemlessLines("@for (f of files; track f) {\n  <button mat-button>{{ 'common.remove' | translate }} {{ f.name }}</button>\n}"),
     []
   );
   check(
-    'a bare key beside an <img> with an alt is not read as bare, in each spelling of the alt',
+    'a bare key beside a key with parameters is not bare, and literal words with no key are no key',
+    [
+      "<button mat-button>{{ 'common.remove' | translate }} {{ 'import.photoNumber' | translate: { n: i + 1 } }}</button>",
+      '<button mat-button>Remove</button>',
+    ].map((button) => itemlessLines(`@for (f of files; track f; let i = $index) {\n  ${button}\n}`)),
+    [[], []]
+  );
+  check(
+    'a bare key beside an <img> whose alt reads the item is not read as bare, in each spelling of the alt',
     ['alt="{{ r.name }}"', '[alt]="r.name"', '[attr.alt]="r.name"'].map((alt) =>
       itemlessLines(
         `@for (r of rows; track r.id) {\n  <button>\n    <img ${alt} src="x.png">\n` +
@@ -4337,6 +7608,25 @@ function selfTest() {
       )
     ),
     [[], [], [], []]
+  );
+  check(
+    'a bare key beside an element a binding or a template outlet fills is not read as bare, in each spelling, beside a ' +
+      'second key or literal words, and a mat-icon one fills adds nothing, since MatIcon hides it',
+    [
+      '<span [textContent]="r.name"></span>',
+      '<span [innerText]="r.name"></span>',
+      '<span [innerHTML]="r.note"></span>',
+      '<ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: r }"></ng-container>',
+      '<ng-container [ngTemplateOutlet]="nameTpl" [ngTemplateOutletContext]="{ $implicit: r }" />',
+      "<span [textContent]=\"r.name\"></span> {{ 'a.row' | translate }}",
+      'Edit <ng-container *ngTemplateOutlet="nameTpl; context: { $implicit: r }"></ng-container>',
+      '<mat-icon [textContent]="r.icon"></mat-icon>',
+    ].map((beside) =>
+      itemlessLines(
+        `@for (r of rows; track r.id) {\n  <button>\n    {{ 'common.open' | translate }} ${beside}\n  </button>\n}`
+      )
+    ),
+    [[], [], [], [], [], [], [], [2]]
   );
   check(
     'a bound aria-label names the control whatever its text says, the goal card fixed',
@@ -4367,27 +7657,6 @@ function selfTest() {
     itemlessLines(
       MENU_OF("<button mat-menu-item (click)=\"edit(c)\">\n      <mat-icon>edit</mat-icon>\n      {{ 'common.edit' | translate }}\n    </button>")
     ),
-    []
-  );
-  check(
-    'a text-named control with a bound aria-describedby is exempt, the household\'s Remove',
-    [
-      itemlessLines(
-        '@for (view of members(); track view.uid) {\n  <span [id]="view.nameId">{{ view.name }}</span>\n' +
-          "  <button mat-stroked-button [attr.aria-describedby]=\"view.nameId\">\n    {{ 'household.members.remove' | translate }}\n  </button>\n}"
-      ),
-      itemlessLines("@for (r of rows; track r.id) {\n  <button [aria-describedby]=\"r.hintId\">{{ 'common.remove' | translate }}</button>\n}"),
-    ],
-    [[], []]
-  );
-  check(
-    'an interpolated literal aria-describedby is bound, each copy pointing at its own element',
-    itemlessLines("@for (r of rows; track r.id) {\n  <button aria-describedby=\"{{ r.hintId }}\">{{ 'common.remove' | translate }}</button>\n}"),
-    []
-  );
-  check(
-    'a bound aria-describedby exempts its control whatever it reads, a constant too: the header lists it as unseen',
-    itemlessLines("@for (r of rows; track r.id) {\n  <button [attr.aria-describedby]=\"hintId\">{{ 'common.remove' | translate }}</button>\n}"),
     []
   );
   check(
@@ -4422,7 +7691,6 @@ function selfTest() {
     []
   );
 
-  // --- the per-item rule, a control's own text: guards ---
   check(
     'an <img> with an empty alt, a hidden <img> or component, and an icon add nothing beside a bare key',
     [
@@ -4452,8 +7720,6 @@ function selfTest() {
     scanItemlessLabels(MENU_OF("<button mat-menu-item [attr.aria-label]=\"'common.edit' | translate\">x</button>")),
     [{ line: 4, tag: 'button', key: 'common.edit', via: 'label' }]
   );
-  // A menu rendered once whose items a repeat inside it stamps: every copy
-  // sits in the one panel the trigger opens.
   const MENU_REPEATING = (inside) =>
     "<button [matMenuTriggerFor]=\"m\" [attr.aria-label]=\"'account.switchAccount' | translate\">x</button>\n" +
     `<mat-menu #m="matMenu">\n  @for (a of accounts(); track a.id) {\n    ${inside}\n  }\n</mat-menu>`;
@@ -4506,7 +7772,6 @@ function selfTest() {
     [true, true]
   );
 
-  // --- the sibling rule: the arm ancestry walkTemplate hands its visit ---
   const armsBy = (source, options = {}) => {
     const seen = {};
     walkTemplate(source, ({ name, arms }) => (seen[name] = arms), options);
@@ -4561,8 +7826,30 @@ function selfTest() {
     })(),
     [0, '@if (a) {\n  '.length]
   );
+  check(
+    'an @if\'s arm carries its condition, alias and parentheses taken off, and an @else\'s and an @if\'s inside a repeat or an ng-template carry none',
+    (() => {
+      const { i, b, u, s } = armsBy(
+        '@if ((!m()); as v) {\n  <i></i>\n} @else {\n  <b></b>\n}\n@for (r of rows; track r) {\n  @if (!r.open) {\n    <u></u>\n  }\n}\n' +
+          '<ng-template #row let-open>\n  @if (!open) {\n    <s></s>\n  }\n</ng-template>'
+      );
+      return [i, b, u, s].map((arms) => arms.map(({ condition }) => condition));
+    })(),
+    [['!m()'], [undefined], [undefined], [undefined]]
+  );
+  const STEPPED =
+    '<mat-stepper>\n  <mat-step>\n    <ng-template matStepLabel><b></b></ng-template>\n    <i></i>\n  </mat-step>\n' +
+    '  <mat-step>\n    <u></u>\n  </mat-step>\n</mat-stepper>';
+  const TABBED = STEPPED.replaceAll('mat-stepper>', 'mat-tab-group>').replaceAll('mat-step>', 'mat-tab>').replace('matStepLabel', 'mat-tab-label');
+  check(
+    'a mat-step is an arm of the stepper around it and a mat-tab of the tab group around it, the step\'s or tab\'s own tag naming the arm; the stepper and the group take none, nor what a step\'s matStepLabel or a tab\'s mat-tab-label template holds',
+    (() => {
+      const seen = [STEPPED, TABBED].map((source) => armsBy(source));
+      return seen.map((by) => [by['mat-stepper'] ?? by['mat-tab-group'], by.b, by.i, by.u].map((arms) => arms.map(({ chainAt, armAt }) => [chainAt, armAt])));
+    })(),
+    [[STEPPED, '<mat-step>'], [TABBED, '<mat-tab>']].map(([source, tag]) => [[], [], [[0, source.indexOf(tag)]], [[0, source.lastIndexOf(tag)]]])
+  );
 
-  // --- the sibling rule: must hit ---
   const siblingLines = (source, componentRepeated = false) =>
     scanSiblingLabels(source, componentRepeated).map((hit) => hit.line);
   const SIBLING = (key) => `<button mat-icon-button [attr.aria-label]="'${key}' | translate">x</button>`;
@@ -4575,8 +7862,8 @@ function selfTest() {
         '    <mat-icon>close</mat-icon>\n  </button>\n}'
     ),
     [
-      { line: 2, tag: 'button', key: 'common.close', beside: [8] },
-      { line: 8, tag: 'button', key: 'common.close', beside: [2] },
+      { line: 2, tag: 'button', key: 'common.close', via: 'label', beside: [8] },
+      { line: 8, tag: 'button', key: 'common.close', via: 'label', beside: [2] },
     ]
   );
   check(
@@ -4594,8 +7881,8 @@ function selfTest() {
       "<button [attr.aria-label]=\"(open() ? 'common.close' : 'common.open') | translate\">x</button>\n" + SIBLING('common.close')
     ),
     [
-      { line: 1, tag: 'button', key: 'common.close : common.open', beside: [2] },
-      { line: 2, tag: 'button', key: 'common.close', beside: [1] },
+      { line: 1, tag: 'button', key: 'common.close : common.open', via: 'label', beside: [2] },
+      { line: 2, tag: 'button', key: 'common.close', via: 'label', beside: [1] },
     ]
   );
   check(
@@ -4605,6 +7892,18 @@ function selfTest() {
         "<button [attr.aria-label]=\"b ? ('y.on' | translate) : ('x.off' | translate)\">x</button>"
     ),
     [1, 2]
+  );
+  check(
+    'a nested ternary of three bare keys is bare, and a label wrapped whole in parentheses, each beside a plain one under one of its keys',
+    [
+      "<button [attr.aria-label]=\"a ? ('x.one' | translate) : b ? ('x.two' | translate) : ('x.three' | translate)\">x</button>\n" +
+        SIBLING('x.three'),
+      "<button [attr.aria-label]=\"('x.three' | translate)\">x</button>\n" + SIBLING('x.three'),
+    ].map((source) => siblingLines(source)),
+    [
+      [1, 2],
+      [1, 2],
+    ]
   );
   check('two outside every block', siblingLines(`${SIBLING('common.close')}\n${SIBLING('common.close')}`), [1, 2]);
   check(
@@ -4645,7 +7944,6 @@ function selfTest() {
     siblingLines(`<button aria-label="{{ 'common.close' | translate }}">x</button>\n${SIBLING('common.close')}`),
     [1, 2]
   );
-  // The filters' From and To fields, each with its calendar's toggle.
   const CALENDAR = (field, label) =>
     `<mat-form-field>\n  <input matInput [matDatepicker]="${field}Picker">\n` +
     `  <mat-datepicker-toggle\n    matIconSuffix\n    [for]="${field}Picker"\n    [aria-label]="${label}"\n  />\n` +
@@ -4660,19 +7958,281 @@ function selfTest() {
       [15, 'mat-datepicker-toggle', [6]],
     ]
   );
+  const IF_APART = (first, second) =>
+    `@if (${first}) {\n  ${SIBLING('common.retry')}\n}\n@if (${second}) {\n  ${SIBLING('common.retry')}\n}`;
   check(
-    'cases of two switches on the @for\'s own item, which the per-item tally counts apart, render on two cards at once',
-    (() => {
-      const source =
-        "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      " + SIBLING('common.close') +
-        "\n    }\n  }\n  @switch (card) {\n    @case ('b') {\n" +
-        "      <button [attr.aria-label]=\"(x ? 'common.close' : 'common.open') | translate\">x</button>\n    }\n  }\n}";
-      return [siblingLines(source), itemlessLines(source)];
-    })(),
-    [[4, 9], []]
+    '@if (!m()) and @if (n()) can render at once, and so can a negation the condition does not hold whole',
+    [
+      ['!m()', 'n()'],
+      ['!a || b', 'a'],
+      ['!a == b', 'a == b'],
+      ['!a ? b : c', 'a'],
+      ['!a && b || c', 'a'],
+      ['!a && b ? c : d', 'a'],
+      ['!a && b | async', 'a'],
+      ['a ?? !b && c', 'b'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+    ]
+  );
+  check(
+    'two comparisons that can both hold render at once: one string twice, in two quotes, two !==, two expressions, two behind one || or one ?? that binds looser, and a loose == or a number, which are not read',
+    [
+      ["s() === 'a'", "s() === 'a'"],
+      ["s() === 'a'", 's() === "a"'],
+      ["s() !== 'a'", "s() !== 'b'"],
+      ["s() === 'a'", "t() === 'b'"],
+      ["u() || s() === 'a'", "u() || s() === 'b'"],
+      ["u() ?? s() === 'a'", "u() ?? s() === 'b'"],
+      ["s() == 'a'", "s() == 'b'"],
+      ['s() === 1', 's() === 2'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+      [2, 5],
+    ]
+  );
+  check(
+    'one ng-template stamped by two outlets with two contexts renders @if (convertible) and @if (!convertible) at once: the recurring list\'s rows',
+    siblingLines(
+      '<ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ groups: declared() }" />\n' +
+        '<ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ groups: detected(), convertible: true }" />\n' +
+        '<ng-template #rows let-groups="groups" let-convertible="convertible">\n' +
+        `  @if (convertible) {\n    ${SIBLING('insights.showAll')}\n  }\n  @if (!convertible) {\n    ${SIBLING('insights.showAll')}\n  }\n` +
+        '</ng-template>'
+    ),
+    [5, 8]
+  );
+  check(
+    'a let- name on an ng-template may shadow a member of the component, so an @if (open) inside it renders beside an @if (!open) outside',
+    siblingLines(
+      `@if (!open) {\n  ${SIBLING('common.close')}\n}\n<ng-template #panel let-open="expanded">\n  @if (open) {\n    ${SIBLING('common.close')}\n  }\n` +
+        '</ng-template>\n<ng-container *ngTemplateOutlet="panel; context: { expanded: true }"></ng-container>'
+    ),
+    [2, 6]
+  );
+  check(
+    '@if (m()) and @if (!m()) in one ng-template are read as rendering together, erring toward a hit, since its context may shadow m',
+    siblingLines(
+      `<ng-template #retry>\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n</ng-template>`
+    ),
+    [3, 6]
+  );
+  check(
+    'a condition inside an @for may read the item, so its negation outside the @for is no exclusion',
+    siblingLines(
+      "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      @if (!card.open) {\n" +
+        `        ${SIBLING('common.retry')}\n      }\n    }\n  }\n}\n@if (card.open) {\n  ${SIBLING('common.retry')}\n}`
+    ),
+    [5, 11]
+  );
+  check(
+    'two once-rendered common.moreActions triggers that show together, a page\'s menu and an editor\'s',
+    scanSiblingLabels(`${BARE}</button>\n@if (editing()) {\n  ${BARE}</button>\n}`),
+    [
+      { line: 1, tag: 'button', key: 'common.moreActions', via: 'label', beside: [3] },
+      { line: 3, tag: 'button', key: 'common.moreActions', via: 'label', beside: [1] },
+    ]
+  );
+  check(
+    'a once-rendered "More actions" trigger in the interpolated form beside a button under the same key that opens no menu',
+    siblingLines(
+      `<button [matMenuTriggerFor]="m" aria-label="{{ 'common.moreActions' | translate }}">x</button>\n${SIBLING('common.moreActions')}`
+    ),
+    [1, 2]
+  );
+  const FIELD = (key, control = '<input matInput>') =>
+    `<mat-form-field>\n  <mat-label>{{ '${key}' | translate }}</mat-label>\n  ${control}\n</mat-form-field>`;
+  check(
+    'two fields under one bare mat-label key that show together, each reported at its label',
+    scanSiblingLabels(`${FIELD('transactions.amount')}\n${FIELD('transactions.amount')}`),
+    [
+      { line: 2, tag: 'input', key: 'transactions.amount', via: 'field', beside: [6] },
+      { line: 6, tag: 'input', key: 'transactions.amount', via: 'field', beside: [2] },
+    ]
+  );
+  check(
+    'a mat-select, a select and a textarea are fields too, a label after its control, a ternary of bare keys, a chip grid\'s input',
+    [
+      siblingLines(`${FIELD('x.kind', '<mat-select [(value)]="k"></mat-select>')}\n${FIELD('x.kind', '<select></select>')}`),
+      siblingLines(
+        `<mat-form-field>\n  <textarea matInput></textarea>\n  <mat-label>{{ 'x.note' | translate }}</mat-label>\n</mat-form-field>\n${FIELD('x.note')}`
+      ),
+      siblingLines(
+        "<mat-form-field>\n  <mat-label>{{ (a ? 'x.on' : 'x.off') | translate }}</mat-label>\n  <input matInput>\n</mat-form-field>\n" +
+          FIELD('x.off')
+      ),
+      siblingLines(
+        `${FIELD('x.tags', '<mat-chip-grid #g>\n    <input [matChipInputFor]="g">\n  </mat-chip-grid>')}\n${FIELD('x.tags')}`
+      ),
+    ],
+    [
+      [2, 6],
+      [3, 6],
+      [2, 6],
+      [2, 8],
+    ]
+  );
+  check(
+    'a field named by a bare aria-label beside one named by a bare mat-label under its key',
+    siblingLines(`<mat-form-field>\n  <input matInput [attr.aria-label]="'x.amount' | translate">\n</mat-form-field>\n${FIELD('x.amount')}`),
+    [2, 5]
+  );
+  const TEXT = (key) => `<button mat-button>{{ '${key}' | translate }}</button>`;
+  check(
+    'two text-named siblings, each in an @if of its own, read one name',
+    scanSiblingLabels(`@if (a) {\n  ${TEXT('common.close')}\n}\n@if (b) {\n  ${TEXT('common.close')}\n}`),
+    [
+      { line: 2, tag: 'button', key: 'common.close', via: 'text', beside: [5] },
+      { line: 5, tag: 'button', key: 'common.close', via: 'text', beside: [2] },
+    ]
+  );
+  check(
+    'a label-named control and a text-named one under one key, and a text-named one beside a ternary label holding its key',
+    [
+      siblingLines(`${SIBLING('common.close')}\n${TEXT('common.close')}`),
+      siblingLines(`<button [attr.aria-label]="(open() ? 'common.close' : 'common.open') | translate">x</button>\n${TEXT('common.open')}`),
+    ],
+    [
+      [1, 2],
+      [1, 2],
+    ]
+  );
+  check(
+    'a text-named link whose text is a ternary of bare keys beside a button under one of them',
+    siblingLines(`<a mat-button>{{ (open() ? 'common.close' : 'common.open') | translate }}</a>\n${TEXT('common.open')}`),
+    [1, 2]
+  );
+  const BACK = SIBLING('common.back');
+  const TEXT_BACK = TEXT('common.back');
+  const STEPS = (bodies, open = 'mat-stepper') =>
+    `<${open}>\n${bodies.map((body) => `  <mat-step>\n    ${body}\n  </mat-step>`).join('\n')}\n</${open.split(' ')[0]}>`;
+  const TABS = (bodies) => STEPS(bodies).replaceAll('mat-stepper>', 'mat-tab-group>').replaceAll('mat-step>', 'mat-tab>');
+  check(
+    'a Back outside the stepper beside a step\'s Back, named by its label or by its text: the import wizard\'s header Back, above its steps',
+    [BACK, TEXT_BACK].map((back) => siblingLines(`${BACK}\n${STEPS([back, '<p>two</p>'])}`)),
+    [
+      [1, 4],
+      [1, 4],
+    ]
+  );
+  check('two Backs in one step or one tab show together, as a Back outside a tab group does beside a tab\'s, and as one in an outer step or tab does beside one in a step or tab of the stepper or tab group it holds, a step being an arm of the innermost stepper around it and a tab of the innermost tab group', [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${BACK}`, '<p>two</p>']))).concat([siblingLines(`${BACK}\n${TABS([BACK, '<p>two</p>'])}`)], [STEPS, TABS].map((build) => siblingLines(build([`${BACK}\n    ${build([BACK])}`])))), [[3, 4], [3, 4], [1, 4], [3, 6], [3, 6]]);
+  check(
+    'the steps of two steppers, or the tabs of two tab groups, side by side are not apart: each shows its own selected step or tab',
+    [STEPS, TABS].map((build) => siblingLines(`${build([BACK])}\n${build([BACK])}`)),
+    [[3, 8], [3, 8]]
+  );
+  check(
+    'a control in a step\'s or a tab\'s label, an ng-template or an element marked matStepLabel, mat-tab-label or matTabLabel, or a control so marked itself, sits in the header, which shows beside every step\'s or tab\'s content',
+    [`<ng-template matStepLabel>${BACK}</ng-template>`, `<span *matStepLabel>${BACK}</span>`, `<ng-template mat-tab-label>${BACK}</ng-template>`, `<ng-template matTabLabel>${BACK}</ng-template>`, `<span *matTabLabel>${BACK}</span>`, BACK.replace('<button', '<button *matStepLabel'), BACK.replace('<button', '<button *matTabLabel')].map((label) =>
+      siblingLines((/tab/i.test(label) ? TABS : STEPS)([label, BACK]))
+    ),
+    Array.from({ length: 7 }, () => [3, 6])
+  );
+  check(
+    'a mat-step with no stepper, or a mat-tab with no tab group, open around it in its template takes no arm',
+    ['mat-step', 'mat-tab'].map((tag) => siblingLines(`<${tag}>\n  ${BACK}\n</${tag}>\n<${tag}>\n  ${BACK}\n</${tag}>`)),
+    [[2, 5], [2, 5]]
+  );
+  const HEADER_X = (binding) => `<button mat-icon-button ${binding} [attr.aria-label]="'common.close' | translate">x</button>`;
+  const FOOTER_CLOSE = (binding) => `<button mat-button ${binding}>{{ 'common.close' | translate }}</button>`;
+  check(
+    'a header ✕ and a footer Close under one name that do two things are a pair: two handlers that differ, a handler on one side only, mat-dialog-close on one side only, beside a handler or beside nothing, and two dialog results',
+    [
+      ['(click)="close()"', '(click)="cancel()"'],
+      ['(click)="close()"', 'type="button"'],
+      ['mat-dialog-close', 'type="button"'],
+      ['mat-dialog-close', '(click)="close()"'],
+      ['(click)="save()" mat-dialog-close', '(click)="save()"'],
+      ['[mat-dialog-close]="true"', '[mat-dialog-close]="false"'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+      [1, 2],
+    ]
+  );
+  const CHOOSE_V = (close) => `<button mat-button ${close}>{{ 'common.choose' | translate }}</button>`;
+  check('a dialog result bound to a name two blocks declare apart, or written into its attribute through an interpolation, is not read: two such Chooses are a pair', [CHOOSE_V('[mat-dialog-close]="v"'), CHOOSE_V('mat-dialog-close="{{ v }}"')].map((choose) => siblingLines(`@if (a(); as v) {\n  ${choose}\n}\n@if (b(); as v) {\n  ${choose}\n}`)), [[2, 5], [2, 5]]);
+  check('a press or a dialog result written twice is not read, whichever binding comes first: beside one that runs the first or the last, or closes with it, a pair', [['(click)="close()" (click)="save()"', '(click)="close()"'], ['(click)="save()" (click)="close()"', '(click)="close()"'], ['mat-dialog-close [mat-dialog-close]="saved()"', 'mat-dialog-close'], ['[mat-dialog-close]="saved()" mat-dialog-close', 'mat-dialog-close']].map(([twice, once]) => siblingLines(`${HEADER_X(twice)}\n${FOOTER_CLOSE(once)}`)), Array.from({ length: 4 }, () => [1, 2]));
+  const RETRY_RUNS = (handler) => `<button mat-button (click)="${handler}">{{ 'common.retry' | translate }}</button>`;
+  check('a handler outside every @for that reads a member named as an @for\'s item, as a name its let gives or as one it declares for each pass is read as saying nothing, which errs toward a pair: only a control under the @for could read the @for\'s names, and every such control is the per-item rule\'s', [['@for (item of items(); track item) {\n  <p>{{ item }}</p>\n}\n', 'item()'], ['@for (r of rows(); track r; let i = $index, e = $even) {\n  <p>{{ i }}</p>\n}\n', 'load(e)'], ['', 'load($index)']].map(([loop, handler]) => siblingLines(`${loop}${RETRY_RUNS(handler)}\n${RETRY_RUNS(handler)}`)), [[4, 5], [4, 5], [1, 2]]);
+  const MORE_WITH = (binding) =>
+    `<button mat-icon-button ${binding} (click)="$event.stopPropagation()" [attr.aria-label]="'common.moreActions' | translate">x</button>`;
+  const VIEW_WITH = (binding) => `<a mat-button ${binding} (click)="dismiss()">{{ 'common.view' | translate }}</a>`;
+  const TRACKED_WITH = (binding) => `<button mat-button ${binding} (click)="track()">{{ 'common.continue' | translate }}</button>`;
+  const PRESSED = (tag, binding, key = 'common.select') =>
+    `<${tag} ${binding} (click)="track()" [attr.aria-label]="'${key}' | translate"></${tag.split(' ')[0]}>`;
+  check(
+    'two controls under one name that share one handler and act apart some other way are a pair: a page\'s menu and an editor\'s in each spelling of the trigger, two routes, two addresses, a dialog closed on two routes, the stepper moved, a copy, a submit, a reset, a bound type that is not read, another event\'s handler, a button bound two ways, and controls that act on a press by themselves, two toggles on two form controls, two checkboxes, two radio buttons, two button toggles, two chips, two selects, a datepicker\'s toggles for two pickers and two components a role makes buttons, beside which an element a role alone makes a control and a footer Close under one handler are one action',
+    [
+      [MORE_WITH('[matMenuTriggerFor]="pageMenu"'), MORE_WITH('[matMenuTriggerFor]="editorMenu"')],
+      [MORE_WITH('[mat-menu-trigger-for]="pageMenu"'), MORE_WITH('mat-menu-trigger-for')],
+      [MORE_WITH('[cdkMenuTriggerFor]="pageMenu"'), MORE_WITH('bind-cdkMenuTriggerFor="editorMenu"')],
+      [VIEW_WITH('routerLink="/budgets"'), VIEW_WITH('routerLink="/goals"')],
+      [VIEW_WITH(`[routerLink]="['/budgets']"`), VIEW_WITH('bind-routerLink="goalsLink"')],
+      [VIEW_WITH('href="/budgets"'), VIEW_WITH('[attr.href]="goalsLink"')],
+      [VIEW_WITH('[href]="budgetsLink"'), VIEW_WITH('bind-attr.href="goalsLink"')],
+      [VIEW_WITH('mat-dialog-close routerLink="/budgets"'), VIEW_WITH('mat-dialog-close routerLink="/goals"')],
+      [TRACKED_WITH('matStepperPrevious'), TRACKED_WITH('type="submit"')],
+      [TRACKED_WITH('matStepperNext'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('cdkStepperNext'), TRACKED_WITH('cdkStepperPrevious')],
+      [TRACKED_WITH('[cdkCopyToClipboard]="iban()"'), TRACKED_WITH('type="RESET"')],
+      [TRACKED_WITH(`[type]="'submit'"`), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('[attr.type]="kind()"'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('(keydown.enter)="save()"'), TRACKED_WITH('type="button"')],
+      [TRACKED_WITH('on-focus="prefetch()"'), TRACKED_WITH('type="button"')],
+      [PRESSED('button type="button"', '[(appPressed)]="alerts"'), PRESSED('button type="button"', 'bindon-appPressed="recap"')],
+      [PRESSED('button type="button"', '[(appPressed)]="alerts"'), PRESSED('button type="button"', '')],
+      [PRESSED('mat-slide-toggle', 'formControlName="alerts"'), PRESSED('mat-slide-toggle', 'formControlName="recap"')],
+      [PRESSED('mat-checkbox', '[formControl]="alerts"'), PRESSED('mat-checkbox', '[formControl]="recap"')],
+      [PRESSED('mat-radio-button', 'value="month"'), PRESSED('mat-radio-button', 'value="year"')],
+      [PRESSED('mat-button-toggle', 'value="month"'), PRESSED('mat-button-toggle', 'value="year"')],
+      [PRESSED('mat-chip-option', 'value="food"'), PRESSED('mat-chip-option', 'value="rent"')],
+      [PRESSED('mat-select', '[formControl]="from"'), PRESSED('mat-select', '[formControl]="to"')],
+      [PRESSED('mat-datepicker-toggle', '[for]="from"', 'common.openCalendar'), PRESSED('mat-datepicker-toggle', '[for]="to"', 'common.openCalendar')],
+      [PRESSED('app-tile role="button" tabindex="0"', 'kind="budgets"', 'common.view'), `${PRESSED('app-tile role="button" tabindex="0"', 'kind="goals"', 'common.view')}\n${PRESSED('div role="button" tabindex="0"', 'id="dismiss"', 'common.close')}\n${FOOTER_CLOSE('(click)="track()"')}`],
+    ].map(([first, second]) => siblingLines(`${first}\n${second}`)),
+    Array.from({ length: 26 }, () => [1, 2])
+  );
+  const REMOVE_V = `<button (click)="remove(v)" [attr.aria-label]="'common.remove' | translate">x</button>`;
+  const OPEN_PICKER = `<button mat-icon-button type="button" (click)="picker.open()" [attr.aria-label]="'common.openCalendar' | translate">x</button>`;
+  const OPEN_RANGE = OPEN_PICKER.replace('picker.open()', 'range.open()').replace('common.openCalendar', 'common.openRange');
+  check(
+    'one handler that reads a name two blocks declare apart, an as alias, an @let, a let- on an ng-template or a reference in either spelling, acts on two things: a pair; a reference declared once names one element wherever it is read, so one range picker opened from two places is not',
+    [
+      `@if (a(); as v) {\n  ${REMOVE_V}\n}\n@if (b(); as v) {\n  ${REMOVE_V}\n}`,
+      `@if (x()) {\n  @let v = a();\n  ${REMOVE_V}\n}\n@if (y()) {\n  @let v = b();\n  ${REMOVE_V}\n}`,
+      `<ng-template #one let-v>${REMOVE_V}</ng-template>\n<ng-template #two let-v>${REMOVE_V}</ng-template>`,
+      `@if (a()) {\n  <mat-datepicker #picker />\n  ${OPEN_PICKER}\n}\n@if (b()) {\n  <mat-datepicker #picker />\n  ${OPEN_PICKER}\n}\n<mat-date-range-picker #range />\n${OPEN_RANGE}\n${OPEN_RANGE}`,
+      `@if (a()) {\n  <mat-datepicker ref-picker></mat-datepicker>\n  ${OPEN_PICKER}\n}\n@if (b()) {\n  <mat-datepicker\n    ref-picker />\n  ${OPEN_PICKER}\n}`,
+    ].map((source) => siblingLines(source)),
+    [
+      [2, 5],
+      [3, 7],
+      [1, 2],
+      [3, 7],
+      [3, 8],
+    ]
   );
 
-  // --- the sibling rule: must not hit ---
   check(
     'the two arms of one @if…@else',
     siblingLines(`@if (open()) {\n  ${SIBLING('common.close')}\n} @else {\n  ${SIBLING('common.close')}\n}`),
@@ -4709,6 +8269,87 @@ function selfTest() {
       `@if (a) {\n  <div class="row">\n    ${SIBLING('common.close')}\n  </div>\n} <!-- the other arm --> @else {\n  ${SIBLING('common.close')}\n}`
     ),
     []
+  );
+  check(
+    '@if (!m()) and @if (m() && x()) are apart, the transaction page\'s two totals headers in two projected slots',
+    siblingLines(IF_APART('!isMobileViewport()', "isMobileViewport() && totalsState() !== 'hidden'")),
+    []
+  );
+  check(
+    'a negation is read in each spelling: !(m()), ! m(), an alias, !!m() against !m(), a conjunct on each side, and one beside a ?? that binds tighter than &&',
+    [
+      ['!(m())', 'm()'],
+      ['! m()', 'm(); as shown'],
+      ['!!m()', '!m()'],
+      ['!m() && a()', 'b() && m()'],
+      ['(m())', '!m() && a()'],
+      ['!a && b ?? c', 'a'],
+    ].map(([first, second]) => siblingLines(IF_APART(first, second))),
+    [[], [], [], [], [], []]
+  );
+  check(
+    'one expression strictly equal to two different strings cannot hold both, in either order, either quote, parenthesised or beside another conjunct: the transaction list\'s three load-error Retries',
+    [
+      ["windowSource.loadError() === 'prev'", "windowSource.loadError() === 'next'"],
+      ["'prev' === s()", "s() === 'initial'"],
+      ['s() === "prev"', "(s()) === ('next') && ready()"],
+      ["ready() && s()?.kind === 'a'", "s()?.kind === 'b'"],
+    ].map(([first, second]) => [siblingLines(IF_APART(first, second)), siblingLines(IF_APART(first, second).replaceAll(SIBLING('common.retry'), TEXT('common.retry')))]),
+    [
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+    ]
+  );
+  check(
+    'apart below a shared arm',
+    siblingLines(
+      `@if (open()) {\n  @if (!m()) {\n    ${SIBLING('common.retry')}\n  }\n  @if (m()) {\n    ${SIBLING('common.retry')}\n  }\n}`
+    ),
+    []
+  );
+  check(
+    'Backs in the mat-steps of one stepper or the mat-tabs of one tab group are apart, one in an @if of its step or tab too, named by their label or by their text: the stepper or the group shows the selected one\'s content and makes every other inert, the import wizard\'s steps and the budgets and reports pages\' tabs',
+    [STEPS, TABS].flatMap((build) => [BACK, TEXT_BACK].map((back) => siblingLines(build([back, back, `@if (failed()) {\n      ${back}\n    }`])))),
+    [[], [], [], []]
+  );
+  check(
+    'a stepper in each spelling MatStepper\'s selector takes holds its steps apart',
+    ['mat-horizontal-stepper', 'mat-vertical-stepper', 'div matStepper'].map((open) => siblingLines(STEPS([BACK, BACK], open))),
+    [[], [], []]
+  );
+  check(
+    'a stepper or a tab group in a step or a tab: its steps or tabs are apart from each other and from the outer one\'s others',
+    [STEPS, TABS].flatMap((outer) => [STEPS, TABS].map((inner) => siblingLines(outer([inner([BACK, BACK]).replaceAll('\n', '\n    '), BACK])))),
+    [[], [], [], []]
+  );
+  check(
+    'a header ✕ and a footer Close that end in one handler, or both close the dialog with one result, are one action offered twice, in each spelling: a dialog\'s two ways out',
+    [
+      ['(click)="close()"', '(click)="close()"'],
+      ['(click)="close()"', 'on-click="close()"'],
+      ['(click)="close()"', '(click)=" (close());  "'],
+      ['(click)="close($event)"', '(click)="close($event)"'],
+      ['mat-dialog-close', 'mat-dialog-close'],
+      ['mat-dialog-close', 'matDialogClose'],
+      ['mat-dialog-close=""', `[mat-dialog-close]="''"`],
+      ['[mat-dialog-close]="true"', '[matDialogClose]="true"'],
+      ['(click)="save()" mat-dialog-close', 'mat-dialog-close (click)="save()"'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [[], [], [], [], [], [], [], [], []]
+  );
+  check(
+    'what acts on no press of its own leaves one action offered twice: a type of button in any case or bound, a key that runs the press\'s own handler in either spelling, a link\'s active class, a tooltip',
+    [
+      ['(click)="close()" type="button"', 'type="BUTTON" (click)="close()"'],
+      ['(click)="close()"', `[type]="'button'" (click)="close()"`],
+      ['(click)="close()" (keydown.enter)="close()"', '(click)="close()"'],
+      ['on-keydown.space="close();" (click)="close()"', '(click)="close()"'],
+      ['(click)="close()" routerLinkActive="active"', '(click)="close()" [matTooltip]="hint"'],
+      ['mat-dialog-close type="button"', 'mat-dialog-close'],
+    ].map(([header, footer]) => siblingLines(`${HEADER_X(header)}\n${FOOTER_CLOSE(footer)}`)),
+    [[], [], [], [], [], []]
   );
   check(
     'one repeated control is the per-item rule\'s, not this one\'s',
@@ -4748,22 +8389,30 @@ function selfTest() {
     [[], [4, 7]]
   );
   check(
+    'a key one case of each of two switches on the @for\'s own item reaches, plain and in a ternary, is the per-item rule\'s: two cards render it',
+    (() => {
+      const source = twoSwitches(
+        SIBLING('common.close'),
+        "<button [attr.aria-label]=\"(x ? 'common.close' : 'common.open') | translate\">x</button>"
+      );
+      return [siblingLines(source), itemlessLines(source)];
+    })(),
+    [[], [4, 9]]
+  );
+  check(
     'controls of a component another template stamps per item are the per-item rule\'s',
     siblingLines(`${SIBLING('common.close')}\n${SIBLING('common.close')}`, true),
     []
   );
   check(
-    'two text-named siblings: no rule reads them',
-    siblingLines(
-      "@if (a) {\n  <button mat-button>{{ 'common.close' | translate }}</button>\n}\n" +
-        "@if (b) {\n  <button mat-button>{{ 'common.close' | translate }}</button>\n}"
-    ),
-    []
-  );
-  check(
-    'a label-named control and a text-named one under one key: only label-named controls are read',
-    siblingLines(`${SIBLING('common.close')}\n<button mat-button>{{ 'common.close' | translate }}</button>`),
-    []
+    'a name built in TypeScript is read by neither the sixth rule nor the ninth, a limit: its component spec reads it, the form\'s type toggles and the preview table\'s split buttons',
+    [
+      siblingLines(
+        "<button [attr.aria-label]=\"typeButtonLabel('expense')\">x</button>\n<button [attr.aria-label]=\"typeButtonLabel('expense')\">x</button>"
+      ),
+      itemlessLines('@for (row of rows; track row.id) {\n  <button [attr.aria-label]="splitLabel(row)">x</button>\n}'),
+    ],
+    [[], []]
   );
   check(
     'a key with parameters on each: the AI page\'s removes, fixed',
@@ -4798,10 +8447,92 @@ function selfTest() {
     siblingLines(`${SIBLING('common.close')}\n<!-- ${SIBLING('common.close')} -->`),
     []
   );
+  check(
+    '"More actions" triggers the fourth rule reports, in an @for or in a case of a switch on its item, are reported there once, beside a page\'s own',
+    [
+      `@for (c of list; track c.id) {\n  ${BARE}</button>\n  ${BARE}</button>\n}`,
+      "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      " + BARE + '</button>\n    }\n  }\n}\n' + `${BARE}</button>`,
+    ].map((source) => [siblingLines(source), itemlessLines(source), menuLines(source)]),
+    [
+      [[], [], [2, 3]],
+      [[], [], [4]],
+    ]
+  );
+  check(
+    'a "More actions" trigger of a component the fourth rule reads as repeated is its, beside a sibling or not',
+    [scanSiblingLabels(`${BARE}</button>\n${BARE}</button>`, false, null, true), menuLines(`${BARE}</button>\n${BARE}</button>`, true)],
+    [[], [1, 2]]
+  );
+  check(
+    'two fields under one bare mat-label key in the two arms of an @if…@else, or in two @ifs that exclude each other',
+    [
+      siblingLines(`@if (a) {\n  ${FIELD('x.amount')}\n} @else {\n  ${FIELD('x.amount')}\n}`),
+      siblingLines(`@if (!a) {\n  ${FIELD('x.amount')}\n}\n@if (a) {\n  ${FIELD('x.amount')}\n}`),
+    ],
+    [[], []]
+  );
+  check(
+    'a field is set beside fields only: a Search field and the Search button beside it are told apart by their role',
+    siblingLines(`${FIELD('common.search')}\n${SIBLING('common.search')}`),
+    []
+  );
+  check(
+    'a field its own aria-label or aria-labelledby names is not read by its mat-label',
+    ['[attr.aria-label]="\'x.keyFor\' | translate: { p: 1 }"', 'aria-labelledby="t"', '[aria-label]="label()"'].map((name) =>
+      siblingLines(`${FIELD('x.key', `<input matInput ${name}>`)}\n${FIELD('x.key')}`)
+    ),
+    [[], [], []]
+  );
+  const LABELLED = (label) => `<mat-form-field>\n  ${label}\n  <input matInput>\n</mat-form-field>`;
+  check(
+    'a mat-label with parameters or beside a component names the field with something of its own, and one with no key ' +
+      'is no key, even beside another that reads alike',
+    [
+      `${LABELLED("<mat-label>{{ 'x.key' | translate: { n: 1 } }}</mat-label>")}\n${FIELD('x.key')}`,
+      `${LABELLED("<mat-label>{{ 'x.key' | translate }} <app-badge /></mat-label>")}\n${FIELD('x.key')}`,
+      `${LABELLED('<mat-label>Key</mat-label>')}\n${LABELLED('<mat-label>Key</mat-label>')}`,
+    ].map((source) => siblingLines(source)),
+    [[], [], []]
+  );
+  check(
+    'a form field holding two controls, a date range, or none is not read by its label, and a mat-label outside a field names nothing',
+    [
+      siblingLines(
+        `${FIELD('x.range', '<mat-date-range-input>\n    <input matStartDate>\n    <input matEndDate>\n  </mat-date-range-input>')}\n${FIELD('x.range')}`
+      ),
+      siblingLines(`${FIELD('x.range', '<span></span>')}\n${FIELD('x.range')}`),
+      siblingLines(`<mat-label>{{ 'x.range' | translate }}</mat-label>\n<input>\n${FIELD('x.range')}`),
+    ],
+    [[], [], []]
+  );
+  check(
+    'a field stamped once per item, named by a bare mat-label, is no sibling, and the per-item rule does not read it, a limit the header lists: the goal form\'s item rows and the split parts\' rows',
+    (() => {
+      const source = `@for (p of parts; track p.id) {\n  ${FIELD('x.amount')}\n}`;
+      return [siblingLines(source), itemlessLines(source)];
+    })(),
+    [[], []]
+  );
+  check(
+    'the per-item rule says which fields stamped once per item it leaves unread, at the label, by its own repeat or another template\'s, and none rendered once',
+    [
+      [{ key: 'form', selector: null, source: `@for (p of parts; track p.id) {\n  ${FIELD('x.amount')}\n}`, offset: 0 }],
+      [
+        { key: 'list', selector: 'app-list', source: '@for (row of rows(); track row.id) {\n  <app-row />\n}', offset: 0 },
+        { key: 'row', selector: 'app-row', source: FIELD('x.amount', '<mat-select></mat-select>'), offset: 10 },
+      ],
+      [{ key: 'page', selector: null, source: FIELD('x.amount'), offset: 0 }],
+    ].map((templates) => {
+      const { hits, unread } = scanItemlessAcross(templates);
+      return { itemless: hits.map((hit) => hit.site), unread };
+    }),
+    [
+      { itemless: [], unread: [{ site: 'form:3', tag: 'input', key: 'x.amount' }] },
+      { itemless: [], unread: [{ site: 'row:12', tag: 'mat-select', key: 'x.amount' }] },
+      { itemless: [], unread: [] },
+    ]
+  );
 
-  // --- the sibling rule: the run's path ---
-  // The run reads every template with the sixth rule's verdict first and hands
-  // each template its share of it (scanItemlessAcross, scanSiblingsAcross).
   const siblingsAcross = (templates) => {
     const { hits, keys, apart } = scanItemlessAcross(templates);
     return {
@@ -4809,7 +8540,6 @@ function selfTest() {
       itemless: hits.map((hit) => hit.site),
     };
   };
-  // Two controls under one key, each in an @if of its own: lines 2 and 5.
   const TWO_APART = `@if (a()) {\n  ${SIBLING('common.close')}\n}\n@if (b()) {\n  ${SIBLING('common.close')}\n}`;
   check(
     'a component another template stamps per item leaves its controls to the per-item rule, and one stamped once does not, through the run\'s path',
@@ -4845,6 +8575,23 @@ function selfTest() {
     { sibling: [], itemless: ['a:2', 'a:5', 'b:1'] }
   );
   {
+    const templates = [
+      {
+        key: 'dashboard',
+        selector: 'app-dashboard',
+        source: "@for (card of cards(); track card) {\n  @switch (card) {\n    @case ('a') {\n      <app-a />\n    }\n  }\n}",
+        offset: 0,
+      },
+      { key: 'a', selector: 'app-a', source: `${BARE}</button>\n${BARE}</button>`, offset: 0 },
+    ];
+    check(
+      'two "More actions" triggers of a component one held-apart case stamps are no siblings, since the fourth rule ' +
+        'reads that component as repeated and reports both, through the run\'s path',
+      [siblingsAcross(templates), menuLines(templates[1].source, repeatedTemplates(templates).has('a'))],
+      [{ sibling: [], itemless: [] }, [1, 2]]
+    );
+  }
+  {
     const templates = [{ key: 'inline', selector: 'app-inline', source: TWO_APART, offset: 10 }];
     const { keys, apart } = scanItemlessAcross(templates);
     check(
@@ -4852,15 +8599,220 @@ function selfTest() {
       scanSiblingsAcross(templates, { keys, apart }),
       {
         hits: [
-          { site: 'inline:12', tag: 'button', key: 'common.close', beside: [15] },
-          { site: 'inline:15', tag: 'button', key: 'common.close', beside: [12] },
+          { site: 'inline:12', tag: 'button', key: 'common.close', via: 'label', beside: [15] },
+          { site: 'inline:15', tag: 'button', key: 'common.close', via: 'label', beside: [12] },
         ],
         read: 2,
       }
     );
   }
+  {
+    const source = `@if (a()) {\n  ${TEXT('common.retry')}\n}\n${SIBLING('common.retry')}\n<button mat-button [attr.aria-label]="'x.keyFor' | translate: { k: 1 }">{{ 'common.retry' | translate }}</button>`;
+    const templates = [{ key: 'list', selector: 'app-list', source, offset: 0 }];
+    const { keys, apart } = scanItemlessAcross(templates);
+    check(
+      'a text-named control is read and counted beside a label-named one through the run\'s path, each hit saying where its name comes from, and one its own aria-label names is not read by its text',
+      scanSiblingsAcross(templates, { keys, apart }),
+      {
+        hits: [
+          { site: 'list:2', tag: 'button', key: 'common.retry', via: 'text', beside: [4] },
+          { site: 'list:4', tag: 'button', key: 'common.retry', via: 'label', beside: [2] },
+        ],
+        read: 2,
+      }
+    );
+  }
+  const stamped = (key, source, offset = 0) => ({ key, selector: `app-${key}`, source, offset });
+  const onPage = (templates) => {
+    const { keys, apart } = scanItemlessAcross(templates);
+    return scanSiblingsAcross(templates, { keys, apart })
+      .hits.filter((hit) => hit.page !== undefined)
+      .map(({ site, beside, page }) => [site, beside, page]);
+  };
+  check(
+    'two children a page stamps once, under one bare key, are a pair, each reported once beside the other, on the page that stamps them: the dashboard\'s budget alert and weekly recap dismissals',
+    onPage([
+      stamped('page', '<app-a />\n<app-b />'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', `<p>recap</p>\n${SIBLING('common.close')}`),
+    ]),
+    [
+      ['a:1', ['b:2'], 'page'],
+      ['b:2', ['a:1'], 'page'],
+    ]
+  );
+  check(
+    'a page\'s own control beside a grandchild\'s, through the child that stamps it, is a pair, and so is a text-named one, and a child\'s whose text holds two keys beside the page\'s under one of them: the totals\' Retry and the list\'s, its load-error Retries among them',
+    [
+      onPage([
+        stamped('page', `${SIBLING('common.retry')}\n<app-a />`),
+        stamped('a', '<div>\n  <app-b />\n</div>'),
+        stamped('b', SIBLING('common.retry')),
+      ]),
+      onPage([stamped('page', `${TEXT('common.retry')}\n<app-a />`), stamped('a', TEXT('common.retry'))]),
+      onPage([stamped('page', `${TEXT('common.retry')}\n<app-a />`), stamped('a', "<button mat-button>{{ 'x.loadError' | translate }} · {{ 'common.retry' | translate }}</button>")]),
+    ],
+    [
+      [
+        ['b:1', ['page:1'], 'page'],
+        ['page:1', ['b:1'], 'page'],
+      ],
+      [
+        ['a:1', ['page:1'], 'page'],
+        ['page:1', ['a:1'], 'page'],
+      ],
+      [['a:1', ['page:1'], 'page'], ['page:1', ['a:1'], 'page']],
+    ]
+  );
+  check(
+    'children a page stamps in the two arms of an @if…@else, or under two @ifs of the page that exclude each other, are no pair, and neither is a child beside the page\'s control in the other arm',
+    [
+      '@if (x()) {\n  <app-a />\n} @else {\n  <app-b />\n}',
+      '@if (!m()) {\n  <app-a />\n}\n@if (m()) {\n  <app-b />\n}',
+      `@if (x()) {\n  <app-a />\n} @else {\n  ${SIBLING('common.close')}\n}`,
+    ].map((page) =>
+      onPage([stamped('page', page), stamped('a', SIBLING('common.close')), stamped('b', SIBLING('common.close'))])
+    ),
+    [[], [], []]
+  );
+  check(
+    'children a page stamps in an @for are the per-item rule\'s, through the run\'s path',
+    siblingsAcross([
+      stamped('page', '@for (r of rows(); track r) {\n  <app-a />\n  <app-b />\n}'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', SIBLING('common.close')),
+    ]),
+    { sibling: [], itemless: ['a:1', 'b:1'] }
+  );
+  check(
+    'a child\'s arms and conditions are its own: an @else in one child is no arm of an @if in another, and !open() in one no negation of open() in another',
+    [
+      [
+        `@if (open()) {\n  ${SIBLING('common.close')}\n} @else {\n  <p>a</p>\n}`,
+        `@if (open()) {\n  <p>b</p>\n} @else {\n  ${SIBLING('common.close')}\n}`,
+      ],
+      [`@if (!open()) {\n  ${SIBLING('common.close')}\n}`, `@if (open()) {\n  ${SIBLING('common.close')}\n}`],
+    ].map(([a, b]) => onPage([stamped('page', '<app-a />\n<app-b />'), stamped('a', a), stamped('b', b)]).map(([site]) => site)),
+    [
+      ['a:2', 'b:4'],
+      ['a:2', 'b:2'],
+    ]
+  );
+  const DIALOG_HEADER = (click) =>
+    `<h2 mat-dialog-title>t</h2>\n<button mat-icon-button ${click} [attr.aria-label]="'common.close' | translate">x</button>`;
+  const DIALOG = (stamp, footer) =>
+    `${stamp}\n<mat-dialog-content>body</mat-dialog-content>\n<button mat-button ${footer}>{{ 'common.close' | translate }}</button>`;
+  check(
+    'a dialog header\'s close beside the footer Close is one action when the header\'s closed.emit() is bound on its stamp to the footer\'s handler, in either spelling, or both close the dialog: the note, receipt viewer and receipt images dialogs',
+    [
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header (closed)="close()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header on-closed="close()" />', 'on-click="close()"')],
+      [DIALOG_HEADER('mat-dialog-close'), DIALOG('<app-header />', 'mat-dialog-close')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-relay (closed)="close()" />', '(click)="close()"')],
+    ].map(([header, dialog]) =>
+      onPage([
+        stamped('dialog', dialog),
+        stamped('header', header),
+        stamped('relay', '<app-header (closed)="closed.emit()" />'),
+      ])
+    ),
+    [[], [], [], []]
+  );
+  check(
+    'a dialog header\'s close and a footer Close that do two things are a pair: a stamp bound to another handler, a stamp with no binding, an emit with an argument, and the child\'s own handler of the same name',
+    [
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header (closed)="cancel()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit()"'), DIALOG('<app-header />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="closed.emit(true)"'), DIALOG('<app-header (closed)="close()" />', '(click)="close()"')],
+      [DIALOG_HEADER('(click)="close()"'), DIALOG('<app-header />', '(click)="close()"')],
+    ].map(([header, dialog]) =>
+      onPage([stamped('dialog', dialog), stamped('header', header)]).map(([site, beside]) => [site, beside])
+    ),
+    [
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+      [
+        ['dialog:3', ['header:2']],
+        ['header:2', ['dialog:3']],
+      ],
+    ]
+  );
+  check(
+    'two children\'s emits bound on their stamps to one handler that reads a name two blocks of the page declare apart act on two things: a pair',
+    onPage([
+      stamped(
+        'page',
+        '@if (a(); as v) {\n  <app-x (closed)="drop(v)" />\n}\n@if (b(); as v) {\n  <app-y (closed)="drop(v)" />\n}'
+      ),
+      stamped('x', DIALOG_HEADER('(click)="closed.emit()"')),
+      stamped('y', DIALOG_HEADER('(click)="closed.emit()"')),
+    ]).map(([site, beside]) => [site, beside]),
+    [
+      ['x:2', ['y:2']],
+      ['y:2', ['x:2']],
+    ]
+  );
+  check(
+    'an inline template that stamps a child is read with it, both sites counted from their files: the receipt limit dialog and the shared dialog header',
+    [
+      onPage([
+        stamped('limit', DIALOG('<app-header (closed)="close()" />', '(click)="close()"'), 22),
+        stamped('header', DIALOG_HEADER('(click)="closed.emit()"'), 25),
+      ]),
+      onPage([
+        stamped('limit', DIALOG('<app-header (closed)="close()" />', '(click)="dismiss()"'), 22),
+        stamped('header', DIALOG_HEADER('(click)="closed.emit()"'), 25),
+      ]),
+    ],
+    [
+      [],
+      [
+        ['header:27', ['limit:25'], 'limit'],
+        ['limit:25', ['header:27'], 'limit'],
+      ],
+    ]
+  );
+  check(
+    'a pair two pages reach, one stamping the other, is reported once, on the nearer page',
+    onPage([
+      stamped('shell', '<app-page />'),
+      stamped('page', '<app-a />\n<app-b />'),
+      stamped('a', SIBLING('common.close')),
+      stamped('b', SIBLING('common.close')),
+    ]),
+    [
+      ['a:1', ['b:1'], 'page'],
+      ['b:1', ['a:1'], 'page'],
+    ]
+  );
+  check(
+    'a component that stamps itself is read once around the loop',
+    onPage([stamped('page', `<app-a />\n${SIBLING('common.close')}`), stamped('a', `${SIBLING('common.close')}\n<app-a />`)]),
+    [
+      ['a:1', ['page:2'], 'page'],
+      ['page:2', ['a:1'], 'page'],
+    ]
+  );
+  check('two components that stamp each other are read once around the loop, as one that stamps itself is: an ancestor stamped again is not read again', onPage([stamped('page', '<app-a />'), stamped('a', `${SIBLING('common.close')}\n<app-b />`), stamped('b', `${SIBLING('common.close')}\n<app-a />`)]), [['a:1', ['b:1'], 'a'], ['b:1', ['a:1'], 'a']]);
+  check('a field and a button of two components on one page under one key are not set beside each other, told apart by their role as in one template, though two fields are', [onPage([stamped('page', `${TEXT('common.search')}\n<app-a />`), stamped('a', FIELD('common.search'))]), onPage([stamped('page', `${FIELD('common.search')}\n<app-a />`), stamped('a', FIELD('common.search'))])], [[], [['a:2', ['page:2'], 'page'], ['page:2', ['a:2'], 'page']]]);
+  check('two components closing the dialog with a bound result of one text close it with two results, each read in its own component: a pair', onPage([stamped('page', `${FOOTER_CLOSE('[mat-dialog-close]="result"')}\n<app-a />`), stamped('a', FOOTER_CLOSE('[mat-dialog-close]="result"'))]), [['a:1', ['page:1'], 'page'], ['page:1', ['a:1'], 'page']]);
+  check('the ninth rule counts the controls its hits name, each once: the shared dialog header\'s close beside the footer Close of two dialogs that stamp it and run their own handler is one control, though it has a hit on each page', (() => { const templates = [stamped('d1', DIALOG('<app-header />', '(click)="close()"')), stamped('d2', DIALOG('<app-header />', '(click)="close()"')), stamped('header', DIALOG_HEADER('(click)="closed.emit()"'))]; const { keys, apart } = scanItemlessAcross(templates); return siblingCounts(scanSiblingsAcross(templates, { keys, apart }).hits); })(), { controls: 3, byText: 2, onPage: 3 });
+  check(
+    'one component stamped twice by one page is read once, a limit the header lists: its two copies\' controls share one file',
+    onPage([stamped('page', '<app-a />\n<app-a />'), stamped('a', SIBLING('common.close'))]),
+    []
+  );
 
-  // --- the sibling rule: its hint ---
   const AI_PAGE_TEMPLATE = join(SOURCE_DIR, 'features/settings/ai-settings-page/ai-settings-page.component.html');
   check(
     'the sibling hint\'s model is a binding the AI page carries; if it left the AI page, update SIBLING_MODEL',
@@ -4872,8 +8824,17 @@ function selfTest() {
     [siblingHint().startsWith('name each by what it acts on'), siblingHint().includes(SIBLING_MODEL)],
     [true, true]
   );
+  check(
+    'the sibling hint for a control named by its text has its model on the AI page too, a Test Key named by its provider; if it left the AI page, update SIBLING_TEXT_MODEL',
+    existsSync(AI_PAGE_TEMPLATE) && readFileSync(AI_PAGE_TEMPLATE, 'utf8').includes(`[attr.aria-label]="${SIBLING_TEXT_MODEL}"`),
+    true
+  );
+  check(
+    'the sibling hint for a control named by its text keeps the words it shows, says what it acts on and quotes its model',
+    [siblingTextHint().startsWith('keep the words it shows, add what it acts on'), siblingTextHint().includes(SIBLING_TEXT_MODEL)],
+    [true, true]
+  );
 
-  // --- the group rule: must hit ---
   const groupTags = (source) => scanUnnamedGroups(source).map((hit) => `${hit.line} ${hit.tag}`);
   check(
     'a single-choice toggle group with no name, its tag over several lines',
@@ -4906,8 +8867,54 @@ function selfTest() {
     groupTags('@if (open()) {\n  <mat-button-toggle-group [value]="v()"></mat-button-toggle-group>\n}'),
     ['2 mat-button-toggle-group']
   );
+  check(
+    'a toggle group whose [multiple] is bound to an expression may be single, so with no name it hits, and so does an interpolated multiple',
+    groupTags(
+      '<mat-button-toggle-group [multiple]="many()"></mat-button-toggle-group>\n' +
+        '<mat-button-toggle-group multiple="{{ many() }}"></mat-button-toggle-group>'
+    ),
+    ['1 mat-button-toggle-group', '2 mat-button-toggle-group']
+  );
+  const boundRoles = (source) => scanBoundRoles(source).map(({ line, tag, attr }) => `${line} ${tag} ${attr}`);
+  check(
+    '[attr.role]="radiogroup" on a div is refused, and a role bound in each spelling, at the binding\'s own line',
+    boundRoles(
+      `<div [attr.role]="'radiogroup'"></div>\n<span\n  class="x"\n  [role]="kind()"\n></span>\n` +
+        '<i bind-attr.role="kind()"></i>\n<b bind-role="kind()"></b>\n<u role="{{ kind() }}"></u>'
+    ),
+    ['1 div [attr.role]', '4 span [role]', '6 i bind-attr.role', '7 b bind-role', '8 u role']
+  );
+  const hostRoles = (source) =>
+    scanHostRoles(source).map(({ line, attr, bound }) => `${line} ${attr} ${bound ? 'bound' : 'unnamed'}`);
+  check(
+    'a host role="radiogroup" with no name, in a component\'s host metadata or a directive\'s, its key quoted or not, or with a blank name',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\nexport class Period {}",
+      "@Directive({\n  selector: '[appChoice]',\n  host: {\n    '(keydown)': 'onKey($event)',\n    'role': \"radiogroup\",\n  },\n})\nexport class Choice {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', 'aria-label': ' ' },\n})\nexport class Period {}",
+    ].map(hostRoles),
+    [['3 role unnamed'], ['5 role unnamed'], ['3 role unnamed']]
+  );
+  check(
+    'a role bound in host metadata or by @HostBinding is refused, as one bound in a template is, and so is a host role that is no string literal',
+    hostRoles(
+      "@Component({\n  selector: 'app-choice',\n  host: { '[attr.role]': 'kind()', '[role]': 'kind()', role: ROLE },\n})\n" +
+        "export class Choice {\n  @HostBinding('attr.role') get role() { return 'radiogroup'; }\n  @HostBinding(\"role\") other = 'group';\n}"
+    ),
+    ['3 [attr.role] bound', '3 [role] bound', '3 role bound', '6 [attr.role] bound', '7 [role] bound']
+  );
+  check(
+    'a host radiogroup named only by a Renderer2 or setAttribute at run time hits, a limit: a name written imperatively is not read',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\n" +
+        "export class Period {\n  constructor() {\n    inject(Renderer2).setAttribute(inject(ElementRef).nativeElement, 'aria-label', 'Period');\n  }\n}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n  template: '',\n})\n" +
+        'export class Period implements OnInit {\n  private readonly host = inject(ElementRef<HTMLElement>);\n' +
+        "  ngOnInit() {\n    this.host.nativeElement.setAttribute('aria-label', 'Period');\n  }\n}",
+    ].map(hostRoles),
+    [['3 role unnamed'], ['3 role unnamed']]
+  );
 
-  // --- the group rule: must not hit ---
   check(
     'a group named in any spelling, each landing on the host the role is on',
     groupTags(
@@ -4921,9 +8928,55 @@ function selfTest() {
     []
   );
   check(
-    'a multiple toggle group renders role="group" and is not read',
-    groupTags('<mat-button-toggle-group multiple></mat-button-toggle-group>\n<mat-button-toggle-group [multiple]="many()"></mat-button-toggle-group>'),
+    'a multiple toggle group renders role="group" and is not read: a literal multiple, multiple="true" or [multiple] bound to true',
+    groupTags(
+      '<mat-button-toggle-group multiple></mat-button-toggle-group>\n<mat-button-toggle-group multiple="true"></mat-button-toggle-group>\n' +
+        '<mat-button-toggle-group [multiple]="true"></mat-button-toggle-group>'
+    ),
     []
+  );
+  check(
+    'a toggle group whose [multiple] is bound to an expression is named, harmless on a multiple group',
+    groupTags(`<mat-button-toggle-group [multiple]="many()" ${GROUP_MODEL}></mat-button-toggle-group>`),
+    []
+  );
+  check(
+    'a literal role, a role inside another attribute\'s value or name, and a commented-out binding are not bound roles',
+    boundRoles(
+      '<div role="radiogroup" aria-label="x"></div>\n<div [title]="role"></div>\n<div data-role="{{ r }}"></div>\n' +
+        '<!-- <div [attr.role]="r"></div> -->'
+    ),
+    []
+  );
+  check(
+    'a host radiogroup named in host metadata in any spelling or by @HostBinding, and a host with another role, none, or one commented out beside a real entry',
+    [
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', 'aria-label': 'Period' },\n})\nexport class Period {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup', '[attr.aria-labelledby]': 'labelId' },\n})\nexport class Period {}",
+      "@Component({\n  selector: 'app-period',\n  host: { role: 'radiogroup' },\n})\nexport class Period {\n  @HostBinding('attr.aria-label') label = 'Period';\n}",
+      "@Component({\n  selector: 'app-row',\n  host: { role: 'listitem', '(click)': 'open()' },\n})\nexport class Row {}",
+      "@Component({\n  selector: 'app-shell',\n  host: {\n    // '(click)': 'open()', role: 'radiogroup',\n    '(document:keydown.escape)': 'onEscape()',\n  },\n})\nexport class Shell {}",
+    ].map(hostRoles),
+    [[], [], [], [], []]
+  );
+  check(
+    'a host object outside a decorated class is not read, nor a host binding of anything but a role',
+    [
+      "export const server = { host: { role: 'radiogroup' } };",
+      "@Component({ selector: 'app-x', templateUrl: './x.html' })\nexport class X {\n  @HostBinding('class.hidden') hidden = false;\n}",
+    ].map(hostRoles),
+    [[], []]
+  );
+  check(
+    'a role written imperatively is not read, a limit: a host a Renderer2 or setAttribute makes a radiogroup at run time is not seen, and passes with no name',
+    [
+      "@Component({ selector: 'app-period', template: '' })\nexport class Period {\n  constructor() {\n" +
+        "    inject(Renderer2).setAttribute(inject(ElementRef).nativeElement, 'role', 'radiogroup');\n  }\n}",
+      "@Directive({ selector: '[appChoice]' })\nexport class Choice implements OnInit {\n" +
+        '  private readonly host = inject(ElementRef<HTMLElement>);\n' +
+        "  ngOnInit() {\n    this.host.nativeElement.setAttribute('role', 'radiogroup');\n  }\n}",
+    ].map(hostRoles),
+    [[], []]
   );
   check(
     'a toggle, a radio button and other roles are not groups',
@@ -4932,7 +8985,6 @@ function selfTest() {
   );
   check('a commented-out group is no group', groupTags('<!-- <mat-button-toggle-group></mat-button-toggle-group> -->'), []);
 
-  // --- the group rule: its hint ---
   const CATEGORY_MANAGER_TEMPLATE = join(SOURCE_DIR, 'features/settings/category-manager/category-manager.component.html');
   check(
     'the group hint\'s model is a binding the category manager carries; if it left the category manager, update GROUP_MODEL',
@@ -4943,6 +8995,1555 @@ function selfTest() {
     'the group hint asks for a name that says what is chosen and quotes its model',
     [groupHint().startsWith('name the group with a key that says what it chooses'), groupHint().includes(GROUP_MODEL)],
     [true, true]
+  );
+
+  /**
+   * Small catalogs for the eleventh rule, from rows `{ key: [en, ja, tc] }`, a
+   * value left undefined where that catalog lacks the key.
+   */
+  const catalogsOf = (rows) => {
+    const catalogs = { en: {}, ja: {}, tc: {} };
+    for (const [key, values] of Object.entries(rows)) {
+      Object.keys(catalogs).forEach((locale, i) => {
+        if (values[i] === undefined) return;
+        const parts = key.split('.');
+        const parent = parts.slice(0, -1).reduce((node, part) => (node[part] ??= {}), catalogs[locale]);
+        parent[parts.at(-1)] = values[i];
+      });
+    }
+    return catalogs;
+  };
+  /** The eleventh rule's hits over `source` and the catalogs `rows` give, each `line locale key shown`, sorted. */
+  const labelHits = (source, rows) =>
+    scanLabelInName(source, catalogsOf(rows))
+      .map(({ line, locale, key, shown }) => `${line} ${locale} ${key} ${shown}`)
+      .sort();
+  const VIEW_ROWS = {
+    't.view': ['View transactions', '取引を表示', '檢視交易'],
+    't.viewNamed': ['View transactions for {{name}}', '「{{name}}」の取引を表示', '檢視「{{name}}」的交易'],
+  };
+  const VIEW_BUTTON = `<button [attr.aria-label]="'t.viewNamed' | translate: { name: goal.name }">{{ 't.view' | translate }}</button>`;
+  const ROW_ROWS = {
+    'r.hide': ['Hide rows', '行を隠す', '隱藏列'],
+    'r.show': ['Show rows', '行を表示', '顯示列'],
+    'r.busy': ['Loading rows', '行を読み込み中', '正在載入列'],
+    'r.hideNamed': ['Hide rows: {{name}}', '「{{name}}」の行を隠す', '隱藏列：「{{name}}」'],
+    'r.showNamed': ['Show rows: {{name}}', '「{{name}}」の行を表示', '顯示列：「{{name}}」'],
+    'r.busyNamed': ['Loading rows: {{name}}', '「{{name}}」の行を読み込み中', '正在載入列：「{{name}}」'],
+    'r.hideNamedWith': ['Hide rows: {{name}} ({{detail}})', '「{{name}}」（{{detail}}）の行を隠す', '隱藏列：「{{name}}」（{{detail}}）'],
+    'r.showNamedWith': ['Show rows: {{name}} ({{detail}})', '「{{name}}」（{{detail}}）の行を表示', '顯示列：「{{name}}」（{{detail}}）'],
+  };
+  const ROWS_LABEL = `(open() ? 'r.hideNamed' : 'r.showNamed') | translate: { name: n }`;
+  check(
+    'a name that splits the shown words fails in that locale only: tc 檢視「x」的交易 beside 檢視交易, where en and ja hold them',
+    labelHits(VIEW_BUTTON, VIEW_ROWS),
+    ['1 tc t.viewNamed t.view']
+  );
+  check(
+    'a name that holds the shown words only inside a longer word does not hold them: "Edit" in "Credit card"',
+    labelHits(
+      `<button [attr.aria-label]="'c.card' | translate">{{ 'c.edit' | translate }}</button>`,
+      { 'c.edit': ['Edit', '編集', '編輯'], 'c.card': ['Credit card', 'カードを編集', '編輯卡片'] }
+    ),
+    ['1 en c.card c.edit']
+  );
+  check(
+    'a placeholder is words the control shows, held in place: "Pay {{name}}" is not held by "Pay rent to {{name}}"',
+    labelHits(`<button [attr.aria-label]="'b.payRent' | translate: { name: p }">{{ 'b.pay' | translate: { name: p } }}</button>`, {
+      'b.pay': ['Pay {{name}}', '{{name}}に支払う', '支付給 {{name}}'],
+      'b.payRent': ['Pay rent to {{name}}', '{{name}}に家賃を支払う', '支付房租給 {{name}}'],
+    }),
+    ['1 en b.payRent b.pay', '1 ja b.payRent b.pay', '1 tc b.payRent b.pay']
+  );
+  check(
+    'a label null in one state is read in the other, beside words outside every block, which show in both, at the label\'s line',
+    labelHits(
+      `<button\n  [attr.aria-label]="busy() ? ('s.saving' | translate) : null"\n>\n  {{ 's.save' | translate }}\n</button>`,
+      { 's.save': ['Save', '保存', '儲存'], 's.saving': ['Saving changes', '変更を保存中', '正在儲存變更'] }
+    ),
+    ['2 en s.saving s.save']
+  );
+  check(
+    'each key a control shows is held on its own, in each block the label speaks beside: Show less, and a load error beside Retry',
+    [
+      `<button [attr.aria-label]="'m.named' | translate">\n  @if (more()) {\n    {{ 'm.more' | translate }}\n  } @else {\n    {{ 'm.less' | translate }}\n  }\n</button>`,
+      `<button [attr.aria-label]="'m.retryNamed' | translate">{{ 'm.error' | translate }} {{ 'm.retry' | translate }}</button>`,
+    ].map((source) =>
+      labelHits(source, {
+        'm.more': ['Show more', 'さらに表示', '顯示更多'],
+        'm.less': ['Show less', '表示を減らす', '顯示較少'],
+        'm.named': ['Show more of the list', 'リストをさらに表示', '顯示更多清單'],
+        'm.error': ["Couldn't load", '読み込めません', '無法載入'],
+        'm.retry': ['Retry', '再試行', '重試'],
+        'm.retryNamed': ['Retry loading transactions', '取引の読み込みを再試行', '重試載入交易'],
+      })
+    ),
+    [
+      ['1 en m.named m.less', '1 ja m.named m.less', '1 tc m.named m.less'],
+      ['1 en m.retryNamed m.error', '1 ja m.retryNamed m.error', '1 tc m.retryNamed m.error'],
+    ]
+  );
+  check(
+    'ternary branches on two conditions that read apart are each set beside each: every pair is compared',
+    labelHits(`<button [attr.aria-label]="${ROWS_LABEL}">{{ (shown() ? 'r.hide' : 'r.show') | translate }}</button>`, ROW_ROWS),
+    [
+      '1 en r.hideNamed r.show',
+      '1 en r.showNamed r.hide',
+      '1 ja r.hideNamed r.show',
+      '1 ja r.showNamed r.hide',
+      '1 tc r.hideNamed r.show',
+      '1 tc r.showNamed r.hide',
+    ]
+  );
+  check(
+    'a plain name beside a plural is held to every member, and a plural beside a plain shown text in each',
+    [
+      `<button [attr.aria-label]="'p.rowsGone' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`,
+      `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+    ].map((source) =>
+      labelHits(source, {
+        'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsGone': ['Delete {{count}} row from {{name}}', '「{{name}}」から{{count}}行を削除', '從「{{name}}」刪除 {{count}} 列'],
+        'p.rowsFrom': [
+          { one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' },
+          '「{{name}}」から{{count}}行を削除',
+          '從「{{name}}」刪除 {{count}} 列',
+        ],
+        'p.delete': ['Delete', '削除', '刪除'],
+      })
+    ),
+    [['1 en p.rowsGone p.rows'], ['1 en p.rowsFrom p.delete']]
+  );
+  check(
+    'a name reaches the control in the spellings the eighth rule reads: a toggle\'s [aria-label] input, a chip\'s aria-label and a plain control\'s [attr.aria-label], and not a toggle\'s or a chip\'s [attr.aria-label]',
+    labelHits(
+      [
+        `<mat-slide-toggle [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-slide-toggle>`,
+        `<mat-slide-toggle [aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-slide-toggle>`,
+        `<mat-chip-option [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</mat-chip-option>`,
+        `<mat-chip-option aria-label="{{ 'x.named' | translate }}">{{ 'x.shown' | translate }}</mat-chip-option>`,
+        `<div role="button" [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</div>`,
+      ].join('\n'),
+      { 'x.shown': ['High contrast', 'ハイコントラスト', '高對比'], 'x.named': ['Stronger colours', 'コントラストを強める', '加強對比'] }
+    ),
+    [
+      '2 en x.named x.shown',
+      '2 ja x.named x.shown',
+      '2 tc x.named x.shown',
+      '4 en x.named x.shown',
+      '4 ja x.named x.shown',
+      '4 tc x.named x.shown',
+      '5 en x.named x.shown',
+      '5 ja x.named x.shown',
+      '5 tc x.named x.shown',
+    ]
+  );
+  check(
+    'a name that holds the shown words in each locale passes: tc 檢視交易：「x」 keeps 檢視交易 whole',
+    labelHits(VIEW_BUTTON, { ...VIEW_ROWS, 't.viewNamed': [...VIEW_ROWS['t.viewNamed'].slice(0, 2), '檢視交易：「{{name}}」'] }),
+    []
+  );
+  check(
+    'placeholders are kept literal on both sides: the import record\'s View transactions holds its count where it stands',
+    labelHits(
+      '<button\n  [attr.aria-label]="\n    \'i.viewFrom\'\n      | translate: { count: item.ids.length, name: item.fileName, date: formatDate(item.importedAt) }\n  "\n>\n' +
+        "  {{ 'i.view' | translate: { count: item.ids.length } }}\n</button>",
+      {
+        'i.view': ['View transactions ({{count}})', '{{count}}件の取引を表示', '查看 {{count}} 筆交易'],
+        'i.viewFrom': [
+          'View transactions ({{count}}) from {{name}} ({{date}})',
+          '「{{name}}」（{{date}}）の{{count}}件の取引を表示',
+          '查看 {{count}} 筆交易：「{{name}}」（{{date}}）',
+        ],
+      }
+    ),
+    []
+  );
+  check(
+    'a label null in a state is not read in that state: the camera\'s process button and the form\'s submit, whose label speaks only while a spinner shows',
+    [
+      '<button\n  [attr.aria-busy]="isProcessing()"\n' +
+        `  [attr.aria-label]="isProcessing() ? (imageCount() > 1 ? ('c.processMany' | translate) : ('c.process' | translate)) : null"\n>\n` +
+        '  @if (isProcessing()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n' +
+        "    @if (imageCount() > 1) {\n      {{ 'c.processMany' | translate }}\n    } @else {\n      {{ 'c.process' | translate }}\n    }\n  }\n</button>",
+      '<button\n  type="submit"\n' +
+        `  [attr.aria-label]="isSubmitting() ? (data.mode === 'add' ? ('f.add' | translate) : ('f.save' | translate)) : null"\n>\n` +
+        '  @if (isSubmitting()) {\n    <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>\n  } @else {\n' +
+        "    {{ data.mode === 'add' ? ('f.add' | translate) : ('f.save' | translate) }}\n  }\n</button>",
+    ].map((source) =>
+      labelHits(source, {
+        'c.process': ['Process with AI', 'AIで処理', '使用 AI 處理'],
+        'c.processMany': ['Process all with AI', 'すべてAIで処理', '使用 AI 處理全部'],
+        'f.add': ['Add transaction', '取引を追加', '新增交易'],
+        'f.save': ['Save changes', '変更を保存', '儲存變更'],
+      })
+    ),
+    [[], []]
+  );
+  check(
+    'ternary branches and blocks are paired by a condition that reads alike, or by its negation, nested or in an @else if: the insight card\'s Show and Hide',
+    [
+      `<button [attr.aria-label]="${ROWS_LABEL}">{{ (open() ? 'r.hide' : 'r.show') | translate }}</button>`,
+      `<button [attr.aria-label]="${ROWS_LABEL}">@if (open()) { {{ 'r.hide' | translate }} } @else { {{ 'r.show' | translate }} }</button>`,
+      `<button [attr.aria-label]="!open() ? ('r.showNamed' | translate: { name: n }) : ('r.hideNamed' | translate: { name: n })">` +
+        `@if (open()) { {{ 'r.hide' | translate }} } @else { {{ 'r.show' | translate }} }</button>`,
+      '<button [attr.aria-label]="\n  (open()\n    ? (detail() ? \'r.hideNamedWith\' : \'r.hideNamed\')\n    : (detail() ? \'r.showNamedWith\' : \'r.showNamed\'))\n' +
+        "    | translate: { name: n, detail: d }\n\">{{ (open() ? 'r.hide' : 'r.show') | translate }}</button>",
+      `<button [attr.aria-label]="open() ? ('r.hideNamed' | translate: { name: n }) : busy() ? ('r.busyNamed' | translate: { name: n }) : ('r.showNamed' | translate: { name: n })">` +
+        "@if (open()) { {{ 'r.hide' | translate }} } @else if (busy()) { {{ 'r.busy' | translate }} } @else { {{ 'r.show' | translate }} }</button>",
+    ].map((source) => labelHits(source, ROW_ROWS)),
+    [[], [], [], [], []]
+  );
+  check(
+    'a plural is compared by category: "Delete {{count}} row" in the one form, "Delete {{count}} rows" in the other',
+    labelHits(`<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`, {
+      'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+      'p.rowsFrom': [
+        { one: 'Delete {{count}} row from {{name}}', other: 'Delete {{count}} rows from {{name}}' },
+        '「{{name}}」から{{count}}行を削除',
+        '從「{{name}}」刪除 {{count}} 列',
+      ],
+    }),
+    []
+  );
+  check(
+    'a plural that lacks a category beside one that holds it is read there as its other, on either side, as TranslationService picks a member: a name of rows from {{name}} lacks the row the one form shows, and a name of row shows no rows',
+    [
+      {
+        'p.rows': [{ one: 'Delete {{count}} row', other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsFrom': [{ other: 'Delete {{count}} rows from {{name}}' }, '「{{name}}」から{{count}}行を削除', '從「{{name}}」刪除 {{count}} 列'],
+      },
+      {
+        'p.rows': [{ other: 'Delete {{count}} rows' }, '{{count}}行を削除', '刪除 {{count}} 列'],
+        'p.rowsFrom': [
+          { one: 'Delete {{count}} row from {{name}}', other: 'Delete {{count}} rows from {{name}}' },
+          '「{{name}}」から{{count}}行を削除',
+          '從「{{name}}」刪除 {{count}} 列',
+        ],
+      },
+    ].map((rows) =>
+      scanLabelInName(
+        `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.rows' | translate: { count: n } }}</button>`,
+        catalogsOf(rows)
+      ).map(({ locale, reads, shows }) => `${locale} ${reads} | ${shows}`)
+    ),
+    [
+      ['en Delete {{count}} rows from {{name}} | Delete {{count}} row'],
+      ['en Delete {{count}} row from {{name}} | Delete {{count}} rows'],
+    ]
+  );
+  check(
+    'a trailing ellipsis is folded on both sides: Search… shows the word Search transactions... holds',
+    labelHits(`<button [attr.aria-label]="'e.searchAll' | translate">{{ 'e.search' | translate }}</button>`, {
+      'e.search': ['Search…', '検索...', '搜尋…'],
+      'e.searchAll': ['Search transactions...', '取引を検索…', '搜尋交易'],
+    }),
+    []
+  );
+  const EDGE_ROWS = {
+    'q.notes': ['Notes:', 'メモ：', '備註：'],
+    'q.notesFor': ['Notes for {{description}}', '「{{description}}」のメモ', '「{{description}}」的備註'],
+    'q.add': ['+ Add', '＋ 追加', '+ 新增'],
+    'q.addOne': ['Add a transaction', '取引を追加', '新增交易'],
+    'q.next': ['Next ›', '次 ›', '下一頁 ›'],
+    'q.nextPage': ['Next page', '次のページ', '下一頁'],
+    'q.retry': ['Retry?', '再試行？', '重試？'],
+    'q.retryTotals': ['Retry loading totals', '合計の読み込みを再試行', '重試載入總計'],
+    'q.cross': ['×', '×', '×'],
+    'q.close': ['Close', '閉じる', '關閉'],
+    'q.notesToday': ['Notes: today', 'メモ：今日', '備註：今天'],
+    'q.notesTodayFor': ['Notes today', '今日のメモ', '今天的備註'],
+  };
+  check(
+    'marks a voice user does not say are folded at the edges of both sentences, a colon, a leading plus, an arrow and a question mark, in their full-width forms too, and shown words with no letter or digit are not held to the name, but a mark inside the words stands: Notes: is held by Notes for {{description}}, a lone × by Close',
+    readLabelInName(
+      [
+        `<button [attr.aria-label]="'q.notesFor' | translate: { description: d }">{{ 'q.notes' | translate }}</button>`,
+        `<button aria-label="{{ 'q.addOne' | translate }}">{{ 'q.add' | translate }}</button>`,
+        `<button aria-label="{{ 'q.nextPage' | translate }}">{{ 'q.next' | translate }}</button>`,
+        `<button aria-label="{{ 'q.retryTotals' | translate }}">{{ 'q.retry' | translate }}</button>`,
+        `<button aria-label="{{ 'q.close' | translate }}">{{ 'q.cross' | translate }}</button>`,
+        `<button aria-label="{{ 'q.notesTodayFor' | translate }}">{{ 'q.notesToday' | translate }}</button>`,
+      ].join('\n'),
+      catalogsOf(EDGE_ROWS)
+    ).map(({ line, pairs, hits }) => `${line} ${pairs} ${hits.map(({ locale }) => locale).join(' ')}`.trim()),
+    ['1 1', '2 1', '3 1', '4 1', '5 1', '6 1 en ja tc']
+  );
+  check(
+    'shown words that fold to nothing are not held to the name and throw nothing: an ellipsis alone',
+    (() => {
+      try {
+        return labelHits(`<button aria-label="{{ 'q.close' | translate }}">{{ 'q.more' | translate }}</button>`, {
+          ...EDGE_ROWS,
+          'q.more': ['…', '...', '…'],
+        });
+      } catch (error) {
+        return error.message;
+      }
+    })(),
+    []
+  );
+  check(
+    'words are compared as the catalogs write them, past the marks at the edges, a limit: a space between Latin and kana, a full-width letter, a space between Latin and Han, another okurigana and a curly apostrophe read as other words, while a trailing stop is folded',
+    labelHits(
+      [
+        `<button aria-label="{{ 'w.processNamed' | translate }}">{{ 'w.process' | translate }}</button>`,
+        `<button aria-label="{{ 'w.keyNamed' | translate }}">{{ 'w.key' | translate }}</button>`,
+        `<button aria-label="{{ 'w.revokeNamed' | translate }}">{{ 'w.revoke' | translate }}</button>`,
+        `<button aria-label="{{ 'w.discardNamed' | translate }}">{{ 'w.discard' | translate }}</button>`,
+        `<button aria-label="{{ 'w.retryNamed' | translate }}">{{ 'w.retry' | translate }}</button>`,
+      ].join('\n'),
+      {
+        'w.process': ['Process with AI', 'AIで処理', '使用 AI 處理'],
+        'w.processNamed': ['Process with AI', 'AI で処理', '使用 AI 處理'],
+        'w.key': ['Get an API key', 'APIキーを取得', '取得 API 金鑰'],
+        'w.keyNamed': ['Get an API key for Gemini', 'ＡＰＩキーを取得', '取得API金鑰'],
+        'w.revoke': ['Revoke', '取り消す', '撤銷'],
+        'w.revokeNamed': ['Revoke the invite', '招待を取消す', '撤銷邀請'],
+        'w.discard': ["Don't save", '保存しない', '不儲存'],
+        'w.discardNamed': ['Don’t save changes', '変更を保存しない', '不儲存變更'],
+        'w.retry': ['Retry.', '再試行。', '重試。'],
+        'w.retryNamed': ['Retry loading', '読み込みを再試行', '重試載入'],
+      }
+    ),
+    [
+      '1 ja w.processNamed w.process',
+      '2 ja w.keyNamed w.key',
+      '2 tc w.keyNamed w.key',
+      '3 ja w.revokeNamed w.revoke',
+      '4 en w.discardNamed w.discard',
+    ]
+  );
+  check(
+    'a name built in TypeScript, bound to a member or written as a literal word is not read: a method, a member, a fallback, and a literal word',
+    labelHits(
+      [
+        `<button [attr.aria-label]="splitLabel(row)">{{ 'p.split' | translate }}</button>`,
+        `<mat-button-toggle value="expense" [aria-label]="typeButtonLabel('expense')">{{ 'p.expense' | translate }}</mat-button-toggle>`,
+        `<button [attr.aria-label]="label">{{ 'p.split' | translate }}</button>`,
+        `<button [attr.aria-label]="label() || ('p.other' | translate)">{{ 'p.split' | translate }}</button>`,
+        `<button aria-label="Other">{{ 'p.split' | translate }}</button>`,
+      ].join('\n'),
+      { 'p.split': ['Split', '分割', '拆分'], 'p.expense': ['Expense', '支出', '支出'], 'p.other': ['Something else', '別のもの', '其他'] }
+    ),
+    []
+  );
+  check(
+    'a label branch that is a method\'s or a member\'s value is a name built in TypeScript, not read in its state, while the key beside it is read in its own: each button pairs its key with the words it shows in that key\'s state, and the words it shows while a method or a member names it with no name',
+    readLabelInName(
+      [
+        `<button [attr.aria-label]="busy() ? progressLabel() : ('s.saveNamed' | translate: { name: n })">` +
+          "@if (busy()) { {{ 's.saving' | translate }} } @else { {{ 's.save' | translate }} }</button>",
+        `<button [attr.aria-label]="busy() ? ('s.savingNamed' | translate: { name: n }) : label">` +
+          "@if (busy()) { {{ 's.saving' | translate }} } @else { {{ 's.save' | translate }} }</button>",
+      ].join('\n'),
+      catalogsOf({
+        's.save': ['Save', '保存', '儲存'],
+        's.saving': ['Saving', '保存中', '儲存中'],
+        's.saveNamed': ['Save {{name}}', '{{name}}を保存', '儲存{{name}}'],
+        's.savingNamed': ['Still saving {{name}}', '{{name}}を保存中', '正在儲存中：{{name}}'],
+      })
+    ).map(({ line, labels, shown, pairs, hits }) => ({ line, labels, shown, pairs, hits: hits.map(({ locale }) => locale) })),
+    [
+      { line: 1, labels: ['s.saveNamed'], shown: ['s.saving', 's.save'], pairs: 1, hits: [] },
+      { line: 2, labels: ['s.savingNamed'], shown: ['s.saving', 's.save'], pairs: 1, hits: [] },
+    ]
+  );
+  check(
+    'a field\'s placeholder is no words it shows: a search input in a field with no mat-label and a notes box outside one',
+    labelHits(
+      `<mat-form-field>\n  <input matInput [attr.aria-label]="'s.searchLabel' | translate" [placeholder]="'s.search' | translate" />\n</mat-form-field>\n` +
+        `<textarea matInput [attr.aria-label]="'s.notesLabel' | translate" placeholder="{{ 's.notes' | translate }}"></textarea>`,
+      {
+        's.search': ['Search', '検索', '搜尋'],
+        's.searchLabel': ['Find a transaction', '取引を探す', '尋找交易'],
+        's.notes': ['Notes', 'メモ', '備註'],
+        's.notesLabel': ['Comments', 'コメント', '評論'],
+      }
+    ),
+    []
+  );
+  const FIELD_ROWS = {
+    'a.search': ['Search', '検索', '搜尋'],
+    'a.find': ['Find a transaction', '取引を探す', '尋找交易'],
+    'a.searchIn': ['Search in transactions', '取引を検索', '搜尋交易'],
+    'a.ph': ['Type a word', '単語を入力', '輸入字詞'],
+  };
+  check(
+    'a field shows its mat-label, the label MatFormField renders for its control, so an aria-label on the control is held to it and not to the placeholder: Find a transaction lacks the Search shown above it, Search in transactions holds it',
+    labelHits(
+      `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+        `  <input matInput aria-label="{{ 'a.find' | translate }}" placeholder="{{ 'a.ph' | translate }}" />\n</mat-form-field>\n` +
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+        `  <mat-select [aria-label]="'a.searchIn' | translate"></mat-select>\n</mat-form-field>`,
+      FIELD_ROWS
+    ),
+    ['3 en a.find a.search', '3 ja a.find a.search', '3 tc a.find a.search']
+  );
+  check(
+    'a field is read only where its innermost mat-form-field holds one mat-label and one control an aria-label names: not a date range\'s two inputs, two labels, a control an aria-labelledby names, or one its mat-label names',
+    labelHits(
+      [
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <mat-date-range-input>\n` +
+          `    <input matStartDate aria-label="{{ 'a.find' | translate }}" />\n    <input matEndDate aria-label="{{ 'a.find' | translate }}" />\n` +
+          `  </mat-date-range-input>\n</mat-form-field>`,
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <mat-label>{{ 'a.ph' | translate }}</mat-label>\n` +
+          `  <input matInput aria-label="{{ 'a.find' | translate }}" />\n</mat-form-field>`,
+        `<span id="find-label">{{ 'a.find' | translate }}</span>\n<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n` +
+          `  <input matInput aria-labelledby="find-label" />\n</mat-form-field>`,
+        `<mat-form-field>\n  <mat-label>{{ 'a.search' | translate }}</mat-label>\n  <input matInput [placeholder]="'a.ph' | translate" />\n</mat-form-field>`,
+      ].join('\n'),
+      FIELD_ROWS
+    ),
+    []
+  );
+  const HIDDEN_ROWS = {
+    'h.shown': ['Retry', '再試行', '重試'],
+    'h.named': ['Retry loading totals', '合計の取得を再試行', '重試取得總計'],
+    'h.icon': ['refresh', 'refresh', 'refresh'],
+    'h.hidden': ['Unavailable', '利用不可', '無法使用'],
+  };
+  check(
+    'a mat-icon\'s ligature is no words its control shows, and an element an aria-hidden takes out of the name shows its words all the same, literal or bound: Unavailable beside Retry is held to the name',
+    labelHits(
+      `<button [attr.aria-label]="'h.named' | translate">\n  <mat-icon>{{ 'h.icon' | translate }}</mat-icon>\n` +
+        `  <span aria-hidden="true">{{ 'h.hidden' | translate }}</span>\n  {{ 'h.shown' | translate }}\n</button>\n` +
+        `<button [attr.aria-label]="'h.named' | translate">\n` +
+        `  <span [attr.aria-hidden]="quiet()">{{ 'h.hidden' | translate }}</span>\n  {{ 'h.shown' | translate }}\n</button>`,
+      HIDDEN_ROWS
+    ),
+    [
+      '1 en h.named h.hidden',
+      '1 ja h.named h.hidden',
+      '1 tc h.named h.hidden',
+      '6 en h.named h.hidden',
+      '6 ja h.named h.hidden',
+      '6 tc h.named h.hidden',
+    ]
+  );
+  check(
+    'a control a literal aria-hidden="true" hides, on itself or around it, has no name to hold and is not read',
+    labelHits(
+      `<div aria-hidden="true">\n  <button tabindex="-1" [attr.aria-label]="'h.named' | translate">{{ 'h.hidden' | translate }}</button>\n</div>\n` +
+        `<button aria-hidden="true" tabindex="-1" [attr.aria-label]="'h.named' | translate">{{ 'h.hidden' | translate }}</button>`,
+      HIDDEN_ROWS
+    ),
+    []
+  );
+  const SIGHT_ROWS = {
+    'a.close': ['Close', '閉じる', '關閉'],
+    'a.closeDialog': ['Dismiss dialog', 'ダイアログを消す', '關閉對話框'],
+  };
+  check(
+    'words an element whose literal class is cdk-visually-hidden or sr-only holds, on itself or around it, are no words its control shows, though they stand in its name; a class bound or written as a variant is read as showing',
+    labelHits(
+      [
+        `<button aria-label="{{ 'a.close' | translate }}">\n  <mat-icon>close</mat-icon>\n  <span class="cdk-visually-hidden">{{ 'a.closeDialog' | translate }}</span>\n</button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="label sr-only"><b>{{ 'a.closeDialog' | translate }}</b></span></button>`,
+        `<button class="cdk-visually-hidden" aria-label="{{ 'a.close' | translate }}">{{ 'a.closeDialog' | translate }}</button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="label">{{ 'a.closeDialog' | translate }}</span></button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span [class.cdk-visually-hidden]="narrow()">{{ 'a.closeDialog' | translate }}</span></button>`,
+        `<button aria-label="{{ 'a.close' | translate }}"><span class="md:sr-only">{{ 'a.closeDialog' | translate }}</span></button>`,
+      ].join('\n'),
+      SIGHT_ROWS
+    ),
+    [
+      '7 en a.close a.closeDialog',
+      '7 ja a.close a.closeDialog',
+      '7 tc a.close a.closeDialog',
+      '8 en a.close a.closeDialog',
+      '8 ja a.close a.closeDialog',
+      '8 tc a.close a.closeDialog',
+      '9 en a.close a.closeDialog',
+      '9 ja a.close a.closeDialog',
+      '9 tc a.close a.closeDialog',
+    ]
+  );
+  const CHIP_ROWS = {
+    'b.x': ['Close', '閉じる', '關閉'],
+    'b.y': ['Close panel', 'パネルを閉じる', '關閉面板'],
+    'b.s': ['Remove', '削除', '移除'],
+  };
+  check(
+    'what a chip projects into a cell of its own, outside the action its name lands on, is no words that action shows: a remove button, a trailing icon and a chip row\'s edit button written directly inside it; one written deeper, an edit button in a chip option, and a control inside an element with a button\'s role are read as the outer one\'s words',
+    labelHits(
+      [
+        `<mat-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button matChipRemove>{{ 'b.s' | translate }}</button></mat-chip-row>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }} @if (removable) { <span matChipTrailingIcon>{{ 'b.s' | translate }}</span> }</mat-chip-option>`,
+        `<mat-chip-row aria-label="{{ 'b.y' | translate }}"><button matChipEdit>{{ 'b.s' | translate }}</button>{{ 'b.x' | translate }}</mat-chip-row>`,
+        `<mat-basic-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<mat-chip-trailing-icon>{{ 'b.s' | translate }}</mat-chip-trailing-icon></mat-basic-chip-row>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<span><button matChipRemove>{{ 'b.s' | translate }}</button></span></mat-chip-option>`,
+        `<mat-chip-option aria-label="{{ 'b.y' | translate }}"><button matChipEdit>{{ 'b.s' | translate }}</button>{{ 'b.x' | translate }}</mat-chip-option>`,
+        `<div role="button" aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button>{{ 'b.s' | translate }}</button></div>`,
+      ].join('\n'),
+      CHIP_ROWS
+    ),
+    [
+      '5 en b.y b.s',
+      '5 ja b.y b.s',
+      '5 tc b.y b.s',
+      '6 en b.y b.s',
+      '6 ja b.y b.s',
+      '6 tc b.y b.s',
+      '7 en b.y b.s',
+      '7 ja b.y b.s',
+      '7 tc b.y b.s',
+    ]
+  );
+  check(
+    'an aria-label beside an aria-labelledby is not the name, and is not read',
+    labelHits(
+      `<button aria-labelledby="totals-label" [attr.aria-label]="'x.named' | translate">{{ 'x.shown' | translate }}</button>`,
+      { 'x.shown': ['High contrast', 'ハイコントラスト', '高對比'], 'x.named': ['Stronger colours', 'コントラストを強める', '加強對比'] }
+    ),
+    []
+  );
+  check(
+    'a key a catalog lacks is not read in that locale, which check-i18n.mjs reports: tc without the name passes here',
+    labelHits(VIEW_BUTTON, { ...VIEW_ROWS, 't.viewNamed': [...VIEW_ROWS['t.viewNamed'].slice(0, 2), undefined] }),
+    []
+  );
+  check(
+    'shown words that are no catalog key are not read: an item\'s own words, and a key the item holds',
+    labelHits(
+      `<button [attr.aria-label]="'d.named' | translate">{{ row.description }}</button>\n` +
+        `<button [attr.aria-label]="'d.named' | translate">{{ category.name | translate }}</button>`,
+      {
+        'd.named': ['Edit the description', '説明を編集', '編輯說明'],
+        'row.description': ['Coffee', 'コーヒー', '咖啡'],
+        'category.name': ['Groceries', '食料品', '日用品'],
+      }
+    ),
+    []
+  );
+  check(
+    'the eleventh rule reads each control that quotes keys in its name and in its words, however its states pair, and counts the pairs that can show together',
+    (() => {
+      const reads = readLabelInName(
+        `${VIEW_BUTTON}\n` +
+          `<button [attr.aria-label]="busy() ? ('s.saving' | translate) : null">@if (busy()) { <mat-spinner aria-hidden="true"></mat-spinner> } @else { {{ 's.save' | translate }} }</button>\n` +
+          `<button [attr.aria-label]="splitLabel(row)">{{ 'p.split' | translate }}</button>\n` +
+          `<button [attr.aria-label]="'p.split' | translate"><mat-icon>call_split</mat-icon></button>`,
+        catalogsOf({ ...VIEW_ROWS, 's.save': ['Save', '保存', '儲存'], 's.saving': ['Saving', '保存中', '儲存中'] })
+      );
+      return reads.map(({ line, labels, shown, pairs }) => ({ line, labels, shown, pairs }));
+    })(),
+    [
+      { line: 1, labels: ['t.viewNamed'], shown: ['t.view'], pairs: 1 },
+      { line: 2, labels: ['s.saving'], shown: ['s.save'], pairs: 0 },
+    ]
+  );
+  const SLOT_ROWS = {
+    'e.edit': ['Edit', '編集', '編輯'],
+    'e.editNamed': ['Edit{{description}}', '{{description}}を編集', '編輯{{description}}'],
+    'e.editNow': ['Edit now', '今すぐ編集', '立即編輯'],
+    'e.editNowNamed': ['Edit{{description}} now', '{{description}}を今すぐ編集', '立即編輯{{description}}'],
+    'b.pay': ['Pay {{name}}', '{{name}}に支払う', '支付給 {{name}}'],
+    'b.payNow': ['Pay {{name}} now', '今すぐ{{name}}に支払う', '立即支付給 {{name}}'],
+  };
+  check(
+    'a placeholder is read as a word of letters, so one glued to a letter splits the word beside it as the words that fill it do, and one beside a Han or kana character stands apart: en Edit{{description}} does not hold Edit, ja {{description}}を編集 and tc 編輯{{description}} hold theirs',
+    labelHits(
+      `<button [attr.aria-label]="'e.editNamed' | translate: { description: d }">{{ 'e.edit' | translate }}</button>`,
+      SLOT_ROWS
+    ),
+    ['1 en e.editNamed e.edit']
+  );
+  check(
+    'a placeholder the name fills from another expression than the words its control shows is read as the same words, a limit: Pay {{name}} now with the payee holds the Pay {{name}} its button shows with another',
+    labelHits(
+      `<button [attr.aria-label]="'b.payNow' | translate: { name: payee }">{{ 'b.pay' | translate: { name: other } }}</button>`,
+      SLOT_ROWS
+    ),
+    []
+  );
+  check(
+    'every hit names the shown words its name lacks, a placeholder read as the hold reads it, and the category a plural is read in: tc 檢視「x」的交易 lacks 檢視交易, en Edit{{description}} now lacks Edit, and en Remove {{count}} rows lacks Delete in the other form',
+    [
+      scanLabelInName(VIEW_BUTTON, catalogsOf(VIEW_ROWS)),
+      scanLabelInName(
+        `<button [attr.aria-label]="'e.editNowNamed' | translate: { description: d }">{{ 'e.editNow' | translate }}</button>`,
+        catalogsOf(SLOT_ROWS)
+      ),
+      scanLabelInName(
+        `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+        catalogsOf({
+          'p.rowsFrom': [
+            { one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' },
+            '「{{name}}」から{{count}}行を削除',
+            '從「{{name}}」刪除 {{count}} 列',
+          ],
+          'p.delete': ['Delete', '削除', '刪除'],
+        })
+      ),
+    ].map((hits) => hits.map(({ locale, category, missing }) => ({ locale, category: category ?? null, missing }))),
+    [
+      [{ locale: 'tc', category: null, missing: ['檢視交易'] }],
+      [{ locale: 'en', category: null, missing: ['Edit'] }],
+      [{ locale: 'en', category: 'other', missing: ['Delete'] }],
+    ]
+  );
+  check(
+    'a hit prints its name beside the words its control shows, the category a plural is read in and the words the name lacks, and asks for its key in that language to hold the words as the rule reads them, the marks at the edges folded',
+    labelInNameLines(
+      scanLabelInName(
+        `<button [attr.aria-label]="'e.find' | translate">{{ 'e.search' | translate }}</button>\n` +
+          `<button [attr.aria-label]="'p.rowsFrom' | translate: { count: n, name: f }">{{ 'p.delete' | translate }}</button>`,
+        catalogsOf({
+          'e.search': ['Search…', '検索…', '搜尋…'],
+          'e.find': ['Find a transaction', '取引を検索', '搜尋交易'],
+          'p.rowsFrom': [{ one: 'Delete {{count}} row from {{name}}', other: 'Remove {{count}} rows from {{name}}' }],
+          'p.delete': ['Delete'],
+        })
+      ).map((hit) => ({ ...hit, site: `src/app/x.component.html:${hit.line}` }))
+    ),
+    [
+      `  src/app/x.component.html:1  <button> 'e.find' reads "Find a transaction" in en, beside 'e.search' showing "Search…": it lacks "Search"`,
+      `    → reword 'e.find' in en.json so that it holds "Search" whole, as words\n`,
+      `  src/app/x.component.html:2  <button> 'p.rowsFrom' reads "Remove {{count}} rows from {{name}}" in en (other), beside 'p.delete' showing "Delete": it lacks "Delete"`,
+      `    → reword 'p.rowsFrom' in en.json so that it holds "Delete" whole, as words\n`,
+    ]
+  );
+  const FROZEN_FILE = 'src/app/x.component.html';
+  const viewRow = { file: FROZEN_FILE, key: 't.viewNamed', count: 1, why: 'a fixture row' };
+  /** The eleventh rule across `templates`, `[key, offset]` each holding VIEW_BUTTON, read with VIEW_ROWS and `named` for t.viewNamed's sentences, set against viewRow. */
+  const viewVerdict = (templates, named = VIEW_ROWS['t.viewNamed']) => {
+    const sources = templates.map(([key, offset]) => ({ key, source: VIEW_BUTTON, offset }));
+    const { names, pairs, fresh, drift } = labelInNameAcross(sources, catalogsOf({ ...VIEW_ROWS, 't.viewNamed': named }), [viewRow]);
+    return { names, pairs, fresh: fresh.map(({ site, locale }) => `${site} ${locale}`), drift };
+  };
+  const viewDrift = (sites) => ({ file: FROZEN_FILE, key: viewRow.key, count: viewRow.count, sites });
+  check(
+    'a frozen name passes wherever an edit moved it, its row counting its hits, one for each language it fails in: tc\'s split View transactions frozen once, and its row drifts when en splits it too, when it holds, or when it moves to another file',
+    [
+      viewVerdict([[FROZEN_FILE, 0]]),
+      viewVerdict([[FROZEN_FILE, 40]]),
+      viewVerdict([[FROZEN_FILE, 0]], ['View the list of {{name}}', ...VIEW_ROWS['t.viewNamed'].slice(1)]),
+      viewVerdict([[FROZEN_FILE, 0]], [...VIEW_ROWS['t.viewNamed'].slice(0, 2), '檢視交易：「{{name}}」']),
+      viewVerdict([['src/app/y.component.html', 0]]),
+    ],
+    [
+      { names: 1, pairs: 1, fresh: [], drift: [] },
+      { names: 1, pairs: 1, fresh: [], drift: [] },
+      { names: 1, pairs: 1, fresh: [], drift: [viewDrift([`${FROZEN_FILE}:1`, `${FROZEN_FILE}:1`])] },
+      { names: 1, pairs: 1, fresh: [], drift: [viewDrift([])] },
+      { names: 1, pairs: 1, fresh: ['src/app/y.component.html:1 tc'], drift: [viewDrift([])] },
+    ]
+  );
+  check(
+    'every frozen label-in-name row names its file, its name\'s keys, a pointer\'s joined by " + ", a count of hits and why',
+    LABEL_IN_NAME_FROZEN.filter(
+      (r) =>
+        !/^src\/app\/.+\.(html|ts)$/.test(r.file) ||
+        !/^[\w-]+(?:\.[\w-]+)*(?: \+ [\w-]+(?:\.[\w-]+)*)*$/.test(r.key ?? '') ||
+        !(Number.isInteger(r.count) && r.count > 0) ||
+        !r.why
+    ),
+    []
+  );
+  check(
+    'no file and name\'s key is frozen twice in LABEL_IN_NAME_FROZEN',
+    LABEL_IN_NAME_FROZEN.map((r) => `${r.file} ${r.key}`).filter((pair, i, pairs) => pairs.indexOf(pair) !== i),
+    []
+  );
+  /** What each matcher the table's rows end in expects of holdsShownWords. */
+  const HOLDS_MATCHERS = new Map([
+    ['toBeTrue', true],
+    ['toBeFalse', false],
+    ['toThrowError', 'throws'],
+  ]);
+  /**
+   * The holdsShownWords rows of a block of axe.spec.ts, each `{ text, args,
+   * expected }`: `text` the call as written, up to its `;`, `args` its quoted
+   * arguments as the spec means them, each escape read as JSON reads it and a
+   * quote's own escape as JavaScript does, and `expected` true, false or
+   * 'throws', from the first matcher after them, `.not.` turning true and
+   * false over. Each row is read up to the next call, so a row never reads
+   * the next one's matcher. A row is `'unread'` where its arguments are not
+   * three quoted strings, one holds an escape JSON does not read, or its
+   * matcher is none of HOLDS_MATCHERS or a negated toThrowError, so that the
+   * parity case names it rather than misread it.
+   */
+  const readHoldsRows = (block) => {
+    const quoted = /^\s*(['"])((?:\\[\s\S]|(?!\1)[^\\\n])*)\1\s*,?/;
+    const decode = (raw) => {
+      try {
+        return JSON.parse(
+          `"${raw.replace(/\\([\s\S])|"/g, (whole, escaped) => (escaped === undefined ? '\\"' : escaped === "'" ? "'" : whole))}"`
+        );
+      } catch {
+        return undefined;
+      }
+    };
+    const rows = [];
+    for (let at = block.indexOf('holdsShownWords('); at >= 0; ) {
+      const next = block.indexOf('holdsShownWords(', at + 1);
+      const row = block.slice(at, next < 0 ? block.length : next);
+      const text = row.slice(0, row.includes(';') ? row.indexOf(';') + 1 : row.length).replace(/\s+/g, ' ').trim();
+      let rest = row.slice('holdsShownWords('.length);
+      const args = [];
+      while (args.length < 3) {
+        const literal = quoted.exec(rest);
+        const value = literal ? decode(literal[2]) : undefined;
+        if (value === undefined) break;
+        args.push(value);
+        rest = rest.slice(literal[0].length);
+      }
+      const matcher = args.length === 3 ? /\.(not\.)?(to\w+)\(/.exec(rest) : null;
+      const expects = matcher ? HOLDS_MATCHERS.get(matcher[2]) : undefined;
+      const negated = matcher?.[1] !== undefined;
+      const expected =
+        expects === undefined || (negated && expects === 'throws') ? 'unread' : negated ? !expects : expects;
+      rows.push({ text, args, expected });
+      at = next;
+    }
+    return rows;
+  };
+  check(
+    'the reader of axe.spec.ts\'s table reads each string as the spec means it and a negated matcher as its negation, and marks a row it cannot read rather than misread it: a matcher of its own, a template literal, an escape JSON does not read',
+    readHoldsRows(
+      [
+        "expect(holdsShownWords('Retry\\u00a0loading', 'Retry\\tloading', 'en')).toBeTrue();",
+        'expect(holdsShownWords("Don\'t \\"stop\\"", \'Don\\\'t "stop"\', \'en\'))',
+        "  .withContext('quotes').toBeTrue();",
+        "expect(holdsShownWords('Credit card', 'Edit', 'en')).not.toBeTrue();",
+        "expect(holdsShownWords('Edit', 'Edit', 'en')).toBe(true);",
+        "expect(holdsShownWords('Edit', 'Edit', 'en')).not.toThrowError();",
+        'expect(holdsShownWords(`Edit ${card}`, \'Edit\', \'en\')).toBeTrue();',
+        "expect(holdsShownWords('Edit\\x20card', 'Edit', 'en')).toBeTrue();",
+        "expect(() => holdsShownWords('Receipt', ' ', 'en')).withContext('none').toThrowError(/shows no words/);",
+      ].join('\n')
+    ).map(({ args, expected }) => [...args, expected]),
+    [
+      ['Retry\u00a0loading', 'Retry\tloading', 'en', true],
+      ['Don\'t "stop"', 'Don\'t "stop"', 'en', true],
+      ['Credit card', 'Edit', 'en', false],
+      ['Edit', 'Edit', 'en', 'unread'],
+      ['Edit', 'Edit', 'en', 'unread'],
+      ['unread'],
+      ['unread'],
+      ['Receipt', ' ', 'en', 'throws'],
+    ]
+  );
+  const holdsTable = (() => {
+    const spec = readFileSync(join(SOURCE_DIR, 'core/services/testing/axe.spec.ts'), 'utf8');
+    const start = spec.indexOf("it('holds the words a control shows");
+    return readHoldsRows(start < 0 ? '' : spec.slice(start, spec.indexOf('\n    it(', start + 1)));
+  })();
+  check(
+    'the port of holdsShownWords answers every row of axe.spec.ts\'s table as the original does in Chrome, and each row is read',
+    [
+      holdsTable.length >= 13,
+      holdsTable.filter(({ expected }) => expected === 'unread').map(({ text }) => text),
+      holdsTable
+        .filter(({ expected }) => expected !== 'unread')
+        .map(({ args: [name, shown, locale], expected }) => {
+          let actual;
+          try {
+            actual = holdsShownWords(name, shown, locale);
+          } catch {
+            actual = 'throws';
+          }
+          return { name, shown, locale, expected, actual };
+        })
+        .filter(({ expected, actual }) => expected !== actual),
+    ],
+    [true, [], []]
+  );
+  check(
+    'the port of holdsShownWords and standsApart is axe.ts\'s, read from its source with the types taken out, and so are the two character classes they read',
+    (() => {
+      const axe = readFileSync(join(SOURCE_DIR, 'core/services/testing/axe.ts'), 'utf8');
+      const declared = (head) => {
+        const at = axe.indexOf(head);
+        return at < 0 ? '' : axe.slice(at, axe.indexOf('\n}\n', at) + 2);
+      };
+      const untyped = (text) =>
+        text
+          .replace('(name: string, shown: string, locale: SupportedLocale): boolean', '(name, shown, locale)')
+          .replace('(edge: string, beside: string | undefined): boolean', '(edge, beside)')
+          .replace('(text: string)', '(text)');
+      const literal = (name) => new RegExp(`^const ${name} = (/.+/u);$`, 'm').exec(axe)?.[1] ?? '';
+      return [
+        ['holdsShownWords', untyped(declared('function holdsShownWords(')), holdsShownWords.toString()],
+        ['standsApart', untyped(declared('function standsApart(')), standsApart.toString()],
+        ['WORD_CHARACTER', literal('WORD_CHARACTER'), String(WORD_CHARACTER)],
+        ['UNSPACED_CHARACTER', literal('UNSPACED_CHARACTER'), String(UNSPACED_CHARACTER)],
+      ].filter(([, original, port]) => original !== port);
+    })(),
+    []
+  );
+  check(
+    'the port reads a digit as part of a word and a kana as a script written without spaces: "Page 10" does not hold "1", "APIキー" holds "API"',
+    [holdsShownWords('Page 10', '1', 'en'), holdsShownWords('APIキー', 'API', 'ja')],
+    [false, true]
+  );
+  check(
+    'the port\'s INTL_LOCALES is translation.service.ts\'s, locale for locale',
+    (() => {
+      const service = readFileSync(join(SOURCE_DIR, 'core/services/translation.service.ts'), 'utf8');
+      const body = /export const INTL_LOCALES\b[^=]*=\s*\{([^}]*)\}/.exec(service)?.[1] ?? '';
+      return Array.from(body.matchAll(/['"]?(\w+)['"]?\s*:\s*['"]([^'"]+)['"]/g), ([, locale, tag]) => [locale, tag]).sort();
+    })(),
+    Object.entries(INTL_LOCALES).sort()
+  );
+  const POINTER_ROWS = {
+    'settings.highContrast': ['High contrast', 'ハイコントラスト', '高對比'],
+    'settings.highContrastHint': [
+      'Increases the contrast between text and backgrounds throughout the app.',
+      'アプリ全体でテキストと背景のコントラストを高めます。',
+      '提高整個應用程式中文字與背景的對比度。',
+    ],
+    'k.keep': ['Keep the original', '元のファイルを残す', '保留原始檔案'],
+    'k.keepHint': ['The photo stays on this device.', '写真はこの端末に残ります。', '照片會保留在此裝置上。'],
+    'd.delete': ['Delete', '削除', '刪除'],
+    'd.deleteHint': ['This cannot be undone.', '元に戻せません。', '此動作無法復原。'],
+  };
+  /**
+   * The accessibility settings' high contrast switch as its template writes
+   * it, its `aria-labelledby` pointing at `target`: the switch's opening tag
+   * on line 2, the pointer on line 4, the span inside its label on line 7 and
+   * the hint beside it on line 9.
+   */
+  const switchPointingAt = (target) =>
+    '<div class="setting-row">\n' +
+    '  <mat-slide-toggle\n' +
+    '    [checked]="highContrast()"\n' +
+    `    aria-labelledby="${target}"\n` +
+    '    aria-describedby="high-contrast-hint"\n' +
+    '  >\n' +
+    `    <span id="high-contrast-label">{{ 'settings.highContrast' | translate }}</span>\n` +
+    '  </mat-slide-toggle>\n' +
+    `  <p class="setting-hint" id="high-contrast-hint">{{ 'settings.highContrastHint' | translate }}</p>\n` +
+    '</div>';
+  /** The eleventh rule's reads over `source`, each `{ line, ids }`, `ids` absent where an aria-label names the control. */
+  const pointerReads = (source, rows) =>
+    readLabelInName(source, catalogsOf(rows)).map(({ line, ids }) => ({ line, ids }));
+  check(
+    'a switch that shows its words and points aria-labelledby at its hint fails',
+    labelHits(switchPointingAt('high-contrast-hint'), POINTER_ROWS),
+    [
+      '4 en settings.highContrastHint settings.highContrast',
+      '4 ja settings.highContrastHint settings.highContrast',
+      '4 tc settings.highContrastHint settings.highContrast',
+    ]
+  );
+  check(
+    'a checkbox that shows its words and points aria-labelledby at its hint fails',
+    labelHits(
+      `<mat-checkbox aria-labelledby="keep-hint">{{ 'k.keep' | translate }}</mat-checkbox>\n` +
+        `<p id="keep-hint">{{ 'k.keepHint' | translate }}</p>`,
+      POINTER_ROWS
+    ),
+    ['1 en k.keepHint k.keep', '1 ja k.keepHint k.keep', '1 tc k.keepHint k.keep']
+  );
+  check(
+    'a button that shows its words and points aria-labelledby at its hint fails',
+    labelHits(
+      `<button type="button" aria-labelledby="delete-hint">{{ 'd.delete' | translate }}</button>\n` +
+        `<p id="delete-hint">{{ 'd.deleteHint' | translate }}</p>`,
+      POINTER_ROWS
+    ),
+    ['1 en d.deleteHint d.delete', '1 ja d.deleteHint d.delete', '1 tc d.deleteHint d.delete']
+  );
+  check(
+    'a pointer\'s hit names the ids it points at and, in each language, the shown words its name lacks, the whole run where each word is there apart, and a mark at the edges folded',
+    [
+      scanLabelInName(switchPointingAt('high-contrast-hint'), catalogsOf(POINTER_ROWS)),
+      scanLabelInName(
+        `<button aria-labelledby="split-label">{{ 'settings.highContrast' | translate }}</button>\n` +
+          `<span id="split-label">{{ 'x.split' | translate }}</span>`,
+        catalogsOf({ ...POINTER_ROWS, 'x.split': ['Contrast: high', 'ハイコントラスト', '高對比'] })
+      ),
+      scanLabelInName(
+        `<button aria-labelledby="hint">{{ 'x.colon' | translate }}</button>\n` +
+          `<p id="hint">{{ 'settings.highContrastHint' | translate }}</p>`,
+        catalogsOf({ ...POINTER_ROWS, 'x.colon': ['High contrast:', 'ハイコントラスト：', '高對比：'] })
+      ),
+    ].map((hits) => hits.map(({ locale, ids, missing }) => ({ locale, ids, missing }))),
+    [
+      [
+        { locale: 'en', ids: ['high-contrast-hint'], missing: ['High'] },
+        { locale: 'ja', ids: ['high-contrast-hint'], missing: ['ハイコントラスト'] },
+        { locale: 'tc', ids: ['high-contrast-hint'], missing: ['高對比'] },
+      ],
+      [{ locale: 'en', ids: ['split-label'], missing: ['High contrast'] }],
+      [
+        { locale: 'en', ids: ['hint'], missing: ['High'] },
+        { locale: 'ja', ids: ['hint'], missing: ['ハイコントラスト'] },
+        { locale: 'tc', ids: ['hint'], missing: ['高對比'] },
+      ],
+    ]
+  );
+  check(
+    'the accessibility settings\' switch is read where its aria-labelledby points, a span inside its own label, which holds its words',
+    readLabelInName(switchPointingAt('high-contrast-label'), catalogsOf(POINTER_ROWS)).map(
+      ({ line, ids, labels, shown, pairs, hits }) => ({ line, ids, labels, shown, pairs, hits })
+    ),
+    [
+      {
+        line: 2,
+        ids: ['high-contrast-label'],
+        labels: ['settings.highContrast'],
+        shown: ['settings.highContrast'],
+        pairs: 1,
+        hits: [],
+      },
+    ]
+  );
+  const TOGETHER_ROWS = {
+    'b.name': ['Groceries', '食料品', '日用品'],
+    'b.alerts': ['alerts', '通知', '提醒'],
+    'r.remindDaily': ['Remind me daily', '毎日', '每日'],
+    'r.remind': ['Remind me', '毎日', '每日'],
+    'r.daily': ['daily', '通知する', '提醒我'],
+  };
+  check(
+    'a pointer at two ids whose words together hold the shown words passes: two keys, one in each, and one sentence across both',
+    [
+      `<span id="budget-name">{{ 'b.name' | translate }}</span>\n<span id="budget-alerts">{{ 'b.alerts' | translate }}</span>\n` +
+        `<mat-checkbox aria-labelledby="budget-name budget-alerts">{{ 'b.name' | translate }} {{ 'b.alerts' | translate }}</mat-checkbox>`,
+      `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+    ].map((source) =>
+      readLabelInName(source, catalogsOf(TOGETHER_ROWS)).map(({ line, ids, labels, pairs, hits }) => ({
+        line,
+        ids,
+        labels,
+        pairs,
+        hits,
+      }))
+    ),
+    [
+      [{ line: 3, ids: ['budget-name', 'budget-alerts'], labels: ['b.name', 'b.alerts'], pairs: 2, hits: [] }],
+      [{ line: 3, ids: ['remind-label', 'remind-when'], labels: ['r.remind', 'r.daily'], pairs: 1, hits: [] }],
+    ]
+  );
+  check(
+    'a plural among the keys two ids point at is read by category, and a key that lacks the category is read there as its other: {{count}} row and deleted hold the {{count}} row deleted the checkbox shows in the one form',
+    (() => {
+      const rows = {
+        'q.rows': { one: '{{count}} row', other: '{{count}} rows' },
+        'q.when': { other: 'deleted' },
+        'q.shown': { one: '{{count}} row deleted', other: '{{count}} rows deleted' },
+      };
+      return readLabelInName(
+        `<span id="n">{{ 'q.rows' | translate: { count: n } }}</span>\n<span id="w">{{ 'q.when' | translate: { count: n } }}</span>\n` +
+          `<mat-checkbox aria-labelledby="n w">{{ 'q.shown' | translate: { count: n } }}</mat-checkbox>`,
+        catalogsOf(Object.fromEntries(Object.entries(rows).map(([key, value]) => [key, [value, value, value]])))
+      ).map(({ line, ids, pairs, hits }) => ({ line, ids, pairs, hits: hits.map(({ locale, reads }) => `${locale} ${reads}`) }));
+    })(),
+    [{ line: 3, ids: ['n', 'w'], pairs: 1, hits: [] }]
+  );
+  check(
+    'two ids are joined by a space, as a browser joins them, which splits words a language writes without one: ja 毎日 and 通知する do not hold 毎日通知する',
+    labelHits(
+      `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+      { ...TOGETHER_ROWS, 'r.remindDaily': ['Remind me daily', '毎日通知する', '每日'] }
+    ),
+    ['3 ja r.remind + r.daily r.remindDaily']
+  );
+  check(
+    'the keys one element an aria-labelledby points at shows are read joined by a space whatever stands between them, a limit: ja 毎日 and 通知する written with nothing between, which render 毎日通知する, fail as they do written apart',
+    ['', ' '].map((between) =>
+      labelHits(
+        `<span id="rl">{{ 'r.remind' | translate }}${between}{{ 'r.daily' | translate }}</span>\n` +
+          `<mat-slide-toggle aria-labelledby="rl">{{ 'r.both' | translate }}</mat-slide-toggle>`,
+        { ...TOGETHER_ROWS, 'r.both': ['Remind me daily', '毎日通知する', '每日提醒我'] }
+      )
+    ),
+    [
+      ['2 ja r.remind + r.daily r.both', '2 tc r.remind + r.daily r.both'],
+      ['2 ja r.remind + r.daily r.both', '2 tc r.remind + r.daily r.both'],
+    ]
+  );
+  const WAY_ROWS = {
+    'n.daily': ['Daily', '毎日', '每日'],
+    'n.weekly': ['Weekly', '毎週', '每週'],
+    'n.digest': ['digest', 'ダイジェスト', '摘要'],
+    'p.save': ['Save', '保存', '儲存'],
+    'p.store': ['Store', '格納', '存放'],
+    'p.final': ['final', '確定版', '定稿'],
+    'p.draft': ['draft', '下書き', '草稿'],
+    'k.hi': ['High', 'ハイ', '高'],
+    'k.co': ['contrast', 'コントラスト', '對比'],
+    'k.hint': ['Sharper text', 'くっきりした文字', '更清晰的文字'],
+  };
+  /** The eleventh rule's reads over `source` and WAY_ROWS, each `{ line, labels, pairs, hits }`, a hit `line locale key shown`, sorted. */
+  const wayReads = (source) =>
+    readLabelInName(source, catalogsOf(WAY_ROWS)).map(({ line, labels, pairs, hits }) => ({
+      line,
+      labels,
+      pairs,
+      hits: hits.map((hit) => `${hit.line} ${hit.locale} ${hit.key} ${hit.shown}`).sort(),
+    }));
+  check(
+    'the keys one element an aria-labelledby points at shows are read together, in the order they stand: a span of High and contrast holds the two words its switch shows',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['k.hi', 'k.co'], pairs: 2, hits: [] }]
+  );
+  check(
+    'a key outside an @if and its @else where an aria-labelledby points is read with each in turn: High contrast holds the contrast its switch shows, High and the hint does not',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }} @if (x()) { {{ 'k.co' | translate }} } @else { {{ 'k.hint' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['k.hi', 'k.co', 'k.hint'],
+        pairs: 2,
+        hits: ['2 en k.hi + k.hint k.co', '2 ja k.hi + k.hint k.co', '2 tc k.hi + k.hint k.co'],
+      },
+    ]
+  );
+  check(
+    'a key under an @if with no @else where an aria-labelledby points is read where it renders and where it does not, beside its element\'s other keys or as all one of two ids shows: named Daily alone, the switch lacks the digest it shows',
+    [
+      `<span id="t">{{ 'n.daily' | translate }} @if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.daily' | translate }} {{ 'n.digest' | translate }}</mat-slide-toggle>`,
+      `<span id="when">{{ 'n.daily' | translate }}</span>\n<span id="what">@if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="when what">{{ 'n.daily' | translate }} {{ 'n.digest' | translate }}</mat-slide-toggle>`,
+    ].map((source) => wayReads(source).flatMap(({ hits }) => hits)),
+    [
+      ['2 en n.daily n.digest', '2 ja n.daily n.digest', '2 tc n.daily n.digest'],
+      ['3 en n.daily n.digest', '3 ja n.daily n.digest', '3 tc n.daily n.digest'],
+    ]
+  );
+  check(
+    'an element an aria-labelledby points at that shows no key while its @if fails names nothing there, and the switch is named by its own words: read only while b() holds',
+    wayReads(
+      `<span id="t">@if (b()) { {{ 'n.digest' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.digest' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['n.digest'], pairs: 1, hits: [] }]
+  );
+  check(
+    'two @if and @else chains where an aria-labelledby points are read in each combination: named Store draft when both fail, the button lacks the Save it shows while d() fails',
+    wayReads(
+      `<span id="t">@if (c()) { {{ 'p.save' | translate }} } @else { {{ 'p.store' | translate }} } @if (d()) { {{ 'p.final' | translate }} } @else { {{ 'p.draft' | translate }} }</span>\n` +
+        `<button type="button" aria-labelledby="t">@if (!d()) { {{ 'p.save' | translate }} }</button>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['p.save', 'p.final', 'p.draft', 'p.store'],
+        pairs: 2,
+        hits: ['2 en p.store + p.draft p.save', '2 ja p.store + p.draft p.save', '2 tc p.store + p.draft p.save'],
+      },
+    ]
+  );
+  check(
+    'an @if whose condition holds an && and its @else, where an aria-labelledby points, are read in turn: named Save while both hold, the button lacks the Store it shows',
+    wayReads(
+      `<span id="t">@if (a() && b()) { {{ 'p.save' | translate }} } @else { {{ 'p.store' | translate }} }</span>\n` +
+        `<button type="button" aria-labelledby="t">{{ 'p.store' | translate }}</button>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['p.save', 'p.store'],
+        pairs: 2,
+        hits: ['2 en p.save p.store', '2 ja p.save p.store', '2 tc p.save p.store'],
+      },
+    ]
+  );
+  check(
+    'two @ifs that exclude each other where an aria-labelledby points are never read together: named Weekly in the week, the switch lacks the Daily it shows',
+    wayReads(
+      `<span id="t">@if (s() === 'day') { {{ 'n.daily' | translate }} } @if (s() === 'week') { {{ 'n.weekly' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'n.daily' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 2,
+        labels: ['n.daily', 'n.weekly'],
+        pairs: 2,
+        hits: ['2 en n.weekly n.daily', '2 ja n.weekly n.daily', '2 tc n.weekly n.daily'],
+      },
+    ]
+  );
+  check(
+    'two elements an aria-labelledby points at that never render at once are read in turn, each alone: named Sharper text while x() fails, the switch lacks the contrast it shows',
+    wayReads(
+      `<span id="on">@if (x()) { {{ 'k.co' | translate }} }</span>\n<span id="off">@if (!x()) { {{ 'k.hint' | translate }} }</span>\n` +
+        `<mat-slide-toggle aria-labelledby="on off">{{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [
+      {
+        line: 3,
+        labels: ['k.co', 'k.hint'],
+        pairs: 2,
+        hits: ['3 en k.hint k.co', '3 ja k.hint k.co', '3 tc k.hint k.co'],
+      },
+    ]
+  );
+  check(
+    'a control that projects nothing is not read, its aria-labelledby its whole name: the auto-sync switch, beside a switch that is read',
+    pointerReads(
+      `<span id="auto-sync-label">{{ 'a.autoSync' | translate }}</span>\n` +
+        `<mat-slide-toggle [checked]="autoSync()" aria-labelledby="auto-sync-label" color="primary">\n</mat-slide-toggle>\n` +
+        switchPointingAt('high-contrast-label'),
+      { ...POINTER_ROWS, 'a.autoSync': ['Auto-sync when online', 'オンライン時に自動同期', '連線時自動同步'] }
+    ),
+    [{ line: 5, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an aria-labelledby that is interpolated or bound, or names an id the template does not declare, is not read, beside one that is; the seventh rule fails the undeclared id',
+    (() => {
+      const source = [
+        `<mat-slide-toggle aria-labelledby="hint-{{ id }}">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="hint-{{ id }}">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle [aria-labelledby]="hintId">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<button [attr.aria-labelledby]="'high-contrast-hint'">{{ 'settings.highContrast' | translate }}</button>`,
+        `<mat-checkbox aria-labelledby="nowhere-hint">{{ 'settings.highContrast' | translate }}</mat-checkbox>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n');
+      return [pointerReads(source, POINTER_ROWS), scanDanglingIds(source).map(({ line, id }) => `${line} ${id}`)];
+    })(),
+    [[{ line: 7, ids: ['high-contrast-label'] }], ['5 nowhere-hint']]
+  );
+  check(
+    'an aria-labelledby is not read where it names an id two elements declare, an element a literal aria-hidden hides on itself or around it, or one that shows no catalog key, alone or beside one that does, nor beside another spelling of it, nor on a chip, beside a switch that is',
+    pointerReads(
+      [
+        `<p id="twice">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<span id="twice">{{ 'settings.highContrast' | translate }}</span>`,
+        `<mat-slide-toggle aria-labelledby="twice">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="hidden-hint" aria-hidden="true">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="hidden-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<div aria-hidden="true"><p id="hidden-within">{{ 'settings.highContrastHint' | translate }}</p></div>`,
+        `<mat-slide-toggle aria-labelledby="hidden-within">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="words-hint">Increases the contrast</p>`,
+        `<p id="key-hint">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="words-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<mat-slide-toggle aria-labelledby="words-hint key-hint">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<button type="button" aria-labelledby="key-hint" [attr.aria-labelledby]="hintId">{{ 'settings.highContrast' | translate }}</button>`,
+        `<mat-chip-option aria-labelledby="key-hint">{{ 'settings.highContrast' | translate }}</mat-chip-option>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      POINTER_ROWS
+    ),
+    [{ line: 15, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an id an element with no content declares counts, so one an input and a paragraph both declare is not read, and an element inside an ng-template, or the template itself, renders where an outlet stamps it, if anywhere, so an aria-labelledby that points there is not read, beside a switch that is',
+    pointerReads(
+      [
+        `<input id="twice" /><p id="twice">{{ 'settings.highContrastHint' | translate }}</p>`,
+        `<mat-slide-toggle aria-labelledby="twice">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<p id="again">{{ 'settings.highContrastHint' | translate }}</p><input id="again">`,
+        `<mat-slide-toggle aria-labelledby="again">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<input id="field" />`,
+        `<mat-slide-toggle aria-labelledby="field">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<ng-template #tpl><p id="stamped">{{ 'settings.highContrastHint' | translate }}</p></ng-template>`,
+        `<mat-slide-toggle aria-labelledby="stamped">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        `<ng-template id="template">{{ 'settings.highContrastHint' | translate }}</ng-template>`,
+        `<mat-slide-toggle aria-labelledby="template">{{ 'settings.highContrast' | translate }}</mat-slide-toggle>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      POINTER_ROWS
+    ),
+    [{ line: 12, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'an element an aria-labelledby points at holds in the name the words a class hides from sight inside it, as a browser reads them: High with contrast hidden from sight holds the High contrast its switch shows',
+    wayReads(
+      `<span id="t">{{ 'k.hi' | translate }}<span class="cdk-visually-hidden"> {{ 'k.co' | translate }}</span></span>\n` +
+        `<mat-slide-toggle aria-labelledby="t">{{ 'k.hi' | translate }} {{ 'k.co' | translate }}</mat-slide-toggle>`
+    ),
+    [{ line: 2, labels: ['k.hi', 'k.co'], pairs: 2, hits: [] }]
+  );
+  check(
+    'a single-choice group and a slider\'s thumb are not read where their aria-labelledby points, since neither shows words of its own, beside a switch that is',
+    pointerReads(
+      [
+        `<span id="scale-label">{{ 'f.scale' | translate }}</span>`,
+        `<mat-button-toggle-group aria-labelledby="scale-label">`,
+        `  <mat-button-toggle value="s">{{ 'f.small' | translate }}</mat-button-toggle>`,
+        `</mat-button-toggle-group>`,
+        `<mat-radio-group aria-labelledby="scale-label">`,
+        `  <mat-radio-button value="s">{{ 'f.small' | translate }}</mat-radio-button>`,
+        `</mat-radio-group>`,
+        `<div role="radiogroup" aria-labelledby="scale-label">{{ 'f.small' | translate }}</div>`,
+        `<mat-slider><input matSliderThumb aria-labelledby="scale-label" /></mat-slider>`,
+        switchPointingAt('high-contrast-label'),
+      ].join('\n'),
+      { ...POINTER_ROWS, 'f.scale': ['Text size', '文字サイズ', '文字大小'], 'f.small': ['Small', '小', '小'] }
+    ),
+    [{ line: 11, ids: ['high-contrast-label'] }]
+  );
+  check(
+    'a pointer\'s hit that fails in every language asks for its aria-labelledby to point at the words its control shows, and one that fails in fewer asks for that language\'s keys to hold them, joined by a space where it names more than one',
+    [
+      [switchPointingAt('high-contrast-hint'), POINTER_ROWS],
+      [
+        `<button aria-labelledby="split-label">{{ 'settings.highContrast' | translate }}</button>\n` +
+          `<span id="split-label">{{ 'x.split' | translate }}</span>`,
+        { ...POINTER_ROWS, 'x.split': ['Contrast: high', 'ハイコントラスト', '高對比'] },
+      ],
+      [
+        `<span id="remind-label">{{ 'r.remind' | translate }}</span>\n<span id="remind-when">{{ 'r.daily' | translate }}</span>\n` +
+          `<mat-slide-toggle aria-labelledby="remind-label remind-when">{{ 'r.remindDaily' | translate }}</mat-slide-toggle>`,
+        { ...TOGETHER_ROWS, 'r.remindDaily': ['Remind me daily', '毎日通知する', '每日'] },
+      ],
+    ].map(([source, rows]) =>
+      labelInNameLines(
+        scanLabelInName(source, catalogsOf(rows)).map((hit) => ({ ...hit, site: `${FROZEN_FILE}:${hit.line}` })),
+        ['en', 'ja', 'tc']
+      )
+    ),
+    [
+      [
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][0]}" in en ('settings.highContrastHint'), beside 'settings.highContrast' showing "High contrast": it lacks "High"`,
+        `    → point aria-labelledby at the element that shows "High contrast", and a hint at aria-describedby\n`,
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][1]}" in ja ('settings.highContrastHint'), beside 'settings.highContrast' showing "ハイコントラスト": it lacks "ハイコントラスト"`,
+        `    → point aria-labelledby at the element that shows "ハイコントラスト", and a hint at aria-describedby\n`,
+        `  ${FROZEN_FILE}:4  <mat-slide-toggle> aria-labelledby="high-contrast-hint" reads "${POINTER_ROWS['settings.highContrastHint'][2]}" in tc ('settings.highContrastHint'), beside 'settings.highContrast' showing "高對比": it lacks "高對比"`,
+        `    → point aria-labelledby at the element that shows "高對比", and a hint at aria-describedby\n`,
+      ],
+      [
+        `  ${FROZEN_FILE}:1  <button> aria-labelledby="split-label" reads "Contrast: high" in en ('x.split'), beside 'settings.highContrast' showing "High contrast": it lacks "High contrast"`,
+        `    → reword 'x.split' in en.json so that it holds "High contrast" whole, as words\n`,
+      ],
+      [
+        `  ${FROZEN_FILE}:3  <mat-slide-toggle> aria-labelledby="remind-label remind-when" reads "毎日 通知する" in ja ('r.remind + r.daily'), beside 'r.remindDaily' showing "毎日通知する": it lacks "毎日通知する"`,
+        `    → reword 'r.remind' and 'r.daily' in ja.json so that, joined by a space, they hold "毎日通知する" whole, as words\n`,
+      ],
+    ]
+  );
+
+  /** The twelfth rule's hits over `source`, each `line #ref <tag>:at`, the input's line, its reference, and the element whose click reads it with that element's line. */
+  const fileInputHits = (source, offset = 0) =>
+    scanFileInputsInsideClick(source).map(({ line, ref, tag, at }) => `${line + offset} #${ref} <${tag}>:${at + offset}`);
+
+  check(
+    'a file input inside the element whose click hands it to a method is a hit, the upload area\'s old shape, its tags over several lines, at the input\'s line',
+    fileInputHits(
+      [
+        `<div`,
+        `  class="dropzone"`,
+        `  [class.dragover]="isDragOver()"`,
+        `  (click)="browse(fileInput)"`,
+        `  (keydown.enter)="browse(fileInput)"`,
+        `>`,
+        `  <input`,
+        `    #fileInput`,
+        `    type="file"`,
+        `    [accept]="acceptedTypes"`,
+        `    (change)="onFileSelect($event)"`,
+        `    hidden`,
+        `  />`,
+        `  @if (selectedFiles().length === 0) {`,
+        `    <button mat-stroked-button class="browse-btn" (click)="fileInput.click()">Browse</button>`,
+        `  }`,
+        `</div>`,
+      ].join('\n')
+    ),
+    ['7 #fileInput <div>:1']
+  );
+  check(
+    'a file input inside the element whose click clicks it is a hit at any depth, a component\'s tag among the elements, its type read in any case',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"><input type="file" #f hidden /></div>`,
+        `<section (click)="g.click()">`,
+        `  <div class="zone">`,
+        `    <span><input type="file" #g hidden /></span>`,
+        `  </div>`,
+        `</section>`,
+        `<app-upload-area (click)="h.click()"><input type="FILE" #h hidden></app-upload-area>`,
+        `<div (click)="t.click()"><input TYPE="file" #t hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '4 #g <section>:2', '7 #h <app-upload-area>:7', '8 #t <div>:8']
+  );
+  check(
+    'a same-named element closed inside the area before the file input leaves the area open around it, a closing tag closing the innermost open element of its name',
+    fileInputHits(
+      [
+        `<div class="zone" (click)="f.click()">`,
+        `  <div class="icon"></div>`,
+        `  <input type="file" #f hidden />`,
+        `</div>`,
+      ].join('\n')
+    ),
+    ['3 #f <div>:1']
+  );
+  check(
+    'a file input and the area that clicks it are read through the control-flow blocks around them and between them, the Data page\'s area with its input moved inside',
+    fileInputHits(
+      [
+        `@if (!showImportPreview()) {`,
+        `  <div class="import-dropzone" (click)="fileInput.click()">`,
+        `    @if (isImporting()) {`,
+        `      <app-loading-spinner />`,
+        `    } @else {`,
+        `      <mat-icon>cloud_upload</mat-icon>`,
+        `    }`,
+        `    <input #fileInput type="file" accept=".csv,.json" hidden />`,
+        `  </div>`,
+        `}`,
+      ].join('\n')
+    ),
+    ['8 #fileInput <div>:2']
+  );
+  check(
+    'a reference written ref-f and a click written on-click are read as #f and (click) are',
+    fileInputHits(
+      [
+        `<div on-click="f.click()"><input type="file" #f hidden /></div>`,
+        `<div (click)="g.click()"><input type="file" ref-g hidden /></div>`,
+        `<div on-click="open(h)"><input ref-h type="file" hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '2 #g <div>:2', '3 #h <div>:3']
+  );
+  check(
+    'a file input inside two elements whose click reads it is a hit for each, outermost first, with the handler that reads it',
+    scanFileInputsInsideClick(`<div (click)="f.click()">\n  <label (click)="pick(f); $event.stopPropagation()"><input type="file" #f /></label>\n</div>`),
+    [
+      { line: 2, ref: 'f', tag: 'div', at: 1, handler: 'f.click()' },
+      { line: 2, ref: 'f', tag: 'label', at: 2, handler: 'pick(f); $event.stopPropagation()' },
+    ]
+  );
+  check(
+    'a component\'s inline template is read, a hit reported at its line in the file',
+    (() => {
+      const inline = inlineTemplateOf(
+        [
+          `import { Component } from '@angular/core';`,
+          ``,
+          `@Component({`,
+          `  selector: 'app-picker',`,
+          '  template: `',
+          `    <div class="zone" (click)="picker.click()">`,
+          `      <input #picker type="file" hidden />`,
+          `    </div>`,
+          '  `,',
+          `})`,
+          `export class PickerComponent {}`,
+        ].join('\n')
+      );
+      return inline === null ? null : fileInputHits(inline.source, inline.offset);
+    })(),
+    ['7 #picker <div>:6']
+  );
+  check(
+    'a file input beside the area whose click clicks it, before it or after it, is no hit: the Data page\'s shape',
+    fileInputHits(
+      [
+        `@if (!showImportPreview()) {`,
+        `  <input`,
+        `    #fileInput`,
+        `    type="file"`,
+        `    accept=".csv,.json"`,
+        `    (change)="onFileSelected($event)"`,
+        `    hidden`,
+        `  />`,
+        `  <div class="import-dropzone" role="button" tabindex="0" (click)="fileInput.click()" (keydown.enter)="fileInput.click()">`,
+        `    <mat-icon>cloud_upload</mat-icon>`,
+        `  </div>`,
+        `  <div class="zone" (click)="after.click()"></div>`,
+        `  <input type="file" #after hidden />`,
+        `}`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input beside the button whose click clicks it, inside an area no click is bound on, is no hit: Browse and Add more beside the upload area\'s input',
+    fileInputHits(
+      [
+        `<div class="dropzone">`,
+        `  <input #fileInput type="file" hidden (change)="onFileSelect($event)" />`,
+        `  @if (empty()) {`,
+        `    <button class="browse-btn" (click)="fileInput.click()">Browse</button>`,
+        `  } @else {`,
+        `    <button class="add-more-btn" (click)="fileInput.click()">Add more</button>`,
+        `  }`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'an element whose click reads another reference than the file input\'s inside it is no hit',
+    fileInputHits(`<div (click)="other.click()"><input type="file" #f hidden /></div>\n<input type="file" #other hidden />`),
+    []
+  );
+  check(
+    'a reference read only inside a longer name, after a dot or in a string is no hit: fileInputs, picker.fileInput, \'fileInput\' and fileInput2 read no #fileInput',
+    fileInputHits(
+      `<div (click)="fileInputs.click(); picker.fileInput.click(); log('fileInput'); fileInput2.click()">\n` +
+        `  <input type="file" #fileInput hidden />\n</div>`
+    ),
+    []
+  );
+  check(
+    'an input of another type, or of none, inside the element whose click reads it is no hit, another attribute valued file being no type',
+    fileInputHits(
+      [
+        `<div (click)="f.focus()"><input type="text" #f /></div>`,
+        `<div (click)="g.click()"><input #g type="checkbox" /></div>`,
+        `<div (click)="h.click()"><input #h /></div>`,
+        `<div (click)="k.click()"><input #k name="file" /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input with no reference, or whose reference names a directive it exports, is no hit',
+    fileInputHits(
+      [
+        `<div (click)="open()"><input type="file" hidden /></div>`,
+        `<div (click)="f.reset()"><input type="file" #f="ngModel" ngModel hidden /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a commented-out area around a file input, or a commented-out input inside an area, is no hit',
+    fileInputHits(
+      [
+        `<!-- <div (click)="f.click()"> -->`,
+        `<input type="file" #f hidden />`,
+        `<!-- </div> -->`,
+        `<div (click)="g.click()">`,
+        `  <!-- <input type="file" #g hidden /> -->`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'an element closed before the file input, a void or self-closing one, or one a closing tag of an element around it closes, holds no file input',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"></div>`,
+        `<img (click)="f.click()" src="a.png">`,
+        `<span (click)="f.click()" />`,
+        `<input type="file" #f hidden />`,
+        `<section (click)="g.click()"><p>open</section>`,
+        `<input type="file" #g hidden />`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a reference read through a method that reaches the input in TypeScript is not read, a limit',
+    fileInputHits(`<div class="zone" (click)="openPicker()"><input type="file" #fileInput hidden /></div>`),
+    []
+  );
+  check(
+    'a click bound by a host listener or in TypeScript is not read, a limit: the upload area\'s zone answers its host\'s click',
+    (() => {
+      const inline = inlineTemplateOf(
+        [
+          `@Component({`,
+          `  selector: 'app-file-dropzone',`,
+          `  host: { '(click)': 'onZoneClick($event)' },`,
+          '  template: `<div class="dropzone"><input #fileInput type="file" hidden (change)="onFileSelect($event)" /></div>`,',
+          `})`,
+          `export class FileDropzoneComponent {`,
+          `  @HostListener('click') pick(): void {`,
+          `    this.fileInput().nativeElement.click();`,
+          `  }`,
+          `}`,
+        ].join('\n')
+      );
+      return inline === null ? null : fileInputHits(inline.source, inline.offset);
+    })(),
+    []
+  );
+  check(
+    'a label that wraps the file input, or names it by for, around an element whose click reads the reference beside the input is not read, a limit',
+    fileInputHits(
+      [
+        `<label class="zone">`,
+        `  <input type="file" #f hidden />`,
+        `  <span class="browse" (click)="f.click()">Browse</span>`,
+        `</label>`,
+        `<label for="pick"><span (click)="g.click()">Browse</span></label>`,
+        `<input id="pick" type="file" #g hidden />`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a type that is bound or interpolated is not read, a limit',
+    fileInputHits(
+      [
+        `<div (click)="f.click()"><input [type]="'file'" #f hidden /></div>`,
+        `<div (click)="g.click()"><input type="{{ kind }}" #g hidden /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a reference read through an @let alias in the element whose click clicks the file input is not read, a limit',
+    fileInputHits(
+      [
+        `@let picker = f;`,
+        `<div class="zone" (click)="picker.click()">`,
+        `  <input type="file" #f hidden />`,
+        `</div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a file input that stops its own click inside the element whose click clicks it is still a hit, a limit: its click never reaches that element',
+    fileInputHits(`<div class="zone" (click)="f.click()"><input type="file" #f hidden (click)="$event.stopPropagation()" /></div>`),
+    ['1 #f <div>:1']
+  );
+  check(
+    'a handler that reads the file input\'s reference and opens nothing, or that guards on $event.target before it clicks the input, is still a hit, a limit: the rule reads the reference, not what the handler does with it',
+    fileInputHits(
+      [
+        `<div class="zone" (click)="f.value = null"><input type="file" #f hidden /></div>`,
+        `<div class="zone" #zone (click)="$event.target === zone && g.click()"><input type="file" #g hidden /></div>`,
+      ].join('\n')
+    ),
+    ['1 #f <div>:1', '2 #g <div>:2']
+  );
+  check(
+    'an element HTML closes implicitly stays open until an element around it closes, and a < before a letter in a block\'s parameters reads as a tag that swallows a closing tag, each a hit, a limit',
+    fileInputHits(
+      [
+        `<ul>`,
+        `  <li (click)="f.click()">Pick`,
+        `  <li><input type="file" #f hidden />`,
+        `</ul>`,
+        `<section>`,
+        `  <p (click)="g.click()">Pick`,
+        `  <div><input type="file" #g hidden /></div>`,
+        `</section>`,
+        `<div (click)="h.click()">@if (a<b) {more}</div>`,
+        `<input type="file" #h hidden />`,
+      ].join('\n')
+    ),
+    ['3 #f <li>:2', '7 #g <p>:6', '10 #h <div>:9']
+  );
+  check(
+    'the reader keeps every file input it reads, with the references it declares and the elements around it whose click reads one, for the run\'s count',
+    readFileInputs(
+      [
+        `<input type="file" hidden />`,
+        `<div (click)="b.click()"><input type="file" #a #b hidden /></div>`,
+        `<input type="text" #c />`,
+        `<input type="file" ref-d hidden />`,
+      ].join('\n')
+    ).map(({ line, refs, inside }) => ({ line, refs, inside: inside.map(({ tag, line: at, ref }) => `${ref} <${tag}>:${at}`) })),
+    [
+      { line: 1, refs: [], inside: [] },
+      { line: 2, refs: ['a', 'b'], inside: ['b <div>:2'] },
+      { line: 4, refs: ['d'], inside: [] },
+    ]
   );
 
   const failed = cases.filter((c) => !c.ok);

@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 
@@ -63,7 +63,7 @@ describe('SettingsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'login', children: [] }]),
         { provide: AuthService, useValue: mockAuthService },
         { provide: PendingDeleteService, useValue: pendingDelete },
         { provide: MatDialog, useValue: mockDialog },
@@ -134,6 +134,22 @@ describe('SettingsComponent', () => {
       settled();
       tick();
       expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+    }));
+
+    it('goes to the sign-in page once a confirmed sign-out has resolved, as the header menu does', fakeAsync(() => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      let signedOut!: () => void;
+      mockAuthService.signOut.and.returnValue(new Promise<void>(resolve => (signedOut = resolve)));
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+
+      component.signOut();
+      tick();
+      expect(mockAuthService.signOut).toHaveBeenCalledTimes(1);
+      expect(navigate).withContext('while the sign-out is still out').not.toHaveBeenCalled();
+
+      signedOut();
+      tick();
+      expect(navigate).toHaveBeenCalledOnceWith(['/login']);
     }));
 
     it('makes no waiting delete real when the sign-out is cancelled', fakeAsync(() => {
@@ -225,8 +241,6 @@ describe('SettingsComponent', () => {
             RouterLink,
             TranslatePipe
           ],
-          // A standalone component's template is governed by its own schemas,
-          // not the TestBed's, so the child feature elements need excusing here.
           schemas: [NO_ERRORS_SCHEMA]
         }
       })
@@ -235,55 +249,53 @@ describe('SettingsComponent', () => {
     return TestBed.createComponent(SettingsComponent);
   }
 
-  // The real template, so the sections the page actually offers can be asserted.
   describe('sections', () => {
     beforeEach(async () => {
       fixture = await createWithRealTemplate();
       fixture.detectChanges();
     });
 
-    // Panel titles carry their icon's ligature text, so match on substring.
     const panelTitles = (): string[] =>
       Array.from(fixture.nativeElement.querySelectorAll('mat-panel-title')).map(el =>
         (el as HTMLElement).textContent?.trim() ?? ''
       );
 
-    // The AI and data cards are divs, not anchors, so routerLink leaves no
-    // href; the template writes it as a static attribute, which DebugElement
-    // keeps. The household card is an anchor and is found through
-    // RouterLink.href below.
     const linkCard = (route: string): HTMLElement | undefined =>
       fixture.debugElement
-        .queryAll(By.css('.settings-link-card'))
-        .find(el => el.attributes['routerLink'] === route)?.nativeElement;
+        .queryAll(By.directive(RouterLink))
+        .find(el => el.injector.get(RouterLink).href === route)?.nativeElement;
 
     it('no longer hosts data management itself', () => {
       expect(fixture.nativeElement.querySelector('app-data-management')).toBeNull();
       expect(panelTitles().some(title => title.includes('data.title'))).toBe(false);
     });
 
-    it('points at the data hub instead', () => {
-      const dataCard = linkCard('/data');
+    const cards = [
+      { route: '/ai', title: 'settings.aiSettings', description: 'settings.aiSettingsDescription' },
+      { route: '/data', title: 'data.title', description: 'data.subtitle' },
+      { route: '/household', title: 'household.title', description: 'household.cardDescription' },
+    ] as const;
 
-      expect(dataCard).withContext('a link card routing to /data').toBeTruthy();
-      expect(dataCard?.textContent).toContain('data.title');
-    });
+    for (const { route, title, description } of cards) {
+      it(`links to ${route} with an anchor, which Enter follows and a reader hears as a link`, () => {
+        const card = linkCard(route);
 
-    // Unlike the two cards above, a real link: it takes focus, Enter follows
-    // it, and it is announced as one.
-    it('links to the household page with an anchor', () => {
-      const card = fixture.debugElement
-        .queryAll(By.directive(RouterLink))
-        .find(el => el.injector.get(RouterLink).href === '/household')?.nativeElement as
-        | HTMLElement
-        | undefined;
+        expect(card).withContext(`a link card routing to ${route}`).toBeTruthy();
+        expect(card?.tagName).withContext('the element Enter follows').toBe('A');
+        expect(card?.getAttribute('href')).toBe(route);
+        expect(card?.classList).toContain('settings-link-card');
+        expect(card?.textContent).toContain(title);
+        expect(card?.textContent).toContain(description);
+      });
+    }
 
-      expect(card).withContext('a link card routing to /household').toBeTruthy();
-      expect(card?.tagName).toBe('A');
-      expect(card?.getAttribute('href')).toBe('/household');
-      expect(card?.classList).toContain('settings-link-card');
-      expect(card?.textContent).toContain('household.title');
-      expect(card?.textContent).toContain('household.cardDescription');
+    it('leaves no card a focus stop with no role, as a div with routerLink was', () => {
+      const cardsOnPage = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.settings-link-card')
+      );
+
+      expect(cardsOnPage.length).withContext('the three link cards').toBe(3);
+      expect(cardsOnPage.map(card => card.tagName)).toEqual(['A', 'A', 'A']);
     });
 
     it('keeps preferences, the dashboard and categories in the accordion', () => {
@@ -300,14 +312,6 @@ describe('SettingsComponent', () => {
     });
   });
 
-  // #531: below 480px the user card keeps Sign out as its icon alone, and the
-  // label beside the icon is the button's only name. The rule is a viewport
-  // query and Karma's window is 756px, so these cases read its declarations
-  // from the stylesheet and lay them on the rendered label, as the wizard's
-  // step-label cases do, then read the name and measure the room it leaves.
-  // Laid inline, the declarations skip the cascade, so these cases prove what
-  // the rule declares; a phone-width window is what proves the cascade. Each
-  // locale renders its catalog's words.
   describe('Sign out under the phone rule', () => {
     const PHONE = 'max-width: 480px';
 
@@ -376,8 +380,6 @@ describe('SettingsComponent', () => {
     }
   });
 
-  // Same real-template rationale as 'sections' above: the avatar swap has to
-  // be observed in the DOM, which the blank-template default fixture cannot host.
   describe('avatar', () => {
     beforeEach(async () => {
       fixture = await createWithRealTemplate();
@@ -404,9 +406,6 @@ describe('SettingsComponent', () => {
       expect(avatarPlaceholder()).withContext('placeholder after a new photo URL arrives').toBeFalsy();
     });
 
-    // axe scores the glyph as text, and the empty states' icons are held to
-    // 4.5:1 the same way; in --text-disabled it measured 2.43:1 in light and
-    // 2.25:1 in dark on its circle.
     it('paints the placeholder icon at 4.5:1 or better on its circle, in both themes', () => {
       avatarImg()!.dispatchEvent(new Event('error'));
       fixture.detectChanges();
@@ -422,12 +421,8 @@ describe('SettingsComponent', () => {
     });
   });
 
-  // #500: an account with no name reads a word the catalog writes, not a
-  // string the code carries, so it follows the language. Rendered, because
-  // the word lands in the card and only the card can show what is printed.
   describe('the account name on the card', () => {
     const lang = signal('en');
-    // The words differ by language, as the catalogs' do, so a switch shows.
     const say = (key: string) => `${lang()}|${key}`;
 
     beforeEach(async () => {
@@ -435,7 +430,7 @@ describe('SettingsComponent', () => {
       fixture = await createWithRealTemplate({ t: say });
     });
 
-    // Not trimmed here: edge space in the card is what a trimmed name must not have.
+    /** The name the card prints, read untrimmed: edge space in it is what a trimmed name must not have. */
     const cardName = (): string => fixture.nativeElement.querySelector('.user-card .user-name').textContent;
 
     it('says the word for an account with no name', () => {
@@ -512,8 +507,6 @@ describe('SettingsComponent', () => {
       expect(component.categoriesExpanded).toBe(true);
     });
 
-    // multi accordion, so leaving Preferences open would push the requested
-    // panel below the fold and the link would not have answered anything.
     it('closes preferences so the requested panel lands near the top', async () => {
       const component = await build('categories');
 

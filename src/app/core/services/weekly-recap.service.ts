@@ -135,10 +135,18 @@ export class WeeklyRecapService {
       && hasSomethingToSay(figures);
   });
 
+  /**
+   * Drops everything on any change of account, not on sign-out alone, so a
+   * shared device never shows one account's week under another's session.
+   *
+   * The narrative waits for the category names: a context hashed while the list
+   * is still empty spells each category as its id, and would cache a wrong
+   * narrative for the week under a key the resolved names never produce again.
+   * It is cleared only when the provider or the RAG level goes away, never when
+   * the categories empty or the figures are briefly absent, which would wipe a
+   * cache hit.
+   */
   constructor() {
-    // A shared device must never show one account's week under another's
-    // session, so this drops everything on any change of account rather than
-    // on sign-out alone.
     effect(() => {
       const userId = this.auth.userId();
       if (userId === this.loadedFor) return;
@@ -146,15 +154,6 @@ export class WeeklyRecapService {
       untracked(() => this.reset());
     });
 
-    // Category names have to resolve before the context is hashed: a context
-    // built while the list is still empty spells every category as its id, and
-    // that answer would be cached under a key the resolved names never produce
-    // again — a wrong narrative, kept for the week. A silent week never asks:
-    // load() composes it anyway so the memo covers the week, but a provider
-    // call for a card that hasSomethingToSay will hide is a spent request for
-    // nothing shown. The clear is gated on `available` alone — categories()
-    // emptying or figures being briefly absent must never wipe a cache hit,
-    // only the provider or the RAG level actually going away should.
     effect(() => {
       const figures = this.figures();
       const ready = this.status() === 'ready';
@@ -207,20 +206,20 @@ export class WeeklyRecapService {
     this.dismissedWeek.set(weekKey);
   }
 
+  /**
+   * Publishes nothing once the session has changed during the reads: the reset
+   * for the next account has already run, and these rows would put one
+   * account's week on screen under the next account's session.
+   */
   private async compose(user: User, key: string): Promise<void> {
     this.status.set('loading');
 
-    // One clock reading for both windows: two would let a load straddling
-    // Sunday midnight compare weeks that are not adjacent.
     const now = this.now();
     const window = recapWindow(now);
     const previous = weekBeforeWindow(now);
 
     let composed: RecapFigures | null = null;
     try {
-      // The one-shot read, never getByDateRange: that one publishes the
-      // dashboard's shared transactions signal, so recapping last week would
-      // rewrite the page the card sits on (ADR 0034).
       const [lastWeek, weekBefore] = await Promise.all([
         this.transactionService.getTransactionsInRangeOnce(window.start, window.end),
         this.transactionService.getTransactionsInRangeOnce(previous.start, previous.end),
@@ -236,14 +235,9 @@ export class WeeklyRecapService {
       if (this.inFlight?.key === key) this.inFlight = null;
     }
 
-    // The session can end mid-read, and the reset that follows it runs long
-    // before these rows land: publishing them now would put one account's
-    // week on screen under the next account's session.
     if (this.auth.userId() !== user.id) return;
 
     this.figures.set(composed);
-    // Only a completed composition is memoised, so a failed read is retried on
-    // the next visit rather than remembered for the week.
     if (composed) this.composedFor = key;
     this.status.set(composed ? 'ready' : 'failed');
   }
@@ -254,6 +248,9 @@ export class WeeklyRecapService {
    * Everything that changes the answer is in the cache key, so the entry is
    * written once and read for the rest of the week; a transaction added late
    * moves the figures, and that is a different key rather than a stale hit.
+   *
+   * An answer is cached for the account that asked for it ahead of the session
+   * check, since the request is spent either way.
    */
   private async loadNarrative(figures: RecapFigures): Promise<void> {
     const user = this.auth.currentUser();
@@ -275,8 +272,6 @@ export class WeeklyRecapService {
       return;
     }
 
-    // Past the cache hit, so this counts requests actually issued rather than
-    // weeks the card was rendered for.
     this.analytics.trackAiAssistUsed({ feature: 'recap' });
 
     this.narrativeInFlight = key;
@@ -285,12 +280,8 @@ export class WeeklyRecapService {
     try {
       text = await this.cloudLLM.generatePatternNarrative(
         context, this.translation.currentLocale());
-      // Cached against the account that paid for it, before the session guard
-      // below: the request is spent either way.
       this.writeNarrativeCache(user.id, key, text);
     } catch {
-      // Failures are never cached — a rate limit or a dropped connection says
-      // nothing about the week, and a cached silence would last until Monday.
       text = null;
     } finally {
       if (this.narrativeInFlight === key) this.narrativeInFlight = null;
@@ -330,18 +321,19 @@ export class WeeklyRecapService {
       const entry = JSON.parse(raw) as { key?: unknown; text?: unknown };
       return entry.key === key && typeof entry.text === 'string' ? entry.text : null;
     } catch {
-      // Unreadable, or not the shape this build writes: generate again.
       return null;
     }
   }
 
-  /** One entry per account, overwritten — last week's is of no use to anyone. */
+  /**
+   * One entry per account, overwritten — last week's is of no use to anyone. A refused write is let
+   * go: it costs one request next visit, never the narrative.
+   */
   private writeNarrativeCache(userId: string, key: string, text: string): void {
     try {
       localStorage.setItem(
         weeklyRecapStorageKeys(userId).narrative, JSON.stringify({ key, text }));
     } catch {
-      // A refused write costs one request next visit, never the narrative.
     }
   }
 

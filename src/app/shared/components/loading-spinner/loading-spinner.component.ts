@@ -15,10 +15,6 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       [class.py-4]="size === 'sm'"
       [class.py-16]="size === 'lg'"
     >
-      <!-- role="progressbar" (Material's own host role) carries no name of
-           its own; the caller's message is already the right sentence for a
-           screen reader, so it doubles as the label rather than duplicating
-           it in a second, silent copy. -->
       <mat-spinner
         [diameter]="diameter"
         [strokeWidth]="strokeWidth"

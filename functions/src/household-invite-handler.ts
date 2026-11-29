@@ -21,13 +21,6 @@ import {
 } from './household-invite';
 
 /**
- * The callable's body, with every read, write, clock and timer injected, so
- * a unit test drives each branch over fakes. The Admin SDK deps are
- * ./household-invite-admin-deps, and index.ts only wires them in. The
- * decisions themselves live in ./household-invite.
- */
-
-/**
  * How long the handler waits on the mail before answering. It is the handler's
  * own bound, not the transport's: nodemailer's timeouts are per phase, not a
  * total, and a fake transport has none at all.
@@ -190,8 +183,6 @@ async function deliver(
 ): Promise<InviteMail> {
   const inviterEmail = target.caller.email;
   if (inviterEmail === null) {
-    // The mail names the inviter by their verified address and nothing else;
-    // without one there is nothing it may say about who is inviting.
     deps.log.warn('household invite not mailed: the inviter has no verified email', { inviteId });
     return 'failed';
   }
@@ -217,8 +208,6 @@ async function deliver(
       deadline.fired.then(() => 'late' as const),
     ]);
     if (outcome === 'late') {
-      // Abandoned, not cancelled: the transport's own timeouts bound the
-      // socket, and the send may still deliver after the record says failed.
       deps.log.warn('household invite mail passed its deadline', { inviteId });
       return 'failed';
     }
@@ -231,6 +220,14 @@ async function deliver(
   }
 }
 
+/**
+ * The invite callable's body, with every read, write, clock and timer injected
+ * through `deps` so a unit test drives each branch over fakes; the Admin SDK
+ * deps are ./household-invite-admin-deps, index.ts only wires them in, and the
+ * decisions live in ./household-invite. The invite is written, its mail
+ * `failed`, before the mail is sent, so the mail's link never leads to nothing
+ * and the record stays true if the call dies mid-send.
+ */
 export async function handleHouseholdInvite(
   deps: HouseholdInviteDeps,
   request: InviteRequest
@@ -249,8 +246,6 @@ export async function handleHouseholdInvite(
   const inviteId = `${target.householdId}_${target.inviteeUid}`;
   const expiresAt = new Date(now + INVITE_TTL_MS);
 
-  // Written before the mail, so the link in it never leads to nothing. It
-  // starts as `failed`, the claim that stays true if this call dies mid-send.
   const written = await deps.writeInvite(inviteId, {
     householdId: target.householdId,
     householdCreatedAt: target.household.createdAt,
@@ -265,8 +260,6 @@ export async function handleHouseholdInvite(
     expiresAt,
     mail: 'failed',
   });
-  // Step 9 passed on reads outside the write's transaction; a concurrent
-  // invite has taken the last seat since, and nothing was written.
   if (!written) throw refusalError({ code: 'failed-precondition', reason: 'full' });
 
   const mail = await deliver(deps, target, inviteId, expiresAt, now);
@@ -275,16 +268,11 @@ export async function handleHouseholdInvite(
       await deps.recordMail(inviteId, mail);
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === FIRESTORE_NOT_FOUND) {
-        // Accepted or revoked while the mail was in flight: the update will
-        // not recreate the invite, and there is no record left to correct.
         deps.log.warn('household invite gone before its mail status was recorded', {
           inviteId,
           mail,
         });
       } else {
-        // The record keeps its provisional `failed`; the answer below still
-        // says what became of the mail. The error goes positionally so the
-        // logger keeps its stack.
         deps.log.error('household invite mail status not recorded', error, { inviteId, mail });
       }
     }

@@ -94,9 +94,13 @@ export class AppLockService {
   );
   readonly isLocked = computed(() => this.canEngage() && this.unlockedAt() === null);
 
+  /**
+   * On each account change the unlocked state starts over and the throttle is
+   * read back from that account's stored attempts rather than reset, so a
+   * reload cannot clear it; the remembered biometric outcome has no stored
+   * record and is cleared.
+   */
   constructor() {
-    // Covers the resume-timeout case, where nothing is navigating for the
-    // guard to intercept.
     effect(() => {
       if (!this.isLocked()) return;
       const url = this.relockTarget();
@@ -105,27 +109,12 @@ export class AppLockService {
       void this.router.navigate(['/lock']);
     });
 
-    // The other way round: a lock raised only because the profile could not
-    // be read comes down when the real profile arrives asking for none, and
-    // nothing is navigating then for lockGuard to see, so a lock screen that
-    // is showing would stay. Keyed on the profile settling and on nothing
-    // else: every other way the lock falls (an unlock, a sign-out, usually a
-    // PIN removed in another tab) brings its own navigation or reload, and a
-    // screen that left on any fall of the lock could open the account before
-    // it lands. A settle that meets a navigation under way (a cold start
-    // still loading /lock) waits for it to end, reading it tracked only then,
-    // and is decided once against where it landed.
     effect(() => {
       const degraded = this.auth.profileDegraded();
       if (this.wasDegraded && !degraded) this.standDownPending = true;
       this.wasDegraded = degraded;
       if (!this.standDownPending || this.router.currentNavigation()) return;
       this.standDownPending = false;
-      // `isEnabled()` and not only `isLocked()`: the screen is this effect's
-      // to take only when the real profile asks for no lock. A lock that fell
-      // for another reason as the profile settled (a sign-out from this
-      // screen clears the PIN before the session ends) is left to that
-      // reason's own navigation.
       untracked(() => {
         if (this.isEnabled() || this.isLocked() || !this.auth.userId()) return;
         if (!this.router.url.startsWith('/lock')) return;
@@ -133,11 +122,6 @@ export class AppLockService {
       });
     });
 
-    // Never carry one account's unlocked state into the next. The throttle is
-    // restored from storage rather than reset, so a reload cannot clear it.
-    // The remembered biometric outcome has no such record to restore from, so
-    // it is simply cleared — a 'lockedOut' from one account must not survive
-    // into the next account's lock screen.
     effect(() => {
       const userId = this.auth.userId();
       this.unlockedAt.set(null);
@@ -164,8 +148,6 @@ export class AppLockService {
     if (this.lifecycleAttached || typeof document === 'undefined') return;
     this.lifecycleAttached = true;
 
-    // WKWebView fires this when the app is backgrounded, so one handler covers
-    // both the installed iOS app and the web build.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.onBackground();
@@ -176,9 +158,6 @@ export class AppLockService {
 
     if (typeof window === 'undefined') return;
 
-    // Fires only in the app's *other* tabs. Without it, a tab sitting on the
-    // lock screen keeps its memoized 'pin' method after the credential is
-    // removed elsewhere, so no PIN opens it and it stays stuck until reload.
     window.addEventListener('storage', event => {
       if (event.key === null || event.key.startsWith(APP_LOCK_STORAGE_PREFIX)) {
         this.credentialVersion.update(v => v + 1);
@@ -244,11 +223,6 @@ export class AppLockService {
    * backoff, only the PIN path does.
    */
   async unlockWithBiometrics(reason: string): Promise<boolean> {
-    // Deliberately blind to the PIN backoff and the exhausted-attempts state —
-    // the OS owns biometric lockout, and a face is not brute-forceable from the
-    // keyboard — and reads `method()` fresh because `available()` can flip
-    // false->true after the lock screen has painted, moving it from 'pin' to
-    // 'biometric' underneath this call.
     if (this.method() !== 'biometric') return false;
 
     const outcome = await this.biometric.authenticate(reason);

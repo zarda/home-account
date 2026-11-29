@@ -1,5 +1,5 @@
 import { Injectable, Injector, effect, inject, signal, computed } from '@angular/core';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import type { LedgerShareService } from './ledger-share.service';
@@ -13,6 +13,7 @@ import {
 } from '../../models';
 import type { LedgerCategorySnapshot } from '../../models';
 import { defaultCategories, mergeCategories } from '../utils/category-merge.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 import type { HouseholdIndexData } from '../utils/household-index.utils';
 
 /**
@@ -31,13 +32,15 @@ export class CategoryService {
   private authService = inject(AuthService);
   private injector = inject(Injector);
 
-  // Signals
+  /**
+   * The built-ins with the account's own rows merged over them, as the
+   * listener last delivered them, soft-deleted ones included; empty until it
+   * has answered and after sign-out.
+   */
   categories = signal<Category[]>([]);
   isLoading = signal<boolean>(false);
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut().
     effect(() => {
       if (this.authService.userId() === null) {
         this.categories.set([]);
@@ -45,7 +48,7 @@ export class CategoryService {
     });
   }
 
-  // Computed signals
+  /** The active categories an expense can be filed under, those typed 'both' included. */
   expenseCategories = computed(() =>
     this.categories().filter(c => c.type !== 'income' && c.isActive)
   );
@@ -64,7 +67,7 @@ export class CategoryService {
     return `users/${userId}/categories`;
   }
 
-  // Load all categories (user + defaults)
+  /** Load all categories (user + defaults) */
   loadCategories(): Observable<Category[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
@@ -73,6 +76,10 @@ export class CategoryService {
       this.userCategoriesPath,
       { orderBy: [{ field: 'order', direction: 'asc' }] }
     ).pipe(
+      catchError(error => {
+        listenerStopped('Categories', 'categories')(error);
+        return EMPTY;
+      }),
       map(userCategories => {
         const mergedCategories = mergeCategories(defaultCategories(), userCategories);
         this.categories.set(mergedCategories);
@@ -81,7 +88,7 @@ export class CategoryService {
     );
   }
 
-  // Get default system categories
+  /** The shipped catalogue, rebuilt on every call, so a caller may change what it is handed. */
   getDefaultCategories(): Category[] {
     return defaultCategories();
   }
@@ -101,12 +108,15 @@ export class CategoryService {
     return loaded.length > 0 ? loaded : this.getDefaultCategories();
   }
 
-  // Get category by ID
+  /**
+   * Looks in the loaded signal alone, soft-deleted categories included, so it
+   * answers undefined until the listener has.
+   */
   getCategoryById(id: string): Category | undefined {
     return this.categories().find(c => c.id === id);
   }
 
-  // Get categories by type
+  /** The active categories of that type, those typed 'both' included. */
   getCategoriesByType(type: 'income' | 'expense'): Category[] {
     return this.categories().filter(c =>
       c.isActive && (c.type === type || c.type === 'both')
@@ -189,9 +199,7 @@ export class CategoryService {
         icon: data.icon,
         color: data.color,
         type: data.type,
-        // Only include optional fields if they have values (Firestore rejects undefined)
         ...(data.parentId ? { parentId: data.parentId } : {}),
-        // `typeof`, not `??`: position zero is a position.
         order: typeof options?.order === 'number' ? options.order : maxOrder + 1,
         isActive: options?.isActive ?? true,
         isDefault: false
@@ -224,6 +232,10 @@ export class CategoryService {
    * Once the write lands, each live household is marked for a full pass
    * again (markSharesAgain): a full pass that read the categories before the
    * write reached the server began before that mark, so its end leaves it.
+   *
+   * A refused write is rolled back in the cache after the first pass may have
+   * projected copies from it, so a second pass, once the first is done,
+   * projects them from the category as it stands.
    */
   async updateCategory(id: string, data: Partial<Category>): Promise<void> {
     this.isLoading.set(true);
@@ -235,9 +247,6 @@ export class CategoryService {
       try {
         await write;
       } catch (error) {
-        // Refused, the edit is rolled back in the cache after the first pass
-        // may have projected copies from it. A second pass, once the first
-        // is done, projects them from the category as it stands.
         void pass?.then(() => this.reprojectShared(id, data));
         throw error;
       }
@@ -267,7 +276,6 @@ export class CategoryService {
     return this.liveHouseholds(userId)
       .then(live => {
         if (live.length === 0) return;
-        // Marked as soon as the journal loads, whether or not the sharing code does.
         const marked = this.markFullPasses(userId, live);
         return Promise.all([marked, this.ledgerShare()])
           .then(([, ledger]) => ledger.reprojectCategory(categoryId));
@@ -332,9 +340,11 @@ export class CategoryService {
     );
   }
 
-  // Delete a category (soft delete - set isActive to false). Not handed to
-  // the copies: none shows the flag, and a copy is projected from a
-  // category whatever its flag, so every copy of a row in it stays equal.
+  /**
+   * Delete a category (soft delete - set isActive to false). Not handed to
+   * the copies: none shows the flag, and a copy is projected from a
+   * category whatever its flag, so every copy of a row in it stays equal.
+   */
   async deleteCategory(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -348,11 +358,13 @@ export class CategoryService {
     }
   }
 
-  // Hard delete a category. Its rows keep naming it, and their household
-  // copies keep the snapshot they hold until each row is next projected (its
-  // next edit, the journal's repair or the weekly full pass), which shows the
-  // row under the built-in it then counts under: the type's catch-all for a
-  // custom category, the built-in as shipped for an edited one.
+  /**
+   * Hard delete a category. Its rows keep naming it, and their household
+   * copies keep the snapshot they hold until each row is next projected (its
+   * next edit, the journal's repair or the weekly full pass), which shows the
+   * row under the built-in it then counts under: the type's catch-all for a
+   * custom category, the built-in as shipped for an edited one.
+   */
   async permanentlyDeleteCategory(id: string): Promise<void> {
     this.isLoading.set(true);
 
@@ -365,9 +377,11 @@ export class CategoryService {
     }
   }
 
-  // Reorder categories. Built-ins in the list are materialized on the way
-  // (see materializeDefaultWith): the old per-id updateDocument rejected on
-  // the first default it met, so no order containing one could ever be saved.
+  /**
+   * Reorder categories. Built-ins in the list are materialized on the way
+   * (see materializeDefaultWith): the old per-id updateDocument rejected on
+   * the first default it met, so no order containing one could ever be saved.
+   */
   async reorderCategories(categoryIds: string[]): Promise<void> {
     this.isLoading.set(true);
 
@@ -383,33 +397,31 @@ export class CategoryService {
     }
   }
 
-  // Get expense category groups (for UI display)
+  /** Get expense category groups (for UI display) */
   getExpenseCategoryGroups(): CategoryGroup[] {
     return DEFAULT_EXPENSE_GROUPS;
   }
 
-  // Get income category groups (for UI display)
+  /** Get income category groups (for UI display) */
   getIncomeCategoryGroups(): CategoryGroup[] {
     return DEFAULT_INCOME_GROUPS;
   }
 
-  // Initialize default categories for a new user
+  /** Initialize default categories for a new user */
   async initializeDefaultCategories(): Promise<void> {
     const userId = this.authService.userId();
     if (!userId) return;
 
     const builtIns = defaultCategories();
 
-    // Check if user already has categories
     const existingCategories = await this.firestoreService.getCollection<Category>(
       this.userCategoriesPath
     );
 
     if (existingCategories.length > 0) {
-      return; // Already initialized
+      return;
     }
 
-    // Create default categories for user
     const createPromises = builtIns.map(category =>
       this.firestoreService.setDocument(
         `${this.userCategoriesPath}/${category.id}`,
@@ -420,7 +432,10 @@ export class CategoryService {
     await Promise.all(createPromises);
   }
 
-  // Get parent categories (groups)
+  /**
+   * The active categories with no parent, narrowed to a type when one is
+   * given, those typed 'both' included.
+   */
   getParentCategories(type?: 'income' | 'expense'): Category[] {
     let categories = this.categories().filter(c => !c.parentId && c.isActive);
 
@@ -431,7 +446,7 @@ export class CategoryService {
     return categories;
   }
 
-  // Get subcategories by parent ID
+  /** Get subcategories by parent ID */
   getSubcategories(parentId: string): Category[] {
     return this.categories().filter(
       c => c.parentId === parentId && c.isActive

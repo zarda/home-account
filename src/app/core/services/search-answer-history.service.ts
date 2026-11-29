@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { deleteField } from '@angular/fire/firestore';
-import { Observable, map, of } from 'rxjs';
+import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import {
@@ -19,6 +19,7 @@ import {
   searchRecordDedupeKey,
 } from '../utils/search-answer.utils';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
+import { listenerStopped } from '../utils/firebase-error.utils';
 
 export const MAX_SEARCH_ANSWERS = 50;
 
@@ -39,7 +40,7 @@ export class SearchAnswerHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
 
-  // All records, lastUsedAt desc (the query order).
+  /** All records, lastUsedAt desc (the query order). */
   private allAnswers = signal<SearchRecord[]>([]);
 
   /**
@@ -54,9 +55,6 @@ export class SearchAnswerHistoryService {
   );
 
   constructor() {
-    // Signed-out edge only; see TransactionService's reset effect for why the
-    // cache is cleared from the owning service and not from signOut(). Stored
-    // answers are per user and must not surface on a shared device.
     effect(() => {
       if (this.authService.userId() === null) {
         this.allAnswers.set([]);
@@ -70,11 +68,14 @@ export class SearchAnswerHistoryService {
     return `users/${userId}/searchAnswers`;
   }
 
+  /**
+   * Live list of the account's stored answers; publishes the signal. A
+   * listener that stops ends the stream as a completion (listenerStopped),
+   * with the signal as it last stood; the next call opens a new listener.
+   */
   loadAnswers(): Observable<SearchRecord[]> {
     const userId = this.authService.userId();
     if (!userId) {
-      // Root-provided service: drop the previous account's records so they
-      // can never flash for the next sign-in on a shared device.
       this.allAnswers.set([]);
       return of([]);
     }
@@ -84,9 +85,11 @@ export class SearchAnswerHistoryService {
         orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
       })
       .pipe(
+        catchError(error => {
+          listenerStopped('SearchAnswerHistory', 'saved answers')(error);
+          return EMPTY;
+        }),
         map(records => {
-          // The one read path, so the one place a pre-version-2 record without
-          // a kind is settled: aggregates are all this collection ever held.
           const normalized = records.map(record => ({
             ...record,
             kind: record.kind ?? 'aggregate',
@@ -151,7 +154,13 @@ export class SearchAnswerHistoryService {
     return this.allAnswers().find(record => searchRecordDedupeKey(record) === key);
   }
 
-  /** Write a new record and prune the unpinned tail back to the cap. */
+  /**
+   * Write a new record and prune the unpinned tail back to the cap.
+   *
+   * The new record is left out of the count by its id: with a live
+   * subscription its local snapshot lands in the signal before `addDocument`
+   * resolves, and counting it again would prune one record too many.
+   */
   private async create(
     userId: string,
     fields: SearchAnswerSnapshot | SearchFilterSnapshot,
@@ -164,16 +173,6 @@ export class SearchAnswerHistoryService {
       lastUsedAt: now,
     });
 
-    // The new record occupies one slot; drop the oldest beyond the cap.
-    // Exclude the new doc explicitly: with a live subscription, the local
-    // write's snapshot lands in the signal before addDocument resolves, and
-    // counting it again here would prune one record too many.
-    //
-    // Pinned records are excluded outright, so the cap counts only the
-    // unpinned — the same split MAX_RECENT_SEARCHES already applies to
-    // savedSearches. Pinning is the answer to "fifty idle questions pruned
-    // the one I cared about", which a pinned record still subject to the cap
-    // would not be.
     const others = this.allAnswers().filter(record => !record.pinned && record.id !== newId);
     const overflow = others.length + 1 - MAX_SEARCH_ANSWERS;
     if (overflow > 0) {
@@ -207,7 +206,7 @@ export class SearchAnswerHistoryService {
     );
   }
 
-  // Re-opening a record refreshes its recency.
+  /** Re-opening a record refreshes its recency. */
   async touch(id: string): Promise<void> {
     await this.firestoreService.updateDocument<SearchRecord>(
       `${this.userAnswersPath}/${id}`,
@@ -245,10 +244,6 @@ export class SearchAnswerHistoryService {
     const userId = this.authService.userId();
     if (!userId) return;
 
-    // Everything the file holds rides along; these three cannot, in the shape
-    // the file holds them. `id` was injected on read, and `createdAt` is
-    // re-added below only when it revives — left as the plain object
-    // JSON.stringify made of it, the rules refuse the whole write.
     const stored: Record<string, unknown> = { ...record };
     delete stored['id'];
     delete stored['createdAt'];

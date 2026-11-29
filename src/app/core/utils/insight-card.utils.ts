@@ -9,26 +9,6 @@ import { DEFAULT_RECURRING_OPTIONS, RecurringCadence } from './recurring-pattern
 import { compareIds } from './transaction-aggregation.utils';
 import { addMonths, dayKey, parseDayKey } from './transaction-date.utils';
 
-/**
- * Turns a fact bundle into the cards the Insights tab renders.
- *
- * Kept separate from the detectors so wording and presentation can change
- * without touching a number, and separate from the components so the whole card
- * set is unit-testable without a TestBed.
- *
- * Two rules run through everything here:
- *
- * Money never enters `params`. A formatted amount freezes both a locale and a
- * base currency into a card that may be read years later from a snapshot, so
- * every amount goes into `metrics` as a raw number and the template renders it.
- * Category names never enter `params` either — only ids, which the renderer
- * resolves.
- *
- * Drill-down honesty. A card only advertises a filter when that filter genuinely
- * selects the transactions the number came from. Where no filter expression can
- * reach the subset, the card lists ids inline instead of pretending.
- */
-
 /** Base weights per kind, so ordering across kinds is intentional. */
 const WEIGHTS = {
   recurringPortfolio: 100,
@@ -158,6 +138,15 @@ function recurringItemCard(
   };
 }
 
+/**
+ * Turns a fact bundle into the cards the Insights tab renders, apart from the
+ * detectors so the wording can change without touching a number, and apart
+ * from the components so the whole card set is tested without a TestBed.
+ *
+ * A trend whose first half of the window held no spending has no change
+ * ratio: its card says the category started, and never claims a direction
+ * with "0%" in it.
+ */
 export function buildInsightCards(
   facts: InsightFacts,
   drillDownIds: Record<string, string[]> = {},
@@ -172,8 +161,6 @@ export function buildInsightCards(
     endDate: facts.window.end,
   };
 
-  // Recurring portfolio: the headline. No drill-down at card level — the group
-  // list below it drills per row, since each cluster is a different subset.
   const { recurring } = facts;
   if (recurring.groupCount > 0) {
     cards.push({
@@ -199,18 +186,10 @@ export function buildInsightCards(
     });
   }
 
-  // Individually notable recurring items: a price rise, or one that just
-  // started. "Just started" is judged per group against the detector's own
-  // recency cutoff — every firstSeen is inside the window by construction,
-  // so comparing against the window start would flag every group the moment
-  // one of them is new. The cutoff is recomputed from the stored window end
-  // rather than persisted per group, so old snapshots stay correct. If a
-  // caller ever overrides newWithinMonths the count and this cutoff could
-  // disagree; no production caller does.
   const windowEnd = parseDayKey(facts.window.end);
   const newCutoff = windowEnd
     ? dayKey(addMonths(windowEnd, -DEFAULT_RECURRING_OPTIONS.newWithinMonths))
-    : null; // unreadable stored window: claim nothing is new
+    : null;
   const notable = recurring.groups
     .filter(group => group.priceIncreased || (newCutoff !== null && group.firstSeen >= newCutoff))
     .sort((a, b) => Number(b.priceIncreased) - Number(a.priceIncreased)
@@ -221,14 +200,8 @@ export function buildInsightCards(
     cards.push(recurringItemCard(group, drillDownIds));
   }
 
-  // Category trends. Exactly expressible as a filter, and the user wants the
-  // whole category, so this navigates away to the Transactions page.
   for (const trend of facts.trends.slice(0, settings.trendCap)) {
     const rising = trend.direction === 'rising';
-    // A null ratio means the first half of the window had no spending at
-    // all: the category started from zero, and no percentage change exists.
-    // The narrative path already renders this case as n/a; a card must not
-    // claim a direction with "0%" interpolated into it.
     const started = trend.changeRatio === null;
     cards.push({
       id: `categoryTrend:${trend.categoryId}`,
@@ -264,7 +237,6 @@ export function buildInsightCards(
     });
   }
 
-  // Habit rhythms.
   const { rhythms } = facts;
   if (rhythms.hasEnoughData) {
     const split = rhythms.weekdayWeekend;
@@ -287,8 +259,6 @@ export function buildInsightCards(
         },
         categoryIds: [],
         transactionCount: weekendLean ? split.weekendCount : split.weekdayCount,
-        // The subset is half the window and there is no day-of-week filter, so
-        // this opens the window and the card states the count honestly.
         drillDown: filtersDrillDown(windowFilters),
         weight: WEIGHTS.habit + Math.min(15, percentAboveParity(split.ratio) / 10),
       });
@@ -341,9 +311,6 @@ export function buildInsightCards(
     }
   }
 
-  // Small-amount drip. Narrowing by amount is only honest when every window
-  // expense already shares the base currency, because the amount filter compares
-  // raw native amounts while the threshold is in base currency.
   const { drip } = facts;
   if (drip.isNotable) {
     cards.push({

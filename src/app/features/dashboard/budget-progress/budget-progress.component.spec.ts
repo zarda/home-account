@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { BudgetProgressComponent } from './budget-progress.component';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
@@ -11,23 +12,34 @@ import { Budget, Category } from '../../../models';
 import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
+  PALETTES,
+  accessibleName,
   channels,
+  expectOneRule,
+  expectToken,
   headingOutline,
+  hoverValue,
   iconBox,
   iconSquare,
+  inPalette,
   paintedBackground,
   paintedColor,
   ratio,
+  rulesUnder,
   settleAnimations,
+  styleRules,
   textLines,
   tokenValue,
+  underRule,
   withScheme,
   withTheme,
   provideNoMotion,
 } from '../../../core/services/testing';
 
-// The card as the dashboard renders it: what carries `card-actions` is the
-// card's own menu.
+/**
+ * The card as the dashboard renders it: what carries `card-actions` is the
+ * card's own menu.
+ */
 @Component({
   standalone: true,
   imports: [BudgetProgressComponent],
@@ -175,9 +187,6 @@ describe('BudgetProgressComponent', () => {
     });
 
     it('agrees with the budget-alert utilization for the same budget', () => {
-      // The snackbar alerts compute percentUsed = spent / amount * 100 from
-      // the same persisted field (BudgetService.budgetAlerts) — the card must
-      // report the identical number, whatever period the dashboard shows.
       const budget = createMockBudget({ amount: 300, spent: 350.49 });
       const alertPercentUsed = (budget.spent / budget.amount) * 100;
       expect(component.getPercentage(budget)).toBe(alertPercentUsed);
@@ -239,10 +248,6 @@ describe('BudgetProgressComponent', () => {
     });
   });
 
-  // Each severity at a spend that reaches it under the budget's 80%
-  // threshold, and the token its percentage and its bar both read in.
-  // Critical shares the warning colour: there is no orange token, and the
-  // alert text names the severity.
   const SEVERITIES = [
     { name: 'within budget', spent: 50, token: '--color-success-text' },
     { name: 'warning', spent: 85, token: '--color-warning-text' },
@@ -280,16 +285,25 @@ describe('BudgetProgressComponent', () => {
       fixture.detectChanges();
     });
 
-    it("paints the Manage link in the theme's own primary, at AA or better on the card, in both themes", () => {
-      const link = fixture.nativeElement.querySelector('a[mat-button]') as HTMLElement;
+    it('paints Manage in the accent at rest, and a different AA colour hovered, in both themes', () => {
+      const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(ratio(paintedColor(link), paintedBackground(link)))
-            .withContext(`${theme} Manage link on the card`)
-            .toBeGreaterThanOrEqual(4.5);
-          expect(getComputedStyle(link).color)
-            .withContext(`${theme} Manage link`)
-            .toBe(tokenValue('--mat-sys-primary'));
+          try {
+            expect(ratio(paintedColor(link), paintedBackground(link)))
+              .withContext(`${theme} Manage at rest on the card`)
+              .toBeGreaterThanOrEqual(4.5);
+            const rest = getComputedStyle(link).color;
+            expect(rest).withContext(`${theme} Manage at rest`).toBe(tokenValue('--color-accent'));
+
+            link.style.color = hoverValue(link, '.view-all-link', 'color');
+            expect(ratio(paintedColor(link), paintedBackground(link)))
+              .withContext(`${theme} Manage hovered on the card, toward the text colour`)
+              .toBeGreaterThanOrEqual(4.5);
+            expect(getComputedStyle(link).color).withContext(`${theme} hover differs from rest`).not.toBe(rest);
+          } finally {
+            link.style.removeProperty('color');
+          }
         });
       }
     });
@@ -314,8 +328,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // A category's glyph is drawn on the budget row, so it is corrected for
-    // --surface-subtle in the theme on screen.
     it("draws each category's glyph at AA or better on its budget row's --surface-subtle, in both themes", () => {
       const colours: Record<string, string> = { green: GLYPH_PROBE_COLOURS.light, indigo: GLYPH_PROBE_COLOURS.dark };
       mockCategoryHelperService.getCategoryColor.and.callFake((id: string) => colours[id]);
@@ -340,9 +352,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // The track is Material's own and already follows the theme. An
-    // override has to set --mat-progress-bar-track-color: Material reads no
-    // --mdc-* name.
     it("draws the progress track in Material's own track colour, in both themes", () => {
       const track = fixture.nativeElement.querySelector('.mdc-linear-progress__buffer-bar') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
@@ -355,9 +364,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // Material paints the indicator as the inner bar's top border. It is a
-    // graphic, so its floor is 3:1 (WCAG 1.4.11), against the track it runs
-    // along and the row around it.
     it("draws each severity's bar in the colour its percentage reads in, at 3:1 or better on its track and its row, in both themes", () => {
       const part = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
@@ -389,16 +395,10 @@ describe('BudgetProgressComponent', () => {
     });
   });
 
-  // The dashboard's right-hand rail at 1024 px gives each budget's header row
-  // 160 px, where *Food & Dining* was cut to *Food & Dini…* with nothing to
-  // read the rest by. G3 in docs/ui-overflow.md: nothing truncates. A name
-  // too long for the row wraps, one with no break in it breaks where it must,
-  // and the amounts wrap at their spaces.
   describe('a budget row at the rail width (real template)', () => {
     const HEADER_ROW = 160;
-    // The card content's padding (12 px a side) and the row's own (10 px a
-    // side) around the header row.
-    const RAIL = HEADER_ROW + 2 * 12 + 2 * 10;
+    /** The card's width: the header row, the row's own 10px a side, and the card content's 16px a side. */
+    const RAIL = HEADER_ROW + 2 * 16 + 2 * 10;
     const COPY: Record<string, string> = {
       'dashboard.budgetProgress': 'Budget Progress',
       'budget.manage': 'Manage',
@@ -440,9 +440,6 @@ describe('BudgetProgressComponent', () => {
       host = fixture.nativeElement as HTMLElement;
       host.style.display = 'block';
       host.style.width = `${RAIL}px`;
-      // Karma serves none of the app's fonts, so each platform measures in its
-      // own fallback. The Linux runner's is DejaVu Sans, which Verdana matches
-      // to within a few pixels.
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
@@ -497,10 +494,6 @@ describe('BudgetProgressComponent', () => {
       }
     });
 
-    // A wrapped name is read from its first line, so the glyph and the
-    // percentage sit beside that line rather than floating between two, or
-    // on a line of their own above the name. The name has the row's width
-    // to wrap in, so the period word starts the line below it.
     it("keeps the glyph and the percentage on a wrapped name's first line, and the period word below the name", () => {
       const row = longRow();
       const name = part(row, '.budget-name');
@@ -523,9 +516,6 @@ describe('BudgetProgressComponent', () => {
         .toBeLessThanOrEqual(part(row, '.budget-header').getBoundingClientRect().right);
     });
 
-    // *Subscriptions* fits the row on its own but not beside the period
-    // word. Taking the period word's room split it as *Subscription* / *s*;
-    // the period word moves down instead, and the name keeps its line whole.
     it('keeps a word that fits the row whole on one line, and moves the period word below it', () => {
       setBudgets([createMockBudget({ id: 'subs', name: 'Subscriptions', amount: 600, spent: 0 })]);
       fixture.detectChanges();
@@ -536,8 +526,6 @@ describe('BudgetProgressComponent', () => {
       const period = part(row, '.budget-period');
       expect(header.width).withContext('header row at the rail width').toBeCloseTo(HEADER_ROW, 0);
 
-      // The word is sized for the fallback face: wider than what the period
-      // word leaves it, no wider than what the glyph alone leaves it.
       const gap = parseFloat(getComputedStyle(info).columnGap);
       const word = naturalWidth(name);
       const besideGlyph = info.getBoundingClientRect().width - part(row, '.budget-info mat-icon').getBoundingClientRect().width - gap;
@@ -572,22 +560,14 @@ describe('BudgetProgressComponent', () => {
 
     it('should display title', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Budget Progress') || compiled.textContent?.includes('dashboard.budgetProgress')).toBe(true);
     });
 
-    // The dashboard's h1 heads the page, so the card's title is an h2, as every
-    // other card's is; a budget's name is a line of the card, not a heading.
     it('titles the card one level under the page', () => {
       const outline = headingOutline(fixture.nativeElement);
       expect(outline).toEqual(['h2 dashboard.budgetProgress']);
     });
 
-    // Every other dashboard card sets its title in --text-lg, semibold, on a
-    // line one and a half times its size, in the primary text colour; Budget
-    // Progress's was 16px on a 24px line. Its title is Material's card title,
-    // whose own rule sets the font from the theme's title tokens, so what
-    // shows is read as computed.
     it("sets its title in the look of every other card's title", () => {
       const title = fixture.nativeElement.querySelector('h2') as HTMLElement;
       const style = getComputedStyle(title);
@@ -600,16 +580,121 @@ describe('BudgetProgressComponent', () => {
       expect(style.margin).withContext('margin').toBe('0px');
     });
 
+    it('pads its header and content and rounds its corners as the other dashboard cards do', async () => {
+      const header = fixture.nativeElement.querySelector('mat-card-header') as HTMLElement;
+      const content = fixture.nativeElement.querySelector('mat-card-content') as HTMLElement;
+      const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
+      expect(getComputedStyle(header).padding).withContext('header').toBe('16px 16px 12px');
+      expect(getComputedStyle(content).padding)
+        .withContext("content: Material's 16px a side, and its 16px under a card's last part")
+        .toBe('0px 16px 16px');
+      expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+
+      const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+      const rules = styleRules().map(({ rule }) => rule);
+      const base = rules.findIndex(rule => rule.selectorText === `mat-card-header[${scope}]` && rule.parentRule === null);
+      expect(rules[base]?.style.padding)
+        .withContext("the header's padding from the card's own sheet, which outranks Material's header rule in both sheet"
+          + " orders; a utility in its place ties Material's and loses in the app's order, as material:check holds")
+        .toBe('16px 16px 12px');
+      const phone = rulesUnder('max-width: 480px', selector => selector === `mat-card-header[${scope}]`);
+      expectOneRule(phone);
+      expect(rules.indexOf(phone[0]))
+        .withContext("the header's rule at 480px and under after its base rule, which it ties, so it wins there")
+        .toBeGreaterThan(base);
+      await underRule(phone[0], [header], "the header's rule at 480px and under", () => {
+        expect(getComputedStyle(header).padding).withContext('header at 480px and under').toBe('14px 14px 10px');
+      });
+      const phoneContent = rulesUnder('max-width: 480px', selector => selector === `mat-card-content[${scope}]`);
+      expectOneRule(phoneContent);
+      await underRule(phoneContent[0], [content], "the content's rule at 480px and under", () => {
+        expect(getComputedStyle(content).padding)
+          .withContext("content at 480px and under: 14px a side, in line with the header's, from the card's own sheet,"
+            + " which outranks Material's content rule in both sheet orders")
+          .toBe('0px 14px 16px');
+      });
+    });
+
     it('should display manage link', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      // Check for translation key or translated text
       expect(compiled.textContent?.includes('Manage') || compiled.textContent?.includes('budget.manage')).toBe(true);
     });
 
-    it("sizes the Manage link's arrow at --text-base, its box and line box the same", () => {
-      const arrow = fixture.nativeElement.querySelector('a[mat-button] mat-icon') as HTMLElement;
-      expect(arrow?.textContent?.trim()).toBe('arrow_forward');
-      expect(iconBox(arrow)).toEqual(iconSquare('--text-base'));
+    it("gives Manage the look of the other cards' View All", () => {
+      const manage = fixture.nativeElement.querySelector('.header-actions > a') as HTMLElement;
+      const glyph = manage.querySelector('mat-icon') as HTMLElement;
+      const style = getComputedStyle(manage);
+      expect(manage.classList.contains('view-all-link')).withContext("View All's class").toBeTrue();
+      expect({
+        display: style.display,
+        alignItems: style.alignItems,
+        gap: style.columnGap,
+        minHeight: style.minHeight,
+        padding: style.padding,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        letterSpacing: style.letterSpacing,
+        textDecoration: style.textDecorationLine,
+      })
+        .withContext("its row and type: View All's 40px target and --text-sm at 500, its glyph 2px after the words")
+        .toEqual({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2px',
+          minHeight: '40px',
+          padding: '0px',
+          fontSize: tokenValue('--text-sm', 'font-size'),
+          fontWeight: '500',
+          letterSpacing: 'normal',
+          textDecoration: 'none',
+        });
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
+          settleAnimations(document);
+          expect(getComputedStyle(manage).color).withContext(`${theme} colour`).toBe(tokenValue('--color-accent'));
+        });
+      }
+      expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
+      expect(getComputedStyle(manage.parentElement!).columnGap)
+        .withContext("the space before the card's menu, so the menu's touch span starts after Manage, as after View All")
+        .toBe('4px');
+      expect(accessibleName(manage)).withContext('its name, the words it shows').toBe('budget.manage');
+
+      TestBed.inject(FocusMonitor).focusVia(manage, 'keyboard');
+      fixture.detectChanges();
+      try {
+        expect(manage.matches(':focus-visible')).withContext('Manage, focused as a key press does').toBeTrue();
+        for (const palette of PALETTES) {
+          inPalette(palette.classes, () => {
+            settleAnimations(document);
+            const focused = getComputedStyle(manage);
+            expect({
+              style: focused.outlineStyle,
+              width: focused.outlineWidth,
+              offset: focused.outlineOffset,
+              colour: focused.outlineColor,
+            })
+              .withContext(`${palette.name}: the app's own focus outline, in --color-primary 2px outside the link, 3px wide under high contrast`)
+              .toEqual({
+                style: 'solid',
+                width: palette.classes.includes('high-contrast') ? '3px' : '2px',
+                offset: '2px',
+                colour: tokenValue('--color-primary'),
+              });
+            expect(ratio(channels(focused.outlineColor).rgb, paintedBackground(manage)))
+              .withContext(`${palette.name}: the outline on the card it is drawn over`)
+              .toBeGreaterThanOrEqual(3);
+          });
+        }
+      } finally {
+        manage.blur();
+      }
+    });
+
+    it("sizes Manage's chevron at --text-lg, its box and line box the same", () => {
+      const chevron = fixture.nativeElement.querySelector('.view-all-link mat-icon') as HTMLElement;
+      expect(chevron?.textContent?.trim()).toBe('chevron_right');
+      expect(iconBox(chevron)).toEqual(iconSquare('--text-lg'));
     });
 
     it('should display budget name', () => {
@@ -620,7 +705,6 @@ describe('BudgetProgressComponent', () => {
     it("should display the budget's own period label next to the name", () => {
       const period = fixture.nativeElement.querySelector('.budget-period') as HTMLElement;
       expect(period).toBeTruthy();
-      // Raw key under Karma (i18n assets not served) or the translated label.
       expect(
         period.textContent?.includes('transactions.monthly') ||
           period.textContent?.includes('Monthly')
@@ -630,12 +714,7 @@ describe('BudgetProgressComponent', () => {
     it("wears the token class instead of the gray-400/gray-500 utility pair", () => {
       const period = fixture.nativeElement.querySelector('.budget-period') as HTMLElement;
       expect(period.classList.contains('budget-period')).toBe(true);
-      // --text-muted resolves differently per theme (and per a11y class) on
-      // document.documentElement, which this spec doesn't control — proving
-      // .budget-period wears the token means resolving the token itself
-      // here, not asserting whichever theme happened to be active when the
-      // suite reached this test.
-      expect(getComputedStyle(period).color).toBe(tokenValue('--text-muted'));
+      expectToken(period, '--text-muted', 'the period label');
     });
 
     it('should display progress bar', () => {
@@ -655,7 +734,7 @@ describe('BudgetProgressComponent', () => {
       const header = hostFixture.nativeElement.querySelector('mat-card-header') as HTMLElement;
       const action = header.querySelector('.projected-action');
       expect(action).withContext('in the header').not.toBeNull();
-      const manage = header.querySelector('a[mat-button]') as HTMLElement;
+      const manage = header.querySelector('.view-all-link') as HTMLElement;
       expect(manage.compareDocumentPosition(action!) & Node.DOCUMENT_POSITION_FOLLOWING)
         .withContext('after Manage')
         .toBeTruthy();

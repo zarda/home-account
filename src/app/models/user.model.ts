@@ -1,14 +1,14 @@
 import { Timestamp } from '@angular/fire/firestore';
 
 export interface User {
-  id: string;                    // Firebase Auth UID
+  id: string;
   email: string;
-  displayName: string;           // '' when the sign-in names nobody; displays read a catalog word
+  displayName: string;
   photoURL?: string;
   createdAt: Timestamp;
   lastLoginAt: Timestamp;
   preferences: UserPreferences;
-  subscription?: UserSubscription; // Absent = free tier
+  subscription?: UserSubscription;
 }
 
 export type SubscriptionTier = 'free' | 'premium';
@@ -99,34 +99,38 @@ export interface StoredDashboardLayout {
 }
 
 export interface UserPreferences {
-  baseCurrency: string;          // ISO 4217 code (e.g., 'USD', 'THB')
-  language: string;              // 'en', 'zh-Hant', 'ja'
-  dateFormat: string;            // 'auto' (follow the language), 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'
+  baseCurrency: string;
+  language: string;
+  dateFormat: string;
   theme: 'light' | 'dark' | 'system';
-  defaultCategories: string[];   // Category IDs to show first
-  llmProviderPreferences?: LLMProviderPreferences; // Per-feature LLM provider selection
-  enableRagInsights?: boolean;   // Legacy on/off RAG toggle. Kept and dual-written on save so
-                                 // older installed clients keep working; never read directly —
-                                 // use effectiveRagLevel().
-  ragInsightsLevel?: RagInsightsLevel; // Tiered RAG grounding depth. Absent = derive from the
-                                       // legacy boolean (true→'standard', else 'off').
-  enableAppLock?: boolean;       // Absent = off. Requires a credential on this device.
-  appLockTimeoutMinutes?: number; // Grace period after backgrounding; absent = default.
-  enableUsageAnalytics?: boolean; // Premium only, absent = off. Ignored on the free tier,
-                                  // where collection is always on — see docs/analytics.md.
-  fontScale?: number;             // UI text scale; absent or off-list = default.
-  highContrast?: boolean;         // Absent = off.
-  reducedMotion?: boolean;        // Absent = off.
-  enableReminders?: boolean;      // Absent = off. Local notifications only, and
-                                  // per-device: the OS permission and the sent
-                                  // log both live on the device, so this asks
-                                  // for reminders rather than guaranteeing them.
-  enableWeeklyRecap?: boolean;    // Absent = off. Asks for the weekly recap; the
-                                  // week already dismissed and the narrative
-                                  // generated for it are per-device, so each
-                                  // device gets its own look at the same week.
-  onboardingCompleted?: boolean;  // Absent = not yet completed; the first-run welcome is offered.
-  dashboardLayout?: StoredDashboardLayout; // Absent = the default order, nothing hidden.
+  defaultCategories: string[];
+  llmProviderPreferences?: LLMProviderPreferences;
+  enableRagInsights?: boolean;
+  ragInsightsLevel?: RagInsightsLevel;
+  enableAppLock?: boolean;
+  appLockTimeoutMinutes?: number;
+  enableUsageAnalytics?: boolean;
+  fontScale?: number;
+  highContrast?: boolean;
+  reducedMotion?: boolean;
+  enableReminders?: boolean;
+  enableWeeklyRecap?: boolean;
+  onboardingCompleted?: boolean;
+  dashboardLayout?: StoredDashboardLayout;
+  /**
+   * How long a deleted transaction's Undo stays offered, in seconds, one of
+   * UNDO_WINDOW_SECONDS; 0 runs no timer, and offers it while the page is
+   * open and on screen. Absent, or a value off that list, is ten seconds
+   * (effectiveUndoWindowMs).
+   */
+  undoWindowSeconds?: number;
+  /**
+   * Whether the single-key shortcuts, n and ?, act (WCAG 2.1.4). Absent is
+   * on; false turns them off, and each key then reaches the page as typed
+   * (characterShortcutsEnabled). The chords, Ctrl/Cmd+K and Ctrl/Cmd+Z,
+   * are not single keys and never read it.
+   */
+  characterShortcuts?: boolean;
 }
 
 /** Auto-lock delays offered in settings, in minutes. 0 locks immediately. */
@@ -168,6 +172,41 @@ export function effectiveFontScale(prefs: UserPreferences | null | undefined): n
     return stored;
   }
   return DEFAULT_FONT_SCALE;
+}
+
+/** The times to undo a delete offered in settings, in seconds, off (0) last. */
+export const UNDO_WINDOW_SECONDS: readonly number[] = [10, 30, 120, 0];
+
+export const DEFAULT_UNDO_WINDOW_SECONDS = 10;
+
+/**
+ * Resolve how long a deleted transaction's Undo stays offered, in
+ * milliseconds, 0 when the account turned the window off. Anything but an
+ * offered length, absent or written by another build, is the default, the
+ * way effectiveAppLockTimeoutMinutes() tolerates unknown delays.
+ */
+export function effectiveUndoWindowMs(prefs: UserPreferences | null | undefined): number {
+  const stored = prefs?.undoWindowSeconds;
+  const seconds = typeof stored === 'number' && UNDO_WINDOW_SECONDS.includes(stored)
+    ? stored
+    : DEFAULT_UNDO_WINDOW_SECONDS;
+  return seconds * 1000;
+}
+
+/**
+ * An offered time to undo a delete in the reader's words, as the setting
+ * lists it and the sentence heard after a delete names it: seconds under a
+ * minute, minutes from one up, and the setting's own words for 0, the window
+ * turned off. The parameter is named `t` so the i18n gate sees the keys.
+ */
+export function undoWindowLabel(
+  seconds: number,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
+  if (seconds === 0) return t('settings.undoWindowOff');
+  return seconds < 60
+    ? t('settings.undoWindowSeconds', { seconds })
+    : t('settings.undoWindowMinutes', { minutes: seconds / 60 });
 }
 
 export function isDashboardCardId(id: unknown): id is DashboardCardId {
@@ -219,6 +258,15 @@ export function highContrastEnabled(prefs: UserPreferences | null | undefined): 
 /** Whether the account asked to reduce interface motion. Absent means off. */
 export function reducedMotionRequested(prefs: UserPreferences | null | undefined): boolean {
   return prefs?.reducedMotion === true;
+}
+
+/**
+ * Whether n and ? act for this account. Absent means on, as the keys have
+ * always been; only a stored false turns them off, so a value that is not a
+ * boolean leaves them on.
+ */
+export function characterShortcutsEnabled(prefs: UserPreferences | null | undefined): boolean {
+  return prefs?.characterShortcuts !== false;
 }
 
 /** Whether the account asked for budget and bill reminders. Absent means off. */
@@ -289,10 +337,10 @@ export type RagInsightsLevel = 'off' | 'light' | 'standard' | 'deep';
 export const RAG_INSIGHTS_LEVELS: readonly RagInsightsLevel[] = ['off', 'light', 'standard', 'deep'];
 
 export interface RagTierConfig {
-  topExpenses: number;          // cap for the "Top expenses" section
-  anomalies: number;            // cap for "Unusual amounts"; 0 = omit the section entirely
-  categoryDeltas: number;       // cap for "Category changes"
-  baselineWindowMonths: number; // trailing anomaly-baseline window; 0 = no history query needed
+  topExpenses: number;
+  anomalies: number;
+  categoryDeltas: number;
+  baselineWindowMonths: number;
 }
 
 export const RAG_TIER_CONFIGS: Record<Exclude<RagInsightsLevel, 'off'>, RagTierConfig> = {
@@ -316,8 +364,6 @@ export function effectiveRagLevel(prefs: UserPreferences | null | undefined): Ra
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   baseCurrency: 'USD',
   language: 'en',
-  // 'auto' follows the chosen language rather than pinning a pattern; an
-  // account that explicitly picked one keeps it (ADR 0058).
   dateFormat: 'auto',
   theme: 'system',
   defaultCategories: []
