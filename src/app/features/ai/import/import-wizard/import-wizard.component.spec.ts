@@ -4517,8 +4517,12 @@ describe('ImportWizardComponent', () => {
           expect(spans.map(span => span !== null))
             .withContext('each label holds the focus-indicator span axe finds over its words')
             .toEqual([true, true]);
+          const targets = labels.map(label => label?.querySelector<HTMLElement>(':scope > .mat-mdc-chip-touch-target') ?? null);
+          expect(targets.map(target => target !== null))
+            .withContext('each label holds the 48px touch-target span Material 22.2 stands over its words')
+            .toEqual([true, true]);
           const parts = labels.flatMap((label, i) => (label ? [[label, `chip ${i + 1}'s label`] as const] : []));
-          const hidden = spans.filter((span): span is HTMLElement => span !== null);
+          const hidden = [...spans, ...targets].filter((span): span is HTMLElement => span !== null);
 
           await withScheme(TestBed.inject(ThemeService), scheme, async () => {
             realFixture.detectChanges();

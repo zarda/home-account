@@ -1327,7 +1327,9 @@ and a part a Material rename stops matching fails it rather than skipping
 every palette
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)).
 axe left the chips `incomplete` while their focus-indicator spans stood
-over the labels; with those spans hidden it scores them, in each scheme
+over the labels, and again once Material 22.2 put each chip's 48px
+touch-target span inside the label; with both spans hidden it scores them,
+in each scheme
 (*scores the receipt-or-statement chips' labels for contrast with their
 focus-indicator spans hidden in the light scheme*, and the dark), and a
 focused chip's label is read under its state layer, picked or not
