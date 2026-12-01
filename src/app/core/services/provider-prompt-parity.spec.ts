@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { GeminiService } from './gemini.service';
 import { OpenAIService } from './openai.service';
 import { ClaudeService } from './claude.service';
+import { OpenRouterService } from './openrouter.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
@@ -9,17 +10,19 @@ import { Category, MonthlyTotal } from '../../models';
 import { createCategory } from './testing/test-data';
 import { JSON_ONLY_PREAMBLE, languageInstruction, renderPrompt } from '../prompts';
 import { environment } from '../../../environments/environment';
-import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, acceptsSampling } from '../config/ai-models';
+import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, OPENROUTER_MODELS, acceptsSampling } from '../config/ai-models';
 import { defaultCategories } from '../utils/category-merge.utils';
 
 describe('provider prompt parity', () => {
   let gemini: GeminiService;
   let openai: OpenAIService;
   let claude: ClaudeService;
+  let openrouter: OpenRouterService;
 
   let geminiTextModel: { generateContent: jasmine.Spy };
   let openaiClient: { responses: { create: jasmine.Spy } };
   let claudeClient: { messages: { create: jasmine.Spy } };
+  let openrouterClient: { chat: { completions: { create: jasmine.Spy } } };
 
   const categories: Category[] = [
     createCategory({ id: 'food', name: 'Food', type: 'expense', isActive: true }),
@@ -72,6 +75,7 @@ describe('provider prompt parity', () => {
         GeminiService,
         OpenAIService,
         ClaudeService,
+        OpenRouterService,
         { provide: CategoryService, useValue: categoryService },
         { provide: CurrencyService, useValue: currencyService },
         { provide: TranslationService, useValue: translationService },
@@ -81,6 +85,7 @@ describe('provider prompt parity', () => {
     gemini = TestBed.inject(GeminiService);
     openai = TestBed.inject(OpenAIService);
     claude = TestBed.inject(ClaudeService);
+    openrouter = TestBed.inject(OpenRouterService);
 
     geminiTextModel = { generateContent: jasmine.createSpy('generateContent') };
     (gemini as unknown as { genAI: unknown; textModel: unknown; visionModel: unknown }).genAI = {};
@@ -92,6 +97,9 @@ describe('provider prompt parity', () => {
 
     claudeClient = { messages: { create: jasmine.createSpy('create') } };
     (claude as unknown as { client: unknown }).client = claudeClient;
+
+    openrouterClient = { chat: { completions: { create: jasmine.createSpy('create') } } };
+    (openrouter as unknown as { client: unknown }).client = openrouterClient;
   });
 
   /** Text Gemini received, with the adapter's JSON preamble stripped. */
@@ -493,6 +501,124 @@ describe('provider prompt parity', () => {
       expect(geminiEnvelope()['maxOutputTokens']).toBe(expected);
       expect(openaiEnvelope()['max_output_tokens']).toBe(expected);
       expect(claudeEnvelope()['max_tokens']).toBe(expected);
+    });
+  });
+
+  describe('OpenRouter, beside the provider every other is compared with', () => {
+    /** Text OpenRouter received: the user message's text, whether sent bare or ahead of images. */
+    function openrouterPrompt(): string {
+      const messages = openrouterClient.chat.completions.create.calls.mostRecent().args[0].messages;
+      const content = messages.at(-1).content;
+      if (typeof content === 'string') {
+        return content;
+      }
+      return content.find((c: { type: string }) => c.type === 'text').text as string;
+    }
+
+    const openrouterEnvelope = (): Record<string, unknown> =>
+      openrouterClient.chat.completions.create.calls.mostRecent().args[0];
+
+    function answerBoth(text: string): void {
+      geminiTextModel.generateContent.and.resolveTo({
+        response: { text: () => text, candidates: [{ finishReason: 'STOP' }] },
+      });
+      openrouterClient.chat.completions.create.and.resolveTo({
+        choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }],
+      });
+    }
+
+    const summary = {
+      income: 5000, expense: 4600, balance: 400, transactionCount: 12, byCategory: [],
+    } as MonthlyTotal;
+    const searchContext = {
+      today: '2026-07-24',
+      baseCurrency: 'USD',
+      categories: [{ id: 'food', name: 'Food', type: 'expense' as const }],
+      goals: [],
+      budgets: [],
+    };
+    const translated = JSON.stringify({ translation: 'Rice ball 150', sourceLanguage: 'Japanese' });
+
+    const operations: {
+      name: string;
+      answer: string;
+      run: (service: GeminiService | OpenRouterService) => Promise<unknown>;
+    }[] = [
+      {
+        name: 'categorizeTransactions',
+        answer: '[]',
+        run: service => service.categorizeTransactions(
+          [{ description: 'STARBUCKS', amount: 4.5, date: new Date('2026-07-01') }]),
+      },
+      {
+        name: 'suggestCategory',
+        answer: 'food',
+        run: service => service.suggestCategory('STARBUCKS', categories),
+      },
+      {
+        name: 'getFinancialAdvice',
+        answer: 'advice.',
+        run: service => service.getFinancialAdvice(summary, 'USD', 'this month'),
+      },
+      {
+        name: 'generatePatternNarrative',
+        answer: 'A sentence.',
+        run: service => service.generatePatternNarrative('Groceries rose 12%.', 'en'),
+      },
+      {
+        name: 'translateText',
+        answer: translated,
+        run: service => service.translateText('おにぎり 150'),
+      },
+      {
+        name: 'interpretSearchQuery',
+        answer: JSON.stringify({ kind: 'filter', filters: {} }),
+        run: service => service.interpretSearchQuery('coffee', searchContext),
+      },
+      {
+        name: 'extractStatementTransactions',
+        answer: '[]',
+        run: service => service.extractStatementTransactions('img'),
+      },
+      {
+        name: 'parseReceipt',
+        answer: '{"suggestedCategory":"Other"}',
+        run: service => service.parseReceipt('img'),
+      },
+      {
+        name: 'translateReceiptImage',
+        answer: translated,
+        run: service => service.translateReceiptImage('data:image/jpeg;base64,AAAA'),
+      },
+    ];
+
+    for (const { name, answer, run } of operations) {
+      it(`sends ${name} the text Gemini sends, byte for byte, under the same token ceiling`, async () => {
+        answerBoth(answer);
+
+        await run(gemini);
+        await run(openrouter);
+
+        expect(openrouterPrompt()).toBe(geminiPrompt());
+        expect(openrouterEnvelope()['max_tokens']).toBe(geminiEnvelope()['maxOutputTokens']);
+      });
+    }
+
+    it('sends the temperature the registry declares, for every model in its list', async () => {
+      const expected = renderPrompt('translateNote', {
+        text: 'おにぎり 150',
+        languageInstruction: languageInstruction('en'),
+      }).temperature;
+
+      for (const model of OPENROUTER_MODELS) {
+        answerBoth(translated);
+        openrouter.setModel(model.id);
+
+        await openrouter.translateText('おにぎり 150');
+
+        expect(acceptsSampling(model.id)).withContext(model.id).toBeTrue();
+        expect(openrouterEnvelope()['temperature']).withContext(model.id).toBe(expected);
+      }
     });
   });
 });

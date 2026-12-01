@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { GeminiService } from './gemini.service';
 import { OpenAIService } from './openai.service';
 import { ClaudeService } from './claude.service';
+import { OpenRouterService } from './openrouter.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
@@ -15,10 +16,12 @@ describe('provider error parity', () => {
   let gemini: GeminiService;
   let openai: OpenAIService;
   let claude: ClaudeService;
+  let openrouter: OpenRouterService;
 
   let geminiModel: { generateContent: jasmine.Spy };
   let openaiClient: { responses: { create: jasmine.Spy } };
   let claudeClient: { messages: { create: jasmine.Spy } };
+  let openrouterClient: { chat: { completions: { create: jasmine.Spy } } };
 
   /** Every provider, with the spy that decides what its SDK does. */
   let providers: { name: string; service: CloudLLMProviderBase; sdk: jasmine.Spy }[];
@@ -88,6 +91,7 @@ describe('provider error parity', () => {
         GeminiService,
         OpenAIService,
         ClaudeService,
+        OpenRouterService,
         { provide: CategoryService, useValue: categoryService },
         { provide: CurrencyService, useValue: currencyService },
         { provide: TranslationService, useValue: translationService },
@@ -97,6 +101,7 @@ describe('provider error parity', () => {
     gemini = TestBed.inject(GeminiService);
     openai = TestBed.inject(OpenAIService);
     claude = TestBed.inject(ClaudeService);
+    openrouter = TestBed.inject(OpenRouterService);
 
     geminiModel = { generateContent: jasmine.createSpy('generateContent') };
     const internals = gemini as unknown as {
@@ -114,10 +119,14 @@ describe('provider error parity', () => {
     claudeClient = { messages: { create: jasmine.createSpy('create') } };
     (claude as unknown as { client: unknown }).client = claudeClient;
 
+    openrouterClient = { chat: { completions: { create: jasmine.createSpy('create') } } };
+    (openrouter as unknown as { client: unknown }).client = openrouterClient;
+
     providers = [
       { name: 'Gemini', service: gemini, sdk: geminiModel.generateContent },
       { name: 'OpenAI', service: openai, sdk: openaiClient.responses.create },
       { name: 'Claude', service: claude, sdk: claudeClient.messages.create },
+      { name: 'OpenRouter', service: openrouter, sdk: openrouterClient.chat.completions.create },
     ];
   });
 
@@ -135,6 +144,9 @@ describe('provider error parity', () => {
     });
     openaiClient.responses.create.and.resolveTo({ output_text: text });
     claudeClient.messages.create.and.resolveTo({ content: [{ type: 'text', text }] });
+    openrouterClient.chat.completions.create.and.resolveTo({
+      choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }],
+    });
   }
 
   describe('an authentication failure', () => {
@@ -240,6 +252,7 @@ describe('provider error parity', () => {
       (gemini as unknown as { visionModel: unknown }).visionModel = null;
       (openai as unknown as { client: unknown }).client = null;
       (claude as unknown as { client: unknown }).client = null;
+      (openrouter as unknown as { client: unknown }).client = null;
 
       for (const { name, service, sdk } of providers) {
         await expectAsync(service.getFinancialAdvice(summary, 'USD'))
