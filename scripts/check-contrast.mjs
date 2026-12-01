@@ -218,8 +218,9 @@ const PAIRS = [
     fg: '--color-warning-text',
     bg: '--surface-background',
     threshold: 3,
-    why: "the import review card's amount and type flags and the category suggestion's medium-confidence dot on an " +
-      "unchecked card, which is the page's own fill: graphics, so 3:1, as --color-ai. On a checked or flagged card " +
+    why: "the import wizard's failure icon for a missing provider on the page, the import review card's amount and " +
+      "type flags and the category suggestion's medium-confidence dot on an unchecked card, which is the page's " +
+      'own fill: graphics, so 3:1, as --color-ai. On a checked or flagged card ' +
       'they sit on --surface-review-selected or --surface-review-duplicate, which this script cannot read, and ' +
       "clear 4.61:1 and 4.82:1 there in light. The transaction form's amount and date flags sit on the dialog's " +
       "--mat-sys-surface, which Material declares, and clear 4.78:1 there; its type flag sits in the checked " +

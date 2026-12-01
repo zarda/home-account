@@ -63,7 +63,7 @@ import {
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
-import { AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
+import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -4891,7 +4891,7 @@ describe('ImportWizardComponent', () => {
 
       it('paints each kind of failure in its own token, the icon at 3:1 or better on the page, in both themes', () => {
         showStep(STEP.processing);
-        const kinds: readonly (readonly [string, string])[] = [
+        const kinds: readonly (readonly [AIErrorInfo['type'], string])[] = [
           ['quota', '--color-warning-text'],
           ['server', '--color-error-text'],
           ['rate_limit', '--color-warning-text'],

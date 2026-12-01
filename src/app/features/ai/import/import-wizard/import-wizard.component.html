@@ -217,6 +217,8 @@
               <p class="error-hint">{{ 'import.errorHintRateLimit' | translate }}</p>
             } @else if (processingErrorType() === 'auth') {
               <p class="error-hint">{{ 'import.errorHintAuth' | translate }}</p>
+            } @else if (processingErrorType() === 'no_provider') {
+              <p class="error-hint">{{ 'import.errorHintNoProvider' | translate }}</p>
             } @else if (processingErrorType() === 'network') {
               <p class="error-hint">{{ 'import.errorHintNetwork' | translate }}</p>
             } @else if (processingErrorType() === 'quota') {
@@ -229,7 +231,7 @@
                   {{ 'common.tryAgain' | translate }}
                 </button>
               }
-              @if (processingErrorType() === 'auth' || processingErrorType() === 'quota') {
+              @if (processingErrorType() === 'auth' || processingErrorType() === 'no_provider' || processingErrorType() === 'quota') {
                 <button mat-stroked-button (click)="goToSettings()">
                   <mat-icon>settings</mat-icon>
                   {{ 'import.goToSettings' | translate }}
