@@ -1531,6 +1531,7 @@
     "visionModelUpdateFailed": "更新視覺模型失敗，請再試一次。",
     "openaiModelUpdated": "OpenAI 模型已更新為 {{model}}",
     "claudeModelUpdated": "Claude 模型已更新為 {{model}}",
+    "openrouterModelUpdated": "OpenRouter 模型已更新為 {{model}}",
     "ragInsights": "以明細為依據的洞察（RAG）",
     "ragInsightsDescription": "選擇要與您的 AI 服務分享多少交易明細（最大支出、異常金額、類別變化）作為洞察依據。層級越高，分析越深入，但分享的資料越多，產生時間也越長。",
     "ragLevelLabel": "明細程度",

@@ -226,7 +226,7 @@ const ALLOWED = {
   },
   'src/app/features/settings/ai-settings-page/ai-settings-page.component.scss': {
     kind: 'brand',
-    count: 13,
+    count: 15,
     reason: "each AI provider's own colours on its avatar, in light and a lighter dark step",
   },
   'src/app/features/settings/category-manager/category-form-dialog/category-form-dialog.component.html': {

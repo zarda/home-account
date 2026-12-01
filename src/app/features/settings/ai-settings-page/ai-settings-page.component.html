@@ -294,6 +294,83 @@
             </button>
           </mat-card-actions>
         </mat-card>
+
+        <mat-card class="provider-card" [class.configured]="isProviderAvailable('openrouter')" appearance="outlined">
+          <mat-card-header>
+            <div mat-card-avatar class="provider-avatar openrouter">
+              <mat-icon>hub</mat-icon>
+            </div>
+            <h3 mat-card-title>OpenRouter</h3>
+            <mat-card-subtitle>
+              @if (isProviderAvailable('openrouter')) {
+                <span class="status-configured">
+                  <mat-icon>check_circle</mat-icon>
+                  {{ 'settings.configured' | translate }}
+                </span>
+              } @else {
+                {{ 'settings.notConfigured' | translate }}
+              }
+            </mat-card-subtitle>
+          </mat-card-header>
+
+          <mat-card-content>
+            <mat-form-field appearance="outline" class="api-key-field">
+              <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('openrouter') } }}</mat-label>
+              <input matInput
+                     type="password"
+                     [(ngModel)]="openrouterApiKey"
+                     (blur)="onOpenrouterApiKeyChange()"
+                     placeholder="sk-or-...">
+              @if (openrouterApiKey()) {
+                <button mat-icon-button matSuffix (click)="clearOpenrouterApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('openrouter') }">
+                  <mat-icon>close</mat-icon>
+                </button>
+              }
+            </mat-form-field>
+
+            @if (openrouterTestResult()) {
+              <div class="test-result" [class.success]="openrouterTestResult() === 'success'" [class.error]="openrouterTestResult() === 'error'">
+                <mat-icon>{{ openrouterTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
+                {{ openrouterTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
+              </div>
+            }
+
+            @if (isProviderAvailable('openrouter')) {
+              <mat-form-field appearance="outline" class="model-field">
+                <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openrouter') } }}</mat-label>
+                <mat-select [value]="selectedOpenrouterModel()" (selectionChange)="onOpenrouterModelChange($event.value)">
+                  @for (model of openrouterModels; track model.id) {
+                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          </mat-card-content>
+
+          <mat-card-actions align="end">
+            <a mat-button
+               href="https://openrouter.ai/keys"
+               [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('openrouter') }"
+               target="_blank"
+               rel="noopener">
+              <mat-icon>open_in_new</mat-icon>
+              {{ 'settings.getApiKey' | translate }}
+            </a>
+            <button mat-flat-button
+                    color="primary"
+                    [disabled]="!openrouterApiKey() || isTestingOpenrouter()"
+                    [attr.aria-busy]="isTestingOpenrouter()"
+                    [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('openrouter') }"
+                    (click)="testOpenrouterApiKey()"
+                    type="button">
+              @if (isTestingOpenrouter()) {
+                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+              } @else {
+                {{ 'settings.testApiKey' | translate }}
+              }
+            </button>
+          </mat-card-actions>
+        </mat-card>
       </div>
 
       @if (!isOnline()) {

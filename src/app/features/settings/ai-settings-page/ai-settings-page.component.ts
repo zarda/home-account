@@ -22,7 +22,10 @@ import {
   LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES,
   RagInsightsLevel, RAG_INSIGHTS_LEVELS, effectiveRagLevel,
 } from '../../../models';
-import { TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL } from '../../../core/config/ai-models';
+import {
+  TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, OPENROUTER_MODELS,
+  DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL, DEFAULT_OPENROUTER_MODEL,
+} from '../../../core/config/ai-models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -81,12 +84,14 @@ export class AiSettingsPageComponent implements OnInit {
   selectedVisionModel = signal<string>(DEFAULT_VISION_MODEL);
   selectedOpenaiModel = signal<string>(DEFAULT_OPENAI_MODEL);
   selectedClaudeModel = signal<string>(DEFAULT_CLAUDE_MODEL);
+  selectedOpenrouterModel = signal<string>(DEFAULT_OPENROUTER_MODEL);
 
   /** Available models (single source of truth in core/config/ai-models.ts) */
   textModels = TEXT_MODELS;
   visionModels = VISION_MODELS;
   openaiModels = OPENAI_MODELS;
   claudeModels = CLAUDE_MODELS;
+  openrouterModels = OPENROUTER_MODELS;
 
   /** API Keys for all providers */
   geminiApiKey = signal('');
@@ -122,9 +127,11 @@ export class AiSettingsPageComponent implements OnInit {
   isTestingGemini = signal(false);
   isTestingOpenai = signal(false);
   isTestingClaude = signal(false);
+  isTestingOpenrouter = signal(false);
   geminiTestResult = signal<'success' | 'error' | null>(null);
   openaiTestResult = signal<'success' | 'error' | null>(null);
   claudeTestResult = signal<'success' | 'error' | null>(null);
+  openrouterTestResult = signal<'success' | 'error' | null>(null);
 
   /**
    * Available providers for selection, each with the full name its card's
@@ -138,6 +145,7 @@ export class AiSettingsPageComponent implements OnInit {
     { value: 'gemini', label: 'Google Gemini', name: 'Gemini' },
     { value: 'openai', label: 'OpenAI (ChatGPT)', name: 'OpenAI' },
     { value: 'claude', label: 'Anthropic Claude', name: 'Claude' },
+    { value: 'openrouter', label: 'OpenRouter', name: 'OpenRouter' },
   ];
 
   /** The short name the controls on `provider`'s card are named by. */
@@ -209,6 +217,7 @@ export class AiSettingsPageComponent implements OnInit {
     this.selectedVisionModel.set(prefs.visionModel || DEFAULT_VISION_MODEL);
     this.selectedOpenaiModel.set(prefs.openaiModel || DEFAULT_OPENAI_MODEL);
     this.selectedClaudeModel.set(prefs.claudeModel || DEFAULT_CLAUDE_MODEL);
+    this.selectedOpenrouterModel.set(prefs.openrouterModel || DEFAULT_OPENROUTER_MODEL);
   }
 
   onOpenaiModelChange(modelId: string): void {
@@ -230,6 +239,17 @@ export class AiSettingsPageComponent implements OnInit {
     this.strategyService.updatePreferences({ claudeModel: modelId });
     const modelName = this.claudeModels.find(m => m.id === modelId)?.name || modelId;
     const message = this.translationService.t('aiPage.claudeModelUpdated', { model: modelName });
+    this.notifications.success(message);
+  }
+
+  onOpenrouterModelChange(modelId: string): void {
+    if (!this.openrouterModels.some(m => m.id === modelId)) {
+      return;
+    }
+    this.selectedOpenrouterModel.set(modelId);
+    this.strategyService.updatePreferences({ openrouterModel: modelId });
+    const modelName = this.openrouterModels.find(m => m.id === modelId)?.name || modelId;
+    const message = this.translationService.t('aiPage.openrouterModelUpdated', { model: modelName });
     this.notifications.success(message);
   }
 
@@ -286,6 +306,7 @@ export class AiSettingsPageComponent implements OnInit {
     this.geminiApiKey.set(secrets.gemini ?? '');
     this.openaiApiKey.set(secrets.openai ?? '');
     this.claudeApiKey.set(secrets.claude ?? '');
+    this.openrouterApiKey.set(secrets.openrouter ?? '');
     this.keysLoaded.set(true);
   }
 
@@ -471,6 +492,39 @@ export class AiSettingsPageComponent implements OnInit {
     this.claudeApiKey.set('');
     this.claudeTestResult.set(null);
     void this.onClaudeApiKeyChange();
+  }
+
+  /** Saves what the OpenRouter key field holds, as onGeminiApiKeyChange does for Gemini's. */
+  async onOpenrouterApiKeyChange(): Promise<void> {
+    this.openrouterTestResult.set(null);
+    if (!this.keysLoaded()) return;
+    await this.saveKey('openrouter', this.openrouterApiKey());
+  }
+
+  async testOpenrouterApiKey(): Promise<void> {
+    if (!this.openrouterApiKey()) return;
+
+    this.isTestingOpenrouter.set(true);
+    this.openrouterTestResult.set(null);
+
+    try {
+      await this.cloudLLMProvider.updateProviderApiKey('openrouter', this.openrouterApiKey());
+      if (this.cloudLLMProvider.isProviderAvailable('openrouter')) {
+        this.openrouterTestResult.set('success');
+      } else {
+        this.openrouterTestResult.set('error');
+      }
+    } catch {
+      this.openrouterTestResult.set('error');
+    } finally {
+      this.isTestingOpenrouter.set(false);
+    }
+  }
+
+  clearOpenrouterApiKey(): void {
+    this.openrouterApiKey.set('');
+    this.openrouterTestResult.set(null);
+    void this.onOpenrouterApiKeyChange();
   }
 
   /**
