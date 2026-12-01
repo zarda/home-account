@@ -196,6 +196,17 @@ default stays Gemini.
 - The colours gate counts the literals in a stylesheet exactly, in both
   directions, so the card's two gradient stops had to be counted in the same
   commit.
+- The browser run of the new card found two defects that were older than
+  it, and both were fixed here under 0207's size rule. A key test's result
+  strip stood directly on the model select, so the select's floated label
+  overlapped it on every provider card; a model field that follows a result
+  now starts 12px lower. And the import's success card centred its count
+  and left **Continue** at its start edge, the button being a block-level
+  flex box that text alignment does not move; it takes automatic inline
+  margins there. Journeys 133 and 134 in [../e2e.md](../e2e.md) read both.
+- A select's label floats only once the select holds its value, which in a
+  spec is one stable turn after the first render. The overlap case passed
+  until it waited for that and asserted the float before measuring.
 
 ## Known gaps
 
@@ -214,6 +225,9 @@ default stays Gemini.
   the list.
 - **A photo read through OpenRouter is read as a statement.** `receiptSummary`
   and `receiptItems` stay Gemini's alone, as they are for OpenAI and Claude.
+- **Saving or removing a key says nothing.** A model change raises a notice
+  and is read aloud; a key that was saved or removed changes the card and
+  says no word, on any of the four cards. Kept for filing with #574.
 - **The legacy key fields stay three.** No install ever held an OpenRouter key
   on the preferences map, so the migration that moves keys off it names the
   first three providers only, on purpose.
