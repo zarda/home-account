@@ -1475,6 +1475,37 @@ describe('AiSettingsPageComponent', () => {
       });
     });
 
+    describe('a key test\'s result above the model select', () => {
+      const RESULTS = ['geminiTestResult', 'openaiTestResult', 'claudeTestResult', 'openrouterTestResult'] as const;
+
+      for (const outcome of ['success', 'error'] as const) {
+        it(`leaves the floated model label clear of the ${outcome} strip on every card`, async () => {
+          cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+          const configured = TestBed.createComponent(AiSettingsPageComponent);
+          for (const result of RESULTS) configured.componentInstance[result].set(outcome);
+          configured.detectChanges();
+          await configured.whenStable();
+          configured.detectChanges();
+          settleAnimations(document);
+          const cards = Array.from(
+            (configured.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card'));
+
+          expect(cards.length).toBe(RESULTS.length);
+          for (const [index, card] of cards.entries()) {
+            const strip = card.querySelector('.test-result')!.getBoundingClientRect();
+            const floating = card.querySelector('.model-field .mat-mdc-floating-label')!;
+            expect(floating.classList.contains('mdc-floating-label--float-above'))
+              .withContext(`card ${index}: the label floats over the model the select holds`)
+              .toBeTrue();
+            const label = card.querySelector('.model-field mat-label')!.getBoundingClientRect();
+            expect(label.top)
+              .withContext(`card ${index}: the model label's top against the strip's bottom, px`)
+              .toBeGreaterThanOrEqual(strip.bottom);
+          }
+        });
+      }
+    });
+
     describe("each provider's mark", () => {
       const MARKS = ['gemini', 'openai', 'claude', 'openrouter'] as const;
       /** WCAG's floor for a graphic, which the marks held in light before the dark theme lightened them. */
