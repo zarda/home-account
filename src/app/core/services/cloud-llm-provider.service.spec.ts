@@ -14,6 +14,7 @@ import {
   currencyDecimalPlaces,
 } from '../../models';
 import { ProviderCapabilities } from './llm-provider.interface';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { createMockUser } from './testing/mock-auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -247,6 +248,89 @@ describe('CloudLLMProviderService', () => {
       expect((claude as unknown as jasmine.SpyObj<GeminiService>).reinitialize)
         .toHaveBeenCalledWith();
       expect(providerKeys.clearCache).toHaveBeenCalled();
+    });
+  });
+
+  describe('the provider list', () => {
+    function spies(): Record<LLMProvider, jasmine.SpyObj<GeminiService>> {
+      return {
+        gemini,
+        openai: openai as unknown as jasmine.SpyObj<GeminiService>,
+        claude: claude as unknown as jasmine.SpyObj<GeminiService>,
+      };
+    }
+
+    function keysFor(each: (provider: LLMProvider) => string): ProviderSecrets {
+      return Object.fromEntries(LLM_PROVIDERS.map(provider => [provider, each(provider)]));
+    }
+
+    it('has a spy for every provider, so a provider added to the list fails here until it is wired', () => {
+      expect(Object.keys(spies()).sort()).toEqual([...LLM_PROVIDERS].sort());
+    });
+
+    it('arms every provider on its own key, in the list\'s order', async () => {
+      const armed: LLMProvider[] = [];
+      for (const provider of LLM_PROVIDERS) {
+        spies()[provider].reinitialize.and.callFake(async () => { armed.push(provider); });
+      }
+      providerKeys.resolve.and.resolveTo(keysFor(provider => `${provider}-key`));
+
+      await service.initializeProviders();
+
+      expect(armed).toEqual([...LLM_PROVIDERS]);
+      for (const provider of LLM_PROVIDERS) {
+        expect(spies()[provider].reinitialize.calls.mostRecent().args[0])
+          .withContext(provider).toBe(`${provider}-key`);
+      }
+    });
+
+    it('has torn every provider down by the time resetProviders returns its promise', () => {
+      void service.resetProviders();
+
+      expect((gemini as unknown as { clear: jasmine.Spy }).clear).toHaveBeenCalledTimes(1);
+      for (const provider of LLM_PROVIDERS.filter(each => each !== 'gemini')) {
+        expect(spies()[provider].reinitialize).withContext(provider).toHaveBeenCalledOnceWith();
+      }
+    });
+
+    it('reports every provider in the status object and counts each one that is up', () => {
+      expect(Object.keys(service.providerStatus()).sort()).toEqual([...LLM_PROVIDERS].sort());
+
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isAvailableSignal.and.returnValue(each === provider);
+        }
+        TestBed.resetTestingModule();
+        build();
+
+        expect(service.availableProviders()).withContext(provider).toEqual([provider]);
+        expect(service.hasAnyCloudProvider()).withContext(provider).toBeTrue();
+        expect(service.hasVisionProvider()).withContext(provider).toBeTrue();
+        expect(service.isProviderAvailable(provider)).withContext(provider).toBeTrue();
+      }
+    });
+
+    it('answers a key test for every provider from that provider alone', async () => {
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isAvailable.and.returnValue(each === provider);
+        }
+        for (const each of LLM_PROVIDERS) {
+          expect(await service.testProviderApiKey(each))
+            .withContext(`${each} while only ${provider} is up`).toBe(each === provider);
+        }
+      }
+    });
+
+    it('reads work in progress and the last error from every provider', () => {
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isProcessing.and.returnValue(each === provider);
+          spies()[each].lastError.and.returnValue(each === provider ? `${provider} failed` : null);
+        }
+        expect(service.isProcessing()).withContext(provider).toBeTrue();
+        expect(service.getLastError()).withContext(provider).toBe(`${provider} failed`);
+      }
     });
   });
 
