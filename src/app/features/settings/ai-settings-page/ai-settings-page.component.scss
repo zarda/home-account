@@ -314,6 +314,11 @@
     color: var(--mat-sys-on-error-container);
   }
 
+  + .model-field,
+  + .model-selection {
+    margin-top: 12px;
+  }
+
   mat-icon {
     font-size: var(--text-lg);
     width: 1em;
