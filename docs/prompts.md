@@ -80,21 +80,21 @@ The check needs prompt *ids* and call sites, which a regex finds in `.ts` just a
 
 | Prompt | Feature | Providers | Since | Purpose |
 |---|---|---|---|---|
-| `receiptParse` | receiptScanning | claude, gemini, openai | 1.17.93 | One receipt photo → one transaction, with `receiptCount` so several receipts in one photo are noticed, and `type`, whether it was a purchase or a refund; reports the issuing country as an alpha-2 code |
+| `receiptParse` | receiptScanning | claude, gemini, openai, openrouter | 1.17.93 | One receipt photo → one transaction, with `receiptCount` so several receipts in one photo are noticed, and `type`, whether it was a purchase or a refund; reports the issuing country as an alpha-2 code |
 | `receiptSummary` | receiptScanning | gemini | 1.17.93 | One receipt photo → one summary row carrying the full receipt body as notes, and `type`, whether it was a purchase or a refund; reports the issuing country as an alpha-2 code |
 | `receiptItems` | receiptScanning | gemini | 1.17.93 | One receipt photo → one row per item, each typed as a purchase or a refund, plus the receipt's printed total; reports the issuing country as an alpha-2 code |
-| `statementTransactions` | receiptScanning | claude, gemini, openai | 1.17.93 | A statement or multi-row document image → one row per line item; reports the issuing country as an alpha-2 code |
-| `multiImageReceipts` | receiptScanning | claude, gemini, openai | 1.17.93 | Several photos at once, grouped by `receiptId` and deduplicated across overlapping edges, each line typed as a purchase or a refund, one printed total per group; reports the issuing country as an alpha-2 code. The only prompt whose `maxOutputTokens` is computed rather than fixed — the answer grows with the photo count, so the budget does too (ADR 0066) |
-| `categorizeTransactions` | categorization | claude, gemini, openai | 1.17.93 | Assign a catalog category and a confidence to each extracted row; sent in chunks of 25 rows so every answer fits the declared 800-token budget |
-| `categorySuggestion` | categorization | claude, gemini, openai | 1.17.93 | Single-description category lookup outside the import flow |
-| `csvMapping` | categorization | claude, gemini, openai | 1.17.93 | Map a bank export's columns onto the transaction fields |
-| `suggestTags` | categorization | claude, gemini, openai | 1.26.138 | Tag each extracted row from the account's own tag vocabulary, sent in chunks of 25; an answer outside the vocabulary is dropped |
-| `spendingSummary` | insights | claude, gemini, openai | 1.17.93 | The dashboard's period insights, in fixed `## ` sections |
-| `patternNarrative` | insights | claude, gemini, openai | 1.17.93 | Describe already-detected spending patterns in prose, without recalculating |
-| `financialAdvice` | insights | claude, gemini, openai | 1.17.93 | Two or three sentences of advice over the period totals |
-| `searchQuery` | search | claude, gemini, openai | 1.17.93 | A natural-language question → a structured filter or aggregate command |
-| `translateNote` | translation | claude, gemini, openai | 26.9.152 | A stored note → the same note in the app's language, line for line, plus the language it was written in |
-| `translateReceiptImage` | translation | claude, gemini, openai | 26.9.160 | A receipt photo → the same receipt in the app's language, line for line, plus the language it was printed in |
+| `statementTransactions` | receiptScanning | claude, gemini, openai, openrouter | 1.17.93 | A statement or multi-row document image → one row per line item; reports the issuing country as an alpha-2 code |
+| `multiImageReceipts` | receiptScanning | claude, gemini, openai, openrouter | 1.17.93 | Several photos at once, grouped by `receiptId` and deduplicated across overlapping edges, each line typed as a purchase or a refund, one printed total per group; reports the issuing country as an alpha-2 code. The only prompt whose `maxOutputTokens` is computed rather than fixed — the answer grows with the photo count, so the budget does too (ADR 0066) |
+| `categorizeTransactions` | categorization | claude, gemini, openai, openrouter | 1.17.93 | Assign a catalog category and a confidence to each extracted row; sent in chunks of 25 rows so every answer fits the declared 800-token budget |
+| `categorySuggestion` | categorization | claude, gemini, openai, openrouter | 1.17.93 | Single-description category lookup outside the import flow |
+| `csvMapping` | categorization | claude, gemini, openai, openrouter | 1.17.93 | Map a bank export's columns onto the transaction fields |
+| `suggestTags` | categorization | claude, gemini, openai, openrouter | 1.26.138 | Tag each extracted row from the account's own tag vocabulary, sent in chunks of 25; an answer outside the vocabulary is dropped |
+| `spendingSummary` | insights | claude, gemini, openai, openrouter | 1.17.93 | The dashboard's period insights, in fixed `## ` sections |
+| `patternNarrative` | insights | claude, gemini, openai, openrouter | 1.17.93 | Describe already-detected spending patterns in prose, without recalculating |
+| `financialAdvice` | insights | claude, gemini, openai, openrouter | 1.17.93 | Two or three sentences of advice over the period totals |
+| `searchQuery` | search | claude, gemini, openai, openrouter | 1.17.93 | A natural-language question → a structured filter or aggregate command |
+| `translateNote` | translation | claude, gemini, openai, openrouter | 26.9.152 | A stored note → the same note in the app's language, line for line, plus the language it was written in |
+| `translateReceiptImage` | translation | claude, gemini, openai, openrouter | 26.9.160 | A receipt photo → the same receipt in the app's language, line for line, plus the language it was printed in |
 
 <!-- prompt-registry:end -->
 
