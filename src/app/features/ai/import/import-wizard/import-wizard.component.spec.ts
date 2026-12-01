@@ -4949,6 +4949,27 @@ describe('ImportWizardComponent', () => {
         }
       });
 
+      it('centres Continue under the count it follows, as the title and the line above it are', () => {
+        const real = realFixture.componentInstance;
+        real.extractedTransactions.set([{ ...mockTransactions[0], id: 'found' }]);
+        showStep(STEP.processing);
+        settleAnimations(document);
+
+        const card = part('.success-card')!;
+        const middle = (target: Element) => {
+          const box = target.getBoundingClientRect();
+          return (box.left + box.right) / 2;
+        };
+
+        expect(card).withContext('the success card').toBeTruthy();
+        expect(middle(card.querySelector('.action-button')!))
+          .withContext("Continue's middle against the card's, px")
+          .toBeCloseTo(middle(card), 0);
+        expect(middle(card.querySelector('.success-title')!))
+          .withContext("the title's middle against the card's, px")
+          .toBeCloseTo(middle(card), 0);
+      });
+
       it('shows a missing provider its own title and hint, with the way to Settings and no Try Again', () => {
         showStep(STEP.processing);
         const real = realFixture.componentInstance;
