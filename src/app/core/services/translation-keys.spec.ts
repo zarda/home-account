@@ -71,6 +71,20 @@ describe('translation files', () => {
     expect(reference.length).toBeGreaterThan(0);
   });
 
+  it('names an AI provider one way in tc: 供應商, never 服務商 or 服務供應商', () => {
+    const strings = (value: unknown): string[] =>
+      typeof value === 'string' ? [value] : isPluralObject(value) ? Object.values(value) : [];
+    const otherWords = keysByLocale
+      .get('tc')!
+      .filter(key => strings(leafValue(tc, key)).some(text => /服務商|服務供應商/.test(text)));
+    const naming = keysByLocale
+      .get('tc')!
+      .filter(key => strings(leafValue(tc, key)).some(text => text.includes('供應商')));
+
+    expect(otherWords.join(', ')).toBe('', 'tc keys naming the provider another way');
+    expect(naming.length).withContext('tc keys naming the provider').toBeGreaterThanOrEqual(11);
+  });
+
   for (const { name } of LOCALES.filter(l => l.name !== REFERENCE)) {
     it(`keeps the same key set in ${name} as in ${REFERENCE}`, () => {
       const keys = keysByLocale.get(name)!;
