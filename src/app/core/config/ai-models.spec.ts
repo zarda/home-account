@@ -3,10 +3,12 @@ import {
   VISION_MODELS,
   OPENAI_MODELS,
   CLAUDE_MODELS,
+  OPENROUTER_MODELS,
   DEFAULT_TEXT_MODEL,
   DEFAULT_VISION_MODEL,
   DEFAULT_OPENAI_MODEL,
   DEFAULT_CLAUDE_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
   AIModelOption,
   acceptsSampling,
 } from './ai-models';
@@ -18,6 +20,7 @@ describe('AI model catalog', () => {
     { name: 'VISION_MODELS', models: VISION_MODELS, fallback: DEFAULT_VISION_MODEL },
     { name: 'OPENAI_MODELS', models: OPENAI_MODELS, fallback: DEFAULT_OPENAI_MODEL },
     { name: 'CLAUDE_MODELS', models: CLAUDE_MODELS, fallback: DEFAULT_CLAUDE_MODEL },
+    { name: 'OPENROUTER_MODELS', models: OPENROUTER_MODELS, fallback: DEFAULT_OPENROUTER_MODEL },
   ];
 
   const everyCatalogId = lists.flatMap(list => list.models.map(model => model.id));
@@ -99,6 +102,33 @@ describe('AI model catalog', () => {
 
     it('leaves the Claude default on the rejecting side, which the transport must handle', () => {
       expect(acceptsSampling(DEFAULT_CLAUDE_MODEL)).toBeFalse();
+    });
+  });
+
+  describe('OPENROUTER_MODELS', () => {
+    it('spells every id the way OpenRouter does, vendor then model', () => {
+      for (const model of OPENROUTER_MODELS) {
+        expect(model.id).withContext(model.id).toMatch(/^[a-z0-9-]+\/[a-z0-9.-]+(:free)?$/);
+      }
+    });
+
+    it('flags every model as accepting sampling, the list holding only models whose record lists temperature', () => {
+      for (const model of OPENROUTER_MODELS) {
+        expect(acceptsSampling(model.id)).withContext(model.id).toBeTrue();
+      }
+    });
+
+    it('offers one model that costs nothing, and does not default to it', () => {
+      const free = OPENROUTER_MODELS.filter(model => model.id.endsWith(':free'));
+      expect(free.length).toBe(1);
+      expect(DEFAULT_OPENROUTER_MODEL.endsWith(':free')).toBeFalse();
+    });
+
+    it('shares no id with another provider\'s list, so one id never answers for two transports', () => {
+      const others = [...TEXT_MODELS, ...VISION_MODELS, ...OPENAI_MODELS, ...CLAUDE_MODELS].map(model => model.id);
+      for (const model of OPENROUTER_MODELS) {
+        expect(others).withContext(model.id).not.toContain(model.id);
+      }
     });
   });
 

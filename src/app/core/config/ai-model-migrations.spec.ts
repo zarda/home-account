@@ -51,6 +51,15 @@ describe('migrateModelPreferences', () => {
       expect(prefs.claudeModel).toBe('claude-sonnet-5');
     });
 
+    it('walks the OpenRouter field with the others, so a fifth model field is never half-migrated', () => {
+      const { prefs, changed } = migrateModelPreferences({
+        openrouterModel: 'gemini-3.1-flash-lite-preview',
+      });
+
+      expect(changed).toBeTrue();
+      expect(prefs.openrouterModel).toBe(DEFAULT_TEXT_MODEL);
+    });
+
     it('does not invent the fields the blob left out', () => {
       const { prefs } = migrateModelPreferences({ textModel: RETIRED_DEFAULT });
 
